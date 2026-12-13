@@ -13,6 +13,12 @@ export const kitchenScreenLayout = css`
     padding: var(--wt-space-4);
   }
 
+  .screen[data-device-header] {
+    gap: var(--wt-space-2);
+    padding-block: 0 var(--wt-space-5);
+    padding-inline: max(0px, calc(var(--wt-space-5) - var(--wt-page-padding, 0px)));
+  }
+
   /* The top bar reaches the drill's edges; the content keeps its side inset inside the page's
      padding (--wt-screen-edge, where the shell gives the drill the window's edges). */
   .screen:has(> wt-top-bar) {
@@ -34,6 +40,10 @@ export const kitchenScreenLayout = css`
       --kitchen-edge: calc(
         var(--wt-space-4) - var(--wt-page-padding, 0px) + var(--wt-screen-edge, 0px)
       );
+    }
+
+    .screen[data-device-header] {
+      padding-inline: max(0px, calc(var(--wt-space-3) - var(--wt-page-padding, 0px)));
     }
   }
 `;

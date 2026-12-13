@@ -1,13 +1,23 @@
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseTheme,
+  currentHelpMode,
+  currentThemeChoice,
+  setHelpMode,
+  THEME_STORAGE_KEY,
+} from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { PASS_COLUMNS } from "./state/kitchen-columns.js";
 import {
   cleanupWidgets,
   mountWidget,
   panelBackButton,
+  segmentedButton,
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { KITCHEN_HELP_IDLE_MS } from "./state/help-idle.js";
 import { es } from "./i18n/strings.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
@@ -145,7 +155,21 @@ const boardOf = (el: TillApp) =>
 const fireButton = (el: TillApp) =>
   boardOf(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-pass-fire="group:g-1"]');
 
-async function mountDisplay(kind: KitchenScreenKind, capabilities: CapabilityFlag[]) {
+const deviceHeader = (el: TillApp) => {
+  const screen = el.shadowRoot!.querySelector("till-pass-screen, till-station-screen");
+  return (
+    screen?.shadowRoot?.querySelector("till-kitchen-device-header") ??
+    screen?.shadowRoot
+      ?.querySelector("till-pass-board, till-station-queue")
+      ?.shadowRoot?.querySelector("till-kitchen-device-header")
+  );
+};
+
+async function mountDisplay(
+  kind: KitchenScreenKind,
+  capabilities: CapabilityFlag[],
+  overrides: Record<string, unknown> = {},
+) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
@@ -154,6 +178,7 @@ async function mountDisplay(kind: KitchenScreenKind, capabilities: CapabilityFla
       formFactor: "kds",
       kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
     }),
+    ...overrides,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
@@ -480,6 +505,130 @@ describe("A773 pass screen: app", () => {
       HTMLElement,
     );
     expect(fireButton(el)).toBeNull();
+  });
+
+  it("puts the dedicated Pass controls together in one header", async () => {
+    const { el } = await mountDisplay("pass", ["prepare-orders", "run-the-pass"], {
+      getDevicePassBoard: vi.fn().mockResolvedValue({
+        ...deviceBoard(),
+        zones: [{ id: "patio", name: "Patio", available: true }],
+      }),
+    });
+    const header = deviceHeader(el);
+    expect(header?.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(es["expo.title"]);
+    expect(header?.shadowRoot?.querySelector("wt-waitron-lockup")).not.toBeNull();
+    const root = header!.shadowRoot!;
+    expect(root.querySelector("[data-columns-open]")).not.toBeNull();
+    expect(passScreen(el)!.shadowRoot!.querySelector("[data-covers]")).toBeNull();
+    const menu = root.querySelector("wt-row-actions")!;
+    expect(
+      el.shadowRoot!.querySelector("till-shell")!.shadowRoot!.querySelector(".language-corner"),
+    ).toBeNull();
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    expect(menu.querySelector("[data-kitchen-language]")).toBeVisible();
+    expect(menu.querySelector("[data-kitchen-theme]")).toBeVisible();
+    expect(menu.querySelector("[data-kitchen-about]")).toBeVisible();
+    expect(menu.querySelector("[data-switch-device]")).toBeNull();
+  });
+
+  it("keeps settings reachable on a station display with no stations", async () => {
+    const { el } = await mountDisplay("station", ["prepare-orders"]);
+    expect(deviceHeader(el)?.shadowRoot?.querySelector("wt-row-actions")).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(deviceHeader(el)?.shadowRoot?.querySelector("[data-columns-open]")).toBeNull();
+  });
+
+  it("a kitchen language picked in the menu is still selected after reopening the display", async () => {
+    const key = "waitron.kitchenDisplayLanguage.kd-1";
+    onTestFinished(() => localStorage.removeItem(key));
+    const options = {
+      getLocales: vi.fn().mockResolvedValue({
+        locales: [
+          { code: "es-ES", label: "Español" },
+          { code: "en-GB", label: "English" },
+        ],
+        venueDefault: "es-ES",
+        loginDefault: "es-ES",
+      }),
+    };
+    const { el } = await mountDisplay("pass", [], options);
+    const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(
+      menu.querySelector("[data-kitchen-language]")!.shadowRoot!.querySelector("button")!,
+    );
+    const chooser = menu.querySelector("wt-language-chooser")!;
+    await vi.waitFor(() =>
+      expect(segmentedButton(chooser.shadowRoot!, "wt-segmented-control", "en-GB")).not.toBeNull(),
+    );
+    await userEvent.click(segmentedButton(chooser.shadowRoot!, "wt-segmented-control", "en-GB")!);
+    expect(localStorage.getItem(key)).toBe("en-GB");
+    el.remove();
+    setLocale("es-ES");
+    const reopened = await mountDisplay("pass", [], options);
+    expect(deviceHeader(reopened.el)!.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe(
+      "Pass",
+    );
+  });
+
+  it("saves the theme picked from the kitchen menu", async () => {
+    const previousTheme = currentThemeChoice();
+    onTestFinished(() => chooseTheme(previousTheme));
+    chooseTheme("light");
+    const { el } = await mountDisplay("pass", []);
+    const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(
+      menu.querySelector("[data-kitchen-theme]")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(segmentedButton(menu, "[data-test=theme-choices]", "dark")!);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(currentThemeChoice()).toBe("dark");
+  });
+
+  it("turns Help off after two idle minutes when it was turned on from the kitchen menu", async () => {
+    const { el } = await mountDisplay("pass", []);
+    onTestFinished(() => {
+      vi.useRealTimers();
+      setHelpMode(false);
+    });
+    const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const helpButton = menu.querySelector<HTMLButtonElement>("[data-kitchen-help]")!;
+    expect(helpButton.getAttribute("aria-pressed")).toBe("false");
+    helpButton.click();
+    expect(currentHelpMode()).toBe(true);
+    await deviceHeader(el)!.updateComplete;
+    expect(helpButton.getAttribute("aria-pressed")).toBe("true");
+    vi.advanceTimersByTime(KITCHEN_HELP_IDLE_MS - 1);
+    expect(currentHelpMode()).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(currentHelpMode()).toBe(false);
+  });
+
+  it("shows the display's work columns despite an older hidden layout", async () => {
+    const key = `waitron.kitchenColumns.v1.${JSON.stringify([location.origin, "kd-1", "pass_monitor", ""])}`;
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        version: 1,
+        order: PASS_COLUMNS.order,
+        hidden: PASS_COLUMNS.order,
+        collapsed: [],
+      }),
+    );
+    onTestFinished(() => localStorage.removeItem(key));
+    const { el } = await mountDisplay("pass_monitor", ["prepare-orders", "run-the-pass"]);
+    expect(
+      [...boardOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-column]")].map(
+        (column) => column.dataset.column,
+      ),
+    ).toEqual(["toFire", "inProgress", "ready"]);
+    const header = deviceHeader(el)?.shadowRoot;
+    expect(header?.textContent).toContain("Solo lectura");
+    expect(header?.querySelector("[data-columns-open]")).toBeNull();
   });
 
   it("a kitchen display with a monitor choice mounts the pass in monitor mode, with no Fire", async () => {

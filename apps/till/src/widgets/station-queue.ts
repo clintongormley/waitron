@@ -40,6 +40,7 @@ import {
   overviewList,
 } from "./kitchen-board-parts.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
+import { kitchenDeviceHeader, type KitchenHeaderBoard } from "./kitchen-device-header.js";
 import { helpText } from "../i18n/help-strings.js";
 import type {
   KitchenNotice,
@@ -208,6 +209,7 @@ export class TillStationQueue extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** The device's layout, owned by the screen: a heading tap only asks, through `toggle-column`. */
   @property({ attribute: false }) columns: ColumnState = STATION_COLUMNS;
+  @property({ attribute: false }) deviceHeader?: KitchenHeaderBoard;
 
   /** Re-renders while the display sits idle, so a ticket can climb fresh → warm → overdue → forgotten
    *  between the container's own refreshes. */
@@ -380,35 +382,45 @@ export class TillStationQueue extends LitElement {
   }
 
   /** "5 dishes to make · 1 late", over every card on this queue (D9). */
-  #header(cards: readonly KitchenCard[]): TemplateResult | typeof nothing {
+  #counts(cards: readonly KitchenCard[]): string {
     const toMake = thousandthsToMake(cards);
-    const late = lateCards(cards, this.#clockNow());
-    if (toMake === 0 && late === 0) return nothing;
+    const late = this.deviceHeader ? 0 : lateCards(cards, this.#clockNow());
+    if (toMake === 0 && late === 0) return "";
     const dishes =
       toMake === 1000
         ? t("station.to_make_one")
         : t("station.to_make").replace("{n}", quantityText(thousandthsToDecimal(toMake)));
     const lateWords = late === 0 ? "" : ` · ${t("station.late").replace("{n}", String(late))}`;
-    return html`<p class="kitchen-counts" data-kitchen-counts>${dishes}${lateWords}</p>`;
+    return dishes + lateWords;
   }
 
   override render() {
     this.#cardBadgeDrawn = false;
     const cards = kitchenCards(this.groups);
+    const counts = this.#counts(cards);
     return html`<div class="width-probe"></div>
-      <div class="board-head" data-board-head>
-        <slot name="lead"></slot>${this.#header(cards)}<span
-          class="help-anchor help-inset columns-anchor"
-          ><wt-button
-            data-columns-open
-            variant="secondary"
-            @click=${(event: Event) => this.#openColumns(event.currentTarget as HTMLElement)}
-            >${t("station.columns")}</wt-button
-          >${helpBadge("help.kitchen.columns", t("station.columns"), {
-            guide: "kitchen-service.kitchen-screen",
-          })}</span
-        >
-      </div>
+      ${
+        this.deviceHeader
+          ? kitchenDeviceHeader(
+              this.deviceHeader,
+              counts,
+              html`<slot name="station-action"></slot>`,
+            )
+          : html`<div class="board-head" data-board-head>
+              <slot name="lead"></slot
+              >${counts ? html`<p class="kitchen-counts" data-kitchen-counts>${counts}</p>` : nothing}<span
+                class="help-anchor help-inset columns-anchor"
+                ><wt-button
+                  data-columns-open
+                  variant="secondary"
+                  @click=${(event: Event) => this.#openColumns(event.currentTarget as HTMLElement)}
+                  >${t("station.columns")}</wt-button
+                >${helpBadge("help.kitchen.columns", t("station.columns"), {
+                  guide: "kitchen-service.kitchen-screen",
+                })}</span
+              >
+            </div>`
+      }
       <slot name="status"></slot>${this.#notices()}${
         this.groups.length === 0
           ? emptyReadMessage(t("station.empty"))

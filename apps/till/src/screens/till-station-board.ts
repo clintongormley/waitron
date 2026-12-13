@@ -10,6 +10,11 @@ import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
 import { helpBadge } from "../widgets/help-badge.js";
+import {
+  kitchenDeviceHeader,
+  type KitchenHeaderBoard,
+  type KitchenHeaderControls,
+} from "../widgets/kitchen-device-header.js";
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
 
 type DeviceStation = DeviceStationScreen["stations"][number];
@@ -49,22 +54,38 @@ export function renderDeviceStationBoards(
   stations: DeviceStation[],
   merged: boolean,
   host: DeviceBoardHost,
-): { body: TemplateResult; showMerge: boolean } {
+  status: (showMerge: boolean) => TemplateResult,
+  controls?: KitchenHeaderControls,
+): TemplateResult {
   const [only] = stations;
   const several = stations.length > 1;
+  const heading = stations.length === 1 && only ? only.name : t("station.title");
+  const header = controls && { controls, heading };
   if (stations.length > 0 && !stations.some(drawsQueue))
-    return {
-      showMerge: false,
-      body: html`${stations.map((station) => renderStationUnavailable(station.name))}
-      ${emptiedScreenGuidance(false)}`,
-    };
-  const body =
-    stations.length === 1 && only?.available === true
-      ? renderStationQueue(host, true, only, named(host, only), only.name)
-      : several && merged
-        ? mergedBody(stations, host)
-        : html`${stations.map((station) => deviceSection(host, station))}`;
-  return { showMerge: several, body };
+    return html`${header ? kitchenDeviceHeader(header) : nothing}${status(false)}
+    ${stations.map((station) => renderStationUnavailable(station.name))}${emptiedScreenGuidance(false)}`;
+
+  const boardHeader = header && {
+    ...header,
+    columnsGuide: "kitchen-service.kitchen-screen" as const,
+  };
+  const boardStatus = status(several);
+  if (stations.length === 1 && only?.available === true) {
+    return boardHeader
+      ? renderStationQueue(
+          host,
+          true,
+          only,
+          stationToday(host, only, "station-action"),
+          only.name,
+          boardHeader,
+          boardStatus,
+        )
+      : html`${boardStatus}${renderStationQueue(host, true, only, named(host, only), only.name)}`;
+  }
+  if (several && merged) return mergedBody(stations, host, boardStatus, boardHeader);
+  return html`${header ? kitchenDeviceHeader(header) : nothing}${boardStatus}
+  ${stations.map((station) => deviceSection(host, station))}`;
 }
 
 export function renderMergeToggle(merged: boolean, onToggle: () => void): TemplateResult {
@@ -76,7 +97,12 @@ export function renderMergeToggle(merged: boolean, onToggle: () => void): Templa
   >`;
 }
 
-function mergedBody(stations: DeviceStation[], host: DeviceBoardHost): TemplateResult {
+function mergedBody(
+  stations: DeviceStation[],
+  host: DeviceBoardHost,
+  status: TemplateResult,
+  header?: KitchenHeaderBoard,
+): TemplateResult {
   const available = stations.filter(
     (station): station is WorkedStation & { available: true } => station.available,
   );
@@ -85,24 +111,25 @@ function mergedBody(stations: DeviceStation[], host: DeviceBoardHost): TemplateR
   const queue: MergedQueueGroup[] = drawn
     .flatMap((station) => station.queue.map((group) => ({ ...group, stationId: station.id })))
     .sort((a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt));
-  return html`${available.map(
-      (station) =>
-        html`<section
-          class="station-controls"
-          data-station-controls=${station.id}
-          aria-label=${station.name}
-        >
-          <h2 class="station-name">${station.name}</h2>
-          ${stationToday(host, station)}
-        </section>`,
-    )}
-    ${stations.map((station) =>
-      station.available
-        ? printersDown(station.printersDown, station.name)
-        : html`${renderStationUnavailable(station.name)}${
-            drawsQueue(station) ? printersDown(station.printersDown, station.name) : nothing
-          }`,
-    )}
+  const notices = html`${available.map(
+    (station) =>
+      html`<section
+        class="station-controls"
+        data-station-controls=${station.id}
+        aria-label=${station.name}
+      >
+        <h2 class="station-name">${station.name}</h2>
+        ${stationToday(host, station)}
+      </section>`,
+  )}
+  ${stations.map((station) =>
+    station.available
+      ? printersDown(station.printersDown, station.name)
+      : html`${renderStationUnavailable(station.name)}${
+          drawsQueue(station) ? printersDown(station.printersDown, station.name) : nothing
+        }`,
+  )}`;
+  return html`${header ? nothing : html`${status}${notices}`}
     <till-station-queue
       .groups=${queue}
       .notices=${drawn.flatMap((station) => station.notices)}
@@ -110,6 +137,7 @@ function mergedBody(stations: DeviceStation[], host: DeviceBoardHost): TemplateR
       .advanceOnly=${true}
       .canMove=${host.canMove()}
       .columns=${host.columnsFor()}
+      .deviceHeader=${header}
       @toggle-column=${(event: Event) => host.onToggleColumn(event)}
       @open-columns=${(event: Event) =>
         host.onOpenColumns(
@@ -119,18 +147,20 @@ function mergedBody(stations: DeviceStation[], host: DeviceBoardHost): TemplateR
             drawn.map((station) => station.name),
           ),
         )}
-    ></till-station-queue>`;
+      >${header ? html`<div slot="status">${status}${notices}</div>` : nothing}</till-station-queue
+    >`;
 }
 
 /** The station's state today, and closing or reopening it for today. */
 function stationToday(
   host: DeviceBoardHost,
   station: WorkedStation,
-  slot?: "lead",
+  slot?: "lead" | "station-action",
 ): TemplateResult {
   const { today } = station;
   return html`<till-station-today
     slot=${slot ?? nothing}
+    ?quiet=${slot === "station-action"}
     .api=${host.api}
     .deviceMode=${true}
     .station=${{
@@ -187,6 +217,8 @@ export function renderStationQueue(
   },
   lead: TemplateResult,
   boardName: string,
+  header?: KitchenHeaderBoard,
+  status?: TemplateResult,
 ): TemplateResult {
   return html`<till-station-queue
     .groups=${station.queue}
@@ -196,9 +228,10 @@ export function renderStationQueue(
     .showReprint=${!advanceOnly}
     .canMove=${host.canMove()}
     .columns=${host.columnsFor(station.id)}
+    .deviceHeader=${header}
     @toggle-column=${(event: Event) => host.onToggleColumn(event, station.id)}
     @open-columns=${(event: Event) => host.onOpenColumns(event, station.id, boardName)}
-    >${lead}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
+    >${lead}${status ? html`<div slot="status">${status}</div>` : nothing}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
   >`;
 }
 

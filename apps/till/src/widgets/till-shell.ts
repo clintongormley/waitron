@@ -90,7 +90,7 @@ export class TillShell extends LitElement {
     // A kitchen screen never waits at the lock screen, so help and a sheet left open go after two
     // idle minutes.
     new HelpIdleController(this, {
-      applies: () => this.#drawsCorner(),
+      applies: () => this.kitchenDeviceHeader || this.#drawsCorner(),
       held: () => this.guideHref !== "",
       onIdle: () => void this.#hideGuide(),
     });
@@ -98,6 +98,9 @@ export class TillShell extends LitElement {
     this.addEventListener("wt-logo-error", () => void this.#measureCounterLogo());
     this.addEventListener("wt-guide-open", (event) =>
       this.#onGuideOpen(event as CustomEvent<{ href: string }>),
+    );
+    this.addEventListener("kitchen-about", (event) =>
+      this.#openAbout((event as CustomEvent<{ opener: HTMLElement }>).detail.opener),
     );
   }
 
@@ -233,6 +236,7 @@ export class TillShell extends LitElement {
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
    * chrome (owner decision 2026-09-04). */
   @property({ type: Boolean }) kiosk = false;
+  @property({ type: Boolean }) kitchenDeviceHeader = false;
   @property({ type: Boolean }) canSwitchProfile = false;
   @property() floorProfileName = "";
   @property({ type: Boolean }) canCloseDrawer = false;
@@ -435,7 +439,7 @@ export class TillShell extends LitElement {
   }
 
   #drawsCorner(): boolean {
-    return this.#barless() && this.loadLocales !== undefined;
+    return this.#barless() && !this.kitchenDeviceHeader && this.loadLocales !== undefined;
   }
 
   #tableShortcuts(tables: readonly BarTable[]): TemplateResult | typeof nothing {

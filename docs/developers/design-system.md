@@ -1587,6 +1587,13 @@ resets and keeps the same field and value, call `maskPassword()` to hide reveale
 
 ### Kitchen board choices
 
+On a dedicated station or pass, use `kitchenDeviceHeader` from
+`apps/till/src/widgets/kitchen-device-header.ts`. Pass the board name and the device’s language
+loader and device-chooser setting. Add the board’s counts and a station action when present. Supply
+the Columns guide link to show Columns and handle its `open-columns` event with the existing
+Columns dialog. A dedicated Pass display supplies `viewOnly` and uses the default work columns.
+The till’s Station and Pass views use their normal Back and Columns controls.
+
 In a Device profile, use `renderTillKitchenChoice` from
 `apps/dashboard/src/widgets/device-profile-kitchen.ts`. Pass the current board kind, its scope
 controls, any refusal, and the callback that updates the draft. A till can choose **None**.
