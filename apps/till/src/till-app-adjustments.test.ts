@@ -467,7 +467,6 @@ const ask = {
 const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
-/** The step's refusal, as it says it. */
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
   await chooseApprover(override, "m-1");

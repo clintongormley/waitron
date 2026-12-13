@@ -724,7 +724,7 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. `pinCircles(count, status, countdown?)` with `pinCirclesStyles` draws them as 14 px circles under a line kept one line tall; a non-empty `status` fills that line in bold red, inside an alert, and turns the dots red. A `countdown`, such as a wait's "30 s", follows the words on that line outside the alert and hidden from screen readers, so they are not read out each second. `shakePinCircles(root, reducedMotion?)` shakes them sideways once for 300 ms, unless motion is reduced. The manager's approval PIN uses them. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
+On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. `pinCircles(count, status, countdown?)` with `pinCirclesStyles` draws them as 14 px circles under a line kept one line tall; a non-empty `status` fills that line in bold red, inside an alert, and turns the dots red. A `countdown`, such as a wait's "30 s", follows the words on that line outside the alert and hidden from screen readers, so they are not read out each second. `shakePinCircles(root, reducedMotion?)` shakes them sideways once for 300 ms, unless motion is reduced, and returns that shake (none under reduced motion) so the caller can cancel it when the line clears. The manager's approval PIN uses them. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
 
 For two entries of a new PIN, use `NewPinStep` from `apps/till/src/widgets/till-new-pin-step.ts`.
 Pass the host's redraw callback and call `advance(draft)` on Next or Save. Use `repeating` to choose
@@ -3027,7 +3027,7 @@ In every form a wrong PIN turns the digits sent red, shakes them once (not under
 `reducedMotion` overrides the query) and says **Wrong PIN.** in a line kept one line tall just above
 the dots; a wait says **Too many wrong PINs. 30 s** there, counting down. The first digit typed, or
 choosing another approver, clears both; so does the wait ending. A sheet that draws the step afresh
-with a refusal shows four red dots, the shortest PIN. The line is announced as an alert. Any other
+with a refusal shows four red dots, the shortest PIN. The line's words are announced as an alert; a wait's seconds are hidden from screen readers, so they are not read out each second. Any other
 refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until a digit is typed.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:

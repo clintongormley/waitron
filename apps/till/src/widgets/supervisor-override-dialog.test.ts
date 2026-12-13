@@ -1078,7 +1078,7 @@ describe("every form of the prompt draws alike", () => {
   );
 
   it.each(["window", "sheet", "step"] as const)(
-    "draws Cancel and Authorise 52 px tall with 16 px labels, as every till window does, in the %s",
+    "draws Cancel and Authorise 52 px tall with 16 px labels, as the till's form buttons are, in the %s",
     async (form) => {
       const el = await chosen(form);
       for (const name of [".cancel", ".authorize"]) {
