@@ -114,7 +114,7 @@ export const floorCounterCardStyles = css`
   .floor-counter-heading {
     display: flex;
     align-items: center;
-    gap: var(--counter-card-heading-gap, var(--wt-space-2));
+    gap: var(--wt-space-2);
     min-inline-size: 0;
   }
   .floor-counter-title {

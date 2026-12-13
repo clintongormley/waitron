@@ -440,6 +440,13 @@ describe("till-floor-screen: the map's Key", () => {
       const dot = busy!.querySelector<HTMLElement>('[data-floor-alert-dot][data-mark="overdue"]')!;
       expect(getComputedStyle(dot)).toMatchObject({ width: "12px", height: "12px" });
       expect(getComputedStyle(dot).backgroundColor).toBe(tokenColour(busy!, "--wt-color-warning"));
+      expect
+        .soft(
+          dot.getBoundingClientRect().left -
+            busy!.querySelector(".floor-counter-title")!.getBoundingClientRect().right,
+          "the dot keeps a room card's gap from the name",
+        )
+        .toBeCloseTo(tokenLength(busy!, "--wt-space-2"), 0);
       expect(busy!.querySelector(".floor-counter-title")!.textContent!.trim()).toBe(
         locale === "es" ? "Barra de abajo" : "Downstairs bar",
       );
