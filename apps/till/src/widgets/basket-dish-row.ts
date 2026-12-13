@@ -13,7 +13,7 @@ import {
 } from "./bill-discount-row.js";
 import { extraNutrition } from "./diet-badges.js";
 import { quantityText } from "./dish-format.js";
-import { lineMarks, notOfferedMarker, pickQuantityBadge } from "./draft-row.js";
+import { lineMarks, notOfferedMarker, orderExtraLabel } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
 import { soldByTheUnit } from "./product-name.js";
@@ -189,7 +189,7 @@ export function renderBasketDishRow(row: DishRow) {
             return html`
               <div class="option">
                 <span class="name"
-                  >${extra.name}${lineDetails ? nothing : pickQuantityBadge(extra.quantity)}</span
+                  >${lineDetails ? extra.name : orderExtraLabel(extra, sent || counterSent)}</span
                 >
                 ${lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
                 ${extraTotal(line, extra, listedExtra)}
@@ -219,7 +219,7 @@ export function renderBasketDishRow(row: DishRow) {
           (extra, i) => html`
             <div class="option">
               <span class="name"
-                >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
+                >${orderExtraLabel(extra, sent || counterSent)}${notOfferedMarker()}</span
               >
               <span class="option-total"
                 >${formatMoney(extraGross(line, extra), currentLocale())}</span

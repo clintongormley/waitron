@@ -208,7 +208,7 @@ describe("a new dish's compact row", () => {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     expect(rowsOf(el)).toEqual([
       `1 Steak ${money("10.00")}`,
-      `2 Steak Cheese ×2 · Medium Note for the kitchen: No salt ${money("24.00")}`,
+      `2 Steak 2 × Cheese · Medium Note for the kitchen: No salt ${money("24.00")}`,
       `250 ml House wine ${money("5.00")}`,
       `1 Hake +${money("5.00")}`,
     ]);
@@ -280,7 +280,7 @@ describe("a new dish's compact row", () => {
     const [withCheese, withBacon] =
       el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]");
     const pick = withCheese!.querySelector<HTMLElement>("[data-draft-extra]")!;
-    expect(pick.textContent).toContain("Cheese");
+    expect(pick.textContent?.trim()).toMatch(/^Cheese(?:\s|$)/);
     expect(pick.querySelector('[data-test^="option-allergens-"]')!.textContent).toContain("Milk");
     expect(withBacon!.querySelector("[data-draft-extra]")!.textContent).toMatch(
       /Bacon\s*Not offered now/,

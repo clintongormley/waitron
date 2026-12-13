@@ -17,8 +17,9 @@ import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { quantityText } from "./dish-format.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { countedExtraText, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { dotPartStyles } from "./dot-parts.js";
+import { optionAnswers, optionNames } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
@@ -28,6 +29,7 @@ import {
   discountQuantity,
   endColumnMore,
   endColumnMoreReach,
+  kitchenNoteText,
   moreRingInside,
   openPortionRowStyles,
   openRowBox,
@@ -46,8 +48,10 @@ import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
 
-export function pickQuantityBadge(quantity: number): string {
-  return quantity > 1 ? ` ×${quantity}` : "";
+export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">, sent = false) {
+  return sent && extra.quantity > 1
+    ? countedExtraText(extra.name, String(extra.quantity))
+    : kitchenExtraLabel({ name: extra.name, perDish: extra.quantity });
 }
 
 export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
@@ -118,13 +122,28 @@ export function lineMarks(line: OrderLine, { withEnded = true }: { withEnded?: b
   }`;
 }
 
+export function draftPortionMore(
+  line: OrderLine,
+  extras: readonly TemplateResult[],
+  labelNote: boolean,
+): TemplateResult | typeof nothing {
+  const { note, optionSnapshots } = line;
+  return rowMore([
+    ...extras,
+    ...optionNames(optionSnapshots),
+    ...(note ? [labelNote ? kitchenNoteText(note) : note] : []),
+  ]);
+}
+
+export type DraftPortionRow = "portion" | "folded" | "splittable";
+
 export interface DraftRowView {
   line: OrderLine;
   index: number;
   price: Decimal;
   priceBefore?: Decimal;
   sent?: boolean;
-  portion?: boolean;
+  portion?: Exclude<DraftPortionRow, "folded">;
   coursePrice?: CoursePrice;
   /** The dish's own allergen and diet icons. */
   nutrition: TemplateResult | typeof nothing;
@@ -178,8 +197,8 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
     t("table.select_line"),
     `${lineProductName(line.product)} ${quantity}`,
     ...(guest === undefined ? [] : [guest]),
-    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(
-      (extra) => `${extra.name}${pickQuantityBadge(extra.quantity)}`,
+    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
+      orderExtraLabel(extra),
     ),
     ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
     ...(line.note === undefined ? [] : [line.note]),
@@ -194,17 +213,18 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
+  const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const quantity = isCounted(line) ? quantityText(line.quantity) : quantityLabel(line);
   const price =
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
       : coursePriceText(view.coursePrice);
-  const more = [
+  const extras = [
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
       return html`<span data-draft-extra
-        >${extra.name}${pickQuantityBadge(extra.quantity)}${
+        >${orderExtraLabel(extra, view.sent)}${
           own
             ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`)
             : nothing
@@ -214,13 +234,18 @@ export function draftRow(view: DraftRowView): TemplateResult {
     ...(line.notOfferedExtras ?? []).map(
       (extra) =>
         html`<span data-draft-extra
-          >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
+          >${orderExtraLabel(extra, view.sent)}${notOfferedMarker()}</span
         >`,
     ),
-    ...(line.optionSnapshots ?? []).map(
-      (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
-    ),
   ];
+  const more = splittable
+    ? draftPortionMore(line, extras, true)
+    : rowMore([
+        ...extras,
+        ...(line.optionSnapshots ?? []).map(
+          (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
+        ),
+      ]);
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   return html`<slot name=${`before-${index}`}></slot>
     <div
@@ -228,7 +253,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       part=${view.opened ? "entry opened-entry" : "entry"}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened}
-      ?data-draft-portion=${view.portion}
+      ?data-draft-portion=${view.portion === "portion"}
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
@@ -256,7 +281,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
               withEnded: false,
             })}</span
-          >${rowMore(more)}${rowNote(line.note)}</span
+          >${more}${splittable ? nothing : rowNote(line.note)}</span
         >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
         ${
           view.priceBefore === undefined
@@ -290,8 +315,15 @@ const LEAD_WIDTH = css`var(--wt-tap-min)`;
 const OPEN_MARGIN_START = css`var(--draft-open-margin-start, ${OPEN_MARGIN})`;
 export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
+const draftPortionNoteStyles = css`
+  .row-more .visually-hidden {
+    ${visuallyHiddenStyles}
+  }
+`;
+
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
+  ${draftPortionNoteStyles}
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
   }
@@ -395,9 +427,6 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-grip-box] {
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
   }
-  :host .order-lines > .entry.draft-row[data-ticked] {
-    --draft-row-fill: var(--wt-color-surface-lifted);
-  }
   :host .draft-row[data-grip-box] > .draft-row-grip {
     display: grid;
   }
@@ -437,11 +466,15 @@ export const draftRowStyles = css`
     --draft-row-fill: var(--wt-color-surface-lifted);
     background: var(--draft-row-fill);
   }
+  :host .order-lines > .entry.draft-row[data-ticked]:not([data-open]) {
+    --draft-row-fill: var(--wt-color-surface-lifted);
+    background: var(--draft-row-fill);
+  }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
     ${openPortionRowStyles}
   }
   :host .order-lines > .entry.draft-row[data-plain][data-draft-portion]:not([data-open]) {
-    padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-5));
+    padding-inline-start: calc(var(--till-row-start, var(--wt-space-3)) + var(--wt-space-5));
   }
   :host .draft-row[data-draft-portion][data-single]:not([data-selecting]) .row-qty {
     color: var(--wt-color-text-muted);
@@ -672,6 +705,8 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${draftPortionNoteStyles}
+  ${dotPartStyles}
   ${quantitySizerStyles}
   ${allergenChipStyles}
   ${dietBadgeStyles}
@@ -704,6 +739,13 @@ export const draftRowSlotStyles = css`
     color: var(--wt-color-text-muted);
     font: inherit;
     cursor: pointer;
+  }
+  .draft-row-select:focus-visible {
+    outline: none;
+  }
+  .draft-row-select:focus-visible .draft-select-box {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
   }
   .draft-row-select {
     width: ${LEAD_WIDTH};
@@ -756,11 +798,6 @@ export const draftRowSlotStyles = css`
     z-index: 1;
     justify-items: center;
     padding-inline-start: 0;
-    outline: none;
-  }
-  .draft-row-select[data-until-focused]:focus-visible .draft-select-box {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
   }
   /* A course's rows share one parent, so only the very next sibling is this row's own box. */
   .draft-grip:has(+ .draft-row-select[data-until-focused]:focus-visible) {
@@ -870,7 +907,7 @@ export const draftRowSlotStyles = css`
     visibility: hidden;
   }
   .draft-family-controls[data-plain] {
-    grid-template-columns: var(--wt-space-3) minmax(0, 1fr);
+    grid-template-columns: var(--till-row-start) minmax(0, 1fr);
   }
   .draft-family-controls > .draft-family-row {
     grid-column: 2;
@@ -901,6 +938,12 @@ export const draftRowSlotStyles = css`
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
+  .draft-family-row:has(.row-more) {
+    padding-block: var(--wt-space-2);
+  }
+  .draft-family-row .row-more > .dot-part {
+    text-wrap: balance;
+  }
   .draft-family-row:disabled {
     cursor: default;
   }
@@ -925,6 +968,10 @@ export const draftRowSlotStyles = css`
   .draft-family-row .row-qty {
     ${quantityCell}
     font-weight: var(--wt-font-weight-bold);
+  }
+  till-basket[counter-round] .draft-family-controls[data-plain] .row-qty {
+    min-width: calc(var(--wt-space-6) + var(--wt-space-4));
+    padding-inline-end: var(--wt-space-4);
   }
   .draft-family-row .row-name {
     min-width: 0;

@@ -84,7 +84,7 @@ import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { kitchenExtraLabel, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { sellsFrom } from "../state/ended-menus.js";
 import "../widgets/basket.js";
@@ -1926,12 +1926,12 @@ export class TillTableOrderScreen extends LitElement {
       ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map(
         (answer) => html`<span class="modifier-answer">${answer}</span>`,
       )}
-      ${(line.extras ?? []).map((extra) => {
-        const extraName = extra.name || t("basket.not_offered");
-        return html`<span class="modifier-answer"
-          >${extra.quantity > 1 ? `${extraName} ×${extra.quantity}` : extraName}</span
-        >`;
-      })}
+      ${(line.extras ?? []).map(
+        (extra) =>
+          html`<span class="modifier-answer"
+            >${kitchenExtraLabel({ name: extra.name || t("basket.not_offered"), perDish: extra.quantity })}</span
+          >`,
+      )}
       ${
         line.note === undefined
           ? nothing

@@ -13,7 +13,7 @@ import { quantityLabel } from "../state/order-line.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
-import { trimQuantity } from "./dish-format.js";
+import { kitchenExtraLabel, trimQuantity } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { unsentNutrition } from "./unsent-nutrition.js";
@@ -206,7 +206,12 @@ export class TillLastAdded extends LitElement {
         >
           <span class="last-added-name">${name}${icons}${quantity}</span>
           ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<span class="modifier-answer">${answer}</span>`)}
-          ${(line.extras ?? []).map((extra) => html`<span class="modifier-answer">${extra.name || t("basket.not_offered")}${extra.quantity > 1 ? ` ×${extra.quantity}` : ""}</span>`)}
+          ${(line.extras ?? []).map(
+            (extra) =>
+              html`<span class="modifier-answer"
+                >${kitchenExtraLabel({ name: extra.name || t("basket.not_offered"), perDish: extra.quantity })}</span
+              >`,
+          )}
           ${line.note === undefined ? nothing : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`}
         </button>
       </div>

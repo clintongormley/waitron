@@ -208,7 +208,15 @@ for (const locale of ["en-GB", "es-ES"])
             ...el.shadowRoot!.querySelectorAll<HTMLElement>(".line-total, .option-total"),
           ];
           expect(amounts).toHaveLength(3);
-          expect(el.shadowRoot!.querySelector(".option .qty")?.textContent?.trim()).toBe("4");
+          const extra = el.shadowRoot!.querySelector(".option")!;
+          expect(extra.querySelector(".qty")?.textContent?.trim()).toBe("4");
+          expect(extra.querySelector(".name")?.textContent?.trim()).toBe(
+            "Mature farmhouse sheep cheese",
+          );
+          expect(extra.querySelector(".option-total")?.textContent?.trim()).toBe(
+            locale === "es-ES" ? "5,00\u00a0€" : "€5.00",
+          );
+          expect(extra.querySelector("[data-remove-extra]")).not.toBeNull();
           const right = amounts[0]!.getBoundingClientRect().right;
           for (const amount of amounts)
             expect(Math.abs(amount.getBoundingClientRect().right - right)).toBeLessThanOrEqual(1);

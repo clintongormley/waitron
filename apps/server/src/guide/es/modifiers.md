@@ -183,8 +183,11 @@ El operador lee siempre el nombre del personal. La caja es una pantalla para el 
 comensal es lo que imprime el ticket, y el de la estación es lo que imprime la comanda de estación.
 
 Cada extra elegido se convierte en su propia línea sangrada bajo el plato en la cesta, con su propio
-precio y sus propios alérgenos y etiquetas dietéticas, nunca sumados a los del plato. Una respuesta de
-opciones no cuesta nada y acompaña como texto a la línea del plato.
+precio y sus propios alérgenos y etiquetas dietéticas, nunca sumados a los del plato. En un plato
+nuevo, verás **2 × Aceitunas** si cada ración lleva dos selecciones y **Aceitunas** si lleva una.
+Las raciones iguales pueden agruparse en una fila. Debajo del plato se ven sus extras, opciones
+y nota, como **2 × Aceitunas · Al punto · Sin sal**. Una ración con otras elecciones tiene su propia
+fila. Una respuesta de opciones no cuesta nada y aparece como texto en la línea del plato.
 
 Un pedido guarda las respuestas que recibió. Un extra conserva el producto y la lista de la que se
 eligió, así que otra lista que ofrece el mismo producto no puede ocupar su lugar sin avisar.

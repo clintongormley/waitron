@@ -1072,10 +1072,10 @@ describe("till-counter-screen", () => {
     },
   );
 
-  it("folds a mixed Counter family on screen and retains both cups", async () => {
+  it("folds two matching Counter portions and keeps the edited cup separate", async () => {
     const product = { ...coffee, menuItemId: "offer-coffee" };
     const store = new WorkingOrderStore();
-    store.addProduct(product, "2");
+    store.addProduct(product, "3");
     const { el } = await mount({ store });
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
@@ -1084,15 +1084,86 @@ describe("till-counter-screen", () => {
     await el.updateComplete;
     const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
     expect(fold).toBeVisible();
+    expect(fold?.dataset.draftFamilyMembers).toBe("0,2");
+    await basket.updateComplete;
+    expect(
+      [...basket.shadowRoot!.querySelectorAll("[data-draft-row]")].map((row) =>
+        row.getAttribute("data-draft-row"),
+      ),
+    ).toEqual(["0", "2", "1"]);
     await userEvent.click(fold!);
-    expect(fold?.getAttribute("aria-expanded")).toBe("false");
     expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
-      ["1", undefined],
+      ["2", undefined],
       ["1", "With milk"],
     ]);
-    await userEvent.click(fold!);
-    expect(fold?.getAttribute("aria-expanded")).toBe("true");
+    expect(store.setLineDetails(1, { quantity: "1", note: "", selection: {} })).toBe(true);
+    await el.updateComplete;
+    expect(basket.querySelector("[data-fold-draft-family]")).toBeNull();
+    expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
+      ["2", undefined],
+      ["1", undefined],
+    ]);
   });
+
+  it.each([
+    [390, undefined],
+    [1280, undefined],
+    [390, 41],
+  ])(
+    "keeps a Counter fold's details and alignment at %i px (round %s)",
+    async (width, roundNumber) => {
+      await pageAt(width, 844);
+      const product = { ...coffee, menuItemId: "offer-coffee" };
+      const store = new WorkingOrderStore();
+      store.addProduct(product, "2");
+      store.setLineDetails(0, {
+        quantity: "2",
+        note: "No sugar",
+        selection: {
+          extras: [
+            { listId: "extras", productId: "shot", name: "Shot", price: "0.50", quantity: 2 },
+          ],
+          optionSnapshots: [
+            {
+              listName: { en: "Milk" },
+              listCustomerName: null,
+              listKitchenName: "Milk",
+              labelName: {},
+              labelCustomerName: null,
+              labelKitchenName: "Standard",
+            },
+          ],
+        },
+      });
+      const { el } = await mount({ store, roundNumber });
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const row = basket.shadowRoot!.querySelector("[data-draft-row]")!;
+      const starts = (header: Element) =>
+        [".row-qty", ".row-name"].map(
+          (selector) => header.querySelector(selector)!.getBoundingClientRect().left,
+        );
+      const details = (header: Element) => {
+        const detail = header.querySelector(".row-more")!.cloneNode(true) as Element;
+        detail.querySelector(".visually-hidden")?.remove();
+        return detail.textContent!.trim();
+      };
+      const closedPosition = starts(row);
+      expect.soft(details(row)).toBe("2 × Shot · No sugar");
+      expect.soft(row).toHaveAccessibleName(/Note for the kitchen: No sugar/);
+      expect(row.querySelector(".row-note")).toBeNull();
+
+      await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
+      const heading = basket.querySelector("[data-fold-draft-family]")!;
+      expect(details(heading)).toBe("2 × Shot · No sugar");
+      expect(starts(heading)).toEqual(closedPosition);
+      const portions = basket.shadowRoot!.querySelectorAll("[data-draft-portion]");
+      expect(portions).toHaveLength(2);
+      for (const portion of portions) {
+        expect(starts(portion)).toEqual(closedPosition.map((start) => start + 24));
+      }
+      expect(portions[0]!.querySelector(".row-note")).toHaveTextContent("No sugar");
+    },
+  );
 
   it("keeps a saved group with just one id together", async () => {
     const product = { ...coffee, menuItemId: "offer-coffee" };

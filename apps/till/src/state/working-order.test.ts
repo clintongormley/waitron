@@ -106,6 +106,71 @@ describe("WorkingOrderStore", () => {
     },
   );
 
+  it("folds matching saved portions and keeps a second matching pair available", () => {
+    const store = new WorkingOrderStore();
+    const product = { ...coffee, menuItemId: "offer-cafe" };
+    const ids = ["cup-one", "cup-two", "cup-three", "cup-four"];
+    store.loadFrom("parked", [
+      { product, quantity: "4", workingOrderLineId: ids[0], portionLineIds: ids },
+    ]);
+    store.splitLine(0);
+    const [first, second, , fourth] = store.lines;
+    second!.optionSnapshots = fourth!.optionSnapshots = [
+      {
+        listName: { en: "Milk" },
+        listCustomerName: null,
+        listKitchenName: null,
+        labelName: { en: "Oat milk" },
+        labelCustomerName: null,
+        labelKitchenName: null,
+      },
+    ];
+    store.foldSplitFamily(first!);
+    expect(
+      store.lines.map(({ workingOrderLineId, portionLineIds }) => [
+        workingOrderLineId,
+        portionLineIds,
+      ]),
+    ).toEqual([
+      [ids[0], [ids[0], ids[2]]],
+      [ids[1], undefined],
+      [ids[3], undefined],
+    ]);
+    expect(store.portionsOf(second!)).toEqual([second, fourth]);
+    expect(store.splitFamily(second!)).toEqual([second, fourth]);
+    expect(store.splitFamily(first!)).toBeUndefined();
+    expect(store.total).toBe("6.00");
+  });
+
+  it("keeps an edited quantity on its saved portion when the other two fold", () => {
+    const store = new WorkingOrderStore();
+    const product = { ...coffee, menuItemId: "offer-cafe" };
+    store.loadFrom("parked", [
+      {
+        product,
+        quantity: "3",
+        workingOrderLineId: "cup-one",
+        portionLineIds: ["cup-one", "cup-two", "cup-three"],
+      },
+    ]);
+    store.splitLine(0);
+    const [first, second] = store.lines;
+    store.setLineQuantity(1, "2");
+    store.foldSplitFamily(second!);
+    expect(store.lines).toHaveLength(3);
+    store.foldSplitFamily(first!);
+    expect(store.lines).toEqual([
+      expect.objectContaining({
+        workingOrderLineId: "cup-one",
+        quantity: "2",
+        portionLineIds: ["cup-one", "cup-three"],
+      }),
+      expect.objectContaining({ workingOrderLineId: "cup-two", quantity: "2", noMerge: true }),
+    ]);
+    expect(store.portionsOf(second!)).toBeUndefined();
+    expect(store.total).toBe("6.00");
+  });
+
   it("does not fold an ordinary row with no split family", () => {
     const store = new WorkingOrderStore();
     store.loadFrom("draft", [{ product: coffee, quantity: "2" }]);

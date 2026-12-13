@@ -2,13 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pageAt, pressTick, resetPage } from "../widgets/test-helpers.js";
 import {
   beer,
   burger,
   flan,
   ham,
   mount,
+  resized,
   showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
@@ -16,6 +17,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
+afterEach(resetPage);
 
 const split = (el: TillTableOrderScreen, index = 0) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-split-draft-line="${index}"]`);
@@ -154,6 +156,7 @@ it("A803: offers no split for a 200 ml line in a measure unit with no decimals",
 it("folds the displayed portions without changing their saved lines", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.draftLineId = "saved-first";
+  for (const line of draft.lines) line.note = "No salt";
   draft.markPersisted();
   const lines = [...draft.lines];
   const changed = vi.fn();
@@ -163,6 +166,7 @@ it("folds the displayed portions without changing their saved lines", async () =
   await userEvent.click(header);
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  expect(fold(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("No salt");
   expect(draft.lines).toEqual(lines);
   expect(draft.lines[0]).toBe(lines[0]);
   expect(draft.total).toBe("9.00");
@@ -182,12 +186,23 @@ it("adds a matching menu tap to an already open family", async () => {
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
 });
 
-it("folds a mixed family with the individual picks and the sum of their prices", async () => {
+it("folds the matching pair and keeps the third portion separate", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.extras = [
-    { listId: "side", productId: "chips", name: "Chips", price: "1.00", quantity: 1 },
+    { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
   ];
   draft.lines[1]!.extras = [...draft.lines[0]!.extras];
+  draft.lines[0]!.note = draft.lines[1]!.note = "No salt";
+  draft.lines[0]!.optionSnapshots = draft.lines[1]!.optionSnapshots = [
+    {
+      listName: { en: "Cooking" },
+      listCustomerName: { en: "Temperature" },
+      listKitchenName: "Temp",
+      labelName: { en: "Medium" },
+      labelCustomerName: { en: "Pink" },
+      labelKitchenName: "MED",
+    },
+  ];
   draft.lines[2]!.extras = [
     { listId: "side", productId: "salad", name: "Salad", price: "2.00", quantity: 1 },
   ];
@@ -196,13 +211,147 @@ it("folds a mixed family with the individual picks and the sum of their prices",
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
+  expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
   expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "2 Chips · 1 Salad",
+    "2 × Chips · Medium · No salt",
   );
-  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€13.00");
+  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€8.00");
   const basket = control.closest("till-basket")!;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(0);
+  expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(1);
+  expect(basket.shadowRoot!.querySelector('[data-draft-row="2"]')?.textContent).toContain("Salad");
+  const tick = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!;
+  await pressTick(tick);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-remove]")?.getAttribute("aria-label")).toBe(
+    "Remove 2",
+  );
+  await userEvent.keyboard("{Escape}");
+  const first = draft.lines[0]!;
+  expect(
+    draft.setLineDetails(2, {
+      quantity: "1",
+      note: first.note!,
+      selection: { extras: first.extras, optionSnapshots: first.optionSnapshots },
+    }),
+  ).toBe(true);
+  await el.updateComplete;
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+});
+
+it("keeps space above and below a folded summary that wraps on a phone", async () => {
+  await pageAt(390, 844);
+  const { el, draft } = await expandedUnits();
+  await resized(el);
+  for (const line of draft.lines)
+    line.note = "No salt, please. Serve with ice and two separate glasses.";
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const row = fold(el)!;
+  const words = row.querySelector(".row-text")!.getBoundingClientRect();
+  const summary = row.querySelector(".row-more")!;
+  const text = document.createRange();
+  text.selectNodeContents(summary.querySelector(".dot-part")!);
+  expect(new Set([...text.getClientRects()].map(({ top }) => top)).size).toBeGreaterThan(1);
+  const bounds = row.getBoundingClientRect();
+  expect(words.top - bounds.top).toBeGreaterThanOrEqual(7);
+  expect(bounds.bottom - words.bottom).toBeGreaterThanOrEqual(7);
+});
+
+it("draws the selected portion with a different fill from its neighbours", async () => {
+  const { el } = await expandedUnits();
+  const tick = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+  await pressTick(tick);
+  await el.updateComplete;
+  expect(tick.getAttribute("aria-checked")).toBe("true");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  const selected = basket.shadowRoot!.querySelector('[data-draft-row="0"]')!.closest(".entry")!;
+  const neighbour = basket.shadowRoot!.querySelector('[data-draft-row="1"]')!.closest(".entry")!;
+  expect(getComputedStyle(selected).backgroundColor).not.toBe(
+    getComputedStyle(neighbour).backgroundColor,
+  );
+
+  await userEvent.click(fold(el)!);
+  await el.updateComplete;
+  expect(fold(el)!.getAttribute("aria-checked")).toBe("true");
+  expect(getComputedStyle(fold(el)!).backgroundColor).toBe(
+    getComputedStyle(selected).backgroundColor,
+  );
+});
+
+it("keeps a short kitchen note together when the folded line wraps", async () => {
+  const { el, draft } = await expandedUnits();
+  for (const line of draft.lines) {
+    line.note = "No salt";
+    line.extras = [
+      { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
+    ];
+  }
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  summary.style.inlineSize = "88px";
+  const parts = summary.querySelectorAll(":scope > .dot-part");
+  expect(parts[1]?.textContent?.trim()).toBe("No salt");
+  const note = document.createRange();
+  note.selectNodeContents(parts[1]!);
+  expect(note.getClientRects()).toHaveLength(1);
+  expect(note.getBoundingClientRect().top).toBeGreaterThan(parts[0]!.getBoundingClientRect().top);
+});
+
+it("keeps the separator beside the detail it follows when the folded line wraps", async () => {
+  const { el, draft } = await expandedUnits();
+  for (const line of draft.lines) {
+    line.note = "Serve with ice";
+    line.extras = [
+      { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
+    ];
+  }
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  const first = summary.querySelector(":scope > .dot-part")!;
+  const words = first.querySelector(":scope > span:first-child")!;
+  const dot = first.querySelector(":scope > .dot")!;
+  summary.style.inlineSize = "max-content";
+  summary.style.inlineSize = `${Math.ceil(first.getBoundingClientRect().width)}px`;
+  const lastWord = [...words.getClientRects()].at(-1)!;
+  const separator = dot.getBoundingClientRect();
+  expect(lastWord.bottom).toBeGreaterThan(separator.top);
+  expect(lastWord.top).toBeLessThan(separator.bottom);
+});
+
+it("keeps the keyboard focus outline clear of the selected portion's quantity", async () => {
+  await pageAt(390, 844);
+  const { el } = await expandedUnits();
+  await resized(el);
+  const tick = () => el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+  await pressTick(tick());
+  await el.updateComplete;
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  expect(tick().matches(":focus-visible")).toBe(true);
+  expect(tick().getAttribute("aria-checked")).toBe("true");
+  const quantity = basket.shadowRoot!.querySelector('[data-draft-row="0"] .row-qty')!;
+  const rightEdges = [tick(), tick().querySelector(".draft-select-box")!].flatMap((element) => {
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+    return outlineStyle === "none"
+      ? []
+      : [
+          element.getBoundingClientRect().right +
+            parseFloat(outlineWidth) +
+            parseFloat(outlineOffset),
+        ];
+  });
+  expect(rightEdges).not.toHaveLength(0);
+  expect(Math.max(...rightEdges)).toBeLessThanOrEqual(quantity.getBoundingClientRect().left);
 });
 
 it.each([false, true])(
@@ -280,7 +429,7 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
     ),
   };
   const extras = [
-    { listId: "list-extras", productId: "p-bacon", name: "Chips", price: "1.00", quantity: 1 },
+    { listId: "list-extras", productId: "p-bacon", name: "Chips", price: "1.00", quantity: 2 },
   ];
   const { el } = await mount();
   const draft = store(el);
@@ -292,6 +441,7 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
   draft.addMerging(product, "1", { extras });
   await el.updateComplete;
   const group = fold(el)!;
+  expect(group.querySelector(".row-more")?.textContent?.trim()).toMatch(/^2 × Chips\s+Vegan$/);
   const label = group.querySelector("[data-diet=vegan]")!;
   expect(label).toBeVisible();
   expect(getComputedStyle(label).color).toBe(
