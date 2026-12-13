@@ -175,7 +175,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             ? []
             : day
               ? this.tillUse
-                ? tillUseRows(day)
+                ? tillUseRows(day, this.tillUse)
                 : fixMyHoursRows(day, this.missingKinds)
               : this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
@@ -210,7 +210,9 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    if (!changed.has("open") || !this.open || !this.managerDay?.item) return;
+    if (!changed.has("open") || !this.open) return;
+    if (this.tillUse && this.#fixDay()) void this.#focusFirstChoice();
+    if (!this.managerDay?.item) return;
     void this.renderRoot.querySelector("wt-dialog")?.updateComplete.then(() => {
       if (this.open)
         this.renderRoot
@@ -261,14 +263,25 @@ export class AttendanceCorrectionDialog extends LitElement {
   /** Opens a choice's time step, or the choices again, with the day's times as recorded. */
   async #tillUseGo(choice?: TillUseChoice): Promise<void> {
     const day = this.#fixDay();
-    if (!day || this.busy || this.blocked) return;
+    if (!day || !this.tillUse || this.busy || this.blocked) return;
     this.tillUseStep = choice;
-    this.draft = { rows: tillUseRows(day, choice), reason: "" };
+    this.draft = { rows: tillUseRows(day, this.tillUse, choice), reason: "" };
     this.#baseline = structuredClone(this.draft);
     this.#scope?.commit(this.#baseline);
     this.#feedback.reset();
     if (choice)
       await this.#focus(`[name="attendanceTime${tillUseShownRows(this.draft.rows, choice)[0]}"]`);
+    else await this.#focusFirstChoice();
+  }
+  /** A choice row draws its button in its own shadow root, so the dialog's opening focus passes
+   * over it. */
+  async #focusFirstChoice(): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("wt-dialog")?.updateComplete;
+    const row =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(".till-use-choice");
+    await row?.updateComplete;
+    if (this.open) row?.shadowRoot?.querySelector("button")?.focus();
   }
   #shifts(): Map<number, number[]> {
     const shifts = new Map<number, number[]>();

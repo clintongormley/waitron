@@ -1,7 +1,11 @@
+import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup } from "@waitron/ui/src/test-helpers.js";
+import { userEvent } from "vitest/browser";
+import { LeaveController } from "@waitron/ui";
+import { cleanup, host, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { fixDay } from "../../test/fix-my-hours-fixtures.js";
 import {
+  field,
   fill,
   mountDialog,
   save as send,
@@ -65,6 +69,13 @@ async function back(el: AttendanceCorrectionDialog) {
   await el.updateComplete;
   await dialog(el).updateComplete;
 }
+/** The label of the choice row whose button holds focus, or the name of what else holds it. */
+const focused = (el: AttendanceCorrectionDialog) => {
+  const active = root(el).activeElement;
+  if (active?.localName !== "wt-menu-row") return active?.localName ?? "nothing";
+  const row = active as HTMLElementTagNameMap["wt-menu-row"];
+  return row.shadowRoot!.activeElement?.localName === "button" ? row.label : "the row's host";
+};
 
 describe("Fix my hours from a till-use question: the choices", () => {
   it("keeps the till use at the top under the title and date, and offers the shift's clock-in before it", async () => {
@@ -264,3 +275,158 @@ describe("Fix my hours from a till-use question: the time", () => {
     await expect.poll(() => [closed, el.open]).toEqual([1, false]);
   });
 });
+
+describe("Fix my hours from a till-use question after midnight", () => {
+  const night: Times = [
+    ["in", "2026-11-26T20:00"],
+    ["out", "2026-11-27T01:30"],
+  ];
+  const helpTexts = (el: AttendanceCorrectionDialog) =>
+    [...root(el).querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]')].map(
+      ({ helpText }) => helpText,
+    );
+
+  for (const [times, choice, first, second] of [
+    [night, "Add a separate shift", "attendanceTime2", "attendanceTime3"],
+    [[], "Add a shift", "attendanceTime0", "attendanceTime1"],
+  ] as const) {
+    it(`dates the times of "${choice}" on the till use's night, and refuses a clock-in that is not on the work date`, async () => {
+      const el = await mount([...times], "2026-11-27T01:50");
+      const seen = watch(el);
+      await choose(el, choice);
+      await fill(el, first, "01:40");
+      await fill(el, second, "02:00");
+      await fill(el, "attendanceReason", "Cashed up after my shift.");
+      expect(helpTexts(el)).toEqual(["Fri 27 Nov", "Fri 27 Nov"]);
+      expect(root(el).querySelector(".preview")).toBeNull();
+      send(el).click();
+      await el.updateComplete;
+      expect(seen).toEqual([]);
+      const clockIn = field(el, first) as HTMLElementTagNameMap["wt-input"];
+      expect(clockIn.error).toBe("Use the work date for a new clock-in.");
+    });
+  }
+});
+
+describe("Fix my hours from a till-use question: focus", () => {
+  it("opens on the first choice", async () => {
+    const el = await mount(twoShifts, "2026-11-26T17:45");
+    await expect.poll(() => focused(el)).toBe("Change clock-out");
+  });
+
+  it("puts focus on the first choice after Back", async () => {
+    const el = await mount(twoShifts, "2026-11-26T17:45");
+    await choose(el, "Change clock-in");
+    await expect.poll(() => root(el).activeElement?.getAttribute("name")).toBe("attendanceTime2");
+    await userEvent.click(dialog(el).shadowRoot!.querySelector<HTMLElement>("wt-button.back")!);
+    await el.updateComplete;
+    await expect.poll(() => focused(el)).toBe("Change clock-out");
+  });
+});
+
+describe("Fix my hours from a till-use question: leaving", () => {
+  const leaveApp = async () => {
+    const app = await mountElement("<till-use-leave-app></till-use-leave-app>");
+    const form = app.shadowRoot!.querySelector<AttendanceCorrectionDialog>(
+      "workforce-attendance-correction-dialog",
+    )!;
+    await form.updateComplete;
+    await dialog(form).updateComplete;
+    let closed = 0;
+    form.addEventListener("correction-cancel", () => closed++);
+    return {
+      form,
+      closed: () => closed,
+      question: () => app.shadowRoot!.querySelector("wt-unsaved-changes")!,
+    };
+  };
+
+  it("closes a separate shift with nothing typed without asking", async () => {
+    const { form, closed, question } = await leaveApp();
+    await choose(form, "Add a separate shift");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(closed).toBe(1);
+    expect(question().open).toBe(false);
+  });
+
+  it("asks before closing a separate shift with a time typed", async () => {
+    const { form, closed, question } = await leaveApp();
+    await choose(form, "Add a separate shift");
+    await fill(form, "attendanceTime2", "16:40");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => question().open).toBe(true);
+    expect(closed()).toBe(0);
+  });
+});
+
+describe("Fix my hours from a till-use question: the look", () => {
+  const box = (node: Element) => node.getBoundingClientRect();
+  const gap = (above: Element, below: Element) => Math.round(box(below).top - box(above).bottom);
+
+  it("draws the till use with no fill and spaces the labels and choices as drawn", async () => {
+    const el = await mount(twoShifts, "2026-11-26T17:45");
+    host.setAttribute("data-theme", "dark");
+    const tillRow = root(el).querySelector(".till-use > [data-till-use]")!;
+    const [shift1, shift2] = root(el).querySelectorAll("[data-group-label]");
+    const [out, clockIn, separate] = root(el).querySelectorAll(".till-use-choice");
+    const probe = document.createElement("div");
+    probe.style.background = "var(--wt-color-surface)";
+    host.append(probe);
+    const choice = getComputedStyle(out!);
+    expect({
+      tillRowLabelColumn: getComputedStyle(tillRow).gridTemplateColumns.split(" ")[0],
+      tillRowFill: getComputedStyle(tillRow).backgroundColor,
+      choiceFill: choice.backgroundColor,
+      corner: choice.borderTopLeftRadius,
+      spacing: [
+        gap(tillRow, shift1!),
+        gap(shift1!, out!),
+        gap(out!, shift2!),
+        gap(shift2!, clockIn!),
+        gap(clockIn!, separate!),
+      ],
+    }).toEqual({
+      tillRowLabelColumn: "110px",
+      tillRowFill: "rgba(0, 0, 0, 0)",
+      choiceFill: getComputedStyle(probe).backgroundColor,
+      corner: "12px",
+      spacing: [16, 8, 16, 8, 16],
+    });
+    expect(getComputedStyle(probe).backgroundColor).toBe("rgb(25, 28, 34)");
+  });
+
+  it("puts the first choice 16 under the till use where there is no label, and a time 8 under its label", async () => {
+    const blank = await mount([], "2026-11-26T16:52");
+    const tillRow = root(blank).querySelector(".till-use > [data-till-use]")!;
+    expect(gap(tillRow, root(blank).querySelector(".till-use-choice")!)).toBe(16);
+    cleanup();
+    const el = await mount(evening, "2026-11-26T16:52");
+    await choose(el, "Change clock-in");
+    const label = root(el).querySelector("[data-group-label]")!;
+    expect([
+      gap(root(el).querySelector(".till-use > [data-till-use]")!, label),
+      gap(label, root(el).querySelector(".fix-time")!),
+    ]).toEqual([16, 8]);
+  });
+});
+
+class TillUseLeaveApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  readonly #day = fixDay(evening);
+  readonly #tillUse = used("2026-11-26T16:52");
+  override render() {
+    return html`<workforce-attendance-correction-dialog
+        .open=${true}
+        .workerDay=${this.#day}
+        .tillUse=${this.#tillUse}
+        timeZone="Europe/Madrid"
+      ></workforce-attendance-correction-dialog>
+      ${this.leave.render({
+        heading: "Unsaved changes",
+        message: "Leave?",
+        keepLabel: "Keep",
+        discardLabel: "Discard",
+      })}`;
+  }
+}
+customElements.define("till-use-leave-app", TillUseLeaveApp);

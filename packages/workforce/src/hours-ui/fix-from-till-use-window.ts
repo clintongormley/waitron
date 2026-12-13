@@ -6,23 +6,37 @@ import { tillUseChoices, type TillUseChoice } from "./fix-from-till-use.js";
 import { fixMyHoursFields, type FixFieldsContext } from "./fix-my-hours-fields.js";
 import { fixMyHoursRows, withShiftDates, type FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
-import { tillUsedRow, timeRowStyles } from "./till-used-row.js";
-import { timeDraft, validTime } from "./time.js";
+import { tillUsedRow, timeRowStylesWithin } from "./till-used-row.js";
+import { storedAttendanceTime, timeDraft, validTime } from "./time.js";
 
 export type TillUse = { at: string; offsetMinutes: number };
 
 /** The rows of the day for a choice: the day's own rows, with an empty clock-in and clock-out
- * added for a separate shift. A day with no recorded shift already holds that empty pair. */
-export function tillUseRows(day: AttendanceDayView, choice?: TillUseChoice): FixRow[] {
+ * added for a separate shift. A day with no recorded shift already holds that empty pair. A new
+ * shift is dated on the till use's calendar date, the next day for a till use after midnight. */
+export function tillUseRows(
+  day: AttendanceDayView,
+  tillUse: TillUse,
+  choice?: TillUseChoice,
+): FixRow[] {
   const rows = fixMyHoursRows(day, []);
-  if (choice?.kind !== "separate-shift") return rows;
+  if (choice?.kind === "change" || !choice) return rows;
+  const date = storedAttendanceTime(tillUse.at, tillUse.offsetMinutes).slice(0, 10);
   const shift = Math.max(...rows.map((row) => row.shift ?? 0)) + 1;
-  const added = (["in", "out"] as const).map((kind) => ({
-    ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }),
-    kind,
-    shift,
-  }));
-  return withShiftDates([...rows, ...added], day.date);
+  const added =
+    choice.kind === "separate-shift"
+      ? (["in", "out"] as const).map((kind) => ({
+          ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }),
+          kind,
+          shift,
+        }))
+      : [];
+  return withShiftDates(
+    [...rows, ...added].map((row) =>
+      row.kind === "in" && "missingKind" in row.target ? { ...row, date } : row,
+    ),
+    day.date,
+  );
 }
 
 /** The indices of the rows the time step shows; every other row is hidden but still counted. */
@@ -104,23 +118,32 @@ export function tillUseFields(
 }
 
 export const tillUseStyles = [
-  timeRowStyles,
+  timeRowStylesWithin(":where(.till-use)"),
   css`
+    /* The window's fields sit a grid gap apart; the margins below make the drawn spacing: 16 under
+       the till use and between choices, 8 under a label. */
     .till-use {
-      margin: 0;
+      margin: 0 0 var(--wt-space-1);
     }
     :host .till-use > .time-row[data-till-use] {
       padding-inline: 0;
       border-block: 1px solid var(--wt-color-border);
+      background: none;
     }
     .group-label {
       ${menuSheetSectionHeadingStyles}
-      padding-block-end: 0;
+      padding-block: 0;
       padding-inline: var(--wt-space-1);
+      margin-block-end: calc(-1 * var(--wt-space-1));
+    }
+    .till-use-choice + .till-use-choice,
+    .till-use-choice + .group-label {
+      margin-block-start: var(--wt-space-1);
     }
     .till-use-choice {
       border: var(--wt-field-line-width) solid var(--wt-color-border);
-      border-radius: var(--wt-radius-md);
+      border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
+      background: var(--wt-color-surface);
       overflow: hidden;
     }
   `,

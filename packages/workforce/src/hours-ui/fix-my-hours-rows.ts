@@ -62,8 +62,9 @@ export function fixMyHoursRows(
   return withShiftDates(rows, day.date);
 }
 
-/** A clock-in, and any recorded time still as recorded, keeps its recorded date; every other time
- * is on its clock-in's date, or the next day when it is earlier than the clock-in. */
+/** A clock-in, and any recorded time still as recorded, keeps its recorded date, and a new clock-in
+ * the date it was given or else the work date; every other time is on its clock-in's date, or the
+ * next day when it is earlier than the clock-in. */
 export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
   let start: FixRow | undefined;
   return rows.map((row) => {
@@ -77,7 +78,7 @@ export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
       validTime(row.time);
     const date =
       row.kind === "in"
-        ? recorded || workDate
+        ? recorded || row.date || workDate
         : fromStart
           ? row.time < start!.time
             ? nextDate(start!.date)
@@ -190,8 +191,9 @@ export interface FixMyHoursOpening {
   tillUse?: { at: string; offsetMinutes: number };
 }
 
-/** How Fix my hours opens on a card, given the day read for it: the whole day when the read
- * holds the question's time, otherwise the card's own times alone; null when it has none. */
+/** How Fix my hours opens on a card, given the day read for it: a till-use question on its day
+ * opens the whole day with the till use; any other question opens the whole day when the read holds
+ * the question's time, otherwise the card's own times alone; null when it has none. */
 export function fixMyHoursOpening(
   prompt: Pick<
     AttendancePrompt,

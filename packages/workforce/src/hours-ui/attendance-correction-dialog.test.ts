@@ -57,6 +57,18 @@ function dayWithShifts() {
   return day;
 }
 
+it("keeps the managers' own time rows, unchanged by the till-use window's styles", async () => {
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
+  const style = getComputedStyle(el.shadowRoot!.querySelector(".time-row")!);
+  const [first, second] = style.gridTemplateColumns.split(" ");
+  expect({
+    equalColumns: first === second,
+    padding: style.padding,
+    line: style.borderTopWidth,
+    fill: style.backgroundColor,
+  }).toEqual({ equalColumns: true, padding: "0px", line: "0px", fill: "rgba(0, 0, 0, 0)" });
+});
+
 it("thickens the manager's reason border on keyboard focus without moving the field", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
