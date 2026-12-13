@@ -890,6 +890,7 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`). An option that cannot be used is left out, never greyed. A single fixed option is shown as text, not as a choice.
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
+- **A choice names what it will do now:** when someone pays part of a bill, the bar reads "Part payment | Separate receipt" («Pago parcial | Ticket propio»), or "Part payment | Separate invoice" («Factura propia») while that payment has full invoice details. "Receipt instead" clears those details, changes the word back and leaves the choice selected. Pay, its confirmation and the An amount keypad always agree, and Paid uses the same words (owner, 12 Dec 2026 10:48; landed 13 Dec 16:35, desk `done/20261212-2306-e-a1949-separate-invoice.md`, #5781).
 - **Owner decision:** 8 Dec 2026, on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#choosing-one)).
 
 ### Expand and collapse
@@ -1165,7 +1166,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   order: the tiles go from 64 to 56 px; the venue's name goes and the tiles shrink to as little as
   44 px; the table's name is cut to one line ending in "…", over the guest number and the bill,
   which always show in full; and where the guest number and the bill need both lines, the table's
-  name is not shown (screen readers still hear it).
+  name is not shown (screen readers still hear it). The switch for the guest's own receipt in `bc` 1
+  is the pick-one bar "Part payment | Separate receipt" (owner, 5 Dec), or "Separate invoice"
+  (Patterns, "Choosing one"): `~/waitron-campaign-e/receipts/a1949/own-receipt-choice/look/r6/`
+  `keypad-390-*`, `pay-390-*` and `confirmation-*` (#5781).
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
