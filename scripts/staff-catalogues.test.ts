@@ -218,7 +218,7 @@ const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
 function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
+      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|late_send|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
         key,
       ),
     ),
@@ -259,9 +259,7 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
 function tillDiscounts(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(adjust|discount|discount_check|bill_discount|comp|cancel_below_paid)\.|^cancel\.(few_words|answer_back)$/.test(
-        key,
-      ),
+      /^(adjust|discount|discount_check|bill_discount|comp|cancel_below_paid|cancel)\./.test(key),
     ),
   );
 }
@@ -321,7 +319,7 @@ const tillHoursAndDrawerCodes = Object.fromEntries(
 
 const tillCorrectionCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(deferred_close|invoice_correction|invoice_delivery|customer_change|give_back|tender_refund)\.|^(bill|payment|tender)\.refund_|^sale\.(correction_|reissue_not_admitted$)|^fiscal\.credit_not_admitted$/.test(
+    /^(deferred_close|invoice_correction|invoice_delivery|customer_change|give_back|tender_refund)\.|^(bill|payment|tender)\.refund_|^bill\.(not_closed|reopened|closed_at_zero)$|^sale\.(correction_|reissue_not_admitted$)|^fiscal\.credit_not_admitted$/.test(
       code,
     ),
   ),

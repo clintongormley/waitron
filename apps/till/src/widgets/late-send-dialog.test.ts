@@ -101,6 +101,14 @@ describe("till-late-send-dialog", () => {
     expect(words(button(el, "agreed"))).toBe("A estación acepta — enviar");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("renders the ended period list in %s", async (locale) => {
+    const { el } = await mount(
+      { dishes, periodNames: ["Breakfast", "Lunch"], purpose: "send" },
+      locale,
+    );
+    expect(dialog(el).heading).toBe("Han acabat Breakfast i Lunch");
+  });
+
   it.each([
     ["en-GB", "Don't send them", "Station agreed — send"],
     ["es-ES", "No enviarlos", "La estación acepta — enviar"],
@@ -345,6 +353,28 @@ describe("till-late-send-dialog", () => {
     ])("says save on a Park with %s", async (_case, stations, agreed) => {
       const { el } = await mount({ dishes, stations, purpose: "save" });
       expect(words(button(el, "agreed"))).toBe(agreed);
+    });
+
+    it.each([
+      ["ca-ES", "Kitchen hi està d’acord — desa"],
+      ["ca-ES-valencia", "Kitchen hi està d’acord — guarda"],
+    ])("names the station and offers to save in %s", async (locale, agreed) => {
+      const { el } = await mount(
+        {
+          dishes,
+          stations: [
+            {
+              ...kitchen,
+              dishes,
+              stopped: { ...kitchen.stopped, at: Date.parse("2026-12-05T16:05:00Z") },
+            },
+          ],
+          purpose: "save",
+        },
+        locale,
+      );
+      expect(words(button(el, "agreed"))).toBe(agreed);
+      expect(dialog(el).heading).toBe("Kitchen ja no admet comandes (hora límit: 01:05)");
     });
 
     it.each([
