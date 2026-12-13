@@ -153,14 +153,14 @@ export class SetupRestoreClockWaiting extends LitElement {
         if (reason === "same_machine") {
           this.view = { kind: "refused", text: this.#clockLine(reason) };
         } else {
-          this.view = { ...shown, error: this.#clockLine(reason), checkAgain: true };
+          this.view = { ...shown, error: this.#clockLine(reason) };
           void this.#checkAgain(this.#clockLine(reason));
         }
       }
     } catch (error) {
       if (generation !== this.#generation || this.#keyRefusal(error as ApiError, choice)) return;
       if (this.keyChoice !== undefined) this.keyRequestError = this.page.setRefused;
-      else this.view = { ...shown, error: this.page.setRefused, checkAgain: true };
+      else this.view = { ...shown, error: this.page.setRefused };
     } finally {
       if (this.sending === choice) this.sending = undefined;
     }
@@ -210,7 +210,7 @@ export class SetupRestoreClockWaiting extends LitElement {
         error instanceof DOMException &&
         error.name === "TimeoutError"
       ) {
-        this.view = { ...this.view, error: this.page.setRefused, checkAgain: true };
+        this.view = { ...this.view, error: this.page.setRefused };
       } else {
         this.view = {
           kind: "refused",

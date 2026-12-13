@@ -171,12 +171,13 @@ export class WtBoxTimeDialog extends LitElement {
         ${this.required ? nothing : choice("close", "box_time.close", "close", true, !view.differs || view.correcting)}
         ${
           view.correcting
-            ? nothing
+            ? view.checkAgain
+              ? choice("check-again", "box_time.check_again", "check-again")
+              : nothing
             : view.differs
               ? html`${choice("server", "box_time.server", view.keepOffered ? "server" : "correct")}${choice("device", "box_time.device", "device")}${choice("both-wrong", "box_time.both_wrong", "correct", true)}`
               : html`${choice("no", "box_time.no", "correct", true)}${choice("yes", "box_time.yes", "yes")}`
         }
-        ${view.checkAgain ? choice("check-again", "box_time.check_again", "check-again") : nothing}
       </wt-form-actions>`;
   }
 
