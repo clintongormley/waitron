@@ -662,7 +662,9 @@ Use [`OrderMenuBrowser`](../../apps/till/src/widgets/order-menu-browser.ts) to r
 dish browser in Counter and Table Order. Keep one instance per screen so it can reuse the selected
 menu's filtered and unfiltered dish lists. Pass the screen's menu eligibility, draft lock,
 last-orders state and tile settings to `render()`. The screen can omit the menu picker and still
-show set menus held by the bill.
+show set menus held by the bill. For the Counter, pass the saved unsent line IDs in
+`mergeableIds` with `mergeUnitDishes`. Another tap can increase a matching line from the same
+menu version. Leave out saved lines in a later round and any line whose send status is unknown.
 
 When a dish tap, the options sheet's **Add** or the dish information's **Add** is refused because
 the order's edits are locked (`store.editsLocked`) and the pick does not go to a new round through

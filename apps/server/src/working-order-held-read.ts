@@ -154,6 +154,7 @@ export type HeldMenuLine = {
   optionSnapshots?: OptionSnapshot[];
   workingOrderLineId?: string;
   menuItemId?: string;
+  /** Identifies the recorded set menu or lets an unsent dish match another tap. */
   menuVersionId?: string;
   setMenuId?: string;
   /** The dish: on a line sold as a variant, the variant's parent. */
@@ -483,12 +484,10 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
         workingOrderLineId: line.id,
         optionSnapshots: line.optionSnapshots,
         menuItemId: context.menuItemId,
-        ...(line.setMenuId === null
-          ? {}
-          : {
-              setMenuId: line.setMenuId,
-              ...(context.menuVersionId === null ? {} : { menuVersionId: context.menuVersionId }),
-            }),
+        ...(line.setMenuId === null ? {} : { setMenuId: line.setMenuId }),
+        ...(context.menuVersionId !== null && (line.sentAt === null || line.setMenuId !== null)
+          ? { menuVersionId: context.menuVersionId }
+          : {}),
         productId: line.productId,
         quantity: line.quantity,
         makeAt: line.makeAt,

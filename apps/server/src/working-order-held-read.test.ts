@@ -9,6 +9,7 @@ import { createProduct, updateProduct } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { createStation } from "./kitchen.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
@@ -269,6 +270,32 @@ describe("listHeldOrders", () => {
     expect(listed).toContain(foreign);
   });
 });
+it("returns the saved menu version for matching another tap on a parked dish", async () => {
+  const { cfg, zoneId, coffeeOfferId, menuId, coffeeId } = await setupVenue();
+  const id = randomUUID();
+  await parkOrder({ db }, cfg, {
+    id,
+    zoneId,
+    lines: [{ menuItemId: coffeeOfferId, quantity: "1" }],
+  });
+  const [saved] = await db
+    .select({ version: workingOrderLines.menuVersionId })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(saved!.version).toEqual(expect.any(String));
+  const live = await withTransaction(db, async (tx) => {
+    await updateProduct(tx, coffeeId, { name: "House coffee" });
+    return publishWorkingMenu(tx, menuId);
+  });
+  expect(live).not.toBe(saved!.version);
+  expect((await getHeldOrder({ db }, id)).lines[0]!.menuVersionId).toBe(saved!.version);
+  await db
+    .update(workingOrderLines)
+    .set({ sentAt: "2026-12-09T12:00:00.000Z" })
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect((await getHeldOrder({ db }, id)).lines[0]).not.toHaveProperty("menuVersionId");
+});
+
 it("retrieves a held variant's published declarations, never an unpublished product edit", async () => {
   const { cfg, zoneId, menuId } = await setupVenue();
   const id = randomUUID();

@@ -254,7 +254,7 @@ export class TillCounterScreen extends LitElement {
     return menusOffered(this.service, this.menus);
   }
 
-  #menu(): TemplateResult | typeof nothing {
+  #menu(mergeableIds: ReadonlySet<string>): TemplateResult | typeof nothing {
     const hasMenuBox = this.#menusOn();
     const copies =
       this.stage === "order" && (this.service?.open === true || hasMenuBox)
@@ -287,6 +287,7 @@ export class TillCounterScreen extends LitElement {
       countWords: "items",
       customItem: this.#takesCustomItems(),
       mergeUnitDishes: true,
+      mergeableIds,
       wrapDishNames: true,
       besideOrder: this.wide,
     });
@@ -715,11 +716,12 @@ export class TillCounterScreen extends LitElement {
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
-    const sentIds = new Set(
-      listing?.lines
-        .filter((line) => line.sentAt !== null || line.firedAt !== null)
-        .map((line) => line.id),
-    );
+    const sentIds = new Set<string>();
+    const mergeableIds = new Set<string>();
+    for (const line of listing?.lines ?? []) {
+      if (line.sentAt !== null || line.firedAt !== null) sentIds.add(line.id);
+      else if (roundLabel === undefined) mergeableIds.add(line.id);
+    }
     const draftLines = this.store.lines.filter(
       (line) =>
         line.workingOrderLineId === undefined ||
@@ -777,7 +779,7 @@ export class TillCounterScreen extends LitElement {
                 ${this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}`
             : nothing
         }
-        ${this.#menu()}`,
+        ${this.#menu(mergeableIds)}`,
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}

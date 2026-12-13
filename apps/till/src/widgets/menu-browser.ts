@@ -421,6 +421,7 @@ export class TillMenuBrowser extends LitElement {
   }
 
   @property({ type: Boolean }) mergeUnitDishes = false;
+  @property({ attribute: false }) mergeableIds?: ReadonlySet<string>;
 
   #addDish(product: TillProduct, quantity: string, selection?: LineSelection): void {
     if (this.mergeUnitDishes && soldByTheUnit(product))
@@ -428,7 +429,7 @@ export class TillMenuBrowser extends LitElement {
         product,
         quantity,
         selection,
-        (line) => line.workingOrderLineId === undefined,
+        ({ workingOrderLineId: id }) => id === undefined || this.mergeableIds?.has(id) === true,
       );
     else this.store.addProduct(product, quantity, selection);
   }

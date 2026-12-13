@@ -27,7 +27,7 @@ export interface TillProduct {
   productId?: string;
   /** The selling identity whose menu, price and offered modifiers were selected. */
   menuItemId?: string;
-  /** The published menu version this product was offered from; absent on a retrieved held line. */
+  /** The published menu version this product was offered from. */
   menuVersionId?: string;
   /** False when it cannot be sold now; absent on a retrieved held line. */
   available?: boolean;

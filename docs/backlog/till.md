@@ -768,9 +768,6 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 - **Back.** On the owner's phone, Back from a Counter order with a basket opened the browser's "Leave
   site?" box, and Leave left Waitron (to another box's till in that tab). Back does what the house
   does, also when the order is the tab's first page.
-- **One line per dish.** Tapping a dish already in the basket added a second "1 Practice lemonade"
-  line. It raises the existing line, by the table order screen's rule (copy it, including when it keeps
-  lines apart). Owner: "true, fix it".
 - **The same screen as a handheld.** The house icon, no "Counter · Mostrador" under the number and no
   bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
   that bar on the counter home screen only, and leave the order the same as for handhelds. i don't

@@ -1247,6 +1247,10 @@ describe("GET /api/working-orders/:id/placed", () => {
     expect(open.json).not.toHaveProperty("canAddRound");
     expect(answer.json).toEqual({
       ...open.json,
+      lines: (open.json.lines as Record<string, unknown>[]).map(({ menuVersionId, ...line }) => {
+        expect(menuVersionId).toEqual(expect.any(String));
+        return line;
+      }),
       revision: (await orderRow(id)).revision,
       canAddRound: true,
     });
