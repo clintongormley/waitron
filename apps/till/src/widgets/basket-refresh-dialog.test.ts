@@ -1,5 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { TillBasketRefreshDialog, type BasketRefreshDetail } from "./basket-refresh-dialog.js";
 
@@ -245,3 +254,22 @@ describe("till-basket-refresh-dialog on a table's order", () => {
     expect(text(el)).not.toContain(t("basket_refresh.blocked"));
   });
 });
+
+it.each([390, 1024])(
+  "puts Cancelar at the window's left and its main action at the right on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en-GB"));
+    await usePhoneFont();
+    await pageAt(width, 844);
+    const { el } = await mount({ changed, blocked }, "es");
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [es["action.cancel"], es["basket_refresh.confirm"]]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-cancel]"));
+  },
+);

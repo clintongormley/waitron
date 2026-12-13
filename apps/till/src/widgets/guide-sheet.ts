@@ -4,6 +4,7 @@ import { baseStyles, type WtModal } from "@waitron/ui";
 import { helpText } from "../i18n/help-strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 /** A guide page over the till, open while `href` is set. Closing it dispatches `guide-close`;
  * the owner clears `href`. A touch or a key inside a same-origin page is dispatched again from
@@ -111,9 +112,11 @@ export class TillGuideSheet extends LitElement {
               ></iframe>`
         }
       </div>
-      <wt-button slot="footer" @click=${() => void this.modal.requestClose("cancel")}
-        >${helpText("help.guide_close")}</wt-button
-      >
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" @click=${() => void this.modal.requestClose("cancel")}
+          >${helpText("help.guide_close")}</wt-button
+        >
+      </wt-form-actions>
     </wt-modal>`;
   }
 }

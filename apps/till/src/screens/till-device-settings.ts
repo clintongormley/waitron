@@ -14,6 +14,7 @@ import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import { PAGE_NOTICE } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 function zoneRetryButton(retry: () => void): TemplateResult {
   return html`<wt-button data-reload-empty-zones variant="secondary" @click=${retry}
@@ -82,15 +83,17 @@ export function deviceSettingsDialog(
         >${t("device_zones.title")}</wt-button
       >
     </div>
-    <wt-button
-      slot="footer"
-      variant="secondary"
-      @click=${(event: Event) =>
-        void (event.currentTarget as HTMLElement)
-          .closest<WtDialog>("wt-dialog")!
-          .requestClose("cancel")}
-      >${t("equipment.close")}</wt-button
-    >
+    <wt-form-actions slot="footer">
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        @click=${(event: Event) =>
+          void (event.currentTarget as HTMLElement)
+            .closest<WtDialog>("wt-dialog")!
+            .requestClose("cancel")}
+        >${t("equipment.close")}</wt-button
+      >
+    </wt-form-actions>
   </wt-dialog>`;
 }
 

@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillStationTodayDialog } from "./station-today-dialog.js";
 import "./station-today-dialog.js";
@@ -165,5 +174,25 @@ it.each(["en", "es"] as const)(
     } finally {
       setLocale("en");
     }
+  },
+);
+
+it.each([390, 1024])(
+  "puts Cancelar at the window's left and its main action at the right on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mount();
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [es["action.cancel"], es["station_today.close"]]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-cancel]"));
   },
 );

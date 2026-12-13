@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
   expectNoA11yViolations,
   mountWidget,
   pageAt,
   resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./late-send-dialog.js";
@@ -151,6 +155,37 @@ describe("till-late-send-dialog's buttons by width", () => {
     }
     expect(boxes.map((box) => box.agreed)).toEqual([false, false, false, true]);
   });
+
+  it.each([
+    [390, expectActionsStacked],
+    [1280, expectActionsSideBySide],
+  ] as const)(
+    "at %i px puts Cancel first on the shared row, at the left",
+    async (width, expectActions) => {
+      await usePhoneFont();
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillLateSendDialog>("till-late-send-dialog", {
+        dishes,
+        stations,
+        purpose: "send",
+        rest: true,
+      });
+      sizeActionsAsTheTill(el);
+      const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+      expect(row).not.toBeNull();
+      await vi.waitFor(
+        () =>
+          expectActions(row, [
+            "Cancel",
+            "Remove them",
+            "Send the rest",
+            "Stations agreed — send all",
+          ]),
+        5_000,
+      );
+      expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+    },
+  );
 
   it("keeps them on one row on a wide screen", async () => {
     const boxes = await tops(1280);

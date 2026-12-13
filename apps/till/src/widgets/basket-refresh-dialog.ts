@@ -8,6 +8,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { BlockReason, BlockedLine, ChangedLine } from "../state/menu-refresh.js";
 import { soldByTheUnit, unitName } from "./product-name.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 export interface BasketRefreshDetail {
   changed: ChangedLine[];
@@ -134,22 +135,23 @@ export class TillBasketRefreshDialog extends LitElement {
               </ul>
             </section>`
       }
-      <wt-button
-        slot="footer"
-        data-cancel
-        variant="secondary"
-        @click=${() => this.#emit("wt-basket-refresh-cancelled")}
-      >
-        ${t("action.cancel")}
-      </wt-button>
-      <wt-button
-        slot="footer"
-        data-confirm
-        variant="primary"
-        @click=${() => this.#emit("wt-basket-refresh-confirmed")}
-      >
-        ${t("basket_refresh.confirm")}
-      </wt-button>
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          data-cancel
+          variant="secondary"
+          @click=${() => this.#emit("wt-basket-refresh-cancelled")}
+        >
+          ${t("action.cancel")}
+        </wt-button>
+        <wt-button
+          data-confirm
+          variant="primary"
+          @click=${() => this.#emit("wt-basket-refresh-confirmed")}
+        >
+          ${t("basket_refresh.confirm")}
+        </wt-button>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

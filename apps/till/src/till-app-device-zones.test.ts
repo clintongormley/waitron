@@ -1,6 +1,6 @@
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
 import { applyTokens, navigationGuardFor } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
@@ -9,6 +9,7 @@ import {
   cleanupWidgets,
   distance,
   draftServer,
+  expectLoneActionAtLeft,
   mountWidget,
   openTillMore,
   pageAt,
@@ -16,6 +17,7 @@ import {
   resetPage,
   rgb,
   servedMenus,
+  usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
@@ -1579,6 +1581,27 @@ it("keeps the Spanish device Settings buttons apart at phone width", async () =>
     await resetPage();
   }
 });
+it.each([390, 1024])(
+  "puts the device Settings window's lone Cerrar at its left on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    await pageAt(width, 844);
+    const { el } = await mount({ ...selection([], null), zones: [] });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
+    );
+    setLocale("es-ES");
+    await el.updateComplete;
+    const row = el
+      .shadowRoot!.querySelector("[data-settings-zones]")!
+      .closest("wt-dialog")!
+      .querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectLoneActionAtLeft(row, t("equipment.close", "es-ES")), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+  },
+);
 it("retrying a failed settings read preserves edits and an action refusal", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
     setDeviceZones: refusedSave(409, "device_zones.changed", {}),

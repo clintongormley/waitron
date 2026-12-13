@@ -1,7 +1,17 @@
 import { render } from "lit";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectLoneActionAtLeft,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import "./floor-zone-menu.js";
 import type { TillFloorZoneMenu } from "./floor-zone-menu.js";
@@ -415,3 +425,42 @@ it.each([
   expect(text(dialog.querySelector('[data-taken-off="t2"] [data-taken-detail]'))).toBe(pair);
   expect(text(dialog.querySelector('[data-taken-off="t9"] [data-taken-detail]'))).toBe(single);
 });
+
+it.each([390, 1024])(
+  "puts the spares window's lone Cancelar at its left on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mount();
+    sizeActionsAsTheTill(el);
+    await choose(el, "spares");
+    const row = dialogOf(el, "spares").querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectLoneActionAtLeft(row, es["action.cancel"]), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-cancel]"));
+  },
+);
+
+it.each([390, 1024])(
+  "puts Cancelar at the reset window's left and Restablecer at its right on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mount();
+    sizeActionsAsTheTill(el);
+    await choose(el, "reset");
+    const row = dialogOf(el, "reset").querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [es["action.cancel"], es["floor.reset_confirm"]]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-cancel]"));
+  },
+);

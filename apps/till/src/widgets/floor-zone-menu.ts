@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
 import {
@@ -116,7 +117,7 @@ export class TillFloorZoneMenu extends LitElement {
 
   #cancel(): TemplateResult {
     return html`<wt-button
-      slot="footer"
+      slot="cancel"
       data-cancel
       variant="secondary"
       @click=${() => (this.open = null)}
@@ -160,7 +161,7 @@ export class TillFloorZoneMenu extends LitElement {
 
   #spares(): TemplateResult {
     const spares = inNameOrder(sparesOf(this.tables));
-    return html`${
+    const list =
       spares.length === 0
         ? emptyReadMessage(t("floor.no_spares"))
         : html`<div class="rows">
@@ -174,9 +175,8 @@ export class TillFloorZoneMenu extends LitElement {
                   ${shownName(table)}
                 </wt-button>`,
             )}
-          </div>`
-    }
-    ${this.#cancel()}`;
+          </div>`;
+    return html`${list} <wt-form-actions slot="footer">${this.#cancel()}</wt-form-actions>`;
   }
 
   #takenOffRows(): { table: TableState; name: string; shortName: string }[] {
@@ -229,15 +229,16 @@ export class TillFloorZoneMenu extends LitElement {
 
   #reset(zone: FloorZone): TemplateResult {
     return html`<p data-reset-body>${t("floor.reset_body")}</p>
-      ${this.#cancel()}
-      <wt-button
-        slot="footer"
-        data-reset-confirm
-        variant="danger"
-        @click=${() => this.#emit("zone-reset", { zoneId: zone.id })}
-      >
-        ${t("floor.reset_confirm")}
-      </wt-button>`;
+      <wt-form-actions slot="footer">
+        ${this.#cancel()}
+        <wt-button
+          data-reset-confirm
+          variant="danger"
+          @click=${() => this.#emit("zone-reset", { zoneId: zone.id })}
+        >
+          ${t("floor.reset_confirm")}
+        </wt-button>
+      </wt-form-actions>`;
   }
 
   openPlanAction(action: Dialog): void {

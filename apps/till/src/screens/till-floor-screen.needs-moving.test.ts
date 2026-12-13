@@ -1,9 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtDialog, WtFloorMap } from "@waitron/ui";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
+  expectLoneActionAtLeft,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  toggleFloorView,
+  usePhoneFont,
+} from "../widgets/test-helpers.js";
+import { es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -88,7 +100,7 @@ const moveDialog = (el: TillFloorScreen) =>
 const refusal = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector("[data-floor-refusal]")?.textContent?.trim() ?? null;
 const footer = (el: TillFloorScreen) =>
-  [...moveDialog(el)!.querySelectorAll('wt-button[slot="footer"]')].map((button) =>
+  [...moveDialog(el)!.querySelectorAll('[slot="footer"] wt-button')].map((button) =>
     button.textContent!.trim(),
   );
 const card = (el: TillFloorScreen, id: string) =>
@@ -693,4 +705,74 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(api.leaveHereToday).toHaveBeenCalledOnce();
     expect(api.markMovedToday).not.toHaveBeenCalled();
   });
+});
+
+describe("till-floor-screen: the clear and move windows' buttons, in Spanish", () => {
+  async function rowAt(width: number, tables: TableState[], canChangeToday = true, height = 844) {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, height);
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables,
+      api: stubApi() as unknown as TillApi,
+      canChangeToday,
+    });
+    sizeActionsAsTheTill(el);
+    await tap(el, "t3");
+    const row = el.shadowRoot!.querySelector(
+      ':is([data-clear-dialog], [data-move-dialog]) wt-form-actions[slot="footer"]',
+    )!;
+    expect(row).not.toBeNull();
+    return row;
+  }
+
+  it.each([
+    [390, 844, "stacked, Cancelar on top", expectActionsStacked],
+    [
+      568,
+      320,
+      "Cancelar at the left, Dejar aquí and Marcar movida at the right",
+      expectActionsSideBySide,
+    ],
+    [
+      1024,
+      844,
+      "Cancelar at the left, Dejar aquí and Marcar movida at the right",
+      expectActionsSideBySide,
+    ],
+  ] as const)(
+    "at %i × %i px the move window's three buttons are %s",
+    async (width, height, _look, expectActions) => {
+      const row = await rowAt(width, [moving("t3", 12)], true, height);
+      await vi.waitFor(
+        () =>
+          expectActions(row, [es["action.cancel"], es["floor.leave_here"], es["floor.mark_moved"]]),
+        5_000,
+      );
+      expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-move-cancel]"));
+    },
+  );
+
+  it.each([390, 1024])(
+    "puts Cancelar at the clear window's left and Marcar recogida at its right, at %i px",
+    async (width) => {
+      const row = await rowAt(width, [{ ...planned("t3", 12), condition: "needs_clearing" }]);
+      await vi.waitFor(
+        () => expectActionsSideBySide(row, [es["action.cancel"], es["floor.mark_cleared"]]),
+        5_000,
+      );
+      expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-clear-cancel]"));
+    },
+  );
+
+  it.each([390, 1024])(
+    "puts the move window's lone Cancelar at its left where this device cannot change the plan, at %i px",
+    async (width) => {
+      const row = await rowAt(width, [moving("t3", 12)], false);
+      await vi.waitFor(() => expectLoneActionAtLeft(row, es["action.cancel"]), 5_000);
+      expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-move-cancel]"));
+    },
+  );
 });

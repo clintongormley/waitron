@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { WtCombobox } from "@waitron/ui/src/components/wt-combobox.js";
@@ -344,5 +353,27 @@ it.each([false, true])(
       "Los extras no se pueden pasar por separado",
     );
     setLocale("en");
+  },
+);
+
+it.each([
+  { mode: "make-at", action: "move_station.save", width: 390 },
+  { mode: "make-at", action: "move_station.save", width: 1024 },
+  { mode: "move", action: "move_station.move", width: 390 },
+  { mode: "move", action: "move_station.move", width: 1024 },
+] as const)(
+  "$mode puts Cancelar at the window's left and its main action at the right on the shared row, at $width px",
+  async ({ mode, action, width }) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mount({ mode });
+    sizeActionsAsTheTill(el);
+    const row = root(el).querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectActionsSideBySide(row, [es["action.cancel"], es[action]]), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-cancel]"));
   },
 );

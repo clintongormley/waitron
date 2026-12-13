@@ -12,7 +12,8 @@ import {
   orderSheetPlacement,
   type OrderSheetInsets,
 } from "../screens/table-action-panel-placement.js";
-import { FormFeedback, baseStyles, type WtDialog } from "@waitron/ui";
+import { FormFeedback, baseStyles, MediaQueryController, type WtDialog } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -134,24 +135,9 @@ export class TillLateSendDialog extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
-      .actions {
-        flex: 1 1 auto;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
-      }
-
-      .actions wt-button {
-        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
-        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
-      }
-
       /* The width is the till's other windows' on a phone (the station choice's). */
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .actions {
-          flex-direction: column;
-          align-items: stretch;
           width: min(
             var(--wt-form-max-width),
             calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
@@ -160,6 +146,8 @@ export class TillLateSendDialog extends LitElement {
       }
     `,
   ];
+
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
 
   @property({ attribute: false }) dishes: readonly LateSendDish[] = [];
 
@@ -388,8 +376,9 @@ export class TillLateSendDialog extends LitElement {
       }
       ${byStation ? this.#byStation(zone !== undefined) : this.#dishList(this.dishes)}
       ${zone === undefined ? nothing : html`<p>${t("late_send.do_anyway")}</p>`}
-      <div slot="footer" class="actions">
+      <wt-form-actions slot="footer" class="actions" ?stacked=${this.#phone.matches}>
         <wt-button
+          slot="cancel"
           variant="secondary"
           @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<WtDialog>("wt-dialog")!.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
@@ -424,7 +413,7 @@ export class TillLateSendDialog extends LitElement {
               : this.#agreedWords()
           }</wt-button
         >
-      </div>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }
