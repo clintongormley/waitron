@@ -121,7 +121,7 @@ export interface DishComingOff extends UnservedBillDish {
   amount: Decimal;
   /** It comes off service only: its set menu had a dish served, so the menu stays whole. */
   chargeKept: boolean;
-  /** The set menu whose own price is in `amount`. */
+  /** On a bill with a receipt, the set menu whose own price is in `amount`. */
   menuLineId: string | null;
 }
 

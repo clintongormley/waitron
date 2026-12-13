@@ -210,7 +210,6 @@ async function moveBillOnce(
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
   if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
-  // A Counter order has no party for the party guard to refuse it by.
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const affected = [
     billId,

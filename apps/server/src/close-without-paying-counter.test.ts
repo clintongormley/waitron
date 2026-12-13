@@ -227,9 +227,24 @@ async function payLaterAtCounter() {
 
 /** The ids on the Counter's waiting list, as the till reads it. */
 async function waitingIds() {
+  return (await waiting()).map((order) => order.id);
+}
+
+async function waiting() {
   const { status, body } = await sendAsTill({ app, cookie }, "GET", "/api/orders/counter-waiting");
   expect(status, JSON.stringify(body)).toBe(200);
-  return (body as unknown as { id: string }[]).map((order) => order.id);
+  return body as unknown as { id: string; serviceMode: string | null }[];
+}
+
+/** Places the Counter order `billId`, checking it is placed as pay later. */
+async function placePayLater(billId: string) {
+  await placeOrder(
+    { ...specDeps(spec), admission: testTradingAdmission() },
+    venue.cfg,
+    billId,
+    venue.operator.personId,
+  );
+  expect((await waiting()).find(({ id }) => id === billId)?.serviceMode).toBe("ticket_then_pay");
 }
 
 /** The ids Find a bill lists as owed. */
@@ -567,12 +582,7 @@ describe("the cancel ending on a Counter order", () => {
   async function payLaterOrder(): Promise<string> {
     await payLaterAtCounter();
     const billId = await counterOrder(venue, "Burger");
-    await placeOrder(
-      { ...specDeps(spec), admission: testTradingAdmission() },
-      venue.cfg,
-      billId,
-      venue.operator.personId,
-    );
+    await placePayLater(billId);
     expect(await statusOf(venue, billId)).toBe("placed");
     return billId;
   }
@@ -825,12 +835,7 @@ describe("the cancel ending on a Counter order", () => {
 it("takes the unpaid ending on a pay-later Counter order seated at a table with every dish served", async () => {
   await payLaterAtCounter();
   const billId = await counterOrder(venue, "Burger");
-  await placeOrder(
-    { ...specDeps(spec), admission: testTradingAdmission() },
-    venue.cfg,
-    billId,
-    venue.operator.personId,
-  );
+  await placePayLater(billId);
   const tableId = await venue.table(crypto.randomUUID());
   await inTx(venue, async (tx) =>
     moveBill(
