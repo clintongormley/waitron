@@ -455,6 +455,29 @@ it.each([
   else expect(approvalEditor(root).open).toBe(false);
 });
 
+it("opens the To approve list when leaving an Hours request through Team", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    hoursRequestAddress,
+    [],
+    undefined,
+    requestItem,
+  );
+  await expect.poll(() => hoursScreen(el).querySelector("[data-approve]")).not.toBeNull();
+  const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+  if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-time-corrections]")!,
+  );
+  await expect.poll(() => location.pathname).toBe("/time-corrections");
+  expect(approvalEditor(approvalScreen(el)).open).toBe(false);
+  history.back();
+  await expect.poll(() => hoursScreen(el).querySelector("[data-approve]")).not.toBeNull();
+  expect(location.pathname).toBe(hoursRequestAddress);
+});
+
 function approvalEditor(root: ShadowRoot) {
   return root.querySelector("workforce-attendance-correction-dialog")!;
 }
