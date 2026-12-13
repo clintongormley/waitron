@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import type { WtMenuRow } from "@waitron/ui";
+import type { WtMenuRow, WtStepSheet } from "@waitron/ui";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 
 /** A Move to choice's words on one line: the course, then its pill word. */
@@ -15,8 +15,13 @@ export function moveSheetPanel(root: ParentNode): HTMLElement {
     .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 }
 
-/** Waits until the Move to sheet is on the page and has slid in, or is off it. */
+/** Waits until the Move to sheet is on the page and has slid in; or holds that it is closed now,
+ * though it may still be sliding away. */
 export async function moveSheetShown(root: ParentNode, shown = true): Promise<void> {
-  await expect.poll(() => moveSheetPanel(root).matches(":popover-open")).toBe(shown);
-  if (shown) await slidIn(moveSheetPanel(root).querySelector(".sheet")!);
+  if (!shown) {
+    expect(root.querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
+    return;
+  }
+  await expect.poll(() => moveSheetPanel(root).matches(":popover-open")).toBe(true);
+  await slidIn(moveSheetPanel(root).querySelector(".sheet")!);
 }
