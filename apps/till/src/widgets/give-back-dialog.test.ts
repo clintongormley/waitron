@@ -2599,7 +2599,7 @@ describe("sending", () => {
     const done = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
       "wt-switch[name=terminal-done]",
     )!;
-    expect(done.label).toBe("I have refunded €10.00 on the separate card terminal *");
+    expect(done.label).toBe("I have refunded €10.00 on the separate card terminal");
     const record = root(el).querySelector<HTMLElement>("[data-record]")!;
     record.click();
     await el.updateComplete;

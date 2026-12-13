@@ -186,7 +186,8 @@ export function terminalStep(
       <div class="terminal-confirmation">
         <wt-switch
           name="terminal-done"
-          .label=${`${t("give_back.terminal_done").replace("{amount}", () => total)} *`}
+          required
+          .label=${t("give_back.terminal_done").replace("{amount}", () => total)}
           .checked=${state.confirmed}
           .disabled=${state.sending}
           @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {

@@ -1642,7 +1642,8 @@ primitive, follow this pattern.
 
 - `wt-switch`: `name` forwards your semantic field name to the native input; unnamed switches
   omit it. Because the control also carries `role="switch"`, its `<input>` additionally sets
-  `aria-label` from the `label` property.
+  `aria-label` from the `label` property. Use `required` for the shared visual marker on a visible
+  label. Validate the answer in the form, as for the separate terminal confirmation.
 - `wt-combobox`: the visible `<label>`'s `for` points at the inner `.trigger` button's `id`. The
   trigger also carries `aria-labelledby` (see "Accessible names").
 - `wt-colour-chooser` gives its `.trigger` the same id (`wt-colour-chooser-trigger-N` when unnamed);

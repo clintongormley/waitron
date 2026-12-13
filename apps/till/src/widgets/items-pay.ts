@@ -55,7 +55,7 @@ export const itemsPayStyles = css`
     margin-inline: calc(-1 * var(--wt-space-3));
   }
 
-  .choice[data-items-quiet] :is(legend, [data-error-for="lines"]) {
+  .choice[data-items-quiet] legend {
     margin-inline: var(--wt-space-4);
   }
 
@@ -219,7 +219,7 @@ export function itemsField(field: ItemsField): TemplateResult {
       menuDishes.set(menu.lineId, dishes);
     }
   }
-  return html`<fieldset
+  const choices = html`<fieldset
     class="choice"
     data-pay-lines
     ?data-items-quiet=${field.wholeFirst}
@@ -269,12 +269,11 @@ export function itemsField(field: ItemsField): TemplateResult {
             .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}
           ></till-set-menu-bill-view>`
     }
-    ${
-      error === undefined
-        ? nothing
-        : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`
-    }
   </fieldset>`;
+  return html`<div data-pay-item-field>
+    ${choices}
+    ${error === undefined ? nothing : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`}
+  </div>`;
 }
 
 function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {

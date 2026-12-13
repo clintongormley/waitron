@@ -597,8 +597,8 @@ título como **2 platos sin servir** los muestra, y puedes cancelarlos todos o, 
 la comida al mostrador. Puedes elegir la devolución plato por plato. El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
-Para un plato que ha pasado a la estación pero no está marcado como empezado, responde a **En
-preparación**. Para los demás, la ventana muestra la respuesta. Marca **Devolución** junto a cada
+Para un plato que ha pasado a la estación pero no está marcado como empezado, responde a **¿Ha
+empezado la preparación?**. Para los demás, la ventana muestra la respuesta. Marca **Devolución** junto a cada
 plato cuyo dinero se devuelve; un plato empieza marcado cuando la preparación no ha empezado. Un
 solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu local conserva
 ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos

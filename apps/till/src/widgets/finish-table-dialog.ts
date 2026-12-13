@@ -387,8 +387,9 @@ export class TillFinishTableDialog extends LitElement {
               this.#asks(dish)
                 ? html`<fieldset>
                     <legend>
-                      ${t("cancel_item.preparation")}
-                      <span class="required" aria-hidden="true">*</span>
+                      ${t("cancel_item.preparation")}<span class="required" aria-hidden="true"
+                        >*</span
+                      >
                     </legend>
                     ${[true, false].map(
                       (started) =>
@@ -404,7 +405,7 @@ export class TillFinishTableDialog extends LitElement {
                           />${t(started ? "cancel_item.yes" : "cancel_item.no")}</label
                         >`,
                     )}
-                    ${this.attempted && choice?.preparationStarted === null ? html`<p class="error" role="alert">${t("cancel_item.preparation")}</p>` : nothing}
+                    ${this.attempted && choice?.preparationStarted === null ? html`<p class="error" role="alert">${t("finish_table.preparation_required")}</p>` : nothing}
                   </fieldset>`
                 : html`<p data-preparation>
                     ${t("finish_table.preparation_known").replace("{answer}", () =>

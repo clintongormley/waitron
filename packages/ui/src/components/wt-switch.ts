@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 
@@ -9,6 +10,7 @@ export class WtSwitch extends LitElement {
 
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         display: inline-flex;
@@ -165,6 +167,7 @@ export class WtSwitch extends LitElement {
   @property({ type: Boolean, reflect: true }) checked = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() label = "";
+  @property({ type: Boolean }) required = false;
   @property({ attribute: "accessible-name" }) accessibleName = "";
   /** Names the switch for assistive technology without drawing the label beside it — for a
    * switch whose column or row heading already says what it is. */
@@ -210,7 +213,7 @@ export class WtSwitch extends LitElement {
           <span class="track"></span>
           <span class="thumb"></span>
         </span>
-        ${this.label && !this.hideLabel ? html`<label part="label" for=${this.inputId}>${this.label}</label>` : nothing}
+        ${this.label && !this.hideLabel ? html`<label part="label" for=${this.inputId}>${this.label}${this.required ? html`<span class="required" aria-hidden="true">*</span>` : nothing}</label>` : nothing}
       </span>
       ${
         this.description

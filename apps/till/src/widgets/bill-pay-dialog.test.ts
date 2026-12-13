@@ -1679,6 +1679,9 @@ describe("till-bill-pay-dialog: its own checks", () => {
     const itemsError = root(el).querySelector('[data-error-for="lines"]')!;
     expect(text(itemsError)).toBe(t("bill_pay.items_required"));
     expect.soft(getComputedStyle(itemsError).contain).toBe("inline-size");
+    expect
+      .soft(itemsError.getBoundingClientRect().top - items.getBoundingClientRect().bottom)
+      .toBe(4);
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);

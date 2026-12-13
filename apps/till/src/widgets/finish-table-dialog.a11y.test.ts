@@ -100,6 +100,25 @@ for (const locale of ["en-GB", "es-ES"]) {
         expect.soft(gap).toBe(4);
         expect.soft(parseFloat(getComputedStyle(message).fontSize)).toBe(rootFontSize * 0.75);
         expect.soft(getComputedStyle(star).marginInlineStart).toBe("4px");
+        const question = document.createRange();
+        const label = [...star.parentNode!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        )!;
+        question.setStart(label, 0);
+        question.setEnd(label, label.textContent!.trimEnd().length);
+        expect
+          .soft(question.toString())
+          .toBe(locale === "en-GB" ? "Has preparation started?" : "¿Ha empezado la preparación?");
+        expect
+          .soft(message.textContent?.trim())
+          .toBe(
+            locale === "en-GB"
+              ? "Choose whether preparation has started"
+              : "Indica si ha empezado la preparación",
+          );
+        expect
+          .soft(star.getBoundingClientRect().left - question.getBoundingClientRect().right)
+          .toBe(4);
         await expectNoA11yViolations(host);
         await userEvent.click(
           page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),

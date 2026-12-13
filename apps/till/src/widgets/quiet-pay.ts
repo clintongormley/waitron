@@ -51,7 +51,7 @@ export const quietPayStyles = css`
     display: none;
   }
 
-  .quiet-pay-controls > [data-pay-way] + :is([data-pay-lines], .pay-amount-entry) {
+  .quiet-pay-controls > [data-pay-way] + :is([data-pay-item-field], .pay-amount-entry) {
     margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 

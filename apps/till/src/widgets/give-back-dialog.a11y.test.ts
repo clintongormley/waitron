@@ -193,6 +193,13 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-terminal]")).not.toBeNull());
+    const confirmation = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=terminal-done]",
+    )!;
+    await confirmation.updateComplete;
+    const label = confirmation.shadowRoot!.querySelector("label")!;
+    expect.soft(label.querySelector("[aria-hidden=true]")?.textContent).toBe("*");
+    expect.soft(confirmation.label).not.toContain("*");
     await expectNoA11yViolations(host);
 
     el.shadowRoot!.querySelector<HTMLElement>("[data-record]")!.click();
