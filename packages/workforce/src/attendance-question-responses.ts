@@ -9,7 +9,7 @@ import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { commandDate, projectCorrectionItems } from "./attendance-responses.js";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
-import { notWorkingTarget } from "./attendance-keys.js";
+import { isTillUseQuestion } from "./attendance-keys.js";
 
 export function answerForQuestion(
   question: typeof attendanceQuestions.$inferSelect,
@@ -32,7 +32,7 @@ export function answerForQuestion(
       .map((c) => c.id),
   );
   const wholeDay = items.find((item) => wholeDayRequests.has(item.id) && standing(item));
-  if (wholeDay && notWorkingTarget(question)?.kind === "till-use")
+  if (wholeDay && isTillUseQuestion(question))
     return { resolvedByEntryId: wholeDay.requestEntryIds[0]!, missingKinds: [] };
   if (question.kind === "automatic-out") {
     const confirmation = entries

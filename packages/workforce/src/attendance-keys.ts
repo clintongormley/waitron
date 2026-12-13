@@ -75,6 +75,8 @@ export function notWorkingTarget(question: NotWorkingQuestion): NotWorkingTarget
   const shiftId = rotaShiftIdOf(question.shiftKey);
   return shiftId === null ? undefined : { kind: "rota-shift", shiftId };
 }
+export const isTillUseQuestion = (question: NotWorkingQuestion): boolean =>
+  notWorkingTarget(question)?.kind === "till-use";
 
 const FOLLOW_UP = ":from:";
 /** A gap whose question was answered not working asks about what is left under this key. */

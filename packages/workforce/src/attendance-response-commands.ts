@@ -35,7 +35,7 @@ import {
   reconcileAttendanceResponses,
 } from "./attendance-question-responses.js";
 import { closeNotWorking, mayAnswerNotWorking } from "./attendance-not-working.js";
-import { notWorkingTarget } from "./attendance-keys.js";
+import { isTillUseQuestion } from "./attendance-keys.js";
 import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
@@ -337,7 +337,7 @@ export async function executeAttendanceCommand(
     if (
       question?.kind === "missing-times" &&
       date !== undefined &&
-      notWorkingTarget(question)?.kind !== "till-use" &&
+      !isTillUseQuestion(question) &&
       missingKinds!.some(
         (kind) =>
           !payload.changes.some((c) => "missingKind" in c.target && c.target.missingKind === kind),
