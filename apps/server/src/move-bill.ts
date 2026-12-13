@@ -13,6 +13,7 @@ import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
+import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
@@ -207,6 +208,8 @@ async function moveBillOnce(
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
   if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
+  // A table's bill left unpaid moves only while its party is still open; a Counter order has none.
+  if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const affected = [
     billId,
     ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),

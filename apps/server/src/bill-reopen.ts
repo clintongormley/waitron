@@ -1,15 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
-import {
-  billReopenings,
-  sales,
-  unpaidDepartures,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billReopenings, sales, workingOrders, type Transaction } from "@waitron/db";
 import type { Override, PinAttempts } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { approverOf } from "./approver-pin.js";
+import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
@@ -116,14 +111,6 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
   if ((status !== "placed" && status !== "settled") || sale === null)
     throw new AppError("bill.not_closed", { workingOrderId: billId });
   return { ...rest, status, sale };
-}
-
-async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> {
-  const [departure] = await tx
-    .select({ id: unpaidDepartures.id })
-    .from(unpaidDepartures)
-    .where(eq(unpaidDepartures.workingOrderId, billId));
-  if (departure !== undefined) throw new AppError("bill.left_unpaid", { workingOrderId: billId });
 }
 
 async function refuseClosedAtZero(

@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
 import { LEFT_WITHOUT_PAYING_REASON } from "@waitron/adjustments";
-import { unpaidDepartures, workingOrders } from "@waitron/db";
+import { orderDrafts, unpaidDepartures, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
@@ -18,6 +18,7 @@ import {
 } from "./testing/close-without-paying-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { counterOrder, inTx, revisionOf, type PartyVenue } from "./testing/party-venue.js";
@@ -34,6 +35,7 @@ let spec: SpecVenue;
 let venue: PartyVenue;
 let app: Hono;
 /** Holds both rights a close can need. */
+let closer: string;
 let cookie: string;
 const admission = testTradingAdmission();
 useVenueDb({
@@ -64,11 +66,11 @@ beforeAll(async () => {
     },
     () => {},
   );
-  const personId = await personHolding(venue.db, ["sale.void", "sale.rectify"], {
+  closer = await personHolding(venue.db, ["sale.void", "sale.rectify"], {
     pinHash: fixturePinHash("5555"),
   });
   const { token } = await inTx(venue, (tx) =>
-    loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId, pin: "5555" }),
+    loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId: closer, pin: "5555" }),
   );
   cookie = `${SESSION_COOKIE}=${token}; ${await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId)}`;
 });
@@ -141,11 +143,15 @@ const departureOf = (billId: string) =>
 
 /** A table's bill with a Soup (6.00) served and a Burger (12.00) sent, printed if asked, then moved
  * to the Counter. */
-async function movedToCounter(printed: boolean): Promise<string> {
+async function movedToCounter(
+  printed: boolean,
+  beforeMove?: (bill: CloseBill) => Promise<unknown>,
+): Promise<string> {
   const bill = await seated();
   await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
   await serve(bill, "Soup");
   if (printed) await print(bill);
+  await beforeMove?.(bill);
   const expectedPartyRevision = await revisionOf(venue, bill.partyId);
   await inTx(venue, async (tx) =>
     moveBill(
@@ -156,7 +162,7 @@ async function movedToCounter(printed: boolean): Promise<string> {
       {
         expectedPartyRevision,
         partyId: bill.partyId,
-        operatorId: venue.operator.personId,
+        operatorId: closer,
         expectedEdits: await closingEditsForTest(tx, bill.partyId),
       },
     ),
@@ -200,21 +206,76 @@ describe("a table's bill moved to the Counter, the Soup served", () => {
     const request = await counterRequest(billId);
     const { expectedRevision, ...neither } = request;
     const filedBefore = (await filedSaleIds()).length;
-    const refusal = async (body: object) => (await post(billId, body)).body;
-    expect(await refusal({ ...request, expectedRevision: expectedRevision - 1 })).toMatchObject({
-      error: { code: "working_order.out_of_date" },
-    });
-    expect(await refusal({ ...neither, expectedPartyRevision: expectedRevision })).toMatchObject({
-      error: { code: "working_order.out_of_date" },
-    });
-    expect(await refusal(neither)).toMatchObject({
-      error: { code: "management.request_invalid" },
-    });
-    expect(await refusal({ ...request, expectedPartyRevision: 0 })).toMatchObject({
-      error: { code: "management.request_invalid" },
-    });
+    const refusal = (status: number, code: string) => ({ status, body: { error: { code } } });
+    expect(
+      await post(billId, { ...request, expectedRevision: expectedRevision - 1 }),
+    ).toMatchObject(refusal(409, "working_order.out_of_date"));
+    expect(
+      await post(billId, { ...neither, expectedPartyRevision: expectedRevision }),
+    ).toMatchObject(refusal(409, "working_order.out_of_date"));
+    expect(await post(billId, neither)).toMatchObject(refusal(400, "management.request_invalid"));
+    expect(await post(billId, { ...request, expectedPartyRevision: 0 })).toMatchObject(
+      refusal(400, "management.request_invalid"),
+    );
     expect(await filedSaleIds()).toHaveLength(filedBefore);
     expect(await departureOf(billId)).toEqual([]);
+  });
+
+  it("refuses a bill copied from the old box until it is answered", async () => {
+    const billId = await movedToCounter(true);
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
+    );
+    expect(await sendAsTill({ app, cookie }, "GET", path(billId))).toMatchObject({
+      status: 409,
+      body: { error: { code: "copied_bill.unanswered" } },
+    });
+  });
+
+  it("lists a dish saved for the bill at its table under Held, then discards it", async () => {
+    const billId = await movedToCounter(false, (bill) =>
+      inTx(venue, (tx) =>
+        saveDraftForTest(tx, bill.partyId, closer, {
+          billId: bill.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            {
+              menuItemId: at.offers.Burger ?? venue.item("Burger"),
+              menuVersionId: spec.daily.versionId,
+              quantity: "1",
+            },
+          ],
+        }),
+      ),
+    );
+    expect((await read(billId)).held).toEqual({
+      total: "0.00",
+      dishes: [
+        { lineId: null, name: "Burger", quantity: "1.000", amount: null, chargeKept: false },
+      ],
+      cancelSlip: false,
+    });
+    await closed(billId, await counterRequest(billId));
+    const drafts = await venue.db.select().from(orderDrafts).where(eq(orderDrafts.billId, billId));
+    expect(drafts.flatMap(({ state }) => (state === "submitted" ? [] : [state]))).toEqual([
+      "discarded",
+    ]);
+  });
+
+  it("refuses to move the bill to a table once it is left unpaid", async () => {
+    const billId = await movedToCounter(false);
+    await closed(billId, await counterRequest(billId));
+    const answer = await sendAsTill({ app, cookie }, "POST", `/api/bills/${billId}/move`, {
+      to: { tableId: await venue.table(crypto.randomUUID()) },
+      partyId: null,
+      otherPartyId: null,
+      submissionId: crypto.randomUUID(),
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    });
+    expect(answer).toMatchObject({ status: 409, body: { error: { code: "bill.left_unpaid" } } });
+    expect(await partyOf(billId)).toBeNull();
   });
 });
 
@@ -222,13 +283,14 @@ it("refuses a table's bill sent with the bill's own revision", async () => {
   const bill: CloseBill = await seated();
   await sendDishes(bill, [{ name: "Soup" }]);
   await serve(bill, "Soup");
-  const { body } = await post(bill.tabId, {
+  const { status, body } = await post(bill.tabId, {
     submissionId: crypto.randomUUID(),
     ending: "unpaid",
     shown: (await read(bill.tabId)).shown,
     expectedRevision: await billRevision(bill.tabId),
     expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
   });
+  expect(status).toBe(409);
   expect(body).toMatchObject({ error: { code: "working_order.out_of_date" } });
 });
 

@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   BILL_CANCELLED_REASON,
   LEFT_WITHOUT_PAYING_REASON,
@@ -12,7 +12,14 @@ import {
   readCorrectionAdmission,
   type CorrectionPreview,
 } from "@waitron/core";
-import { menuItems, products, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  menuItems,
+  orderDrafts,
+  products,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   holds,
@@ -356,7 +363,7 @@ export async function prepareCloseWithoutPaying(
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
-  const saved = partyId === null ? [] : await savedDishes(tx, partyId, billId);
+  const saved = await savedDishes(tx, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
@@ -579,9 +586,15 @@ const comingOffGroups = (
   held: { ...comingOffGroup(dishes.filter(({ released }) => !released)), cancelSlip: slips.held },
 });
 
-/** The dishes saved on the bill and not sent, which closing it discards without billing. */
-async function savedDishes(tx: Transaction, partyId: string, billId: string): Promise<CloseDish[]> {
-  const draft = await readDraftRound(tx, partyId, billId);
+/** The dishes saved on the bill and not sent, which closing it discards without billing. A bill
+ * moved to the Counter keeps its saved order under the party it left, so the order names its party. */
+async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]> {
+  const [open] = await tx
+    .select({ partyId: orderDrafts.partyId })
+    .from(orderDrafts)
+    .where(and(eq(orderDrafts.billId, billId), eq(orderDrafts.state, "open")));
+  if (open === undefined) return [];
+  const draft = await readDraftRound(tx, open.partyId, billId);
   const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
   if (lines.length === 0) return [];
   const dishNames = new Map(
