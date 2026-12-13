@@ -344,6 +344,12 @@ test.each([false, true])(
     expect(back.textContent!.trim()).toBe("");
     expect(back.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
     const h2 = el.shadowRoot!.querySelector("h2")!;
+    const primaryText = document.createElement("span");
+    primaryText.style.color = "var(--wt-color-primary-text)";
+    el.append(primaryText);
+    const { color } = getComputedStyle(primaryText);
+    expect(color).not.toBe(getComputedStyle(h2).color);
+    expect(getComputedStyle(back.querySelector("wt-icon")!).color).toBe(color);
     expect(back.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const box = back.getBoundingClientRect();
     expect(box.width).toBeGreaterThanOrEqual(44);
