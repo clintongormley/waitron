@@ -278,7 +278,8 @@ Both apps draw **To approve** with
 the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
 take-the-worker's-time buttons, and **Finished days** with each day's worked total and
 **Approve all**. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
-connection failure. Its failed-load panel and command recovery controls send the correction dialog's `retry-attendance` and
+connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
+open the worker’s day over **To approve**. Its failed-load panel and command recovery controls send the correction dialog's `retry-attendance` and
 `retry-attendance-command`, so one `onApprovalEvents` call answers both. The till's
 `till-hours-approval-screen` and the dashboard's `dashboard-hours-approval-screen` own the reads.
 The till's screen also owns its commands and day editor; the dashboard's uses

@@ -378,6 +378,10 @@ fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica 
 el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
 desacuerdo la próxima vez que inicie sesión.
 
+En el panel, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic en una fila de **Días terminados**
+para abrir la jornada en otra pestaña y conservar tu posición en la lista. En la nueva pestaña, la
+jornada se abre sobre **Por aprobar**.
+
 Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** encima de las listas y
 pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día sin salida muestra la
 hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna

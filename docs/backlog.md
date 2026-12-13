@@ -804,8 +804,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   and its bell open the case over Fiscal filing. Box status also links its one-case summary and
   refusal reasons that point to one listed open case. The alert pop-up links an eligible refusal
   or a single-case summary to its open case.
-  The dashboard's To approve and Hours pages open a worker's day, and a finished day, in the editor
-  with no address (left by A1817-2 cut 6). Lane H.
+  Finished days rows link to the worker’s day over To approve. Opening a day from the person and
+  date picker, opening one from Hours, and Edit on correction requests still need addresses. Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

@@ -137,6 +137,33 @@ it("opens a finished day of another person but not the manager's own", async () 
   });
 });
 
+it("leaves a modified Finished days link click to the browser", async () => {
+  const { el, root } = await mount(
+    { items: [], finishedDays: [{ ...other, times: [...times] }] },
+    { finishedDayHref: () => "/time-corrections/person/worker/day/2026-10-13" },
+  );
+  const edit = vi.fn();
+  el.addEventListener("hours-approval-edit", edit);
+  const button = root.querySelector<HTMLElement>("[data-edit-day]")!;
+  await expect.poll(() => button.shadowRoot?.querySelector("a[href]")).toBeTruthy();
+  const link = button.shadowRoot!.querySelector("a[href]")!;
+  const defaultAllowed = vi.fn();
+  el.addEventListener("click", (event) => {
+    defaultAllowed(!event.defaultPrevented);
+    event.preventDefault();
+  });
+  link.dispatchEvent(
+    new MouseEvent("click", {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      ctrlKey: true,
+    }),
+  );
+  expect(defaultAllowed).toHaveBeenCalledWith(true);
+  expect(edit).not.toHaveBeenCalled();
+});
+
 it("identifies the automatic time as the old time on a request", async () => {
   const { root } = await mount({
     items: [

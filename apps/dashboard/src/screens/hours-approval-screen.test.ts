@@ -571,6 +571,9 @@ it("Edit on a request answers it from the day's current times and names To appro
 });
 
 it("a finished day that gained a request since the list was read is refused and opens no editor", async () => {
+  const previous = location.href;
+  history.replaceState(null, "", "/time-corrections");
+  onTestFinished(() => history.replaceState(null, "", previous));
   const finished: FinishedAttendanceDay = {
     personId: "worker",
     date: "2026-10-14",
@@ -587,6 +590,7 @@ it("a finished day that gained a request since the list was read is refused and 
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
   await expect.poll(() => alerts(m)).toContain("The attendance record changed.");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+  expect(location.pathname).toBe("/time-corrections");
   await expect.poll(() => m.view.textContent).toContain(item.reason);
 });
 

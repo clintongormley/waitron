@@ -1,6 +1,7 @@
 import type { AttendanceExportDialog } from "./widgets/attendance-export-dialog.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { navigationGuardFor } from "@waitron/ui";
 import { createRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -20,7 +21,25 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
 });
-async function mount(modules: string[], permissions: string[], role = "supervisor", path = "/") {
+const finishedDayAddress = "/time-corrections/person/worker/day/2026-01-05";
+const finishedDay = {
+  personId: "worker",
+  date: "2026-01-05",
+  digest: "A".repeat(64),
+  workedMinutes: 480,
+  times: [
+    { kind: "in", at: "2026-01-05T09:00:00.000Z", offsetMinutes: 60, automatic: false },
+    { kind: "out", at: "2026-01-05T17:00:00.000Z", offsetMinutes: 60, automatic: false },
+  ],
+};
+
+async function mount(
+  modules: string[],
+  permissions: string[],
+  role = "supervisor",
+  path = "/",
+  finishedDays: (typeof finishedDay)[] = [],
+) {
   await page.viewport(1280, 900);
   history.replaceState(null, "", path);
   const api = {
@@ -83,7 +102,22 @@ async function mount(modules: string[], permissions: string[], role = "superviso
           items: [],
         });
       if (path.includes("/attendance/hours?")) return Response.json(managerHours());
-      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays: [] });
+      if (path.startsWith("/management-api/attendance/day?")) {
+        const { searchParams } = new URL(path, location.origin);
+        const personId = searchParams.get("personId")!;
+        return Response.json({
+          personId,
+          date: searchParams.get("date"),
+          timeZone: "Europe/Madrid",
+          revision: "day-r",
+          record:
+            personId === "worker"
+              ? hoursView({ personId }).record
+              : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
+          items: [],
+        });
+      }
+      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays });
       throw new Error(path);
     },
   });
@@ -108,12 +142,144 @@ it.each([
 ])(
   "hides corrections when the module or permission is absent: %j / %j",
   async (modules, permissions) => {
-    const { el, requests } = await mount(modules, permissions);
+    const { el, requests } = await mount(modules, permissions, "supervisor", finishedDayAddress);
     expect(el.shadowRoot!.querySelector("[data-test=nav-time-corrections]")).toBeNull();
     expect(el.shadowRoot!.querySelector("dashboard-hours-approval-screen")).toBeNull();
     expect(requests).toEqual([]);
   },
 );
+function approvalScreen(app: DashboardApp) {
+  return app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!.shadowRoot!;
+}
+
+function approvalEditor(root: ShadowRoot) {
+  return root.querySelector("workforce-attendance-correction-dialog")!;
+}
+
+async function finishedLink(root: ShadowRoot) {
+  const link = page
+    .elementLocator(root.querySelector("workforce-hours-approval-queue")!)
+    .getByRole("link", { name: /Edit.*Ana/ });
+  await expect.element(link, { timeout: 2000 }).toHaveAttribute("href", finishedDayAddress);
+  return link;
+}
+
+it("opens a Finished days row in place and closes it on Back", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/time-corrections",
+    [finishedDay],
+  );
+  const root = approvalScreen(el);
+  await (await finishedLink(root)).click();
+  await expect.poll(() => location.pathname).toBe(finishedDayAddress);
+  expect(approvalEditor(root).managerDay?.view).toMatchObject({
+    personId: "worker",
+    date: "2026-01-05",
+  });
+  history.back();
+  await expect.poll(() => approvalEditor(root).open).toBe(false);
+  expect(location.pathname).toBe("/time-corrections");
+});
+
+it("opens a saved Finished days address after the day leaves the queue", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    finishedDayAddress,
+  );
+  const root = approvalScreen(el);
+  await expect.poll(() => approvalEditor(root).open).toBe(true);
+  expect(approvalEditor(root).managerDay?.view).toMatchObject({
+    personId: "worker",
+    date: "2026-01-05",
+  });
+  await page
+    .elementLocator(approvalEditor(root))
+    .getByRole("button", { name: "To approve" })
+    .click();
+  await expect.poll(() => location.pathname).toBe("/time-corrections");
+  expect(approvalEditor(root).open).toBe(false);
+});
+
+it.each([
+  ["boss/day/2026-01-05", "You don’t have permission to approve your own hours."],
+  ["worker/day/invalid", "This link does not name a valid work day."],
+  ["a238b80e-2490-4b93-82e4-ba32d731f76d/day/2026-01-05", "That person could not be found"],
+])("refuses a saved address for %s without reading a day", async (dayPath, message) => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    `/time-corrections/person/${dayPath}`,
+  );
+  const root = approvalScreen(el);
+  await expect.poll(() => location.pathname).toBe("/time-corrections");
+  expect(root.querySelector("workforce-hours-approval-queue")?.shadowRoot?.textContent).toContain(
+    message,
+  );
+  expect(approvalEditor(root).open).toBe(false);
+  expect(requests.some((path) => path.includes("/attendance/day?"))).toBe(false);
+});
+
+it("keeps a Staff person's address when Back leaves a Finished day", async () => {
+  const staff = "/staff/person/worker";
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct", "person.manage"],
+    "supervisor",
+    staff,
+  );
+  await navigationGuardFor(window)!.write(new URL(finishedDayAddress, location.origin));
+  await expect.poll(() => approvalEditor(approvalScreen(el)).open).toBe(true);
+  history.back();
+  await expect.poll(() => el.shadowRoot!.querySelector("dashboard-staff-screen")).toBeTruthy();
+  expect(location.pathname).toBe(staff);
+});
+
+it("keeps a Finished day draft and its address until Back is confirmed", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/time-corrections",
+    [finishedDay],
+  );
+  const root = approvalScreen(el);
+  const link = await finishedLink(root);
+  (link.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => location.pathname).toBe(finishedDayAddress);
+  const editor = approvalEditor(root);
+  const reason = page.elementLocator(editor).getByRole("textbox", { name: "Why" });
+  await expect.element(reason, { timeout: 2000 }).toBeVisible();
+  await reason.fill("Worked later");
+  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  const choose = (decision: string) =>
+    question().dispatchEvent(
+      new CustomEvent("wt-unsaved-choice", {
+        detail: { decision },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  history.back();
+  await expect.poll(() => question()?.open).toBe(true);
+  choose("keep");
+  await expect.poll(() => question()?.open).toBe(false);
+  expect(location.pathname).toBe(finishedDayAddress);
+  expect(editor.open).toBe(true);
+  await expect.element(reason).toHaveValue("Worked later");
+  history.back();
+  await expect.poll(() => question()?.open).toBe(true);
+  choose("discard");
+  await expect.poll(() => editor.open).toBe(false);
+  expect(location.pathname).toBe("/time-corrections");
+});
+
 it("lets a manager open their own hours as a separate page from Team", async () => {
   const { el, requests } = await mount(["workforce"], [], "manager");
   const link = el.shadowRoot!.querySelector<HTMLElement>(

@@ -528,7 +528,9 @@ Pass the name of the failed read as its failure sentence. The retry callback rec
 event. Set the notice's `retrying` argument
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
-`readUnreachable`. Their retry events ask the app to read again.
+`readUnreachable`. Their retry events ask the app to read again. Pass `finishedDayHref(day)` to draw
+an editable Finished days row as a link. A plain click still emits `hours-approval-edit`. The app
+that supplies the address opens the editor and handles its history.
 `scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
 Dashboard modules, including common retry translation keys. Its opening comment lists the forms
 it misses.

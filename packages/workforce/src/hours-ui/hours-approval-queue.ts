@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, leftToBrowser, visuallyHiddenStyles } from "@waitron/ui";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   firstReadNotice,
@@ -449,6 +449,7 @@ export class HoursApprovalQueue extends LitElement {
   @property() readError = "";
   @property({ type: Boolean }) readUnreachable = false;
   @property() actionError = "";
+  @property({ attribute: false }) finishedDayHref?: (day: FinishedAttendanceDay) => string;
   #names = new Map<string, string>();
 
   #t(key: StringKey, values?: Record<string, string>): string {
@@ -592,6 +593,7 @@ export class HoursApprovalQueue extends LitElement {
             </strong>`
       }
     `;
+    const href = this.finishedDayHref?.(day);
     return html`<li>
       ${
         day.personId === this.personId
@@ -599,13 +601,18 @@ export class HoursApprovalQueue extends LitElement {
           : html`<wt-button
               class="day-facts"
               data-edit-day
+              ?data-own-click=${!!href}
               variant="ghost"
+              .href=${href}
               .disabled=${blocked}
-              @click=${(event: Event) =>
+              @click=${(event: MouseEvent) => {
+                if (href && leftToBrowser(event)) return;
+                if (href) event.preventDefault();
                 this.#emit(event, "hours-approval-edit", {
                   personId: day.personId,
                   date: day.date,
-                } satisfies ApprovalEdit)}
+                } satisfies ApprovalEdit);
+              }}
               ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}<wt-icon
                 name="chevron-right"
                 aria-hidden="true"
