@@ -43,7 +43,8 @@ interface Draft {
 
 const GROUPS = ["croquettes", "steak", "wine", "bread"];
 
-/** A bill: bound dish groups, lone dishes, extras weighed and not, set menus holding both kinds. */
+/** A bill: bound dish groups, some dishes at no price as a comp written in leaves a reopened bill,
+ * lone dishes, extras weighed and not, set menus holding both kinds. */
 function generateBill(random: Random): BillDiscountLine[] {
   const { int, chance, pick } = random;
   const drafts: Draft[] = [];
@@ -90,7 +91,7 @@ function generateBill(random: Random): BillDiscountLine[] {
         setMenuLineId: menu(),
         quantity: pick([1000, 1000, 1000, 2000, 3000]),
         priceQuantity: 1000,
-        unit: chance(0.1) ? int(100, 2200) : unit,
+        unit: chance(0.1) ? 0 : chance(0.1) ? int(100, 2200) : unit,
         unitPrecision: chance(0.5) ? 0 : null,
         portion: { group, ordinal },
       });
@@ -136,6 +137,7 @@ function generateDiscounts(
 ): PendingBillDiscount[] {
   const { int, chance, pick } = random;
   const menus = lines.filter(({ id }) => lines.some(({ setMenuLineId }) => setMenuLineId === id));
+  const zeroDishes = lines.filter(zeroBoundDish);
   const count = int(0, 9);
   return Array.from({ length: count }, (_, index): PendingBillDiscount => {
     const roll = int(1, 100);
@@ -147,7 +149,10 @@ function generateDiscounts(
         kind: "set_menu",
         lineId: gone === 1 ? null : gone === 2 ? "cancelled" : pick(menus).id,
       };
-    } else target = { kind: "line", lineId: pick(lines).id };
+    } else {
+      const on = zeroDishes.length > 0 && chance(0.3) ? zeroDishes : lines;
+      target = { kind: "line", lineId: pick(on).id };
+    }
     let action = pick(["comp", "discount_percent", "discount_amount"] as const);
     if (target.kind === "bill" && action === "comp" && !chance(0.05)) action = "discount_percent";
     return {
@@ -162,6 +167,9 @@ function generateDiscounts(
     };
   });
 }
+
+const zeroBoundDish = (line: BillDiscountLine) =>
+  line.portion !== null && line.parentLineId === null && line.unit === 0;
 
 function outcome(work: () => WorkedBill): WorkedBill | { error: string } {
   try {
@@ -181,6 +189,7 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       tookNothing: 0,
       setMenuGone: 0,
       shares: 0,
+      zeroBoundDishDiscounted: 0,
       errors: 0,
     };
     for (let seed = 1; seed <= CASES; seed += 1) {
@@ -206,6 +215,13 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       }
       if (now.discounts.some(({ holds }) => holds === "set_menu_gone")) seen.setMenuGone += 1;
       if (discounts.some(({ origin }) => origin === "bill_share")) seen.shares += 1;
+      const zeros = new Set(lines.filter(zeroBoundDish).map(({ id }) => id));
+      if (
+        discounts.some(({ target }) => target.kind === "line" && zeros.has(target.lineId)) &&
+        discounts.some(({ target }) => target.kind === "bill")
+      ) {
+        seen.zeroBoundDishDiscounted += 1;
+      }
     }
     expect(
       failing,
