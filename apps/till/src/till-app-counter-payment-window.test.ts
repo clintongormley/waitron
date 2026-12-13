@@ -3903,26 +3903,31 @@ it.each([
   }).toEqual({ docked: pane !== null, pane });
 });
 
-it("Back from docked Counter Paid closes a report first, then Paid", async () => {
-  let paid: "no" | "items" = "no";
-  const { innerWidth, innerHeight } = window;
-  onTestFinished(() => page.viewport(innerWidth, innerHeight));
-  await page.viewport(1280, 900);
-  const { el } = await sentWaitingOrder(
-    () => paid,
-    oneDishByCard(() => (paid = "items")),
-  );
-  await payOneDishByCard(el);
-  const parent = await pageEntry(/\/payment\/receipt$/);
-  expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(true);
-  emit(shell(el), "open-problem-report", { opener: shell(el) });
-  await expect.poll(openDialogs).toHaveLength(1);
-  await settledAt(parent.index + 1, parent.pathname + "/window/1");
-  await pressBack(el);
-  await settledAt(parent.index, parent.pathname);
-  await expect.poll(openDialogs).toEqual([]);
-  expect(counterPaidScreen(el)).toBeTruthy();
-  await pressBack(el);
-  await expect.poll(() => location.pathname).toMatch(/\/collect\/placed-order$/);
-  expect(el.shadowRoot!.querySelector("till-counter-screen")?.paidPane).toBe(false);
-});
+it.each([false, true])(
+  "Back from Counter Paid closes a report first, then Paid (phone %s)",
+  async (phone) => {
+    let paid: "no" | "items" = "no";
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(phone ? 390 : 1280, 900);
+    const { el } = await sentWaitingOrder(
+      () => paid,
+      oneDishByCard(() => (paid = "items")),
+      phone ? "ready" : undefined,
+      phone,
+    );
+    await payOneDishByCard(el);
+    const parent = await pageEntry(/\/payment\/receipt$/);
+    expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(!phone);
+    emit(shell(el), "open-problem-report", { opener: shell(el) });
+    await expect.poll(openDialogs).toHaveLength(phone ? 2 : 1);
+    await settledAt(parent.index + 1, parent.pathname + "/window/1");
+    await pressBack(el);
+    await settledAt(parent.index, parent.pathname);
+    await expect.poll(openDialogs).toHaveLength(phone ? 1 : 0);
+    expect(counterPaidScreen(el)).toBeTruthy();
+    await pressBack(el);
+    await expect.poll(() => location.pathname).toMatch(/\/collect\/placed-order$/);
+    expect(el.shadowRoot!.querySelector("till-counter-screen")?.paidPane).toBe(false);
+  },
+);

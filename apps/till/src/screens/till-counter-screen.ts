@@ -381,7 +381,7 @@ export class TillCounterScreen extends LitElement {
 
   #measure(wide: boolean): void {
     if (this.wide === wide) return;
-    if (wide && !this.wide) this.menuOpen = false;
+    if (wide && this.menuOpen) void this.#showMenu(false);
     const narrowed = this.wide && !wide;
     this.wide = wide;
     void this.updateComplete.then(this.#notifyPaneResize);

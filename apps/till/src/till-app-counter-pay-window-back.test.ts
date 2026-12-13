@@ -466,3 +466,14 @@ it("Back from the floor basket asks before losing dishes and Discard returns to 
   await expect.poll(() => inCounter(el, "till-counter-floor")).toHaveLength(1);
   expect(basketNames(el)).toEqual([]);
 });
+
+it("widening the Counter removes the phone Menu step and keeps the basket", async () => {
+  const { el, page } = await atCounter({}, true);
+  counter(el).store.addProduct(meal, "1");
+  await flush(el);
+  await press(el, '[data-foot="menu"]');
+  await settledAt(page.index + 1, page.pathname.replace(/\/basket$/, "/menu"));
+  await pageAt(1280, 900);
+  await settledAt(page.index, page.pathname);
+  expect(basketNames(el)).toEqual(["Lunch"]);
+});
