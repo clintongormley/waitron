@@ -72,7 +72,7 @@ export async function closeNotWorking(
     .where(eq(attendanceQuestions.id, question.id));
   await cancelUnclaimedAttendanceMail(tx, question.id);
   if (!named) return;
-  // A rota shift published after this till use was asked joined its card; it is asked on its own again.
+  // The answer covers the till use only; a rota shift merged into its card is asked on its own.
   const rows = await tx
     .select()
     .from(attendanceQuestions)
@@ -160,7 +160,7 @@ export async function readNotWorkingAnswers(
   for (const row of rows) {
     const gap = followUpGap(row.shiftKey);
     if (gap === null || !row.active || row.resolvedByEntryId !== null) continue;
-    // Rows come in descending key order, so the earliest key asking about a gap is kept.
+    // Rows come in descending key order, so the first key in text order asking about a gap is kept.
     person(row.personId).followUps.set(gap, row.shiftKey);
   }
   return (id) => {

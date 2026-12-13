@@ -11,7 +11,7 @@ type SubjectQuestion = NotWorkingQuestion & {
   startAt: string;
 };
 
-/** The rota shifts these questions ask about, by id; a shift no longer on the rota is absent. */
+/** The rota shifts these questions ask about, by id. */
 export async function readRotaSubjects(
   tx: Transaction,
   questions: readonly NotWorkingQuestion[],
