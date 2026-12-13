@@ -39,7 +39,8 @@ function setLength(root: HTMLElement, name: string, value: number): void {
 }
 
 /** Tracks the part of the window left visible on a browser that keeps the page's full height.
- * The variables carry the top and bottom insets. {@link KEYBOARD_EVENT} signals a change of height. */
+ * `--wt-keyboard-inset` and `--wt-keyboard-top` carry the bottom and top insets.
+ * {@link KEYBOARD_EVENT} signals a change of height. */
 export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () => void {
   const viewport = win.visualViewport;
   if (!viewport) return () => {};

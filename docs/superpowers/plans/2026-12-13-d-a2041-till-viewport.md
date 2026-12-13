@@ -9,7 +9,7 @@
 
 The watcher retired the bookmark at 17:51 and cleared Sign in and Seat from the Chromium reproduction at 17:55. The till reuses the visible-area inset to size the phone page and shell. The Table Menu sheet already sits inside the shortened shell, so only the remaining inset applies there. The Counter Menu sheet uses the full viewport inset.
 
-The owner approved the tip-enabled Pay preview in the watcher's 18:18 note. In the checked 390 px-wide example all Pay choices fit from 632 px. The regression test shrinks the visible area from 844 to 650 px. The owner's Android handset remains unverified.
+The owner approved the tip-enabled Pay preview in the watcher's 18:18 note. These measurements supersede the earlier 620 px test and 604 px estimate under Pay first. In the checked 390 px-wide example all Pay choices fit from 632 px. At 620 px the content still scrolls 12 px. The regression test shrinks the visible area from 844 to 650 px. The owner's Android handset remains unverified.
 
 ## Current design and pieces
 
@@ -26,8 +26,6 @@ Test first in `bill-pay-dialog.invoice.test.ts`: open a table Pay screen with th
 
 ## Diagnose the toolbar before changing the page
 
-The 100-line `viewport-reading.html` in Lane D’s `receipts/a2041/` creates a bookmark that opens a temporary readout over Sign in or Seat on the existing box. It runs only when activated and resets on reload. It displays the screen and button geometry, viewport values, safe-area and till insets, and the window and visual viewport resize counts. Ask the owner to capture it with the bar covering the button and after reload. Get Chrome's version and repeat on the phone without the bar if available. `handset-reading.md` gives the USB fallback.
+The watcher retired the bookmark and handset capture steps at 17:51 on 13 December. The owner's covered Sign in is recorded in Lane D's `receipts/a2041/owner-phone/135-sign-in-covered-1747.png`.
 
-Test the hypothesis that Chrome reports no smaller viewport or resize until reload. In desktop Chromium, holding layout at 844 and reporting 620 visible left Sign in at y760 and the floor bar at y836, while the existing Seat dialog already fit at y596. Resizing the actual viewport brought the floor bar back without reload. A browser-only preview drew the More sheet 224 px above its bar when the inset was counted twice. Subtracting the duplicate inset closed that gap. These probes establish the app's responses. The handset’s state is still unknown.
-
-Use the handset evidence to identify a signal the till can act on. Record an inconclusive run if it cannot be reproduced. Put the measured failure in a Chromium regression test when it can be reproduced there. If only the handset exposes it, take the live test and the before/after 390 px captures for sign-in, Seat and sheets to the watcher for clearance. Preserve keyboard scrolling, pinch zoom and the joined More sheet in any fix.
+In desktop Chromium, holding layout at 844 and reporting 620 visible left Sign in at y760 and the floor bar at y836, while the existing Seat dialog already fit at y596. Resizing the actual viewport brought the floor bar back without reload. A browser-only preview drew the More sheet 224 px above its bar when the inset was counted twice. Subtracting the duplicate inset closed that gap. The owner's handset response to the change remains unverified.

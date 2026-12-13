@@ -34,13 +34,19 @@ afterEach(async () => {
 const PHONE = 390;
 const SIDE = 16;
 
-it("keeps Log in within the visible area when the browser's bottom bar appears", async () => {
+it.each([
+  ["the venue logo", true],
+  ["Choose another device", false],
+] as const)("keeps Sign in in view with %s when the browser bar appears", async (_, withLogo) => {
   await pageAt(PHONE, 844);
   const resize = resizeVisibleArea();
   const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
   localStorage.setItem(
     VENUE_THEME_STORAGE_KEY,
-    JSON.stringify({ ...FIXTURE_ANSWER, logo: { light: png(120, 40), dark: null } }),
+    JSON.stringify({
+      ...FIXTURE_ANSWER,
+      ...(withLogo ? { logo: { light: png(120, 40), dark: null } } : {}),
+    }),
   );
   startVenueTheme(document.documentElement, { fetchImpl });
   onTestFinished(() => {
@@ -48,7 +54,7 @@ it("keeps Log in within the visible area when the browser's bottom bar appears",
     startVenueTheme(document.documentElement, { fetchImpl });
   });
   const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", {
-    canChooseDevice: true,
+    canChooseDevice: !withLogo,
     api: {
       listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Alex" }]),
       getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
@@ -57,22 +63,47 @@ it("keeps Log in within the visible area when the browser's bottom bar appears",
   host.id = "app";
   host.style.display = "flex";
   host.style.flexDirection = "column";
-  el.style.flex = "1 0 auto";
+  if (!withLogo) {
+    // The box notice above Sign in takes 68 px in the demo.
+    const notice = document.createElement("wt-banner");
+    notice.style.flex = "0 0 68px";
+    host.prepend(notice);
+  }
+  el.style.flex = "1 1 auto";
+  el.style.minHeight = "0";
   await expect.poll(() => el.shadowRoot!.querySelector("[data-person=p1]")).not.toBeNull();
   await userEvent.click(el.shadowRoot!.querySelector("[data-person=p1]")!);
   const bottom = () => el.shadowRoot!.querySelector(".submit")!.getBoundingClientRect().bottom;
+  const notices = () =>
+    el.shadowRoot!.querySelector(".pin-notices")!.getBoundingClientRect().height;
+  const key = () =>
+    el
+      .shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector('[data-key="1"]')!
+      .getBoundingClientRect().height;
+  const fullNoticeHeight = notices();
+  const fullKeyHeight = key();
   expect(bottom()).toBeGreaterThan(620);
+  resize(832);
+  expect(notices()).toBeLessThan(fullNoticeHeight);
+  expect(key()).toBeCloseTo(fullKeyHeight, 1);
   resize(620);
   await expect.poll(bottom).toBeLessThanOrEqual(620);
+  expect(notices()).toBe(44);
+  expect(key()).toBeGreaterThanOrEqual(48);
+  expect(
+    el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(620);
+  if (!withLogo)
+    expect(
+      el.shadowRoot!.querySelector("[data-switch-device]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(620);
   resize(844);
   await expect.poll(bottom).toBeGreaterThan(620);
 
   await page.viewport(PHONE, 667);
   resize(667);
-  const key = el
-    .shadowRoot!.querySelector("till-numeric-pad")!
-    .shadowRoot!.querySelector('[data-key="1"]')!;
-  expect(key.getBoundingClientRect().height).toBe(62);
+  expect(key()).toBe(62);
 });
 
 it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {

@@ -1,5 +1,6 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
 import { signInClockLayout } from "./screens/till-clock-in-screen.js";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 
 export const tillAppLayoutStyles = css`
   :host {
@@ -55,5 +56,12 @@ export const tillAppLayoutStyles = css`
   till-lock-screen,
   till-enrol-screen {
     flex: 1 0 auto;
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    till-lock-screen {
+      flex-shrink: 1;
+      min-height: 0;
+    }
   }
 `;

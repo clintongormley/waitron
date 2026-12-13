@@ -98,11 +98,14 @@ it("keeps the floor controls visible when a sideways phone loses visible height"
   onTestFinished(resetPage);
   const resize = resizeVisibleArea();
   const el = await mountFloorOnPage("till");
+  const more = await openTillMore(el);
+  const sheet = actionSheetPart(more.shadowRoot!);
   const bottom = () =>
     el.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect().bottom;
   expect(bottom()).toBeGreaterThan(330);
   resize(330);
   await expect.poll(bottom).toBeLessThanOrEqual(330);
+  await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(330);
 });
 
 describe("a handheld's bar with more table buttons than fit", () => {

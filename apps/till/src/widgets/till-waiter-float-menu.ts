@@ -5,6 +5,7 @@ import { baseStyles, type WtRowActions } from "@waitron/ui";
 import type { WaiterFloatApi, WaiterFloatSummary } from "../api/waiter-float-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { floorMoreRow } from "./floor-bar.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { menuPanelButtonStyles } from "./menu-panel-button-styles.js";
 
@@ -175,9 +176,7 @@ export class TillWaiterFloatMenu extends LitElement {
     if (this.snapshot === undefined) return nothing;
     if (this.snapshot === null)
       return this.options?.canMove
-        ? html`<wt-button variant="ghost" @click=${() => this.#choose("withdraw")}
-            >${t("waiter_float.take")}</wt-button
-          >`
+        ? floorMoreRow(t("waiter_float.take"), () => this.#choose("withdraw"), {})
         : nothing;
     const { canAdd, taken, guestCash, expected } = this.snapshot;
     const money = (amount: string) => formatMoney(amount, currentLocale());

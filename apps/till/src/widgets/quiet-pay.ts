@@ -224,6 +224,7 @@ export function quietPay(panel: {
   back: string;
   wrapBack: boolean;
   close: () => void;
+  /** Passing the fit controller's state makes this panel eligible for the spacing fit. */
   crowded?: boolean;
   amount?: string;
   amountLabel?: string;
