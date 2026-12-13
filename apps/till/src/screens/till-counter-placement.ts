@@ -417,7 +417,7 @@ export class TillCounterPlacement {
           !risesInPlace(lineId)
         );
       });
-    return !mustReadBack || (await this.#readBackSaved(id, session, visit));
+    return !mustReadBack || (await this.readBackSaved(id, session, visit));
   }
 
   /** The basket takes the order `id` as stored after its own save, so a later save names every
@@ -425,7 +425,7 @@ export class TillCounterPlacement {
    * it reads. When the order or its zone's offer cannot be read the lock stays until the basket is
    * cleared or loaded again, and nothing more is saved from it: the answer is false and the basket
    * is no longer unsaved. */
-  async #readBackSaved(id: string, session: number, visit: number): Promise<boolean> {
+  async readBackSaved(id: string, session: number, visit: number): Promise<boolean> {
     const options = this.options;
     const unlock = options.store.lockEdits();
     const offerOf = options.counterOffers(undefined, id);

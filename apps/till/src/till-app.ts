@@ -4858,7 +4858,7 @@ export class TillApp extends LitElement {
     counterRound: this.#counterRound,
     diningChoice: () =>
       this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
-    switchDining: (choice) => this.#switchCounterDining(choice),
+    switchDining: (choice) => this.#switchCounterDining(choice, true),
     insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
     removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
     navigation: this.#navigation,
@@ -5479,7 +5479,7 @@ export class TillApp extends LitElement {
   }
 
   /** The box switches saved orders and stores the takeaway rates staff choose. */
-  async #switchCounterDining(dining: Dining): Promise<void> {
+  async #switchCounterDining(dining: Dining, checkingOrder = false): Promise<void> {
     const store = this.#store;
     if (!store.persisted) {
       store.setDining(dining);
@@ -5513,7 +5513,12 @@ export class TillApp extends LitElement {
       const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
       const needsRead = choseRates || (dining === "takeaway" && store.editsHeldFor === "unread");
-      if (needsRead && !store.dirty) await this.#reloadCounterOrder(id, session);
+      if (needsRead && !store.dirty) {
+        // Loading a new visit would cancel the Pay or Send that just chose the rates.
+        if (checkingOrder && choseRates)
+          await this.#counterPlacement.readBackSaved(id, session, visit);
+        else await this.#reloadCounterOrder(id, session);
+      }
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string } | undefined)?.code ?? "";

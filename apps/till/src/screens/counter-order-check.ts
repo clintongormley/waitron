@@ -94,7 +94,7 @@ export async function checkCounterOrder(
           if (!accepted || !current()) return false;
           if (check.dining && check.dining !== store.dining) {
             await options.switchDining(check.dining);
-            if (!current() || check.dining !== store.dining) return false;
+            if (!current() || store.editsHeldFor || check.dining !== store.dining) return false;
           }
         } else if (previous) return false;
         return (await customRates.basketRatesChosen(store, options.rates.ask)) && current();
