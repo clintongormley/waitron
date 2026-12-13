@@ -251,6 +251,13 @@ export class WtDialog extends LitElement {
         --wt-foot-message-inset: var(--wt-space-3);
       }
 
+      /* Only buttons placed straight in the footer: a foot button bar sizes itself from
+         --wt-tap-min, so the footer never sets it for what lies deeper. */
+      ::slotted(wt-button[slot="footer"]:not([variant="link"])) {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+      }
+
       .footer-row {
         display: flex;
         justify-content: flex-end;

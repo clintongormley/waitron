@@ -452,6 +452,33 @@ test("renders a footer bar when footer content is provided", async () => {
   expect(footer.getBoundingClientRect().height).toBeGreaterThan(0);
 });
 
+test("sizes buttons placed straight in its footer, a link apart, only where an ancestor asks", async () => {
+  const el = (await mount(
+    `<wt-dialog>
+      <wt-button>In the body</wt-button>
+      <wt-button slot="footer" variant="link">More</wt-button>
+      <wt-button slot="footer">Cancel</wt-button>
+      <wt-button slot="footer" variant="primary">Save</wt-button>
+    </wt-dialog>`,
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const looks = () =>
+    [...el.querySelectorAll("wt-button")].map((button) => {
+      const inner = button.shadowRoot!.querySelector("button")!;
+      return [inner.getBoundingClientRect().height, getComputedStyle(inner).fontSize];
+    });
+  host.style.setProperty("--wt-tap-min", "47px");
+  host.style.setProperty("--wt-action-font-size", "13px");
+  const inherited = [47, "13px"];
+  expect(looks()).toEqual([inherited, inherited, inherited, inherited]);
+
+  host.style.setProperty("--wt-form-actions-button-height", "60px");
+  host.style.setProperty("--wt-form-actions-button-font-size", "17px");
+  const asked = [60, "17px"];
+  expect(looks()).toEqual([inherited, inherited, asked, asked]);
+});
+
 test("paints from the raised surface token", async () => {
   const el = (await mount("<wt-dialog>body</wt-dialog>")) as Openable;
   el.open = true;
