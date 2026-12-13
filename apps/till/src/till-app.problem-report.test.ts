@@ -1,3 +1,4 @@
+import { actionSheetPart, endSlide } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseTheme, leaveCoordinatorFor, type WtButton, type WtTextarea } from "@waitron/ui";
@@ -59,7 +60,11 @@ it.each(["till", "phone-portrait"] as const)(
     expect(menu.querySelector("[data-report-problem]")).not.toBeNull();
     await page.getByRole("button", { name: t("problem_report.title"), exact: true }).click();
     await expect.poll(() => dialogOf(el).open).toBe(true);
-    expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
+    await endSlide(popup, actionSheetPart(menu.shadowRoot!));
+    expect(popup.matches(":popover-open")).toBe(false);
     expect(el.shadowRoot!.querySelector("till-shell")).toBe(shell);
     const dialog = dialogOf(el);
     expect(data(preview(dialog)).app).toBe("till");

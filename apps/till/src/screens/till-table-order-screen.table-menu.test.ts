@@ -1,3 +1,4 @@
+import { inInertTree } from "@waitron/ui";
 import { actionSheetPart, endSlide, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -170,7 +171,8 @@ function capture(el: TillTableOrderScreen, type: string): unknown[] {
 /** Focus is on the menu’s own trigger button. */
 function focusOnMenu(el: TillTableOrderScreen, host = menu(el)): boolean {
   const opener = host.querySelector(":scope > [data-open-table-menu]");
-  if (opener?.checkVisibility()) return el.shadowRoot!.activeElement === opener;
+  if (opener?.checkVisibility() && !inInertTree(opener))
+    return el.shadowRoot!.activeElement === opener;
   if (opener !== null) return focusOnMenu(el);
   return (
     el.shadowRoot!.activeElement === host &&

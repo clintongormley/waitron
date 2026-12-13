@@ -1,4 +1,4 @@
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
@@ -904,6 +904,9 @@ it.each([
       });
       await expectNoA11yViolations(host);
       await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle], .operator")!);
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
+      await endSlide(popup, sheet);
       expect(popup.matches(":popover-open")).toBe(false);
       expect(line()).toEqual(closedLine);
       await page.viewport(width, height);
