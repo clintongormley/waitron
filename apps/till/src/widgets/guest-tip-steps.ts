@@ -159,7 +159,8 @@ export function guestTipHeading(
     }`;
 }
 
-/** Other amount stays selected while `typedTip` holds a choice, even before `total` is known. */
+/** A chosen Other amount stays selected while its tip is unknown. Its amount appears at the end of
+ * the tile once the total is known. */
 export function guestTipChoices(
   labels: GuestBillLabels,
   total: string | null,

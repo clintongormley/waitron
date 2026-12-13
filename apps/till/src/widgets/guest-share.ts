@@ -175,7 +175,8 @@ export const guestShareStyles = css`
       max-block-size: var(--wt-space-2);
     }
   }
-  /* The Other amount row has room for the label and the tip the guest typed. */
+  /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
+     Other amount in a row of its own, so that its words keep room beside a typed tip. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .share {
       display: grid;

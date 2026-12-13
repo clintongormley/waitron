@@ -954,6 +954,7 @@ describe("till-guest-bill on a sideways phone", () => {
     await usePhoneFont();
     const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" }, 130);
     footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
+    // The longer label needs a second line so the equal-height assertion can detect stretching.
     await narrowFoot(el, 75);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
@@ -998,6 +999,7 @@ describe("till-guest-bill on a sideways phone", () => {
     await usePhoneFont();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
     footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
+    // The longer label needs a second line so the equal-height assertion can detect stretching.
     await narrowFoot(el, 115);
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];

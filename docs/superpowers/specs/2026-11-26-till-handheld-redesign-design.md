@@ -223,9 +223,10 @@ choices, or have two menus originating from different places").
 
 ### 7.1 The guest sees the bill first
 
-> On 13 December 2026 the owner changed the guest tip labels to **Other amount**, **Done** and
-> **No tip** in A2035. The single button where tips are unavailable also says **Done**. The new
-> words apply throughout this section, including the share views.
+> On 13 December 2026 at 13:31 the owner chose “Otro importe” and “Drop it everywhere” for the
+> hand-back wording (A2035, desk `done/20261212-2157-p-o16-5719-tip-screen-sideways.md`). The guest
+> sees **Other amount**, **Done** and **No tip**, with **Done** as the only button when tips are
+> unavailable. These labels supersede the corresponding labels in §7.1, §7.9–§7.11 and §14.5.
 
 At a table, **Pay opens a screen for the guest first** when the venue has tips switched on; the
 waiter turns the phone round (owner, 2026-11-26). A small "Skip ›" at the top right is for the
