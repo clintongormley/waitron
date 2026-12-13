@@ -64,8 +64,12 @@ export const printerQueueStyles = css`
   wt-data-table:not([phone-rows])::part(job-reason) {
     max-width: calc(var(--wt-space-6) * 8);
   }
-  wt-data-table[phone-rows]::part(job-date) {
+  wt-data-table::part(job-date) {
     white-space: nowrap;
+  }
+  wt-data-table::part(job-printout) {
+    display: block;
+    text-wrap: balance;
   }
   wt-data-table[phone-rows]::part(job-reason) {
     margin-block: 0;
@@ -213,7 +217,7 @@ export function printoutColumn(): DataTableColumn<PrintJobRow> {
     key: "printout",
     label: t("printers.job_printout"),
     searchValue: printJobLabel,
-    cell: printJobLabel,
+    cell: (job) => html`<span part="job-printout">${printJobLabel(job)}</span>`,
   };
 }
 

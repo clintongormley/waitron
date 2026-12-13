@@ -2018,14 +2018,17 @@ it("keeps the failed job and its reason visible without a Move button for a view
   expect(q(el, "[data-test=move-printout-j1]")).toBeNull();
 });
 
-it.each(["es-ES", "ca-ES"])(
-  "shows both Queue actions on a 1440 px dashboard in %s",
+it.each(["en-GB", "es-ES", "ca-ES"])(
+  "fits Queue times, table names and both actions on a 1440 px dashboard in %s",
   async (locale) => {
     const { innerWidth, innerHeight } = window;
     const previous = currentLocale();
+    const tableName = "Table 12";
     setLocale(locale);
+    vi.setSystemTime(new Date("2026-08-25T14:50:00Z"));
     await page.viewport(1440, 960);
     onTestFinished(async () => {
+      vi.useRealTimers();
       setLocale(previous);
       await page.viewport(innerWidth, innerHeight);
     });
@@ -2038,9 +2041,9 @@ it.each(["es-ES", "ca-ES"])(
             lastError: "print_job.connection_refused",
             canResend: true,
             reprintPrinterIds: ["p2"],
-            printout: { kind: "kitchen_ticket", detail: "Table 12" },
+            printout: { kind: "kitchen_ticket", detail: tableName },
           },
-          jobs[1]!,
+          { ...jobs[1]!, printout: { kind: "receipt", detail: "R/142" } },
         ]),
       }),
     });
@@ -2056,6 +2059,30 @@ it.each(["es-ES", "ca-ES"])(
 
     const table = q(el, "[data-test=jobs-table]")!;
     expect(table.hasAttribute("phone-rows")).toBe(false);
+    const delivered = table.shadowRoot!.querySelector('[data-row-key="j2"]')!;
+    const times = delivered.querySelectorAll("[part=job-date] wt-relative-time");
+    expect(times).toHaveLength(2);
+    for (const relativeTime of times) {
+      const time = relativeTime.shadowRoot!.querySelector("time")!;
+      expect.soft(time.textContent).toMatch(/1 h (49|50) min/);
+      const range = document.createRange();
+      range.selectNodeContents(time);
+      expect.soft(range.getClientRects(), time.textContent!).toHaveLength(1);
+      expect
+        .soft(range.getBoundingClientRect().right)
+        .toBeLessThanOrEqual(relativeTime.closest("td")!.getBoundingClientRect().right);
+    }
+    const printout =
+      table.shadowRoot!.querySelector<HTMLTableRowElement>('[data-row-key="j1"]')!.cells[0]!;
+    const text = document.createTreeWalker(printout, NodeFilter.SHOW_TEXT);
+    let name = text.nextNode();
+    while (name && !name.textContent?.includes(tableName)) name = text.nextNode();
+    expect(name).not.toBeNull();
+    const start = name!.textContent!.indexOf(tableName);
+    const nameRange = document.createRange();
+    nameRange.setStart(name!, start);
+    nameRange.setEnd(name!, start + tableName.length);
+    expect.soft(nameRange.getClientRects(), tableName).toHaveLength(1);
     const move = q(el, "[data-test=move-printout-j1]")!;
     expect(move.getBoundingClientRect().right).toBeLessThanOrEqual(
       move.closest("tr")!.cells[move.closest("tr")!.cells.length - 1]!.getBoundingClientRect().left,
