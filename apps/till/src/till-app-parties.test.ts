@@ -13197,12 +13197,12 @@ describe("till-app: merging a bill set for a full invoice", () => {
     "Facturar a Acme Travel SL · B11111111",
   ];
 
-  async function threeChoiceRow(width: number, bills = [barSolTab, acmeCheck]) {
+  async function threeChoiceRow(width: number, bills = [barSolTab, acmeCheck], height = 844) {
     onTestFinished(resetPage);
     onTestFinished(() => setLocale("en"));
     await usePhoneFont();
     const el = await mergeCheckInto(bills, {}, "es");
-    await pageAt(width, 844);
+    await pageAt(width, height);
     const row = question(el)!.querySelector("wt-form-actions")!;
     expect(row).not.toBeNull();
     for (const button of row.querySelectorAll("wt-button")) {
@@ -13243,10 +13243,15 @@ describe("till-app: merging a bill set for a full invoice", () => {
     );
   });
 
-  it.each([700, 1024])(
-    "at %i px the customer that does not fit sits alone under the row, its right edge level, No juntar still at the left, in Spanish",
-    async (width) => {
-      const row = await threeChoiceRow(width);
+  // A phone held sideways keeps the row: a stack would cover the question above it.
+  it.each([
+    [700, 844],
+    [1024, 844],
+    [568, 320],
+  ])(
+    "at %i × %i px the customer that does not fit sits alone under the row, its right edge level, No juntar still at the left, in Spanish",
+    async (width, height) => {
+      const row = await threeChoiceRow(width, undefined, height);
       await vi.waitFor(async () => {
         const drawn = await actionButtons(row);
         expect(drawn.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(

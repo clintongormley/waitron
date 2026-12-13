@@ -34,6 +34,7 @@ export function renderMergeInvoiceQuestion(
   ask: { kind: "merge" | "move"; question: MergeInvoiceQuestion } | null,
   answer: (keep: "into" | "from" | null) => Promise<void>,
   phone: boolean,
+  uprightPhone: boolean,
 ): TemplateResult | typeof nothing {
   if (ask === null) return nothing;
   const { question } = ask;
@@ -81,7 +82,7 @@ export function renderMergeInvoiceQuestion(
     @wt-close=${() => void answer(null)}
   >
     <p>${fill(t(text), simplified ? { ...bills, name: fromName } : bills)}</p>
-    <wt-form-actions slot="footer" ?stacked=${phone}>
+    <wt-form-actions slot="footer" ?stacked=${simplified ? phone : uprightPhone}>
       ${cancel}
       ${
         simplified

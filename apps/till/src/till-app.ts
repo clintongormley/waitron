@@ -109,7 +109,7 @@ import "./till-app-icons.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
+import { PHONE_WIDTH, UPRIGHT_PHONE } from "./widgets/chooser-styles.js";
 import {
   navigationGuardFor,
   ThemeChoiceController,
@@ -844,6 +844,7 @@ export class TillApp extends LitElement {
 
   #live?: TillLiveConnection;
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #uprightPhone = new MediaQueryController(this, UPRIGHT_PHONE);
   readonly #kitchenEntryCounts = new KitchenEntryCountRead(() => this.requestUpdate());
   #liveApi?: TillApi;
   #billDraftLive?: { stop(): void };
@@ -8312,6 +8313,7 @@ export class TillApp extends LitElement {
       this.mergeInvoiceAsk,
       (keep) => this.#tableBillActions.answerMergeInvoice(keep),
       this.#phone.matches,
+      this.#uprightPhone.matches,
     );
   }
 
