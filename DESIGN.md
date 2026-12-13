@@ -915,8 +915,8 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line).
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Discount and Undo served; the options sheet for a new dish still says "Quantity" / «Cantidad» and moves to it. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 
 ### A code from an email
 
@@ -1361,8 +1361,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
   `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
 - **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
-  `2026-12-04-a1854-card-readers-design.md`. Approved 4 Dec; Remove 5 Dec. Set aside: `r8`,
-  `r5`'s "Pair again…" and "Unpair from SumUp…", and `r14`'s test-account switch.
+  `2026-12-04-a1854-card-readers-design.md`. Approved 4 Dec. A reader's one removal action is the last row of its ⋮, red **Delete…**, as on
+  Printers and Devices; its confirmation asks "Delete <name>?" with a red **Delete** button
+  (owner, 13 Dec, A2036, #5947). Set aside: `r8`, `r5`'s "Pair again…" and "Unpair from SumUp…",
+  and `r14`'s test-account switch.
 - **Printers, print queue, Add a printer, printer window, calibration, print agents:**
   `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
   Approved 1 Dec; `p1`'s columns again 5 Dec; on a phone, the shared row of
