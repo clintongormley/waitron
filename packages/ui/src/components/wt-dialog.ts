@@ -387,9 +387,6 @@ export class WtDialog extends LitElement {
   @property({ type: Boolean, attribute: "dismiss-on-backdrop" }) dismissOnBackdrop = false;
   private backdropPress = false;
 
-  /** The footer's message is the red line even where an app has set a drawing for foot messages. */
-  @property({ type: Boolean, attribute: "footer-message-as-line" }) footerMessageAsLine = false;
-
   @property({ attribute: false }) beforeClose?: (reason: LeaveReason) => Promise<boolean>;
   private pendingClose?: object;
 
@@ -907,7 +904,7 @@ export class WtDialog extends LitElement {
   }
 
   override render() {
-    const drawn = footMessageDrawn() && !this.footerMessageAsLine;
+    const drawn = footMessageDrawn();
     return html`
       <dialog
         part="dialog"
