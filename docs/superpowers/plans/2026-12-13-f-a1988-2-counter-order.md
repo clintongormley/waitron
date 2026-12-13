@@ -26,3 +26,81 @@ Ran `rg` in apps, packages and docs for `order-column`, `counter-ticket`, `parkF
 8. **Close without paying** (1h45, 110/105). Only after A1986 1c, reuse its close flow in S/counter-bill-actions for eligible sent orders. S/till-counter-screen.menu and till-app-counter-adjustments tests check eligibility, Cancel and the box-selected outcome.
 
 Keep till-app.ts flat or smaller and all caps. Test changes red then green with `pnpm --filter @waitron/till exec vitest run <files>` (box uses @waitron/server). Two Claude run-it reads for PRs 4–5. Update shared-pieces and design-system in docs/developers, box guide/{en,es}/table-service.md and both backlog entries as affected. Before landing look changes, send Lane P English and Spanish pictures at 390 and 1024 px in both themes including undrawn Pay and sheets, then get owner clearance.
+
+## 2026-12-13 amendment · A2043 Counter order screen
+
+### Reuse search
+
+Searched with `rg` for `orderColumn|counterBack|counterFooter`, `basketBack|counter-pane|beforeunload`,
+`park-order|parkForPayment|held.label_prompt|held.move_to_table` and `addMerging|mergeUnitDishes`.
+Base `1ee01bd4dd` includes #5953's shared column and bill sheet.
+
+- `W/basket.ts:604` still draws the word Back. `S/till-counter-screen.ts:840` adds the Counter and zone
+  line, and `W/till-shell.ts:483` draws the bar by tab. Reuse the shared column and `data-counter-floor`.
+- Back from a populated basket goes through `till-tab-switch.ts:145` to the discard prompt in
+  `till-app.ts:12884`. The guard indexes the initial entry in place (`packages/ui/src/navigation-guard.ts:72`).
+  Reuse Counter pane history and `S/till-counter-placement.ts`'s save. `W/tender-pay-hold.ts` calls
+  that same park flow with an optional label. `parkForPayment` saves the collection answer for Pay.
+- Fresh plain dishes already merge (`S/till-counter-screen.test.ts:935`). `W/menu-browser.ts:425`
+  skips stored lines, including a reopened parked dish. Extend eligibility and reuse the table's
+  `addMerging` and `packages/shared/src/draft-merge.ts`.
+
+### Current design
+
+- A1988 §3–4 `c1`, `c2`, `c3` frame 5 and `c6` frame 11, and A1984 §1, §4 and §10 `b1`, `b4`
+  frames 7–9 and `b6` frames 13–14, approved 9 Dec. A2037's order refusal `t-r2` was approved 13 Dec
+  and belongs to lane B's part 1. The owner's A2043 decisions on 13 Dec replace Park, the leave
+  sheet, the wide order bottom bar and parked names. [Current drawings](../../../DESIGN.md#current-drawings)
+  · [A2043](../../backlog/till.md#a2043-the-counter-and-the-zones-on-a-phone)
+
+### Pieces used
+
+- Heading and number use `S/order-column.ts` (`wt-top-bar`) and `W/order-number.ts`. Menu and dishes
+  use `W/order-menu-browser.ts` and `W/draft-row.ts`. The foot uses `W/order-foot.ts`
+  (`wt-foot-button-bar`) and `W/refusal-box.ts` with the existing money and quantity formats.
+- Bill actions use `S/order-bill-sheet.ts` and `W/bill-name-dialog.ts`. The list uses
+  `W/floor-bar.ts`, `W/till-shell-menus.ts` and `W/counter-floor-row.ts`.
+
+### Revised cuts · estimated product/test lines added or changed
+
+2. **Mount the column and match dishes** (300/280). `S/counter-order-column.ts` only mounts
+   `S/order-column` and supplies title, footer and ⋮. In `S/till-counter-screen.ts` and `W/till-shell.ts`,
+   show the counter-named house and New order or number on one line. Remove the Counter and zone
+   subtitle. Keep the wide menu on the left.
+   Put the zone name and ☰ on the list only. The house gets wide tills to both controls. In
+   `W/order-menu-browser.ts` and `W/menu-browser.ts`, extend matching to known editable parked rows.
+   Use the existing portion save in `state/counter-portion-rows.ts`. Keep sent and unread rows out
+   of matching. Use the table's distinctions for variants, options, extras, notes, measured dishes,
+   set menus and split rows.
+   `S/till-counter-screen.{layout.test,test}.ts` and `till-app-counter-back-link.test.ts` cover the
+   heading and bar at 390 and 1024 px, fresh and reopened matches, different answers and sent lines.
+3. **Park on leaving** (230/230). Route the house and Back from the order to one leave action in
+   `till-tab-switch.ts`, `till-navigation.ts` and `S/till-counter-placement.ts`, wired in `till-app.ts`.
+   Seed a same-document list entry for a first-page order before editing. Back closes Pay or a
+   child window first. Empty goes straight to the same list. Unpaid and unsent saves once before
+   leaving, with the basket intact on refusal. Drop the leave sheet and the `W/tender-pay.ts` Park
+   button with its `W/tender-pay-hold.ts` name window. Omit the label on fresh park and repark, even
+   if only the name changed (`working-order-held-write.ts:242` clears both stored name fields).
+   Share the unpaid, unsent check in `state/counter-zone-summaries.ts`, `W/held-orders.ts` and reopen
+   wiring to suppress legacy parked names. PR 5 handles additions to sent orders. Part-paid bills
+   can still be collected through Find a bill (`till-app.ts:5132`). Keep **Name for collection** in the
+   Pay or Send check when preparation needs it and no numbered ticket prints. Preserve its answer
+   through Pay Back and on the paid or sent order (`S/counter-order-check.ts`).
+   `till-app-floor-counter-back.test.ts` and `till-app-counter-pay-window-back.test.ts` cover house,
+   real browser Back from a first-page order, empty leave, refused save, repeated taps and Pay Back. Assert
+   one unnamed parked order in the same zone and zero kitchen or tender requests. Check legacy names
+   and part-paid rows in `S/till-counter-floor.test.ts`. Keep `till-app.ts` flat or smaller.
+6. **Bill actions** (280/250). Keep Discard last in `S/counter-bill-actions.ts`'s shared bill sheet.
+   Offer **Name this order** only for an editable, sent, unpaid Counter bill. Reuse
+   `W/bill-name-dialog.ts`, `held.label_prompt` and `held.move_to_table`. The Counter label write
+   accepts open orders only (`working-order-edit-state.ts:224`), and the table name route requires a
+   party (`bill-identities.ts:34`). Extend the existing label write in `working-order-held-write.ts`
+   only for placed Counter orders with no receipt issued or payment under way. Retain the zone,
+   editor and revision checks and the open-order path for the collection check.
+   `working-order-held-write.test.ts` checks allowed rename, stale revision
+   and paid refusal. `S/till-counter-screen.menu.test.ts` checks naming eligibility and Discard.
+   `till-app-deferred-close.test.ts` still covers Defer payment.
+
+PR 5 keeps its refusal inside `assertBillHasNoUnsent`. PR 7 keeps `W/pay-receipt-language.ts`.
+Update both table-service guides, `shared-pieces.md` and `design-system.md` with the affected cuts. Record
+the list-only bar and automatic parking in the PR descriptions' `Design rule change:` lines.
