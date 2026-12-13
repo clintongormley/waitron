@@ -540,14 +540,15 @@ const timesShown = (root: Element, words: string) =>
 
 describe("in the approval window", () => {
   it.each([
-    [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid")],
+    [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid"), () => ""],
     [
       { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 },
-      () => `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "30")}`,
+      () => t("override.pin_throttled"),
+      () => ` ${t("login.throttled").replace("{n}", "30")}`,
     ],
   ])(
     "draws a refused PIN in the line above the dots, with nothing in the foot and no box (%o)",
-    async (error, words) => {
+    async (error, words, seconds) => {
       const el = await mountApproval();
       el.error = error;
       await el.updateComplete;
@@ -555,6 +556,9 @@ describe("in the approval window", () => {
       const alert = find(el, '.window-content [role="alert"]');
       expect(alert.textContent?.trim()).toBe(words());
       expect(timesShown(el, words())).toBe(1);
+      expect(find(el, ".pin-line").textContent?.replace(/\s+/g, " ").trim()).toBe(
+        `${words()}${seconds()}`,
+      );
       expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         find(el, ".pin-dots").getBoundingClientRect().top,
       );

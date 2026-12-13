@@ -32,6 +32,7 @@ import {
   approvalIn,
   chooseApprover,
   expectApprovalStepFollowsTheScreen,
+  shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
 
@@ -1705,7 +1706,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
         const { actions, keys } = stepBoxes(el);
         const at = JSON.stringify({ actions, keys, scrollTop: rows.scrollTop });
         if (width === 1280) expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
-        expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent, at).toMatch(/30/);
+        expect(shownRefusal(step), at).toMatch(/ 30 s$/);
         for (const key of keys)
           expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
       } finally {

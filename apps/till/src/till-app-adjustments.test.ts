@@ -70,6 +70,7 @@ import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helper
 import {
   approvalIn,
   chooseApprover,
+  shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
 
@@ -467,9 +468,6 @@ const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
 /** The step's refusal, as it says it. */
-const refusalIn = (step: TillSupervisorOverrideDialog) =>
-  step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
-
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
   await chooseApprover(override, "m-1");
@@ -851,7 +849,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.invalid");
-    expect(refusalIn(approval(el)!)).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -868,7 +866,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.throttled");
-    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs.");
+    expect(shownRefusal(approval(el)!)).toBe("Too many wrong PINs.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -885,7 +883,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     await pinPad(el, "7777");
 
-    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs. 5 s");
+    expect(shownRefusal(approval(el)!)).toBe("Too many wrong PINs. 5 s");
     expect(sheet(el)).not.toBeNull();
   });
 

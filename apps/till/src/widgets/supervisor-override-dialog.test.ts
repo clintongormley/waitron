@@ -48,6 +48,11 @@ async function shownError(el: TillSupervisorOverrideDialog) {
   await el.updateComplete;
   return root(el).querySelector('[role="alert"]');
 }
+/** The words above the dots as a person reads them, the wait's seconds included. */
+async function shownLine(el: TillSupervisorOverrideDialog) {
+  await el.updateComplete;
+  return root(el).querySelector(".pin-line")!.textContent!.replace(/\s+/g, " ").trim();
+}
 const pad = (el: TillSupervisorOverrideDialog) => root(el).querySelector("till-numeric-pad");
 const padWrap = (el: TillSupervisorOverrideDialog) =>
   root(el).querySelector<HTMLElement>(".pad-wrap")!;
@@ -527,12 +532,12 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     useClockTimers();
     try {
       const el = await throttledFor(3);
-      expect((await shownError(el))!.textContent!.trim()).toBe("Too many wrong PINs. 3 s");
+      expect(await shownLine(el)).toBe("Too many wrong PINs. 3 s");
       expect(authorize(el).disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1000);
       await el.updateComplete;
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(2));
+      expect(await shownLine(el)).toBe(countdown(2));
       expect(authorize(el).disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(2000);
@@ -551,7 +556,7 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
     try {
       const el = await throttledFor(3, "12");
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(3));
+      expect(await shownLine(el)).toBe(countdown(3));
       // The page was paused for 3.5 s; only one timer callback runs when it wakes.
       now += 3500;
       await vi.advanceTimersByTimeAsync(1000);
@@ -621,7 +626,7 @@ describe("a throttled approval PIN counts down like sign-in", () => {
       await el.updateComplete;
       el.error = { code: "pin.throttled", retryAfterSeconds: 5, personId: "sup-1" };
       await el.updateComplete;
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(5));
+      expect(await shownLine(el)).toBe(countdown(5));
     } finally {
       vi.useRealTimers();
     }
@@ -659,6 +664,31 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     }
   });
 
+  it("reads out only the words, never the ticking seconds, which are hidden from a screen reader", async () => {
+    useClockTimers();
+    try {
+      const el = await throttledFor(3);
+      const alert = (await shownError(el))!;
+      expect(alert.textContent!.trim()).toBe(t("override.pin_throttled"));
+      const seconds = root(el).querySelector(".pin-line [aria-hidden='true']")!;
+      expect(seconds.textContent!.trim()).toBe("3 s");
+      expect(alert.contains(seconds)).toBe(false);
+      const changes: MutationRecord[] = [];
+      const announced = new MutationObserver((records) => changes.push(...records));
+      announced.observe(alert, { childList: true, characterData: true, subtree: true });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await el.updateComplete;
+      expect(await shownLine(el)).toBe(countdown(2));
+      expect(await shownError(el)).toBe(alert);
+      expect(alert.textContent!.trim()).toBe(t("override.pin_throttled"));
+      expect([...changes, ...announced.takeRecords()]).toEqual([]);
+      announced.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Too many wrong PINs. with no count when the refusal carries no seconds", async () => {
     const el = await throttledFor(0);
     expect((await shownError(el))!.textContent!.trim()).toBe(t("override.pin_throttled"));
@@ -673,9 +703,10 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     await chooseApprover(el, "sup-1");
     el.error = { code: "pin.throttled", retryAfterSeconds: 4, personId: "sup-1" };
     await el.updateComplete;
-    expect((await shownError(el))!.textContent!.trim()).toBe(
+    expect(await shownLine(el)).toBe(
       `${es["override.pin_throttled"]} ${es["login.throttled"].replace("{n}", "4")}`,
     );
+    expect((await shownError(el))!.textContent!.trim()).toBe(es["override.pin_throttled"]);
   });
 });
 
@@ -888,7 +919,8 @@ describe("drawn as a step inside a sheet", () => {
     el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 5 };
     await el.updateComplete;
     expect(padWrap(el).hasAttribute("inert")).toBe(true);
-    await expect.element(alert()).toHaveTextContent("Too many wrong PINs. 5 s");
+    await expect.element(alert()).toHaveTextContent(/^Too many wrong PINs\.$/);
+    expect(await shownLine(el)).toBe("Too many wrong PINs. 5 s");
 
     await choose("Administradora");
     await expect.element(alert()).not.toBeInTheDocument();
@@ -1348,7 +1380,7 @@ describe("every form of the prompt draws alike", () => {
           const before = keysOf(el);
           await refusedAfter(el, "1234", wait);
           const words = line(el);
-          expect(words.textContent!.trim()).toBe(
+          expect(words.textContent!.replace(/\s+/g, " ").trim()).toBe(
             locale === "es-ES" ? "Demasiados PIN incorrectos. 30 s" : "Too many wrong PINs. 30 s",
           );
           const text = document.createRange();

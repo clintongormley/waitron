@@ -31,9 +31,12 @@ export async function chooseApprover(
   await override.updateComplete;
 }
 
-/** The refusal the approver's step shows, "" when none is. */
+/** The refusal the approver's step shows, "" when none is: the words above the dots as a person
+ * reads them, a wait's seconds included. */
 export function shownRefusal(override: TillSupervisorOverrideDialog): string {
-  return override.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
+  const alert = override.shadowRoot!.querySelector('[role="alert"]');
+  const shown = alert?.closest(".pin-line") ?? alert;
+  return shown?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
 /** Presses each digit on the approver's pad. */

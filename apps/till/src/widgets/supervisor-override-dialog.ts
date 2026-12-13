@@ -555,8 +555,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   /** A wrong PIN's words, or the wait's, for the line above the dots. */
   #pinLine(): string {
-    if (this.#wait.remaining > 0)
-      return `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", String(this.#wait.remaining))}`;
+    if (this.#wait.remaining > 0) return t("override.pin_throttled");
     const refusal = this.#shownRefusal();
     return refusal !== null && pinRefusalKey(refusal.code) !== null
       ? (refusal.message ?? overrideErrorText(refusal.code))
@@ -652,7 +651,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   #renderDots() {
     const line = this.#pinLine();
-    return pinCircles(line !== "" && this.pin === "" ? this.sent : this.pin.length, line);
+    const seconds = this.#wait.remaining;
+    return pinCircles(
+      line !== "" && this.pin === "" ? this.sent : this.pin.length,
+      line,
+      seconds > 0 ? t("login.throttled").replace("{n}", String(seconds)) : undefined,
+    );
   }
 
   #renderStep() {

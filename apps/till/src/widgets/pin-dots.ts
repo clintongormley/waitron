@@ -20,7 +20,8 @@ export function pinDots(pin: string, hidden = false) {
 }
 
 /** A PIN's dots as filled circles, one per digit, under a line kept one line tall for what went
- * wrong; a non-empty `status` fills the line and draws the dots red. */
+ * wrong; a non-empty `status` fills the line and draws the dots red. A `countdown` follows the
+ * words outside the alert, so a screen reader is not read each second. */
 export const pinCirclesStyles = css`
   .pin-line {
     margin: 0;
@@ -57,9 +58,11 @@ export const pinCirclesStyles = css`
   }
 `;
 
-export function pinCircles(count: number, status: string) {
+export function pinCircles(count: number, status: string, countdown?: string) {
+  const seconds =
+    countdown === undefined ? "" : html` <span aria-hidden="true">${countdown}</span>`;
   return html`<p class="pin-line">
-      ${status === "" ? "" : html`<span role="alert" data-error>${status}</span>`}
+      ${status === "" ? "" : html`<span role="alert" data-error>${status}</span>`}${seconds}
     </p>
     <div class="pin-dots" aria-hidden="true" ?data-wrong=${status !== ""}>
       ${Array.from({ length: count }, () => html`<span data-pin-dot></span>`)}
