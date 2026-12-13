@@ -1,0 +1,100 @@
+import { beforeEach, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { newId } from "@waitron/db";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
+import { jobOrigin } from "@waitron/shared";
+import { attendanceFixture } from "../test/attendance-fixture.js";
+import { attendanceMailRows } from "../test/fixtures.js";
+import * as api from "./index.js";
+import { readAttendanceRevision } from "./attendance-responses.js";
+
+const f = attendanceFixture();
+beforeEach(() => seedBusinessDay(f.suite.db, { timeZone: "UTC", dayCutover: "04:00" }));
+
+const use = (at: string, row = "r1") => [
+  f.fact(at, `staff:${row}:first:${at}`),
+  f.fact(at, `staff:${row}:latest:${at}`),
+];
+async function notWorking(questionId: string, requester = f.personId, commandId = newId()) {
+  const value = {
+    action: "not-working" as const,
+    questionId,
+    commandId,
+    expectedRevision: await f.run((tx) => readAttendanceRevision(tx, f.personId)),
+  };
+  const send = (command = value) =>
+    f.run((tx) =>
+      api.executeAttendanceCommand(tx, {
+        nodeId: f.nodeId,
+        requestedByPersonId: requester,
+        authorizedByPersonId: requester,
+        origin: jobOrigin("dashboard"),
+        command,
+        now: new Date("2026-01-06T09:00:00.000Z"),
+      }),
+    );
+  return { value, send };
+}
+async function onlyQuestion() {
+  const [question] = await f.questions();
+  return question!;
+}
+
+it("a till use answered not working closes its question and records no time", async () => {
+  await f.process({ facts: use("2026-01-05T16:52:00.000Z") });
+  const question = await onlyQuestion();
+  expect(question.shiftKey).toBe("activity:2026-01-05:after:start");
+  const revision = await f.run((tx) => readAttendanceRevision(tx, f.personId));
+  const { value, send } = await notWorking(question.id);
+  expect(await send()).toEqual({ commandId: value.commandId, entryIds: [], replayed: false });
+  expect(
+    await f.suite.db
+      .select({
+        active: api.attendanceQuestions.active,
+        reason: api.attendanceQuestions.inactiveReason,
+      })
+      .from(api.attendanceQuestions)
+      .where(eq(api.attendanceQuestions.id, question.id)),
+  ).toEqual([{ active: false, reason: "not_working" }]);
+  expect(await f.entries()).toEqual([]);
+  expect(await f.suite.db.select().from(api.attendanceAnswers)).toEqual([]);
+  expect(await f.run((tx) => readAttendanceRevision(tx, f.personId))).not.toBe(revision);
+  expect((await f.run((tx) => api.readAttendanceInbox(tx, f.personId))).prompts).toEqual([]);
+  expect((await attendanceMailRows(f.suite.db)).map((row) => row.status)).not.toContain("pending");
+
+  const before = await f.state();
+  expect(await send()).toEqual({ commandId: value.commandId, entryIds: [], replayed: true });
+  expect(await f.state()).toEqual(before);
+  await expect(send({ ...value, commandId: newId() })).resolves.toMatchObject({ replayed: true });
+  await expect((await notWorking(question.id, f.other)).send()).rejects.toMatchObject({
+    code: "correction.not_permitted",
+  });
+});
+
+it("a rota shift with no clocking can be answered not working", async () => {
+  await f.process({
+    facts: [],
+    planned: [f.plan("dinner", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")],
+  });
+  const question = await onlyQuestion();
+  expect(question.shiftKey).toBe("rota:dinner");
+  const { send } = await notWorking(question.id);
+  await expect(send()).resolves.toMatchObject({ entryIds: [], replayed: false });
+  expect(await f.questions()).toEqual([]);
+});
+
+it.each([
+  ["Waitron's clock-out", true],
+  ["a clock-in with no clock-out", false],
+])("refuses not working on a question about %s", async (_, closes) => {
+  await f.open();
+  await f.process({ facts: closes ? [f.fact("2026-01-05T16:40:00.000Z")] : [] });
+  const question = await onlyQuestion();
+  expect(question.kind).toBe(closes ? "automatic-out" : "missing-times");
+  const before = await f.state();
+  await expect((await notWorking(question.id)).send()).rejects.toMatchObject({
+    code: "correction.invalid",
+    params: { reason: "not_till_use_or_rota" },
+  });
+  expect(await f.state()).toEqual(before);
+});

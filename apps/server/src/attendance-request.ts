@@ -92,7 +92,7 @@ export function parseAttendanceCommand(
   if (mode === "manager" && action !== "propose" && action !== "approve" && action !== "decline")
     invalid("action");
   if (mode === "worker" && action === "propose") invalid("action");
-  if (action === "confirm") {
+  if (action === "confirm" || action === "not-working") {
     keys(body, ["commandId", "expectedRevision", "action", "questionId"], "command");
     return { ...base, action, questionId: uuid(body.questionId, "questionId") };
   }

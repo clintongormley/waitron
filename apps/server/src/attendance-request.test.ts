@@ -422,3 +422,11 @@ it.each([
     }),
   );
 });
+it("parses a worker's not-working answer with exactly its keys and refuses it from a manager", () => {
+  const value = { ...base, action: "not-working", questionId };
+  expect(parse(value)).toEqual(value);
+  invalid({ ...value, extra: personId });
+  invalid({ ...base, action: "not-working" });
+  invalid({ ...value, questionId: "not-a-uuid" });
+  invalid(value, "manager");
+});

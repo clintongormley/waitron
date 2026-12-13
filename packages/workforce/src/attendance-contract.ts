@@ -11,6 +11,7 @@ export interface AttendanceChange {
 }
 export type AttendanceCommandPayload =
   | { action: "confirm"; questionId: string }
+  | { action: "not-working"; questionId: string }
   | {
       action: "request";
       questionId: string | null;
@@ -85,7 +86,11 @@ export interface AttendancePrompt {
   missingKinds: ClockEntryKind[];
   timeZone: string;
   history: TimeEntryRecord[];
+  /** What a question about a till use outside clocked times, or an unclocked rota shift, is about. */
+  subject?: AttendanceSubject;
 }
+export type AttendanceSubject =
+  { kind: "till-use"; at: string; offsetMinutes: number } | ({ kind: "rota-shift" } & RotaShift);
 export interface AttendanceInbox {
   personId: string;
   revision: string;
@@ -143,7 +148,7 @@ export interface AttendanceLookups {
 }
 
 export type OwnAttendanceCommand = AttendanceCommand & {
-  action: "request" | "confirm" | "accept" | "disagree";
+  action: "request" | "confirm" | "not-working" | "accept" | "disagree";
 };
 export interface HoursSelection {
   kind: "week" | "month" | "pay-period";

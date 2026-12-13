@@ -14,6 +14,7 @@ import type {
 } from "./attendance-types.js";
 import { assertAttendanceDay } from "./attendance-state.js";
 import { mergeAttendanceQuestions, upsertAttendanceQuestion } from "./attendance-questions.js";
+import { readNotWorkingAnswers } from "./attendance-not-working.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { WorkforceBackend } from "./clocking.js";
@@ -267,6 +268,7 @@ export async function processAttendanceDay(
           )
       ).map((q) => q.id),
     );
+    const notWorking = await readNotWorkingAnswers(tx, personId, work.id);
     const covered = new Set<AttendanceFact>();
     const ownPlans = planned.filter((p) => p.personId === personId);
     const matches = new Map<string, Interval>();
@@ -446,6 +448,8 @@ export async function processAttendanceDay(
         }
         continue;
       }
+      // Its till uses fall to the gaps below, which ask only about those not already answered.
+      if (notWorking.closedKeys.has(`rota:${p.id}`)) continue;
       const rotaFacts = ownFacts.filter(
         (f) =>
           !covered.has(f) &&
@@ -470,7 +474,11 @@ export async function processAttendanceDay(
       group.push(f);
       gaps.set(key, group);
     }
-    for (const [key, gapFacts] of gaps) await addQuestion(personId, key, gapFacts);
+    for (const [key, gapFacts] of gaps) {
+      const remaining = gapFacts.filter((f) => !notWorking.answered.has(`${f.source}:${f.key}`));
+      if (remaining.length > 0)
+        await addQuestion(personId, notWorking.keyFor(key, remaining), remaining);
+    }
   }
   if (input.personId === undefined)
     await tx
