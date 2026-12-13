@@ -210,8 +210,8 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
   });
 
-  it("settles the leg on the till's Check again, filing nothing; the sweep files one R1", async () => {
-    const { saleId, refundId } = await readerLegUnanswered();
+  it("files one R1 when the till's Check again completes the leg, and the sweep files no other", async () => {
+    const { saleId, correctionId, refundId } = await readerLegUnanswered();
     providerMadeIt(refundId);
     const retried = await send(
       venue.app,
@@ -221,7 +221,8 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
       {},
     );
     expect(retried.json).toMatchObject({ state: "completed" });
-    expect(correctivesOf(saleId)).toEqual([]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
     await sweep();
     expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
   });

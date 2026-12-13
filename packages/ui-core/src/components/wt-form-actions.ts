@@ -321,6 +321,13 @@ export class WtFormActions extends LitElement {
   /** Off while a container shows `error` instead — `wt-dialog` does, above its footer's content. */
   @property({ attribute: false }) showError = true;
 
+  /** The message is the red line even where an app has set a drawing for foot messages. */
+  @property({ type: Boolean, attribute: "message-as-line" }) messageAsLine = false;
+
+  get #drawn(): boolean {
+    return this.showError && footMessageDrawn() && !this.messageAsLine;
+  }
+
   private watched!: Node;
   #focusFrame = 0;
   readonly #resize = new ResizeObserver(() => this.#fitBelow());
@@ -427,7 +434,7 @@ export class WtFormActions extends LitElement {
   /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
     const said = this.showError && this.error !== "";
-    const drawn = said && footMessageDrawn();
+    const drawn = said && this.#drawn;
     const filled =
       (said && !drawn) ||
       [...this.renderRoot.querySelectorAll("slot")].some(
@@ -450,7 +457,7 @@ export class WtFormActions extends LitElement {
   }
 
   override render() {
-    const drawn = this.showError && footMessageDrawn();
+    const drawn = this.#drawn;
     return html`
       ${drawn ? footMessage(this.error) : nothing}
       <div class="bar" data-bar>

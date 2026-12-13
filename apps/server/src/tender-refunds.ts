@@ -7,13 +7,18 @@ import { codeOf, type Logger } from "@waitron/server-kit";
 import { payments, type PaymentProvider } from "@waitron/payments";
 import { AppError, centsToDecimal } from "@waitron/shared";
 import type { BillRefundDeps } from "./bill-refunds.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import type { TenderRefundRequest, TenderRefundView } from "./tender-refund-types.js";
+import type {
+  TenderRefundAnswer,
+  TenderRefundRequest,
+  TenderRefundView,
+} from "./tender-refund-types.js";
 import {
   claimTenderRefund,
   resolveClaimedTenderRefund,
@@ -172,26 +177,36 @@ export async function beginSettledTenderRefund(
 }
 
 /** Gives a payment's money back; once a leg of a correction completes, files that correction if
- * its money is now all back (`fileCorrectionAutomatically`), never undoing the refund. A filing
- * that throws is logged and left to the background pass, so the saved refund is still answered. */
+ * its money is now all back (`fileCorrectionAutomatically`) as `cfg`'s device asks, never undoing
+ * the refund, holding it from the background pass until then. A filing that throws is logged and
+ * left to the background pass, so the saved refund is still answered. */
 export async function refundSettledTender(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
   saleId: string,
   request: TenderRefundRequest,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
-): Promise<TenderRefundView> {
-  const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
+): Promise<TenderRefundAnswer> {
   const correctionId = request.invoiceCorrection?.id;
-  if (refund.state === "completed" && correctionId !== undefined)
-    await fileCorrectionAutomatically(deps, correctionId).catch((error: unknown) => {
-      deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-        correctionId,
-        refundId: refund.id,
-        errorCode: codeOf(error),
-      });
-    });
-  return refund;
+  const release =
+    correctionId === undefined ? undefined : holdCorrectionFiling(deps.db, correctionId);
+  try {
+    const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
+    if (refund.state !== "completed" || correctionId === undefined) return refund;
+    const filed = await fileCorrectionAutomatically(deps, correctionId, cfg.origin).catch(
+      (error: unknown) => {
+        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+          correctionId,
+          refundId: refund.id,
+          errorCode: codeOf(error),
+        });
+        return false;
+      },
+    );
+    return filed ? { ...refund, filedCorrection: true } : refund;
+  } finally {
+    release?.();
+  }
 }
 
 async function settleTenderRefund(

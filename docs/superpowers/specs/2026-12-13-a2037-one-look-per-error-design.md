@@ -75,6 +75,7 @@ Each of these becomes one of the looks above:
 
 - the floating box above a form's, window's or order screen's buttons (A1976 PR 1, #5709, and PR
   2a, #5884), and the till's `setFootMessageDrawing` override and `footer-message-as-line`;
+  _2026-12-13 (#5780): and `wt-form-actions`' `message-as-line`, which the till's Refund window sets._
 - solid red bands with white text (`errorNotice` in `apps/till/src/widgets/page-notices.ts`, the
   pass and station screens, the PIN roster's load failure);
 - red-outlined boxes (`.finish-refusal`, `.unserved`, `.pay-notice.error`, the Dashboard login's

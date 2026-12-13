@@ -212,6 +212,8 @@ export const completedFor = (body: GiveBackWrite): GiveBackOutcome => ({
     kind: part.kind,
     amount: part.amount,
     state: "completed",
+    ...(part.kind === "correction" &&
+      (part.way === "cash" || body.request.cashInstead) && { cashGiven: part.amount }),
   })),
   refusal: null,
   underWay: null,

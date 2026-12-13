@@ -298,6 +298,75 @@ describe("Give money back on a full invoice", () => {
     ]);
   });
 
+  it.each(["its card share", "Stop here", "Finish, unrecorded"])(
+    "says what its correction gave back, and the press's own cash of it, after %s ends it",
+    async (end) => {
+      const { saleId } = await fullInvoice({ cash: "20.00" }, { card: "17.00" });
+      const body = await giveBody(saleId, ask("goodwill", "25.00"));
+      const first = await give(saleId, body);
+      expect(first).toMatchObject({
+        status: 200,
+        json: { parts: [{ amount: "25.00", state: "pending", cashGiven: "20.00" }] },
+      });
+      const correction = `/api/invoice-corrections/${correctionIdOf(first)}`;
+      const post = (path: string, payload: object) =>
+        send(venue.app, adminCookie, "POST", path, payload);
+      let ended: Awaited<ReturnType<typeof post>>;
+      if (end === "its card share")
+        ended = await post(`/api/transactions/${saleId}/refunds`, {
+          submissionId: randomUUID(),
+          tenderId: await tenderOf(saleId, "card"),
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Goodwill",
+          manualConfirmed: true,
+          invoiceCorrectionId: correctionIdOf(first),
+        });
+      else if (end === "Stop here") {
+        const { underWay } = first.json as { underWay: { fileNow: { vatBreakdown: unknown } } };
+        ended = await post(`${correction}/file`, { expectedSplit: underWay.fileNow.vatBreakdown });
+      } else {
+        const admission = vi
+          .spyOn(venue.backend, "correctionAdmissionFor")
+          .mockResolvedValue({ eligible: false, reason: "voided" } as never);
+        onTestFinished(() => admission.mockRestore());
+        ended = await post(`${correction}/close`, {});
+      }
+      expect(ended.status, JSON.stringify(ended.json)).toBe(200);
+      const written = () => [correctivesOf(saleId), moneyOf(saleId), drawerCents()];
+      const before = written();
+
+      expect(await give(saleId, body)).toMatchObject({
+        status: 200,
+        json: {
+          parts: [
+            {
+              amount: end === "its card share" ? "25.00" : "20.00",
+              state: end === "Finish, unrecorded" ? "failed" : "completed",
+              cashGiven: "20.00",
+              ...(end !== "its card share" && { left: "5.00" }),
+            },
+          ],
+        },
+      });
+      expect(written()).toEqual(before);
+    },
+  );
+
+  it.each(["card", "reader"] as const)(
+    "names no cash when the press gave its correction back on the %s",
+    async (kind) => {
+      const { saleId } = await fullInvoice({ [kind]: "37.00" } as Part);
+      const way = await tenderOf(saleId, "card");
+      const body = await giveBody(saleId, ask("goodwill", "10.00", { way }));
+      const answer = await give(saleId, { ...body, manualConfirmed: kind === "card" });
+      const [part] = (answer.json as { parts: object[] }).parts;
+      expect(part).toMatchObject({ amount: "10.00", state: "completed" });
+      expect(part).not.toHaveProperty("cashGiven");
+      expect(part).not.toHaveProperty("left");
+    },
+  );
+
   it("answers the press sent again with its first result, writing nothing", async () => {
     const { saleId } = await fullInvoice({ cash: "37.00" });
     const body = await giveBody(saleId, ask("goodwill", "10.00"));

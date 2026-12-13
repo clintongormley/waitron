@@ -39,6 +39,9 @@ export interface TenderRefundView {
   tipAmount: string;
   createdAt: string;
   completedAt: string | null;
+  /** Only on the answer to the request that sent or retried it: that request filed the correction
+   * the refund is part of. */
+  filedCorrection?: true;
 }
 
 type RefundAcknowledgmentParent =

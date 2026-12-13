@@ -655,7 +655,7 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
 invoice correction or cancellation invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you refund the money. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
@@ -669,7 +669,8 @@ on:
   **Finish** is unavailable, the window disables new refunds while the refusal lasts. Choose
   **Check again** to read the latest status.
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
-  refunds no more.
+  refunds no more. After a card refund, **Finish** and **Stop here** appear only once the window
+  has read the refund again: if it could not, choose **Check again**.
 - **Cancel this refund** ends one that has refunded nothing.
 
 A card refund still waiting for the card company opens the receipt's **Refund** window instead:

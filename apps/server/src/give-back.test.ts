@@ -68,6 +68,7 @@ import { planGiveBack, type GiveBackPlan, type GiveBackRequest } from "./give-ba
 import { readGiveBack, type GiveBackView } from "./give-back-read.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
+import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { REASONS, takeawayRates } from "./testing/adjustment-venue.js";
@@ -86,6 +87,8 @@ import {
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { confineTo, personHolding } from "./testing/session-holding.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -121,18 +124,27 @@ vi.mock("./pin-check-ahead.js", async (importOriginal) => {
 
 /** The corrections `fileCorrectionAutomatically` was asked to file; with `refuse`, it throws; with
  * `chainBroken`, the real one runs while the seat's chain check reports an issue, as
- * `invoice-correction-alerts.test.ts`'s `standIn` makes it. */
+ * `invoice-correction-alerts.test.ts`'s `standIn` makes it; `beforePerson` runs once, before the
+ * next filing a person's request asks for. */
 const automaticFiling = vi.hoisted(() => ({
   refuse: false,
   chainBroken: false,
   asked: [] as string[],
+  beforePerson: null as (() => Promise<void>) | null,
 }));
 vi.mock("./invoice-correction-alerts.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("./invoice-correction-alerts.js")>();
   return {
     ...real,
-    fileCorrectionAutomatically: (...args: Parameters<typeof real.fileCorrectionAutomatically>) => {
+    fileCorrectionAutomatically: async (
+      ...args: Parameters<typeof real.fileCorrectionAutomatically>
+    ) => {
       automaticFiling.asked.push(args[1]);
+      const before = automaticFiling.beforePerson;
+      if (args[2] && before !== null) {
+        automaticFiling.beforePerson = null;
+        await before();
+      }
       if (automaticFiling.refuse) return Promise.reject(new Error("automatic filing refused"));
       if (!automaticFiling.chainBroken) return real.fileCorrectionAutomatically(...args);
       const backend = args[0].backend;
@@ -2397,6 +2409,53 @@ async function pinsCheckedDuring<T>(run: () => Promise<T>): Promise<{ answer: T;
   return { answer, pins };
 }
 
+/** The print jobs of the corrective sale `correctiveSaleId`: kind, printer and whether a copy. */
+function correctiveJobsOf(correctiveSaleId: string) {
+  return venue.db.all(
+    sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${correctiveSaleId}`,
+  );
+}
+
+/** The background check's pass over every correction, on a box that can email. */
+function sweep() {
+  return sweepInvoiceCorrections(
+    {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+      cfg: venue.cfg,
+      refundProviderFor: refundProvidersOf({ pool: venue.pool }),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    },
+    venue.clock.now().instant,
+  );
+}
+
+/** Emails `saleId` to a guest on a box that can email, and has the background check run, able to
+ * email, before the next filing a person's request asks for; whether it ran. */
+async function sweepBeforePersonFiling(saleId: string) {
+  await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+  onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+  await markDelivered(venue, saleId, { medium: "email", recipient: "guest@example.test" });
+  const ran = { swept: false };
+  automaticFiling.beforePerson = async () => {
+    await sweep();
+    ran.swept = true;
+  };
+  onTestFinished(() => {
+    automaticFiling.beforePerson = null;
+  });
+  return ran;
+}
+
+/** The invoice deliveries of the corrective sale `correctiveSaleId`. */
+function correctiveDeliveriesOf(correctiveSaleId: string) {
+  return venue.db.all(
+    sql`select medium from invoice_deliveries where sale_id = ${correctiveSaleId}`,
+  );
+}
+
 async function refundRowsOf(saleId: string) {
   return venue.db
     .select()
@@ -2450,7 +2509,70 @@ describe("POST …/give-back on a separate terminal", () => {
     });
   });
 
-  it("keeps the terminal's refund completed and the correction under way when filing it after commit is refused (case 11)", async () => {
+  it("prints the corrective receipt of a terminal give-back once, as an original, opening no drawer", async () => {
+    const printer = await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    const before = effects();
+    const sent = { ...body, manualConfirmed: true, override: supervisor() };
+    const answer = await give(saleId, sent);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correction!.correctiveSaleId).not.toBeNull();
+    const jobsOfCorrective = () => correctiveJobsOf(correction!.correctiveSaleId!);
+    expect(jobsOfCorrective()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(await give(saleId, sent)).toEqual(answer);
+    expect(jobsOfCorrective()).toHaveLength(1);
+    expect(effects().drawerJobs).toBe(before.drawerJobs);
+    expect(effects().drawerOpens).toBe(before.drawerOpens);
+  });
+
+  it("prints the corrective receipt of a terminal give-back of an emailed sale, emailing nothing, though the background check runs before its filing", async () => {
+    const printer = await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    const sweep = await sweepBeforePersonFiling(saleId);
+    const answer = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(sweep.swept).toBe(true);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correctiveDeliveriesOf(correction!.correctiveSaleId!)).toEqual([]);
+    expect(correctiveJobsOf(correction!.correctiveSaleId!)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("files the corrective of a terminal give-back but prints nothing on a till that cannot print receipts", async () => {
+    await letTheTillPrintReceipts(venue);
+    const [till] = await venue.db
+      .select({ profileId: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+      .from(devices)
+      .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+      .where(eq(devices.id, venue.deviceId));
+    await venue.db
+      .update(deviceProfiles)
+      .set({
+        capabilities: (till!.capabilities as string[]).filter((name) => name !== "print-receipt"),
+      })
+      .where(eq(deviceProfiles.id, till!.profileId));
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    const before = effects();
+    const answer = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correction!.correctiveSaleId).not.toBeNull();
+    expect(correctiveJobsOf(correction!.correctiveSaleId!)).toEqual([]);
+    expect(effects()).toMatchObject({ sales: before.sales + 1, drawerJobs: before.drawerJobs });
+  });
+
+  it("keeps the terminal's refund completed and the correction under way when filing it after commit is refused (case 11), and the background check files it after", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ card: "34.00" }]);
     const card = await tenderOf(saleId, "card");
@@ -2489,6 +2611,9 @@ describe("POST …/give-back on a separate terminal", () => {
       corrections: before.corrections + 1,
     });
     expect((await read(saleId)).underWay).toMatchObject({ state: "open", moneyBack: "10.00" });
+
+    await sweep();
+    expect(await correctionsOn(saleId)).toMatchObject([{ state: "filed" }]);
   });
 
   it("files the corrective left open on an identical resend, writing no refund or correction, as Correct invoice's separate-terminal leg does on its resend", async () => {
@@ -3566,6 +3691,42 @@ describe("POST …/give-back on a card reader", () => {
     });
   });
 
+  it("prints the corrective receipt of a reader give-back once on the till's receipt printer, opening no drawer", async () => {
+    const printer = await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "0.00");
+    const reader = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: reader }));
+    const before = effects();
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correction!.correctiveSaleId).not.toBeNull();
+    const jobsOfCorrective = () => correctiveJobsOf(correction!.correctiveSaleId!);
+    expect(jobsOfCorrective()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(await give(saleId, body)).toEqual(answer);
+    expect(jobsOfCorrective()).toHaveLength(1);
+    expect(effects().drawerJobs).toBe(before.drawerJobs);
+    expect(effects().drawerOpens).toBe(before.drawerOpens);
+  });
+
+  it("prints the corrective receipt of a reader give-back of an emailed sale, emailing nothing, though the background check runs before its filing", async () => {
+    const printer = await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "0.00");
+    const reader = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: reader }));
+    const sweep = await sweepBeforePersonFiling(saleId);
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(sweep.swept).toBe(true);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correctiveDeliveriesOf(correction!.correctiveSaleId!)).toEqual([]);
+    expect(correctiveJobsOf(correction!.correctiveSaleId!)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
   it("stops at an extra the card company leaves pending, opens no correction, and the rest sent with fresh ids once it completes finishes", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ reader: "34.00" }], "3.00");
@@ -3696,7 +3857,7 @@ describe("POST …/give-back on a card reader", () => {
     const [leg] = await refundRowsOf(saleId);
     expect(leg).toMatchObject({ tenderId: reader, appliedAmount: 1000, state: "failed" });
     expect(answer.json).toMatchObject({
-      parts: [{ kind: "correction", amount: "10.00", state: "failed" }],
+      parts: [{ kind: "correction", amount: "0.00", left: "10.00", state: "failed" }],
       refusal: {
         code: "give_back.refund_failed",
         params: { refundId: leg!.id, tenderId: reader },

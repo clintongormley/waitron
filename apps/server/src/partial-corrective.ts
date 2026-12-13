@@ -3,7 +3,15 @@ import {
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { readLiveSeriesIdTx, type InvoiceCorrectionDelivery, type Transaction } from "@waitron/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import {
+  invoiceDeliveries,
+  outgoingMail,
+  readLiveSeriesIdTx,
+  sales,
+  type InvoiceCorrectionDelivery,
+  type Transaction,
+} from "@waitron/db";
 import { prepareIssueClock, type TrustedClock } from "@waitron/fiscal";
 import {
   centsToDecimal,
@@ -14,7 +22,9 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { sendFiledCorrective } from "./corrective-delivery.js";
+import { correctiveRequestKey, readEmailNow, sendFiledCorrective } from "./corrective-delivery.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { invoiceDeliveryMailJoin } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
 import {
@@ -77,9 +87,10 @@ export async function correctiveReceiptPrints(
 }
 
 /**
- * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective});
- * for a receipt's, when `printReceipt` and `cfg`'s device may print receipts, queues its original on
- * that device's receipt printer when one resolves.
+ * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
+ * A receipt's corrective filed with no person asking (`personAsked` false) has an email queued
+ * where {@link emailCorrectiveReceipt} finds one can go; otherwise, when `cfg`'s device may print
+ * receipts, its original is queued on that device's receipt printer when one resolves. Never both.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -90,13 +101,21 @@ export async function deliverPartialCorrective(
     id: string;
     requestedBy: string;
     delivery: InvoiceCorrectionDelivery | null;
-    printReceipt: boolean;
+    /** A person at a till is waiting on this filing, rather than a background pass. */
+    personAsked: boolean;
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
   if (fullInvoice)
     await sendFiledCorrective(tx, deps, cfg, request, saleId, request.delivery ?? undefined);
-  else if (request.printReceipt)
+  else {
+    if (
+      !request.personAsked &&
+      (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
+        emailCorrectiveReceipt(tx, deps, saleId, request),
+      )) === true
+    )
+      return;
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
       if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
       await enqueueOriginalReceipt(
@@ -106,6 +125,50 @@ export async function deliverPartialCorrective(
         saleId,
       );
     });
+  }
+}
+
+/**
+ * Queues an email of the receipt corrective `saleId`, under `request`'s key, to the address the
+ * sale it corrects was emailed to: the newest sent attempt's, else the newest attempt's. Any email
+ * attempt of that sale counts, not only its original's, except to an address the mailer refused.
+ * False, queuing nothing, when there is no such address or this box cannot email `saleId` now.
+ */
+async function emailCorrectiveReceipt(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  saleId: SaleId,
+  request: { id: string; requestedBy: string },
+): Promise<boolean> {
+  const attempts = await tx
+    .select({ recipient: invoiceDeliveries.recipient, mailFailureCode: outgoingMail.failureCode })
+    .from(sales)
+    .innerJoin(
+      invoiceDeliveries,
+      and(
+        eq(invoiceDeliveries.saleId, sales.correctsSaleId),
+        eq(invoiceDeliveries.medium, "email"),
+      ),
+    )
+    .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
+    .where(eq(sales.id, saleId))
+    .orderBy(sql`${invoiceDeliveries.status} = 'sent' desc`, desc(invoiceDeliveries.generation));
+  const refused = new Set(
+    attempts.flatMap((each) =>
+      each.mailFailureCode === "mail.address_refused" ? [each.recipient] : [],
+    ),
+  );
+  const recipient = attempts.find(
+    (each) => each.recipient !== null && !refused.has(each.recipient),
+  )?.recipient;
+  if (recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable) return false;
+  await reserveInvoiceDelivery(tx, saleId, {
+    requestKey: correctiveRequestKey(request.id),
+    personId: request.requestedBy,
+    medium: "email",
+    recipient,
+  });
+  return true;
 }
 
 /**

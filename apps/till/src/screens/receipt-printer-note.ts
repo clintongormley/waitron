@@ -3,6 +3,7 @@ import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
@@ -20,39 +21,54 @@ export interface ReceiptPrinterNoteState {
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 
+/** Why `role`'s receipt printer cannot print: switched off (`off`), none available to the device
+ * (`none`), or offered but none chosen (`unchosen`, in `unchosen`'s words). Null while the role is
+ * unread, or its printer is ready. */
+export function receiptPrinterFault(
+  role: RoleEquipment | undefined,
+  unchosen: StringKey,
+): { kind: "off" | "none" | "unchosen"; text: string } | null {
+  const destination = role?.resolved;
+  if (role === undefined || destination?.available) return null;
+  const noOther = role.choices.length === 0;
+  if (destination != null)
+    return {
+      kind: "off",
+      text: t(
+        noOther ? "document.printer_off_no_other" : "document.printer_off_choose_other",
+      ).replace("{item}", () => destination.name),
+    };
+  return noOther
+    ? { kind: "none", text: t("document.no_printers_note") }
+    : { kind: "unchosen", text: t(unchosen) };
+}
+
+const FAULT_TEST = {
+  off: "receipt-printer-off",
+  none: "receipt-no-printers",
+  unchosen: "receipt-no-printer",
+} as const;
+
 export function receiptPrinterNote(
   state: ReceiptPrinterNoteState,
   designation: "original" | "duplicate",
 ) {
   const role = state.receiptEquipment;
-  const destination = role?.resolved;
   if (state.readFailed)
-    return destination?.available || state.listOpen
+    return role?.resolved?.available || state.listOpen
       ? nothing
       : html`<div data-test="receipt-printers-unread">
           ${printerReadFailure(t("document.printer_read_failed"), state.loading, state.read)}
         </div>`;
-  if (state.loading) return nothing;
-  if (role === undefined || state.blocked || destination?.available) return nothing;
-  if (destination != null)
-    return html`<p data-test="receipt-printer-off">
-      ${t(
-        role.choices.length === 0
-          ? "document.printer_off_no_other"
-          : "document.printer_off_choose_other",
-      ).replace("{item}", () => destination.name)}
-    </p>`;
-  if (role.choices.length === 0)
-    return state.listOpen
-      ? nothing
-      : html`<p data-test="receipt-no-printers">${t("document.no_printers_note")}</p>`;
-  return html`<p data-test="receipt-no-printer">
-    ${t(
-      designation === "duplicate"
-        ? "document.no_receipt_printer_assigned_copy"
-        : deliversAsFullInvoice(state.result)
-          ? "document.no_receipt_printer_assigned_invoice"
-          : "document.no_receipt_printer_assigned",
-    )}
-  </p>`;
+  if (state.loading || state.blocked) return nothing;
+  const fault = receiptPrinterFault(
+    role,
+    designation === "duplicate"
+      ? "document.no_receipt_printer_assigned_copy"
+      : deliversAsFullInvoice(state.result)
+        ? "document.no_receipt_printer_assigned_invoice"
+        : "document.no_receipt_printer_assigned",
+  );
+  if (fault === null || (fault.kind === "none" && state.listOpen)) return nothing;
+  return html`<p data-test=${FAULT_TEST[fault.kind]}>${fault.text}</p>`;
 }
