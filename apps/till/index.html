@@ -38,6 +38,11 @@
       @media (max-width: 40rem) {
         body {
           --wt-page-padding: var(--wt-space-2);
+        }
+      }
+
+      @media (max-width: 40rem), (max-height: 480px) and (orientation: landscape) {
+        body {
           --wt-till-page-bottom: var(--wt-keyboard-inset, 0px);
         }
       }

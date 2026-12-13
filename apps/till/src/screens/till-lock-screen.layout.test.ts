@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
@@ -66,6 +66,13 @@ it("keeps Log in within the visible area when the browser's bottom bar appears",
   await expect.poll(bottom).toBeLessThanOrEqual(620);
   resize(844);
   await expect.poll(bottom).toBeGreaterThan(620);
+
+  await page.viewport(PHONE, 667);
+  resize(667);
+  const key = el
+    .shadowRoot!.querySelector("till-numeric-pad")!
+    .shadowRoot!.querySelector('[data-key="1"]')!;
+  expect(key.getBoundingClientRect().height).toBe(62);
 });
 
 it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {

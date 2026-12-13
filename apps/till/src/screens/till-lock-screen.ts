@@ -102,6 +102,7 @@ export class TillLockScreen extends LitElement {
       :host {
         display: flex;
         flex-direction: column;
+        --pin-key-row-at-layout-height: var(--wt-till-keypad-row-height);
       }
 
       /* Cap the login form and centre it — a wide till never stretches the roster or pad edge to edge. */
@@ -114,10 +115,9 @@ export class TillLockScreen extends LitElement {
       @media ${unsafeCSS(PHONE_WIDTH)} {
         /* Reserve room for the action row when the visible area shrinks before the layout does. */
         .pin-screen {
-          --wt-till-keypad-row-height: clamp(
+          --wt-till-keypad-row-height: max(
             calc(var(--wt-tap-min) + var(--wt-space-1)),
-            calc(9dvh - var(--wt-till-page-bottom, 0px) / 8),
-            calc(2 * var(--wt-tap-min))
+            calc(var(--pin-key-row-at-layout-height) - var(--wt-till-page-bottom, 0px) / 8)
           );
         }
 

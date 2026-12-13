@@ -403,7 +403,8 @@ export async function pageAt(width: number, height: number, scale = 100): Promis
   await document.fonts.ready;
 }
 
-/** Changes the visible area while Chromium keeps laying out the page at its original height. */
+/** Changes the visible area while Chromium keeps laying out the page at its original height.
+ * A mounted widget must inherit the page root's insets, since a nested theme root resets them. */
 export function resizeVisibleArea(): (height: number) => void {
   const root = document.documentElement;
   const themed = root.hasAttribute("data-wt-theme-root");

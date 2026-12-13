@@ -25,7 +25,7 @@ const PAY_PHONE = `${PHONE_WIDTH} and (orientation: portrait)`;
 
 export function quietPayFit(host: LitElement): PanelKeysFit {
   return new PanelKeysFit(host, new MediaQueryController(host, PAY_PHONE), {
-    panel: "[data-quiet-pay]",
+    panel: "[data-fit-pay]",
     content: ".quiet-pay-content",
   });
 }
@@ -237,6 +237,7 @@ export function quietPay(panel: {
 }): TemplateResult {
   return html`<wt-full-screen-panel
     data-quiet-pay
+    ?data-fit-pay=${panel.crowded !== undefined}
     ?data-crowded=${panel.crowded}
     .bodyLabel=${panel.title}
   >

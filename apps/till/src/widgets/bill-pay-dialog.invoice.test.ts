@@ -1,7 +1,7 @@
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, resizeVisibleArea, segmentedButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -54,6 +54,7 @@ const choice = (el: TillBillPayDialog) =>
   el.shadowRoot!.querySelector<TillPayInvoiceLine>("till-pay-invoice-line[data-pay-invoice]");
 
 it("keeps the invoice choice above the payment buttons when the open Pay window shortens", async () => {
+  const resize = resizeVisibleArea();
   const el = await mount({
     billName: "Bill 1",
     tableName: "Table 4",
@@ -61,6 +62,7 @@ it("keeps the invoice choice above the payment buttons when the open Pay window 
     takesManualCard: true,
     invoiceChoiceOffered: true,
   });
+  el.parentElement!.removeAttribute("data-wt-theme-root");
   const root = el.shadowRoot!;
   const panel = root.querySelector("wt-full-screen-panel[data-quiet-pay]")!;
   const body = panel.shadowRoot!.querySelector("[part=body]")!;
@@ -74,14 +76,14 @@ it("keeps the invoice choice above the payment buttons when the open Pay window 
   expect(tiles).toHaveLength(4);
   expect(root.querySelector("[data-quiet-pay-tip]")).not.toBeNull();
   const tallGap = gap();
-  await page.viewport(390, 650);
+  resize(650);
   await expect.poll(() => body.scrollHeight - body.clientHeight).toBe(0);
   expect(box(invoice).bottom).toBeLessThanOrEqual(box(body).bottom);
   expect(tiles.map((tile) => box(tile).height)).toEqual([56, 56, 56, 56]);
   expect(actions.map((button) => box(button).height)).toEqual([52, 52]);
   for (const action of actions) expect(box(action).bottom).toBeLessThanOrEqual(650);
   expect(gap()).toBeLessThan(tallGap);
-  await page.viewport(390, 844);
+  resize(844);
   await expect.poll(gap).toBe(tallGap);
 });
 
@@ -119,6 +121,21 @@ async function review(el: TillBillPayDialog, ...lineNos: number[]): Promise<Tabl
   await el.updateComplete;
   return request;
 }
+
+it("keeps the usual Pay spacing after reviewing items from a long picker", async () => {
+  const lines = Array.from({ length: 14 }, (_, index) => ({
+    ...twoDishes[0]!,
+    lineNo: index + 1,
+    lineId: `line-${index + 1}`,
+  }));
+  const el = await mount({ way: "items", lines, tableName: "Table 4" });
+  const panel = el.shadowRoot!.querySelector("wt-full-screen-panel[data-quiet-pay]")!;
+  const body = panel.shadowRoot!.querySelector("[part=body]")!;
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  await review(el, 1);
+  const amount = el.shadowRoot!.querySelector("wt-amount-block")!;
+  expect(getComputedStyle(amount).paddingBlockStart).toBe("14px");
+});
 
 describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   it("draws Full invoice instead under the ways to pay with no full invoice set", async () => {
