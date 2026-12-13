@@ -279,7 +279,7 @@ export async function executeAttendanceCommand(
   }
   let entryIds: string[];
   if (payload.action === "not-working") {
-    await closeNotWorking(tx, question!);
+    await closeNotWorking(tx, question!, input.now);
     entryIds = [];
   } else if (payload.action === "confirm") {
     if (!question || question.kind !== "automatic-out") invalid("not_automatic");

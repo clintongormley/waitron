@@ -4,6 +4,7 @@ import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { newId } from "@waitron/db";
 import { jobOrigin } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
+import { attendanceMailRows } from "../test/fixtures.js";
 import { readAttendanceRevision } from "./attendance-responses.js";
 import * as api from "./index.js";
 
@@ -356,4 +357,28 @@ it("a gap never asks again under a key whose question was merged into one answer
   await answerNotWorking(other);
   await f.process({ facts });
   expect(await open()).toEqual([{ key: `${gap}:from:${r2[0]}:from:${r2[0]}`, evidence: r2 }]);
+});
+
+it("a rota shift published after its till use was asked is asked on its own once that till use is answered", async () => {
+  const at = "2026-01-05T18:10:00.000Z";
+  await f.process({ facts: use(at) });
+  const planned = [await f.rotaShift("2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
+  const rota = `rota:${planned[0]!.id}`;
+  await f.process({ facts: use(at), planned });
+  const [question] = await f.questions();
+  expect(question!.shiftKey).toBe("activity:2026-01-05:after:start");
+  await answerNotWorking(question!.id);
+  expect(await open()).toEqual([{ key: rota, evidence: [] }]);
+  const [asked] = await f.questions();
+  expect(
+    (await attendanceMailRows(f.suite.db))
+      .filter((row) => row.status === "pending")
+      .map((row) => row.questionId),
+  ).toEqual([asked!.id]);
+  await f.process({ facts: use(at), planned });
+  expect(await open()).toEqual([{ key: rota, evidence: [] }]);
+  const [shift] = await f.questions();
+  await answerNotWorking(shift!.id);
+  await f.process({ facts: use(at), planned });
+  expect(await open()).toEqual([]);
 });

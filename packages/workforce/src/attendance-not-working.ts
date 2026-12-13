@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
-import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
+import { cancelUnclaimedAttendanceMail, reopenAttendanceMail } from "./attendance-mail.js";
 import { readRotaSubjects } from "./attendance-subjects.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import type { AttendanceFact, PlannedAttendanceShift } from "./attendance-types.js";
@@ -25,6 +25,17 @@ function closedNotWorking(question: Pick<QuestionRow, "active" | "inactiveReason
   return !question.active && question.inactiveReason === NOT_WORKING;
 }
 
+/** The question a row was merged into, following merges; the row itself when it was not merged. */
+function rootIn(byId: ReadonlyMap<string, QuestionRow>, row: QuestionRow): QuestionRow {
+  const seen = new Set<string>();
+  for (let next = row; ;) {
+    const parent = next.canonicalQuestionId && byId.get(next.canonicalQuestionId);
+    if (!parent || seen.has(parent.id)) return next;
+    seen.add(parent.id);
+    next = parent;
+  }
+}
+
 /** The same rule as the card's: it offers the answer only when it can name what it closes. */
 export async function mayAnswerNotWorking(
   tx: Transaction,
@@ -39,7 +50,11 @@ export async function mayAnswerNotWorking(
  * The answer covers only what the card named: for a till use, that record's use at that time, which
  * the closed question keeps as its evidence; for a rota shift, the shift alone.
  */
-export async function closeNotWorking(tx: Transaction, question: QuestionRow): Promise<void> {
+export async function closeNotWorking(
+  tx: Transaction,
+  question: QuestionRow,
+  at: Date,
+): Promise<void> {
   const named = isTillUseQuestionKey(question.shiftKey)
     ? namedTillUse(question.evidenceKeys)
     : undefined;
@@ -56,6 +71,31 @@ export async function closeNotWorking(tx: Transaction, question: QuestionRow): P
     })
     .where(eq(attendanceQuestions.id, question.id));
   await cancelUnclaimedAttendanceMail(tx, question.id);
+  if (!named) return;
+  // A rota shift published after this till use was asked joined its card; it is asked on its own again.
+  const rows = await tx
+    .select()
+    .from(attendanceQuestions)
+    .where(
+      and(
+        eq(attendanceQuestions.personId, question.personId),
+        eq(attendanceQuestions.attendanceDayId, question.attendanceDayId),
+      ),
+    );
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  for (const row of rows) {
+    if (rotaShiftIdOf(row.shiftKey) === null || rootIn(byId, row).id !== question.id) continue;
+    await tx
+      .update(attendanceQuestions)
+      .set({
+        active: true,
+        inactiveReason: null,
+        canonicalQuestionId: null,
+        evidenceKeys: row.evidenceKeys.filter((key) => tillUseOf(key) !== tillUseOf(named.key)),
+      })
+      .where(eq(attendanceQuestions.id, row.id));
+    await reopenAttendanceMail(tx, row.id, at);
+  }
 }
 
 export interface NotWorkingAnswers {
@@ -85,16 +125,7 @@ export async function readNotWorkingAnswers(
     )
     .orderBy(desc(attendanceQuestions.shiftKey));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const root = (row: QuestionRow) => {
-    const seen = new Set<string>();
-    for (let next = row; ;) {
-      const parent = next.canonicalQuestionId && byId.get(next.canonicalQuestionId);
-      if (!parent || seen.has(parent.id)) return next;
-      seen.add(parent.id);
-      next = parent;
-    }
-  };
-  const closed = rows.filter((row) => closedNotWorking(root(row)));
+  const closed = rows.filter((row) => closedNotWorking(rootIn(byId, row)));
   const rotaShifts = await readRotaSubjects(tx, closed);
   const people = new Map<
     string,
