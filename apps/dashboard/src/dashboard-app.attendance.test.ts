@@ -134,12 +134,11 @@ async function mount(
             personId === "worker"
               ? hoursView({ personId }).record
               : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
-          items:
-            initialPath.startsWith("/hours") && personId === "worker"
+          items: queueItem
+            ? [{ ...queueItem, id: "earlier-request", status: "declined" }, queueItem]
+            : initialPath.startsWith("/hours") && personId === "worker"
               ? managerHours().people[0]!.hours.pending.items
-              : queueItem
-                ? [queueItem]
-                : [],
+              : [],
         });
       }
       if (path.endsWith("/queue"))
@@ -424,8 +423,15 @@ it.each([
   } else {
     const editor = approvalEditor(approvalScreen(el));
     await expect.poll(() => editor.managerDay?.item?.id).toBe("request");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
     await page.elementLocator(editor).getByRole("button", { name: "To approve" }).click();
     await expect.poll(() => location.pathname).toBe("/time-corrections");
+    expect(
+      replace.mock.calls.map(
+        ([, , destination]) => new URL(String(destination), location.origin).pathname,
+      ),
+    ).toEqual(["/time-corrections"]);
     expect(editor.open).toBe(false);
   }
 });
