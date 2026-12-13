@@ -1299,7 +1299,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `mockups/2026-12-08-one-refund-window/` `1-closed` to `8-closed-underpaid`. Spec:
   `2026-12-08-one-refund-window-design.md` §4. Approved 8 Dec, the owner's words: "looks good" (the
   spec's Drawings note). Later words win: receipt numbers and quantities follow Formats, not the
-  frames ("T-0412", "1 Croquetas"; its `NOTES.md`). Set aside: `till/` `bg`; `till/` `bh`, Change how
+  frames ("T-0412", "1 Croquetas"; its `NOTES.md`); the frames' "How to refund" is "Refund method"
+  in English (owner, 12 Dec 2026, #5874), and stays «Cómo devolver» in Spanish. Set aside: `till/` `bg`; `till/` `bh`, Change how
   it was paid ("Drop it", owner, 8 Dec 15:49, desk `done/20261208-1523-o-change-how-paid.md`).
 - **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
   `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
