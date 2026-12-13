@@ -436,6 +436,20 @@ describe("a table's send from the marks", () => {
     expect(names()).toEqual(["Omelette", "Coffee"]);
   });
 
+  it("draws the window's buttons 52 px tall with 16 px labels", async () => {
+    const el = await lateTable();
+
+    await act(el, "send-all");
+
+    const buttons = [...windowOf(el)!.shadowRoot!.querySelectorAll('[slot="footer"] wt-button')];
+    expect(buttons.length).toBeGreaterThan(1);
+    for (const button of buttons) {
+      const inner = button.shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(inner).fontSize).toBe("16px");
+      expect(inner.offsetHeight).toBe(52);
+    }
+  });
+
   it("sends both dishes once the kitchen agreed, carrying the ended menu, and does not ask again", async () => {
     const el = await lateTable();
     await act(el, "send-all");

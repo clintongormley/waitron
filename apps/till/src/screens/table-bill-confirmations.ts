@@ -8,6 +8,7 @@ export function renderDifferentPeopleConfirmation(
   confirmation: { limit: string } | null,
   cancel: () => void,
   confirm: () => Promise<void>,
+  phone: boolean,
 ): TemplateResult | typeof nothing {
   if (confirmation === null) return nothing;
   return html`<wt-dialog
@@ -18,20 +19,21 @@ export function renderDifferentPeopleConfirmation(
     @wt-close=${() => cancel()}
   >
     <p>${differentPeopleText(confirmation.limit)}</p>
-    <div slot="footer">
-      <wt-button variant="secondary" data-cancel @click=${() => cancel()}
+    <wt-form-actions slot="footer" ?stacked=${phone}>
+      <wt-button slot="cancel" variant="secondary" data-cancel @click=${() => cancel()}
         >${t("action.cancel")}</wt-button
       >
       <wt-button variant="primary" data-confirm @click=${() => void confirm()}
         >${t("table.confirm_different_people_action")}</wt-button
       >
-    </div>
+    </wt-form-actions>
   </wt-dialog>`;
 }
 
 export function renderMergeInvoiceQuestion(
   ask: { kind: "merge" | "move"; question: MergeInvoiceQuestion } | null,
   answer: (keep: "into" | "from" | null) => Promise<void>,
+  phone: boolean,
 ): TemplateResult | typeof nothing {
   if (ask === null) return nothing;
   const { question } = ask;
@@ -48,6 +50,7 @@ export function renderMergeInvoiceQuestion(
     fromName,
   };
   const cancel = html`<wt-button
+    slot="cancel"
     variant="secondary"
     data-merge-cancel
     @click=${() => void answer(null)}
@@ -58,6 +61,8 @@ export function renderMergeInvoiceQuestion(
       >${text}</wt-button
     >`;
   const simplified = intoName === null;
+  // Three choices do not fit on one line even on a wide till.
+  const stacked = phone || !simplified;
   const text = move
     ? simplified
       ? question.into === null
@@ -78,7 +83,7 @@ export function renderMergeInvoiceQuestion(
     @wt-close=${() => void answer(null)}
   >
     <p>${fill(t(text), simplified ? { ...bills, name: fromName } : bills)}</p>
-    <div slot="footer">
+    <wt-form-actions slot="footer" ?stacked=${stacked}>
       ${cancel}
       ${
         simplified
@@ -91,6 +96,6 @@ export function renderMergeInvoiceQuestion(
           : html`${keep("into", fill(t("table.merge_invoice_keep"), { name: bills.intoName }))}
             ${keep("from", fill(t("table.merge_invoice_keep"), { name: fromName }))}`
       }
-    </div>
+    </wt-form-actions>
   </wt-dialog>`;
 }

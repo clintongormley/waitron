@@ -319,14 +319,19 @@ export class TableOrderServiceDialogs {
                   this.#setServeCount(event.detail.value)}
               ></wt-count-row>`
       }
-      <div slot="footer" class="cancel-actions">
-        <wt-button variant="secondary" data-serve-dismiss @click=${() => this.#dismissServe()}>
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          data-serve-dismiss
+          @click=${() => this.#dismissServe()}
+        >
           ${t("action.back")}
         </wt-button>
         <wt-button variant="primary" data-serve-confirm @click=${() => this.#confirmServe()}>
           ${t("table.unserve_n").replace("{n}", String(count))}
         </wt-button>
-      </div>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 
@@ -416,8 +421,9 @@ export class TableOrderServiceDialogs {
               ${t("table.fire_group_body").replace("{summary}", () => this.#fireGroupSummary(group))}
             </p>`
       }
-      <div slot="footer" class="cancel-actions">
+      <wt-form-actions slot="footer">
         <wt-button
+          slot="cancel"
           variant="secondary"
           data-fire-dismiss
           @click=${() => (this.options.fireGroupPending = null)}
@@ -427,7 +433,7 @@ export class TableOrderServiceDialogs {
         <wt-button variant="primary" data-fire-confirm @click=${() => this.#confirmFireGroup()}>
           ${t("table.group_fire")}
         </wt-button>
-      </div>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

@@ -846,7 +846,10 @@ What each element sends, and what its code does not show at a glance:
   directly in `footer` shows its message once in the footer instead; with an app's foot-message
   drawing (see `wt-form-actions`), unless the dialog sets `footer-message-as-line`, which keeps the
   red line, it floats 8 px above the footer's line and 12 px in from the window's sides, over the
-  body, and a message taller than the window above the footer scrolls there and is a tab stop. Mark an icon in `heading-icon`
+  body, and a message taller than the window above the footer scrolls there and is a tab stop. A
+  `wt-button` placed directly in `footer`, a link (`variant="link"`) apart, takes
+  `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size` like a `wt-form-actions`
+  button; buttons deeper in the footer, such as a `wt-foot-button-bar`'s, do not. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no

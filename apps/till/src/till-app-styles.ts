@@ -158,13 +158,6 @@ export const tillAppStyles = css`
   .mode-indicator:first-child {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
-
-  .edit-dead-ends-actions {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    inline-size: 100%;
-  }
 `;
 
 /** Every style sheet the till app's own shadow root adopts, in order. */

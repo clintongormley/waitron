@@ -26,10 +26,14 @@ import {
   cancelReason,
   cancelThroughSheet,
   cleanupWidgets,
+  actionButtons,
   expectNoA11yViolations,
   mountWidget,
+  pageAt,
   panelBackButton,
   pickerCancel,
+  resetPage,
+  usePhoneFont,
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
@@ -13184,6 +13188,38 @@ describe("till-app: merging a bill set for a full invoice", () => {
       setLocale("en");
     }
   });
+
+  // At 390 px a customer's name and tax number can take two lines even with the whole row.
+  it.each([390, 1024])(
+    "at %i px the three invoice choices each take a full-width row, No juntar first, at least 52 px tall with 16 px labels, in Spanish",
+    async (width) => {
+      onTestFinished(resetPage);
+      onTestFinished(() => setLocale("en"));
+      await usePhoneFont();
+      const el = await mergeCheckInto([barSolTab, acmeCheck], {}, "es");
+      await pageAt(width, 844);
+      const row = question(el)!.querySelector("wt-form-actions")!;
+      expect(row).not.toBeNull();
+      await vi.waitFor(async () => {
+        const drawn = await actionButtons(row);
+        expect(drawn.map(({ label }) => label)).toEqual([
+          "No juntar",
+          "Facturar a Bar Sol SL · B22222222",
+          "Facturar a Acme Travel SL · B11111111",
+        ]);
+        expect(drawn[0]!.height).toBe(52);
+        for (const [index, { label, height, top, left, right }] of drawn.entries()) {
+          expect(height, label).toBeGreaterThanOrEqual(52);
+          expect(left, label).toBeCloseTo(0, 0);
+          expect(right, label).toBeCloseTo(0, 0);
+          if (index > 0) expect(top, label).toBeGreaterThanOrEqual(drawn[index - 1]!.top + 52);
+        }
+      }, 5_000);
+      for (const button of row.querySelectorAll("wt-button")) {
+        expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+      }
+    },
+  );
 
   it("tells apart two customers with the same legal name by their tax numbers", async () => {
     const acmeMadrid: PartyBill = {

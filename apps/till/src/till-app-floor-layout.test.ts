@@ -185,6 +185,34 @@ it.each([280, 390])("can scroll to an unplaced table at %i px landscape height",
   }
 });
 
+it("Join with draws its Cancel 52 px tall with a 16 px label", async () => {
+  const rows = [
+    { ...placed, party: party({ id: "p1", tableIds: ["t1"] }) },
+    { ...placed, id: "t2", label: "2", shortName: "2" },
+  ];
+  const { floor } = await mount({
+    listZones: vi.fn().mockResolvedValue([offered]),
+    getTablesState: vi.fn().mockResolvedValue(rows),
+  });
+  const root = floor.shadowRoot!;
+  emit(root.querySelector("wt-floor-map")!, "wt-table-details", { tableId: "t1" });
+  await floor.updateComplete;
+  const sheet = root.querySelector("till-table-details-sheet")!;
+  await sheet.updateComplete;
+  await userEvent.click(
+    sheet.shadowRoot!.querySelector<HTMLElement>('[data-today-action="join-with"]')!,
+  );
+  const choices = root.querySelector("till-join-with-dialog")!;
+  await vi.waitFor(() =>
+    expect(choices.shadowRoot!.querySelector("[data-join-with-cancel]")).not.toBeNull(),
+  );
+  const cancel = choices
+    .shadowRoot!.querySelector("[data-join-with-cancel]")!
+    .shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(cancel).fontSize).toBe("16px");
+  expect(cancel.offsetHeight).toBe(52);
+});
+
 it.each(["drag", "Join with"])(
   "%s lets staff take over the blocked draft before retrying",
   async (entry) => {

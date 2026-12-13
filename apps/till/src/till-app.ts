@@ -109,6 +109,7 @@ import "./till-app-icons.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
   navigationGuardFor,
   ThemeChoiceController,
@@ -118,6 +119,7 @@ import {
   setContentLanguages,
   setHelpMode,
   canFilm,
+  MediaQueryController,
 } from "@waitron/ui";
 import {
   MONEY_SCALE,
@@ -841,6 +843,7 @@ export class TillApp extends LitElement {
   sessionActivity: SessionActivity = new SessionActivity();
 
   #live?: TillLiveConnection;
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #kitchenEntryCounts = new KitchenEntryCountRead(() => this.requestUpdate());
   #liveApi?: TillApi;
   #billDraftLive?: { stop(): void };
@@ -8300,12 +8303,15 @@ export class TillApp extends LitElement {
       this.differentPeopleConfirmation,
       () => this.#cancelDifferentPeople(),
       () => this.#confirmDifferentPeople(),
+      this.#phone.matches,
     );
   }
 
   #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
-    return renderMergeInvoiceQuestion(this.mergeInvoiceAsk, (keep) =>
-      this.#tableBillActions.answerMergeInvoice(keep),
+    return renderMergeInvoiceQuestion(
+      this.mergeInvoiceAsk,
+      (keep) => this.#tableBillActions.answerMergeInvoice(keep),
+      this.#phone.matches,
     );
   }
 

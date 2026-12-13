@@ -89,8 +89,9 @@ export class TableOrderTakeOver {
       <p data-take-over-body>
         ${named(name, t("table.take_over_body"), t("table.take_over_body_unnamed"))}
       </p>
-      <div slot="footer" class="cancel-actions">
+      <wt-form-actions slot="footer">
         <wt-button
+          slot="cancel"
           variant="secondary"
           data-take-over-cancel
           ?disabled=${this.options.takeOverSent !== null}
@@ -106,7 +107,7 @@ export class TableOrderTakeOver {
         >
           ${t("table.take_over_confirm")}
         </wt-button>
-      </div>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 
