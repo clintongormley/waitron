@@ -5,6 +5,7 @@ import {
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow, PrintQueueMoveOffer } from "../api/printing-api.js";
+import { relativeTime } from "../widgets/relative-time.js";
 import { printJobLabel } from "../widgets/print-job-label.js";
 import { guideHref } from "../help-guide.js";
 import { jobStatusName } from "../i18n/domain.js";
@@ -66,6 +67,9 @@ export const printerQueueStyles = css`
   }
   wt-data-table[phone-rows]::part(job-date) {
     white-space: nowrap;
+  }
+  wt-data-table[phone-rows]::part(job-reason) {
+    margin-block: 0;
   }
   wt-data-table::part(job-failed),
   wt-data-table::part(job-held),
@@ -142,20 +146,25 @@ export function printJobPhoneRow(
   const move = openMove ? movePrintout(job, openMove) : nothing;
   return {
     title: printJobLabel(job),
-    end: queueJobBadge(job),
-    detail: html`${queueJobDetails(job)}
+    end: queueJobBadge(job, true),
+    detail: html`${queueJobDetails(job, true)}
     ${phoneRowJoined(
       [
         phoneRowLabelled(t("printers.job_printer"), printer),
-        phoneRowLabelled(t("printers.queued_at"), queueJobDate(job.createdAt)),
-        job.deliveredAt
-          ? phoneRowLabelled(t("printers.delivered_at"), queueJobDate(job.deliveredAt))
-          : nothing,
+        phoneJobTime("printers.preview_queued_at", job.createdAt),
+        job.deliveredAt ? phoneJobTime("printers.preview_delivered_at", job.deliveredAt) : nothing,
       ],
       " · ",
     )}
     ${move === nothing ? nothing : html`<span part="job-phone-move">${move}</span>`}`,
   };
+}
+
+function phoneJobTime(
+  key: "printers.preview_queued_at" | "printers.preview_delivered_at",
+  at: string,
+) {
+  return html`<span part="job-date">${relativeTime(t(key), at)}</span>`;
 }
 
 export function renderQueueMoves(
@@ -240,18 +249,18 @@ export function renderQueueJobStatus(job: PrintJobRow) {
   return html`${queueJobBadge(job)}${queueJobDetails(job)}`;
 }
 
-function queueJobBadge(job: PrintJobRow) {
+function queueJobBadge(job: PrintJobRow, phone = false) {
   const status = jobStatus(job);
   const stuck = job.stuck && status === "queued";
   return html`<span
     part=${stuck ? "job-stuck" : `job-${status}`}
     data-test=${`job-status-${job.id}`}
     ><dashboard-status-dot tone=${stuck ? "warning" : jobStatusTone(status)}></dashboard-status-dot
-    >${jobHasFailedSend(job) ? html`<span data-test=${`job-error-${job.id}`}>${jobErrorMessage(job)}</span>` : jobStatusName(status)}</span
+    >${!phone && jobHasFailedSend(job) ? html`<span data-test=${`job-error-${job.id}`}>${jobErrorMessage(job)}</span>` : jobStatusName(status)}</span
   >`;
 }
 
-function queueJobDetails(job: PrintJobRow) {
+function queueJobDetails(job: PrintJobRow, phone = false) {
   const waiting = queueWaitMessage(job);
   const error = jobErrorMessage(job);
   const failedSend = jobHasFailedSend(job);
@@ -269,7 +278,7 @@ function queueJobDetails(job: PrintJobRow) {
         </p>`
       : nothing
   }${
-    !failedSend && error !== undefined
+    (!failedSend || (phone && job.attempts === 0)) && error !== undefined
       ? html`<p part="job-reason" data-test=${`job-error-${job.id}`}>${error}</p>`
       : nothing
   }${

@@ -3935,11 +3935,11 @@ export class PrintersScreen extends LitElement {
     return this.#jobColumnList;
   }
 
-  #jobPrinterCell(j: PrintJobRow) {
+  #jobPrinterCell(j: PrintJobRow, link = true) {
     const printer = this.#jobPrinter(j);
     return html`<span data-test=${`job-row-${j.id}`}
       >${
-        printer
+        printer && link
           ? html`<wt-button
               variant="ghost"
               part="printer-name"
@@ -3948,7 +3948,7 @@ export class PrintersScreen extends LitElement {
                 this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
               >${printer.name}</wt-button
             >`
-          : html`<span data-test=${`job-printer-${j.id}`}>${j.printerName}</span>`
+          : html`<span data-test=${`job-printer-${j.id}`}>${printer?.name ?? j.printerName}</span>`
       }</span
     >`;
   }
@@ -4104,7 +4104,7 @@ export class PrintersScreen extends LitElement {
                 .phoneRow=${(job: PrintJobRow) =>
                   printJobPhoneRow(
                     job,
-                    this.#jobPrinterCell(job),
+                    this.#jobPrinterCell(job, false),
                     this.canManage ? (row) => this.#reprint(row, true) : undefined,
                   )}
                 .rowKey=${(j: PrintJobRow) => j.id}

@@ -135,9 +135,10 @@ function bluetoothStatus(
 ): TemplateResult | string {
   if (state == null) return "—";
   if (state === "available") return t("printers.agent_bluetooth_on");
+  const reason = t(BLUETOOTH_UNAVAILABLE_TEXT[state]);
   return html`${t("printers.agent_bluetooth_off")}
     <span part="agent-bluetooth-reason"
-      >${phone ? "(" : ""}${t(BLUETOOTH_UNAVAILABLE_TEXT[state])}${phone ? ")" : ""}</span
+      >${phone ? "(" : ""}${phone ? reason.replace(/\.$/, "") : reason}${phone ? ")" : ""}</span
     >`;
 }
 
@@ -148,28 +149,27 @@ function agentNameCell(a: PrintAgentTableRow) {
 }
 
 function agentLocationCell(a: PrintAgentTableRow) {
-  return html`<span part="agent-location" data-test=${`agent-location-${a.id}`}>
-    ${agentLocation(a) ?? t("printers.not_reported")}
-    ${
+  return html`<span part="agent-location" data-test=${`agent-location-${a.id}`}
+    >${agentLocation(a) ?? t("printers.not_reported")}${
       a.onThisBox
-        ? html`<wt-lozenge tone="current" data-test=${`agent-main-${a.id}`}
+        ? html` <wt-lozenge tone="current" data-test=${`agent-main-${a.id}`}
             >${t("printers.agent_main")}</wt-lozenge
           >`
         : nothing
-    }
-  </span>`;
+    }</span
+  >`;
 }
 
 function agentPrintersCell(a: PrintAgentTableRow) {
-  return html`<span part="agent-printers" data-test=${`agent-printers-${a.id}`}>
-    ${a.printerNames.join(", ") || "—"}
-  </span>`;
+  return html`<span part="agent-printers" data-test=${`agent-printers-${a.id}`}
+    >${a.printerNames.join(", ") || "—"}</span
+  >`;
 }
 
 function agentLastSeenCell(a: PrintAgentTableRow) {
-  return html`<span data-test=${`agent-last-seen-${a.id}`}>
-    ${printerTime(a.lastSeenAt, { dayOnly: true })}
-  </span>`;
+  return html`<span data-test=${`agent-last-seen-${a.id}`}
+    >${printerTime(a.lastSeenAt, { dayOnly: true })}</span
+  >`;
 }
 
 function printAgentPhoneRow(agent: PrintAgentTableRow) {

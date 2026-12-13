@@ -1915,15 +1915,23 @@ describe("the Print queue tab at phone width", () => {
         const table = subject.shadowRoot!;
         const row = table.querySelector('[data-row-key="j1"]')!;
         expect(row.querySelector('[part="phone-row-title"]')?.textContent).toContain("Table 12");
-        expect(row.querySelector('[part="phone-row-end"] dashboard-status-dot')).not.toBeNull();
+        const end = row.querySelector('[part="phone-row-end"]')!;
+        expect.soft(end.textContent?.trim()).toBe(jobStatusName("failed"));
+        expect(end.querySelector("dashboard-status-dot")).not.toBeNull();
         const detail = row.querySelector('[part="phone-row-detail"]')!;
         expect(detail.querySelector('[data-test="job-printer-j1"]')?.textContent?.trim()).toBe(
           "Kitchen",
         );
+        expect.soft(detail.querySelector('[data-test="job-printer-j1"]')?.localName).toBe("span");
         const delivered = table.querySelector(
           '[data-row-key="j2"] [part="phone-row-detail"] wt-relative-time[datetime="2026-08-25T13:00:05.000Z"]',
         );
         expect(delivered).not.toBeNull();
+        const deliveryDetail = delivered?.closest('[part="phone-row-detail"]')?.textContent;
+        expect
+          .soft(deliveryDetail)
+          .toContain(t("printers.preview_delivered_at").split("·")[0]!.trim());
+        expect.soft(deliveryDetail).not.toContain(t("printers.delivered_at"));
         expect(row.querySelector('[data-test="job-attempts-j1"]')).toBeNull();
         const date = document.createRange();
         date.selectNodeContents(
@@ -2076,13 +2084,16 @@ describe("the Agents tab at phone width", () => {
         expect(detail.textContent).toContain("waitron-spare.local");
         expect(
           detail.querySelector('[part="agent-bluetooth-reason"]')?.textContent?.trim(),
-        ).toMatch(/^\(.+\)$/);
+        ).toMatch(/^\(.+[^.]\)$/);
         expect(
           detail.querySelector('wt-relative-time[datetime="2026-08-25T14:30:00.000Z"]'),
         ).not.toBeNull();
         expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
         const boxTag = q(el, "[data-test=agent-main-a2]")!;
-        expect(boxTag.closest('[part="phone-row-detail"]')).not.toBeNull();
+        const mainDetails = boxTag.closest('[part="phone-row-detail"]')!;
+        expect(mainDetails.textContent).toContain(t("printers.agent_this_box"));
+        expect(mainDetails.textContent).not.toContain(t("printers.agent_printers"));
+        expect(mainDetails.textContent).not.toContain("Bluetooth");
         const tagText = document.createRange();
         tagText.selectNodeContents(boxTag);
         expect(tagText.getClientRects()).toHaveLength(1);
@@ -12148,13 +12159,17 @@ describe("Bluetooth calibration transport outcomes", () => {
               "print_job.drawer_outcome_unknown",
             );
             expect(text(el, "[data-test=job-wait-waiting]")).not.toBe("printer.not_visible");
-            expect(text(el, "[data-test=job-error-waiting]")).toBe(
-              codeMessage("print_job.delivery_failed"),
-            );
             if (width === 390) {
+              expect(text(el, "[data-test=job-status-waiting]")).toBe(jobStatusName("failed"));
+              expect(text(el, "[data-test=job-send-attempts-waiting]")).toContain(
+                fill("printers.job_failed_details", { printer: "Bar Bluetooth" }),
+              );
               expect(q(el, "[data-test=job-attempts-expired]")).toBeNull();
               expect(q(el, "[data-test=job-attempts-unknown]")).toBeNull();
             } else {
+              expect(text(el, "[data-test=job-error-waiting]")).toBe(
+                codeMessage("print_job.delivery_failed"),
+              );
               expect(text(el, "[data-test=job-attempts-expired]")).toBe("0");
               expect(text(el, "[data-test=job-attempts-unknown]")).toBe("0");
             }
@@ -12202,13 +12217,14 @@ describe("Bluetooth calibration transport outcomes", () => {
             await selectTab(el, "queue");
             const table = q(el, "[data-test=jobs-table]")!;
             await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
-            expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
             if (width === 390) {
+              expect(text(el, "[data-test=job-status-j11]")).toBe(jobStatusName("failed"));
               expect(q(el, "[data-test=job-attempts-j11]")).toBeNull();
               expect(text(el, "[data-test=job-send-attempts-j11]")).toContain(
                 fill("printers.job_tries", { count: "5" }),
               );
             } else {
+              expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
               expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
             }
             await page.screenshot({

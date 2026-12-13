@@ -145,9 +145,11 @@ it("shows a pending restart under the module name on a Spanish phone display", a
     await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
     const row = table.shadowRoot!.querySelector('[data-row-key="module:payments"]')!;
     expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe(
-      "Pagos con tarjeta",
+      text("modules.payments"),
     );
-    expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Habilitado");
+    expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe(
+      text("modules.enabled"),
+    );
     const detail = row.querySelector('[part="phone-row-detail"]')!;
     const reason = detail.querySelector("[part=switch-reason]")!;
     expect(reason.checkVisibility()).toBe(true);

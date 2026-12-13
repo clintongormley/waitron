@@ -122,7 +122,7 @@ Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la 
 
 ## Cola de impresión {#print-queue}
 
-Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. En un teléfono, puedes ver las fechas debajo del nombre del trabajo. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
+Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
 conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el estado
 indica el motivo y, debajo, la impresora y el número de intentos fallidos. La vista previa muestra
