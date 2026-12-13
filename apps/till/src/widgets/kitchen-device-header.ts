@@ -27,6 +27,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { oncePerFrame } from "./edge-fade.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
+import { screenMenuIcon, screenMenuIconStyles } from "./screen-menu-icon.js";
 import { themeLabels } from "./theme-chooser.js";
 
 export interface KitchenHeaderControls {
@@ -62,6 +63,7 @@ export class TillKitchenDeviceHeader extends LitElement {
     actionChoiceStyles,
     kitchenHelpStyles,
     choiceGroupStyles,
+    screenMenuIconStyles,
     css`
       :host {
         display: block;
@@ -235,6 +237,7 @@ export class TillKitchenDeviceHeader extends LitElement {
         if (!event.detail.open) this.choices = undefined;
       }}
     >
+      ${screenMenuIcon}
       <wt-menu-row
         action
         chevron
