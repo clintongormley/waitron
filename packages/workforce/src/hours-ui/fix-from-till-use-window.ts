@@ -2,22 +2,20 @@ import { css, html, nothing } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { AttendanceDayView } from "../attendance-contract.js";
+import { nextDate } from "../record-dates.js";
 import { tillUseChoices, type TillUseChoice } from "./fix-from-till-use.js";
 import { fixMyHoursFields, type FixFieldsContext } from "./fix-my-hours-fields.js";
-import { fixMyHoursRows, withShiftDates, type FixRow } from "./fix-my-hours-rows.js";
+import { fixMyHoursRows, withShiftDates, type FixRow, type TillUse } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
 import { tillUsedRow, timeRowStylesWithin } from "./till-used-row.js";
-import { storedAttendanceTime, timeDraft, validTime } from "./time.js";
+import { timeDraft, validTime } from "./time.js";
 
-export type TillUse = { at: string; offsetMinutes: number };
+export type { TillUse };
 
-/** The date of a new clock-in typed for a till use: the till use's date, except that for a till
- * use after midnight a time later than the till use's own is the work date's evening. */
+/** The date of a new clock-in typed for a till use, by the venue's business day: a time before the
+ * day's start belongs to the morning after the work date, any other time to the work date. */
 export function tillUseClockInDate(workDate: string, tillUse: TillUse): (time: string) => string {
-  const wall = storedAttendanceTime(tillUse.at, tillUse.offsetMinutes);
-  const date = wall.slice(0, 10);
-  return (time) =>
-    date !== workDate && validTime(time) && time > wall.slice(11, 16) ? workDate : date;
+  return (time) => (validTime(time) && time < tillUse.dayStarts ? nextDate(workDate) : workDate);
 }
 
 /** The rows of the day for a choice: the day's own rows, with an empty clock-in and clock-out

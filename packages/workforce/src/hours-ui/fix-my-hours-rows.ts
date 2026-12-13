@@ -3,10 +3,11 @@ import type {
   AttendanceDayView,
   AttendancePrompt,
 } from "../attendance-contract.js";
+import { timeZoneOffsetMinutes } from "@waitron/shared";
 import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
 import { nextDate } from "../record-dates.js";
 import { clockKind, type ClockKind } from "./hours-day-editor.js";
-import { timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
+import { storedAttendanceTime, timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
 
 export interface FixRow extends TimeDraft {
   kind?: ClockKind;
@@ -192,7 +193,14 @@ export interface FixMyHoursOpening {
   missingKinds: AttendancePrompt["missingKinds"];
   initialChanges: AttendanceChange[];
   /** The till use the question asks about, for the window to offer the choices that fit it. */
-  tillUse?: { at: string; offsetMinutes: number };
+  tillUse?: TillUse;
+}
+
+export interface TillUse {
+  at: string;
+  offsetMinutes: number;
+  /** The venue's wall-clock time, "HH:MM", at which the question's business day starts. */
+  dayStarts: string;
 }
 
 /** How Fix my hours opens on a card, given the day read for it: a till-use question on its day
@@ -201,14 +209,24 @@ export interface FixMyHoursOpening {
 export function fixMyHoursOpening(
   prompt: Pick<
     AttendancePrompt,
-    "kind" | "businessDay" | "missingKinds" | "automaticEntryId" | "history" | "subject"
+    | "kind"
+    | "businessDay"
+    | "day"
+    | "timeZone"
+    | "missingKinds"
+    | "automaticEntryId"
+    | "history"
+    | "subject"
   >,
   day: AttendanceDayView | null | undefined,
 ): FixMyHoursOpening | null {
   const date = fixMyHoursDayToRead(prompt);
   const { subject } = prompt;
-  if (day && subject?.kind === "till-use" && day.date === date) {
-    const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes };
+  if (day && subject?.kind === "till-use" && prompt.day && day.date === date) {
+    const { startAt } = prompt.day;
+    const startOffset = timeZoneOffsetMinutes(prompt.timeZone, new Date(startAt));
+    const dayStarts = storedAttendanceTime(startAt, startOffset).slice(11, 16);
+    const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes, dayStarts };
     return { day, missingKinds: [], initialChanges: [], tillUse };
   }
   if (day && date !== null && day.date === date && dayHoldsQuestion(day, prompt))

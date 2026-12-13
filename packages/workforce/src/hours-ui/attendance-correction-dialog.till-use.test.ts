@@ -26,10 +26,11 @@ const twoShifts: Times = [
   ["in", "2026-11-26T19:10"],
   ["out", "2026-11-26T21:20"],
 ];
-/** A till use at a +01:00 venue, given as its wall clock. */
+/** A till use at a +01:00 venue whose business day starts at 05:00, given as its wall clock. */
 const used = (wall: string) => ({
   at: new Date(Date.parse(`${wall}:00.000Z`) - 3_600_000).toISOString(),
   offsetMinutes: 60,
+  dayStarts: "05:00",
 });
 
 const mount = (times: Times, tillUse: string) =>
@@ -384,6 +385,36 @@ describe("Fix my hours from a till-use question after midnight", () => {
         reason: "Cashed up after closing.",
       },
     ]);
+  });
+
+  it("dates a separate shift typed just after a till use after midnight on the next day, and refuses its clock-in", async () => {
+    const el = await mount(evening, "2026-11-27T00:10");
+    const seen = watch(el);
+    await choose(el, "Add a separate shift");
+    await fill(el, "attendanceTime2", "00:15");
+    await fill(el, "attendanceTime3", "00:30");
+    await fill(el, "attendanceReason", "Cashed up after closing.");
+    expect(helpTexts(el)).toEqual(["Fri 27 Nov", "Fri 27 Nov"]);
+    send(el).click();
+    await el.updateComplete;
+    expect(seen).toEqual([]);
+    const clockIn = field(el, "attendanceTime2") as HTMLElementTagNameMap["wt-input"];
+    expect(clockIn.error).toBe("A new shift can’t start after midnight.");
+  });
+
+  it("dates a separate shift typed before the business day starts on the next day, for a till use on the work date", async () => {
+    const el = await mount(evening, "2026-11-26T16:52");
+    const seen = watch(el);
+    await choose(el, "Add a separate shift");
+    await fill(el, "attendanceTime2", "03:00");
+    await fill(el, "attendanceTime3", "04:00");
+    await fill(el, "attendanceReason", "Cashed up after closing.");
+    expect(helpTexts(el)).toEqual(["Fri 27 Nov", "Fri 27 Nov"]);
+    send(el).click();
+    await el.updateComplete;
+    expect(seen).toEqual([]);
+    const clockIn = field(el, "attendanceTime2") as HTMLElementTagNameMap["wt-input"];
+    expect(clockIn.error).toBe("A new shift can’t start after midnight.");
   });
 
   it("refuses a separate shift whose clock-in is after midnight, before a till use after midnight", async () => {

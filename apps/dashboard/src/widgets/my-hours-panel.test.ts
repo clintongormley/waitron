@@ -475,6 +475,12 @@ it("opens a till-use question's Fix my hours on its day with the till use, and s
     questionId: "till-use",
     personId: "p1",
     businessDay: "2026-01-05",
+    day: {
+      businessDay: "2026-01-05",
+      startAt: "2026-01-05T04:00:00.000Z",
+      endAt: "2026-01-06T04:00:00.000Z",
+    },
+    timeZone: "Europe/Madrid",
     kind: "missing-times",
     automaticEntryId: null,
     missingKinds: ["in", "out"],
@@ -501,7 +507,7 @@ it("opens a till-use question's Fix my hours on its day with the till use, and s
   expect([editor.workerDay?.date, editor.missingKinds, editor.tillUse]).toEqual([
     "2026-01-05",
     [],
-    { at: subject.at, offsetMinutes: 60 },
+    { at: subject.at, offsetMinutes: 60, dayStarts: "05:00" },
   ]);
   await editor.updateComplete;
   await page.elementLocator(editor).getByRole("button", { name: "Change clock-in" }).click();

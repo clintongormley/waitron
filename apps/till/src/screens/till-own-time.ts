@@ -44,6 +44,7 @@ import "@waitron/workforce/attendance-questions";
 import {
   fixMyHoursDayToRead,
   fixMyHoursOpening,
+  type AttendanceCorrectionDialog,
 } from "@waitron/workforce/attendance-correction-dialog";
 import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
@@ -54,7 +55,7 @@ interface AttendanceEditor {
   changes: AttendanceChange[];
   day?: AttendanceDayView;
   missingKinds?: AttendancePrompt["missingKinds"];
-  tillUse?: { at: string; offsetMinutes: number };
+  tillUse?: AttendanceCorrectionDialog["tillUse"];
   questionId: string | null;
   itemId: string | null;
   timeZone: string;

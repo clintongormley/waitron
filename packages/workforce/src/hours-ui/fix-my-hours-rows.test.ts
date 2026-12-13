@@ -311,7 +311,19 @@ describe("Fix my hours rows", () => {
       missingKinds: ("in" | "out")[],
       automaticEntryId: string | null,
       entries = history,
-    ) => ({ kind, businessDay: "2026-11-26", missingKinds, automaticEntryId, history: entries });
+    ) => ({
+      kind,
+      businessDay: "2026-11-26",
+      day: {
+        businessDay: "2026-11-26",
+        startAt: "2026-11-26T04:00:00.000Z",
+        endAt: "2026-11-27T04:00:00.000Z",
+      },
+      timeZone: "Europe/Madrid",
+      missingKinds,
+      automaticEntryId,
+      history: entries,
+    });
 
     it("opens the whole day read for Waitron's clock-out", () => {
       const automatic = card("automatic-out", [], "out-1");
@@ -365,7 +377,7 @@ describe("Fix my hours rows", () => {
       expect(fixMyHoursOpening(card("automatic-out", [], "out-1"), otherDate)?.day).toBeUndefined();
     });
 
-    it("opens the whole day read for a till-use card, keeping the till use and asking for nothing", () => {
+    it("opens the whole day read for a till-use card, keeping the till use and the venue's start of the day, and asking for nothing", () => {
       const subject = {
         kind: "till-use" as const,
         at: "2026-11-26T15:52:00.000Z",
@@ -377,7 +389,7 @@ describe("Fix my hours rows", () => {
         day: evening,
         missingKinds: [],
         initialChanges: [],
-        tillUse: { at: subject.at, offsetMinutes: 60 },
+        tillUse: { at: subject.at, offsetMinutes: 60, dayStarts: "05:00" },
       });
       expect(fixMyHoursOpening(tillUse, { ...evening, date: "2026-11-27" })?.day).toBeUndefined();
     });
