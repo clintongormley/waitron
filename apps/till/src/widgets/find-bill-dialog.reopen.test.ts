@@ -100,15 +100,17 @@ describe("Find a bill's Reopen bill", () => {
   });
 
   it.each([
-    [390, 844],
-    [740, 360],
+    [390, 844, false],
+    [740, 360, false],
+    [390, 844, true],
+    [740, 360, true],
   ] as const)(
-    "at %i×%i stays clear of the refusal's box on a device that takes no payment",
-    async (width, height) => {
+    "at %i×%i stays clear of the refusal's box (takes cash: %s)",
+    async (width, height, takesCash) => {
       await page.viewport(width, height);
       onTestFinished(() => page.viewport(414, 896));
       const el = await mount({
-        takesCash: false,
+        takesCash,
         reopen: { tables: floor, zones: [], refusal: "party.out_of_date" },
       });
       const box = await shownFootRefusal(dialog(el));
