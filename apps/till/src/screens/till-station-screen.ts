@@ -4,6 +4,7 @@ import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
+import type { KitchenHeaderControls } from "../widgets/kitchen-device-header.js";
 import { kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { TickingClock, UrlStateController, baseStyles } from "@waitron/ui";
@@ -122,6 +123,7 @@ export class TillStationScreen extends LitElement {
   @property() deviceMode = false;
   /** The screen the app already probed at cold boot, adopted ONCE so the mount does not read it again. */
   @property({ attribute: false }) initialDeviceStation?: DeviceStationScreen;
+  @property({ attribute: false }) deviceHeader?: KitchenHeaderControls;
   /** Keys the remembered stacked-or-merged choice, so each kitchen display keeps its own. */
   @property({ attribute: false }) deviceId?: string;
   /** Names the venue in the device's stored column layouts; without it they last as long as the screen. */
@@ -820,7 +822,7 @@ export class TillStationScreen extends LitElement {
   #renderOperator(): TemplateResult {
     return this.#renderQueueSurface({
       showBack: true,
-      body: html`${
+      body: html`${this.#renderStatus(false)}${
         this.stationScreenGone
           ? html`<p class="unavailable" role="status" data-unavailable>
               ${kitchenScreenNoticeText({ kind: "unavailable", screen: "station" })}
@@ -843,11 +845,13 @@ export class TillStationScreen extends LitElement {
   #renderDevice(): TemplateResult {
     return this.#renderQueueSurface({
       showBack: false,
-      ...renderDeviceStationBoards(this.deviceStations, this.merged, {
-        ...this.#boardHost,
-        api: this.api,
-        reload: () => this.#reload(),
-      }),
+      body: renderDeviceStationBoards(
+        this.deviceStations,
+        this.merged,
+        { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
+        (showMerge) => this.#renderStatus(showMerge),
+        this.deviceHeader,
+      ),
     });
   }
 
@@ -860,15 +864,12 @@ export class TillStationScreen extends LitElement {
     };
   }
 
-  #renderQueueSurface(opts: {
-    showBack: boolean;
-    showMerge?: boolean;
-    body: TemplateResult;
-  }): TemplateResult {
+  #renderQueueSurface(opts: { showBack: boolean; body: TemplateResult }): TemplateResult {
     return html`
       <section
         class="screen"
         aria-label=${t("station.title")}
+        ?data-device-header=${this.deviceHeader !== undefined}
         @advance-ticket-item=${(event: Event) => void this.#onAdvanceTicketItem(event)}
         @advance-dishes=${(event: Event) => void this.#onAdvanceDishes(event)}
         @mark-collected=${(event: Event) => void this.#onMarkCollected(event)}
@@ -877,7 +878,7 @@ export class TillStationScreen extends LitElement {
         @move-station=${(event: Event) => void this.#onMoveStation(event)}
       >
         ${
-          this.embedded
+          this.embedded || this.deviceHeader
             ? nothing
             : opts.showBack
               ? html`<wt-top-bar
@@ -890,43 +891,46 @@ export class TillStationScreen extends LitElement {
                 ></wt-top-bar>`
               : html`<header><h1 class="title">${t("station.title")}</h1></header>`
         }
-        <div class="actions">
-          ${opts.showMerge === true ? renderMergeToggle(this.merged, () => this.#toggleMerged()) : nothing}
-          <p class="stale" role="status" ?data-stale=${this.stale}>
-            ${
-              this.stale
-                ? html`<till-stale-since .since=${this.#lastGoodAt}></till-stale-since>`
-                : nothing
-            }
-          </p>
-        </div>
-        ${
-          this.bumpErrorCode
-            ? html`<p class="error" role="alert">${codeMessage(this.bumpErrorCode)}</p>`
-            : nothing
-        }
-        ${
-          this.reprintErrorCode
-            ? html`<p class="error" role="alert">${codeMessage(this.reprintErrorCode)}</p>`
-            : nothing
-        }
-        ${
-          this.moveErrorCode
-            ? html`<p class="error" role="alert" data-move-error>
-                ${codeMessage(this.moveErrorCode)}
-              </p>`
-            : nothing
-        }
-        ${
-          this.acknowledgeError
-            ? html`<p class="error" role="alert">
-                ${this.acknowledgeError.code === "storage.disk_full" ? codeMessage(this.acknowledgeError.code) : t("station.acknowledge_error")}
-              </p>`
-            : nothing
-        }
         ${opts.body}
       </section>
     `;
+  }
+
+  #renderStatus(showMerge: boolean): TemplateResult {
+    return html`<div class="actions">
+        ${showMerge ? renderMergeToggle(this.merged, () => this.#toggleMerged()) : nothing}
+        <p class="stale" role="status" ?data-stale=${this.stale}>
+          ${
+            this.stale
+              ? html`<till-stale-since .since=${this.#lastGoodAt}></till-stale-since>`
+              : nothing
+          }
+        </p>
+      </div>
+      ${
+        this.bumpErrorCode
+          ? html`<p class="error" role="alert">${codeMessage(this.bumpErrorCode)}</p>`
+          : nothing
+      }
+      ${
+        this.reprintErrorCode
+          ? html`<p class="error" role="alert">${codeMessage(this.reprintErrorCode)}</p>`
+          : nothing
+      }
+      ${
+        this.moveErrorCode
+          ? html`<p class="error" role="alert" data-move-error>
+              ${codeMessage(this.moveErrorCode)}
+            </p>`
+          : nothing
+      }
+      ${
+        this.acknowledgeError
+          ? html`<p class="error" role="alert">
+              ${this.acknowledgeError.code === "storage.disk_full" ? codeMessage(this.acknowledgeError.code) : t("station.acknowledge_error")}
+            </p>`
+          : nothing
+      } `;
   }
 
   #noStations(): TemplateResult {

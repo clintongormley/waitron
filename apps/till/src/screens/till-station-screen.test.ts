@@ -1563,6 +1563,38 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
   });
 
+  it("a dedicated station opens Columns from its named header and returns focus on Done", async () => {
+    const screen = { stations: [available("st-2", "Kitchen", kitchenQueue)] };
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api: { getDeviceStationScreen: vi.fn().mockResolvedValue(screen) } as unknown as TillApi,
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+    });
+    await flush(el);
+    const queue = queueWidget(el)!;
+    const header = queue.shadowRoot!.querySelector("till-kitchen-device-header")?.shadowRoot;
+    expect(header?.querySelector("h1")?.textContent?.trim()).toBe("Kitchen");
+    const opener = header!.querySelector<HTMLElement>("[data-columns-open]")!;
+    await userEvent.click(opener);
+    await flush(el);
+    const dialog = el.shadowRoot!.querySelector<TillKitchenColumnsDialog>(
+      "till-kitchen-columns-dialog",
+    )!;
+    await userEvent.click(
+      dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
+    );
+    expect(queue.columns.hidden).toContain("ready");
+    await userEvent.click(
+      dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
+    );
+    expect(queue.columns.hidden).not.toContain("ready");
+    await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-columns-done]")!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-kitchen-columns-dialog")).toBeNull(),
+    );
+    expect(header!.activeElement).toBe(opener);
+  });
+
   it("bumping in the second section advances that section's item", async () => {
     const { el, api } = await mountDevice({
       stations: [available("st-1", "Cocina", kitchenQueue), available("st-2", "Barra", barQueue)],

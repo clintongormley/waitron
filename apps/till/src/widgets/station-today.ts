@@ -31,6 +31,10 @@ export class TillStationToday extends LitElement {
       p {
         margin: 0;
       }
+      :host([quiet]) wt-button::part(button) {
+        min-block-size: 48px;
+        font-size: var(--wt-font-size-lg);
+      }
       .refusal {
         color: var(--wt-color-danger);
       }
@@ -40,6 +44,7 @@ export class TillStationToday extends LitElement {
   @property({ attribute: false }) station?: Station;
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   @property({ type: Boolean }) deviceMode = false;
+  @property({ type: Boolean }) quiet = false;
   @state() private busy = false;
   @state() private openDishCount = 0;
   @state() private destinations: StationDestination[] | null = null;
@@ -237,7 +242,7 @@ export class TillStationToday extends LitElement {
           station.active && !station.isDefault
             ? html`<wt-button
                 data-action
-                variant=${this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}
+                variant=${this.quiet || this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}
                 ?disabled=${this.busy || this.destinations !== null || this.authorizers !== null}
                 @click=${() => this.#act()}
                 >${t(station.open ? "station_today.close" : "station_today.open_action")}</wt-button

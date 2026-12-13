@@ -5,6 +5,7 @@ import { currentHelpMode, setHelpMode, type WtModal } from "@waitron/ui";
 import type { LegalAbout } from "@waitron/shared";
 import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
+import "./kitchen-device-header.js";
 import type { TillShell } from "./till-shell.js";
 import type { TillGuideSheet } from "./guide-sheet.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -265,6 +266,27 @@ describe("About Waitron in the kiosk and kitchen corner", () => {
     await modalOf(sheet).updateComplete;
     await closeSheet(el, sheet);
     expect(info.shadowRoot!.activeElement).toBe(inner(info));
+  });
+
+  it("closing About from the dedicated kitchen header returns focus to its menu", async () => {
+    const el = await mountShell(
+      { formFactor: "kds", loadLocales, kitchenDeviceHeader: true },
+      1280,
+    );
+    const header = document.createElement("till-kitchen-device-header");
+    header.board = { heading: "Pass", controls: { loadLocales, canChooseDevice: false } };
+    el.append(header);
+    await header.updateComplete;
+    const menu = header.shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(triggerOf(menu));
+    await userEvent.click(inner(menu.querySelector<Lit>("[data-kitchen-about]")!));
+    await el.updateComplete;
+    const sheet = sheetOf(el);
+    expect(sheet.href).toBe("/legal/declaration");
+    await sheet.updateComplete;
+    await modalOf(sheet).updateComplete;
+    await closeSheet(el, sheet);
+    expect(menu.shadowRoot!.activeElement).toBe(triggerOf(menu));
   });
 });
 

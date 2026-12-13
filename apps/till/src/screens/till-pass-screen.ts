@@ -19,6 +19,10 @@ import "../widgets/stale-since.js";
 import "../widgets/pass-board.js";
 import "../widgets/kitchen-columns-dialog.js";
 import { passColumnNames } from "../widgets/pass-board.js";
+import {
+  kitchenDeviceHeader,
+  type KitchenHeaderControls,
+} from "../widgets/kitchen-device-header.js";
 import { type PassMode, passOrderPlace } from "../state/pass-view.js";
 import {
   type ColumnKey,
@@ -184,6 +188,7 @@ export class TillPassScreen extends LitElement {
   @property({ attribute: false }) deviceId?: string;
   @property({ attribute: false }) serverOrigin?: string;
   @property({ attribute: false }) initialBoard?: DevicePassBoard;
+  @property({ attribute: false }) deviceHeader?: KitchenHeaderControls;
 
   @state() private board: PassBoard = emptyBoard();
   @state() private selected: BoardId | null = null;
@@ -569,6 +574,7 @@ export class TillPassScreen extends LitElement {
   }
 
   #columnScope(boardId: BoardId): ColumnScope | null {
+    if (boardId === "monitor" && this.deviceHeader) return null;
     if (!this.deviceId || !this.serverOrigin) return null;
     return { venueId: this.serverOrigin, deviceId: this.deviceId, screen: SCOPES[boardId] };
   }
@@ -587,17 +593,27 @@ export class TillPassScreen extends LitElement {
   }
 
   #title(): string {
-    return this.#onDevice() ? (this.deviceName ?? "") : t("expo.title");
+    return this.#onDevice() && !this.deviceHeader ? (this.deviceName ?? "") : t("expo.title");
   }
 
-  #covers(slot?: "lead"): TemplateResult | typeof nothing {
-    const line = this.#shows() ? coversLine(this.slots) : "";
+  #covers(slot?: "lead" | "status"): TemplateResult | typeof nothing {
+    const line = this.#shows()
+      ? coversLine(this.deviceHeader ? { ...this.slots, stations: [] } : this.slots)
+      : "";
     return line === ""
       ? nothing
       : html`<p class="covers" data-covers slot=${slot ?? nothing}>${line}</p>`;
   }
 
   #lead(slot?: "lead"): TemplateResult | typeof nothing {
+    if (this.deviceHeader)
+      return slot === undefined
+        ? kitchenDeviceHeader({
+            controls: this.deviceHeader,
+            heading: this.#title(),
+            viewOnly: this.monitor,
+          })
+        : this.#covers("status");
     if (this.#onDevice())
       return html`<h1 class="title" slot=${slot ?? nothing}>${this.#title()}</h1>
         ${this.#covers(slot)}`;
@@ -635,7 +651,11 @@ export class TillPassScreen extends LitElement {
 
   override render() {
     const boardId = this.#boardId();
-    return html`<section class="screen" aria-label=${t("expo.title")}>
+    return html`<section
+        class="screen"
+        aria-label=${t("expo.title")}
+        ?data-device-header=${this.deviceHeader !== undefined}
+      >
         ${
           this.#onDevice() || this.embedded
             ? nothing
@@ -673,6 +693,14 @@ export class TillPassScreen extends LitElement {
       .now=${this.#clockNow()}
       .sending=${this.sending}
       .showReprint=${!this.#onDevice()}
+      .deviceHeader=${
+        this.deviceHeader && {
+          controls: this.deviceHeader,
+          heading: this.#title(),
+          viewOnly: boardId === "monitor",
+          columnsGuide: boardId === "pass" ? "kitchen-service.pass-screen" : undefined,
+        }
+      }
       .reducedMotion=${this.reducedMotion}
       @pass-fire=${(event: Event) => {
         event.stopPropagation();

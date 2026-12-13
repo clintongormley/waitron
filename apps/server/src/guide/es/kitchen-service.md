@@ -247,11 +247,10 @@ columnas una al lado de otra en esa pantalla, oculta columnas en **Columnas** ha
 pestaña cuya columna tiene una tarjeta con retraso lleva una barra roja debajo; una columna plegada
 con una tarjeta con retraso la lleva en su parte superior.
 
-Una fila encima de las columnas muestra cuántos platos quedan por hacer y cuántas tarjetas van con
-retraso, y **Columnas** al final; encima de las columnas de una sola estación muestra también si la
-estación está abierta hoy y, en una pantalla de estación en la que nadie inicia sesión, el nombre de
-la estación (salvo si la estación ya no está disponible: entonces la nombra la línea encima de sus
-columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **En cola + En
+Encima de las columnas puedes ver cuántos platos quedan por hacer y cuántas tarjetas van con retraso.
+En una pantalla de cocina, la cabecera muestra el nombre de la estación o **Estaciones** si hay
+varias. Si solo hay una, también puedes ver si está abierta hoy. Toca **Columnas** para ordenar las
+columnas. En **Por estación**, cada estación tiene su botón **Columnas**. Lista **Resumen**, **En cola + En
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra En cola + En espera (con la cabecera **En cola**),
@@ -348,10 +347,12 @@ pedidos de mostrador y los platos sin orden del plato. Los platos en espera o es
 como están. **Marchar** y **Listo** requieren **Lleva el pase** en el perfil del dispositivo.
 En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** por cada una de sus cuentas.
 
-Una pantalla de pase (solo lectura) muestra el mismo tablero para mirarlo, sin **Marchar**, botones de
-listo ni **Reimprimir**. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase**.
+Una **Pantalla de pase** dedicada indica **Solo lectura** y abre con **Por marchar**, **En curso** y
+**Listo**. Toca una cabecera para plegar esa columna durante la visita. Al volver a abrir el tablero,
+verás todas las columnas de trabajo. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase**.
 En **Mesas**, en una pantalla estrecha, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
-pase** en **Pantallas de cocina**.
+pase** en **Pantallas de cocina**. En la caja, las dos vistas tienen **Columnas** y conservan la
+distribución que guardaste.
 
 Toca la cabecera de una columna para plegarla en una franja estrecha que conserva su nombre y su
 número; tócala otra vez para abrirla. **Columnas**, al final de la fila encima de las columnas, lista
@@ -369,9 +370,9 @@ el mismo orden; una sección se pliega tocando su cabecera.
 
 ## Ayuda en la pantalla de estación {#kitchen-help}
 
-Toca el botón **Ayuda** (un signo de interrogación dentro de un círculo) arriba a la derecha de una pantalla de estación, antes de los botones de tema e idioma,
-para activar la ayuda. Aparecen marcas **?** en la primera tarjeta y en **Columnas** de cada
-tablero, en **Cambios en los pedidos** mientras haya cambios por leer, y en **Todo junto** o **Por
+En una pantalla de cocina, abre **⋮** junto al nombre del tablero. Usa **Idioma** o **Tema** para
+cambiar la presentación, o toca **Ayuda** para activarla. Aparecen marcas **?** en la primera
+tarjeta, donde se ofrece **Columnas**, en **Cambios en los pedidos** mientras haya cambios por leer, y en **Todo junto** o **Por
 estación** en una pantalla con más de una estación. En el pase aparecen también en el primer **Listo**. Toca una marca para leer una nota breve sobre esa parte; algunas notas enlazan
 con esta guía. El resto de la pantalla funciona como siempre mientras la ayuda está activa.
 

@@ -18,6 +18,7 @@ export const catalanKitchen = {
   "expo.ready": "A punt",
   "expo.reprint": "Torna a imprimir",
   "expo.title": "Passe",
+  "expo.view_only": "Només lectura",
   "expo.watcher_empty": "Res pendent aquí",
   "expo.zone_not_allowed": "El perfil d’aquest dispositiu no permet treballar en aquesta zona.",
   "kitchen_allergy.clash": "Conté {allergens} — s’ha enviat igualment",

@@ -23,6 +23,7 @@ import { nutritionIconStyles } from "./nutrition-icons.js";
 import { dishLineParts } from "./dish-format.js";
 import { groupName } from "./group-name.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
+import { kitchenDeviceHeader, type KitchenHeaderBoard } from "./kitchen-device-header.js";
 import {
   BoardWidth,
   columnHeading,
@@ -210,6 +211,7 @@ export class TillPassBoard extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** Reprint is a till's; the screen decides, and a monitor never draws it. */
   @property({ type: Boolean }) showReprint = false;
+  @property({ attribute: false }) deviceHeader?: KitchenHeaderBoard;
 
   /** Badges are drawn only while help is on, so with help off no screen draws one. */
   readonly #help = new HelpModeController(this);
@@ -254,7 +256,7 @@ export class TillPassBoard extends LitElement {
     this.#cardBadgeDrawn = false;
     this.#leverBadgeDrawn = false;
     const views = this.#views;
-    const overdue = this.#overdue;
+    const overdue = this.#overdue === 0 ? "" : `${this.#overdue} ${t("station.overdue_count")}`;
     const shown = this.columns.order.filter(
       (key) =>
         !this.columns.hidden.includes(key) && (key === "overview" || DRAWN[key] !== undefined),
@@ -262,29 +264,31 @@ export class TillPassBoard extends LitElement {
     const fits =
       this.#measured === undefined || columnsFit(this.#measured, shown, this.columns.collapsed);
     return html`<div class="width-probe"></div>
-      <div class="board-head" data-board-head>
-        <slot name="lead"></slot>${
-          overdue === 0
-            ? nothing
-            : html`<p class="overdue-count" data-overdue-count>
-                ${overdue} ${t("station.overdue_count")}
-              </p>`
-        }<span class="help-anchor help-inset columns-anchor"
-          ><wt-button
-            data-columns-open
-            variant="secondary"
-            @click=${(event: Event) =>
-              this.#emit("open-columns", { opener: event.currentTarget as HTMLElement })}
-            >${t("station.columns")}</wt-button
-          >${
-            this.#help.on
-              ? helpBadge("help.kitchen.columns", t("station.columns"), {
-                  guide: "kitchen-service.pass-screen",
-                })
-              : nothing
-          }</span
-        >
-      </div>
+      ${
+        this.deviceHeader
+          ? kitchenDeviceHeader(this.deviceHeader, overdue)
+          : html`<div class="board-head" data-board-head>
+              <slot name="lead"></slot>${
+                overdue === ""
+                  ? nothing
+                  : html`<p class="overdue-count" data-overdue-count>${overdue}</p>`
+              }<span class="help-anchor help-inset columns-anchor"
+                ><wt-button
+                  data-columns-open
+                  variant="secondary"
+                  @click=${(event: Event) =>
+                    this.#emit("open-columns", { opener: event.currentTarget as HTMLElement })}
+                  >${t("station.columns")}</wt-button
+                >${
+                  this.#help.on
+                    ? helpBadge("help.kitchen.columns", t("station.columns"), {
+                        guide: "kitchen-service.pass-screen",
+                      })
+                    : nothing
+                }</span
+              >
+            </div>`
+      }
       <slot name="status"></slot>
       <div class=${fits ? "kanban" : "list"}>${shown.map((key) => this.#column(key, views))}</div>`;
   }

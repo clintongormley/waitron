@@ -12145,7 +12145,10 @@ export class TillApp extends LitElement {
       ></till-floor-screen>`;
     }
     if (tab === "order") return this.#embeddedOrderBody();
-    return this.#kitchenBody();
+    return html`
+      ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
+      ${this.#kitchenBoard()}
+    `;
   }
 
   #embeddedOrderBody(): TemplateResult {
@@ -12256,11 +12259,8 @@ export class TillApp extends LitElement {
     >`;
   }
 
-  #kitchenBody(): TemplateResult {
-    return html`
-      ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
-      ${this.#kitchenBoard()}
-    `;
+  #canChooseKitchenDevice(): boolean {
+    return this.deviceMode && (this.devTab || this.devDevices !== undefined);
   }
 
   #kitchenBoard(): TemplateResult {
@@ -12271,46 +12271,43 @@ export class TillApp extends LitElement {
         .api=${this.api}
         .notice=${this.kitchenScreenNotice}
       ></till-kitchen-screen-notice>`;
-    if (this.initialDevicePassMonitor)
-      return html`<till-pass-screen
-        embedded
-        monitor
-        .live=${this.#live}
-        .api=${this.api}
-        .deviceMode=${this.deviceMode}
-        .deviceName=${this.deviceName}
-        .deviceId=${this.deviceId}
-        .serverOrigin=${this.#serverOrigin()}
-        .initialBoard=${this.initialDevicePassMonitor}
-        @pass-board-snapshot=${(event: CustomEvent<DevicePassBoard>) => {
-          this.initialDevicePassMonitor = event.detail;
-        }}
-      ></till-pass-screen>`;
-    return this.initialDevicePass
-      ? html`<till-pass-screen
+    const header = this.deviceMode
+      ? { loadLocales: this.#loadLocales, canChooseDevice: this.#canChooseKitchenDevice() }
+      : undefined;
+    const monitor = this.initialDevicePassMonitor !== undefined;
+    const passBoard = this.initialDevicePassMonitor ?? this.initialDevicePass;
+    if (passBoard)
+      return html`${keyed(
+        monitor,
+        html`<till-pass-screen
           embedded
+          .monitor=${monitor}
+          .deviceHeader=${header}
           .live=${this.#live}
           .api=${this.api}
-          .runsPass=${this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
+          .runsPass=${!monitor && this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
           .deviceMode=${this.deviceMode}
           .deviceName=${this.deviceName}
           .deviceId=${this.deviceId}
           .serverOrigin=${this.#serverOrigin()}
-          .initialBoard=${this.initialDevicePass}
+          .initialBoard=${passBoard}
           @pass-board-snapshot=${(event: CustomEvent<DevicePassBoard>) => {
-            this.initialDevicePass = event.detail;
+            if (monitor) this.initialDevicePassMonitor = event.detail;
+            else this.initialDevicePass = event.detail;
           }}
-        ></till-pass-screen>`
-      : html`<till-station-screen
-          embedded
-          .live=${this.#live}
-          .api=${this.api}
-          .deviceMode=${this.deviceMode}
-          .initialDeviceStation=${this.initialDeviceStation}
-          .deviceId=${this.deviceId}
-          .serverOrigin=${this.#serverOrigin()}
-          .canMoveStation=${this.capabilities.includes("take-orders")}
-        ></till-station-screen>`;
+        ></till-pass-screen>`,
+      )}`;
+    return html`<till-station-screen
+      embedded
+      .deviceHeader=${header}
+      .live=${this.#live}
+      .api=${this.api}
+      .deviceMode=${this.deviceMode}
+      .initialDeviceStation=${this.initialDeviceStation}
+      .deviceId=${this.deviceId}
+      .serverOrigin=${this.#serverOrigin()}
+      .canMoveStation=${this.capabilities.includes("take-orders")}
+    ></till-station-screen>`;
   }
 
   #noBoxSpeaks(): boolean {
@@ -13396,7 +13393,8 @@ export class TillApp extends LitElement {
                             event: CustomEvent<{ tableId: string; held: boolean }>,
                           ) => this.#onOpenBarTable(event.detail)}
                           .kiosk=${this.deviceMode}
-                          .canChooseDevice=${this.deviceMode && (this.devTab || this.devDevices !== undefined)}
+                          .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreenNotice === undefined}
+                          .canChooseDevice=${this.#canChooseKitchenDevice()}
                           .canSwitchProfile=${this.approvedProfiles.length > 1}
                           .floorProfileName=${this.approvedProfiles.find(({ id }) => id === this.activeProfileId)?.name ?? ""}
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
