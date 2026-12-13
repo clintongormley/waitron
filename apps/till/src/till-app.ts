@@ -273,7 +273,7 @@ import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import { endingRefusals, RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
-import { pageToasts } from "./widgets/page-toasts.js";
+import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
 import type { HoldReloadDetail } from "./screens/till-station-screen.js";
@@ -3275,13 +3275,8 @@ export class TillApp extends LitElement {
       if (this.#menuOffers.counterMenuPending) this.#menuOffers.followDefault();
       if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     }
-    if (
-      changed.has("nfcNotice") &&
-      this.nfcNotice !== null &&
-      !this.nfcNotice.toList &&
-      !this.#paySheetOpen()
-    )
-      this.renderRoot.querySelector<WtToast>("[data-nfc-notice]")!.show();
+    if (changed.has("nfcNotice"))
+      showNfcToast(this.renderRoot, this.nfcNotice, () => this.#paySheetOpen());
   }
 
   async #repositionOrderMenusAfterNotice(): Promise<void> {

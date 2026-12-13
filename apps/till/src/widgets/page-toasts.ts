@@ -22,6 +22,19 @@ export interface PageToastsView {
   closeNfcNotice: () => void;
 }
 
+function showsNfcToast(notice: PayNotice | null, paySheetOpen: () => boolean): boolean {
+  return notice !== null && !notice.toList && !paySheetOpen();
+}
+
+export function showNfcToast(
+  root: ParentNode,
+  notice: PayNotice | null,
+  paySheetOpen: () => boolean,
+): void {
+  if (showsNfcToast(notice, paySheetOpen))
+    root.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]")!.show();
+}
+
 /** The toasts the till draws over any page, and the dishes to make now that sit among them. */
 export function pageToasts(view: PageToastsView): TemplateResult {
   return html`<wt-toast
@@ -75,7 +88,7 @@ export function pageToasts(view: PageToastsView): TemplateResult {
       class="equipment-toast"
       data-nfc-notice
       .tone=${view.nfcNotice?.tone ?? "info"}
-      .open=${view.nfcNotice !== null && !view.nfcNotice.toList && !view.paySheetOpen()}
+      .open=${showsNfcToast(view.nfcNotice, view.paySheetOpen)}
       .message=${view.nfcNotice?.message ?? ""}
       close-label=${t("equipment.close")}
       @wt-close=${view.closeNfcNotice}
