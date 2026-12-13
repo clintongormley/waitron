@@ -229,54 +229,64 @@ it.each([
   },
 );
 
-const typed = {
-  cash: {
-    way: "[data-quiet-pay-cash]",
-    field: (el: TillApp) => inPay(el, "[data-cash-pay] [name=tendered]"),
-    type: (el: TillApp) => typeCash(pay(el)!, "60"),
-  },
-  operation: {
-    way: "[data-quiet-pay-manual]",
-    field: (el: TillApp) => inPay(el, "[name=externalRef]"),
-    type: (el: TillApp) =>
-      userEvent.fill(inPay(el, "[name=externalRef]")!.shadowRoot!.querySelector("input")!, "60"),
-  },
-};
+const cashChoice = "[data-quiet-pay-cash]";
+const cashTyped = (el: TillApp) =>
+  inPay(el, "[data-cash-pay] [name=tendered]") as (HTMLElement & { value: string }) | null;
+const operation = (el: TillApp) =>
+  inPay(el, "[name=externalRef]") as (HTMLElement & { value: string }) | null;
 
-it.each(["cash", "operation"] as const)(
-  "Back with %s typed on Find a bill's Pay asks; Keep keeps it, and Discard closes Pay and keeps the bill's window, as on a table's Pay",
-  async (kind) => {
-    const { way, field, type } = typed[kind];
-    const { el, page, bill, sent } = await foundBill();
-    await openPay(el, bill);
-    inPay(el, way)!.click();
-    await expect.poll(() => field(el)).not.toBeNull();
-    await type(el);
-    const value = () => (field(el) as (HTMLElement & { value: string }) | null)?.value;
-    const shown = value();
-    expect(shown).not.toBe("");
+it("Back with cash typed on Find a bill's Pay asks nothing and returns to Pay's choices without the cash, as Escape does; the next Back closes Pay and keeps the bill's window", async () => {
+  const { el, page, bill, sent } = await foundBill();
+  await openPay(el, bill);
+  inPay(el, cashChoice)!.click();
+  await expect.poll(() => cashTyped(el)).not.toBeNull();
+  await typeCash(pay(el)!, "60");
+  expect(cashTyped(el)!.value).not.toBe("");
 
-    await pressBack(el);
-    await expect.poll(() => unsaved(el).open).toBe(true);
-    await settledAt(...over(bill, 2));
-    unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => unsaved(el).open).toBe(false);
-    await settledAt(...over(bill, 1));
-    expect(value()).toBe(shown);
+  await pressBack(el);
 
-    await pressBack(el);
-    await expect.poll(() => unsaved(el).open).toBe(true);
-    unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => pay(el)).toBeNull();
-    await settledAt(bill.index, bill.pathname);
-    expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+  await expect.poll(() => pay(el) && inPay(el, cashChoice)).not.toBeNull();
+  await settledAt(...over(bill, 1));
+  expect(unsaved(el).open).toBe(false);
+  expect(cashTyped(el)).toBeNull();
+  inPay(el, cashChoice)!.click();
+  await expect.poll(() => cashTyped(el)).not.toBeNull();
+  expect(cashTyped(el)!.value).toBe("");
+  await pressBack(el);
+  await expect.poll(() => pay(el) && inPay(el, cashChoice)).not.toBeNull();
+  await settledAt(...over(bill, 1));
 
-    await pressBack(el);
-    await expect.poll(() => windowOf(el)).toBeNull();
-    await onList(el, page);
-    expect(sent).not.toHaveBeenCalled();
-  },
-);
+  await leavesOneByOne(el, page, bill);
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it("Back with an operation number typed on Find a bill's Pay asks; Keep keeps it, Discard returns to Pay's choices, and the next Back closes Pay and keeps the bill's window", async () => {
+  const { el, page, bill, sent } = await foundBill();
+  await openPay(el, bill);
+  inPay(el, "[data-quiet-pay-manual]")!.click();
+  await expect.poll(() => operation(el)).not.toBeNull();
+  await userEvent.fill(operation(el)!.shadowRoot!.querySelector("input")!, "60");
+  const shown = operation(el)!.value;
+  expect(shown).not.toBe("");
+
+  await pressBack(el);
+  await expect.poll(() => unsaved(el).open).toBe(true);
+  await settledAt(...over(bill, 2));
+  unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => unsaved(el).open).toBe(false);
+  await settledAt(...over(bill, 1));
+  expect(operation(el)?.value).toBe(shown);
+
+  await pressBack(el);
+  await expect.poll(() => unsaved(el).open).toBe(true);
+  unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => pay(el) && inPay(el, cashChoice)).not.toBeNull();
+  await settledAt(...over(bill, 1));
+  expect(operation(el)).toBeNull();
+
+  await leavesOneByOne(el, page, bill);
+  expect(sent).not.toHaveBeenCalled();
+});
 
 it("Pay closed with its own Back button takes its step away", async () => {
   const { el, bill } = await foundBill();

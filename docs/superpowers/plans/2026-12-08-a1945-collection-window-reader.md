@@ -119,7 +119,8 @@ No new shared piece, string or format. (Watcher, 10 Dec 03:57: one new string,
   Pay's Back closes Pay and shows the window again.
   (13 Dec 2026, A1945 on A2029's window steps: Pay now takes a window step of its own above the window's entry, as decision 7
   of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog; the browser's
-  Back closes Pay first and keeps the window.)
+  Back closes Pay first and keeps the window; from Cash, Other card machine or the demo reader it
+  first returns to Pay's choices, as Escape does.)
 - **D4. A reader payment with no answer is handled as Pay handles it, not as the window's
   payments are.** Pay marks the bill (`#unknownCardOutcome`, `till-app.ts:11685`, `:11690`), and
   the client keeps the submission so the next Charge resends it (`client.ts:609-619`, `:684-685`).

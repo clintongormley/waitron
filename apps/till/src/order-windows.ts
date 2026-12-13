@@ -1,5 +1,4 @@
 import {
-  leaveCoordinatorFor,
   navigationGuardFor,
   openWindows,
   renderedParent,
@@ -107,13 +106,10 @@ export function latestWindow(overPay = false): OrderWindow | undefined {
   return closer && isOrderWindow(closer) ? closer : undefined;
 }
 
-/** Why Back closes `each`. On the presented Pay with nothing typed, as Escape, which leaves Cash,
- * Other card machine or the demo reader for Pay's choices before it closes Pay; with something
- * typed, as a table's Pay does: it asks, and Discard closes Pay. */
+/** Why Back closes `each`. The presented Pay's window closes as Escape does, so Back leaves Cash,
+ * Other card machine or the demo reader for Pay's choices before it closes Pay. */
 export function backReason(each: WtDialog | WtStepSheet): "escape" | "navigation" {
-  const host = hostOf(each);
-  if (host?.localName !== "till-presented-pay-dialog") return "navigation";
-  return leaveCoordinatorFor(host as HTMLElement)?.isDirty([host]) ? "navigation" : "escape";
+  return hostOf(each)?.localName === "till-presented-pay-dialog" ? "escape" : "navigation";
 }
 
 /** Whether a Forward being decided reaches a window's step over the page shown: no window opens

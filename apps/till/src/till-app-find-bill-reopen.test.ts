@@ -326,27 +326,25 @@ describe("Reopen bill from Find a bill", () => {
     await expect.poll(() => tableOrder(el)).toBeTruthy();
   });
 
-  it("Back asks before discarding cash typed on Find a bill's Pay, and Discard closes Pay and keeps the bill's window", async () => {
+  it("Back from cash typed on Find a bill's Pay returns to Pay's choices without asking; the next Back closes Pay and keeps the bill's window, and the third shows Find a bill", async () => {
     const { el } = await openLeftBill();
     const parent = await pageEntry(/\/payment\/pay$/);
     const pay = await openFoundCash(root(el).querySelector("till-find-bill-dialog")!);
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
     await pressCashKeys(pay, ["4"]);
-    const value = cashField(pay)!.value;
-    expect(value).not.toBe("");
+    expect(cashField(pay)!.value).not.toBe("");
     await pressBack(el);
-    const warning = root(el).querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => warning.open).toBe(true);
-    await settledAt(parent.index + 2, parent.pathname + "/window/2");
-    emit(warning, "wt-unsaved-choice", { decision: "keep" });
+    await expect.poll(() => cashField(pay)).toBeNull();
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
-    expect(cashField(pay)!.value).toBe(value);
+    expect(root(el).querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(presentedPay(el)?.shadowRoot!.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
     await pressBack(el);
-    await expect.poll(() => warning.open).toBe(true);
-    emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await settledAt(parent.index, parent.pathname);
     await expect.poll(() => presentedPay(el)).toBeNull();
     expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
+    await pressBack(el);
+    await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
+    expect(collection(el)).toBeFalsy();
   });
 
   it("Back closes Find a bill's Pay and keeps the bill's window, and the next Back shows Find a bill", async () => {
