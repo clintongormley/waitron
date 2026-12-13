@@ -746,22 +746,19 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
-## The Counter's paid pane, the delivery screen, destinations' windows, the Counter's phone menu and the floor basket take no history step (left open by A1984, #5707, and A2014)
+## A2029. Back on Counter Paid, delivery, the phone menu and the floor basket
 
-Decision 7 of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog a
-history step. Windows over a table's order, on the floor, on the Counter, its own payment included,
-and over Pay have one (`apps/till/src/order-window-steps.ts`). Still with no step of their own: the
-Counter's paid pane and the windows over it; the delivery screen a table's paid receipt moves to,
-where Back leaves the receipt for the bill instead of returning to the receipt; the Counter's phone
-menu and the floor basket, which are full-screen pages rather than windows; and windows inside a
-destination such as Find a bill or Hours, Pay opened from Find a bill included. The receipt of an
-already-paid bill reopened at the Counter from Find a bill has no history entry either, so Back skips
-Find a bill and returns to the preceding table.
-`retireDocumentStep` in `apps/till/src/till-history-steps.ts` strips `/document/…` only from the end
-of the address, so it misses a document followed by a window's step once a window in Find a bill
-takes one.
+[Decision 7](../superpowers/specs/2026-12-01-till-browser-back-design.md#decisions) gives each
+window its own step. Back should close a report over Counter Paid before it closes Paid. From
+delivery after a table payment, Back should return to Paid, then the bill. On a phone, Back from
+Menu should keep the dishes and return to the Counter order. Back from the floor basket should
+show the same Counter list.
 
 ## Decisions and deliberate limits
+
+- **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
+  task that released Discard's history move left Order showing. We haven't tested that timing on a
+  phone. The changed-note test waits for Discard to finish before checking Back to Menu.
 
 - **Only PIN keys, Log in, Authorise and dishes buzz on the click (watcher, 2026-12-09; Log in and
   Authorise added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount

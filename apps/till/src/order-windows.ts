@@ -39,10 +39,10 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** The hosts of Pay's phase windows, besides the refund approval's PIN (`phaseHostOf`): each draws
- * one of Pay's own steps, which carries its own address, so its own window takes no window step. */
+/** Pay's own step already accounts for the phase window, except when Cash replaces collection. */
 const payPhaseHosts = new Set([
   payHost,
+  "till-find-bill-dialog",
   "till-presented-pay-dialog",
   "till-bill-refund-dialog",
   "till-settlement-document-dialog",
@@ -57,8 +57,8 @@ function phaseHostOf(each: Element): Element | undefined {
   return refundApproval || payPhaseHosts.has(host.localName) ? host : undefined;
 }
 
-/** The open windows opened after Pay's current phase window, which is the latest one that is a
- * phase host's earliest open window; none while no phase window is open. */
+/** The last host to open its first window sets the boundary for all hosts. Cash itself
+ * counts above that boundary because it replaces collection. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
@@ -67,10 +67,13 @@ function openOverPay(): Element[] {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
       hosts.add(host);
-      cut = at;
+      cut =
+        host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")
+          ? at
+          : at + 1;
     }
   });
-  return cut < 0 ? [] : open.slice(cut + 1);
+  return cut < 0 ? [] : open.slice(cut);
 }
 
 /** The windows, sheets and action menus open over the page shown, the earliest opened first: over

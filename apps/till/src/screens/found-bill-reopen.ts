@@ -184,7 +184,6 @@ export class FoundBillReopen {
     this.element.requestUpdate();
     const [api, session] = [this.host.api(), this.host.session()];
     const live = () => api === this.host.api() && session === this.host.session();
-    // The window closed by any route, Back among them, leaves the answer with nowhere to go.
     const current = () =>
       this.#asking?.id === open.id &&
       this.host.shown()?.workingOrderId === open.bill.workingOrderId &&
@@ -242,11 +241,10 @@ export class FoundBillReopen {
 
   /** Closes the collection window, waiting for its step back in the till's history. */
   async #closeWindow(): Promise<void> {
-    const back = new Promise((done) =>
-      globalThis.addEventListener("popstate", done, { once: true }),
-    );
     this.host.closeWindow();
-    if (this.host.shown() !== null) await back;
+    // The confirmation's step can arrive before the collection window's.
+    while (this.host.shown() !== null)
+      await new Promise((done) => globalThis.addEventListener("popstate", done, { once: true }));
   }
 
   /** The edit state of the bills of the party seated at `table`, which the move sends as read. */

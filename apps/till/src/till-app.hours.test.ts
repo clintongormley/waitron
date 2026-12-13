@@ -1,3 +1,4 @@
+import { pageEntry, settledAt, pressBack } from "../test/window-back.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
@@ -731,4 +732,23 @@ it("previews a split day and sends only the changed time, with its day, before s
     expect(dayPanel.querySelector("[data-waiting]")?.textContent).toContain("19:30");
     expect(dayPanel.querySelector("[data-fix-entry]")).toBeNull();
   });
+});
+
+it("Back from the calendar-day editor stays in My hours", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
+  const { index, pathname: parent } = await pageEntry(/\/view\/hours$/);
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!,
+  );
+  const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
+  await vi.waitFor(() => expect(day()?.shadowRoot?.querySelector("[data-close]")).toBeTruthy());
+  await expect.poll(() => location.pathname).toBe(parent + "/window/1");
+  await pressBack(f.el);
+  await settledAt(index, parent);
+  expect(day()).toBeNull();
+  expect(screen(f.el)).not.toBeNull();
 });

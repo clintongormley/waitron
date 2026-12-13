@@ -45,6 +45,7 @@ import {
   drawn,
   openDialogs,
   openPopovers,
+  pageEntry,
   pressBack,
   settledAt,
   whileStepRemoval,
@@ -269,6 +270,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
+    await expectWindowSteps(0, base);
     await backReachesTheMenu(el, order);
   });
 
@@ -935,16 +937,20 @@ describe("till-app: the till's own moves while a window is open over a phone's o
 });
 
 describe("till-app: Back on Find a bill opened over a phone's order", () => {
-  it("leaves Find a bill, with a window open over it", async () => {
+  it("closes the window before leaving Find a bill for the table", async () => {
     const { el } = await orderOnPhone();
+    const order = await pageEntry(/\/bill\/wo-4$/);
     emit(shell(el), "find-bill");
-    await expect.poll(() => location.pathname).toContain("/find-bill");
+    const find = await pageEntry(/\/view\/find-bill$/);
     emit(shell(el), "open-problem-report", { opener: shell(el) });
     await expect.poll(() => openDialogs(document)).toHaveLength(1);
+    await settledAt(find.index + 1, find.pathname + "/window/1");
 
     await pressBack(el);
-
-    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/window\/1$/);
+    await settledAt(find.index, find.pathname);
+    expect(openDialogs(document)).toEqual([]);
+    await pressBack(el);
+    await settledAt(order.index, order.pathname);
   });
 });
 

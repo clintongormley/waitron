@@ -24,7 +24,6 @@ import {
   clearDocumentParentAfterBack,
   foundDocumentChanges,
   foundDocumentKey,
-  foundDocumentRefund,
   backTarget,
   historyStepAt,
   pageStep,
@@ -118,29 +117,23 @@ export class TillNavigation {
       replace: (count) => this.#writeWindowStep(count, true),
       writing: () => this.#writingUrl,
     });
-    const foundRefund = () =>
-      this.read(foundDocumentKey) === null ? null : foundDocumentRefund(host);
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
       leave: this.#windowSteps.before({
         isDirty: () =>
           !this.#writingWithinStep &&
           this.#approvedPayTraversal === undefined &&
-          (foundRefund() !== null ||
-            this.#payLocked() ||
+          (this.#payLocked() ||
             (this.#childBack(location.href)?.isDirty() ?? (!this.#withinPay() && leave.isDirty()))),
         request: async (proceed, signal, destination) => {
-          const refund = foundRefund();
-          if (refund) {
-            await refund.requestClose("navigation");
-            return "kept";
-          }
           if (this.#payLocked()) return "kept";
           return (this.#childBack(destination) ?? leave).request(proceed, signal, destination);
         },
       }),
     });
   }
+
+  readonly collectionChanged = () => this.#windowSteps.schedule();
 
   #afterRemoval(action: () => void): void {
     this.#windowSteps.afterRemoval(action);
@@ -971,6 +964,7 @@ export class TillNavigation {
     if (destination && !this.screen.allowsDestination(kind)) return;
     this.#leaveCounterPaid();
     const changes = { "till-view": kind, "till-station": null, ...noOrder };
+    if (destination) this.#windowSteps.toPageEntry(() => isTillDestination(this.read("till-view")));
     if (destination) this.#afterRemoval(() => this.#writeStep(changes, replace));
     this.screen.dismissStationChoices();
     diag.record("info", "nav", { screen: drill.kind });
@@ -978,6 +972,7 @@ export class TillNavigation {
   }
 
   closeDrill(): void {
+    this.#windowSteps.toPageEntry(() => isTillDestination(this.read("till-view")));
     this.#afterRemoval(() => {
       if (this.#back()) {
         this.screen.dismissStationChoices();

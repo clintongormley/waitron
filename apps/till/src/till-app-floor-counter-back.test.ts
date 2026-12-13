@@ -16,6 +16,7 @@ import {
   openDialogs,
   openPopovers,
   pressBack,
+  pressForward,
   pushedPaths,
   settledAt,
   trackHistory,
@@ -76,6 +77,7 @@ async function onPhone(
   width = 390,
   height = 844,
   overrides: Record<string, unknown> = {},
+  extra: string[] = [],
 ): Promise<{ el: TillApp; before: HistoryEntry }> {
   await pageAt(width, height);
   onTestFinished(resetPage);
@@ -84,7 +86,7 @@ async function onPhone(
       ...overrides,
       getTill: vi.fn().mockResolvedValue({
         ...till("pos"),
-        capabilities: ["print-receipt", "take-orders"],
+        capabilities: ["print-receipt", "take-orders", ...extra],
       }),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table("t9", "9", null)]),
       listZoneOffers: vi.fn(async (zoneId: string) => ({
@@ -110,6 +112,59 @@ async function openReport(el: TillApp): Promise<void> {
   await expect.poll(openDialogs).toHaveLength(1);
   await flush(el, 6);
 }
+
+it("Escape closes a report over Find a bill and Forward leaves it closed", async () => {
+  const { el } = await onPhone("floor");
+  emit(shell(el), "find-bill");
+  await expect.poll(() => location.pathname).toMatch(/\/view\/find-bill$/);
+  const parent = await settled();
+  const { push } = trackHistory();
+  await openReport(el);
+  await settledAt(parent.index + 1, parent.pathname + "/window/1");
+  expect(pushedPaths(push)).toEqual([parent.pathname + "/window/1"]);
+  await userEvent.keyboard("{Escape}");
+  await settledAt(parent.index, parent.pathname);
+  await pressForward(el);
+  await settledAt(parent.index + 1, parent.pathname);
+  expect(openDialogs()).toEqual([]);
+  expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeTruthy();
+});
+
+it.each(["find-bill", "station", "expo", "schedule"])(
+  "Back closes a report over %s before leaving the destination",
+  async (view) => {
+    const kind = view === "station" ? "station" : view === "expo" ? "pass" : null;
+    const { el } = await onPhone(
+      "floor",
+      390,
+      844,
+      kind
+        ? {
+            getDeviceIdentity: vi.fn().mockResolvedValue({
+              deviceId: "till-dev",
+              name: "Till",
+              formFactor: "pos",
+              kitchenScreens: [
+                { kind, available: true, stations: [], zones: null, showNonPassStations: true },
+              ],
+            }),
+          }
+        : {},
+      ["show-station", "show-expo", "show-schedule"],
+    );
+    const before = await settled();
+    emit(shell(el), view === "find-bill" ? view : "show-" + view);
+    const parent = before.pathname + "/view/" + view;
+    await settledAt(before.index + 1, parent);
+    await openReport(el);
+    await settledAt(before.index + 2, parent + "/window/1");
+    await pressBack(el);
+    await settledAt(before.index + 1, parent);
+    expect(openDialogs()).toEqual([]);
+    await pressBack(el);
+    await settledAt(before.index, before.pathname);
+  },
+);
 
 describe.each(["floor", "counter"] as const)(
   "till-app: Back on a phone's %s with a window open",
@@ -331,18 +386,6 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
 
     await pressBack(el);
     await settledAt(before.index, before.pathname);
-  });
-
-  it("Find a bill's own window takes no step", async () => {
-    const { el } = await onPhone("floor");
-    emit(shell(el), "find-bill");
-    await expect.poll(() => location.pathname).toContain("/find-bill");
-    const { push } = trackHistory();
-
-    await openReport(el);
-
-    expect(pushedPaths(push)).toEqual([]);
-    expect(location.pathname).not.toContain("/window/");
   });
 });
 

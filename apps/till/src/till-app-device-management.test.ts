@@ -1903,11 +1903,14 @@ describe("switching the device's profile from More", () => {
             await page.screenshot({
               path: `__screenshots__/w69-profile-context/${locale}-${theme}-${width}-warning.png`,
             });
+            await expect
+              .poll(() => location.pathname)
+              .toBe("/pos/tabs/counter/view/schedule/window/2");
             await userEvent.keyboard("{Escape}");
             await expect.poll(() => question.open).toBe(false);
             expect(schedule(el)).toBe(owner);
             expect(input.value).toBe("Family visit");
-            expect(location.href).toBe(href);
+            await expect.poll(() => location.href).toBe(href);
             await expect.poll(() => button.matches(":focus")).toBe(true);
             await page.screenshot({
               path: `__screenshots__/w69-profile-context/${locale}-${theme}-${width}-kept.png`,

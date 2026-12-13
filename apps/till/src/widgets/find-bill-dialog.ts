@@ -169,6 +169,10 @@ export class TillFindBillDialog extends LitElement {
       this.#backFromCash();
       return false;
     }
+    if (reason === "navigation" && this.#cash.shown) {
+      await this.#leave!.request({ scopes: [this], reason, proceed: () => this.#backFromCash() });
+      return false;
+    }
     return (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
   };
 
@@ -182,6 +186,13 @@ export class TillFindBillDialog extends LitElement {
     this.#leave = undefined;
     this.#generation++;
     super.disconnectedCallback();
+  }
+
+  #cashShown = false;
+  override updated(): void {
+    if (this.#cashShown === this.#cash.shown) return;
+    this.#cashShown = this.#cash.shown;
+    this.#emit("find-bill-cash-change");
   }
 
   override willUpdate(changed: PropertyValues<this>): void {

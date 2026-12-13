@@ -1,3 +1,4 @@
+import { pressBack, openDialogs } from "../test/window-back.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -10497,6 +10498,20 @@ describe("a parked counter bill from Find a bill", () => {
     expect(inDialog(el, "till-pay-equipment")).not.toBeNull();
   });
 
+  it("a window over full Pay from Find a bill closes before Pay", async () => {
+    const el = await openRow(partPaid, onPhone());
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    const parent = location.pathname;
+    emit(shell(el), "open-problem-report", { opener: shell(el) });
+    const reportRoot = el.shadowRoot!.querySelector("till-problem-report")!.shadowRoot!;
+    await expect.poll(() => openDialogs(reportRoot)).toHaveLength(1);
+    await flush(el, 6);
+    await expect.poll(() => location.pathname).toBe(parent + "/window/1");
+    await pressBack(el);
+    await expect.poll(() => location.pathname).toBe(parent);
+    await expect.poll(() => openDialogs(reportRoot)).toHaveLength(0);
+    expect(dialog(el)).not.toBeNull();
+  });
   it("Back from QR keeps the full Pay form opened from Find a bill", async () => {
     const el = await openRow(partPaid, onPhone());
     await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
