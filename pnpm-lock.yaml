@@ -425,6 +425,9 @@ importers:
       '@waitron/setup':
         specifier: workspace:*
         version: link:../setup
+      '@waitron/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@waitron/verifactu':
         specifier: ^0.3.0
         version: 0.3.0

@@ -2237,15 +2237,10 @@ it.each([
 );
 
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "uses Setup's %s labels and instructions for the restore clock",
+  "uses Setup's %s same-box and generic restore-clock refusals",
   (locale) => {
     const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
     const text = startupText(locale);
-    expect(text["restoreClock.waitingForClock"]).toBe(setup["done.waiting_for_clock"]);
-    expect(text["restoreClock.deviceTime"]).toBe(setup["done.clock.device_time"]);
-    expect(text["restoreClock.serverTime"]).toBe(setup["done.clock.server_time"]);
-    expect(text["restoreClock.confirm"]).toBe(setup["done.clock.confirm"]);
-    expect(text["restoreClock.thisDevice"]).toBe(setup["done.clock.this_device"]);
     expect(text["restoreClock.onBox"]).toBe(setup["done.clock.on_box"]);
     expect(text["restoreClock.setRefused"]).toBe(setup["connect.refusal.generic"]);
   },

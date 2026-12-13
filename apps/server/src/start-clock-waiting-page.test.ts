@@ -9,7 +9,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import type { ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode, SUPPORTED_LOCALES } from "@waitron/shared";
-import { boxTimeWord } from "../../../packages/ui/src/i18n/box-time.js";
+import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import { attachmentPath } from "./restore-flow.js";
 import { createStartClockWaiting } from "./start-clock-waiting.js";
