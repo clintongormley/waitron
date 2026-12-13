@@ -58,12 +58,13 @@ class LeavingSheet extends HeldAsItGoes {
     const own = "wt-step-sheet, wt-row-actions";
     const sheet = (host?.matches(own) ? host : host?.shadowRoot?.querySelector(own)) as
       WtStepSheet | WtRowActions | null | undefined;
-    if (!host || !sheet || menuLayerOf(sheet) === null) return undefined;
+    const layer = menuLayerOf(sheet ?? null);
+    if (!host || !sheet || layer === null) return undefined;
     // Closing would hand focus back, which is the owner's to place, as for a sheet taken out.
     const focused = deepActiveElement();
     if (composedContains(host, focused)) (focused as HTMLElement).blur();
     sheet.hide();
-    const gone = goneFrom(sheet);
+    const gone = layerGone(layer);
     if (gone === undefined) return undefined;
     host.toggleAttribute("inert", true);
     for (const each of beside) each.remove();
