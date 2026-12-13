@@ -72,9 +72,8 @@ export function renderOwnReceiptChoice(
       : nothing;
   if (asked.switched) return ownLine;
   const label = t("bill_pay.receipt_for_amount");
-  const selected = asked.answer === null ? "" : asked.answer ? "separate" : "part";
+  const selected = asked.answer ? "separate" : "part";
   return html`<div class="choice" data-pay-own-receipt>
-    <p>${label}<span class="required" aria-hidden="true">&#8288;*</span></p>
     <wt-segmented-control
       name="ownReceipt"
       hide-label

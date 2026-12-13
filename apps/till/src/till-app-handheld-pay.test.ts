@@ -10919,7 +10919,7 @@ describe("a parked counter bill from Find a bill", () => {
     }
   });
 
-  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and Yes takes it", async () => {
+  it("on a till, offers a separate invoice alongside the selected Part payment on a full-invoice bill", async () => {
     const el = await openRow(
       partPaid,
       noCounterTill,
@@ -10953,8 +10953,10 @@ describe("a parked counter bill from Find a bill", () => {
     await type(el, "tendered", "2");
     await press(el, "[data-pay-continue]");
 
-    expect(text(inDialog(el, "[data-pay-own-receipt] > p"))).toBe(
-      `${t("bill_pay.receipt_for_amount")}\u2060*`,
+    const choice = "[data-pay-own-receipt] wt-segmented-control";
+    expect(inDialog(el, choice)).toHaveProperty("value", "part");
+    expect(text(segmentedButton(dialog(el)!.shadowRoot!, choice, "separate"))).toBe(
+      t("bill_pay.amount_separate_invoice"),
     );
     await answerOwnReceipt(el, "yes");
     await press(el, "[data-pay-confirm]");

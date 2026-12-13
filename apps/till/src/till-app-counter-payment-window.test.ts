@@ -341,8 +341,7 @@ it("persists the first Counter payment before opening the window, then offers th
       ),
     )
     .toBe("Part payment");
-  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
-  await answerOwnReceipt(el, "no");
+  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await enterCash(el, "20");
   expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
     `Took ${money("20.00")} · give ${money("10.00")}`,

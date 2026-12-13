@@ -45,7 +45,6 @@ interface Confirmation {
   collecting: boolean;
   showTip: boolean;
   busy: boolean;
-  unanswered: boolean;
   disabled: boolean;
   confirmationLocked: boolean;
   declined: boolean;
@@ -105,7 +104,7 @@ export function billPayConfirmation(
       >${t("action.back")}</wt-button
     >
     <wt-button
-      variant=${view.unanswered ? "secondary" : "primary"}
+      variant="primary"
       data-pay-confirm
       .loading=${view.busy}
       .disabled=${view.disabled}

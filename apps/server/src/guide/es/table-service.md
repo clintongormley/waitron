@@ -1775,10 +1775,10 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
-factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige
-el documento por separado antes de pulsar **Cobrar**. Si aparece la pregunta, elige **Pago parcial**
-o el documento por separado. En ambos casos, la opción dice **Factura propia** si el cobro tiene
-datos de factura completa y **Ticket propio** si no los tiene.
+factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere su propio ticket
+o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
+completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
+**Cobrar**.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
 para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.

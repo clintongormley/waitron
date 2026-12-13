@@ -437,7 +437,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     }
   }
 
-  it("lets a keyboard user answer the receipt question before choosing a payment", async () => {
+  it("lets a keyboard user choose a separate receipt before choosing a payment", async () => {
     const { el, host } = await mount({
       quiet: true,
       way: "contribution",
@@ -461,18 +461,18 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     const confirmed = vi.fn();
     el.addEventListener("bill-pay-confirm", confirmed);
     const receiptAnswer = () =>
-      segmentedButton(el.shadowRoot!, "[data-pay-own-receipt] wt-segmented-control", "part");
+      segmentedButton(el.shadowRoot!, "[data-pay-own-receipt] wt-segmented-control", "separate");
     expect(receiptAnswer()).toBeNull();
     el.quoteContext = "table bill";
     await expect.poll(receiptAnswer).not.toBeNull();
-    expect(charge()?.disabled).toBe(true);
+    expect(charge()?.disabled).toBe(false);
     await expectNoA11yViolations(host);
 
     receiptAnswer()!.focus();
     await userEvent.keyboard(" ");
     expect(receiptAnswer()!.getAttribute("aria-checked")).toBe("true");
     expect(confirmed).not.toHaveBeenCalled();
-    await expect.poll(() => charge()?.disabled).toBe(false);
+    expect(charge()?.disabled).toBe(false);
     await expectNoA11yViolations(host);
   });
 
