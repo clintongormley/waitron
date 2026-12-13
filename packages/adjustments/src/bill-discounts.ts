@@ -777,11 +777,10 @@ export function workOutBillDiscounts(
           own.map(({ row }) => (row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!)),
         );
         touched.set(cluster, dishes);
-        const joining = [...dishes].flatMap((dish) => {
-          const [first, ...rest] = piecesOf(dish);
-          const extras = extrasOfDish(dish).flatMap(piecesOf);
-          return [{ dish: first!, extras }, ...rest.map((piece) => ({ dish: piece, extras: [] }))];
-        });
+        const joining = [...dishes].flatMap(piecesOf).map((piece) => ({
+          dish: piece,
+          extras: extrasOfDish(piece.row).flatMap(piecesOf),
+        }));
         drop -= tallyOf(cluster).costChange(dishes, joining);
       });
       if (drop < 0 || (drop === 0 && takes > 0)) {
