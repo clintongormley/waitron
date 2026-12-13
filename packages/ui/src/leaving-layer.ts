@@ -19,9 +19,7 @@ export function layerGone(layer: Element): Promise<void> | undefined {
 }
 
 function mark(layer: HTMLElement, sheet: HTMLElement, on: boolean): void {
-  // Its owner may already be taking out what the sheet held.
-  if (on) sheet.style.height = `${sheet.getBoundingClientRect().height}px`;
-  else sheet.style.removeProperty("height");
+  if (!on) sheet.style.removeProperty("height");
   layer.inert = on;
   for (const each of [layer, sheet]) each.toggleAttribute("data-leaving", on);
 }
@@ -38,11 +36,12 @@ export function leaveLayer(layer: HTMLElement, sheet: HTMLElement): void {
   // Not `transitionend` or `transitioncancel`: a sheet closed while still sliding in gets the
   // cancel of that slide, which would close it where it stands.
   const moves = sheet.getAnimations();
-  if (moves.length === 0) closeLayer(layer);
-  else
-    void Promise.allSettled(moves.map((move) => move.finished)).then(() => {
-      if (leaving.get(layer) === run) closeLayer(layer);
-    });
+  if (moves.length === 0) return closeLayer(layer);
+  // Its owner may already be taking out what the sheet held.
+  sheet.style.height = `${sheet.getBoundingClientRect().height}px`;
+  void Promise.allSettled(moves.map((move) => move.finished)).then(() => {
+    if (leaving.get(layer) === run) closeLayer(layer);
+  });
 }
 
 /** Closes `layer` now, cutting short its slide if it is leaving. */
