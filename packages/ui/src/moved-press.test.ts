@@ -41,14 +41,34 @@ test("an item that moved up counts as moved until the guard time is over", () =>
     expect(moved.movedWithin("b")).toBe(false);
   }));
 
-test("an item that stayed in place, moved down or is new has not moved", () =>
+test("an item that stayed in place, moved down or is new past the old list's end has not moved", () =>
   withClock(() => {
     const moved = new MovedItems();
-    moved.reorder(["a", "b", "c"], ["new", "a", "c"]);
+    moved.reorder(["a", "b", "c"], ["b", "a", "c", "new"]);
     expect(moved.movedWithin("new")).toBe(false);
     expect(moved.movedWithin("a")).toBe(false);
     expect(moved.movedWithin("c")).toBe(false);
     expect(moved.movedWithin(undefined)).toBe(false);
+  }));
+
+test("a new item in a place a card held counts as moved", () =>
+  withClock(() => {
+    const moved = new MovedItems();
+    moved.reorder(["a", "b"], ["new", "b"]);
+    expect(moved.movedWithin("new")).toBe(true);
+    expect(moved.movedWithin("b")).toBe(false);
+    moved.reorder(["new", "b"], ["new", "b", "later"]);
+    expect(moved.movedWithin("later")).toBe(false);
+    moved.reorder(["b"], ["only"]);
+    expect(moved.movedWithin("only")).toBe(true);
+  }));
+
+test("the first list guards nothing", () =>
+  withClock(() => {
+    const moved = new MovedItems();
+    moved.reorder([], ["a", "b"]);
+    expect(moved.movedWithin("a")).toBe(false);
+    expect(moved.movedWithin("b")).toBe(false);
   }));
 
 test("an item that moved up by a reorder alone counts as moved", () =>

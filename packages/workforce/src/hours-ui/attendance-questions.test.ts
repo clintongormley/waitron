@@ -1140,6 +1140,41 @@ describe("a till use or a rota shift nobody clocked", () => {
     }
   });
 
+  it("drops a press on a new question in the answered card's place in its first 800 ms", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const { el } = await mount({ inbox: attendanceInbox([attendanceTillUsePrompt()]) });
+      const notWorking = watch(el, "attendance-not-working");
+      button(el, "[data-not-working]").click();
+      expect(notWorking.map((e) => e.detail)).toEqual([{ questionId: "till-use" }]);
+      el.inbox = attendanceInbox([
+        attendanceTillUsePrompt({
+          id: "next-till-use",
+          questionId: "next-till-use",
+          subject: { kind: "till-use", at: "2026-11-26T17:10:00.000Z", offsetMinutes: 60 },
+        }),
+      ]);
+      await el.updateComplete;
+      expect(words(el.shadowRoot!.querySelector("p.sentence")!)).toBe(
+        "Were you working when you used the till at 18:10?",
+      );
+      const next = button(el, "[data-not-working]");
+      vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS - 50);
+      await mouse("mousePressed", next);
+      vi.advanceTimersByTime(100);
+      await mouse("mouseReleased", next);
+      expect(notWorking).toHaveLength(1);
+      await mouse("mousePressed", next);
+      await mouse("mouseReleased", next);
+      expect(notWorking.map((e) => e.detail)).toEqual([
+        { questionId: "till-use" },
+        { questionId: "next-till-use" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("forgets a moved card that goes, so it comes back without the hold", async () => {
     vi.useFakeTimers({ toFake: ["performance"] });
     try {

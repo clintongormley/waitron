@@ -8,14 +8,18 @@ export class MovedItems {
   #movedAt = new Map<string | undefined, number>();
   #held = new WeakSet<HTMLElement>();
 
-  /** Marks each id that sits earlier in `after` than in `before`, and forgets ids `after` lacks. */
+  /**
+   * Marks each id that sits earlier in `after` than in `before`, and each id new to `after` that
+   * sits in a place a card of `before` held, so the first list marks nothing; forgets ids `after`
+   * lacks.
+   */
   reorder(before: readonly string[], after: readonly string[]): void {
     const now = performance.now();
     const was = new Map(before.map((id, index) => [id, index]));
     const kept = new Set<string | undefined>(after);
     for (const id of this.#movedAt.keys()) if (!kept.has(id)) this.#movedAt.delete(id);
     after.forEach((id, index) => {
-      if ((was.get(id) ?? -1) > index) this.#movedAt.set(id, now);
+      if (was.has(id) ? was.get(id)! > index : index < before.length) this.#movedAt.set(id, now);
     });
   }
 
