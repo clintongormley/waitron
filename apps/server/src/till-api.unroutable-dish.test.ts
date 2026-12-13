@@ -20,7 +20,9 @@ import {
 } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createCategory, createProduct } from "@waitron/menu";
+import { addExtraList } from "./testing/working-order.test-support.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { createCategory, createProduct, updateProduct } from "@waitron/menu";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -1134,6 +1136,84 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await ask(local, { makeAt: bar })).toMatchObject({ needsPreparation: false });
   });
 
+  it("keeps the dish and its extra together after a custom item in the allergy check", async () => {
+    const { dish: meal } = await routedDish("Soup");
+    const { listId, productId } = await inTx(v, async (tx) => {
+      const extra = await addExtraList(tx, meal.productId, "Cream");
+      await updateProduct(tx, meal.productId, { allergens: { celery: {} } });
+      await updateProduct(tx, extra.productId, { allergens: { milk: {} } });
+      await publishWorkingMenu(tx, v.counter.menuId);
+      return extra;
+    });
+    const response = await app.request("/api/dead-ends/sale", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({
+        step: "place",
+        zoneId: v.counter.zoneId,
+        lines: [
+          {
+            custom: { name: "Special", unitPriceGross: "5.00", takeawayRateBp: null },
+            quantity: "1",
+          },
+          {
+            menuItemId: meal.counterOffer,
+            quantity: "2",
+            extras: [{ listId, picks: [{ productId, quantity: 1 }] }],
+          },
+        ],
+      }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      allergy: {
+        dishes: [
+          { line: { lineIndex: 0 }, name: "Special", allergens: null },
+          {
+            line: { lineIndex: 1 },
+            name: meal.name,
+            allergens: { celery: {} },
+            extras: [{ name: "Cream staff", allergens: { milk: {} }, quantity: "2.000" }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("keeps a saved Counter answer and identifies the unsent dish on reload", async () => {
+    const made = await strandedDish("Saved meal");
+    const id = randomUUID();
+    await park(id, [made]);
+    const [line] = await inTx(v, async (tx) => {
+      const { personId } = await seedActivityActor(tx);
+      await tx
+        .update(workingOrders)
+        .set({
+          allergyAnswer: "none",
+          allergyAnsweredAt: new Date().toISOString(),
+          allergyAnsweredBy: personId,
+        })
+        .where(eq(workingOrders.id, id));
+      return tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, id));
+    });
+    const response = await app.request("/api/dead-ends/sale", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({
+        step: "pay",
+        workingOrderId: id,
+        lines: [{ menuItemId: made.counterOffer, workingOrderLineId: line!.id, quantity: "1" }],
+      }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      allergy: {
+        snapshot: { answer: "none" },
+        dishes: [{ name: made.name, line: { kind: "working", id: line!.id } }],
+      },
+    });
+  });
+
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
     const made = await strandedDish("Zoneless question");
     const response = await app.request("/api/dead-ends/sale", {
@@ -1148,6 +1228,16 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await response.json()).toMatchObject({
       numbered: false,
       needsPreparation: true,
+      allergy: {
+        snapshot: null,
+        dishes: [
+          {
+            name: made.name,
+            quantity: "1",
+            line: { kind: "submitted", groupIndex: 0, lineIndex: 0 },
+          },
+        ],
+      },
       sends: true,
       deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
     });

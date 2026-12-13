@@ -34,6 +34,7 @@ import {
   type MenuDocument,
   type SetMenuFrozenOffer,
 } from "@waitron/shared";
+import type { priceOrderLines } from "./working-order-pricing.js";
 import type { TradingContext } from "./trading-context.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { hasSetMenu, readDrafts, type DraftLine } from "./order-drafts.js";
@@ -230,6 +231,28 @@ export async function readPartyAllergyView(
   partyId: string,
 ): Promise<PartyAllergyRead> {
   return (await readAllergyState(tx, partyId)).view;
+}
+
+export function counterMenuDishes(priced: Awaited<ReturnType<typeof priceOrderLines>>) {
+  const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
+  const parents = new Map<string, Pick<AllergyDish, "name" | "allergens" | "extras">>();
+  priced.lineRows.forEach((row, index) => {
+    const context = priced.lineContexts[index]!;
+    const offer = context.setMenuOffer?.offer ?? offers.get(context.menuItemId);
+    const name = staffPresentationName({ name: row.name, variantName: row.variantName ?? null });
+    if (row.parentLineId != null) {
+      const item = offer && offeredExtra([offer], row.extraListId!, row.productId!);
+      parents.get(row.parentLineId)!.extras.push({
+        name,
+        quantity: thousandthsToDecimal(row.quantity),
+        allergens: item?.addAllergens ?? null,
+      });
+    } else {
+      const sold = offer && context.variantId ? offeredVariant([offer], context.variantId) : offer;
+      parents.set(row.id!, { name, allergens: sold?.allergens ?? null, extras: [] });
+    }
+  });
+  return [...parents.values()];
 }
 
 export async function readArrivingAllergyDishes(
