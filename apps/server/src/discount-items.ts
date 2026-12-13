@@ -198,10 +198,13 @@ export async function discountItems(
     "adjustment.discount-items",
     {
       partyId,
+      // A row is the same row whichever of its portions the request goes by.
       dishes: ask.dishes
-        .map((dish) =>
-          dish.lineIds === undefined ? dish : { ...dish, lineIds: [...dish.lineIds].sort() },
-        )
+        .map(({ lineId, lineIds }) => {
+          if (lineIds === undefined) return { lineId };
+          const portions = [...lineIds].sort();
+          return { lineId: portions[0]!, lineIds: portions };
+        })
         .sort((a, b) => (a.lineId < b.lineId ? -1 : 1)),
       action: ask.action,
       percentBp: ask.percentBp,

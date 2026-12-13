@@ -563,6 +563,19 @@ describe("a repeated request", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("answers the same whichever portion of a row it goes by", async () => {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
+    const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    const request = await ask(bill.billId, [[a!, b!], pizza!]);
+    const first = await post(request);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const before = await everything();
+    const [row, ...others] = request.body.dishes as object[];
+    const dishes = [{ ...row, lineId: b, lineIds: [b, a] }, ...others];
+    expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(first);
+    expect(await everything()).toEqual(before);
+  });
+
   it("is answered while the box waits for a restart, though a fresh request is refused", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     const admission = testTradingAdmission();

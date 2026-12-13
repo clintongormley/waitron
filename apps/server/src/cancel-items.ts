@@ -170,12 +170,16 @@ export async function cancelItems(
     "line.cancel-items",
     {
       partyId,
+      // A row is the same row whichever of its portions the request goes by.
       dishes: ask.dishes
-        .map((dish) => ({
-          ...dish,
-          ...(dish.lineIds === undefined ? {} : { lineIds: [...dish.lineIds].sort() }),
-          expectedContext: orderedCancellationContext(dish.expectedContext),
-        }))
+        .map(({ lineId, lineIds, expectedContext }) => {
+          const portions = lineIds === undefined ? undefined : [...lineIds].sort();
+          return {
+            lineId: portions?.[0] ?? lineId,
+            ...(portions === undefined ? {} : { lineIds: portions }),
+            expectedContext: orderedCancellationContext(expectedContext),
+          };
+        })
         .sort((a, b) => (a.lineId < b.lineId ? -1 : 1)),
       outcome: ask.outcome,
       preparationStarted: ask.preparationStarted,
