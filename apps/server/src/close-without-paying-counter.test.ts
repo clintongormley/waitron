@@ -2,12 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
 import { LEFT_WITHOUT_PAYING_REASON } from "@waitron/adjustments";
-import { orderDrafts, unpaidDepartures, workingOrders } from "@waitron/db";
+import { orderDrafts, ticketItems, unpaidDepartures, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
+import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
 import {
   attachKitchenPrinter,
@@ -21,7 +22,13 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
-import { counterOrder, inTx, revisionOf, type PartyVenue } from "./testing/party-venue.js";
+import {
+  counterOrder,
+  inTx,
+  revisionOf,
+  statusOf,
+  type PartyVenue,
+} from "./testing/party-venue.js";
 import { personHolding } from "./testing/session-holding.js";
 import { specDeps, type SpecVenue } from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
@@ -75,7 +82,7 @@ beforeAll(async () => {
   cookie = `${SESSION_COOKIE}=${token}; ${await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId)}`;
 });
 
-const { print, seated, sendDishes, serve } = closeBillHelpers(() => at);
+const { payCash, print, rowNamed, seated, sendDishes, serve } = closeBillHelpers(() => at);
 
 const path = (billId: string) => `/api/bills/${billId}/close-without-paying`;
 
@@ -171,6 +178,20 @@ async function movedToCounter(
   return bill.tabId;
 }
 
+/** The ids on the Counter's waiting list, as the till reads it. */
+async function waitingIds() {
+  const { status, body } = await sendAsTill({ app, cookie }, "GET", "/api/orders/counter-waiting");
+  expect(status, JSON.stringify(body)).toBe(200);
+  return (body as unknown as { id: string }[]).map((order) => order.id);
+}
+
+/** The ids Find a bill lists as owed. */
+async function owedIds() {
+  const { status, body } = await sendAsTill({ app, cookie }, "GET", "/api/bills?owed=true");
+  expect(status, JSON.stringify(body)).toBe(200);
+  return (body as { rows: { workingOrderId: string }[] }).rows.map((row) => row.workingOrderId);
+}
+
 describe("a table's bill moved to the Counter, the Soup served", () => {
   it("files one receipt for the served dish and records it unpaid with no table", async () => {
     const billId = await movedToCounter(false);
@@ -263,6 +284,17 @@ describe("a table's bill moved to the Counter, the Soup served", () => {
     ]);
   });
 
+  it("left unpaid: gone from the Counter's waiting list, owed in Find a bill, and paying it later settles it", async () => {
+    const billId = await movedToCounter(false);
+    await closed(billId, await counterRequest(billId));
+    expect(await waitingIds()).not.toContain(billId);
+    expect(await owedIds()).toContain(billId);
+    await payCash({ partyId: "", tabId: billId }, "6.00");
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(await owedIds()).not.toContain(billId);
+    expect(await waitingIds()).not.toContain(billId);
+  });
+
   it("refuses to move the bill to a table once it is left unpaid", async () => {
     const billId = await movedToCounter(false);
     await closed(billId, await counterRequest(billId));
@@ -277,6 +309,44 @@ describe("a table's bill moved to the Counter, the Soup served", () => {
     expect(answer).toMatchObject({ status: 409, body: { error: { code: "bill.left_unpaid" } } });
     expect(await partyOf(billId)).toBeNull();
   });
+});
+
+it("left unpaid at 0.00 with only counter-made dishes: not on the waiting list as ready to hand over", async () => {
+  const bill = await seated();
+  await sendDishes(bill, [{ name: "Soup" }]);
+  const { id } = await rowNamed(bill, "Soup");
+  await venue.db
+    .update(ticketItems)
+    .set({ madeHere: true })
+    .where(eq(ticketItems.workingOrderLineId, id));
+  await serve(bill, "Soup");
+  await seedGivenAwayLine(
+    { db: venue.db, cfg: venue.cfg, operatorId: venue.operator.personId } as Parameters<
+      typeof seedGivenAwayLine
+    >[0],
+    bill.tabId,
+    1,
+  );
+  const expectedPartyRevision = await revisionOf(venue, bill.partyId);
+  await inTx(venue, async (tx) =>
+    moveBill(
+      tx,
+      venue.cfg,
+      bill.tabId,
+      { counter: { zoneId: null } },
+      {
+        expectedPartyRevision,
+        partyId: bill.partyId,
+        operatorId: closer,
+        expectedEdits: await closingEditsForTest(tx, bill.partyId),
+      },
+    ),
+  );
+  expect(await read(bill.tabId)).toMatchObject({ ending: "unpaid", unpaid: "0.00" });
+  await closed(bill.tabId, await counterRequest(bill.tabId));
+  expect(await departureOf(bill.tabId)).toEqual([]);
+  expect(await statusOf(venue, bill.tabId)).toBe("settled");
+  expect(await waitingIds()).not.toContain(bill.tabId);
 });
 
 it("refuses a table's bill sent with the bill's own revision", async () => {

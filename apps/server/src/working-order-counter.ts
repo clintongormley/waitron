@@ -10,6 +10,7 @@ import {
   appendOrderAmendment,
   ticketItems,
   readOrderPlaces,
+  unpaidDepartures,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
 import { type PinAttempts, type Override, authorize } from "@waitron/identity";
@@ -569,8 +570,8 @@ export interface CounterWaitingOrder {
   fromCopy?: true;
 }
 /**
- * The venue's counter orders (no party) that are `placed`, or `settled` with a kitchen ticket and no
- * handover, oldest first.
+ * The venue's counter orders (no party) that are `placed` and not left unpaid, or `settled` with a
+ * kitchen ticket and no handover, oldest first.
  */
 export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<CounterWaitingOrder[]> {
   return deps.db.withWriteLock(async () => {
@@ -579,6 +580,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
     const waitingIds = sql`(
       select ${workingOrders.id} from ${workingOrders}
       where ${workingOrders.status} = ${"placed"} and ${atCounter}
+        and ${workingOrders.id} not in (select ${unpaidDepartures.workingOrderId} from ${unpaidDepartures})
       union all
       select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx
       where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'

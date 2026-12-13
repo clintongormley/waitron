@@ -231,12 +231,16 @@ export async function leaveUnpaid(
       : [...new Set([...departures.map((row) => row.workingOrderId), ...stopped.cancelledBillIds])],
     left.activityKey,
   );
-  // Service stops when the bill departs, even while other guests keep the table.
+  // Service stops when the bill departs, even while other guests keep the table. A Counter order
+  // has nobody left to hand anything to, so it never waits as ready to hand over.
   await tx
     .update(workingOrders)
     .set({ collectedAt: nowIso() })
     .where(
-      and(inArray(workingOrders.id, stopped.kitchenBillIds), isNull(workingOrders.collectedAt)),
+      and(
+        inArray(workingOrders.id, partyId === null ? [billId] : stopped.kitchenBillIds),
+        isNull(workingOrders.collectedAt),
+      ),
     );
   await clearBillRequestIfPaid(tx, billId, deps.log);
   if (partyId === null) return { state: "closed", departures };
