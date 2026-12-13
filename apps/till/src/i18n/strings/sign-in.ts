@@ -76,7 +76,7 @@ export const catalanSignInAndShell = {
   "override.no_supervisors": "Aquí ningú no ho pot aprovar.",
   "override.pick_supervisor": "Tria qui ho aprova",
   "override.pin_invalid": "El PIN és incorrecte.",
-  "override.pin_throttled": "Hi ha hagut massa intents amb un PIN incorrecte.",
+  "override.pin_throttled": "Massa PIN incorrectes.",
   "override.sheet_authorise": "Autoritza",
   "override.title": "Cal aprovació",
   "override.who_approves": "Qui ho aprova",

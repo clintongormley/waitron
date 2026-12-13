@@ -1362,7 +1362,7 @@ describe("every form of the prompt draws alike", () => {
     });
 
     it.each(
-      (["en-GB", "es-ES"] as const).flatMap((locale) =>
+      (["en-GB", "es-ES", "ca-ES", "gl-ES"] as const).flatMap((locale) =>
         allForms.map((form) => [form, locale] as const),
       ),
     )(
@@ -1381,7 +1381,12 @@ describe("every form of the prompt draws alike", () => {
           await refusedAfter(el, "1234", wait);
           const words = line(el);
           expect(words.textContent!.replace(/\s+/g, " ").trim()).toBe(
-            locale === "es-ES" ? "Demasiados PIN incorrectos. 30 s" : "Too many wrong PINs. 30 s",
+            {
+              "en-GB": "Too many wrong PINs.",
+              "es-ES": "Demasiados PIN incorrectos.",
+              "ca-ES": catalanSignInAndShell["override.pin_throttled"],
+              "gl-ES": "Demasiados intentos cun PIN incorrecto.",
+            }[locale] + " 30 s",
           );
           const text = document.createRange();
           text.selectNodeContents(words);
