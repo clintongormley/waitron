@@ -13463,9 +13463,7 @@ export class TillApp extends LitElement {
                                   .showLateSendPrompt=${this.#presentLateSend}
                                   .open=${this.transferQueue !== false}
                                   .entry=${typeof this.transferQueue === "object" ? this.transferQueue : undefined}
-                                  @close-transfers=${() => {
-                                    this.transferQueue = false;
-                                  }}
+                                  @close-transfers=${() => void (this.transferQueue = false)}
                                   @dismiss-transfer=${(
                                     event: CustomEvent<{ requestId: string }>,
                                   ) => {
