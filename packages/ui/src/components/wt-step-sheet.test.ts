@@ -14,6 +14,9 @@ import {
   recordFrames,
   slidIn,
   transitionsOf,
+  endSlideOf,
+  leavingMove,
+  SLOW_SHEET,
 } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { applyTokens } from "../tokens/index.js";
@@ -2936,6 +2939,7 @@ function veilFade(layer: Element): Animation {
   expect(runs).toHaveLength(1);
   return runs[0]!;
 }
+const SLOW = `style="${SLOW_SHEET}"`;
 const strength = (layer: Element) => Number(getComputedStyle(layer, "::before").opacity);
 
 /** Puts `layer`'s veil `at` ms into its fade of 9 s, and answers how strong it is. */
@@ -2962,7 +2966,6 @@ describe("how a sheet comes in", () => {
     easing: "ease-out",
     duration: 9000,
   };
-  const SLOW = 'style="--wt-duration-move: 9s; --wt-space-4: 23px"';
   const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
   const move = (from: string) => ({ ...SLIDE, path: [from, "none"] });
   const MENU =
@@ -3109,7 +3112,7 @@ describe("how a sheet comes in", () => {
 
       step.open = false;
       await step.updateComplete;
-      await endSlide(layer(step), sheet(step));
+      await endSlideOf(step);
       step.open = true;
       await step.updateComplete;
       await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
@@ -3296,16 +3299,8 @@ it("starts the frost past the line the sheet's column opens with", async () => {
 });
 
 describe("how a sheet goes", () => {
-  const SLOW = 'style="--wt-duration-move: 9s; --wt-space-4: 23px"';
-  const out = (property: string, path: string[]) => ({
-    property,
-    path,
-    easing: "ease-in",
-    duration: 9000,
-  });
-  const DOWN = out("translate", ["none", "0px 100%"]);
+  const DOWN = leavingMove("translate", ["none", "0px 100%"]);
   const open = (el: Element) => layer(el).matches(":popover-open");
-  const endMotion = (el: Element) => endSlide(layer(el), sheet(el));
 
   beforeEach(async () => {
     await commands.emulateReducedMotion("no-preference");
@@ -3326,7 +3321,7 @@ describe("how a sheet goes", () => {
     opener.focus();
     el.open = true;
     await el.updateComplete;
-    await endMotion(el);
+    await endSlideOf(el);
     return { el, opener };
   }
 
@@ -3338,12 +3333,12 @@ describe("how a sheet goes", () => {
     expect(document.activeElement).toBe(opener);
     expect(openWindows()).not.toContain(el);
     expect(transitionsOf(sheet(el))).toEqual([DOWN]);
-    expect(transitionsOf(layer(el), "::before")).toEqual([out("opacity", ["1", "0"])]);
+    expect(transitionsOf(layer(el), "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
     expect(document.elementFromPoint(100, top + 20)).toBe(opener);
     expect(surfaceOutside(opener)).toBe(false);
     await frames(2);
     expect(open(el)).toBe(true);
-    await endMotion(el);
+    await endSlideOf(el);
     expect(open(el)).toBe(false);
     expect(layer(el).inert).toBe(false);
   });
@@ -3359,7 +3354,7 @@ describe("how a sheet goes", () => {
     over.showPopover();
     el.open = true;
     await el.updateComplete;
-    await endMotion(el);
+    await endSlideOf(el);
     expect(open(el)).toBe(true);
     const { top, bottom } = sheet(el).getBoundingClientRect();
     expect(bottom).toBe(844);
@@ -3380,13 +3375,13 @@ describe("how a sheet goes", () => {
     await page.viewport(1280, 900);
     const { el } = await openAnchoredSheet("visibility: hidden", SLOW);
     await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
-    await endMotion(el);
+    await endSlideOf(el);
     el.open = false;
     await el.updateComplete;
     const moves = transitionsOf(sheet(el));
     expect(moves).toHaveLength(2);
-    expect(moves).toContainEqual(out("translate", ["none", "0px 23px"]));
-    expect(moves).toContainEqual(out("opacity", ["1", "0"]));
+    expect(moves).toContainEqual(leavingMove("translate", ["none", "0px 23px"]));
+    expect(moves).toContainEqual(leavingMove("opacity", ["1", "0"]));
   });
 
   async function menuAndStep() {
@@ -3475,7 +3470,7 @@ describe("how a sheet goes", () => {
       step.open = true;
       await step.updateComplete;
       await frames(3);
-      await endMotion(step);
+      await endSlideOf(step);
       const close = async () => {
         step.open = false;
         await step.updateComplete;

@@ -544,6 +544,24 @@ export async function endSlide(layer: Element, sheet: Element): Promise<void> {
   await frames(2);
 }
 
+/** Ends the slide of the sheet `host` is or draws: a `wt-step-sheet`, a `wt-row-actions` that shows
+ * its rows as a sheet, or an element whose shadow root holds one of those. */
+export async function endSlideOf(host: Element): Promise<void> {
+  const own = "wt-step-sheet, wt-row-actions";
+  const root = (host.matches(own) ? host : host.shadowRoot!.querySelector(own)!).shadowRoot!;
+  const layer = root.querySelector<HTMLElement>("[popover]")!;
+  await endSlide(layer, layer.querySelector(".sheet") ?? actionSheetPart(root));
+}
+
+/** Style declarations that make a sheet's moves last 9 s, long enough to read while they run, and a
+ * wide panel's step `--wt-space-4` 23 px. */
+export const SLOW_SHEET = "--wt-duration-move: 9s; --wt-space-4: 23px";
+
+/** How `transitionsOf` reports a sheet under `SLOW_SHEET` going: `property` along `path`. */
+export function leavingMove(property: string, path: string[]) {
+  return { property, path, easing: "ease-in", duration: 9000 };
+}
+
 /** Every transition running on `element`, or on its `pseudo`, and the values it runs between. */
 export function transitionsOf(element: Element, pseudo: string | null = null) {
   return (element.getAnimations({ subtree: true }) as CSSTransition[])

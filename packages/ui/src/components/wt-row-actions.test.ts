@@ -19,6 +19,8 @@ import {
   recordFrames,
   slidIn,
   transitionsOf,
+  leavingMove,
+  SLOW_SHEET,
 } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -3285,7 +3287,7 @@ describe("how a menu sheet comes in", () => {
     easing: "ease-out",
     duration: 9000,
   };
-  const SLOW = 'style="--wt-duration-move: 9s"';
+  const SLOW = `style="${SLOW_SHEET}"`;
   const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
   const ROLE_MENU =
     '<div role="menu"><button role="menuitemradio" aria-checked="true">Bill 1</button><button role="menuitemradio" aria-checked="false">Bill 2</button></div>';
@@ -3420,15 +3422,8 @@ describe("how a menu sheet comes in", () => {
 });
 
 describe("how a menu sheet goes", () => {
-  const SLOW =
-    'style="position: fixed; right: 20px; top: 20px; --wt-duration-move: 9s; --wt-space-4: 23px; --wt-menu-sheet-bottom-offset: 80px"';
+  const SLOW = `style="position: fixed; right: 20px; top: 20px; ${SLOW_SHEET}; --wt-menu-sheet-bottom-offset: 80px"`;
   const ROWS = '<button id="first">Edit</button><button>Copy</button>';
-  const out = (property: string, path: string[]) => ({
-    property,
-    path,
-    easing: "ease-in",
-    duration: 9000,
-  });
 
   beforeEach(async () => {
     await commands.emulateReducedMotion("no-preference");
@@ -3463,8 +3458,8 @@ describe("how a menu sheet goes", () => {
     expect(el.shadowRoot!.activeElement).toBe(trigger);
     await el.updateComplete;
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(transitionsOf(sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
-    expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+    expect(transitionsOf(sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(popup, "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
     expect(sheet.getBoundingClientRect().height).toBe(box.height);
     expect(popup.getBoundingClientRect().bottom, "the bar's top edge").toBe(764);
     expect(getComputedStyle(popup).overflow).toBe("clip");
@@ -3489,7 +3484,7 @@ describe("how a menu sheet goes", () => {
   ])("slides away when closed by %s, focus back on its button", async (_, close) => {
     const menu = await shown();
     await close(menu);
-    expect(transitionsOf(menu.sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(menu.sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
     expect(menu.el.shadowRoot!.activeElement).toBe(menu.trigger);
     await frames(2);
     expect(menu.toggles).toEqual([false]);
@@ -3499,7 +3494,7 @@ describe("how a menu sheet goes", () => {
     const { el, behind, sheet } = await shown();
     behind.focus();
     el.hide();
-    expect(transitionsOf(sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
     expect(document.activeElement).toBe(behind);
   });
 
@@ -3550,9 +3545,9 @@ describe("how a menu sheet goes", () => {
     const { el, sheet } = await shown(attributes);
     el.hide();
     const moves = transitionsOf(sheet);
-    expect(moves).toContainEqual(out("translate", path));
+    expect(moves).toContainEqual(leavingMove("translate", path));
     expect(moves.filter(({ property }) => property !== "translate")).toEqual(
-      fades ? [out("opacity", ["1", "0"])] : [],
+      fades ? [leavingMove("opacity", ["1", "0"])] : [],
     );
   });
 
@@ -3589,8 +3584,8 @@ describe("how a menu sheet goes", () => {
         expect(veils(popup)).toEqual([true]);
 
         el.hide();
-        expect(transitionsOf(sheet)).toContainEqual(out("translate", path));
-        expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+        expect(transitionsOf(sheet)).toContainEqual(leavingMove("translate", path));
+        expect(transitionsOf(popup, "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
       },
     );
 
@@ -3608,9 +3603,9 @@ describe("how a menu sheet goes", () => {
             menu.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-expanded"),
           ).toBe("false");
         expect(el.shadowRoot!.activeElement).toBe(trigger);
-        expect(transitionsOf(over)).toContainEqual(out("translate", path));
+        expect(transitionsOf(over)).toContainEqual(leavingMove("translate", path));
         expect(veils(popup, layer)).toEqual([true, false]);
-        expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+        expect(transitionsOf(popup, "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
         expect(getComputedStyle(sheet).opacity).toBe("0");
 
         await endSlide(layer, over);
