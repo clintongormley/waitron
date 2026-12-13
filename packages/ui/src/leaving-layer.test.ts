@@ -14,7 +14,7 @@ async function shown(move = "translate 60s") {
   const layer = await mount(`<div popover="manual" style="inset: 0; width: 100%; height: 100%">
     <style>
       .sheet { transition: ${move}; @starting-style { translate: 0 100%; } }
-      .sheet[data-leaving] { translate: 0 100%; }
+      .sheet[data-leaving] { translate: 0 calc(100% + 32px); }
     </style>
     <div class="sheet">Rows</div>
   </div>`);
@@ -73,9 +73,18 @@ it("left while still sliding in, slides away rather than closing there", async (
   await expect.poll(open).toBe(false);
 });
 
-it("closes when its slide is cut short", async () => {
-  const { layer, sheet, open } = await shown();
+it("closes at once when left before its slide in has started", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  expect(slide().currentTime).toBe(0);
   leaveLayer(layer, sheet);
+  expect([open(), layerLeaving(layer), layer.inert]).toEqual([false, false, false]);
+});
+
+it("closes when its slide is cut short", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().currentTime = 30_000;
+  leaveLayer(layer, sheet);
+  expect(layerLeaving(layer)).toBe(true);
   sheet.style.display = "none";
   await expect.poll(open).toBe(false);
   expect(layerLeaving(layer)).toBe(false);
@@ -91,6 +100,7 @@ it("closed and shown again halfway, is not closed by the slide it cut short", as
   expect(open()).toBe(false);
   layer.showPopover();
   expect([open(), layerLeaving(layer), layer.inert]).toEqual([true, false, false]);
+  for (const move of sheet.getAnimations()) move.currentTime = 30_000;
   leaveLayer(layer, sheet);
   await frames(3);
   expect(open()).toBe(true);

@@ -1126,6 +1126,7 @@ A sheet goes at once when:
 - the browser closes the menu itself, as for a tap on the bar kept clear below it or a window opened
   over it. A tap on the page or a window opened while a menu slides away also ends its slide, and so
   does Escape unless a keypad on the screen takes it first;
+- it is closed before its slide in has started;
 - its owner takes it out of the page without `leavingSheet`
   (`apps/till/src/widgets/leaving-sheet.ts`), or a step takes its place.
 

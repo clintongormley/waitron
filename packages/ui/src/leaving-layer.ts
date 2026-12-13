@@ -25,9 +25,11 @@ function mark(layer: HTMLElement, sheet: HTMLElement, on: boolean): void {
 }
 
 /** Closes `layer`, an open popover, once `sheet`'s own movement to its `data-leaving` style has
- * ended or been cut short: at once when nothing moves. */
+ * ended or been cut short: at once when nothing moves or its slide in has yet to start. */
 export function leaveLayer(layer: HTMLElement, sheet: HTMLElement): void {
   if (leaving.has(layer) || !layer.matches(":popover-open")) return;
+  const coming = sheet.getAnimations();
+  if (coming.length > 0 && coming.every((move) => !move.currentTime)) return closeLayer(layer);
   let settle = () => {};
   const gone = new Promise<void>((resolve) => (settle = resolve));
   const run = { sheet, gone, settle };

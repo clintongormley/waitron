@@ -3019,10 +3019,7 @@ describe("how a sheet comes in", () => {
     const el = await openSheet(SLOW);
     el.open = false;
     await el.updateComplete;
-    // Closed before it has moved: it goes on down only past its shadow.
-    expect(transitionsOf(sheet(el))).toEqual([
-      leavingMove("translate", ["0px 100%", "0px calc(100% + 32px)"]),
-    ]);
+    expect(transitionsOf(sheet(el))).toEqual([]);
     el.open = true;
     await el.updateComplete;
     expect(transitionsOf(sheet(el))).toEqual([SLIDE]);
@@ -3344,6 +3341,26 @@ describe("how a sheet goes", () => {
     await endSlideOf(el);
     expect(open(el)).toBe(false);
     expect(layer(el).inert).toBe(false);
+  });
+
+  it("closed partway up, slides down", async () => {
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" ${SLOW}>${ROWS}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    await expect
+      .poll(() => Number(sheet(el).getAnimations()[0]?.currentTime ?? 0))
+      .toBeGreaterThan(0);
+    el.open = false;
+    await el.updateComplete;
+    expect(transitionsOf(sheet(el)).map(({ property, path }) => [property, path.at(-1)])).toEqual([
+      ["translate", "0px calc(100% + 32px)"],
+    ]);
+    await frames(2);
+    expect(open(el)).toBe(true);
+    await endSlideOf(el);
+    expect(open(el)).toBe(false);
   });
 
   it("opened again halfway, ends fully open in front of what was opened since", async () => {
