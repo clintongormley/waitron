@@ -96,7 +96,7 @@ export function dishesStaying(
         menu === undefined ? charges : [...charges, centsToDecimal(menu.lineTotal)],
       ),
       chargeKept: false,
-      menuLineId: menu?.id ?? null,
+      menuLineId: null,
       family,
       work: work.get(dish.lineId) ?? [],
       menu,
