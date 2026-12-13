@@ -45,7 +45,8 @@ interface Draft {
 const GROUPS = ["croquettes", "steak", "wine", "bread"];
 
 /** A bill: bound dish groups, some of their dishes at no price, some with the same extras at the
- * same prices on every dish, lone dishes, extras weighed and not, set menus holding both kinds. */
+ * same prices on every dish, a weighed dish bound alone (a measured portion never shares its
+ * group), lone dishes, extras weighed and not, set menus holding both kinds. */
 function generateBill(random: Random): BillDiscountLine[] {
   const { int, chance, pick } = random;
   const drafts: Draft[] = [];
@@ -80,13 +81,20 @@ function generateBill(random: Random): BillDiscountLine[] {
   };
   const extraOn = (dish: Draft, group: string | null) =>
     add({ ...extraLike(group), parentLineId: dish.id });
+  const weighed = () => ({
+    quantity: int(150, 1800),
+    priceQuantity: pick([1000, 100]),
+    unit: int(800, 6000),
+    unitPrecision: 3,
+  });
 
   const groupNames = GROUPS.slice(0, chance(0.15) ? 0 : int(1, 3));
   for (const group of groupNames) {
     const unit = int(100, 2200);
     const sauce = chance(0.5) ? `${group}-sauce` : null;
     const extras = chance(0.6);
-    const size = chance(0.3) ? int(5, 14) : int(1, 4);
+    const measured = chance(0.25);
+    const size = measured ? 1 : chance(0.3) ? int(5, 14) : int(1, 4);
     const shared =
       sauce !== null && chance(0.5)
         ? Array.from({ length: chance(0.5) ? 1 : int(2, 3) }, (_, at) =>
@@ -97,10 +105,14 @@ function generateBill(random: Random): BillDiscountLine[] {
       const dish = add({
         parentLineId: null,
         setMenuLineId: menu(),
-        quantity: pick([1000, 1000, 1000, 2000, 3000]),
-        priceQuantity: 1000,
-        unit: chance(0.1) ? 0 : chance(0.1) ? int(100, 2200) : unit,
-        unitPrecision: chance(0.5) ? 0 : null,
+        ...(measured
+          ? weighed()
+          : {
+              quantity: pick([1000, 1000, 1000, 2000, 3000]),
+              priceQuantity: 1000,
+              unit: chance(0.1) ? 0 : chance(0.1) ? int(100, 2200) : unit,
+              unitPrecision: chance(0.5) ? 0 : null,
+            }),
         portion: { group, ordinal },
       });
       if (extras && chance(0.8)) {
@@ -110,14 +122,17 @@ function generateBill(random: Random): BillDiscountLine[] {
     }
   }
   for (let lone = int(groupNames.length === 0 ? 1 : 0, 4); lone > 0; lone -= 1) {
-    const weighedDish = chance(0.2);
     const dish = add({
       parentLineId: null,
       setMenuLineId: menu(),
-      quantity: weighedDish ? int(150, 1800) : 1000 * int(1, 3),
-      priceQuantity: weighedDish ? pick([1000, 100]) : 1000,
-      unit: weighedDish ? int(800, 6000) : int(0, 1800),
-      unitPrecision: weighedDish ? 3 : 0,
+      ...(chance(0.2)
+        ? weighed()
+        : {
+            quantity: 1000 * int(1, 3),
+            priceQuantity: 1000,
+            unit: int(0, 1800),
+            unitPrecision: 0,
+          }),
       portion: null,
     });
     for (let extra = int(0, 2); extra > 0; extra -= 1) {
@@ -229,6 +244,7 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       zeroBoundDishDiscounted: 0,
       extrasRowOfTwoOrMore: 0,
       twoExtrasListedInOtherOrders: 0,
+      weighedBoundDishMoved: 0,
       errors: 0,
     };
     for (let seed = 1; seed <= CASES; seed += 1) {
@@ -248,6 +264,19 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       }
       if (now.discounts.some(({ lines: moved }) => moved.some(({ rows }) => rows.length > 1))) {
         seen.split += 1;
+      }
+      const weighedBound = new Set(
+        lines
+          .filter((line) => line.portion !== null && line.parentLineId === null)
+          .filter(({ unitPrecision }) => unitPrecision === 3)
+          .map(({ id }) => id),
+      );
+      if (
+        now.discounts.some(({ lines: moved }) =>
+          moved.some(({ lineId }) => weighedBound.has(lineId)),
+        )
+      ) {
+        seen.weighedBoundDishMoved += 1;
       }
       if (now.discounts.some(({ takes, holds }) => takes === 0 && holds === "yes")) {
         seen.tookNothing += 1;
