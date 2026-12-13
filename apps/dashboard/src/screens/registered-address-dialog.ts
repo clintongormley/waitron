@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import {
   areaOfChosenAddress,
   canonicalRegisteredParts,
+  countryNameFor,
   getCountryPack,
   joinRegisteredAddress,
   provinceOfPostalCode,
@@ -283,9 +284,7 @@ export class RegisteredAddressDialog extends TaxpayerFieldDialog<RegisteredAddre
       .message=${
         this.foreignAddress
           ? fill("venue_details.address_lookup.other_country", {
-              country: new Intl.DisplayNames([currentLocale()], { type: "region" }).of(
-                this.countryCode,
-              )!,
+              country: countryNameFor(this.countryCode, currentLocale()),
             })
           : ""
       }

@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { countryNameFor } from "@waitron/country-packs";
 import { baseStyles, draftScopeFor, type DraftScope, type MasterKeyBoxCopy } from "@waitron/ui";
 import type {
   InitialSetupActions,
@@ -29,7 +30,6 @@ import {
   checkVenueValencia,
   detailRow,
   focusNewScreen,
-  regionName,
 } from "./check-venue.js";
 import { seriesPurposeLabel, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
@@ -697,7 +697,7 @@ export class FirstSetupHour extends LitElement {
     return html`<h2>${t.checkHeading}</h2>
       <dl class="details" data-test="venue-review" data-clock=${clock ? "read" : "reading"}>
         ${detailRow(t.environment, t[this.context.environment])}
-        ${detailRow(t.country, regionName(this.locale, venue.country))}
+        ${detailRow(t.country, countryNameFor(venue.country, this.locale))}
         ${detailRow(t.place, `${venue.name} · ${venue.city}`)} ${detailRow(t.taxId, venue.taxId)}
         ${detailRow(t.zone, venue.timeZone)}
       </dl>

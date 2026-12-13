@@ -484,6 +484,15 @@ describe("recipient country names", () => {
     expect(countryNameFor(code, "en-GB")).toBe(code);
     expect(receiptCountryNameFor(code, "es-ES")).toBe(code);
   });
+  it("names a country in British English where American English differs", () => {
+    expect(countryNameFor("VI", "en-GB")).toBe("US Virgin Islands");
+    expect(countryNameFor("VI", "en-US")).toBe("U.S. Virgin Islands");
+  });
+  it("keeps a stored country name with an accented letter as stored", () => {
+    const stored = getCountryPack("ES")!.countryNames!["es-ES"]!;
+    expect(stored).toMatch(/[^\p{ASCII}]/u);
+    expect(countryNameFor(stored, "en-GB")).toBe(stored);
+  });
 });
 
 it("keeps the country name Spanish for the screen's bare-language alias", () => {

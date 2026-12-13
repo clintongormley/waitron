@@ -10,19 +10,8 @@ import {
   validWait,
   type ClockWords,
 } from "./clock-wait.js";
-import { regionName } from "./check-venue.js";
 
 const LAST_DATE_MS = 8_640_000_000_000_000;
-
-it.each([
-  ["en", "ES", "Spain"],
-  ["es", "ES", "España"],
-  ["en", "", ""],
-  ["en", "E1", "E1"],
-  ["es", "not a code", "not a code"],
-] as const)("in %s the country %j is shown as %j", (language, code, shown) => {
-  expect(regionName(language, code)).toBe(shown);
-});
 
 it.each([
   [{ targetMs: 1_000, remainingMs: 0 }, true],

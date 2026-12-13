@@ -1,5 +1,6 @@
 export { applyTokens } from "./tokens/index.js";
 export { personInitials } from "./person-initials.js";
+export { detailListStyles, detailRow } from "./detail-list.js";
 export { saveFile, saveFileUrl } from "./save-file.js";
 export { TickingClock } from "./ticking-clock.js";
 export { fieldStyles } from "@waitron/ui-core/field-styles";

@@ -2655,6 +2655,14 @@ behaviour `multi-root.test.ts` asserts. Check both before committing.
 `apps/till/src/cancelled-tap.ts` takes a press the browser cancelled as a tap when it lasted less
 than `TOUCH_DRAG_MS` and moved less than 2 × `SLOP_PX`.
 
+### Facts beside their labels
+
+Include `detailListStyles` with your screen styles and draw each fact with
+`detailRow(label, value)` inside `<dl class="details">`. The label column takes its widest label
+and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywhere, so a long
+value never pushes the page sideways. The value can be text or markup. Name a stored country with
+`countryNameFor(code, locale)` from `@waitron/country-packs`.
+
 ### Dashboard editor parent link
 
 Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's

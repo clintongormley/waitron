@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { countryNameFor } from "@waitron/country-packs";
 import { formatIban } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -98,9 +99,7 @@ export function businessCard(model: VenueDetailsModel, actions?: BusinessActions
       </div>
       <div>
         <dt>${t("venue_details.country")}</dt>
-        <dd data-test="saved-country">
-          ${new Intl.DisplayNames([currentLocale()], { type: "region" }).of(issuer.country)}
-        </dd>
+        <dd data-test="saved-country">${countryNameFor(issuer.country, currentLocale())}</dd>
       </div>
       <div>
         <dt>${t("venue_details.taxpayer_domicile")}</dt>

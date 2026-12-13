@@ -24,6 +24,7 @@ import {
 import {
   areaOfChosenAddress,
   canonicalRegisteredParts,
+  countryNameFor,
   joinRegisteredAddress,
   provinceOfPostalCode,
   registeredAddressErrors,
@@ -52,7 +53,6 @@ import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import { countryName } from "../country-name.js";
 import { invalidFieldsMessage, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -1149,7 +1149,7 @@ export class SetupVenueScreen extends LitElement {
         foreign === undefined
           ? ""
           : format("venue.address_lookup.other_country", {
-              country: countryName(foreign.country, currentLocale()),
+              country: countryNameFor(foreign.country, currentLocale()),
             })
       }
       @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(which, key, event)}
@@ -1288,7 +1288,7 @@ export class SetupVenueScreen extends LitElement {
         error=${errors.get("country") ?? ""}
         .options=${VENUE_SETUP_COUNTRY_PACKS.map((country) => ({
           value: country.countryCode,
-          label: countryName(country.countryCode, currentLocale()),
+          label: countryNameFor(country.countryCode, currentLocale()),
         }))}
         .value=${pack?.countryCode ?? ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onCountry(event)}

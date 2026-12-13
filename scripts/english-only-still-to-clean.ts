@@ -500,7 +500,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/server/test/cloud-fixture.ts",
   "apps/server/test/cloud-translation-vector.json",
   "apps/server/test/hour-recovery-host.ts",
-  "apps/setup/src/country-name.test.ts",
   "apps/setup/src/first-setup-session.test.ts",
   "apps/setup/src/mode-pill.test.ts",
   "apps/setup/src/screens/admin-screen.test.ts",
