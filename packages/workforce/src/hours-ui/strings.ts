@@ -312,7 +312,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, cuando usaste una caja por última vez.",
   "attendance.missing_out_question": "Entrada a la{plural} {time}, sin salida.",
-  "attendance.till_use_question": "¿Estabas trabajando cuando usaste la caja a la{plural} {time}?",
+  "attendance.till_use_question":
+    "¿Estabas trabajando cuando usaste la caja a\u00a0la{plural}\u00a0{time}?",
   "attendance.rota_unclocked_question": "Turno del cuadrante {range}, sin entrada ni salida.",
   "attendance.not_working": "No estaba trabajando",
   "hours.asked": "Cambios solicitados",
@@ -480,7 +481,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
     "Waitron ha registrat la teva sortida a {hourArticle} {time}, quan vas fer servir una caixa per última vegada.",
   "attendance.missing_out_question": "Entrada a {hourArticle} {time}, sense sortida.",
   "attendance.till_use_question":
-    "Treballaves quan vas fer servir la caixa a {hourArticle} {time}?",
+    "Treballaves quan vas fer servir la caixa a\u00a0{hourArticle}\u00a0{time}?",
   "attendance.rota_unclocked_question": "Torn previst {range}, sense entrada ni sortida.",
   "attendance.not_working": "No estava treballant",
   "hours.asked": "Canvis demanats",
