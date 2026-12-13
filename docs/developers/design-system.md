@@ -865,7 +865,8 @@ What each element sends, and what its code does not show at a glance:
   and sits closer to the heading than to the content. Set `back-label` on a window's second step to
   draw an icon-only back arrow before the heading, named by the label, with the description lined
   up under the heading's text; pressing it sends `wt-dialog-back` and leaves the dialog open, and
-  the dialog never opens with focus on it. `wt-modal` adds
+  the dialog never opens with focus on it. Set `back-disabled` to disable it, as while a request is
+  sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give
@@ -2082,7 +2083,8 @@ across screens. Its stated exceptions:
   A1979) stays `primary`, pale while disabled, shows a spinner instead while it is being sent, and is
   enabled only once Why is filled and a time differs from what the window opened with or an added break
   has a time (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
-  frame h2a of `2026-12-09-check-your-times`;
+  frame h2a of `2026-12-09-check-your-times`. Opened from a till use, it shows only on the time step
+  and also waits until every time shown is typed (`tillUseFilled`);
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use
