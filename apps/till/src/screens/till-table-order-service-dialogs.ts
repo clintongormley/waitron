@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { formatDecimalInput, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-count-row.js";
 import {
   addDecimal,
   compareDecimal,
@@ -14,6 +13,7 @@ import type { CurrentOrderRow, OrderGroup } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { waitsForFire } from "../state/sent-panel.js";
 import { partlyServed, type SentWindowCount } from "../state/sent-window.js";
+import { decreaseLabel, increaseLabel } from "../widgets/count-row.js";
 import { quantityText, servedOfText, trimQuantity } from "../widgets/dish-format.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { FireGroupDetail, ServeLinesDetail } from "./table-service-details.js";
@@ -309,12 +309,12 @@ export class TableOrderServiceDialogs {
                   : nothing
               }
               <wt-count-row
-                .label=${t("table.split_quantity")}
+                .label=${t("adjust.quantity")}
                 .value=${count}
                 .min=${1}
                 .max=${Number(this.#serveMost(pending))}
-                .decreaseLabel=${() => `${t("basket.decrease")} ${pending.row.name}`}
-                .increaseLabel=${() => `${t("basket.increase")} ${pending.row.name}`}
+                .decreaseLabel=${decreaseLabel}
+                .increaseLabel=${increaseLabel}
                 @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
                   this.#setServeCount(event.detail.value)}
               ></wt-count-row>`

@@ -160,7 +160,7 @@ it("Not served is usable through the native More menu with the exact partial qua
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
-  const quantity = page.getByRole("group", { name: "Quantity", exact: true });
+  const quantity = page.getByRole("group", { name: "How many", exact: true });
   await expect
     .poll(() => quantity.query(), {
       timeout: 1000,
@@ -168,7 +168,9 @@ it("Not served is usable through the native More menu with the exact partial qua
     })
     .not.toBeNull();
   await expect.element(quantity.getByText("2", { exact: true })).toBeVisible();
-  const decrease = quantity.getByRole("button", { name: "Decrease Croquetas" });
+  const decrease = quantity.getByRole("button", { name: "Decrease How many", exact: true });
+  const increase = quantity.getByRole("button", { name: "Increase How many", exact: true });
+  await expect.element(increase).toBeDisabled();
   await decrease.click();
   await expect.element(decrease).toBeDisabled();
   await el.updateComplete;
