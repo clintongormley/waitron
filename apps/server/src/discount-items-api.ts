@@ -1,4 +1,5 @@
 import { withIssuanceTransaction } from "@waitron/core";
+import { withTransaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import type { Hono } from "hono";
@@ -8,7 +9,12 @@ import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpected } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
-import { discountItems, type DiscountItemsAsk } from "./discount-items.js";
+import {
+  discountItems,
+  previewDiscountItems,
+  type DiscountItemsAsk,
+  type DiscountItemsTerms,
+} from "./discount-items.js";
 import { admittedSession } from "./line-cancel-api.js";
 import {
   MAX_DISHES,
@@ -29,7 +35,11 @@ import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-function parseAsk(body: Record<string, unknown>): DiscountItemsAsk {
+/** The request's terms, with what `own` reads from it between its note and its bill. */
+function parseTerms<Own extends object>(
+  body: Record<string, unknown>,
+  own: () => Own,
+): DiscountItemsTerms & Own {
   const { action, percentBp } = body;
   if (action !== "comp" && action !== "discount_percent") throw invalid("action");
   if (percentBp !== undefined && typeof percentBp !== "number") throw invalid("percentBp");
@@ -37,9 +47,8 @@ function parseAsk(body: Record<string, unknown>): DiscountItemsAsk {
   const reasonId = parseReasonId(body);
   if (reasonId === undefined) throw invalid("reasonId");
   const note = parseNote(body);
-  const approver = parseApprover(body);
   return {
-    submissionId: submissionIdOf(body),
+    ...own(),
     expectedEdit: parseBillEditExpected(body.expectedEdit),
     expectedPartyRevision: requireRevision(body.expectedPartyRevision, "expectedPartyRevision"),
     expectedBillRevision: requireRevision(body.expectedBillRevision, "expectedBillRevision"),
@@ -47,9 +56,18 @@ function parseAsk(body: Record<string, unknown>): DiscountItemsAsk {
     action,
     ...(percentBp === undefined ? {} : { percentBp }),
     ...(note === undefined ? {} : { note }),
-    ...(approver === undefined ? {} : { approver }),
     dishes: parseDishList(body.dishes, MAX_DISHES, () => ({})),
   };
+}
+
+function parseAsk(body: Record<string, unknown>): DiscountItemsAsk {
+  return parseTerms(body, () => {
+    const approver = parseApprover(body);
+    return {
+      ...(approver === undefined ? {} : { approver }),
+      submissionId: submissionIdOf(body),
+    };
+  });
 }
 
 /** Gives several dishes of one unpaid table bill the same Free or percentage discount in one
@@ -123,6 +141,27 @@ export function mountDiscountItemsApi(
         ),
       );
       return c.json(answer);
+    }),
+  );
+
+  // No profile action, as the one-dish preview: it writes nothing that survives.
+  app.post("/api/parties/:id/discount-items/preview", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
+      const ask = parseTerms(asObject(await readRawJsonBody<unknown>(c)), () => ({}));
+      const preview = await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ partyId }]);
+        return previewDiscountItems(
+          tx,
+          deps.cfg,
+          partyId,
+          ask,
+          session.personId,
+          requestLocale(c, deps),
+        );
+      });
+      return c.json(preview);
     }),
   );
 }

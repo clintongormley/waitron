@@ -10,7 +10,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { send } from "./testing/bill-venue.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
-import { discountItemsRequest } from "./testing/discount-items.js";
+import { discountItemsRequest, previewOf } from "./testing/discount-items.js";
 import { inTx, seatWithNoAllergies } from "./testing/party-venue.js";
 import {
   sendSpecDishes,
@@ -163,5 +163,39 @@ describe("giving several dishes of a bill with set menus a discount", () => {
       json: { code: "set_menu.worked_out_by_bill", params: {} },
     });
     expect(await outcome(bill.tabId)).toEqual(before);
+  });
+
+  it("previews the row's portions given one at a time, leaving the bill as it was", async () => {
+    const bill = await soupsAndHake();
+    const soups = await soupsOf(bill.tabId);
+    const inMenu = soups.find(({ setMenuLineId }) => setMenuLineId !== null)!;
+    const row = soups.filter(({ setMenuLineId }) => setMenuLineId === null).map(({ id }) => id);
+    const before = await outcome(bill.tabId);
+    const { path, body } = previewOf(
+      await discountItemsRequest(spec.venue.db, bill.tabId, [inMenu.id, row], { reasonId }),
+    );
+    const previewed = await send(app, cookie, "POST", path, body);
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect(await outcome(bill.tabId)).toEqual(before);
+    await freeTogether(bill.tabId, [inMenu.id, row]);
+    expect(previewed.json).toMatchObject({
+      billTotal: { before: before.total, after: (await outcome(bill.tabId)).total },
+    });
+  });
+
+  it("previews a whole set menu as refused", async () => {
+    const bill = await specBill(spec, "fire");
+    const { path, body } = previewOf(
+      await discountItemsRequest(
+        spec.venue.db,
+        bill.tabId,
+        [await specLineId(spec, bill.tabId, "Soup"), bill.daily[0]!],
+        { reasonId },
+      ),
+    );
+    expect(await send(app, cookie, "POST", path, body)).toEqual({
+      status: 409,
+      json: { code: "set_menu.worked_out_by_bill", params: {} },
+    });
   });
 });

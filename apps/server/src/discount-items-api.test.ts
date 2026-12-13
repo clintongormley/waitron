@@ -19,9 +19,10 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPinThrottle } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
+import { decimal, subtractDecimal } from "@waitron/shared";
 import { listDepartments, setProfileServiceAccess } from "@waitron/venue-service";
 import { storePrepayMadeHere } from "./made-here.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import {
   billWith,
   inTx,
@@ -31,7 +32,7 @@ import {
 } from "./testing/adjustment-venue.js";
 import { cashPayment, fiscalRecordCount, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { discountItemsRequest } from "./testing/discount-items.js";
+import { discountItemsRequest, previewOf } from "./testing/discount-items.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { createZone } from "./testing/service-zone.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -746,5 +747,178 @@ describe("a request refused whole", () => {
       await allow(null);
     }
     expect((await post(request)).status).toBe(200);
+  });
+});
+
+describe("previewing several dishes' discount", () => {
+  const preview = (request: Ask) => post(previewOf(request));
+  const totalOf = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+
+  /** Previews `request`, which must leave everything as it was, then saves `save` and answers the
+   * preview with the bill's stored total before and after the save. */
+  async function previewThenSave(billId: string, request: Ask, save: Ask = request) {
+    const before = await everything();
+    const totalBefore = await totalOf(billId);
+    const previewed = await preview(request);
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect(await everything()).toEqual(before);
+    const saved = await post(save);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    const totalAfter = await totalOf(billId);
+    expect(previewed.json).toMatchObject({
+      reduction: subtractDecimal(totalBefore, totalAfter),
+      billTotal: { before: totalBefore, after: totalAfter },
+    });
+    return previewed.json as { reduction: string; needsApproval: unknown };
+  }
+
+  it("asks for no one for each dish alone, and for the manager for both under a reason's limit", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    const [steak, burger] = bill.ids;
+    const reason = { reasonId: venue.reasonId.complaint };
+    const before = await everything();
+    for (const dish of [steak!, burger!]) {
+      const alone = await preview(await ask(bill.billId, [dish], reason));
+      expect(alone.status, JSON.stringify(alone.json)).toBe(200);
+      expect(alone.json).toMatchObject({ needsApproval: null });
+    }
+    const together = await preview(await ask(bill.billId, [steak!, burger!], reason));
+    expect(together).toEqual({
+      status: 200,
+      json: {
+        reduction: "37.00",
+        billTotal: { before: "39.00", after: "2.00" },
+        needsApproval: {
+          by: "limit",
+          permission: "adjustment.approve",
+          limit: { kind: "reason", amount: "30.00", percentBp: null },
+        },
+      },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("matches what the save does under a reason's limit", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    const request = await ask(bill.billId, bill.ids.slice(0, 2), {
+      reasonId: venue.reasonId.complaint,
+    });
+    const approved = { ...request, body: { ...request.body, approver: manager() } };
+    const previewed = await previewThenSave(bill.billId, request, approved);
+    expect(previewed.reduction).toBe("37.00");
+  });
+
+  it("asks for the manager under the bill's limit, and matches what the save does", async () => {
+    await saveSettings("20.00");
+    try {
+      const bill = await sent(["Burger", "Fish", "Water"]);
+      const request = await ask(bill.billId, bill.ids.slice(0, 2));
+      const approved = { ...request, body: { ...request.body, approver: manager() } };
+      const previewed = await previewThenSave(bill.billId, request, approved);
+      expect(previewed.needsApproval).toMatchObject({ by: "limit", limit: { kind: "bill" } });
+    } finally {
+      await saveSettings(null);
+    }
+  });
+
+  it("matches the save on a bill paid off only between two dishes", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    await contribute(bill.billId, "27.00");
+    const previewed = await previewThenSave(
+      bill.billId,
+      await ask(bill.billId, [bill.ids[2]!, bill.ids[1]!]),
+    );
+    expect(previewed).toMatchObject({ reduction: "14.00", needsApproval: null });
+    expect(await stateOf(bill)).toMatchObject({ status: "open", sales: [] });
+  });
+
+  it("matches the save that pays the bill off and issues its invoice", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    await contribute(bill.billId, "25.00");
+    const previewed = await previewThenSave(bill.billId, await ask(bill.billId, bill.ids.slice(1)));
+    expect(previewed.reduction).toBe("14.00");
+    expect(await stateOf(bill)).toMatchObject({ status: "settled", sales: [{ total: 2500 }] });
+  });
+
+  it("refuses the second dish leaving less than an advance, writing nothing", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    await contribute(bill.billId, "10.00", true);
+    const request = await ask(bill.billId, bill.ids.slice(0, 2));
+    const before = await everything();
+    expect(await preview(request)).toEqual({
+      status: 409,
+      json: {
+        code: "bill.below_advances",
+        params: { workingOrderId: bill.billId, advances: "10.00", excess: "8.00" },
+      },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses a bill of another party and a settled bill", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const elsewhere = await sent(["Water"]);
+    const theirs = await ask(elsewhere.billId, elsewhere.ids);
+    const request = {
+      path: (await ask(bill.billId, bill.ids)).path,
+      body: { ...theirs.body, expectedPartyRevision: (await stateOf(bill)).revisions.revision },
+    };
+    const paid = await cashPayment(venue, venue.cookie.staff, bill.billId, "37.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const settled = await ask(bill.billId, bill.ids);
+    const before = await everything();
+    expect(await preview(request)).toEqual({
+      status: 409,
+      json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
+    });
+    expect(await preview(settled)).toEqual({
+      status: 409,
+      json: { code: "tab.not_open", params: { tabId: bill.billId } },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses 0 or 101 dishes", async () => {
+    const bill = await sent(["Steak"]);
+    const request = await ask(bill.billId, bill.ids);
+    const of = (count: number) => ({
+      ...request,
+      body: {
+        ...request.body,
+        dishes: Array.from({ length: count }, () => ({ lineId: randomUUID() })),
+      },
+    });
+    const refused = {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "dishes" } },
+    };
+    expect(await preview(of(0))).toEqual(refused);
+    expect(await preview(of(101))).toEqual(refused);
+    expect((await preview(of(100))).json).toMatchObject({ code: "tab.line_not_found" });
+  });
+
+  it("refuses a table outside the device's zones, and answers once allowed", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const request = await ask(bill.billId, bill.ids);
+    const { id } = await deviceProfile();
+    const [department] = await listDepartments(venue.db);
+    const elsewhere = await inTx(venue, (tx) =>
+      createZone(tx, { name: `Elsewhere-${randomUUID()}` }),
+    );
+    const allow = (zoneId: string | null) =>
+      inTx(venue, (tx) =>
+        setProfileServiceAccess(tx, id, {
+          departmentId: zoneId === null ? null : department!.id,
+          allowedZoneIds: zoneId === null ? null : [zoneId],
+          startingZoneId: zoneId,
+        }),
+      );
+    await allow(elsewhere.id);
+    try {
+      expect((await preview(request)).json).toMatchObject({ code: "service_zone.not_allowed" });
+    } finally {
+      await allow(null);
+    }
+    expect((await preview(request)).status).toBe(200);
   });
 });

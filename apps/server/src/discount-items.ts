@@ -1,16 +1,32 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
-import { applyAdjustment, type ApproverPin, type CheckedApprover } from "./adjustments-apply.js";
-import { readRows, standInRow, type Row } from "./adjustment-rows.js";
+import { AppError, subtractDecimal } from "@waitron/shared";
+import type { Approval } from "@waitron/adjustments";
+import {
+  applyAdjustment,
+  planAdjustment,
+  type AdjustmentArgs,
+  type ApproverPin,
+  type CheckedApprover,
+} from "./adjustments-apply.js";
+import {
+  readRows,
+  standInRow,
+  wireApproval,
+  type Row,
+  type WireApproval,
+} from "./adjustment-rows.js";
+import { money } from "./bill-allocation.js";
+import { giveHeldDiscount } from "./bill-discounts-give.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { checkPartyRevision, partyFamily, partyRevision, runServiceCommand } from "./parties.js";
 import { requireReopenedBillParty } from "./reopened-party-guard.js";
-import { assertTabOpen } from "./stored-order-lines.js";
+import { assertTabOpen, storedOrderTotal, totalBeforeEdit } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
+import { withWriteUndone } from "./undone-write.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
 import "./errors.js";
 
@@ -34,10 +50,21 @@ export interface DiscountItemsAsk {
   dishes: DiscountDish[];
 }
 
+/** What a preview is asked: the save's terms, without its replay key or approver. */
+export type DiscountItemsTerms = Omit<DiscountItemsAsk, "submissionId" | "approver">;
+
 export type DiscountItemsCommand = Omit<DiscountItemsAsk, "approver"> & {
   admission: TradingAdmission;
   approver?: CheckedApprover;
 };
+
+export interface DiscountItemsPreview {
+  /** What the request takes off the bill. */
+  reduction: string;
+  billTotal: { before: string; after: string };
+  /** The first approval a dish needs, in line order, or null when none does. */
+  needsApproval: WireApproval | null;
+}
 
 export interface DiscountItemsAnswer {
   revision: number;
@@ -66,7 +93,7 @@ async function requireOneRow(
 async function requireDiscountable(
   tx: Transaction,
   partyId: string,
-  ask: DiscountItemsCommand,
+  ask: DiscountItemsTerms,
 ): Promise<DiscountDish[]> {
   const { billId } = ask.expectedEdit;
   const billRevision = await assertTabOpen(tx, billId);
@@ -137,6 +164,24 @@ async function stillOnBill(tx: Transaction, billId: string, ids: readonly string
   return ids.filter((id) => known.has(id));
 }
 
+/** Runs `give` on every dish `ask` names, in line order, once {@link requireDiscountable} admits
+ * them; a row an earlier dish broke up is given portion by portion, each still on the bill. */
+async function eachDish(
+  tx: Transaction,
+  partyId: string,
+  ask: DiscountItemsTerms,
+  give: (dish: DiscountDish) => Promise<void>,
+): Promise<void> {
+  const { billId } = ask.expectedEdit;
+  for (const { lineId, lineIds } of await requireDiscountable(tx, partyId, ask)) {
+    if (lineIds === undefined || (await stillOneRow(tx, billId, { lineId, lineIds }))) {
+      await give({ lineId, ...(lineIds === undefined ? {} : { lineIds }) });
+      continue;
+    }
+    for (const id of await stillOnBill(tx, billId, lineIds)) await give({ lineId: id });
+  }
+}
+
 /** Gives every dish `ask` names the same Free or percentage discount, each judged with the ones
  * before it already held; a refusal undoes them all with the caller's transaction. `complete` runs
  * once, after the last dish. */
@@ -199,13 +244,7 @@ export async function discountItems(
           attendance,
         );
       };
-      for (const { lineId, lineIds } of await requireDiscountable(tx, partyId, ask)) {
-        if (lineIds === undefined || (await stillOneRow(tx, billId, { lineId, lineIds }))) {
-          await give({ lineId, ...(lineIds === undefined ? {} : { lineIds }) });
-          continue;
-        }
-        for (const id of await stillOnBill(tx, billId, lineIds)) await give({ lineId: id });
-      }
+      await eachDish(tx, partyId, ask, give);
       const invoice = await policy.complete(billId);
       return {
         revision: await partyRevision(tx, partyId),
@@ -216,4 +255,53 @@ export async function discountItems(
     cfg.madeHereSink,
     (inner, id) => requireReopenedBillParty(inner, id, billId),
   );
+}
+
+/** What {@link discountItems} would do to the bill, each dish given and its approval collected
+ * rather than checked, all of it then undone. */
+export async function previewDiscountItems(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  ask: DiscountItemsTerms,
+  operatorId: string,
+  fallbackLocale: string,
+): Promise<DiscountItemsPreview> {
+  const { billId } = ask.expectedEdit;
+  await requireReopenedBillParty(tx, partyId, billId);
+  return withWriteUndone(tx, async () => {
+    const totalBefore = await storedOrderTotal(tx, billId);
+    let approval: Approval | null = null;
+    await eachDish(tx, partyId, ask, async ({ lineId, lineIds }) => {
+      const args: AdjustmentArgs = {
+        orderId: billId,
+        expectedEdit: ask.expectedEdit,
+        expectedRevision: await readOrderRevision(tx, billId),
+        lineId,
+        ...(lineIds === undefined ? {} : { lineIds }),
+        reasonId: ask.reasonId,
+        action: ask.action,
+        ...(ask.percentBp === undefined ? {} : { percentBp: ask.percentBp }),
+        note: ask.note ?? null,
+        operatorId,
+        submissionId: "",
+      };
+      // As `applyAdjustment` gives a comp or discount, its approval left unchecked.
+      const before = await totalBeforeEdit(tx, cfg, billId);
+      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, { before, at: undefined });
+      approval ??= plan.approval;
+      await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
+        before,
+        approvedBy: null,
+        given: plan.dish?.given,
+        at: undefined,
+      });
+    });
+    const totalAfter = await storedOrderTotal(tx, billId);
+    return {
+      reduction: money(subtractDecimal(totalBefore, totalAfter)),
+      billTotal: { before: money(totalBefore), after: money(totalAfter) },
+      needsApproval: approval === null ? null : wireApproval(approval),
+    };
+  });
 }

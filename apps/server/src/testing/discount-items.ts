@@ -31,3 +31,11 @@ export async function discountItemsRequest(
     return { path: `/api/parties/${partyId}/discount-items`, body };
   });
 }
+
+/** The preview of `request`: its path's `/preview`, its body without the replay key or approver. */
+export function previewOf({ path, body }: { path: string; body: Record<string, unknown> }) {
+  const { submissionId: _submissionId, approver: _approver, ...asked } = body;
+  void _submissionId;
+  void _approver;
+  return { path: `${path}/preview`, body: asked };
+}
