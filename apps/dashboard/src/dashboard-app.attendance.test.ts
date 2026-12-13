@@ -247,15 +247,19 @@ it("protects the export draft when an Hours link changes the selected worker", a
   const root = hoursScreen(el);
   await expect.poll(() => root.querySelector("[data-export]")).not.toBeNull();
   await userEvent.click(root.querySelector("[data-export]")!);
-  const dialog = root.querySelector("dashboard-attendance-export-dialog")!;
+  const dialog = root.querySelector<AttendanceExportDialog>("dashboard-attendance-export-dialog")!;
   await expect.poll(() => dialog.shadowRoot!.querySelector('[name="exportFrom"]')).not.toBeNull();
   await change(dialog.shadowRoot!, "exportFrom", "2020-01-01");
   await dialog.updateComplete;
-  const destination = "/hours/person/retained/day/2026-01-05";
-  const navigation = navigationGuardFor(window)!.write(new URL(destination, location.origin));
+  const guard = navigationGuardFor(window)!;
   const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  void guard.write(new URL(hoursDayAddress, location.origin));
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  expect(question.open).toBe(false);
+  const destination = "/hours/person/retained/day/2026-01-05";
+  const navigation = guard.write(new URL(destination, location.origin));
   await expect.poll(() => question.open).toBe(true);
-  expect(location.pathname).toBe("/hours");
+  expect(location.pathname).toBe(hoursDayAddress);
   expect(dialog.shadowRoot!.querySelector('[name="exportFrom"]')).toHaveProperty(
     "value",
     "2020-01-01",
