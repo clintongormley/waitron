@@ -328,10 +328,9 @@ describe("NFC throughout the till", () => {
     await signIn(el);
     await openEquipment(el);
     const dialog = el.shadowRoot!.querySelector<TillEquipmentDialog>("till-equipment-dialog")!;
-    await vi.waitFor(() =>
-      expect(dialog.shadowRoot!.querySelector("[data-equipment-nfc-allow]")).not.toBeNull(),
-    );
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-equipment-nfc-allow]")!.click();
+    const scan = '[data-equipment-row="card_terminal"] [data-equipment-scan]';
+    await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector(scan)).not.toBeNull());
+    dialog.shadowRoot!.querySelector<HTMLElement>(scan)!.click();
     await reader();
     Object.assign(permission, { state: "granted" });
     permission.dispatchEvent(new Event("change"));
@@ -551,7 +550,9 @@ describe("NFC throughout the till", () => {
     });
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await signIn(el);
-    await vi.waitFor(() => expect(notice(el)?.message).toContain("not available"));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.textContent).toContain("This Waitron NFC tag is not recognised."),
+    );
     expect(requests).toEqual([]);
   });
   it.each(["rejection", "constructor", "synchronous scan"])(
@@ -665,28 +666,22 @@ describe("NFC throughout the till", () => {
     await vi.waitFor(() => expect(notice(el)?.message).toBe(words));
     expect(notice(el)?.message).toContain("hardware");
   });
-  it("a sticker this device cannot use opens the equipment list from its notice; another refusal does not", async () => {
+  it("a Waitron tag the Counter cannot use produces a floating refusal without a pick", async () => {
     const { el, requests } = await mountEquipmentApp();
     await signIn(el);
     const nfc = await reader();
-    const message = () => notice(el)!.shadowRoot!.querySelector<HTMLElement>("button.message")!;
-    const equipment = () => el.shadowRoot!.querySelector("till-equipment-dialog");
+    const box = () => el.shadowRoot!.querySelector("[data-refusal-stack] wt-banner");
 
     nfc.read("not-a-waitron-tag");
     await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.nfc_not_ours")));
-    await notice(el)!.updateComplete;
-    message().click();
-    await flush(el, 4);
-    expect(notice(el)?.open).toBe(false);
-    expect(equipment()).toBeNull();
+    expect(box()).toBeNull();
 
     nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
-    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.scan_not_available")));
-    expect(notice(el)?.open).toBe(true);
+    await expect
+      .poll(() => box()?.textContent ?? "", { timeout: 1_000 })
+      .toContain("This Waitron NFC tag is not recognised.");
+    expect(notice(el)?.open).toBe(false);
     expect(requests).toEqual([]);
-    await notice(el)!.updateComplete;
-    message().click();
-    await vi.waitFor(() => expect(equipment()).not.toBeNull());
   });
   it("a reading error changes no assignment and keeps listening", async () => {
     const { el, requests } = await mountEquipmentApp();
@@ -780,7 +775,10 @@ describe("NFC throughout the till", () => {
     expect(own.signal!.aborted).toBe(true);
     own.read(`waitron-equipment:printer:${PRINTER_ID}`);
     expect(requests).toEqual([]);
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-equipment-close]")!.click();
+    const cancel = dialog.shadowRoot!.querySelector<HTMLElement>("[data-equipment-dismiss]")!;
+    cancel.click();
+    await dialog.updateComplete;
+    cancel.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-equipment-dialog")).toBeNull(),
     );

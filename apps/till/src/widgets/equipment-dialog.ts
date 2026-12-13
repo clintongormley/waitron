@@ -1,9 +1,9 @@
-import type { ComboboxOption } from "@waitron/ui";
+import type { ComboboxOption, DraftScope, WtDialog } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { parseEquipmentCode } from "@waitron/shared";
-import { baseStyles, canFilm } from "@waitron/ui";
+import { baseStyles, canFilm, draftScopeFor, saveActionState } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -27,6 +27,10 @@ import type {
 } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { roleChoices } from "../state/printer-order.js";
+import { printerRolesSet } from "../state/pay-equipment.js";
+
+type ListPick = Extract<EquipmentChange, { role: EquipmentRole }>;
+type EquipmentAnswer = DeviceEquipment | { error: string } | undefined;
 
 interface NfcRecord {
   recordType: string;
@@ -174,6 +178,7 @@ export class TillEquipmentDialog extends LitElement {
   ];
 
   @property({ type: Boolean }) open = false;
+  @property({ type: Boolean }) writePending = false;
   /** As the server last said; `null` before it has been read. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   /** The profile's flags; `null` until known, which hides no row. */
@@ -182,38 +187,53 @@ export class TillEquipmentDialog extends LitElement {
   @property({ attribute: false }) error: { code: string; field?: string } | null = null;
   /** A held item picked from a list, waiting for the person to say whether to take it. */
   @state() private asking: { role: EquipmentRole; item: EquipmentItem } | null = null;
+  @state() private picks = new Map<EquipmentRole, ListPick>();
+  @state() private saving = false;
+  @state() private saveUnanswered = false;
+  #draft?: DraftScope<boolean>;
+  #saveAnswer?: { change: ListPick; resolve: (answer: EquipmentAnswer) => void };
   @state() private scanning: (typeof ROWS)[number] | null = null;
   @state() private qrScanning = false;
   @state() private qrRefusal = "";
+  @state() private nfcListening = false;
   @state() private nfcPermission: PermissionState | null = null;
   @state() private nfcMessage:
     | "equipment.nfc_not_ours"
     | "equipment.scan_not_printer"
     | "equipment.scan_not_reader"
-    | "equipment.scan_not_available"
+    | "equipment.nfc_unrecognised"
     | "equipment.nfc_read_error"
     | "equipment.nfc_unavailable"
     | { pickedUp: string }
     | null = null;
   /** The latest tap's choice, while the dialog still waits to show its answer. */
-  #tapped: { change: EquipmentChange; item: string } | null = null;
+  #tapped: {
+    change: EquipmentChange;
+    picks: ReadonlyMap<EquipmentRole, ListPick>;
+    item?: string;
+  } | null = null;
   #nfcAbort?: AbortController;
   #permissionAbort?: AbortController;
   #opening = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated && this.open) void this.#discoverNfc();
+    if (this.hasUpdated && this.open) {
+      this.#trackPicks();
+      void this.#discoverNfc();
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#discardPicks();
     this.#stopNfcPermission();
   }
 
   #stopNfc(): void {
     this.#nfcAbort?.abort();
     this.#nfcAbort = undefined;
+    this.nfcListening = false;
   }
 
   #stopNfcPermission(): void {
@@ -272,6 +292,7 @@ export class TillEquipmentDialog extends LitElement {
             !this.open ||
             !this.isConnected ||
             this.qrScanning ||
+            this.saving ||
             this.asking !== null
           )
             return;
@@ -288,7 +309,10 @@ export class TillEquipmentDialog extends LitElement {
         { signal: abort.signal },
       );
       await reader.scan({ signal: abort.signal });
-      if (this.#nfcAbort === abort && !abort.signal.aborted) this.nfcPermission = "granted";
+      if (this.#nfcAbort === abort && !abort.signal.aborted) {
+        this.nfcPermission = "granted";
+        this.nfcListening = true;
+      }
     } catch (error) {
       if (this.#nfcAbort !== abort || abort.signal.aborted) return;
       this.#stopNfc();
@@ -330,12 +354,12 @@ export class TillEquipmentDialog extends LitElement {
           : role.role === row.role) && role.choices.some((item) => item.id === code.id),
     );
     if (!permitted) {
-      this.nfcMessage = "equipment.scan_not_available";
+      this.nfcMessage = "equipment.nfc_unrecognised";
       return;
     }
     this.nfcMessage = null;
     this.scanning = null;
-    this.#change(
+    this.#scanChoice(
       row === null
         ? { kind: code.kind, selection: { id: code.id }, via: "scan" }
         : { role: row.role, selection: { id: code.id }, via: "scan", takeOver: false },
@@ -343,28 +367,124 @@ export class TillEquipmentDialog extends LitElement {
     );
   }
 
-  /** The app's answer to a choice this dialog reported: what the server stored, or why it did not. */
-  answered(change: EquipmentChange, answer: DeviceEquipment | { error: string } | undefined): void {
+  answered(change: EquipmentChange, answer: EquipmentAnswer): void {
+    if (this.#saveAnswer?.change === change) {
+      this.#saveAnswer.resolve(answer);
+      return;
+    }
     const tapped = this.#tapped;
     if (tapped?.change !== change) return;
     this.#tapped = null;
-    if (answer !== undefined && !("error" in answer))
+    if (answer === undefined || "error" in answer) return;
+    const roles =
+      change.role !== undefined
+        ? [change.role]
+        : change.kind === "reader"
+          ? (["card_terminal"] as const)
+          : printerRolesSet(change, answer);
+    for (const role of roles) {
+      if (this.picks.get(role) === tapped.picks.get(role)) this.#forgetPick(role);
+    }
+    if (tapped.item !== undefined)
       this.nfcMessage = {
         pickedUp: pickedUpMessage(change, answer, tapped.item, "equipment.no_pickup_role"),
       };
   }
 
+  #trackPicks(): void {
+    this.#draft ??= draftScopeFor<boolean>(this, {
+      id: this,
+      current: () => this.picks.size !== 0,
+      snapshot: (dirty) => dirty,
+      equal: (a, b) => a === b,
+      restore: () => (this.picks = new Map()),
+    }).scope;
+  }
+
+  #forgetPick(role: EquipmentRole): void {
+    if (!this.picks.has(role)) return;
+    const next = new Map(this.picks);
+    next.delete(role);
+    this.picks = next;
+    this.#draft?.changed();
+  }
+
+  #stage(pick: ListPick): void {
+    this.picks = new Map(this.picks).set(pick.role, pick);
+    this.#draft?.changed();
+    if (this.nfcMessage !== "equipment.nfc_unavailable") this.nfcMessage = null;
+    this.#tapped = null;
+    this.saveUnanswered = false;
+  }
+
+  async #save(): Promise<void> {
+    if (
+      !this.open ||
+      this.saving ||
+      this.writePending ||
+      this.asking !== null ||
+      saveActionState(this.#draft).unchanged
+    )
+      return;
+    const opening = this.#opening;
+    this.saving = true;
+    this.saveUnanswered = false;
+    for (const { role } of ROWS) {
+      const pick = this.picks.get(role);
+      if (pick === undefined) continue;
+      const answer = await new Promise<EquipmentAnswer>((resolve) => {
+        this.#saveAnswer = { change: pick, resolve };
+        this.#emit("equipment-change", pick);
+      });
+      if (opening !== this.#opening || !this.open || !this.isConnected) return;
+      this.#saveAnswer = undefined;
+      if (answer === undefined || "error" in answer) {
+        this.saveUnanswered = answer === undefined;
+        this.saving = false;
+        return;
+      }
+      this.#forgetPick(role);
+    }
+    this.saving = false;
+    this.#dialog()?.closeAfter("saved");
+  }
+
+  #discardPicks(): void {
+    this.#saveAnswer?.resolve(undefined);
+    this.#saveAnswer = undefined;
+    this.saving = false;
+    this.saveUnanswered = false;
+    this.picks = new Map();
+    this.#draft?.dispose();
+    this.#draft = undefined;
+  }
+
+  #dialog(): WtDialog | null {
+    return this.renderRoot.querySelector<WtDialog>(".equipment-window");
+  }
+
+  readonly #beforeClose = async (): Promise<boolean> => {
+    if (this.saving) return false;
+    if (this.scanning === null) {
+      this.#stopNfc();
+      return true;
+    }
+    this.#backToList();
+    return false;
+  };
+
   #close(): void {
+    this.#discardPicks();
     this.#stopNfcPermission();
+    this.open = false;
     this.#emit("close");
   }
 
   #scanRow(row: (typeof ROWS)[number]): void {
+    if (this.saving) return;
     this.scanning = row;
     this.nfcMessage = null;
-    this.qrScanning = this.nfcPermission === null || this.nfcPermission === "denied";
-    if (this.qrScanning) this.#stopNfc();
-    else if (this.nfcPermission === "granted") void this.#startNfc();
+    if (this.nfcPermission === "prompt" || this.nfcPermission === "granted") void this.#startNfc();
   }
 
   #backToList(): void {
@@ -380,6 +500,7 @@ export class TillEquipmentDialog extends LitElement {
     if (this.nfcPermission === "denied")
       return html`<p data-equipment-nfc-blocked role="status">${t("equipment.nfc_blocked")}</p>`;
     const message = this.nfcMessage;
+    if (!this.nfcListening && message !== "equipment.nfc_unavailable") return nothing;
     return html`<div class="scanning" data-equipment-nfc>
       <p data-equipment-nfc-message role="status">
         ${
@@ -390,18 +511,19 @@ export class TillEquipmentDialog extends LitElement {
               : t("equipment.nfc_hint")
         }
       </p>
-      ${this.nfcPermission === "prompt" ? html`<wt-button data-equipment-nfc-allow variant="primary" @click=${() => void this.#startNfc()}>${t("equipment.nfc_allow")}</wt-button>` : nothing}
     </div>`;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("open") && !this.open) {
+      this.#discardPicks();
       this.asking = null;
       this.scanning = null;
       this.qrScanning = false;
       this.qrRefusal = "";
       this.#stopNfcPermission();
     } else if (changed.has("open") && this.open) {
+      this.#trackPicks();
       void this.#discoverNfc();
     }
   }
@@ -410,10 +532,9 @@ export class TillEquipmentDialog extends LitElement {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
-  /** `item` names what a tap chose. */
-  #change(change: EquipmentChange, item?: string): void {
+  #scanChoice(change: EquipmentChange, item?: string): void {
     if (this.nfcMessage !== "equipment.nfc_unavailable") this.nfcMessage = null;
-    this.#tapped = item === undefined ? null : { change, item };
+    this.#tapped = { change, picks: this.picks, item };
     this.#emit<EquipmentChange>("equipment-change", change);
   }
 
@@ -435,6 +556,7 @@ export class TillEquipmentDialog extends LitElement {
     if (this.qrRefusal !== "") return this.qrRefusal;
     if (typeof this.nfcMessage === "string" && this.nfcMessage !== "equipment.nfc_unavailable")
       return t(this.nfcMessage);
+    if (this.saveUnanswered) return codeMessage("server.internal");
     if (this.error === null) return "";
     return this.#refusedField() === null ? codeMessage(this.error.code) : t("form.fix_fields");
   }
@@ -470,25 +592,28 @@ export class TillEquipmentDialog extends LitElement {
   }
 
   #onPick(equipment: RoleEquipment, value: string): void {
+    if (this.saving) return;
     const current = equipment.selection === "default" ? "" : (equipment.chosenId ?? "");
     if (value === current) {
       const reader = this.#unheldDefaultReader(equipment);
-      if (reader === null || !reader.available || reader.busy || reader.heldBy !== null) return;
+      if (reader === null || !reader.available || reader.busy || reader.heldBy !== null) {
+        this.#forgetPick(equipment.role);
+        return;
+      }
     }
     if (value === "") {
-      this.#change({ role: equipment.role, selection: "default", via: "list", takeOver: false });
+      this.#stage({ role: equipment.role, selection: "default", via: "list", takeOver: false });
       return;
     }
     const picked =
       equipment.choices.find((choice) => choice.id === value) ??
       (equipment.chosen?.id === value ? equipment.chosen : undefined);
-    // Taking a busy reader cannot succeed, so it is not asked about: it is sent, and the server's
-    // answer, refusal or not, is what the app shows.
+    // The server can refuse a busy reader without asking its holder to give it up.
     if (picked?.heldBy && !picked.busy) {
       this.asking = { role: equipment.role, item: picked };
       return;
     }
-    this.#change({ role: equipment.role, selection: { id: value }, via: "list", takeOver: false });
+    this.#stage({ role: equipment.role, selection: { id: value }, via: "list", takeOver: false });
   }
 
   #row(row: (typeof ROWS)[number]): TemplateResult | typeof nothing {
@@ -508,11 +633,22 @@ export class TillEquipmentDialog extends LitElement {
     )
       options.push({ ...equipmentOption(equipment.role, chosen), fixed: true });
     const error = this.#refusedField() === row.field ? codeMessage(this.error!.code) : "";
-    const context = this.#context(equipment);
+    const pick = this.picks.get(row.role);
+    const context = pick === undefined ? this.#context(equipment) : null;
+    const value =
+      pick === undefined
+        ? equipment.selection === "default"
+          ? ""
+          : (equipment.chosenId ?? "")
+        : pick.selection === "default"
+          ? ""
+          : pick.selection.id;
     return html`<div class="row" data-equipment-row=${row.role}>
       <span class="label" data-equipment-label>${label}</span>
       ${
-        equipment.selection === "item" && equipment.resolved?.id !== equipment.chosenId
+        pick === undefined &&
+        equipment.selection === "item" &&
+        equipment.resolved?.id !== equipment.chosenId
           ? html`<span class="resolved" data-equipment-resolved
               >${equipment.resolved?.name ?? noneFor(equipment.role)}</span
             >`
@@ -530,7 +666,8 @@ export class TillEquipmentDialog extends LitElement {
           searchPlaceholder=${t("form.combobox_search")}
           noResultsLabel=${t("form.combobox_no_results")}
           .options=${options}
-          .value=${live(equipment.selection === "default" ? "" : (equipment.chosenId ?? ""))}
+          .value=${live(value)}
+          ?disabled=${this.saving}
           .error=${error}
           .invalid=${error !== ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -544,6 +681,7 @@ export class TillEquipmentDialog extends LitElement {
             ? html`<wt-button
                 data-equipment-scan
                 variant="secondary"
+                ?disabled=${this.saving}
                 aria-label=${`${t("equipment.scan")}: ${label}`}
                 @click=${() => this.#scanRow(row)}
                 >${t("equipment.scan")}</wt-button
@@ -570,7 +708,7 @@ export class TillEquipmentDialog extends LitElement {
               @equipment-scanned=${(event: CustomEvent<{ id: string }>) => {
                 event.stopPropagation();
                 this.#backToList();
-                this.#change({
+                this.#scanChoice({
                   role: row.role,
                   selection: { id: event.detail.id },
                   via: "scan",
@@ -582,16 +720,17 @@ export class TillEquipmentDialog extends LitElement {
               ${
                 canFilm()
                   ? html`<wt-button
-                      data-equipment-qr
-                      variant="secondary"
-                      @click=${() => {
-                        this.qrScanning = true;
-                        this.#stopNfc();
-                      }}
-                      >${t("equipment.scan_qr")}</wt-button
-                    >`
+                        data-equipment-qr
+                        variant="primary"
+                        @click=${() => {
+                          this.qrScanning = true;
+                          this.#stopNfc();
+                        }}
+                        >${t("equipment.scan_qr")}</wt-button
+                      >${this.nfcListening ? html`<span>${t("equipment.scan_or")}</span>` : nothing}`
                   : nothing
               }
+              ${this.#renderNfc()}
             `
       }
     </div>`;
@@ -604,7 +743,7 @@ export class TillEquipmentDialog extends LitElement {
       asking.item,
       () => {
         this.asking = null;
-        this.#change({
+        this.#stage({
           role: asking.role,
           selection: { id: asking.item.id },
           via: "list",
@@ -619,34 +758,44 @@ export class TillEquipmentDialog extends LitElement {
 
   override render() {
     if (!this.open) return nothing;
+    const save = saveActionState(this.#draft);
     return html`<wt-dialog
         ${trackDialog()}
         class="equipment-window"
         .open=${true}
         .heading=${t("equipment.title")}
+        .dismissible=${!this.saving}
+        .beforeClose=${this.#beforeClose}
+        footer-message-as-line
         @wt-close=${() => this.#close()}
       >
         ${
           this.scanning === null
-            ? html`<div class="fields">${ROWS.map((row) => this.#row(row))}</div>`
+            ? html`<div class="fields">${ROWS.map((row) => this.#row(row))}</div>
+                ${this.#renderNfc()}`
             : this.#renderScanning(this.scanning)
         }
-        ${this.#renderNfc()}
         <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
+          <wt-button
+            slot="cancel"
+            data-equipment-dismiss
+            variant="secondary"
+            ?disabled=${this.saving}
+            @click=${() => void this.#dialog()?.requestClose("cancel")}
+            >${t("action.cancel")}</wt-button
+          >
           ${
             this.scanning === null
-              ? nothing
-              : html`<wt-button
-                  slot="cancel"
-                  data-equipment-scan-back
-                  variant="secondary"
-                  @click=${() => this.#backToList()}
-                  >${t("equipment.scan_back")}</wt-button
+              ? html`<wt-button
+                  data-equipment-save
+                  variant=${save.variant}
+                  ?disabled=${save.unchanged || this.saving || this.writePending}
+                  ?loading=${this.saving}
+                  @click=${() => void this.#save()}
+                  >${t("equipment.save")}</wt-button
                 >`
+              : nothing
           }
-          <wt-button data-equipment-close variant="secondary" @click=${() => this.#close()}>
-            ${t("equipment.close")}
-          </wt-button>
         </wt-form-actions>
       </wt-dialog>
       ${this.#renderAsking()}`;

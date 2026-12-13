@@ -101,6 +101,8 @@ const STATES: [string, Partial<TillEquipmentDialog>, Setup?][] = [
       );
       el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
       await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-qr]")!.click();
+      await el.updateComplete;
       await new Promise((resolve) => setTimeout(resolve, 0));
       await el.shadowRoot!.querySelector("till-equipment-scanner")!.updateComplete;
     },

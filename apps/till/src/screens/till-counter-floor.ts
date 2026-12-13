@@ -20,6 +20,7 @@ import {
   type CounterSection,
 } from "../state/counter-zone-summaries.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
+import { RefusalFoot } from "../widgets/refusal-box.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import { orderColumnWidth } from "./order-column-styles.js";
@@ -153,6 +154,9 @@ export class TillCounterFloor extends LitElement {
     `,
   ];
 
+  @property({ type: Boolean }) nfcRefusal = false;
+  readonly #refusals = new RefusalFoot(this, "[data-nfc-refusal-foot]", ".new-order");
+
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;
   @property({ type: String }) zoneId = "";
@@ -270,7 +274,7 @@ export class TillCounterFloor extends LitElement {
           )}
         </till-counter-sections>
       </div>
-      <wt-foot-button-bar class="new-order">
+      <wt-foot-button-bar class="new-order" ?data-nfc-refusal-foot=${this.nfcRefusal}>
         <wt-button
           variant="primary"
           @click=${() => this.dispatchEvent(new Event("counter-new-order", { bubbles: true, composed: true }))}

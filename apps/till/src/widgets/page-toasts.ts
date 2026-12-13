@@ -19,7 +19,6 @@ export interface PageToastsView {
   closeEquipmentTaken: () => void;
   nfcNotice: PayNotice | null;
   paySheetOpen: () => boolean;
-  activateNfcNotice: () => void;
   closeNfcNotice: () => void;
 }
 
@@ -76,10 +75,9 @@ export function pageToasts(view: PageToastsView): TemplateResult {
       class="equipment-toast"
       data-nfc-notice
       .tone=${view.nfcNotice?.tone ?? "info"}
-      .open=${view.nfcNotice !== null && !view.paySheetOpen()}
+      .open=${view.nfcNotice !== null && !view.nfcNotice.toList && !view.paySheetOpen()}
       .message=${view.nfcNotice?.message ?? ""}
       close-label=${t("equipment.close")}
-      @wt-activate=${view.activateNfcNotice}
       @wt-close=${view.closeNfcNotice}
     ></wt-toast>`;
 }

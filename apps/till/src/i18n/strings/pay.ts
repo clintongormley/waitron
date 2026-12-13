@@ -270,6 +270,9 @@ export const catalanPay = {
   "deferred_close.title": "Ajorna el pagament",
   "equipment.card_terminal": "Lector de targetes",
   "equipment.nfc_allow": "Permet l’NFC",
+  "equipment.nfc_unrecognised": "No s’ha reconegut aquesta etiqueta NFC de Waitron.",
+  "equipment.save": "Desa",
+  "equipment.scan_or": "o",
   "equipment.receipt": "Impressora de tiquets",
   "equipment.scan_qr": "Escaneja el codi QR",
   "equipment.show_list": "Mostra la llista",
@@ -465,6 +468,9 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "equipment.nfc_unrecognised": "No s’ha reconegut esta etiqueta NFC de Waitron.",
+  "equipment.save": "Guarda",
+  "equipment.scan_or": "o",
   "bill.print": "Imprimix el compte",
   "bill.issued": "Compte emés",
   "meal_end.print_anyway": "Imprimix igualment",

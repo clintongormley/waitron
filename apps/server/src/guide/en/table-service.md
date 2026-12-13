@@ -1489,15 +1489,18 @@ When a table shows **Needs moving**, move it and choose **Mark moved**.
 ## Choose this device's hardware {#equipment}
 
 Open **More**, then **This device** and **Hardware**. In each available list, choose the hardware
-you want this device to use, or **Inherit** to follow its profile's choice.
+you want this device to use, or **Inherit** to follow its profile's choice. Select **Save** to
+apply what you chose in the lists.
 
 If the profile's card reader says **Free to choose**, select **Inherit** on the device
-that will take payments with it. If another device holds it, **Hardware** shows which one.
+that will take payments with it, then select **Save**. If another device holds it, **Hardware** shows
+which one.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron label instead of the list. Check the label before scanning because your device starts
 using the hardware without asking. When the till says it is using a card reader, check its name.
-To leave the scanner, choose **Back to the list** at the bottom of the window.
+Select **Scan QR code** to open the camera, or tap the NFC sticker when the window offers it.
+Select **Cancel** while scanning to return to the list.
 If you use the list to choose hardware another device carries, confirm **Take it**.
 
 ## Switch this device's profile {#device-profile}

@@ -2528,7 +2528,10 @@ export class TillApp extends LitElement {
     this.#refusals.closed = undefined;
   }
   #errorKey?: CounterError;
-  readonly #refusals = new RefusalBox(this, () => (this.errorKey = undefined));
+  readonly #refusals = new RefusalBox(this, () => {
+    if (this.errorKey === undefined && this.nfcNotice?.toList) this.nfcNotice = null;
+    else this.errorKey = undefined;
+  });
   /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
@@ -3266,7 +3269,12 @@ export class TillApp extends LitElement {
       if (this.#menuOffers.counterMenuPending) this.#menuOffers.followDefault();
       if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     }
-    if (changed.has("nfcNotice") && this.nfcNotice !== null && !this.#paySheetOpen())
+    if (
+      changed.has("nfcNotice") &&
+      this.nfcNotice !== null &&
+      !this.nfcNotice.toList &&
+      !this.#paySheetOpen()
+    )
       this.renderRoot.querySelector<WtToast>("[data-nfc-notice]")!.show();
   }
 
@@ -12018,6 +12026,7 @@ export class TillApp extends LitElement {
         .ordersUnread=${!this.#counterListRefresh.ordersRead}
         .ordersReadFailed=${this.#counterListRefresh.ordersReadFailed}
         .counterFloor=${this.showCounterFloor}
+        .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}
         .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
@@ -13095,7 +13104,12 @@ export class TillApp extends LitElement {
         ${this.#refusals.render(
           refusal,
           this.#printBill,
-          this.errorKey === "boot.error" && this.#noBoxSpeaks() ? undefined : this.errorKey,
+          this.errorKey === "boot.error" && this.#noBoxSpeaks()
+            ? undefined
+            : (this.errorKey ??
+                (this.nfcNotice?.toList && !this.#paySheetOpen()
+                  ? "equipment.nfc_unrecognised"
+                  : undefined)),
         )}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
@@ -13131,9 +13145,6 @@ export class TillApp extends LitElement {
           closeEquipmentTaken: () => (this.equipmentTaken = null),
           nfcNotice: this.nfcNotice,
           paySheetOpen: () => this.#paySheetOpen(),
-          activateNfcNotice: () => {
-            if (this.nfcNotice?.toList === true) void this.#equipmentFlow.open();
-          },
           closeNfcNotice: () => (this.nfcNotice = null),
         })}
         ${
@@ -13143,6 +13154,7 @@ export class TillApp extends LitElement {
                 .capabilities=${this.capabilities}
                 .equipment=${this.deviceEquipment}
                 .error=${this.equipmentError}
+                .writePending=${this.equipmentBusy}
                 @equipment-change=${(event: CustomEvent<EquipmentChange>) => {
                   const dialog =
                     event.currentTarget as HTMLElementTagNameMap["till-equipment-dialog"];

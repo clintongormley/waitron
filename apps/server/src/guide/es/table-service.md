@@ -1579,17 +1579,19 @@ Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 ## Elegir el hardware de este dispositivo {#equipment}
 
 Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
-elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
+elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su
+perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
-en el dispositivo con el que vas a cobrar. Si otro dispositivo tiene el lector, en **Hardware**
-verás cuál es.
+en el dispositivo con el que vas a cobrar y pulsa **Guardar**. Si otro dispositivo tiene el lector,
+en **Hardware** verás cuál es.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
 o un lector de tarjetas, usa su etiqueta de Waitron en lugar de la lista. Comprueba qué hardware
 estás escaneando porque tu dispositivo empieza a usarlo sin pedirte confirmación. Si escaneas un
-lector de tarjetas, comprueba su nombre en el mensaje de confirmación. Para salir del escáner,
-pulsa **Volver a la lista** en la parte inferior de la ventana.
+lector de tarjetas, comprueba su nombre en el mensaje de confirmación. Pulsa **Escanear código QR**
+para abrir la cámara o acerca el teléfono a la pegatina NFC cuando lo indique la ventana.
+Pulsa **Cancelar** durante el escaneo para volver a la lista.
 Si eliges de la lista un elemento de hardware que lleva otro dispositivo, confirma **Quitárselo**.
 
 ## Cambiar el perfil de este dispositivo {#device-profile}
