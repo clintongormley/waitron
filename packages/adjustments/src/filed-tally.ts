@@ -26,6 +26,8 @@ interface TallyRow<R> {
   quantity: number;
   dish: R;
   extras: readonly TallyMember<R>[];
+  /** What the row costs, once a change has needed it. */
+  cost?: number;
 }
 
 /**
@@ -46,7 +48,12 @@ export class FiledTally<R extends object> {
   /** What the rows' cost changes by once `leaving`, dishes counted here, leave their rows and
    * `joining` join theirs. */
   costChange(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): number {
-    return this.#change([...leaving], joining).change;
+    let change = 0;
+    this.#change([...leaving], joining).rows.forEach((row, key) => {
+      const had = this.#rows.get(key);
+      change += this.#cost(row) - (had === undefined ? 0 : (had.cost ??= this.#cost(had)));
+    });
+    return change;
   }
 
   /** Makes that change. */
@@ -72,8 +79,8 @@ export class FiledTally<R extends object> {
 
   #change(leaving: readonly R[], joining: readonly TalliedDish<R>[]) {
     const rows = new Map<string, TallyRow<R>>();
-    const changing = (key: string, row: TallyRow<R>) => {
-      const copy = { ...row };
+    const changing = (key: string, { count, quantity, dish, extras }: TallyRow<R>) => {
+      const copy = { count, quantity, dish, extras };
       rows.set(key, copy);
       return copy;
     };
@@ -108,11 +115,6 @@ export class FiledTally<R extends object> {
       row.quantity += joined.dish.quantity;
       return key;
     });
-    let change = 0;
-    rows.forEach((row, key) => {
-      const had = this.#rows.get(key);
-      change += this.#cost(row) - (had ? this.#cost(had) : 0);
-    });
-    return { rows, keys, change };
+    return { rows, keys };
   }
 }
