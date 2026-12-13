@@ -182,28 +182,21 @@ describe("a full invoice", () => {
   });
 });
 
+/** The window of a bill holding a 5.00 payment on account. */
+const onAccount = {
+  ending: "cancel",
+  paid: "5.00",
+  correctedReceiptPrints: false,
+  refusal: { code: "bill.payments_received" },
+};
+
 describe("a payment on account", () => {
-  const refused = {
-    ending: "cancel",
-    paid: "5.00",
-    correctedReceiptPrints: false,
-    refusal: { code: "bill.payments_received" },
-  };
-
-  it("is refused before and after the receipt", async () => {
-    const bill = await nothingServed();
-    await payCash(bill, "5.00", true);
-    expect(await read(bill)).toMatchObject(refused);
-    await print(bill);
-    expect(await read(bill)).toMatchObject(refused);
-  });
-
   it("is refused on a full invoice, with no corrective to print", async () => {
     const bill = await nothingServed();
     await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
     await payCash(bill, "5.00", true);
     await print(bill);
-    expect(await read(bill)).toMatchObject(refused);
+    expect(await read(bill)).toMatchObject(onAccount);
   });
 });
 
@@ -573,11 +566,13 @@ describe("cancelling it", () => {
     expect(await records(before.records)).toHaveLength(1);
   });
 
-  it("a payment on account: refused, receipt or not", async () => {
+  it("a payment on account: refused in the window and at the press, receipt or not", async () => {
     const bill = await nothingServed();
     await payCash(bill, "5.00", true);
+    expect(await read(bill)).toMatchObject(onAccount);
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
     await print(bill);
+    expect(await read(bill)).toMatchObject(onAccount);
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
   });
 
