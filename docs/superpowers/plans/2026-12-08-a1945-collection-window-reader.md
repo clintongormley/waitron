@@ -117,7 +117,7 @@ No new shared piece, string or format. (Watcher, 10 Dec 03:57: one new string,
 - **D3. Pay opens over the window on the window's own browser step**, as the window's Cash
   screen does today (it opens in place, `find-bill-dialog.ts:337-345`, with no navigation call).
   Pay's Back closes Pay and shows the window again.
-  (12 Dec 2026, A1945: Pay now takes a window step of its own above the window's entry, as decision 7
+  (13 Dec 2026, A1945 on A2029's window steps: Pay now takes a window step of its own above the window's entry, as decision 7
   of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog; the browser's
   Back closes Pay first and keeps the window.)
 - **D4. A reader payment with no answer is handled as Pay handles it, not as the window's

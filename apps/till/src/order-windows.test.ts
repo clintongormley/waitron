@@ -96,6 +96,30 @@ it("over the receipt, its own first window takes no step and the next one it dra
   expect(orderWindows(true)).toEqual([delivery]);
 });
 
+it("over Find a bill's window, the Pay it opens takes a step of its own, and a window over that Pay one more", async () => {
+  const found = await openHost("till-find-bill-dialog");
+  const reopenQuestion = await openIn(document.body);
+  expect(orderWindows(true)).toEqual([reopenQuestion]);
+  reopenQuestion.open = false;
+  await reopenQuestion.updateComplete;
+  const pay = await openHost("till-presented-pay-dialog");
+  const payWindow = pay.shadowRoot!.querySelector("wt-dialog");
+  expect(orderWindows(true)).toEqual([payWindow]);
+  const readers = await openIn(document.body);
+
+  expect(orderWindows(true)).toEqual([payWindow, readers]);
+  expect(latestWindow(true)).toBe(readers);
+  expect(found.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+});
+
+it("a presented bill's Pay with no Find a bill window beneath it takes no step of its own", async () => {
+  const pay = await openHost("till-presented-pay-dialog");
+  const overPay = await openIn(document.body);
+
+  expect(orderWindows(true)).toEqual([overPay]);
+  expect(shown).toContain(pay.shadowRoot!.querySelector("wt-dialog"));
+});
+
 it("over Pay, nothing counts while no window of Pay's own is open", async () => {
   await openIn(document.body);
 

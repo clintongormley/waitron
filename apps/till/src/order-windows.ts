@@ -40,6 +40,8 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
+/** Pay's own step already accounts for the phase window, except for the Pay Find a bill's window
+ * opens over itself. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",
@@ -58,7 +60,8 @@ function phaseHostOf(each: Element): Element | undefined {
 }
 
 /** The last host to open its first window sets the boundary for all hosts. A screen that
- * replaces the parent dialog's content takes the first window step itself. */
+ * replaces the parent dialog's content, and the Pay Find a bill's window opens over itself, each
+ * take the first window step themselves. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
@@ -66,9 +69,12 @@ function openOverPay(): Element[] {
   open.forEach((each, at) => {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
+      const overFoundBill =
+        host.localName === "till-presented-pay-dialog" &&
+        [...hosts].some((earlier) => earlier.localName === "till-find-bill-dialog");
       hosts.add(host);
       cut =
-        (host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")) ||
+        overFoundBill ||
         each.hasAttribute("data-presented-pay-step") ||
         each.hasAttribute("data-paid-delivery-screen")
           ? at
