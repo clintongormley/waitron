@@ -310,8 +310,12 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
   } finally {
     vi.useRealTimers();
   }
+  const timedOut = tableSignal;
   click(el, ".first-read-notice [data-first-read-retry]");
   await el.updateComplete;
+  await vi.waitFor(() => expect(tableSignal).not.toBe(timedOut));
+  const retried = tableSignal!;
+  expect(retried.aborted).toBe(false);
   let closes = 0;
   el.addEventListener("close-transfers", () => {
     closes++;
@@ -325,7 +329,7 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
   click(el, "[data-close-transfers]");
   await closed;
   await vi.waitFor(() => expect(closes).toBe(1));
-  expect(tableSignal?.aborted).toBe(true);
+  expect(retried.aborted).toBe(true);
 });
 
 it("losing receiving access clears both current work and staged actions", async () => {
@@ -878,4 +882,308 @@ it("a failed transfer list read shows the shared failed-load panel and its Retry
   await el.updateComplete;
   expect(notice(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-incoming=incoming-1]")).not.toBeNull();
+});
+
+const tableRow = (): TableState => ({
+  id: "t1",
+  label: "T1",
+  shortName: "T1",
+  zoneId: "terrace",
+  state: "free",
+  hasOpenTab: false,
+  condition: "free",
+  pendingDeliveries: 0,
+  pendingToServe: 0,
+  readyToServe: 0,
+  timingBand: "fresh",
+  nextReservation: null,
+  today: null,
+  party: null,
+  signals: [],
+});
+
+function listFailing(api: TillApi, error: unknown) {
+  return mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error,
+    },
+  });
+}
+
+it("a tab read that cannot reach the box, under a list that cannot either, shares the list's one panel", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    return json(detail);
+  });
+  const { el } = await listFailing(api, new TypeError("offline"));
+  click(el, "[data-view]");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("p[role=status]")).not.toBeNull();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  expect(reads).toBe(1);
+  expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
+  const refreshes = vi.fn();
+  el.addEventListener("refresh-transfers", refreshes);
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  expect(refreshes).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  expect(reads).toBe(2);
+});
+
+it("a choices read that cannot reach the box, under a list that cannot either, shares the list's one panel", async () => {
+  let tableReads = 0;
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) {
+      if (++tableReads === 1) throw new TypeError("offline");
+      return json([tableRow()]);
+    }
+    return json(detail);
+  });
+  const { el } = await listFailing(api, new TypeError("offline"));
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  const saveDisabled = () =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
+      .disabled;
+  click(el, "[data-accept]");
+  await el.updateComplete;
+  expect(saveDisabled()).toBe(true);
+  await vi.waitFor(() => expect(saveDisabled()).toBe(false));
+  expect(tableReads).toBe(1);
+  expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
+  const refreshes = vi.fn();
+  el.addEventListener("refresh-transfers", refreshes);
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  expect(refreshes).toHaveBeenCalledTimes(1);
+  await el.updateComplete;
+  expect(saveDisabled()).toBe(true);
+  await vi.waitFor(() => expect(saveDisabled()).toBe(false));
+  expect(tableReads).toBe(2);
+  await change(el, "zoneId", "terrace");
+  expect(
+    el
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .options.map((option) => option.value),
+  ).toEqual(["", "t1"]);
+});
+
+it("a tab read refused for its own reason keeps its own panel under a list that cannot reach the box", async () => {
+  const api = new TillApi("", async () =>
+    json({ error: { code: "department_transfer.tab_unavailable", params: {} } }, 409),
+  );
+  const { el } = await listFailing(api, new TypeError("offline"));
+  click(el, "[data-view]");
+  await vi.waitFor(() =>
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".first-read-notice [role=alert]")].map((alert) =>
+        alert.textContent?.trim(),
+      ),
+    ).toEqual([t("server.none_answering"), t("department_transfer.tab_read_failed")]),
+  );
+});
+
+const retryLoading = (el: TillDepartmentTransfers) =>
+  [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement & { loading: boolean }>(
+      "[data-first-read-retry]",
+    ),
+  ].map((button) => button.loading);
+
+it("a tab panel uncovered while its read is still running shows its Try again as running", async () => {
+  let reads = 0;
+  let answer = (): void => {};
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    await new Promise<void>((resolve) => (answer = resolve));
+    return json(detail);
+  });
+  const offline = new TypeError("offline");
+  const { el } = await listFailing(api, offline);
+  click(el, "[data-view]");
+  await el.updateComplete;
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  await vi.waitFor(() => expect(reads).toBe(2));
+  el.snapshot = { ...el.snapshot, error: undefined };
+  await el.updateComplete;
+  expect(retryLoading(el)).toEqual([true]);
+  answer();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+});
+
+it("viewing an already failed tab again shows its Try again as running", async () => {
+  let reads = 0;
+  let answer = (): void => {};
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    await new Promise<void>((resolve) => (answer = resolve));
+    return json(detail);
+  });
+  const { el } = await listFailing(api, undefined);
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(retryLoading(el)).toEqual([false]));
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(reads).toBe(2));
+  await el.updateComplete;
+  expect(retryLoading(el)).toEqual([true]);
+  answer();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+});
+
+it("a choices panel uncovered while its read is still running shows its Try again as running", async () => {
+  let tableReads = 0;
+  let answer = (): void => {};
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) {
+      if (++tableReads === 1) throw new TypeError("offline");
+      await new Promise<void>((resolve) => (answer = resolve));
+      return json([tableRow()]);
+    }
+    return json(detail);
+  });
+  const { el } = await listFailing(api, new TypeError("offline"));
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  click(el, "[data-accept]");
+  await el.updateComplete;
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
+        .disabled,
+    ).toBe(false),
+  );
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  await vi.waitFor(() => expect(tableReads).toBe(2));
+  el.snapshot = { ...el.snapshot, error: undefined };
+  await el.updateComplete;
+  expect(retryLoading(el)).toEqual([true]);
+  answer();
+  await vi.waitFor(() => expect(retryLoading(el)).toEqual([]));
+});
+
+it("a tab retry that succeeds moves keyboard focus to the tab", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    return json(detail);
+  });
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
+  );
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  const heading = await vi.waitFor(() => {
+    const heading = el.shadowRoot!.querySelector("[data-current-tab]");
+    expect(heading).not.toBeNull();
+    return heading;
+  });
+  expect(reads).toBe(2);
+  expect(el.shadowRoot!.activeElement).toBe(heading);
+});
+
+it("a tab retry that succeeds leaves focus the person moved while it waited", async () => {
+  let reads = 0;
+  let answer = (): void => {};
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    await new Promise<void>((resolve) => (answer = resolve));
+    return json(detail);
+  });
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
+  );
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(reads).toBe(2));
+  const close = el.shadowRoot!.querySelector<HTMLElement>("[data-close-transfers]")!;
+  close.focus();
+  answer();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  expect(el.shadowRoot!.activeElement).toBe(close);
+});
+
+it("a choices retry that succeeds moves keyboard focus to the form's first field", async () => {
+  let tableReads = 0;
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) {
+      if (++tableReads === 1) throw new TypeError("offline");
+      return json([tableRow()]);
+    }
+    return json(detail);
+  });
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  click(el, "[data-accept]");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
+  );
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(notice(el)).toBeNull());
+  expect(tableReads).toBe(2);
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("[name=zoneId]"));
+});
+
+it("a list that recovers while its Try again has focus moves focus to the list's first heading", async () => {
+  const snapshot = {
+    incoming: [request],
+    receivingAllowed: true,
+    sent: [],
+    notifications: [],
+    error: { code: "server.internal" } as unknown,
+  };
+  const { el } = await listFailing(new TillApi("", async () => json(detail)), snapshot.error);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  el.snapshot = { ...snapshot, error: undefined };
+  await el.updateComplete;
+  expect(notice(el)).toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-dialog > h3"));
+  expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.incoming"));
 });
