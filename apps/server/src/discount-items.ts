@@ -5,6 +5,7 @@ import {
   applyAdjustment,
   planAdjustment,
   type AdjustmentArgs,
+  type AdjustmentAsk,
   type ApproverPin,
   type CheckedApprover,
 } from "./adjustments-apply.js";
@@ -158,6 +159,28 @@ async function eachDish(
   }
 }
 
+/** The adjustment one dish of `ask` is given, the save and the preview alike. */
+async function dishAdjustment(
+  tx: Transaction,
+  ask: DiscountItemsTerms,
+  operatorId: string,
+  { lineId, lineIds }: DishLines,
+): Promise<AdjustmentAsk> {
+  const { billId } = ask.expectedEdit;
+  return {
+    orderId: billId,
+    expectedEdit: ask.expectedEdit,
+    expectedRevision: await readOrderRevision(tx, billId),
+    lineId,
+    ...(lineIds === undefined ? {} : { lineIds }),
+    reasonId: ask.reasonId,
+    action: ask.action,
+    ...(ask.percentBp === undefined ? {} : { percentBp: ask.percentBp }),
+    note: ask.note ?? null,
+    operatorId,
+  };
+}
+
 /** Gives every dish `ask` names the same Free or percentage discount, each judged with the ones
  * before it already held; a refusal undoes them all with the caller's transaction. `complete` runs
  * once, after the last dish. */
@@ -191,23 +214,14 @@ export async function discountItems(
       approverId: ask.approver?.personId,
     },
     async () => {
-      const give = async ({ lineId, lineIds }: DishLines) => {
+      const give = async (dish: DishLines) => {
         await applyAdjustment(
           tx,
           cfg,
           {
             admission: ask.admission,
-            orderId: billId,
-            expectedEdit: ask.expectedEdit,
-            expectedRevision: await readOrderRevision(tx, billId),
-            lineId,
-            ...(lineIds === undefined ? {} : { lineIds }),
-            reasonId: ask.reasonId,
-            action: ask.action,
-            ...(ask.percentBp === undefined ? {} : { percentBp: ask.percentBp }),
-            note: ask.note ?? null,
-            operatorId,
-            submissionId: dishSubmissionId(ask.submissionId, lineId),
+            ...(await dishAdjustment(tx, ask, operatorId, dish)),
+            submissionId: dishSubmissionId(ask.submissionId, dish.lineId),
             ...(ask.approver === undefined ? {} : { approver: ask.approver }),
           },
           policy.fallbackLocale,
@@ -242,18 +256,9 @@ export async function previewDiscountItems(
   return withWriteUndone(tx, async () => {
     const totalBefore = await storedOrderTotal(tx, billId);
     let approval: Approval | null = null;
-    await eachDish(tx, partyId, ask, async ({ lineId, lineIds }) => {
+    await eachDish(tx, partyId, ask, async (dish) => {
       const args: AdjustmentArgs = {
-        orderId: billId,
-        expectedEdit: ask.expectedEdit,
-        expectedRevision: await readOrderRevision(tx, billId),
-        lineId,
-        ...(lineIds === undefined ? {} : { lineIds }),
-        reasonId: ask.reasonId,
-        action: ask.action,
-        ...(ask.percentBp === undefined ? {} : { percentBp: ask.percentBp }),
-        note: ask.note ?? null,
-        operatorId,
+        ...(await dishAdjustment(tx, ask, operatorId, dish)),
         submissionId: "",
       };
       // As `applyAdjustment` gives a comp or discount, its approval left unchecked.
