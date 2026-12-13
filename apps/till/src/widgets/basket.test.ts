@@ -369,6 +369,13 @@ describe("till-basket", () => {
     expect(optionRows[0]!.querySelector(".name")?.textContent?.trim()).toBe("2 × Extra chupito");
     expect(optionRows[0]!.textContent).toContain(formatMoney("2.00", currentLocale()));
     expect(optionRows[1]!.querySelector(".name")?.textContent?.trim()).toBe("Sin cebolla");
+
+    store.loadFrom("round", [{ ...store.lines[0]!, workingOrderLineId: "sent" }]);
+    el.counterTicket = el.counterRound = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent?.trim()).toBe(
+      "Extra chupito ×2",
+    );
   });
 
   it("removing the parent dish removes its picks with it", async () => {

@@ -154,6 +154,7 @@ it("A803: offers no split for a 200 ml line in a measure unit with no decimals",
 it("folds the displayed portions without changing their saved lines", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.draftLineId = "saved-first";
+  draft.lines[0]!.note = "No salt";
   draft.markPersisted();
   const lines = [...draft.lines];
   const changed = vi.fn();
@@ -163,6 +164,7 @@ it("folds the displayed portions without changing their saved lines", async () =
   await userEvent.click(header);
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  expect(fold(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("1 × Beer (No salt)");
   expect(draft.lines).toEqual(lines);
   expect(draft.lines[0]).toBe(lines[0]);
   expect(draft.total).toBe("9.00");
