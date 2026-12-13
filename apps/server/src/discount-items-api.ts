@@ -15,13 +15,7 @@ import {
   type DiscountItemsTerms,
 } from "./discount-items.js";
 import { admittedSession } from "./line-cancel-api.js";
-import {
-  MAX_DISHES,
-  parseApprover,
-  parseDishList,
-  parseNote,
-  parseReasonId,
-} from "./line-cancel-input.js";
+import { parseApprover, parseDishList, parseNote, parseReasonId } from "./line-cancel-input.js";
 import type { Logger } from "./logger.js";
 import { requestLocale } from "./login-locale.js";
 import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
@@ -56,7 +50,7 @@ function parseTerms<Own extends object>(
     action,
     ...(percentBp === undefined ? {} : { percentBp }),
     ...(note === undefined ? {} : { note }),
-    dishes: parseDishList(body.dishes, MAX_DISHES, () => ({})),
+    dishes: parseDishList(body.dishes, () => ({})),
   };
 }
 

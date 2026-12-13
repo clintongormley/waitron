@@ -17,7 +17,6 @@ import {
 import { admittedSession, cancelCompletingBill } from "./line-cancel-api.js";
 import {
   parseApprover,
-  MAX_DISHES,
   parseCancellationContext,
   parseDishList,
   parseFlag,
@@ -38,7 +37,7 @@ import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
 const parseDishes = (raw: unknown): CancelDish[] =>
-  parseDishList(raw, MAX_DISHES, (dish) => ({
+  parseDishList(raw, (dish) => ({
     expectedContext: parseCancellationContext(dish.expectedContext),
   }));
 

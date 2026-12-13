@@ -108,19 +108,17 @@ export function parseLineIds(body: Body): string[] | undefined {
   );
 }
 
-/** The most dishes one request may name. */
-export const MAX_DISHES = 100;
+const MAX_DISHES = 100;
 
 /**
- * Between 1 and `limit` dishes, each named by its line or by every portion line of its till row,
- * no line named twice; `parse` reads what else each dish carries.
+ * Between 1 and {@link MAX_DISHES} dishes, each named by its line or by every portion line of its
+ * till row, no line named twice; `parse` reads what else each dish carries.
  */
 export function parseDishList<T extends object>(
   raw: unknown,
-  limit: number,
   parse: (dish: Body) => T,
 ): (T & { lineId: string; lineIds?: string[] })[] {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > limit) throw invalid("dishes");
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_DISHES) throw invalid("dishes");
   const dishes = raw.map((item: unknown) => {
     if (item === null || typeof item !== "object" || Array.isArray(item)) throw invalid("body");
     const dish = item as Body;
