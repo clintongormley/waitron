@@ -1611,7 +1611,7 @@ function dashboardCardReaders(strings: Strings): Strings {
   const section =
     /^other_card_machines\.|^payments\.(readers?_|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
   const sharedKeys =
-    /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|edit|edit_dialog|remove|remove_dialog|save)|categories\.combobox_(search|no_results))$/;
+    /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|delete|delete_dialog|edit|edit_dialog|remove|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => section.test(key) || sharedKeys.test(key)),
   );
@@ -2037,7 +2037,6 @@ function dashboardUsersAndAccessRoles(strings: Strings): Strings {
     "action.delete_dialog",
     "action.edit_dialog",
     "action.remove",
-    "action.remove_dialog",
     "action.save",
     "categories.combobox_search",
     "categories.combobox_no_results",

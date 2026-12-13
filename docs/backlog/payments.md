@@ -454,9 +454,9 @@ Remaining Stripe qualification and maintenance.
   it stays registered there.
   While the account is connected, a SumUp unpair call that fails, a rejected key included, still
   answers `reader.unpair_failed` and leaves the reader switched off: a rejected key is found only
-  when Remove is pressed, because the impact read calls no provider, so the confirmation could not
+  when Delete is pressed, because the impact read calls no provider, so the confirmation could not
   say so beforehand; disconnecting and connecting again with a working key fixes it (Disconnect
-  needs every SumUp reader switched off first), and a Remove then unpairs it; and a rejected key and
+  needs every SumUp reader switched off first), and Delete then unpairs it; and a rejected key and
   an outage answer alike, told apart only in the log (`reader.unpair_failed`'s `logReason`).
   Plan: [2026-10-10-a435-3b-reader-delete-disconnected.md](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-10-10-a435-3b-reader-delete-disconnected.md).
 
