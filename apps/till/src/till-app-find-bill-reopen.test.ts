@@ -98,7 +98,7 @@ async function openLeftBill(over: Record<string, unknown> = {}, shown = "[data-r
   return { el, api };
 }
 
-async function signOutDuringReopen(el: TillApp) {
+async function changeStaffDuringReopen(el: TillApp) {
   const step = await pageEntry(/\/payment\/pay\/window\/1$/);
   await pressBack(el);
   await settledAt(step.index, step.pathname);
@@ -107,6 +107,14 @@ async function signOutDuringReopen(el: TillApp) {
   emit(shell(el), "logout");
   await expect.poll(() => lock(el)).toBeTruthy();
   expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  emit(lock(el), "logged-in", {
+    personId: "p2",
+    displayName: "Bea",
+    permissions: ["payment.take"],
+  });
+  await expect.poll(() => shell(el)).toBeTruthy();
+  emit(shell(el), "find-bill");
+  await expect.poll(() => root(el).querySelector("till-find-bill-screen")).toBeTruthy();
 }
 
 async function pressTile(el: TillApp) {
@@ -386,7 +394,7 @@ describe("Reopen bill from Find a bill", () => {
     questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
     await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
 
-    await signOutDuringReopen(el);
+    await changeStaffDuringReopen(el);
     const pushes = vi.spyOn(history, "pushState");
     const tableId = (el as unknown as { activeTableId?: string }).activeTableId;
     answer({ billId: "wo-10", correctiveNumber: "R/5" });
@@ -396,6 +404,7 @@ describe("Reopen bill from Find a bill", () => {
 
     expect((el as unknown as { activeTableId?: string }).activeTableId).toBe(tableId);
     expect(tableId).not.toBe("t2");
+    expect(root(el).querySelector("till-find-bill-screen")).toBeTruthy();
     expect(pushes).not.toHaveBeenCalled();
     expect(question(el)).toBeNull();
     pushes.mockRestore();
@@ -1064,17 +1073,9 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     await tapTable(el, "t2");
     confirm(el);
     await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
-    await signOutDuringReopen(el);
+    await changeStaffDuringReopen(el);
     expect(question(el)).toBeNull();
 
-    emit(lock(el), "logged-in", {
-      personId: "p2",
-      displayName: "Bea",
-      permissions: ["payment.take"],
-    });
-    await expect.poll(() => shell(el)).toBeTruthy();
-    emit(shell(el), "find-bill");
-    await expect.poll(() => root(el).querySelector("till-find-bill-screen")).toBeTruthy();
     emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
     await vi.waitFor(() =>
       expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy(),

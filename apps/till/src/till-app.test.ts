@@ -23024,23 +23024,26 @@ describe("W69 till shell leave routes", () => {
             }
           : {},
       );
+      const warning = new URL(href);
+      warning.pathname += "/window/1";
       const pushes = vi.spyOn(history, "pushState");
       leave(el, route);
       await flush(el);
       expect(question(el).open).toBe(true);
       expect(schedule(el)).toBe(owner);
-      expect(location.href).toBe(href);
+      await expect.poll(() => location.href).toBe(warning.href);
       expect(currentApi.logout).not.toHaveBeenCalled();
       expect(currentApi.putLocale).not.toHaveBeenCalled();
       await answer(el, "keep");
       expect(input.value).toBe("Family visit");
       expect(schedule(el)).toBe(owner);
-      expect(location.href).toBe(href);
+      await expect.poll(() => location.href).toBe(href);
       expect(currentApi.logout).not.toHaveBeenCalled();
       expect(currentApi.putLocale).not.toHaveBeenCalled();
-      expect(pushes).not.toHaveBeenCalled();
+      expect(pushedPaths(pushes)).toEqual([warning.pathname]);
       leave(el, route);
       await expect.poll(() => question(el).open).toBe(true);
+      await expect.poll(() => location.href).toBe(warning.href);
       await answer(el, "discard");
       if (route === "locale") await expect.poll(() => schedule(el)).not.toBe(owner);
       else await expect.poll(() => schedule(el)).toBeNull();
@@ -23052,8 +23055,9 @@ describe("W69 till shell leave routes", () => {
         expect(currentApi.putLocale).toHaveBeenCalledExactlyOnceWith("en-GB");
         expect(input.value).toBe("");
       } else {
-        expect(location.href).not.toBe(href);
-        expect(pushes).toHaveBeenCalledOnce();
+        const path = route === "tab" ? "/pos/tabs/floor" : "/pos/tabs/counter/view/" + route;
+        await expect.poll(() => location.pathname).toBe(path);
+        expect(pushedPaths(pushes)).toEqual([warning.pathname, warning.pathname, path]);
         if (route === "tab") expect(shell(el)!.activeScreen).toBe("floor");
         else
           expect(

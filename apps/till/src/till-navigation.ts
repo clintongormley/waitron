@@ -24,7 +24,6 @@ import {
   clearDocumentParentAfterBack,
   foundDocumentChanges,
   foundDocumentKey,
-  foundDocumentRefund,
   backTarget,
   historyStepAt,
   pageStep,
@@ -118,23 +117,15 @@ export class TillNavigation {
       replace: (count) => this.#writeWindowStep(count, true),
       writing: () => this.#writingUrl,
     });
-    const foundRefund = () =>
-      this.read(foundDocumentKey) === null ? null : foundDocumentRefund(host);
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
       leave: this.#windowSteps.before({
         isDirty: () =>
           !this.#writingWithinStep &&
           this.#approvedPayTraversal === undefined &&
-          (foundRefund() !== null ||
-            this.#payLocked() ||
+          (this.#payLocked() ||
             (this.#childBack(location.href)?.isDirty() ?? (!this.#withinPay() && leave.isDirty()))),
         request: async (proceed, signal, destination) => {
-          const refund = foundRefund();
-          if (refund) {
-            await refund.requestClose("navigation");
-            return "kept";
-          }
           if (this.#payLocked()) return "kept";
           return (this.#childBack(destination) ?? leave).request(proceed, signal, destination);
         },

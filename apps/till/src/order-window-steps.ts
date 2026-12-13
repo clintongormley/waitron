@@ -13,8 +13,6 @@ import {
 } from "./order-windows.js";
 
 export interface WindowStepsHost {
-  /** Whether the page shown, Pay when `overPay`, takes a step for each window open over it: a
-   * table's order, the floor, the Counter or Pay. */
   takesWindowSteps(overPay: boolean): boolean;
   /** Whether that page is Pay, where only the windows opened over its current screen count. */
   overPay(): boolean;

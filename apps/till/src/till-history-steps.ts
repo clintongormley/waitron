@@ -1,5 +1,3 @@
-import type { LitElement } from "lit";
-
 export const foundDocumentKey = "till-found-document";
 /** How many windows are open over the page shown, each with its own history step. */
 export const windowKey = "till-window";
@@ -106,13 +104,6 @@ export type PayStep = RoutePosition & {
   counterBill?: string;
 };
 export type Step = HistoryStep & { payment?: PayPhase };
-
-export function foundDocumentRefund(host: LitElement) {
-  return (
-    host.renderRoot.querySelector("till-give-back-dialog")?.renderRoot.querySelector("wt-dialog") ??
-    null
-  );
-}
 
 export function retireDocumentStep(
   step: HistoryStep | undefined,

@@ -39,8 +39,7 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** The hosts of Pay's phase windows, besides the refund approval's PIN (`phaseHostOf`): each draws
- * one of Pay's own steps, which carries its own address, so its own window takes no window step. */
+/** Pay's own step already accounts for the phase window, except when Cash replaces collection. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",
@@ -58,8 +57,7 @@ function phaseHostOf(each: Element): Element | undefined {
   return refundApproval || payPhaseHosts.has(host.localName) ? host : undefined;
 }
 
-/** The open windows opened after Pay's current phase window, which is the latest one that is a
- * phase host's earliest open window; none while no phase window is open. */
+/** Each phase host's first window starts a phase. Later windows on that host sit above it. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
