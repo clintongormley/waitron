@@ -48,7 +48,6 @@ export type PrepareRecovery = (
 export type CheckRecoverySource = (
   source:
     { kind: "staged"; stagedId: string } | { kind: "cloud"; pointId: string; masterKey: string },
-  signal?: AbortSignal,
 ) => Promise<void>;
 function invalid(field: string): never {
   throw new AppError("setup.request_invalid", { field });
@@ -225,7 +224,7 @@ export function mountRecoveryPreparationApi(
       const rawSource = body.source as Record<string, unknown> | undefined;
       const source =
         rawSource?.kind === "staged" ? stagedSource(rawSource) : cloudSource(rawSource);
-      await deps.checkRecoverySource(source, c.req.raw.signal);
+      await deps.checkRecoverySource(source);
       return c.json({ status: "clear" });
     }),
   );

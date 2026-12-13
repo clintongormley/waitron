@@ -90,7 +90,8 @@ export interface PreparedStream {
   sourceId: string;
   venue: RestoredVenue;
   /** Only when asked with `readLastWrite`: the generation's newest object, on the location's own
-   * clock; null when it holds none or could not be listed. */
+   * clock; null when it holds none, or when `oldBoxGone` skipped the live check and the listing
+   * failed. */
   lastWrittenAt?: Date | null;
   /** Removes this preparation's scratch folder. */
   discard(): Promise<void>;
@@ -433,7 +434,9 @@ export async function prepareStreamRestore(
           lastWrittenAt:
             checked !== undefined
               ? checked
-              : await newestUpload(store, generation).catch(() => null),
+              : await newestUpload(store, generation, {}, { signal: deps.signal }).catch(
+                  () => null,
+                ),
         }
       : {};
 

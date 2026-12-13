@@ -821,13 +821,10 @@ it("answers clear for a quiet source", async () => {
     tls(),
   );
   expect([response.status, await response.json()]).toEqual([200, { status: "clear" }]);
-  expect(checkRecoverySource).toHaveBeenCalledWith(
-    { kind: "staged", stagedId },
-    expect.any(AbortSignal),
-  );
+  expect(checkRecoverySource).toHaveBeenCalledWith({ kind: "staged", stagedId });
   const fromCloud = await app.request(checkPath, checkRequest({ source: cloud }), tls());
   expect([fromCloud.status, await fromCloud.json()]).toEqual([200, { status: "clear" }]);
-  expect(checkRecoverySource).toHaveBeenLastCalledWith(cloud, expect.any(AbortSignal));
+  expect(checkRecoverySource).toHaveBeenLastCalledWith(cloud);
 });
 it("refuses a body with any other field", async () => {
   const checkRecoverySource = vi.fn(async () => {});

@@ -38,7 +38,7 @@ export interface RecoveryBackupPreview {
   /** A bucket generation can contain several points; activation binds the bytes before migration. */
   readonly activationSourceId?: string;
   readonly createdAt: string;
-  /** A bucket's newest object, ISO, on the location's own clock; absent when none was read. */
+  /** The generation's newest object, ISO, on the location's own clock; absent when none was read. */
   readonly locationWrittenAt?: string;
   readonly environment: "preproduction" | "production";
   readonly nodeId: string;
