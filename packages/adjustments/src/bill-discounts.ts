@@ -387,10 +387,6 @@ export function byQuantityWithin(
 
 type Member = { row: Part; quantity: number };
 
-/** A cluster of at most this many dishes is re-costed whole, cheaper than building its tally.
- * A cluster's dishes only grow, so one with a tally never comes back under it. */
-const UNTALLIED_DISHES = 1;
-
 const priced = ({ row }: Member) => [row.unit, row.priceQuantity, row.unitPrecision];
 
 /** What a filed row of `quantity` at `row`'s price costs. */
@@ -768,13 +764,14 @@ export function workOutBillDiscounts(
       let drop = 0;
       sharesByCluster.forEach((own, cluster) => {
         const members = partsByCluster.get(cluster)!;
-        if (dishesIn(members).length <= UNTALLIED_DISHES) {
-          drop += filedTotal(written(members, [])) - filedTotal(written(members, own));
-          return;
-        }
         const dishes = new Set(
           own.map(({ row }) => (row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!)),
         );
+        // Costing a cluster whole is cheaper than building its tally to move every dish in it.
+        if (!tallies.has(cluster) && dishes.size === dishesIn(members).length) {
+          drop += filedTotal(written(members, [])) - filedTotal(written(members, own));
+          return;
+        }
         touched.set(cluster, dishes);
         const joining = [...dishes].flatMap(piecesOf).map((piece) => ({
           dish: piece,
