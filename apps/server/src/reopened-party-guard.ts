@@ -1,6 +1,8 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
-import { guardParty, requireOpenParty, type PartyCommand } from "./parties.js";
+import { AppError } from "@waitron/shared";
+import { guardParty, partyFamily, requireOpenParty, type PartyCommand } from "./parties.js";
+import "./errors.js";
 
 /**
  * {@link guardParty}, which also admits a party that is not open when its bill `billId` is
@@ -44,4 +46,23 @@ export async function isReopenedIn(
       ),
     );
   return reopening !== undefined;
+}
+
+/** Refuses, as `bill.other_party`, a bill that is neither the party's nor of a party merged into
+ * it, whatever its status; an id naming no bill passes, for the status check after it to refuse. */
+export async function refuseOtherPartysBill(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+): Promise<void> {
+  const [bill] = await tx
+    .select({ partyId: workingOrders.partyId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  if (
+    bill !== undefined &&
+    bill.partyId !== partyId &&
+    (bill.partyId === null || !(await partyFamily(tx, partyId)).includes(bill.partyId))
+  )
+    throw new AppError("bill.other_party", { workingOrderId: billId });
 }

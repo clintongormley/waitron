@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { billDiscounts, parties, workingOrders } from "@waitron/db";
+import { billDiscounts, parties, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPendingDiscounts } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -19,6 +19,7 @@ import {
   cancelItemsRequest,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { discountItemsRequest, previewOf } from "./testing/discount-items.js";
 import { createTable } from "./testing/live-table.js";
 import { expectKeptCancelled, filedNow } from "./testing/kept-cancelled-dish.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -126,6 +127,28 @@ async function discountBill(billId: string, lineId: string | null = null): Promi
     percentBp: 1000,
     note: null,
   });
+}
+
+/** Gives every dish `lineIds` names 10% off in one request. */
+async function discountItems(billId: string, lineIds: string[]): Promise<Answer> {
+  const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+  const { path, body } = await discountItemsRequest(venue.db, billId, lineIds, {
+    reasonId,
+    action: "discount_percent",
+    percentBp: 1000,
+  });
+  return act("POST", path, body);
+}
+
+/** The discounts held on the bill's dishes. */
+function heldOnDishes(billId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ id: billDiscounts.id })
+      .from(billDiscounts)
+      .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
+      .where(eq(workingOrderLines.workingOrderId, billId)),
+  );
 }
 
 function heldDiscounts(billId: string) {
@@ -254,6 +277,36 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect(filedNow(venue)).toEqual(filed);
   });
 
+  it("gives its dishes a discount together in one request", async () => {
+    const before = revisionOf(venue, party.partyId);
+    const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
+    expect(ids).toHaveLength(2);
+    ok(await discountItems(party.reopened, ids));
+    expect(await heldOnDishes(party.reopened)).toHaveLength(2);
+    expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
+    expect(await partyState(party.partyId)).toBe("closed");
+    expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("previews a discount of its dishes together, writing nothing", async () => {
+    const before = revisionOf(venue, party.partyId);
+    const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
+    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+    const { path, body } = previewOf(
+      await discountItemsRequest(venue.db, party.reopened, ids, {
+        reasonId,
+        action: "discount_percent",
+        percentBp: 1000,
+      }),
+    );
+    const held = await heldOnDishes(party.reopened);
+    const previewed = await act("POST", path, body);
+    ok(previewed);
+    expect(previewed.json).toMatchObject({ needsApproval: null });
+    expect(await heldOnDishes(party.reopened)).toEqual(held);
+    expect(revisionOf(venue, party.partyId)).toBe(before);
+  });
+
   it("splits a dish off to a new bill, which lands in the same closed party", async () => {
     const before = revisionOf(venue, party.partyId);
     const moved = await moveDish(party.partyId, party.reopened, "Tarta", { toBillId: null });
@@ -372,6 +425,22 @@ describe("a bill of a closed party that is not reopened", () => {
     });
     expect(await dishNames(party.other)).toEqual(["Octopus"]);
     expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("is refused a discount on several of its dishes while the party's other bill is reopened", async () => {
+    const ids = (await dishesOf(venue, party.other)).map(({ id }) => id);
+    expect(refusal(await discountItems(party.other, ids))).toEqual(notOpen(party.partyId));
+    expect(await heldOnDishes(party.other)).toEqual([]);
+    expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("is refused a preview of a discount on several of its dishes", async () => {
+    const ids = (await dishesOf(venue, party.other)).map(({ id }) => id);
+    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+    const { path, body } = previewOf(
+      await discountItemsRequest(venue.db, party.other, ids, { reasonId }),
+    );
+    expect(refusal(await act("POST", path, body))).toEqual(notOpen(party.partyId));
   });
 
   it("is refused again once its reopening has closed", async () => {

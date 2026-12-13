@@ -38,7 +38,8 @@ The "sent dishes selected" mock-up of 12 Dec, in light and dark (shown to the ow
   change (`split-after-print.ts:80`, read).
 - **Discount.** Free or a percentage, given to each dish. No € amount for several: it could mean each or shared, and the
   whole-bill discount already takes an amount. (My call.)
-- **Approval.** One PIN. Each dish's record names the approver.
+- **Approval.** One PIN. Each dish's record names the approver. (2026-12-13, as built in PR 4 on the watcher's 11:10
+  answer: a dish's record names the manager only when that dish needed the PIN.)
 - **Discount limits count the whole request.** A reason's limit and the bill's limit are judged against the discounts the bill
   already holds (`compRequestOf`, `adjustment-limits.ts:92`, through `readReasonStanding` and `readHeldTakes`). So the box
   gives the dishes their discounts one after another in one transaction, with today's code, and the second dish is judged
@@ -103,7 +104,8 @@ reason and one manager PIN. PR 3 puts it on the screen.
   each dish goes with everything on it still cancellable, as the sheets open without How many.
 
 No `refundHandoff` and no `withFree`: paid bills are left out. A bill that is settled when read is refused
-`tab.not_open` (`assertTabOpen`), checked INSIDE the replayed command, so a retry after a lost reply to a request that closed
+`tab.not_open` (`assertTabOpen`; 2026-12-13, as built in PR 4: another party's settled bill is refused `bill.other_party`
+first), checked INSIDE the replayed command, so a retry after a lost reply to a request that closed
 the bill is answered, not refused. The check is explicit because `cancelItem` accepts `keep_charge` on a paid bill. Every dish must be on the one bill.
 Answer: `{ revision, billRevision, invoice? }`. Share `parseAsk`'s field checks with `line-cancel-api.ts` by moving them to
 `line-cancel-input.ts`, not by copying.

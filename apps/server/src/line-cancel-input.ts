@@ -107,3 +107,31 @@ export function parseLineIds(body: Body): string[] | undefined {
     requireBodyUuid(id, "lineIds").toLowerCase(),
   );
 }
+
+const MAX_DISHES = 100;
+
+/**
+ * Between 1 and {@link MAX_DISHES} dishes, each named by its line or by every portion line of its
+ * till row, no line named twice; `parse` reads what else each dish carries.
+ */
+export function parseDishList<T extends object>(
+  raw: unknown,
+  parse: (dish: Body) => T,
+): (T & { lineId: string; lineIds?: string[] })[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_DISHES) throw invalid("dishes");
+  const dishes = raw.map((item: unknown) => {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) throw invalid("body");
+    const dish = item as Body;
+    const lineIds = parseLineIds(dish);
+    const lineId = requireBodyUuid(dish.lineId, "lineId").toLowerCase();
+    if (lineIds !== undefined && !lineIds.includes(lineId)) throw invalid("lineIds");
+    return {
+      lineId,
+      ...(lineIds === undefined ? {} : { lineIds }),
+      ...parse(dish),
+    };
+  });
+  const named = dishes.flatMap(({ lineId, lineIds }) => lineIds ?? [lineId]);
+  if (new Set(named).size !== named.length) throw invalid("dishes");
+  return dishes;
+}

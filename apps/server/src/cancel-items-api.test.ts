@@ -380,6 +380,31 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.records).toHaveLength(2);
   });
 
+  it("cancels a row in the place of its first portion, whichever portion the request goes by", async () => {
+    for (const first of [true, false]) {
+      const bill = await sent(["Burger", "Pizza", "Burger", "Water"]);
+      const [burger, pizza, again] = bill.ids;
+      await start(burger!, pizza!, again!);
+      const row = first ? [burger!, again!] : [again!, burger!];
+      const answer = await post(
+        await ask(bill.billId, [row, pizza!], {
+          reasonId: venue.reasonId.houseVoid,
+          approver: manager(),
+        }),
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const recorded = await venue.db
+        .select({ lineId: adjustments.lineId, quantity: adjustments.quantity })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, bill.billId))
+        .orderBy(sql`rowid`);
+      expect(recorded, `going by the ${first ? "first" : "second"} Burger`).toEqual([
+        { lineId: burger, quantity: 2000 },
+        { lineId: pizza, quantity: 1000 },
+      ]);
+    }
+  });
+
   it("cancels only what is left of a row and leaves out its dishes already cancelled", async () => {
     const bill = await billWith(venue, [{ name: "Burger", quantity: "3" }, { name: "Pizza" }]);
     const [a, b, c, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
@@ -534,6 +559,19 @@ describe("a repeated request", () => {
     const before = await everything();
     const [row, ...others] = request.body.dishes as object[];
     const dishes = [{ ...row, lineIds: [c, a, b] }, ...others];
+    expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(first);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("answers the same whichever portion of a row it goes by", async () => {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
+    const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    const request = await ask(bill.billId, [[a!, b!], pizza!]);
+    const first = await post(request);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const before = await everything();
+    const [row, ...others] = request.body.dishes as object[];
+    const dishes = [{ ...row, lineId: b, lineIds: [b, a] }, ...others];
     expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(first);
     expect(await everything()).toEqual(before);
   });
@@ -713,7 +751,7 @@ describe("a request refused whole", () => {
     const request = await ask(bill.billId, bill.ids.slice(0, 2));
     const before = await everything();
     expect(await post(request)).toEqual({
-      status: 404,
+      status: 400,
       json: {
         code: "tab.line_not_found",
         params: { tabId: bill.billId, lineId: bill.ids[1] },
@@ -737,6 +775,34 @@ describe("a request refused whole", () => {
     expect(await post(request)).toEqual({
       status: 409,
       json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses another party's settled bill as another party's, and a bill id naming no bill", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    const elsewhere = await sent(["Water"]);
+    const theirs = await ask(elsewhere.billId, elsewhere.ids);
+    const paid = await cashPayment(venue, venue.cookie.staff, elsewhere.billId, "2.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const path = (await ask(bill.billId, bill.ids)).path;
+    const body: Record<string, unknown> = {
+      ...theirs.body,
+      expectedPartyRevision: (await stateOf(bill)).revisions.revision,
+    };
+    const nowhere = randomUUID();
+    const before = await everything();
+    expect(await post({ path, body })).toEqual({
+      status: 409,
+      json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
+    });
+    const missing = {
+      ...body,
+      expectedEdit: { ...(body.expectedEdit as object), billId: nowhere },
+    };
+    expect(await post({ path, body: missing })).toEqual({
+      status: 409,
+      json: { code: "tab.not_open", params: { tabId: nowhere } },
     });
     expect(await everything()).toEqual(before);
   });

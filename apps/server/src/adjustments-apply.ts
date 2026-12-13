@@ -685,9 +685,8 @@ export async function previewAdjustment(
   const { dish } = plan;
   const reduction = swapped?.takes ?? addDecimal(plan.reduction, centsToDecimal(regrouped));
   const replaces = await heldReplacement(tx, ask, plan.held);
-  // `previewDiscountedTotal`'s trial write wakes commit observers even when its savepoint rolls
-  // back, so it runs only for a cancel on a bill holding discounts, whose lines alone show the
-  // wrong figures.
+  // `previewDiscountedTotal` writes the cancel and undoes it, so it runs only for a cancel on a bill
+  // holding discounts, whose lines alone show the wrong figures.
   const shown =
     dish ??
     (ask.action === "cancel" && (await readPendingDiscounts(tx, [ask.orderId])).length > 0

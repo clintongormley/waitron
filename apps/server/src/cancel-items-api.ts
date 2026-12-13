@@ -18,8 +18,8 @@ import { admittedSession, cancelCompletingBill } from "./line-cancel-api.js";
 import {
   parseApprover,
   parseCancellationContext,
+  parseDishList,
   parseFlag,
-  parseLineIds,
   parseNote,
   parseOutcome,
   parseReasonId,
@@ -30,29 +30,16 @@ import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import type { Run } from "./till-api-errors.js";
+import { runBodyLines } from "./till-api-errors.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-const MAX_DISHES = 100;
-
-function parseDishes(raw: unknown): CancelDish[] {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_DISHES) throw invalid("dishes");
-  const dishes = raw.map((item: unknown) => {
-    const dish = asObject(item);
-    const lineIds = parseLineIds(dish);
-    return {
-      lineId: requireBodyUuid(dish.lineId, "lineId").toLowerCase(),
-      ...(lineIds === undefined ? {} : { lineIds }),
-      expectedContext: parseCancellationContext(dish.expectedContext),
-    };
-  });
-  const named = dishes.flatMap(({ lineId, lineIds }) => lineIds ?? [lineId]);
-  if (new Set(named).size !== named.length) throw invalid("dishes");
-  return dishes;
-}
+const parseDishes = (raw: unknown): CancelDish[] =>
+  parseDishList(raw, (dish) => ({
+    expectedContext: parseCancellationContext(dish.expectedContext),
+  }));
 
 function parseAsk(body: Record<string, unknown>): CancelItemsAsk {
   const ask = {
@@ -114,7 +101,6 @@ export function mountCancelItemsApi(
   app: Hono,
   deps: TillApiDeps,
   log: Logger,
-  run: Run,
   pinThrottle: PinThrottle,
 ): void {
   const fiscal = {
@@ -125,7 +111,7 @@ export function mountCancelItemsApi(
     log,
   };
   app.post("/api/parties/:id/cancel-items", (c) =>
-    run(c, log, async () => {
+    runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));

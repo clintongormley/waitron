@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { workingOrderLines, type Transaction } from "@waitron/db";
 import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
@@ -13,17 +12,20 @@ import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TillSaleResult } from "./till-sale.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
+import { refuseOtherPartysBill, requireReopenedBillParty } from "./reopened-party-guard.js";
+import {
+  dishSubmissionId,
+  fingerprintDishes,
+  type DishLines,
+  type SeveralDishesAnswer,
+} from "./several-dishes.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
 import "./errors.js";
 
-export interface CancelDish {
-  lineId: string;
-  /** Every portion line of one till row, `lineId` among them. */
-  lineIds?: string[];
+export interface CancelDish extends DishLines {
   expectedContext: CancellationContext;
 }
 
@@ -48,16 +50,8 @@ export type CancelItemsCommand = Omit<CancelItemsAsk, "approver"> & {
   approver?: CheckedApprover;
 };
 
-export interface CancelItemsAnswer {
-  revision: number;
-  billRevision: number;
-  invoice?: TillSaleResult;
-}
-
-type Named = Pick<CancelDish, "lineId" | "lineIds">;
-
 /** How much of the dish can still be cancelled on an open bill, in thousandths. */
-function cancellable({ lineId, lineIds }: Named, context: CancellationContext): number {
+function cancellable({ lineId, lineIds }: DishLines, context: CancellationContext): number {
   const ids = lineIds ?? [lineId];
   return context.components
     .filter((row) => ids.includes(row.lineId))
@@ -68,7 +62,7 @@ function cancellable({ lineId, lineIds }: Named, context: CancellationContext): 
     );
 }
 
-export const cancellableQuantity = (dish: Named, context: CancellationContext) =>
+export const cancellableQuantity = (dish: DishLines, context: CancellationContext) =>
   thousandthsToDecimal(cancellable(dish, context));
 
 /** Whether any of the dish was fired to the kitchen. */
@@ -86,8 +80,9 @@ async function requireUnchanged(
   tx: Transaction,
   partyId: string,
   ask: CancelItemsCommand,
-): Promise<Named[]> {
+): Promise<DishLines[]> {
   const { billId } = ask.expectedEdit;
+  await refuseOtherPartysBill(tx, partyId, billId);
   const billRevision = await assertTabOpen(tx, billId);
   await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)
@@ -103,12 +98,12 @@ async function requireUnchanged(
         eq(workingOrderLines.workingOrderId, billId),
         inArray(
           workingOrderLines.id,
-          ask.dishes.map(({ lineId }) => lineId),
+          ask.dishes.flatMap(({ lineId, lineIds }) => [lineId, ...(lineIds ?? [])]),
         ),
       ),
     );
   const lineNoOf = new Map(rows.map(({ id, lineNo }) => [id, lineNo]));
-  const dishes: Named[] = [];
+  const placed: [number, DishLines][] = [];
   for (const { lineId, lineIds, expectedContext } of ask.dishes) {
     if (!lineNoOf.has(lineId)) throw new AppError("tab.line_not_found", { tabId: billId, lineId });
     const { dishIds } = await requireRowCancellationContext(
@@ -118,9 +113,13 @@ async function requireUnchanged(
       expectedContext,
       lineIds,
     );
-    dishes.push({ lineId, ...(lineIds === undefined ? {} : { lineIds: dishIds }) });
+    // A row goes in the place of its first portion, whichever one the request named.
+    placed.push([
+      lineNoOf.get(dishIds[0]!)!,
+      lineIds === undefined ? { lineId } : { lineId: dishIds[0]!, lineIds: dishIds },
+    ]);
   }
-  return dishes.sort((a, b) => lineNoOf.get(a.lineId)! - lineNoOf.get(b.lineId)!);
+  return placed.sort(([a], [b]) => a - b).map(([, dish]) => dish);
 }
 
 /** The row's context as it now stands, or undefined where its portions no longer make one row:
@@ -157,7 +156,7 @@ export async function cancelItems(
     fallbackLocale: string;
     complete: (billId: string) => Promise<TillSaleResult | null>;
   },
-): Promise<CancelItemsAnswer> {
+): Promise<SeveralDishesAnswer> {
   const { billId } = ask.expectedEdit;
   return runServiceCommand(
     tx,
@@ -166,13 +165,9 @@ export async function cancelItems(
     "line.cancel-items",
     {
       partyId,
-      dishes: ask.dishes
-        .map((dish) => ({
-          ...dish,
-          ...(dish.lineIds === undefined ? {} : { lineIds: [...dish.lineIds].sort() }),
-          expectedContext: orderedCancellationContext(dish.expectedContext),
-        }))
-        .sort((a, b) => (a.lineId < b.lineId ? -1 : 1)),
+      dishes: fingerprintDishes(ask.dishes, ({ expectedContext }) => ({
+        expectedContext: orderedCancellationContext(expectedContext),
+      })),
       outcome: ask.outcome,
       preparationStarted: ask.preparationStarted,
       expectedEdit: ask.expectedEdit,
@@ -183,7 +178,7 @@ export async function cancelItems(
     },
     async () => {
       let revision = ask.expectedPartyRevision;
-      const cancelOne = async (dish: Named, context: CancellationContext) => {
+      const cancelOne = async (dish: DishLines, context: CancellationContext) => {
         const { lineId, lineIds } = dish;
         ({ revision } = await cancelItem(
           tx,
@@ -200,9 +195,7 @@ export async function cancelItems(
             quantity: cancellableQuantity(dish, context),
             outcome: ask.outcome,
             preparationStarted: wasFired(context) ? ask.preparationStarted : undefined,
-            submissionId: createHash("sha256")
-              .update(JSON.stringify([ask.submissionId, lineId]))
-              .digest("hex"),
+            submissionId: dishSubmissionId(ask.submissionId, lineId),
             reasonId: ask.reasonId,
             note: ask.note,
             approver: ask.approver,

@@ -1128,7 +1128,8 @@ review of #5763):
 - **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
   meal end from the original printing (read, not run).
 - **Other issues that pass no meal end** (read, not run): moving dishes off a bill
-  (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
+  (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`, and for several dishes
+  `discount-items-api.ts`),
   the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
 
 ## Decisions and deliberate limits

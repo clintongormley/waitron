@@ -1,6 +1,5 @@
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   lineServiceCancellations,
@@ -48,6 +47,7 @@ import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { billOwes, finishTable, readFamilyBills, requirePartyClosingEdits } from "./party-close.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
 
 export interface UnservedDish {
@@ -237,9 +237,7 @@ async function finish(
         expectedPartyRevision: await partyRevision(tx, args.partyId),
         expectedBillRevision: bill!.revision,
         outcome: "keep_charge",
-        submissionId: createHash("sha256")
-          .update(JSON.stringify([args.submissionId, dish.lineId]))
-          .digest("hex"),
+        submissionId: dishSubmissionId(args.submissionId!, dish.lineId),
         approver: args.approver,
         refundApprovedBy: args.refundApprovedBy,
         freeItemsChecked: true,
