@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
-import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionSheetPart,
+  chooseOption,
+  endSlideOf,
+  frames,
+  slidIn,
+  SLOW_SHEET,
+} from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import {
   cleanupWidgets,
@@ -161,6 +168,34 @@ describe("till-device-sheet", () => {
       expect(isOpen(el)).toBe(false);
       vi.restoreAllMocks();
     }
+  });
+
+  it("keeps the camera's space, its camera stopped, until the sheet has slid away", async () => {
+    const stream = film();
+    const { el } = await mountSheet();
+    await open(el);
+    el.style.cssText = SLOW_SHEET;
+    await expect.poll(() => stream.getTracks()[0]!.readyState).toBe("live");
+    const camera = scanner(el)!;
+    const fields = el.shadowRoot!.querySelector(".fields")!;
+    // Measured from the camera's top, which moves down with the sheet.
+    const place = () => {
+      const { top, height } = camera.getBoundingClientRect();
+      return [height, fields.getBoundingClientRect().top - top].map(Math.round);
+    };
+    const before = place();
+    expect(before[0]).toBeGreaterThan(0);
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-done]")!.click();
+    await el.updateComplete;
+    await frames(2);
+
+    expect(isOpen(el)).toBe(false);
+    expect(stream.getTracks().every((track) => track.readyState === "ended")).toBe(true);
+    expect(scanner(el)).toBe(camera);
+    expect(place()).toEqual(before);
+    await endSlideOf(el);
+    expect(scanner(el)).toBeNull();
   });
 
   it("lists a printer role's default first, then the others by name", async () => {
