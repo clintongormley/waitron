@@ -77,6 +77,11 @@ export const tenderPayStyles = css`
     margin-top: var(--wt-space-3);
   }
 
+  .actions[slot="footer"] .cancel {
+    --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+    --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+  }
+
   .idle-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

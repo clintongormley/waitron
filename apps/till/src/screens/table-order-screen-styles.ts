@@ -214,8 +214,6 @@ export const tableOrderScreenStyles = css`
     gap: var(--wt-space-4);
   }
 
-  /* Three buttons do not fit on one line of the dialog at phone width, so they wrap rather than
-     squeeze their labels onto two lines each. */
   .line-total {
     font-variant-numeric: tabular-nums;
   }

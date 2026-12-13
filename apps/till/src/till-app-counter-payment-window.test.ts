@@ -13,6 +13,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
   cleanupWidgets,
   mountWidget,
+  resizeTestWindow,
   segmentedButton,
   servedMenus,
   startCounterBasket,
@@ -423,6 +424,37 @@ it("refuses a Counter order over the limit before saving or quoting it, and its 
   expect(dialog(el)).toBeNull();
   expect(api.parkOrder).not.toHaveBeenCalled();
 });
+
+it.each([390, 1024])(
+  "the Counter's Hold window draws Cancel 52 px tall with a 16 px label and keeps Hold large (%i px wide)",
+  async (width) => {
+    await resizeTestWindow(width, 844);
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.loadFrom("large", [{ product, quantity: "1" }]);
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".hold")!);
+    await flush(el);
+    const footer = tender.shadowRoot!.querySelector('wt-dialog [slot="footer"]')!;
+    const inner = (selector: string) =>
+      footer.querySelector(selector)!.shadowRoot!.querySelector("button")!;
+    const drawn = (selector: string) => ({
+      height: inner(selector).offsetHeight,
+      fontSize: getComputedStyle(inner(selector)).fontSize,
+    });
+    expect({ hold: drawn(".park"), cancel: drawn(".cancel") }).toEqual({
+      hold: { height: 62, fontSize: "18px" },
+      cancel: { height: 52, fontSize: "16px" },
+    });
+    expect(inner(".cancel").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      inner(".park").getBoundingClientRect().bottom,
+    );
+  },
+);
 
 it.each([undefined, "F1/7"])(
   "a placed Counter bill offers parts only before invoicing (%s)",

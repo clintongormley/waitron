@@ -459,6 +459,7 @@ test("sizes buttons placed straight in its footer, a link apart, only where an a
       <wt-button slot="footer" variant="link">More</wt-button>
       <wt-button slot="footer">Cancel</wt-button>
       <wt-button slot="footer" variant="primary">Save</wt-button>
+      <div slot="footer"><wt-button>Deeper</wt-button></div>
     </wt-dialog>`,
   )) as Openable;
   el.open = true;
@@ -471,12 +472,12 @@ test("sizes buttons placed straight in its footer, a link apart, only where an a
   host.style.setProperty("--wt-tap-min", "47px");
   host.style.setProperty("--wt-action-font-size", "13px");
   const inherited = [47, "13px"];
-  expect(looks()).toEqual([inherited, inherited, inherited, inherited]);
+  expect(looks()).toEqual([inherited, inherited, inherited, inherited, inherited]);
 
   host.style.setProperty("--wt-form-actions-button-height", "60px");
   host.style.setProperty("--wt-form-actions-button-font-size", "17px");
   const asked = [60, "17px"];
-  expect(looks()).toEqual([inherited, inherited, asked, asked]);
+  expect(looks()).toEqual([inherited, inherited, asked, asked, inherited]);
 });
 
 test("paints from the raised surface token", async () => {

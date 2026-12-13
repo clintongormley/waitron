@@ -61,7 +61,6 @@ export function renderMergeInvoiceQuestion(
       >${text}</wt-button
     >`;
   const simplified = intoName === null;
-  // Three choices do not fit on one line even on a wide till.
   const stacked = phone || !simplified;
   const text = move
     ? simplified
