@@ -27,6 +27,8 @@ it("keeps menu input while the phone switches panes and restores the order contr
   show(false, false);
   expect(search.hidden).toBe(true);
   expect(dock().hidden).toBe(false);
+  show(true, false);
+  expect(search.hidden).toBe(false);
   show(true, true);
   expect(search.hidden).toBe(false);
   expect(root.querySelector("input")!.value).toBe("Soup");
