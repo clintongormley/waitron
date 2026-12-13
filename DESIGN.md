@@ -377,7 +377,7 @@ be found is solid teal from the start.
   boards `b1` frame 2 and `b6` frame 13).
 - **Loading:** the label stays and a small spinner leads it; the button ignores presses but keeps
   focus. In the order screen's foot, Send's spinner takes its room from Send's own side padding (4px
-  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026 18:11).
+  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026).
 - **Card actions** on the dashboard stay secondary at rest and take a teal or red accent only on
   hover, with a fixed minimum width so a row of them reads as one set.
 
@@ -426,8 +426,7 @@ be found is solid teal from the start.
   holding an invalid setting shows its label in the danger colour with the warning triangle after
   it, whether or not it is selected; when selected it keeps the teal underline. A Help badge comes
   after the triangle. Where a phone draws the tabs as sections (Device profiles), the section
-  holding the invalid setting opens, shows its field error and carries no triangle. Owner, 12 Dec
-  2026, "Approve, lane D lands it (Recommended)" (desk `done/20261212-0536-d-5824-tab-warning.md`).
+  holding the invalid setting opens, shows its field error and carries no triangle. Owner, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#navigation)).
 - **Banner:** full width, the venue's logo (or the Waitron lockup) and the legal name on the left,
   the account menu at the right once signed in.
 
@@ -456,8 +455,7 @@ frost fades in with it:
 
 - A sheet at the bottom slides up its own height; a panel joined to the bar slides up out of the bar.
 - A wide panel placed by its button or row moves `--wt-space-4` (16px) from that side and fades in
-  (owner, 12 Dec 2026, "Keep it (Recommended)",
-  `~/waitron-campaign-shared/desk/done/20261212-0952-b-a1975-panel-movement.md`).
+  (owner, 12 Dec 2026; [receipts](docs/developers/design-decisions.md#motion)).
 - A centred window only fades in.
 - A step opened from a menu takes the menu's place without moving, and so does the menu on the way
   back. The table's menu does the same when it opens from the bill's menu: one frost throughout.
@@ -497,13 +495,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 - **Rule:** the month in full and the year. English: `December 2026`; Spanish: `Diciembre de 2026`,
   capitalised as a title. Produced by `formatMonthTitle` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#month-title)).
 
 ### Month in a pick list
 
 - **Rule:** a Spanish month pick list shows the month's name alone, no number: `enero`, not
   `Enero (01)`. Produced by `formatMonthName` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+- **Owner decision:** 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#month-in-a-pick-list)).
 
 ### Week and date range
 
@@ -511,20 +509,20 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. Produced by
   `formatDateRange` in `packages/shared/src/date-time.ts`. A one-day range is written as a
   Single day. Special days still leave the year out unless their dates fall in more than one year.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#week-and-date-range)).
 
 ### Time range
 
 - **Rule:** two 24-hour times joined by an en dash with no spaces, in every language: `10:00–17:00`.
   Produced by `formatTimeRange` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+- **Owner decision:** 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#time-range)).
 
 ### Single day (date with no time)
 
 - **Rule:** the day, short month and year. English: `7 Dec 2026`; Spanish: `7 dic 2026`. Produced by
   `formatAbsoluteDate` in `packages/shared/src/date-time.ts`. Where the year is already on screen,
   the day and month alone (`7 Dec`, `formatDayAndMonth`). Printed paper keeps its own forms.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#single-day-date-with-no-time)).
 
 ### Day and time
 
@@ -541,24 +539,20 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 - **Rule:** 24-hour clock, hour always two digits. English and Spanish: `21:02`, `08:04`. Produced
   by `formatClockTime` (with a locale) in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till
-  (`~/waitron-campaign-shared/desk/done/20261201-0053-F-till-24h-time.md`); 2 Dec 2026, "always the 24-hour clock" left
-  unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907, desk file as under Month
-  title).
+- **Owner decision:** 1 Dec 2026, on the till; 2 Dec 2026, a round 3 call the owner left unchanged (one-of-each spec); confirmed 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#time-of-day)).
 
 ### Relative day
 
 - **Rule:** `Today`, `Yesterday` / `Hoy`, `Ayer`, capitalised when they stand alone; anything older
   reads as a date. Produced by `formatRelativeDay` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907, same desk file
-  as Month title).
+- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#relative-day)).
 
 ### Business day (the venue's trading day)
 
 - **Rule:** short weekday, day and short month, no comma. English: `Mon 7 Dec`; Spanish: `lun 7 dic`;
   with its changeover time `Mon 7 Dec, 06:00`. Produced by `formatBusinessDate` in
   `packages/shared/src/date-time.ts`.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#business-day-the-venues-trading-day)).
 
 ### How long ago
 
@@ -567,11 +561,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
   `wt-relative-time`. In its first minute a waiting pairing request says
   `Asked a few seconds ago` or `Solicitó hace unos segundos`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761,
-  `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor
-  map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`).
-  Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or
-  `Ready 3 min` (Patterns, "The kitchen card").
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card").
 
 ### Durations
 
@@ -580,8 +570,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `1 hour and 5 minutes` / `1 hora y 5 minutos`, produced by `formatDuration` in the same file. No
   screen keeps its own copy (Hours and My hours still write `1 h 05 min` until lane E's A1913). A
   live countdown reads `1:05` (a round 3 call the owner left unchanged).
-- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-durations.md`).
+- **Owner decision:** 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#durations)).
 
 ### Money
 
@@ -600,9 +589,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Rule:** on screens and in email, the true minus sign, never a hyphen: `−€4.50` / `−4,50 €`,
   produced by `formatMoney`, and on A4 paper and its PDFs. A thermal roll, and a PDF copy of it,
   keeps its plain hyphen (see Money); a quantity keeps the hyphen on both.
-- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`);
-  built in #5617, 8 Dec 2026, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1800-e-a1913-land-minus.md`);
-  A4, 10 Dec 2026 12:57, "Yes, land it" (#5698, A1955).
+- **Owner decision:** 7 Dec 2026; built 8 Dec 2026; A4, 10 Dec 2026 (A1955) ([receipts](docs/developers/design-decisions.md#negative-amounts)).
 
 ### Percentages and VAT rates
 
@@ -611,12 +598,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   number and the sign stay on one line; Basque: `% 21`. Produced by `formatPercent` in
   `packages/shared/src/percent-format.ts`, which paper reaches through `formatVatRate` and the
   discount wording.
-- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared
-  helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no
-  exceptions … on receipts and on the screen"
-  (`~/waitron-campaign-shared/desk/done/20261208-0756-n-percent-spacing.md`). Basque keeps its
-  `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261208-1410-n-a1943-land-5594.md`).
+- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026. Basque keeps its `% 21` form on paper: 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#percentages-and-vat-rates)).
 
 ### Quantities and weights
 
@@ -639,14 +621,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared
-  component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07,
-  "Always the amount for each one, on every kitchen screen"
-  (`~/waitron-campaign-shared/desk/answered/20261211-0012-e-a1913-extra-amounts.md`); the `+` lines,
-  11 Dec 2026, 15:39 (`~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`); no
-  `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a
-  weight (Recommended)" for extras
-  (`~/waitron-campaign-shared/desk/done/20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
@@ -676,17 +651,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
   on its list's row and as its order screen's title (`New order` until it has a number); a long
   name is cut with "…", the number never is.
-- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table
-  (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-2057-c-a2012-box-limit.md`), shrinking
-  to 0.6, 11 Dec 2026 12:08, "Keep it (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261211-1204-a-a1991-small-table-names.md`, #5718); the outline,
-  lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
-  recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
-  linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the
-  order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1);
-  a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3`
-  (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the
-  rest, none recorded.
+- **Owner decision:** a name kept inside its table's box, and shrinking to 0.6, 11 Dec 2026; the outline, lane P's; one form per room, 9 Dec 2026 (A1969, the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 and A1988 boards `c1`, `c3`; the rest, none recorded ([receipts](docs/developers/design-decisions.md#peoples-names)).
 
 ### Device, box and printer names
 
@@ -696,10 +661,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `desactivada` or `busy` / `ocupada`, joined by a spaced middle dot: `80 mm · switched off`
   (`printerDetail`, `packages/ui/src/printer-detail.ts`). A device's lists leave out printers
   that are not on its profile. The machine is "box" in English and "servidor" in Spanish.
-- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike"
-  (`~/waitron-campaign-shared/desk/done/20261208-0800-a-5562-printer-line.md`); printers off the
-  profile left out, 8 Dec 2026 21:09 (`…/desk/done/20261208-2104-a-a1812-look-5619.md`); the word
-  box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
+- **Owner decision:** the printer line, and printers off the profile left out, 8 Dec 2026; the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded ([receipts](docs/developers/design-decisions.md#device-box-and-printer-names)).
 
 ### Invoice and document numbers
 
@@ -718,15 +680,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   screens, one line: `Calle Mayor 1, 28013 Madrid` (`joinRegisteredAddress`, which still repeats
   the province until lane E's A1913); on paper, two lines: `Calle Mayor 1` / `28013 Madrid`
   (`addressLines`).
-- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-province.md`).
+- **Owner decision:** 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#addresses)).
 
 ### File sizes
 
 - **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere; a size above zero and under half a
   megabyte in whole kilobytes, `4 kB`; zero is `0 MB`. Produced by `formatBytes` in `packages/shared/src/bytes-format.ts`.
-- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`); kilobytes below half a megabyte are the watcher's ruling of
-  7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
+- **Owner decision:** 7 Dec 2026; kilobytes below half a megabyte are the watcher's ruling of 7 Dec 2026 (A1918) ([receipts](docs/developers/design-decisions.md#file-sizes)).
 
 ### Time zones
 
@@ -739,22 +699,23 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 Each kind of thing that repeats across screens has one shared piece that draws it; a screen never
 draws its own copy, and a look problem is fixed in that piece. Below, "the
 one-of-each spec" is `docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md` and "the till
-spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
+spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`; a spec named by its
+file alone is in `docs/superpowers/specs/`.
 
 ### Period stepper (‹ title › Today)
 
 - **Use:** `periodStepper` (`packages/ui/src/period-stepper.ts`): secondary ‹, the title, ›, then Today; the title keeps the width of the longest one so ‹ and › never move, and is written as Formats' Month title or Week and date range, or as the year alone. For every week, month or year step; a single day stays one date box.
-- **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land" (`~/waitron-campaign-shared/desk/done/20261207-0956-a-5453-stepper.md`).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 11; 7 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#period-stepper--title--today)).
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line). On a table's order it sits in the order's column, above any refusal. A successful Send on the till shows no notice (owner, 11 Dec 2026, "Remove all three", A2007, #5757). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
-- **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line). On a table's order it sits in the order's column, above any refusal. A successful Send on the till shows no notice (owner, 11 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
+- **Owner decision:** notice strip, 12 Oct 2026, `2026-10-19-a798-degraded-trading-design.md` §6; Undo bar, 2 Dec 2026, one-of-each spec, Round 11; `wt-banner` itself: none recorded ([receipts](docs/developers/design-decisions.md#page-banner-and-notices)).
 
 ### "Can't reach the box"
 
 - **Use:** the one failed-load panel (see Couldn't load) with the no-WiFi icon and "Can't reach the box." in bold: `wt-banner variant="panel"`, drawn by `packages/ui/src/danger-panel.ts`.
-- **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong" (`~/waitron-campaign-shared/desk/done/20261207-0042-a-5386-phone-test.md`). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
+- **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#cant-reach-the-box)). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
 
 ### Refusal line
 
@@ -763,7 +724,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **The red line:** the warning sign (`dangerPanelIcon`'s triangle, `packages/ui/src/danger-panel.ts`, 20px), an 8px gap, then the sentence in bold 16px, line height 1.35, in `--wt-color-danger` in both themes, wrapping evenly; 16px below the last field or content and 12px above the buttons; the same on the till, the Dashboard, setup and the box's pages. It stays until the person's next change or press and is read out as an alert. Where the buttons are fixed to the foot of a window or screen, the content above gives up the line's height and the buttons do not move; on a full-page form the buttons move down by its height; no room is kept for it in advance. Drawn once, by `formMessage` and `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`); the box's string-rendered pages take it from their shared form styles (`apps/server/src/guide-pages.ts`).
 - **The floating red box:** pale red, the warning sign, one factual sentence ("This [item] is no longer available.", or the specific reason) and a thin ✕. It always floats, never in the page's flow: on the Dashboard just below a list's headings, where it may cover the first row, or at the top of an open editor's scrolling body; on the till above its bar, or 8px above the floor's paging dots, where that is the only foot. It stays until ✕, the next action, or its cause going away. Drawn by `wt-banner variant="floating-dismissible"` with `ListRefusalActions` (`packages/ui/src/list-refusal-actions.ts`) on the Dashboard, and `RefusalBox` (`apps/till/src/widgets/refusal-box.ts`) on the till.
 - **Not yet moved:** screens still being moved onto these looks show their old one until A2037's parts reach them (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`, "Retired", lists every look that goes).
-- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44 (`~/waitron-campaign-shared/desk/done/20261208-0148-i-a1912-page-refusal-banner.md`, `…/20261210-0418-i-a1912-in-page-panel.md`).
+- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); one look per place, 13 Dec 2026, A2037 spec; the box for lists, 8 Dec 2026, and always floating, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#refusal-line)).
 
 ### Loading
 
@@ -779,7 +740,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   the greyed rows, clear of the panel.
 - **Exception:** where a floating panel would cover an action on the content kept on screen (Schedule's shifts at 390 px, Purchases' invoices at every width, the till's Department transfers list at every width), the panel sits in the page above that content. Purchases and Department transfers leave the content under it ungreyed.
 - **Department transfers:** a tab that fails to load shows its panel under the incoming list, where the tab would open; choices that fail to load show theirs under the field they fill, above Cancel and Save. While Request transfer's destination departments could not be loaded, Save is disabled and Cancel stays; Accept keeps Save, since its table is optional.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41"); one panel per page, 10 Dec 2026 13:32, "Each page shows one notice, and Try again retries the affected sections." (`~/waitron-campaign-k/questions.md`, "OWNER ANSWER — #5693"), the page buttons as built in #5693 (landed 10 Dec 2026); "[thing] could not be loaded." for a failure with no known reason, 10 Dec 2026 12:45, option 1 (`~/waitron-campaign-shared/desk/done/20261209-2300-k-a1915-unknown-cause-wording.md`); Department transfers' place in the exception, its tab and choices panels and the disabled Save, built in #5913 (A1915, landed 13 Dec 2026), inside the owner's "One shared panel", passed by lane P's read 2.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2; 7 Dec 2026, "One shared panel (Recommended)"; the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4; one panel per page, and "[thing] could not be loaded.", 10 Dec 2026. The outline, shadow, table placement and the exception as built (9 Dec 2026), the exception cleared by the watcher (8 Dec 2026), and Department transfers' panels as built (13 Dec 2026), all inside "One shared panel" ([receipts](docs/developers/design-decisions.md#couldnt-load)).
 
 ### Nothing here
 
@@ -790,7 +751,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### List rows
 
 - **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Extras, Options, Menus, Set menus, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, extending Devices and Card readers of 4 Dec 2026; till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §3) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
   in a column pinned to the end under a blank heading, after the status, and keeps the shorter
@@ -810,21 +771,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   49 px on a computer and 53 px on a phone, with its text and its mark centred; a row with three or
   more lines of data is taller. In Translations on a phone, the › opens all the names, and the count
   under a language, such as "4 missing", opens only the missing ones.
-- **Owner decision:** a mark in place of a ⋮ that only held View, on Fiscal filing and the other
-  lists whose rows open, 11 Dec 2026, 12:14 (`~/waitron-campaign-shared/desk/answered/20261211-1213-h-a1844-view-menu.md`);
-  the › chevron and the shorter rows, 11 Dec 2026, 17:56, "› chevron (Recommended)" and "Keep
-  shorter rows (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1748-h-a1844-row-marker.md`);
-  A1844 (#5743); equal row heights in Orders, 12 Dec 2026, 10:40, "I think we should make them all
-  the same height in that case" (`~/waitron-campaign-shared/desk/done/20261211-2154-d-a2000-chevrons.md`);
-  the other lists, 12 Dec 2026, 21:27, "Land it (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261212-2125-d-a2000-5791-land.md`), A2000 (#5791).
+- **Owner decision:** the mark in place of a ⋮ that only held View, the › chevron and the shorter rows, 11 Dec 2026 (A1844); equal row heights in Orders, and the other lists, 12 Dec 2026 (A2000) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **An item named inside text:** where a dashboard window or sentence names an item that has its own address, such as an invoice number in Order details or in Fiscal filing's red conflict notice, or "filing case" in an alert about one open case on the Alerts page, in the Alerts bell, in the alert pop-up or on Box status, the name itself is the link: teal, underlined, normal weight, at the text's own height. It is plain text for a person who may not open that item, and in the conflict notice for a series conflict (which has no case) or a case outside the loaded list. An alert that covers several cases has no link. In customer search each invoice's whole row is the link, for a person with access to Invoices, so its number stays plain text. On the Alerts page's Open and Handled tabs, in the bell and on Box status, a filing incident whose record has one of the newest 200 open cases ends "This record has a filing case.", with "filing case" as the link, for a person who may open Fiscal filing; in every other instance that sentence is left out. Box status shows incidents with the same words as one sentence, which has that ending only when every incident behind it points to the same case; otherwise the sentence has no link, and the row's Go to Fiscal filing button, where shown, opens the list. The alert pop-up shows the same sentence after its message, under the same conditions, for one filing incident or for the alert that one case needs a decision; otherwise it leaves the sentence out. The sentence sits beside the message, or, where it does not fit, below it and in line with its text. When an incident and that alert arrive together about the same case, the pop-up shows the incident's message and the link; a person who may not open Fiscal filing sees the count instead. If the case closes while the pop-up is showing, the message stays and the sentence goes. Any other alerts that arrive together show only their count ("2 new alerts"), with no link. Pressing the message or the count opens the bell.
-- **Decision:** the link, the owner, 4 Dec 2026, "i agree" (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §2, D2 point 6); its look, the watcher, 10 Dec 2026 00:47 (`~/waitron-campaign-h/questions.md`); the conflict notice, the watcher, 11 Dec 2026 21:33 (`~/waitron-campaign-h/questions.md`, #5786); customer search, the watcher, 10 Dec 2026 21:01 (#5728); the case in Alerts, the watcher, 11 Dec 2026 23:44 (#5802); filing incidents in Alerts, the watcher, 12 Dec 2026 03:00 (`~/waitron-campaign-h/questions.md`, #5823); both in the Alerts bell, the watcher, 12 Dec 2026 04:58 (`~/waitron-campaign-h/questions.md`, #5836); the one-case summary on Box status, the watcher, 12 Dec 2026 07:10 (`~/waitron-campaign-h/questions.md`, #5847); filing incidents on Box status, one sentence for the same words, the watcher, 12 Dec 2026 09:23 and 09:42 (`~/waitron-campaign-h/questions.md`, #5858); the alert pop-up, the watcher, 12 Dec 2026 12:00 and 12:45 (`~/waitron-campaign-h/questions.md`, #5890).
+- **Decision:** the link, the owner, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §2); its look and every placement after it, the watcher, 10 to 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with its periods; its zone count, such as "2 zones", opens the zones in place under it, one row per zone with its table count. A zone the person can edit ends in › and opens its plan.
 - **Products' Tree on a phone:** one row per category, product and variant, each level starting 12 px further in. The count under the name ("2 variants") is the only thing that opens a branch; an empty category's count is plain grey text. The price sits beside the name, or below it at the right where a narrow list would squeeze the name. The photo or colour square sits before ⋮.
-- **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes") (`~/waitron-campaign-shared/desk/done/20261207-1401-p-a1920-products-switch.md`, `…-a1920-floor-zones.md`); zones opening in place, 11 Dec 2026 14:11, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1346-d-a1920-floor-plans-phone.md`, #5740); the Tree, 8 Dec 2026 21:00, "Build it as drawn (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1941-d-a1920-tree-drawing-3.md`), and its build, 10 Dec 2026 12:47 (`~/waitron-campaign-shared/desk/done/20261209-2213-d-a1920-tree.md`, #5684).
+- **Owner decision:** the Available switch in ⋮ and zones through the set, 7 Dec 2026; zones opening in place, 11 Dec 2026; the Tree, 8 Dec 2026, and its build, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **A value a device takes from its profile:** on a wide equipment list it is muted, with a muted ↳ before it, and one muted note under the table explains the mark: "↳ comes from the device's profile." A value set on the device itself is in ordinary text with no mark. Supported but not assigned reads a muted None; not supported, or a battery that has never reported, a muted dash (—).
-- **Owner decision:** 4 Dec 2026, frame `m1` (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md`); 11 Dec 2026 17:38, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1628-d-a1851-5749-land.md`, #5749).
+- **Owner decision:** 4 Dec 2026, frame `m1` (`2026-12-04-a1851-devices-and-pairing-design.md`); 11 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Printers and Devices on a phone:** a printer's status word and dot sit at the end of its row;
   what it prints, the reason for a printer problem or an office test page's result sit under the name.
   The Printers page keeps its own lighter green and amber dots (`--wt-color-success-printer-dot`,
@@ -833,15 +787,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   battery reading uses the shared percentage, and an old one has its own "Battery updated" detail.
   A device's details name its profile and its supported equipment, including "no printer" or "no
   card reader" where one is supported and none is set.
-- **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots"
-  (`~/waitron-campaign-shared/desk/done/20261210-2058-d-a1920-printers-devices.md`), on #5726's
-  pictures and its `Design rule change:` lines.
+- **Owner decision:** 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Waiting pairing requests:** Add a device and Add an agent draw each waiting request as a card:
   the name in bold, with how long ago it asked in grey under it, level with two full-size buttons,
   outlined **Deny** then **Pair**, teal where it is the main action. The buttons stay side by side
   wherever they fit, on a phone too (`pairingRequestCard`).
-- **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026 19:04, "Land on green CI (Recommended)"
-  (#5761, `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`).
+- **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Editing a device:** Name and Device profile come first, with no heading; Device profile shows the
   profile's name and kind, as in "Deli till · Till, phone or tablet". Printer, cash drawer and card
   reader fields show only where the profile supports them, under one heading: "Printers and card
@@ -850,16 +801,11 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   checkboxes with no box around it, shown for a till, phone or tablet profile when there is another
   of that kind. "Prep station", for the same kind, asks "Is this till at a prep station?", answered
   "No" or a station's name, with its hint under the field.
-- **Owner decision:** 4 Dec 2026, frame `m6`, "yes as drawn", with fields following what the profile
-  supports (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md`, decision 10);
-  12 Dec 2026 12:18, "Approve, lane D lands it (Recommended)" (#5829,
-  `~/waitron-campaign-d/questions.md`).
+- **Owner decision:** 4 Dec 2026, frame `m6`, with fields following what the profile supports (`2026-12-04-a1851-devices-and-pairing-design.md`, decision 10); 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
   never after the name; **Closed now** stays beside the department's name, and an empty department
   shows **No periods** under its name.
-- **Owner decision:** 11 Dec 2026 17:40, "Row's end, as built (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261211-1740-d-a1920-now-position.md`); Closed now and No
-  periods, the Periods spec (`docs/superpowers/specs/2026-12-01-periods-headings-and-now.md` §1–§2).
+- **Owner decision:** Now at the row's end, 11 Dec 2026; Closed now and No periods, the Periods spec (`2026-12-01-periods-headings-and-now.md` §1–§2) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Staff roles, Access roles and Prep stations on a phone:** a staff role's or station's colour
   square stays before its name. Each detail is named by its wide column heading and a colon, and
   details are joined by " · "; a label stays beside the first word of its value, so a line may end
@@ -868,8 +814,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   on, and Held at the pass only when it is Yes; each screen's name links to its device, at the
   text's own height, separated by commas. Today's note, such as "Closed for today → Grill", is a
   grey line of its own under the details, as a printer's note is.
-- **Owner decision:** 12 Dec 2026 12:20, "Approve, lane N lands it (Recommended)", on #5819's
-  pictures and four named choices (`~/waitron-campaign-shared/desk/done/20261212-0536-n-5819-phone-rows.md`).
+- **Owner decision:** 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Departments and zones on a phone:** a department is a grey band, as on Periods, with its ⋮ menu. A
   zone's drag handle comes before its name, and its notes and details start under the name: setup
   notes first, then one grey line of settings joined by " · ". A department names its service and,
@@ -880,16 +825,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Setup notes in Departments and zones, at every width:** an amber dot, then a sentence with a teal
   link to the fix. "Set up the tax-agency description" is the one note that is a link-style button as a
   whole, level with its dot and about 25 px tall.
-- **Owner decision:** 12 Dec 2026 12:32, "These are fine (Recommended)", on #5837's pictures and five
-  named choices (`~/waitron-campaign-shared/desk/done/20261212-0743-n-5837-departments-phone.md`).
+- **Owner decision:** 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Extras and Options on a phone:** the list's name, with Active or Disabled at the end, then grey
   details joined by " · ": the products or options it offers, then "Used by:" and the product count,
   or "Not used". An extras list with no products starts at its use. The count is a small teal
   underlined link that opens the window listing those products. It stays on one line with its label
   and can be pressed over about 27 px, from 4 px above its words to 8 px below, one of the small
   targets listed in `docs/developers/design-system.md`.
-- **Decision, Extras and Options:** the owner's "Yes, every list (Recommended)" of 7 Dec 2026, above;
-  the count's size, the watcher, 12 Dec 2026 10:21 (`~/waitron-campaign-n/questions.md`, #5859).
+- **Decision, Extras and Options:** the owner's phone rows of 7 Dec 2026, above; the count's size, the watcher, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Menus and Set menus on a phone:** a menu is its name, with its state at the end, then grey
   details joined by " · ": when it was published, "Main menu:" and "Staff menus:" with their periods,
   and "Online:" with its address. "Unpublished changes" (amber dot) and the price clashes (red dot)
@@ -897,22 +840,21 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   with its price at the end, then "Offered on:" and its menus, or "Not on any menu". The period,
   online and menu links are as tall as their text. Both sizes are listed in
   `docs/developers/design-system.md`.
-- **Owner decision:** 12 Dec 2026 21:37, "Yes, land it (Recommended)", on #5870's pictures
-  (`~/waitron-campaign-shared/desk/done/20261212-2135-n-a1920-cut8b-5870-phone-rows.md`).
+- **Owner decision:** 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
-- **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
+- **Owner decision:** 8 Dec 2026, inside phone rows' approval of 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
-- **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
+- **Decision:** the watcher, 7 Dec 2026, inside the owner's ask of 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §1) ([receipts](docs/developers/design-decisions.md#list-rows)).
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or a dialog, on the dashboard and on the till: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Its buttons are 52 px tall with 16 px labels on the till, and 44 and 14 on the dashboard and in setup; a link in the row keeps its own size. Till windows whose buttons sit straight in the window's footer, outside `wt-form-actions` (Join with, Late send, Held orders, the diet filter, the card reader picker, the reprint language and the table bill confirmations), are still 44 and 14 until they move to it. On an upright phone (up to 640 px wide), a till window whose buttons would not fit side by side sets `stacked`: each button takes a full-width row, Cancel or Close on top and the main action under it (Find a bill, Cancel credit, Defer payment, the time window, unsaved changes). On a phone held sideways the time window keeps its buttons in a row, so they do not cover the two times. Where the time window's choices do not fit on one line (from 641 to about 710 px wide), Close stays at the left of the first line and the other choices gather at the right, the one that wraps alone under them with its right edge level. The foot of a till's full-screen panel or order screen: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order not yet paid or sent puts a full-size Park before Pay on a counter paid first, or before Send on one paid afterwards; the Counter's list has New order alone, where Pay sits; once every bill with dishes is paid in full and nothing waits to be sent, Finish table takes Pay and Send's place, beside Menu on a phone and alone on a wide till, until a dish is added), stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
-- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026, A1988 boards `c1`, `c2`, `c6` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
-- **Decision, a till window's buttons:** the approved frames `till/` `cb`, `ce` (27 Nov 2026) and `h2` (11 Dec 2026) draw 52 and 16, and `h2` the stacked phone pair; applied to the till's `wt-form-actions` by the watcher's item A2027 (#5904). The three newly stacked windows, Custom item's margin and the time window's two-line layout follow lane P's reads of A2027 (12 and 13 Dec 2026), not the owner's.
+- **Use:** `wt-form-actions` for a form or a dialog, on the dashboard and on the till: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike. Its buttons are 52 px tall with 16 px labels on the till, and 44 and 14 on the dashboard and in setup; a link in the row keeps its own size. Till windows whose buttons sit straight in the window's footer, outside `wt-form-actions` (Join with, Late send, Held orders, the diet filter, the card reader picker, the reprint language and the table bill confirmations), are still 44 and 14 until they move to it. On an upright phone (up to 640 px wide), a till window whose buttons would not fit side by side sets `stacked`: each button takes a full-width row, Cancel or Close on top and the main action under it (Find a bill, Cancel credit, Defer payment, the time window, unsaved changes). On a phone held sideways the time window keeps its buttons in a row, so they do not cover the two times. Where the time window's choices do not fit on one line (from 641 to about 710 px wide), Close stays at the left of the first line and the other choices gather at the right, the one that wraps alone under them with its right edge level. The foot of a till's full-screen panel or order screen: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order not yet paid or sent puts a full-size Park before Pay on a counter paid first, or before Send on one paid afterwards; the Counter's list has New order alone, where Pay sits; once every bill with dishes is paid in full and nothing waits to be sent, Finish table takes Pay and Send's place, beside Menu on a phone and alone on a wide till, until a dish is added), stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
+- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026 (`2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026, not the owner's ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
+- **Decision, a till window's buttons:** the approved frames `till/` `cb`, `ce` (27 Nov 2026) and `h2` (11 Dec 2026), applied by the watcher's item A2027. The three newly stacked windows, Custom item's margin and the time window's two-line layout follow lane P's reads of A2027 (12 and 13 Dec 2026), not the owner's ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 - **Which side a phone opens:** a bill with no dishes opens on Menu; one with dishes, sent or not, opens on Order.
-- **Owner decision:** "after first being seated, the menu is the right place. after that it should be the order" (A1981, `~/waitron-campaign-k/archive/queue-archived-2026-12-10.md`); Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 02:24 (#5708).
+- **Owner decision:** A1981; Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 - **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
-- **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
+- **Owner decision:** 8 Dec 2026, frame C; the failed slip on the refusal line, 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 
 ### Pop-ups, sheets and dialogs
 
@@ -921,34 +863,34 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Grab bar and shadow:** a sheet that rises from the bottom has a grab bar at every width, 10px under its line (`--wt-menu-sheet-handle-gap`), and the till sheet shadow. A wide panel joined to the bar has that shadow and no grab bar. A wide panel placed by its button or row, and a centred window, have Shadow 2 and no grab bar.
 - **Behind a till sheet:** the screen is frosted, not dimmed (Elevation & Depth, Frost). On a tablet or till, a sheet opened from the order column frosts that column only; the menu and the line between them stay clear, and the shadow of a sheet inside the column stops at that line.
 - **What this covers:** every `wt-step-sheet`, every `wt-row-actions bottom-sheet`, the phone's Menu, and the three windows that rise from the bottom: clocking out, a manager's PIN where it rises, and a dish's options beside the order column. On a tablet or till, Finish and Refund for an overpaid bill stay centred and frost the whole screen. There too, an approver's PIN window opened over a discount question is an ordinary window: centred in the order column, with the scrim over the whole screen.
-- **Owner decision, a till sheet's look:** 9 Dec 2026 21:40, "White over frosted (Recommended)" (`~/waitron-campaign-shared/desk/done/20261209-2128-04-b-a1975-menu-look.md`); the drawings, 10 Dec 2026, "Build it as drawn" (A1975, #5841). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 ( sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3, §10; the owner's "there's a double border at the bottom between join tables and finish table").
+- **Owner decision, a till sheet's look:** 9 Dec 2026; the drawings, 10 Dec 2026 (A1975). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#pop-ups-sheets-and-dialogs)).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §3, §10) ([receipts](docs/developers/design-decisions.md#pop-ups-sheets-and-dialogs)).
 
 ### Tables and their filters
 
 - **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, a bold Total row under a dark line. A column of numbers or money takes the table's `numeric: true` column option: heading and figures on the right, even-width digits (Products, Set menus and Menu Structure's Price; Orders' Total and Still owed; the Adjustment report, Invoices). Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all. A date filter is the one exception: `wt-date-range-filter`, its own chip at the front of the toolbar, naming the range and listing ready-made ranges and From / To; every other filter goes in the Filters panel, never beside it as a chip (`mockups/2026-12-02-report-tables/option-filters-A.png`). Every dashboard table shows its configured toolbar at every list size, including zero rows. Filters sits at the left, Search comes next, and the column chooser sits at the right; a phone list drawn one row per item drops the chooser (see List rows). The number of filters in use sits inside the Filters button, beside the funnel, in every table with the shared Filters button. Till one-choice filters: `choiceChip`.
 - **By department (Overview, Sales & takings):** the department's name stays at the start while the table scrolls sideways, with a dividing line beside it only while there is more to scroll; the table's explanation is in the help bubble beside its heading.
-- **Owner decision, By department:** 11 Dec 2026 11:05, "Yes, for By department on both reports", and 11:24, the explanation "could be behind a help bubble" (`~/waitron-campaign-shared/desk/answered/20261211-0012-d-a1849-report-pins.md`, #5742).
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters" (`~/waitron-campaign-shared/desk/done/20261207-0706-d-filter-tags.md`); Price columns, #5440's `Design rule change:` line (landed 7 Dec 2026, the owner's Round 12 choice); 7 Dec 2026, "A, date as its own chip (Recommended)", which replaces Round 11's chips beside the date (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-filters-beside-date.md`); 7 Dec 2026 at 18:07, “keep the search bar and filter buttons no matter what the table size” (`~/waitron-campaign-e/questions.md`, A1913); the phone toolbar and the count inside Filters, 8 Dec 2026 09:47, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`). Toolbar arrangement follows Lane P’s design read and the watcher’s 17:11 and 18:20 notes in the same file.
+- **Owner decision, By department:** 11 Dec 2026 ([receipts](docs/developers/design-decisions.md#tables-and-their-filters)).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026: tags and shared filters, the date as its own chip (which replaces Round 11's chips beside the date), and the toolbar at every table size; the Price columns, landed 7 Dec 2026 as the owner's Round 12 choice; 8 Dec 2026, the phone toolbar and the count inside Filters. Toolbar arrangement follows lane P's design read and the watcher's notes ([receipts](docs/developers/design-decisions.md#tables-and-their-filters)).
 
 ### Tabs, pick-one bar and on/off pills
 
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
-- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026, #5897).
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026 20:24, "Stacked sections (Recommended)", and the build, 10 Dec 2026 12:48 (`~/waitron-campaign-shared/desk/done/20261210-0003-d-f27-device-profiles.md`, #5691).
+- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026, and the build, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#tabs-pick-one-bar-and-onoff-pills)).
 
 ### Choosing one
 
 - **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`). An option that cannot be used is left out, never greyed. A single fixed option is shown as text, not as a choice.
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
-- **Owner decision:** 8 Dec 2026 14:37, "Adopt; leave out unusable (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1425-p-choosing-one-rule.md`), on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 13:03, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261210-1259-e-a1949-adjustment-approval.md`, #5722).
+- **Owner decision:** 8 Dec 2026, on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#choosing-one)).
 
 ### Expand and collapse
 
 - **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
 - **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a small filled triangle pointing right closed and down open (the order screen's Done and its folded courses, A1984 boards `b1`, `b6`).
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026 (desk 20261209-1731-p-a1984-expand-mark, option 1).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#expand-and-collapse)).
 
 ### Status badges and count badges
 
@@ -974,7 +916,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Dashboard:** one ordinary filled field (`wt-input`), never separate boxes. A wrong or out-of-date code says "This code is incorrect or no longer valid." and never which of the two. On the sign-in card that line sits above the button and marks no field; in Account settings it sits under the code field.
 - **Till:** six boxes over the till's one keypad (frame `s4-till-code` for the boxes; the keys are the square ones with Clear, as in PIN and approval steps).
-- **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` §6); as built on the Dashboard, 13 Dec 2026 13:43, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-2248-d-a2010-cut2-reset-code.md`, #5902).
+- **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`2026-12-11-a2010-account-section-design.md` §6); as built on the Dashboard, 13 Dec 2026 ([receipts](docs/developers/design-decisions.md#a-code-from-an-email)).
 
 ### Focus ring
 
@@ -983,7 +925,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Marks that are not focus:** an outline that says something is selected, in error or refused stays after a tap or click; one drawn like the ring uses `--wt-state-outline`.
 - **Till keypad:** on a touch screen a tapped key keeps its resting border; under a mouse the border turns teal.
 - **Fold-open headings:** on a touch screen a tapped heading keeps its resting background, white where the section paints its heading white; under a mouse it takes the hover tint, and the keyboard still gets the ring.
-- **Owner decision:** the ring on underlined fields, 4 Dec 2026, "Everything on this page" (`docs/superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md` §8, F32); no ring after a tap, 11 Dec 2026 12:16, "dropping the focus ring here should apply everywhere" (A2001, #5787); the keypad, 12 Dec 2026 10:41, "Remove the key's edge first" (`~/waitron-campaign-shared/desk/done/20261211-2233-e-a2001-focus.md`); the marks that stay, the watcher, 11 Dec 2026 19:57; fold-open headings follow the same no-ring-after-a-tap decision (A1984, #5919).
+- **Owner decision:** the ring on underlined fields, 4 Dec 2026 (`2026-12-04-a1849-device-profiles-redesign-design.md` §8, F32); no ring after a tap, 11 Dec 2026 (A2001); the keypad, 12 Dec 2026; the marks that stay, the watcher, 11 Dec 2026; fold-open headings follow the same no-ring-after-a-tap decision (A1984) ([receipts](docs/developers/design-decisions.md#focus-ring)).
 
 ### PIN and approval steps (till)
 
@@ -992,7 +934,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Setting someone's PIN:** picking a name in ☰ > Set someone's PIN first asks about any unsaved work, then opens the full-screen panel Change PIN uses (`apps/till/src/widgets/till-manager-pin.ts`): **‹ Cancel** in the top bar; the person's initials, "{first name}, choose your PIN" and "Set up by {manager}"; the dots, the keypad, and a full-width **Next**, then **Save** after the second entry. Two PINs that differ go back to the first entry, with the message in the dots' place, so the keys do not move. Save and Cancel both end the manager's sign-in, because the colleague is holding the till; after Save, sign-in shows "PIN saved" in muted text under its heading.
 - **Approval inside a sheet:** a till sheet that needs someone else's approval asks for it as its own step, not in a window over the sheet: what is being approved, **Who approves**, the dots, the keypad, then **Cancel** and **Authorise** side by side at the bottom. That step has no Back at its top; Cancel returns to the step before with every choice kept. Drawn by `approvalStep` (`apps/till/src/widgets/approval-step.ts`) in a dish's Cancel, Discount and an extra's Cancel. The other approvals still open `till-supervisor-override-dialog` as a window or a sheet of its own; A2015 gives that window this step's look.
 - **A wrong PIN:** on every PIN keypad (sign-in, the kitchen's PIN window, a manager's approval in its window, step or sheet, setting someone's PIN, changing your own), the dots fill `--wt-color-danger` and shake sideways for about 300ms (with reduced motion they only turn red), and "Wrong PIN." in bold `--wt-color-danger` takes the prompt's place at the same size, so nothing moves and the keys stay put. No box, nothing to dismiss. "Too many wrong PINs." and the seconds left while the box makes that person wait use the same line. The first digit of the next try clears the red and brings back the prompt. Authorise keeps its primary fill, pale while it cannot be used.
-- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); a wrong PIN, 13 Dec 2026, "wrong pins should be a dots-turn-red and shake, and a red text message instead", then "Yes, as drawn (Recommended)" (A2037 spec, frame `e1b`); Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (`~/waitron-campaign-shared/desk/done/20261212-2012-d-a2010-set-someones-pin.md`, #5891).
+- **Owner decision:** the step and Cancel at the bottom, 11 and 12 Dec 2026; the dots, 11 Dec 2026 (`2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026; a wrong PIN, 13 Dec 2026 (A2037 spec, frame `e1b`); Authorise's fill, the watcher, 11 Dec 2026; setting someone's PIN, frame `m2` and 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#pin-and-approval-steps-till)).
 
 ### Colour pickers
 
@@ -1022,32 +964,28 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   as the Waiting for you rows do. The person's row is spoken as their name, their clock state, then "My
   hours" and the number. These questions put nothing on ☰ itself: its number is for incoming transfers,
   and its dot means "on a break".
-- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your
-  hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`
-  (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your
-  time has gone: 12 Dec 2026, "Name and My hours (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
+- **Owner decision, the count:** 9 Dec 2026; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`; which rows, now that Your time has gone, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
 - **Owner decision, You and Set someone's PIN:** frames approved 11 Dec 2026, A2010 `t1`–`t5` and `m1`
   ("Current drawings").
-- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
+- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
 
 ### The floor map's Key (till)
 
 - **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width, and once on All zones, in its own row above the cards. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While a notice sits over a room's map ("Can't reach the box", a refused booking move) the Key is not shown, an open one closes, and no table moves.
 - **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours and every border under Borders. Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows.
 - **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words. A1974 (one alert per table) is to change the map's words for lateness, so it changes the Key too.
-- **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built in #5688, none recorded from the owner.
+- **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built, none recorded from the owner ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
 
 ### Answering "Check the table" (till)
 
 - **Use:** two secondary buttons, **Snooze 5 min** and then **Checked**, side by side on a line of their own under the warning's words, their left edge level with the words, 44 px tall. The same two, in the same order, wherever staff can answer: the table's row in the floor's jobs list (`apps/till/src/screens/floor-job-list.ts`), and the warning strip (`tableWarningBand`, `apps/till/src/widgets/table-status.ts`) in the menu that opens when a table is held on Tables and at the top of the order.
 - **What they do:** Snooze 5 min hides the warning for five minutes. Checked clears it and restarts the department's full quiet-table countdown. While either is being sent, both are greyed. "Take the order" has Snooze 5 min alone.
-- **Owner decision:** 12 Dec 2026 10:50, approved as shown, with "Don't stack on cards" (`~/waitron-campaign-shared/desk/done/20261211-2350-b-a1974-checked.md`, #5792).
+- **Owner decision:** 12 Dec 2026, approved as shown ([receipts](docs/developers/design-decisions.md#answering-check-the-table-till)).
 
 ### Top bar and title row
 
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
-- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
 
 ### Sub-page heading
 
@@ -1076,7 +1014,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Left:** the Waitron lockup (`wt-waitron-lockup`, 26 px; 18 px on a phone), then the board's name in bold at 26 px (22 px on a phone): Pass, the station's name, or Stations. On a station board, "n dishes to make" follows the name, muted at 18 px; nothing else does. On a phone the count sits on its own line under the row; on a wider screen it moves there only when it does not fit beside the name.
 - **A long name:** one that does not fit beside the logo moves whole to its own line under the logo row, with the count under it; a word breaks only when it cannot fit on a line of its own.
 - **Right:** on a single station, a quiet Close for today, or Open (on a phone it sits below the header); then Columns, a secondary button with its icon and word (the icon alone on a phone), which opens that board's own columns. A Pass display has no Columns: it shows a grey View only status badge (`wt-lozenge`) and always shows its three work columns. Last, a 48 × 48 px ⋮ that opens a 300 px menu of 52 px rows: Language, Theme, a divider, Help, About Waitron, and Choose another device on demo and development boxes only.
-- **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §1, answer 5 ("one header row including the logo", "by logo, i meant the waitron logo") and answer 8 ("Yes, write it up"), frames `k2` and `k12`, 11 Dec 2026; built in #5927, which the watcher cleared on 13 Dec 2026 with the ⋮ as drawn (lane E's questions file, 12:34).
+- **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §1, answers 5 and 8, frames `k2` and `k12`, 11 Dec 2026; the build, with the ⋮ as drawn, cleared by the watcher on 13 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-kitchen-device-header-station-pass-and-pass-display)).
 
 ### The kitchen card (Station, Pass and Pass display)
 
@@ -1089,7 +1027,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **A dish's state word:** 16 px and muted, with Ready bold in green. A held dish says Held when another dish on the card has been sent or is waiting for the pass; on the Pass and the Pass display, only dishes shown there that the pass can act on count, and the held dish keeps the dashed line above it as well.
 - **A finished dish on Station, on a card outside the Ready column:** amount and name struck through in muted ink, Ready under them, and a quiet Undo button (`wt-button`, secondary), 52 px tall and at least 110 px wide. Undo sits at the right, beside the name when the longest word of the name and its details fits, and below otherwise; on a card less than 300 px wide inside, a dish with a plain count keeps Undo beside it only when the count and the whole name fit on one line, and a long note wraps without moving Undo. A dish with a guest's allergy warning, still 19 px extra bold, gives its details the full row, with Undo below. Undo sends back that row alone, with all the portions grouped in it, even on a Whole ticket card.
 - **Overview on Station:** starts hidden on a screen less than 1200 px wide. Columns can show it, and a layout saved on the device wins.
-- **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821); the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026 12:22, "Approve both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0556-e-a2008-tablet-rows.md`, #5834 and #5846); Overview's starting state, the same spec, §3.8.
+- **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1); the dish rows with the question's name, the card and its late dashes, and the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026; Overview's starting state, the same spec, §3.8 ([receipts](docs/developers/design-decisions.md#the-kitchen-card-station-pass-and-pass-display)).
 
 ### Drag, and the box's plain pages
 
@@ -1104,12 +1042,13 @@ frames live outside the repository. Below, `mockups/` is `~/waitron-campaign-sha
 `till/` is `mockups/2026-11-26-till-handheld-redesign/`, `shots/` is the main checkout's
 `~/workspace/repos/waitron/.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and desk
 files are the owner's answers in `~/waitron-campaign-shared/desk/`. "Set aside" names an older
-drawing that no longer counts. A screen with no entry: see the last part, "Screens with no approved drawing".
+drawing that no longer counts. The desk files, the owner's words and the pull requests behind
+these approvals are in [design-decisions.md](docs/developers/design-decisions.md). A screen with no entry: see the last part, "Screens with no approved drawing".
 
 ### Till
 
 - **Every till sheet's surface, how it comes in, and the screen behind it:**
-  `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec, built in #5841.
+  `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec.
   They win over every older picture below that draws a sheet over a dark layer, and over the round 1
   sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules:
   Patterns, "Pop-ups, sheets and dialogs"; Motion.
@@ -1120,16 +1059,13 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   Later words win for the zone sheet: the Counter entry, board `c4`; and for `key.html`, at every
   width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9. The two zone arrows
   stand at the ends of the paging dots, above the bottom bar, on every floor page, not halfway up
-  the map (owner, 10 Dec 13:49, desk `answered/20261210-0011-o-a1987-all-zones-phone.md`; the build,
-  11 Dec 15:51, "Yes (Recommended)", #5682). Splitting a table (`split.html`) has no "T8 takes…",
+  the map (owner, 10 Dec). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
-  "+€x" for a paid addition (owner, 11 Dec 16:26 and 17:38, #5767).
+  "+€x" for a paid addition (owner, 11 Dec).
 - **One alert per table, in its own zone (only Checked is built, #5792):**
   `mockups/2026-12-09-one-alert-per-table/`
   `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone
-  list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way (desk
-  `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes
-  (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`): a room's page shows only that
+  list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way, and the last drawings, 12 Dec, "Yes, the line goes": a room's page shows only that
   room, with no "ready to hand over" line either. Set aside: `a2c`.
 - **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
   line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window
@@ -1141,12 +1077,11 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   and `e1`, `e2` and the `t-r*` pictures without `-line`.
 - **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
   `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
-  §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
-  opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`). Set aside: frame `m`'s
+  §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec; opening look 7 Dec. Set aside: frame `m`'s
   top tabs. Later words win: All zones gives every counter the device can use a card after the
   room maps, busy or quiet (the Counter entry, board `c4`).
 - **Floor ☰ menu:** `mockups/2026-12-09-calmer-phone-till/` `m1a`–`m1h` (the first layer by rights
-  and state, and `m1e` the Cash layer). Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec ("Build it as drawn"). What This
+  and state, and `m1e` the Cash layer). Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec. What This
   device opens: `#phone` of the 1 Dec file below, without second lines. Set aside: `set-aside/` in
   that folder; the 1 Dec file's `#top-busy`, `#top-quiet`, `#bills` and `#wide`; `aj` 1's one-layer
   ☰; `floor-menu.html`.
@@ -1159,14 +1094,12 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
   button). Selecting and dragging new dishes and the selection foot: `till/` `af` 2–3, `bi`; seating
   a party: `till/u`. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10.
-  Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the
-  same at every width, 9 Dec, the owner's words "things should be consistent between the two
-  layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws). Set aside:
+  Approved 9 Dec (the spec's status line); the same at every width, 9 Dec (spec §10, which `b6` draws). Set aside:
   `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`.
 - **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
   `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
-  §4. Approved 27 Nov; veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`). Set aside:
+  §4. Approved 27 Nov; veil 30 Nov. Set aside:
   `period-line-light.png`, `-dark.png`.
 - **Dish options sheet:** `mockups/2026-12-09-order-screen-quieter/b3` frame 10: no course field;
   a required choice starts unpicked unless the venue set a default. Spec:
@@ -1185,15 +1118,13 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   2 Dec. Set aside: `void-approaches.html` B and C.
 - **Taking dishes off a bill:** `mockups/2026-12-08-cancel-items/`: Remove on an unsent dish's ⋮ with
   its Undo bar (`c1`, `c1b`); dishes still unserved at Finish table, all on one sheet (`c7`, `c7b`,
-  `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec 20:47 and 20:48, "A: one sheet
-  (Recommended)" and "Yes, add Remove (Recommended)" (desk `done/20261208-1936-b-a1952-1-…`, `-2-…`);
+  `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec;
   `c5`, 11 and 12 Dec. Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back
   and for the dots. Set aside: `c8`, `c10`, `c12`, `c13`.
 - **Close without paying (the ⋮ menu's last row; not built yet):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
   was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
-  "Cancel Bill 1". The list is read-only, in three groups: Served, Sent and Held. Approved 9 Dec
-  18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
+  "Cancel Bill 1". The list is read-only, in three groups: Served, Sent and Held. Approved 9 Dec.
   Patterns, "PIN and approval steps", wins over `b3` for Cancel and the dots. Set aside:
   `mockups/2026-12-08-cancel-bill/`.
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
@@ -1201,49 +1132,42 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
   is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. In both
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
-  line, sits above Finish table (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`). In both
+  line, sits above Finish table (approved 12 Dec). In both
   menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
-  Guests carry the two-person icon (`menu-guests`, #5895). Move dishes: `till/h` 3; a table's
+  Guests carry the two-person icon (`menu-guests`). Move dishes: `till/h` 3; a table's
   long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
   (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`.
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
   `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
-  keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`). Later
+  keypad became full size, compact sideways. Later
   words win: Pay's first view is the guest's bill whether or not tips are on, and tips start on
   for a new venue (owner, 9 Dec, A1984 spec §6). A guest paying for their dishes on Items sees the
   share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table and the
   bill's total with no guest's place: "Table 4 · bill €73.20". Pay the rest after that always shows the
-  whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec
-  10:47, "Rest: whole-bill screen", desk `done/20261211-2322-o-5788-items-tip.md`, #5788).
+  whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec).
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
-  where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec 14:18,
-  "Approve, use Cancel payment" (desk `done/20261211-1414-i-a2002-demo-reader-drawing.md`): the real
+  where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
 - **Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen
   and docked):** the screen as #5508 built it on `main` (`apps/till/src/widgets/paid-screen.ts`),
   drawn to `mockups/2026-12-08-paid-foot/` frame C (`C-*`); its pictures are
   `~/waitron-campaign-o/receipts/o15a/r11d/` and `r11e/`. Spec: till redesign §7.11, §14.5.
-  Approved 8 Dec 20:41 (desk `done/20261208-1923-b-a1953-paid-foot.md`). Where the build and frame
+  Approved 8 Dec. Where the build and frame
   C differ, the build wins: the slip link's tap is 44 px tall sideways, not C's 36 px. Two scrolls
   are accepted: in the Counter's docked pane, on a window under 752 px tall, when a dish is still
   owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each,
-  the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec 07:16 and 10:04,
-  `~/waitron-campaign-o/questions.md`). Set aside: the slip link in the foot in `till/` `k` 4 and
+  the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec). Set aside: the slip link in the foot in `till/` `k` 4 and
   `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
 - **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
-  `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved
-  30 Nov (`~/waitron-campaign-o/questions.md`, "Matches").
+  `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov.
 - **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
-  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov (desk
-  `done/20261129-0715-B-a1621-6b-frames.md`).
+  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov.
 - **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
   zones, the number slip joined to the receipt):** `mockups/2026-12-09-counter/` `c1` to `c6`
   (`-dark` alike, rendered but not reviewed by the owner). Spec:
-  `2026-12-09-counter-on-the-new-order-column-design.md` (A1988). Approved 9 Dec (the spec's status
-  line: the six boards and the owner's "go"), the owner's words: "it needs to be update completely
-  to match the handheld design". The order column is the Order screen entry's, piece for piece;
+  `2026-12-09-counter-on-the-new-order-column-design.md` (A1988). Approved 9 Dec (the spec's status line). The order column is the Order screen entry's, piece for piece;
   only what follows is the Counter's own.
   - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
     by its name and count; three columns side by side on a till, where an empty one keeps its
@@ -1252,9 +1176,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
     a preparing one they turn amber, then red, when it is late), the amount at the right unless it
     has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
     which also hands it over. The muted dishes are one line, `2 × Croqueta, Caña`, cut with `…`;
-    a row opened to its full dish list shows the list instead (owner, 11 Dec 2026, 15:39, "Hide
-    summary when open (Recommended)", `~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`;
-    `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`). No ⋮ on a row. New order is the main button at the foot, where Pay
+    a row opened to its full dish list shows the list instead (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`). No ⋮ on a row. New order is the main button at the foot, where Pay
     sits on the order screen. The bottom bar stays on the list at every width.
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
@@ -1262,79 +1184,62 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
     order not yet paid or sent asks "Leave this order?" with Park, Discard (red) and Keep ordering
     (a link). ⋮ is the bill menu's sheet with the rows Full invoice, Name this order, Kitchen
     note, Discount the bill, Move to a table, then Discard in red, last (A1972's payment left for
-    later joins it, under the word A1972 settles); the discount words are the table's, never
-    "Comp" (owner: "we need the same discount terminology we use in table orders").
+    later joins it, under the word A1972 settles); the discount words are the table's, never "Comp".
   - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
     at Pay on a counter paid first and at Send on one paid afterwards, and only when the order
     sends something to a preparation station; a drink poured on the spot goes straight to
     payment. Its parts, each only where it applies: Name for collection (a counter without
     numbered tickets; required), Eat here or take away? (a counter whose dining the till
     chooses), Allergies?; then Pay €x or Send n, and Cancel. With numbered tickets, Send's sheet
-    says "A number slip prints for the customer." The owner: "I think this is like allergies - we
-    need to ask once, whether it be before parking or before sending or paying".
+    says "A number slip prints for the customer."
   - **Zone list and All zones** (`c4`): All zones first, then the seating areas under Seating and
     the counters under Counters (the labels only when the device has both). A seating area's
     alert is only a dot in its most urgent alert's colour; a counter row says only "2 ready",
     muted, then the dot of its most urgent late order, in line with the seating areas' dots.
     All zones gives each counter a card (name with ›, its alert's dot, Ready with the
     ready orders' numbers and names, Preparing, Parked, a zero muted). The swipe and arrow loop
-    starts at All zones, then the rooms; counters are not in it. The owner: "the alert in the
-    dropdown is very long - we should just signal the colour of the alert".
+    starts at All zones, then the rooms; counters are not in it.
   - **Paper** (`c5`): on a counter paid first with numbered tickets, one piece of paper: the
-    number slip, a partial cut, then the receipt, unchanged, its Veri\*Factu QR at its top. The
-    owner: "the verifactu qr has to be at the top, but i think it can go under the order number
-    (we can treat it as two joined tickets)". The slip prints alone at Send on a counter paid
+    number slip, a partial cut, then the receipt, unchanged, its Veri\*Factu QR at its top. The slip prints alone at Send on a counter paid
     afterwards, and when the receipt is emailed.
   - **Set aside:** the till redesign's Counter screen (§9.8: New order in the middle of the page, "Open
     orders", `ad` 1's To do section) and today's Counter column (its "‹ Counter" bar, service line,
     printer line, Take away chip, "Receipt: Catalan" bar, 44 px Park, row ⋮ and Discount buttons).
 - **Counter after part of an order is paid:** `mockups/2026-12-04-counter-part-payment/png/` `B-*`,
   `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`); on 5 Dec `s4a`'s muted "… was paid as No. 42."
-  line went: the order shows only its rows and total (desk `done/20261205-0506-h-o10d-till-rounds.md`).
+  line went: the order shows only its rows and total.
   Later words win: `s4a`'s order screen is the Counter entry's (`c2`, `c3`).
 - **After payment (Find a bill, receipt):** `till/` `be`, and `bf` with the actions of
   `mockups/2026-12-08-one-refund-window/` `7-receipt`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
   are found with a filter. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md`
-  §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026, the owner's words: "it
-  should be one results table, that allows you to filter on overpaid bills should you so choose"
-  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-find-bill-rows.md`). Set aside: `6a-find-bill-*`'s Overpaid group.
+  §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026. Set aside: `6a-find-bill-*`'s Overpaid group.
 - **Refunds (reopen a closed bill, the refund window, View payments, move a payment):**
   `mockups/2026-12-08-one-refund-window/` `1-closed` to `8-closed-underpaid`. Spec:
-  `2026-12-08-one-refund-window-design.md` §4. Approved 8 Dec, the owner's words: "looks good" (the
-  spec's Drawings note). Later words win: receipt numbers and quantities follow Formats, not the
+  `2026-12-08-one-refund-window-design.md` §4. Approved 8 Dec (the spec's Drawings note). Later words win: receipt numbers and quantities follow Formats, not the
   frames ("T-0412", "1 Croquetas"; its `NOTES.md`); the frames' "How to refund" is "Refund method"
-  in English (owner, 12 Dec 2026, #5874), and stays «Cómo devolver» in Spanish. Set aside: `till/` `bg`; `till/` `bh`, Change how
-  it was paid ("Drop it", owner, 8 Dec 15:49, desk `done/20261208-1523-o-change-how-paid.md`).
+  in English (owner, 12 Dec 2026), and stays «Cómo devolver» in Spanish. Set aside: `till/` `bg`; `till/` `bh`, Change how
+  it was paid (owner, 8 Dec).
 - **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
   `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
   `T6-unsent` (till), with their `-es` frames; pictures in
   `~/waitron-campaign-l/receipts/adviser-advances/piece4-drawing/`. Plan:
-  `docs/superpowers/plans/2026-12-05-adviser-advances-piece4.md`. Approved 7 Dec 18:06 (desk
-  `done/20261207-1745-l-advances-piece4-frames.md`). Later words win, same answer: the date uses the
+  `docs/superpowers/plans/2026-12-05-adviser-advances-piece4.md`. Approved 7 Dec. Later words win, same answer: the date uses the
   browser's own box, the till says «Aplicar», no "Invoice" label sits over Receipt / Full invoice,
   Pay is teal when nothing is unsent, and `B2b`'s refusal names €3,000.00.
 - **Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen
   bill):** `mockups/2026-12-07-a1914-reopen-left-unpaid/` R1, R1-es, R6, with R2, R1b and the
   Counter row `R2-counter-390-light` (pictures in `~/waitron-campaign-l/receipts/a1914/drawing/`).
-  Spec: plan `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md` §4, §6. Approved 7 Dec
-  19:15 (desk `done/20261207-1850-l-a1914-reopen.md`); the Counter, 21:48
-  (`done/20261207-1950-l-a1914-counter.md`). Later words win: the tiles read "Defer payment" and
-  "Reopen bill", with no hints (owner, 7 Dec 21:47, `done/20261207-1950-l-a1914-reopen-wording.md`).
+  Spec: plan `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md` §4, §6. Approved 7 Dec; the Counter, 7 Dec. Later words win: the tiles read "Defer payment" and
+  "Reopen bill", with no hints (owner, 7 Dec).
 - **Find a bill's collection window, paying the bill (one Pay button; the connected reader):**
   `mockups/2026-12-08-collection-reader/proposed/` P0-window, P0-counter, P1-pay, P2-no-reader,
   P5-declined, P6-pay-cash, P7-pay-other-card (drawn to the Payment entry's `till/bd`); at the reader
   C3-at-reader and Paid C4-paid (each `-en`/`-es`, `-390-light`/`-dark`; side by side in its
   `compare/09`–`12`). Plan: `docs/superpowers/plans/2026-12-08-a1945-collection-window-reader.md`
   Task 0. Drawn to the owner's 8 Dec answers on where the Pay button goes and what it opens.
-  Approved 9 Dec: "Build it (Recommended)" (13:39, desk `done/20261208-2210-b-a1957-one-pay-look.md`).
-  The owner's words: "open pay's screen, the back label can just be "Back""
-  (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay
-  button which links to the standard pay window with the three choices? so we don't have all the
-  choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`). A
-  Counter order gets the same choices as a table bill, set by the bill's state: "there should be no
-  distinction between a counter and a table bill, only if (eg) the bill is already open" (owner,
-  9 Dec 13:38, same desk file as the approval). Set
+  Approved 9 Dec. The owner's words: "open pay's screen, the back label can just be "Back"". A
+  Counter order gets the same choices as a table bill, set by the bill's state (owner, 9 Dec). Set
   aside: the window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es
   and R6; options A and C's other frames.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
@@ -1343,31 +1248,28 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). Later words win for
-  a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec, built in
-  #5806). There each question is one plain line, with no line under the title; the answer that
+  a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
   changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
   They also win for
   when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
   questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
   next clock-in. For the ☰ menu's own look, see its entry, not these frames; the count sits on the
-  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. My hours' day is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames. From 800 px wide the week and month take the day's rounded group (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)", desk `done/20261212-0652-o-my-hours-week-wide.md`); below that, `cb` still shows the week. Fix my hours is `h2a`, `h2d`, `h2`, `h2e`, `h6` and `h7` there (same approval; #5857, #5897), replacing `cb` 3's full screen and its "Which time" picker. `h2b-add-break-1` to `-4` there add its Add a break (owner, 12 Dec 2026, "Yes, as drawn (Recommended)", desk `done/20261212-1245-o-a1979-add-break-drawing.md`; #5897), and win where the older frames show no Add a break; the two refusal sentences in that drawing's README are out of date. It is a `wt-dialog` holding the day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked would be …" in full words, then Why. The day's rota shifts are pills just above the times ("Rota 17:00–23:30"), in time order and one under the other when they do not fit, with fixed-width digits. Each fills the clock-in and clock-out of the clocked shift nearest its own times, is pressed while both match, and on a second tap puts back the times the window opened with. A rota shift whose nearest clocked shift already belongs to a closer rota shift has no pill; a day with no recorded times shows every pill. A shift ending after midnight reads "20:00–00:30 (+1)". Break start and Break end sit side by side from 800 px wide and one under the other below that. Add a break, a text button in the link colour, is at the left under each shift's Clocked out once the shift has both times. It puts an empty Break start and Break end before that Clocked out, both required, with the cursor in Break start and a grey Remove added break under them at the right; only a break added in the window has Remove, and it stays where it was added, whatever its time. "Worked would be …" counts it once both times are in. A recorded break that was never ended has an empty Break end with no star; left empty, the break runs to the clock-out (no frame; the watcher, 12 Dec 2026). A manager's Edit window on the same day shows an empty Break ended, with no star, between that break start and the clock-out; it may stay empty, and it has no Remove added break (no frame; #5912, the watcher, 13 Dec 2026). There is no date field: a changed time earlier than its shift's clock-in is on the next day, and a time on another day than the window's shows that day under it, muted, in the business day format, starting under the time's first digit. When two shifts overlap, the refusal is under the time the person typed: "The clock-out must be before the next clock-in." under a clock-out, "This shift overlaps another shift." under a clock-in, and under the later shift's clock-in when they typed both or neither. Send for approval is in the primary's pale disabled colour until Why is filled and a time changes or an added break has a time; while it is being sent it keeps its full colour, with the spinner. Below 800 px the buttons stack, Cancel above Send for approval. It opens from My hours' day and from a card about Waitron's clock-out or a missing clock-out; a card that is missing a clock-in still opens a window for those times alone, with date fields.
+  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. My hours' day is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames. From 800 px wide the week and month take the day's rounded group (no frame in that folder; owner, 12 Dec 2026); below that, `cb` still shows the week. Fix my hours is `h2a`, `h2d`, `h2`, `h2e`, `h6` and `h7` there (same approval), replacing `cb` 3's full screen and its "Which time" picker. `h2b-add-break-1` to `-4` there add its Add a break (owner, 12 Dec 2026), and win where the older frames show no Add a break; the two refusal sentences in that drawing's README are out of date. It is a `wt-dialog` holding the day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked would be …" in full words, then Why. The day's rota shifts are pills just above the times ("Rota 17:00–23:30"), in time order and one under the other when they do not fit, with fixed-width digits. Each fills the clock-in and clock-out of the clocked shift nearest its own times, is pressed while both match, and on a second tap puts back the times the window opened with. A rota shift whose nearest clocked shift already belongs to a closer rota shift has no pill; a day with no recorded times shows every pill. A shift ending after midnight reads "20:00–00:30 (+1)". Break start and Break end sit side by side from 800 px wide and one under the other below that. Add a break, a text button in the link colour, is at the left under each shift's Clocked out once the shift has both times. It puts an empty Break start and Break end before that Clocked out, both required, with the cursor in Break start and a grey Remove added break under them at the right; only a break added in the window has Remove, and it stays where it was added, whatever its time. "Worked would be …" counts it once both times are in. A recorded break that was never ended has an empty Break end with no star; left empty, the break runs to the clock-out (no frame; the watcher, 12 Dec 2026). A manager's Edit window on the same day shows an empty Break ended, with no star, between that break start and the clock-out; it may stay empty, and it has no Remove added break (no frame; the watcher, 13 Dec 2026). There is no date field: a changed time earlier than its shift's clock-in is on the next day, and a time on another day than the window's shows that day under it, muted, in the business day format, starting under the time's first digit. When two shifts overlap, the refusal is under the time the person typed: "The clock-out must be before the next clock-in." under a clock-out, "This shift overlaps another shift." under a clock-in, and under the later shift's clock-in when they typed both or neither. Send for approval is in the primary's pale disabled colour until Why is filled and a time changes or an added break has a time; while it is being sent it keeps its full colour, with the spinner. Below 800 px the buttons stack, Cancel above Send for approval. It opens from My hours' day and from a card about Waitron's clock-out or a missing clock-out; a card that is missing a clock-in still opens a window for those times alone, with date fields.
 - **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
   chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
-  Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`). A counter shows
+  Owner, 6 Dec. A counter shows
   only its own alerts, on the late order's row (its minutes in amber or red) and as its dot in the
   zone list and on its All zones card; the line of other zones' jobs does not show on a counter
-  (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas"). All zones'
+  (A1988 §3, approved 9 Dec). All zones'
   other jobs also list each Counter order that is late in preparation, under the same titles as
   the tables' ("Chase the Cold bar" in red, "Running late" in amber) with its minutes, then the
   order and its counter, and a › that opens that counter's list. Tables and Counter orders share
   one order, the most urgent kind first and the oldest first among late ones. On a till up to
   1,152 px wide, when a room shares its row with two or more counter cards, the jobs column
-  narrows from 352 to about 304 px and a long title wraps. Owner, 12 Dec 10:43, "Approve, land it
-  (Recommended)" (desk `done/20261211-2256-f-a1988-counter-jobs.md`; pictures
-  `~/waitron-campaign-f/receipts/a1988-counter-preparation-alerts/pictures-1024-fix/`).
+  narrows from 352 to about 304 px and a long title wraps. Owner, 12 Dec.
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
@@ -1424,22 +1326,19 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
 - **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
   `2026-12-04-a1854-card-readers-design.md`. Approved 4 Dec; Remove 5 Dec. Set aside: `r8`,
-  `r5`'s "Pair again…" and "Unpair from SumUp…", and `r14`'s test-account switch (#5756).
+  `r5`'s "Pair again…" and "Unpair from SumUp…", and `r14`'s test-account switch.
 - **Printers, print queue, Add a printer, printer window, calibration, print agents:**
   `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
-  Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec (desk
-  `done/20261205-1017-e-a1776-5158-printers.md`); on a phone, the shared row of
-  "Dashboard lists on a phone" (above) replaces `p3`'s table (#5726, 10 Dec).
+  Approved 1 Dec; `p1`'s columns again 5 Dec; on a phone, the shared row of
+  "Dashboard lists on a phone" (above) replaces `p3`'s table (10 Dec).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`.
-  Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov (desk
-  `approvals/a1666-venue-settings-owner-words.md`); Tips 4 Dec.
+  Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov; Tips 4 Dec.
 - **Languages card and Translations:** `mockups/2026-11-28-languages-split/` `2`–`9`. Spec:
   `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov.
 - **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
   `mockups/2026-12-02-colour-pickers/` `option-colour-A1.png`, `-A1-phone.png`, `option-colour-D.png`.
-  Spec: `2026-11-29-appearance-design.md`; one-of-each round 9. Approved 29 Nov (desk
-  `approvals/a1671-appearance-owner-words.md`); colours 2 Dec.
+  Spec: `2026-11-29-appearance-design.md`; one-of-each round 9. Approved 29 Nov; colours 2 Dec.
 - **Menus and Set menus lists:** `shots/menus-list-tabs-desktop.png`, each tab read as its own page.
   Spec: `2026-11-24-menus-list-tabs-design.md`. Approved 24 Nov. Set aside:
   `menus-list-tabs-phone.png`; on a phone, "Dashboard lists on a phone" (above) and #5870's pictures
@@ -1470,16 +1369,13 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `open`, `phone`, `tables`. Spec: `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved
   28 Nov.
 - **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f10` (`f3`, `f4`
-  redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov (desk
-  `approvals/a1668-prep-stations-owner-words.md`). Set aside: the "Done on the screen" setting
-  (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12, "Remove it
-  (Recommended)").
+  redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov. Set aside: the "Done on the screen" setting
+  (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
   `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed).
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
-  `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov (desk
-  `approvals/a1625-calendar-owner-words.md`). Its Year/Month/Week switch and painter rows take
+  `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
@@ -1511,8 +1407,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec.
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
-  `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov (desk
-  `approvals/a1675-field-look-owner-words.md`).
+  `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 
 ### Shared pieces on every screen
 
@@ -1536,5 +1431,4 @@ keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a
 
 Setup's master-key pages, Box status, the rota page, the staff list, and
 any other screen with no entry above: the screen as built on `main` is its current design. A
-change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026, "Yes, until
-a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
+change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#screens-with-no-approved-drawing)).
