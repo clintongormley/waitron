@@ -616,6 +616,11 @@ lists that zone's jobs only).
   Many floor screen tests mount the screen without the till's frame and read these cards: move what
   staff can still reach to the jobs list or the whole till first.
 
+## The floor's Late does not match the kitchen's "Late after" setting
+
+The floor says Late only at the kitchen's Overdue time, so with "Late after 5" set it still shows
+"Food on its way" at 5 minutes, which can confuse a manager (found reviewing A1974 PR 2, #5888).
+
 ## A1975. Calmer phone till screens
 
 The owner, 9 December 2026, on an Android phone: "too much text, too many things going on. we need

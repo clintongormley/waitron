@@ -271,3 +271,58 @@ it("on a 390 px phone, an opened Counter order's items start on its 16 px text c
   expect(getComputedStyle(opened!).backgroundColor).toBe(liftedColour);
   expect(getComputedStyle(closed!).backgroundColor).not.toBe(liftedColour);
 });
+
+it.each([390, 1024])(
+  "at %s px, an unpaid order forgotten for over an hour shortens its dishes and keeps its words clear of ⋮ and the amount",
+  async (width) => {
+    setLocale("es-ES");
+    await pageAt(width, 768);
+    const now = Date.now();
+    const unpaidForgotten = {
+      ...paidNotHandedOver,
+      id: "unpaid",
+      items: ["Bacalao", "Ensalada", "Croquetas", "Patatas bravas"].map((name, index) => ({
+        lineId: `line-${index}`,
+        name,
+        quantity: "1",
+        note: null,
+        extras: [],
+      })),
+      partyId: null,
+      billNumber: null,
+      billName: null,
+      signals: [],
+      outstanding: "14.90",
+      hasPayments: false,
+      total: "14.90",
+      sentAt: new Date(now - 83 * 60_000).toISOString(),
+      readyAt: null,
+      preparationTiming: {
+        overdueAt: now - 70 * 60_000,
+        forgottenAt: now - 60 * 60_000,
+        forgottenStationName: "Bar",
+      },
+    };
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      parked: [unpaidForgotten],
+    });
+    const list = el.shadowRoot!.querySelector("till-held-orders")!;
+    await list.updateComplete;
+    const row = list.shadowRoot!.querySelector<HTMLElement>(".order")!;
+    const dishes = row.querySelector(".dishes")!;
+    const words = row.querySelector<HTMLElement>(".lateness")!;
+    const unpaid = row.querySelector<HTMLElement>(".unpaid")!;
+    expect(words.textContent).toBe("Olvidado 1 h 23 min");
+    expect(unpaid.textContent).toBe("sin pagar");
+    expect(dishes.scrollWidth).toBeGreaterThan(dishes.clientWidth);
+    const menu = row.querySelector("wt-row-actions")!.getBoundingClientRect();
+    const amount = row.querySelector(".meta")!.getBoundingClientRect();
+    for (const piece of [words, unpaid]) {
+      const box = piece.getBoundingClientRect();
+      expect(new Set([...piece.getClientRects()].map(({ top }) => Math.round(top))).size).toBe(1);
+      expect(box.width).toBeGreaterThanOrEqual(piece.scrollWidth - 0.5);
+      expect(box.right).toBeLessThanOrEqual(Math.min(menu.left, amount.left));
+    }
+  },
+);

@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatDayLength, formatMoney, formatQuantityName } from "@waitron/shared";
-import { visuallyHiddenStyles } from "@waitron/ui";
-import { counterPreparationAlert, counterPreparationAlertText } from "../state/counter-ready.js";
+import { counterPreparationAlert } from "../state/counter-ready.js";
+import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming } from "../api/orders-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
@@ -44,6 +44,8 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
   const alert =
     minutes === null ? undefined : counterPreparationAlert(options.preparationTiming, now);
+  const lateness =
+    alert === undefined ? undefined : latenessJob(alert, Date.parse(minutesSince!), now);
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
   const hasMeta = unpaidText !== null || minutes !== null;
   const previewId = `preview-${order.id}`;
@@ -79,7 +81,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
               ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
                 hasMeta
                   ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                      >${dishes ? " · " : ""}${unpaidText ?? nothing}${unpaidText && minutes ? " · " : ""}${minutes === null ? nothing : html`<span class="elapsed-minutes">${minutes}</span>`}${alert === undefined ? nothing : html`<span class="preparation-alert-text"> · ${counterPreparationAlertText(alert)}</span>`}</span
+                      >${dishes ? " · " : ""}${unpaidText === null ? nothing : html`<span class="unpaid">${unpaidText}</span>`}${unpaidText && minutes ? " · " : ""}${lateness === undefined ? (minutes ?? nothing) : html`<span class="lateness">${lateness.text} ${lateness.time}</span>`}</span
                     >`
                   : nothing
               }
@@ -173,13 +175,23 @@ export const counterListRowStyles = css`
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
-  .preparation-alert-text {
-    ${visuallyHiddenStyles}
+  /* The dishes give way first; past that the words wrap whole, never under ⋮ or the amount. */
+  .counter-list-row .elapsed {
+    flex-shrink: 0;
+    max-inline-size: 100%;
+    white-space: pre-wrap;
   }
-  [data-preparation-alert="overdue"] .elapsed-minutes {
+  .counter-list-row .unpaid,
+  .counter-list-row .lateness {
+    white-space: nowrap;
+  }
+  .counter-list-row .lateness {
+    font-weight: var(--wt-font-weight-bold);
+  }
+  [data-preparation-alert="overdue"] .lateness {
     color: var(--wt-color-warning);
   }
-  [data-preparation-alert="forgotten"] .elapsed-minutes {
+  [data-preparation-alert="forgotten"] .lateness {
     color: var(--wt-color-danger);
   }
   .counter-list-row .meta {

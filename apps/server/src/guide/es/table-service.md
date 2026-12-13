@@ -1423,7 +1423,7 @@ selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los 
 preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En
 **Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
 u **Olvidado** en rojo. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
-En **En preparación**, los minutos en ámbar o rojo marcan los pedidos retrasados.
+En **En preparación**, un pedido con retraso indica **Retraso** en ámbar u **Olvidado** en rojo, con sus minutos.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
