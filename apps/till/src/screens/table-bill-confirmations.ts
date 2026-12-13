@@ -49,8 +49,9 @@ export function renderMergeInvoiceQuestion(
     intoName: intoName ?? "",
     fromName,
   };
+  const simplified = intoName === null;
   const cancel = html`<wt-button
-    slot="cancel"
+    slot=${simplified ? "cancel" : nothing}
     variant="secondary"
     data-merge-cancel
     @click=${() => void answer(null)}
@@ -60,8 +61,6 @@ export function renderMergeInvoiceQuestion(
     html`<wt-button variant="primary" data-merge-keep=${side} @click=${() => void answer(side)}
       >${text}</wt-button
     >`;
-  const simplified = intoName === null;
-  const stacked = phone || !simplified;
   const text = move
     ? simplified
       ? question.into === null
@@ -82,7 +81,7 @@ export function renderMergeInvoiceQuestion(
     @wt-close=${() => void answer(null)}
   >
     <p>${fill(t(text), simplified ? { ...bills, name: fromName } : bills)}</p>
-    <wt-form-actions slot="footer" ?stacked=${stacked}>
+    <wt-form-actions slot="footer" ?stacked=${phone}>
       ${cancel}
       ${
         simplified

@@ -26,6 +26,19 @@ test("places cancel at the left and the primary action at the right", async () =
   expect(cancel.getBoundingClientRect().top).toBe(primary.getBoundingClientRect().top);
 });
 
+test("lets a main-group button pushed to the left by its own auto margin, less the empty Cancel place's gap, reach the row's left edge", async () => {
+  const el = await mount(
+    '<wt-form-actions><wt-button style="margin-inline: calc(-1 * var(--wt-space-2)) auto">No</wt-button><wt-button variant="primary">Yes</wt-button></wt-form-actions>',
+  );
+  const row = el.shadowRoot!.querySelector<HTMLElement>("[data-actions]")!.getBoundingClientRect();
+  const [no, yes] = [...el.querySelectorAll<HTMLElement>("wt-button")].map((button) =>
+    button.getBoundingClientRect(),
+  );
+  expect(no!.left).toBe(row.left);
+  expect(yes!.right).toBe(row.right);
+  expect(no!.top).toBe(yes!.top);
+});
+
 test("stacked, gives each action a row of its own, the row's full width, in the order they are laid out side by side", async () => {
   const el = await mount(
     '<wt-form-actions stacked><wt-button slot="start">Reset</wt-button><wt-button slot="cancel">Cancel</wt-button><wt-button slot="secondary">Draft</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',

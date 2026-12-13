@@ -2,6 +2,7 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { baseStyles } from "@waitron/ui";
 import { menuOptionStyles } from "@waitron/ui/src/menu-option-styles.js";
 import { t } from "../i18n/t.js";
@@ -66,9 +67,11 @@ export class TillReaderPicker extends LitElement {
               ${this.readers.map((reader) => this.#renderOption(reader))}
             </div>`
       }
-      <wt-button slot="footer" class="cancel" variant="secondary" @click=${() => this.#cancel()}>
-        ${t("action.cancel")}
-      </wt-button>
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" class="cancel" variant="secondary" @click=${() => this.#cancel()}>
+          ${t("action.cancel")}
+        </wt-button>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 

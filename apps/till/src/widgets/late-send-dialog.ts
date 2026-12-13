@@ -142,7 +142,6 @@ export class TillLateSendDialog extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      /* wt-form-actions would put Cancel on top of the phone's stack; here the agreement leads. */
       .actions wt-button {
         --wt-tap-min: var(--wt-form-actions-button-height, inherit);
         --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
@@ -151,7 +150,7 @@ export class TillLateSendDialog extends LitElement {
       /* The width is the till's other windows' on a phone (the station choice's). */
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .actions {
-          flex-direction: column-reverse;
+          flex-direction: column;
           align-items: stretch;
           width: min(
             var(--wt-form-max-width),

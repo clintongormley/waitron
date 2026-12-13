@@ -544,6 +544,19 @@ export async function actionButtons(row: Element) {
   });
 }
 
+/** Sizes the form-action buttons under `host` as the till app does for every window
+ * (`till-app-layout-styles.ts`), for a window mounted without the app. */
+export function sizeActionsAsTheTill(host: HTMLElement): void {
+  host.style.setProperty(
+    "--wt-form-actions-button-height",
+    "calc(var(--wt-tap-min) + var(--wt-space-2))",
+  );
+  host.style.setProperty(
+    "--wt-form-actions-button-font-size",
+    "calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2)",
+  );
+}
+
 /** Holds that `row` draws `labels` one above the next, each 52 px tall, its words on one line, as
  * wide as the row. */
 export async function expectActionsStacked(row: Element, labels: readonly string[]) {
@@ -575,6 +588,17 @@ export async function expectActionsSideBySide(row: Element, labels: readonly str
     expect(top, label).toBeCloseTo(before.top, 0);
     expect(left, label).toBeGreaterThanOrEqual(before.left + before.width);
   }
+}
+
+/** Holds that `row` draws `label` alone, 52 px tall with its words on one line, at the row's left
+ * edge and at its own width. */
+export async function expectLoneActionAtLeft(row: Element, label: string) {
+  const buttons = await actionButtons(row);
+  expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual([
+    { label, lines: 1, height: 52 },
+  ]);
+  expect(buttons[0]!.left, label).toBeCloseTo(0, 0);
+  expect(buttons[0]!.right, label).toBeGreaterThan(0);
 }
 
 function ownTextNodes(root: Element): Text[] {

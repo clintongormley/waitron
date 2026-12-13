@@ -139,11 +139,11 @@ describe("till-late-send-dialog's buttons by width", () => {
     );
   };
 
-  it("stacks the four buttons on a 390px phone, the agreement on top, each across the window", async () => {
+  it("stacks the four buttons on a 390px phone, Cancel on top and the agreement at the bottom, each across the window", async () => {
     const boxes = await tops(390);
     expect(boxes).toHaveLength(4);
     for (const [index, box] of boxes.entries()) {
-      if (index > 0) expect(box.top).toBeLessThan(boxes[index - 1]!.top);
+      if (index > 0) expect(box.top).toBeGreaterThan(boxes[index - 1]!.top);
       expect(box.left).toBe(boxes[0]!.left);
       expect(box.right).toBe(boxes[0]!.right);
       expect(box.left).toBeGreaterThanOrEqual(0);

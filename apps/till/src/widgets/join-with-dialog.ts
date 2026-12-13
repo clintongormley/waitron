@@ -5,6 +5,7 @@ import type { TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { tablePicker, tablePickerStyles } from "./table-picker.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 export interface JoinWithPickDetail {
   tableId: string;
@@ -57,14 +58,16 @@ export class TillJoinWithDialog extends LitElement {
           ownPartyId: table.party?.id,
         })}
       </div>
-      <wt-button
-        slot="footer"
-        data-join-with-cancel
-        variant="secondary"
-        @click=${() => this.#emit("join-with-close")}
-      >
-        ${t("action.cancel")}
-      </wt-button>`;
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          data-join-with-cancel
+          variant="secondary"
+          @click=${() => this.#emit("join-with-close")}
+        >
+          ${t("action.cancel")}
+        </wt-button>
+      </wt-form-actions>`;
   }
 
   override render() {

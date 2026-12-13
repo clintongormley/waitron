@@ -25,6 +25,7 @@ import {
   type MenuFilters,
 } from "../menu-filter.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 const OPTIONS = [
   { predicate: "vegan", key: "diet.vegan" },
@@ -205,21 +206,23 @@ export class TillDietFilter extends LitElement {
                 </div>
                 ${this.#allergens()}`
         }
-        <wt-button
-          slot="footer"
-          data-filter-clear
-          variant="secondary"
-          @click=${() => this.#emit(EMPTY_MENU_FILTERS)}
-          >${t("menu.filter.clear")}</wt-button
-        >
-        <wt-button
-          slot="footer"
-          variant="secondary"
-          @click=${() => {
-            this.expanded = false;
-          }}
-          >${t("equipment.close")}</wt-button
-        >
+        <wt-form-actions slot="footer">
+          <wt-button
+            slot="cancel"
+            data-filter-close
+            variant="secondary"
+            @click=${() => {
+              this.expanded = false;
+            }}
+            >${t("equipment.close")}</wt-button
+          >
+          <wt-button
+            data-filter-clear
+            variant="secondary"
+            @click=${() => this.#emit(EMPTY_MENU_FILTERS)}
+            >${t("menu.filter.clear")}</wt-button
+          >
+        </wt-form-actions>
       </wt-dialog>`}`;
   }
 }

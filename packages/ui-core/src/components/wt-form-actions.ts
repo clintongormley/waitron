@@ -281,8 +281,11 @@ export class WtFormActions extends LitElement {
         align-self: flex-end;
       }
 
+      /* Growing into the room Cancel leaves, so a button here can push itself to the left with an
+         auto margin. */
       .primary {
         display: flex;
+        flex: 1 1 auto;
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;

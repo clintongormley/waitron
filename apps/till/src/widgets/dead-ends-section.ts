@@ -74,6 +74,6 @@ export class TillDeadEndsSection extends LitElement {
           ${this.allowRemove ? html`<wt-button class="remove" variant="secondary" @click=${() => this.#emit("remove", { key: row.key })}>${t("action.remove")}</wt-button>` : nothing}
         </div>
       `,
-    )}${this.answer.deadEnds.some((row) => !this.choices.get(row.key)) ? html`<p class="invalid">${t(this.allowRemove ? "dead_end.choose_or_remove" : "dead_end.choose")}</p>` : nothing}`;
+    )}${this.allowRemove && this.answer.deadEnds.some((row) => !this.choices.get(row.key)) ? html`<p class="invalid">${t("dead_end.choose_or_remove")}</p>` : nothing}`;
   }
 }

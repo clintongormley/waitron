@@ -75,3 +75,14 @@ it("says a disabled station is disabled in Spanish", async () => {
     "Upstairs bar está deshabilitada y ninguna estación puede sustituirla.",
   );
 });
+
+it("opens with no instruction under the dishes where they cannot be removed", async () => {
+  const { el: host } = await mountWidget<TillDeadEndsSection>("till-dead-ends-section", {
+    answer,
+    allowRemove: false,
+  });
+  const text = host.shadowRoot!.textContent!.replace(/\s+/g, " ");
+  expect(text).toContain("Upstairs bar is closed, and no station can replace it.");
+  expect(text).not.toContain("Choose where to make each dish");
+  expect(host.shadowRoot!.querySelector(".invalid")).toBeNull();
+});

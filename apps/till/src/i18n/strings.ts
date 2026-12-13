@@ -2098,7 +2098,6 @@ export const en = {
   "move_station.order_refused.ticket.made_here":
     "An item in this order is made here at the till, so nothing was moved",
   "dead_end.choose_or_remove": "Choose where to make each dish, or remove it.",
-  "dead_end.choose": "Choose where to make each dish.",
   "table.preview_confirm": "Confirm",
   "table.submitted_close": "Close",
   "table.flash_ready": "{n} ready",
@@ -5171,7 +5170,6 @@ export const es: Record<StringKey, string> = {
   "move_station.order_refused.ticket.made_here":
     "Un artículo de este pedido se prepara aquí en la caja, así que no se ha pasado nada",
   "dead_end.choose_or_remove": "Elige dónde preparar cada plato o quítalo.",
-  "dead_end.choose": "Elige dónde preparar cada plato.",
   "table.preview_confirm": "Confirmar",
   "table.submitted_close": "Cerrar",
   "table.flash_ready": "{n} listos",

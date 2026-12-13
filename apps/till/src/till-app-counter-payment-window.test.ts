@@ -12,11 +12,13 @@ import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
   cleanupWidgets,
+  expectActionsSideBySide,
   mountWidget,
   resizeTestWindow,
   segmentedButton,
   servedMenus,
   startCounterBasket,
+  usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TabLines } from "./api/kitchen-api.js";
@@ -426,8 +428,9 @@ it("refuses a Counter order over the limit before saving or quoting it, and its 
 });
 
 it.each([390, 1024])(
-  "the Counter's Hold window draws Cancel 52 px tall with a 16 px label and keeps Hold large (%i px wide)",
+  "the Counter's Hold window draws Cancel at its left and Hold at its right, both 52 px tall with 16 px labels (%i px wide)",
   async (width) => {
+    await usePhoneFont();
     await resizeTestWindow(width, 844);
     const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
     await flush(el);
@@ -439,20 +442,15 @@ it.each([390, 1024])(
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".hold")!);
     await flush(el);
-    const footer = tender.shadowRoot!.querySelector('wt-dialog [slot="footer"]')!;
-    const inner = (selector: string) =>
-      footer.querySelector(selector)!.shadowRoot!.querySelector("button")!;
-    const drawn = (selector: string) => ({
-      height: inner(selector).offsetHeight,
-      fontSize: getComputedStyle(inner(selector)).fontSize,
-    });
-    expect({ hold: drawn(".park"), cancel: drawn(".cancel") }).toEqual({
-      hold: { height: 62, fontSize: "18px" },
-      cancel: { height: 52, fontSize: "16px" },
-    });
-    expect(inner(".cancel").getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      inner(".park").getBoundingClientRect().bottom,
+    const row = tender.shadowRoot!.querySelector('wt-dialog wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [t("action.cancel"), t("action.hold")]),
+      5_000,
     );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector(".cancel"));
+    for (const button of row.querySelectorAll("wt-button"))
+      expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
   },
 );
 

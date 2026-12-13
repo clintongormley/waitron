@@ -82,7 +82,6 @@ export const catalanOrderEntry = {
   "custom_item.rates_title": "IVA per emportar",
   "custom_item.send_to": "Envia a",
   "custom_item.title": "Article fora de carta",
-  "dead_end.choose": "Tria on s’ha de preparar cada plat.",
   "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o treu-lo.",
   "dead_end.choose_station": "Tria una estació",
   "dead_end.closed": "{station} està tancada i cap altra estació la pot substituir.",

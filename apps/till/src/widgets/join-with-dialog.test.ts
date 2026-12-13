@@ -1,12 +1,18 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   PHONE_FONT,
   cleanupWidgets,
   drawnLines,
+  expectLoneActionAtLeft,
   loadPhoneFont,
   mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
 } from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./join-with-dialog.js";
@@ -233,3 +239,20 @@ it("never breaks a tile's name or hint inside a word on a phone, from a short-na
     await page.viewport(before.width, before.height);
   }
 });
+
+it.each([390, 1024])(
+  "puts its lone Cancelar at the window's left on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mount();
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectLoneActionAtLeft(row, es["action.cancel"]), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+  },
+);

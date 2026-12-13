@@ -1,7 +1,16 @@
 import { resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./reprint-language-dialog.js";
 import type {
@@ -168,6 +177,25 @@ describe("till-reprint-language-dialog", () => {
     }
   });
 });
+
+it.each([390, 1024])(
+  "puts Cancelar at the window's left and Elegir at its right on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const el = await mountDialog({ purpose: "receipt" });
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [es["action.cancel"], es["action.choose"]]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(button(el, "cancel"));
+  },
+);
 
 it("names Valencian in the Spain pack's choices and confirms the exact tag", async () => {
   const { choices } = resolveInstalledReceiptLanguageRules({ country: "ES", area: "Valencia" });

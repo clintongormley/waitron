@@ -5,6 +5,7 @@ import { PARTY_NAME_MAX } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import type { ParkOrderDetail, TillTenderPay, View } from "./tender-pay.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 interface TenderPayHoldOptions {
   host: TillTenderPay;
@@ -104,17 +105,9 @@ export class TenderPayHold {
                   @wt-change=${(event: Event) => this.#onLabelChange(event)}
                 ></wt-input>
                 ${invalidName ? formMessage(t("form.fix_fields")) : nothing}
-                <div slot="footer" class="actions">
+                <wt-form-actions slot="footer">
                   <wt-button
-                    class="park"
-                    variant="primary"
-                    size="lg"
-                    ?disabled=${this.#options.parkDisabled || invalidName}
-                    @click=${() => this.#park()}
-                  >
-                    ${t("action.hold")}
-                  </wt-button>
-                  <wt-button
+                    slot="cancel"
                     class="cancel"
                     variant="secondary"
                     ?disabled=${host.busy}
@@ -122,7 +115,15 @@ export class TenderPayHold {
                   >
                     ${t("action.cancel")}
                   </wt-button>
-                </div>
+                  <wt-button
+                    class="park"
+                    variant="primary"
+                    ?disabled=${this.#options.parkDisabled || invalidName}
+                    @click=${() => this.#park()}
+                  >
+                    ${t("action.hold")}
+                  </wt-button>
+                </wt-form-actions>
               `
             : nothing
         }
