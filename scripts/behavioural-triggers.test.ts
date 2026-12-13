@@ -3362,6 +3362,13 @@ describe("Counter allergy answers", () => {
     }
   });
 
+  it("keeps a placed table bill's answer on its party", () => {
+    connection.exec(party("placed-party"));
+    connection.exec(workingOrder("placed-table", "placed", { partyId: "placed-party" }));
+    const change = `update working_orders set ${answer} where id='placed-table'`;
+    expect(refusalFor(connection, change)).toBe(TRANSITION_REFUSAL);
+  });
+
   it("allows a paid bill to take an answer only with a change of party", () => {
     connection.exec(party("allergy-source"));
     connection.exec(workingOrder("allergy-paid", "settled", { partyId: "allergy-source" }));

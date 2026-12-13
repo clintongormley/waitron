@@ -335,13 +335,20 @@ export async function moveAllergyDraftTicks(
 
 export async function mergePartyAllergies(
   tx: Transaction,
-  from: string | { orderId: string },
+  from: string | { orderId: string; newParty: boolean },
   into: string,
   operatorId: string,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
-  if (typeof from !== "string" && source.answer === null) return;
+  const clear = { allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null };
+  if (typeof from !== "string") {
+    if (source.answer === null) return;
+    if (source.answer === "none" && !from.newParty) {
+      await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
+      return;
+    }
+  }
   const target = await readPartyAllergy(tx, into);
   const answer =
     source.answer === "allergies" || target.answer === "allergies"
@@ -368,7 +375,6 @@ export async function mergePartyAllergies(
       .update(partyAllergyGuests)
       .set({ partyId: into, workingOrderId: null, position: target.guests.length + i })
       .where(eq(partyAllergyGuests.id, guest.id));
-  const clear = { allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null };
   if (typeof from === "string") await tx.update(parties).set(clear).where(eq(parties.id, from));
   else await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
 }

@@ -145,13 +145,13 @@ export async function previewBillMoveAllergy(
     tableId,
     partyId: table.holding,
     snapshot:
-      arriving.answer === null
+      arriving.answer === null || (seated !== null && arriving.answer === "none")
         ? seated
         : seated === null
           ? arriving
           : {
               ...seated,
-              answer: seated.answer === "allergies" ? seated.answer : arriving.answer,
+              answer: arriving.answer,
               guests: [...seated.guests, ...arriving.guests],
               ticks: [...seated.ticks, ...arriving.ticks],
             },
@@ -256,9 +256,18 @@ async function moveBillOnce(
 
   let result: MoveBillResult;
   let held: string[] = [];
+  const moveAllergies = async (partyId: string) => {
+    if (source !== null)
+      await VENUE_SERVICE.moveBillAllergies(tx, source.id, partyId, billId, options.operatorId);
+    else
+      await VENUE_SERVICE.mergePartyAllergies(
+        tx,
+        { orderId: billId, newParty: destination.kind === "free" },
+        partyId,
+        options.operatorId,
+      );
+  };
   const recordAllergy = async (partyId: string) => {
-    if (source === null)
-      await VENUE_SERVICE.mergePartyAllergies(tx, { orderId: billId }, partyId, options.operatorId);
     if (options.allergy === undefined) return;
     const lines = await tx
       .select({ id: workingOrderLines.id })
@@ -341,8 +350,7 @@ async function moveBillOnce(
     await seatMergeMembers(tx, partyId, destination.tableId);
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
-    if (source !== null)
-      await VENUE_SERVICE.moveBillAllergies(tx, source.id, partyId, billId, options.operatorId);
+    await moveAllergies(partyId);
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,
@@ -367,8 +375,7 @@ async function moveBillOnce(
     const partyId = destination.partyId;
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
-    if (source !== null)
-      await VENUE_SERVICE.moveBillAllergies(tx, source.id, partyId, billId, options.operatorId);
+    await moveAllergies(partyId);
     await takeIntoParty(tx, cfg, billId, partyId, zoneId, {
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,

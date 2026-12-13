@@ -1339,7 +1339,7 @@ export interface VenueServiceContribution {
   ): Promise<void>;
   mergePartyAllergies(
     tx: Transaction,
-    from: string | { orderId: string },
+    from: string | { orderId: string; newParty: boolean },
     into: string,
     operatorId: string,
   ): Promise<void>;
