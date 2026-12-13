@@ -26,33 +26,40 @@ Reports, pickers, the Printers tab and later A2034 cuts are outside its scope.
   `jobs-table` and drop the queue-only 440 px wrap observer. Share rendering in `printer-queue-view.ts`.
   Use `printJobLabel` and the existing status and dot. Below, keep the translated failure or wait
   detail, printer control (or saved name), and recorded queued and delivered times. Omit the separate
-  Attempts column, keeping failed-send tries in its existing sentence. Reuse the wide move button
-  and its eligibility below the phone details, including on jobs without a preview menu. Keep the
-  pinned View/Reprint menu, bulk move, paging and preview navigation.
-- **Print agents** — In `print-agents-view.ts` show the name with Main where applicable. Below,
-  reuse location, reachable printers with transport suffixes, Bluetooth state and reason, and the
-  exact-time check-in control. Skip empty printer and Bluetooth values. Keep Add, Edit links and Delete.
+  Attempts column and keep failed-send tries in its existing sentence. Render the same move button
+  below the phone details when `canManage` and the shared job eligibility test both allow it, even
+  without a preview menu. Keep the pinned View/Reprint menu, bulk move, paging and preview navigation.
+- **Print agents** — In `print-agents-view.ts` show the name. Below,
+  use the existing Runs on, Printers it reaches, Bluetooth and Last heard from labels and values.
+  Keep Main with This box in Runs on, transport suffixes and the exact-time check-in control. The
+  title has no trailing status. Skip empty printer and Bluetooth values. Keep Add, Edit and Delete.
 - **Modules** — In `modules-screen.ts` show name and Enabled/Disabled, with pending restart and
   provider configuration or loading below. Use the existing Configure link and chevron or menu.
   Ordinary modules retain their existing menu without a row link. Preserve provider actions and
   filters, including Disconnect on connected providers with no configuration panel.
-- Update `apps/server/src/guide/{en,es}/printers.md` under `#print-queue` and `#print-agents`, and
-  `{en,es}/modules.md` under `#set-up`. Replace the queue’s phone table scrolling instruction and
-  retain the preview’s separate scrolling instruction. The A1920 parent plan tracks the rollout.
+- In `printer-list-presentation.ts`, remove the obsolete queue wrapping and narrow agent column
+  rules. Scope the job status and agent detail width caps there and in the two view files to the
+  wide tables. Keep the narrow banner rules. Let long details wrap within the shared phone row.
+- In `apps/server/src/guide/{en,es}/printers.md` under `#print-queue`, say dates are below the job name
+  on phones. Keep the preview scrolling instruction. The A1920 parent plan tracks rollout.
 
 ## Verify and hand off
 
 - Start at 390 px and watch the new row assertions fail before editing. In `printers-screen.test.ts`
-  retain the four locales, check the queue’s failure and dates, open its move button and menu without
-  scrolling, and check agent location, Bluetooth, exact time and menu. In `modules-screen.test.ts`
-  check Spanish restart text, provider state vs configuration, Configure and no-panel Disconnect.
+  keep four locales for both lists. Preserve one-line queue dates, failed details at least 160 px
+  wide and no resize-loop errors. Open Move and the pinned View/Reprint menu without scrolling. A
+  viewer without manage rights gets no Move button. Check the agent’s Main tag fits on one line.
+  In `modules-screen.test.ts` replace the Spanish restart line-count check with visibility and fit.
+  Check provider state vs configuration, Configure and no-panel Disconnect.
 - At 1280 px retain the wide heading, cell and action assertions. Check 390 and 1280 in light and
-  dark through `printers-screen.a11y.test.ts` and a sibling `modules-screen.a11y.test.ts`. Run the
-  changed browser files, Dashboard typecheck, `guide-content.test.ts` and `guide-links.test.ts`.
+  dark through `printers-screen.a11y.test.ts` and a sibling `modules-screen.a11y.test.ts`. At 1440
+  preserve the queue action check and assert `phone-rows` is absent. Run the changed browser files,
+  Dashboard typecheck, `guide-content.test.ts` and `guide-links.test.ts`.
   Estimate 105–150 product lines added and 25–45 removed, plus 120–170 test lines added and 25–45 removed.
 - Capture before and after at 390 and 1440 in English and Spanish, in both themes, with each menu
-  open at 390. P1 no sideways scroll. P2 align content with Users and Periods at 34 px. P3 all
-  applicable ⋮ in view. P4 wide pictures match main. Rebase when #5898 lands and repeat the width
-  and picture checks against that base. Send pictures to Lane P, then the owner for landing clearance.
+  open at 390. P1 no sideways scroll. P2 text starts 34 px from the viewport’s left edge as on Users
+  and Periods. P3 all applicable ⋮ in view. P4 wide pictures match main. Rebase when Lane N’s Alerts
+  PR #5898 lands because it changes the shared phone-row code. Repeat the width and picture checks.
+  Send pictures to Lane P, then the owner for landing clearance.
 - Design rule change: Add Print agents, Print queue and Modules to the List rows rollout. Keep `p4`
   and `p5` as the wide references. Lane P owns the rulebook edit.
