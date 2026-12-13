@@ -219,7 +219,7 @@ it("uses the saved Hours day to choose the pay period on first load", async () =
   expect(requests).toContain("/management-api/attendance/hours?kind=pay-period&date=2025-11-17");
 });
 
-it("clears a saved Hours address when its day read is refused", async () => {
+it("clears a refused Hours address and floats the message below the picker", async () => {
   const { el, requests } = await mount(
     ["workforce"],
     ["workforce.correct"],
@@ -230,11 +230,26 @@ it("clears a saved Hours address when its day read is refused", async () => {
   );
   const root = hoursScreen(el);
   await expect
-    .poll(() => root.querySelector("wt-banner")?.getAttribute("variant"))
-    .toBe("floating-dismissible");
+    .poll(() =>
+      root.querySelector("wt-banner")?.shadowRoot?.querySelector(".message")?.textContent?.trim(),
+    )
+    .toBeTruthy();
+  const banner = root.querySelector("wt-banner")!;
+  const picker = root.querySelector(".selectors")!;
+  const record = root.querySelector("[data-person-hours]")!;
+  const recordTop = record.getBoundingClientRect().top;
+  expect(banner.getAttribute("variant")).toBe("floating-dismissible");
+  expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    picker.getBoundingClientRect().bottom,
+  );
   expect(location.pathname).toBe("/hours");
   expect(requests).toContain("/management-api/attendance/day?personId=worker&date=2026-01-05");
   expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+  await userEvent.click(
+    banner.shadowRoot!.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!,
+  );
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+  expect(record.getBoundingClientRect().top).toBe(recordTop);
 });
 
 it("protects the export draft when an Hours link changes the selected worker", async () => {

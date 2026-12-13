@@ -717,7 +717,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("hours.tab")}</h1>
-      ${this.#listRefusals.render(this.addressRefusal, t("action.close"))}
       ${this.#periodControls(disabled)}
       ${editor.picker({
         personId: this.personId,
@@ -732,7 +731,14 @@ export class AttendanceCorrectionsScreen extends LitElement {
         openDay: () => void this.#openDay(this.date),
       })}
       ${!editor.open && this.#hoursPending() ? this.#hoursRead.render() : nothing}
-      ${this.lookups ? this.#hoursRecord(disabled) : nothing}
+      ${
+        this.lookups && this.hours
+          ? html`<div>
+              ${this.#listRefusals.render(this.addressRefusal, t("action.close"))}
+              ${this.#hoursRecord(disabled)}
+            </div>`
+          : nothing
+      }
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
         const heading = statusLabel(status);
