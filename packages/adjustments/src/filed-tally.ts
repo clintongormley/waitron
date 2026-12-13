@@ -46,13 +46,14 @@ export class FiledTally<R extends object> {
   /** What the rows' cost changes by once `leaving`, dishes counted here, leave their rows and
    * `joining` join theirs. */
   costChange(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): number {
-    return this.#change(leaving, joining).change;
+    return this.#change([...leaving], joining).change;
   }
 
   /** Makes that change. */
   move(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): void {
-    const { rows, keys } = this.#change(leaving, joining);
-    for (const dish of leaving) this.#held.delete(dish);
+    const gone = [...leaving];
+    const { rows, keys } = this.#change(gone, joining);
+    for (const dish of gone) this.#held.delete(dish);
     joining.forEach(({ dish }, at) =>
       this.#held.set(dish.row, { key: keys[at]!, quantity: dish.quantity }),
     );
@@ -69,27 +70,29 @@ export class FiledTally<R extends object> {
     );
   }
 
-  #change(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]) {
+  #change(leaving: readonly R[], joining: readonly TalliedDish<R>[]) {
     const rows = new Map<string, TallyRow<R>>();
-    const rowAt = (key: string, { dish, extras }: TalliedDish<R>) => {
-      let row = rows.get(key);
-      if (row === undefined) {
-        const had = this.#rows.get(key);
-        row = had
-          ? { ...had }
-          : {
-              count: 0,
-              quantity: 0,
-              dish: { ...dish.row },
-              extras: extras.map(({ row, quantity }) => ({ row: { ...row }, quantity })),
-            };
-        rows.set(key, row);
-      }
-      return row;
+    const changing = (key: string, row: TallyRow<R>) => {
+      const copy = { ...row };
+      rows.set(key, copy);
+      return copy;
     };
+    const rowAt = (key: string, { dish, extras }: TalliedDish<R>) =>
+      rows.get(key) ??
+      changing(
+        key,
+        this.#rows.get(key) ?? {
+          count: 0,
+          quantity: 0,
+          dish: { ...dish.row },
+          extras: extras.map(({ row, quantity }) => ({ row: { ...row }, quantity })),
+        },
+      );
     for (const dish of leaving) {
-      const { key, quantity } = this.#held.get(dish)!;
-      const row = rowAt(key, { dish: { row: dish, quantity }, extras: [] });
+      const held = this.#held.get(dish);
+      if (held === undefined) throw new RangeError("a dish leaving the tally is not counted in it");
+      const { key, quantity } = held;
+      const row = rows.get(key) ?? changing(key, this.#rows.get(key)!);
       row.count -= 1;
       row.quantity -= quantity;
     }

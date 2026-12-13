@@ -82,4 +82,17 @@ describe("FiledTally", () => {
     }
     expect(moves).toBeGreaterThan(200);
   });
+
+  it("lets go of a dish that leaves through a one-pass iterable", () => {
+    const row: Row = { id: "d", group: "g", price: 10 };
+    const tally = new FiledTally(parts);
+    tally.move([], [{ dish: { row, quantity: 1 }, extras: [] }]);
+    tally.move(
+      (function* () {
+        yield row;
+      })(),
+      [],
+    );
+    expect(() => tally.costChange([row], [])).toThrow(RangeError);
+  });
 });
