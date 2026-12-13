@@ -59,39 +59,37 @@ async function choose(el: Card, key: string, item: string): Promise<void> {
   await el.updateComplete;
 }
 
-it.each(cases)(
-  "themes card, $state, $locale / $mode at $width px",
-  async ({ state, mode, locale, width }) => {
-    const size = [window.innerWidth, window.innerHeight] as const;
-    onTestFinished(() => page.viewport(...size));
-    await page.viewport(width, 900);
-    setLocale(locale);
-    const api = { getVenueTheme: vi.fn() } as unknown as DashboardApi;
-    const { el, host } = await mountWidget<Card>(
-      "dashboard-themes-card",
-      { api, list, canEdit: true },
-      mode,
-    );
-    if (state === "menu") {
-      await choose(el, "t-summer", "");
-      const remove = el
-        .shadowRoot!.querySelector("wt-data-table")!
-        .shadowRoot!.querySelector('[data-test="delete-t-summer"]')!;
-      expect(remove.getAttribute("variant")).toBe("danger");
-    } else if (state === "switch") {
-      await choose(el, "t-summer", "use");
-      const switcher = el.shadowRoot!.querySelector("dashboard-theme-switch-dialog")!;
-      await switcher.updateComplete;
-      const dialog = switcher.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
-      await expect.poll(() => dialog.open).toBe(true);
-      expect(dialog.querySelector("ul:last-of-type")?.querySelectorAll("li")).toHaveLength(1);
-    } else {
-      await choose(el, "t-lucia", "delete");
-      const dialog = el.shadowRoot!.querySelector<WtDeleteDialog>("wt-delete-dialog")!;
-      await expect.poll(() => dialog.open).toBe(true);
-      await dialog.updateComplete;
-      expect(dialog.shadowRoot!.querySelectorAll("[data-group=ends] li")).toHaveLength(1);
-    }
-    await expectNoA11yViolations(host);
-  },
-);
+it.each(cases)("themes $state, $locale / $mode at $width px", async (example) => {
+  const { state, mode, locale, width } = example;
+  const size = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(width, 900);
+  setLocale(locale);
+  const api = { getVenueTheme: vi.fn() } as unknown as DashboardApi;
+  const { el, host } = await mountWidget<Card>(
+    "dashboard-themes-card",
+    { api, list, canEdit: true },
+    mode,
+  );
+  if (state === "menu") {
+    await choose(el, "t-summer", "");
+    const remove = el
+      .shadowRoot!.querySelector("wt-data-table")!
+      .shadowRoot!.querySelector('[data-test="delete-t-summer"]')!;
+    expect(remove.getAttribute("variant")).toBe("danger");
+  } else if (state === "switch") {
+    await choose(el, "t-summer", "use");
+    const switcher = el.shadowRoot!.querySelector("dashboard-theme-switch-dialog")!;
+    await switcher.updateComplete;
+    const dialog = switcher.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+    await expect.poll(() => dialog.open).toBe(true);
+    expect(dialog.querySelector("ul:last-of-type")?.querySelectorAll("li")).toHaveLength(1);
+  } else {
+    await choose(el, "t-lucia", "delete");
+    const dialog = el.shadowRoot!.querySelector<WtDeleteDialog>("wt-delete-dialog")!;
+    await expect.poll(() => dialog.open).toBe(true);
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelectorAll("[data-group=ends] li")).toHaveLength(1);
+  }
+  await expectNoA11yViolations(host);
+});
