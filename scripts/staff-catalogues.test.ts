@@ -225,6 +225,12 @@ function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings 
   );
 }
 
+function tillLateSend(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("late_send.")),
+  );
+}
+
 const tillOrderCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
@@ -912,6 +918,11 @@ const topics: {
     name: "Galician till order entry",
     english: tillOrderEntry(tillEnglish),
     base: tillOrderEntry(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till late send",
+    english: tillLateSend(tillEnglish),
+    base: tillLateSend(tillCatalogues["gl-ES"]),
   },
   {
     name: "Galician till order-entry refusals",

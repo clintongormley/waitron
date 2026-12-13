@@ -91,6 +91,16 @@ describe("till-late-send-dialog", () => {
     expect(words(dialog(el))).not.toContain("antes de enviar");
   });
 
+  it("uses Galician for the ended periods and actions", async () => {
+    const { el } = await mount(
+      { dishes, periodNames: ["Almorzo", "Xantar"], purpose: "send" },
+      "gl-ES",
+    );
+    expect.soft(dialog(el).heading).toBe("Remataron Almorzo e Xantar");
+    expect.soft(words(button(el, "remove"))).toBe("Retíraos");
+    expect(words(button(el, "agreed"))).toBe("A estación acepta — enviar");
+  });
+
   it.each([
     ["en-GB", "Don't send them", "Station agreed — send"],
     ["es-ES", "No enviarlos", "La estación acepta — enviar"],

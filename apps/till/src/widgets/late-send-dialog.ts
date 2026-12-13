@@ -3,6 +3,7 @@ import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
+import { conjunctionList } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { dishLine } from "./dish-format.js";
@@ -118,9 +119,7 @@ export class TillLateSendDialog extends LitElement {
   #heading(): string {
     if (this.periodNames.length === 1)
       return t("late_send.heading").replace("{period}", () => this.periodNames[0]!);
-    const periods = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(
-      this.periodNames,
-    );
+    const periods = conjunctionList(this.periodNames, currentLocale());
     return t("late_send.heading_many").replace("{periods}", () => periods);
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { conjunctionList } from "./list.js";
+import { conjunctionList, disjunctionList } from "./list.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -13,7 +13,7 @@ it.each([
   expect(conjunctionList(["Wine", "Beer", "Soup"], locale)).toBe(joined);
 });
 
-it("keeps Galician conjunctions when the browser lacks Galician list data", () => {
+it("keeps Galician join words when the browser lacks Galician list data", () => {
   const ListFormat = class extends Intl.ListFormat {
     constructor(locale: string, options: Intl.ListFormatOptions) {
       super(locale === "gl-ES" ? "en-GB" : locale, options);
@@ -28,7 +28,13 @@ it("keeps Galician conjunctions when the browser lacks Galician list data", () =
   expect.soft(conjunctionList([], "gl-ES")).toBe("");
   expect.soft(conjunctionList(["Pan"], "gl-ES")).toBe("Pan");
   expect.soft(conjunctionList(["Pan", "Queixo"], "gl-ES")).toBe("Pan e Queixo");
-  expect(conjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo e Sopa");
+  expect.soft(conjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo e Sopa");
+  expect(disjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo ou Sopa");
+});
+
+it("keeps conjunctions and disjunctions distinct in the same locale", () => {
+  expect(conjunctionList(["Soup", "Salad"], "en-GB")).toBe("Soup and Salad");
+  expect(disjunctionList(["Soup", "Salad"], "en-GB")).toBe("Soup or Salad");
 });
 
 it("builds one list formatter per language and reuses it", () => {
