@@ -114,3 +114,68 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## The kitchen card (Station, Pass and Pass display)
 
 - **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821); the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026 12:22, "Approve both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0556-e-a2008-tablet-rows.md`, #5834 and #5846); Overview's starting state, the same spec, §3.8.
+
+## Till
+
+- Every till sheet's surface, how it comes in, and the screen behind it: Approved 10 Dec, built in #5841.
+- Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 10 Dec 13:49, desk `answered/20261210-0011-o-a1987-all-zones-phone.md`; the build, 11 Dec 15:51, "Yes (Recommended)", #5682)
+- Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 11 Dec 16:26 and 17:38, #5767)
+- One alert per table, in its own zone (only Checked is built, #5792): for food on its way (desk `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`):
+- Floor, wide, and the till's bar: `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`); opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`).
+- Floor ☰ menu: Approved 10 Dec ("Build it as drawn").
+- Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check): Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the same at every width, 9 Dec, the owner's words "things should be consistent between the two layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws).
+- Menu sheet and period dropdown: veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`).
+- Taking dishes off a bill: Approved 8 Dec 20:47 and 20:48, "A: one sheet (Recommended)" and "Yes, add Remove (Recommended)" (desk `done/20261208-1936-b-a1952-1-…`, `-2-…`);
+- Close without paying (the ⋮ menu's last row; not built yet): Approved 9 Dec 18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
+- Table and bill menus, the bill switcher, Move dishes: (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`)
+- Table and bill menus, the bill switcher, Move dishes: (`menu-guests`, #5895)
+- Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
+- Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): (owner, 12 Dec 10:47, "Rest: whole-bill screen", desk `done/20261211-2322-o-5788-items-tip.md`, #5788)
+- Demo card reader (demo and preparation boxes): Approved 11 Dec 14:18, "Approve, use Cancel payment" (desk `done/20261211-1414-i-a2002-demo-reader-drawing.md`):
+- Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): Approved 8 Dec 20:41 (desk `done/20261208-1923-b-a1953-paid-foot.md`).
+- Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): (the watcher, 9 Dec 07:16 and 10:04, `~/waitron-campaign-o/questions.md`)
+- Full invoice printer list on Pay: Approved 30 Nov (`~/waitron-campaign-o/questions.md`, "Matches").
+- Discounts on the bill: Approved 29 Nov (desk `done/20261129-0715-B-a1621-6b-frames.md`).
+- Counter (its list, its order screen, the one check at Pay or Send, the zone list and All zones, the number slip joined to the receipt): Approved 9 Dec (the spec's status line: the six boards and the owner's "go"), the owner's words: "it needs to be update completely to match the handheld design".
+- The list: (owner, 11 Dec 2026, 15:39, "Hide summary when open (Recommended)", `~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`; `counterFloorRow`
+- The order screen: never "Comp" (owner: "we need the same discount terminology we use in table orders").
+- The one check: says "A number slip prints for the customer." The owner: "I think this is like allergies - we need to ask once, whether it be before parking or before sending or paying".
+- Zone list and All zones: counters are not in it. The owner: "the alert in the dropdown is very long - we should just signal the colour of the alert".
+- Paper: its Veri\*Factu QR at its top. The owner: "the verifactu qr has to be at the top, but i think it can go under the order number (we can treat it as two joined tickets)".
+- Counter after part of an order is paid: line went: the order shows only its rows and total (desk `done/20261205-0506-h-o10d-till-rounds.md`).
+- After payment (Find a bill, receipt): one list, 7 Dec 2026, the owner's words: "it should be one results table, that allows you to filter on overpaid bills should you so choose" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-find-bill-rows.md`).
+- Refunds (reopen a closed bill, the refund window, View payments, move a payment): Approved 8 Dec, the owner's words: "looks good" (the spec's Drawings note).
+- Refunds (reopen a closed bill, the refund window, View payments, move a payment): (owner, 12 Dec 2026, #5874)
+- Refunds (reopen a closed bill, the refund window, View payments, move a payment): ("Drop it", owner, 8 Dec 15:49, desk `done/20261208-1523-o-change-how-paid.md`)
+- Booking payments (recorded on the dashboard before the day, taken off the bill on the till): Approved 7 Dec 18:06 (desk `done/20261207-1745-l-advances-piece4-frames.md`).
+- Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): Approved 7 Dec 19:15 (desk `done/20261207-1850-l-a1914-reopen.md`); the Counter, 21:48 (`done/20261207-1950-l-a1914-counter.md`).
+- Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): (owner, 7 Dec 21:47, `done/20261207-1950-l-a1914-reopen-wording.md`)
+- Find a bill's collection window, paying the bill (one Pay button; the connected reader): Approved 9 Dec: "Build it (Recommended)" (13:39, desk `done/20261208-2210-b-a1957-one-pay-look.md`). The owner's words: "open pay's screen, the back label can just be "Back"" (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay button which links to the standard pay window with the three choices? so we don't have all the choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`).
+- Find a bill's collection window, paying the bill (one Pay button; the connected reader): set by the bill's state: "there should be no distinction between a counter and a table bill, only if (eg) the bill is already open" (owner, 9 Dec 13:38, same desk file as the approval).
+- Check your times, clocking in and out, My hours, approving hours, drawer, float: (approved 11 Dec, built in #5806)
+- Check your times, clocking in and out, My hours, approving hours, drawer, float: (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)", desk `done/20261212-0652-o-my-hours-week-wide.md`)
+- Check your times, clocking in and out, My hours, approving hours, drawer, float: (same approval; #5857, #5897)
+- Check your times, clocking in and out, My hours, approving hours, drawer, float: (owner, 12 Dec 2026, "Yes, as drawn (Recommended)", desk `done/20261212-1245-o-a1979-add-break-drawing.md`; #5897)
+- Check your times, clocking in and out, My hours, approving hours, drawer, float: (no frame; #5912, the watcher, 13 Dec 2026)
+- Floor jobs list (no frame for this rule): Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`).
+- Floor jobs list (no frame for this rule): (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas")
+- Floor jobs list (no frame for this rule): Owner, 12 Dec 10:43, "Approve, land it (Recommended)" (desk `done/20261211-2256-f-a1988-counter-jobs.md`; pictures `~/waitron-campaign-f/receipts/a1988-counter-preparation-alerts/pictures-1024-fix/`).
+
+## Dashboard
+
+- Card readers: and `r14`'s test-account switch (#5756).
+- Printers, print queue, Add a printer, printer window, calibration, print agents: Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec (desk `done/20261205-1017-e-a1776-5158-printers.md`);
+- Printers, print queue, Add a printer, printer window, calibration, print agents: replaces `p3`'s table (#5726, 10 Dec).
+- Venue settings and its tabs: Approved 29 Nov (desk `approvals/a1666-venue-settings-owner-words.md`); Tips 4 Dec.
+- Appearance: Approved 29 Nov (desk `approvals/a1671-appearance-owner-words.md`); colours 2 Dec.
+- Prep stations and Routes: Approved 29 Nov (desk `approvals/a1668-prep-stations-owner-words.md`).
+- Prep stations and Routes: §1 answer 12, "Remove it (Recommended)")
+- Calendar: Approved 29 Nov (desk `approvals/a1625-calendar-owner-words.md`).
+
+## Guest, box and form pages
+
+- Form fields: Approved 29 Nov (desk `approvals/a1675-field-look-owner-words.md`).
+
+## Screens with no approved drawing
+
+- Owner, 7 Dec 2026, "Yes, until a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
