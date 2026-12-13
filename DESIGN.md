@@ -835,8 +835,9 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   `rowLinkChevron` inside a column that also holds ⋮ menus; both are in
   `packages/ui/src/row-activate.ts`. Fiscal filing, Invoices, Find an invoice customer (for a person
   with access to Invoices), Units' list of products, Translations and the adjustment report's By
-  person table draw it on every row. Orders draws it on a row with nothing to print, Printers on an
-  office printer the person cannot manage, Modules on a provider whose only action is Configure, and
+  person table draw it on every row. To approve's Finished days, on the Dashboard, draws it on every
+  row except the viewer's own day, which stays plain text with its sentence. Orders draws it on a
+  row with nothing to print, Printers on an office printer the person cannot manage, Modules on a provider whose only action is Configure, and
   Floor plans, on a phone, on a zone the person can edit. A column holding only chevrons has a blank
   heading, keeps a name for screen readers, and stays out of the column chooser. A column that mixes
   the two keeps its ⋮ heading and centres both marks on one line. An ordinary one-line Invoices row
@@ -1084,6 +1085,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### ☰ and ⋮
 
 - **Use:** ☰ (`hamburger`) opens a screen's own navigation and tools, once per screen, as the till's ☰ in its bottom bar does (`apps/till/src/widgets/floor-bar.ts`). ⋮ (`kebab`, `wt-row-actions`' default icon) opens the actions of one item, once per row or card.
+- **Exception:** a kitchen device's header ⋮ opens the device's own menu (Patterns, "The kitchen device header"), as frames `k2` and `k12` draw it (spec `2026-12-11-a2008-kitchen-boards-design.md` §3.2, approved 11 Dec 2026).
 - **Owner decision:** none recorded.
 
 ### Help bubble
@@ -1095,6 +1097,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `wt-dish-facts` (`packages/ui/src/components/wt-dish-facts.ts`) wherever the till shows a dish's allergens and diet labels: icons only, a chevron with no words opens one per line.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 13.
+
+### The kitchen device header (Station, Pass and Pass display)
+
+- **Use:** `kitchenDeviceHeader` (`apps/till/src/widgets/kitchen-device-header.ts`) on every kitchen device board: one row at least 68 px tall (60 px on a phone).
+- **Left:** the Waitron lockup (`wt-waitron-lockup`, 26 px; 18 px on a phone), then the board's name in bold at 26 px (22 px on a phone): Pass, the station's name, or Stations. On a station board, "n dishes to make" follows the name, muted at 18 px; nothing else does. On a phone the count sits on its own line under the row; on a wider screen it moves there only when it does not fit beside the name.
+- **A long name:** one that does not fit beside the logo moves whole to its own line under the logo row, with the count under it; a word breaks only when it cannot fit on a line of its own.
+- **Right:** on a single station, a quiet Close for today, or Open (on a phone it sits below the header); then Columns, a secondary button with its icon and word (the icon alone on a phone), which opens that board's own columns. A Pass display has no Columns: it shows a grey View only status badge (`wt-lozenge`) and always shows its three work columns. Last, a 48 × 48 px ⋮ that opens a 300 px menu of 52 px rows: Language, Theme, a divider, Help, About Waitron, and Choose another device on demo and development boxes only.
+- **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §1, answer 5 ("one header row including the logo", "by logo, i meant the waitron logo") and answer 8 ("Yes, write it up"), frames `k2` and `k12`, 11 Dec 2026; built in #5927, which the watcher cleared on 13 Dec 2026 with the ⋮ as drawn (lane E's questions file, 12:34).
 
 ### The kitchen card (Station, Pass and Pass display)
 
