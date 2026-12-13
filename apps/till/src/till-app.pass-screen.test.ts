@@ -522,7 +522,9 @@ describe("A773 pass screen: app", () => {
     expect(passScreen(el)!.shadowRoot!.querySelector("[data-covers]")).toBeNull();
     const menu = root.querySelector("wt-row-actions")!;
     await menu.updateComplete;
-    const icon = menu.shadowRoot!.querySelector('button[part="trigger"] wt-icon')!;
+    const icon = menu.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-icon"]>(
+      'button[part="trigger"] wt-icon',
+    )!;
     expect(icon.name).toBe("hamburger");
     await icon.updateComplete;
     expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
