@@ -143,8 +143,8 @@ Board 1. The list is the counter's own floor, at every width.
   another counter's (DESIGN.md's floor jobs rule: one zone chosen, that zone's jobs only). The line of
   other zones' jobs above the bottom bar does not show on a counter. A counter's own alert is a job
   about one of its orders (an order in Preparing running late or forgotten); it shows on that order's
-  row, as A1984 puts lateness on what it is about (the minutes in amber or red, one word and colour
-  per state, A1974), and as the counter's dot in the zone list and on its All zones card. Being ready
+  row, as A1984 puts lateness on what it is about ("Late 12 min" in bold amber, "Forgotten 23 min"
+  in bold red, A1974), and as the counter's dot in the zone list and on its All zones card. Being ready
   is not an alert.
 - **Not drawn, unchanged in behaviour:** incoming transfers from another department (today above the
   open orders); they keep their place above the sections, in the list's row style.
