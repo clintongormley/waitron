@@ -82,6 +82,7 @@ export const flan = row("l-flan", "Flan", "2.000", {
       lineId: "l-cream",
       name: "Cream",
       quantity: "2.000",
+      perDish: 1,
       netAmount: "2.00",
       unitPriceGross: "1.00",
       priceQuantity: "1.000",

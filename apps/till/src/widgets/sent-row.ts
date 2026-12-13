@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, sentQuantityText, sentUnitText } from "./dish-format.js";
+import { kitchenExtraLabel, sentQuantityText, sentUnitText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
   discountQuantity,
@@ -95,7 +95,7 @@ export function sentRowStateWords(
 }
 
 function extraWords(dish: CurrentOrderRow) {
-  return dish.extras.map(({ name, quantity }) => countedExtraText(name, quantity));
+  return dish.extras.map(kitchenExtraLabel);
 }
 
 /** The quantity and text cells both kinds of sent row draw. */
@@ -104,6 +104,7 @@ function cells(
   quantity: string,
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
+  note = dish.note,
 ) {
   return html`${rowQuantity(sentQuantityText(dish, quantity), sentUnitText(dish) !== "")}<span
       class="row-text"
@@ -111,7 +112,7 @@ function cells(
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
           >${dish.name}</span
         >${marks}</span
-      >${rowMore(more)}${rowNote(dish.note)}</span
+      >${rowMore(more)}${rowNote(note)}</span
     >`;
 }
 
@@ -127,11 +128,13 @@ export function sentRow(view: SentRowView): TemplateResult {
       >`
     : stateText(view);
   const open = view.opened !== nothing;
-  const contents = html`${cells(dish, row.quantity, view.marks, [
-      ...view.options,
-      ...extraWords(dish),
-      ...(state === undefined ? [] : [state]),
-    ])}<span class="row-price" ?data-in-menu=${view.inMenu}
+  const folded = view.expanded !== undefined;
+  const more: (TemplateResult | string)[] = [...extraWords(dish), ...view.options];
+  if (folded && dish.note) more.push(dish.note);
+  if (state !== undefined) more.push(state);
+  const contents = html`${cells(dish, row.quantity, view.marks, more, folded ? null : dish.note)}<span
+      class="row-price"
+      ?data-in-menu=${view.inMenu}
       >${view.price}${
         row.state === "served"
           ? html`<wt-icon name="check" size="sm" class="served-mark" aria-hidden="true"></wt-icon>`

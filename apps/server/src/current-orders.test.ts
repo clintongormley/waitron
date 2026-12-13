@@ -1751,6 +1751,7 @@ describe("readCurrentOrders (spec §4)", () => {
                   lineId: sauce.id,
                   name: "sauce",
                   quantity: "1.000",
+                  perDish: 1,
                   netAmount: "1.50",
                   unitPriceGross: "1.50",
                   priceQuantity: "1.000",
@@ -2224,7 +2225,7 @@ describe("Sent rows read facts (A773)", () => {
   it("reads stored family amounts and bill status without changing any bill rows", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await group(v, s.partyId, "fire", [
+    await groupedGroup(v, s, "fire", [
       {
         ...line(v, "steak", "2"),
         extras: [{ listId: v.extrasListId, picks: [{ productId: v.sauceId, quantity: 1 }] }],
@@ -2240,19 +2241,28 @@ describe("Sent rows read facts (A773)", () => {
         .where(eq(workingOrderLines.id, parent.id));
       await tx
         .update(workingOrderLines)
-        .set({ unitPriceGross: 1, lineTotal: 1 })
+        .set({
+          quantity: 4000,
+          soldInEach: true,
+          unitName: { [LOCALE]: "ud" },
+          unitPriceGross: 1,
+          lineTotal: 1,
+        })
         .where(eq(workingOrderLines.id, extra.id));
     });
     const before = await snapshot(s.partyId);
     const read = await currentOrders(s.partyId);
+    expect(read.groups[0]!.rows).toHaveLength(1);
     expect(read.groups[0]!.rows[0]).toMatchObject({
       billStatus: "open",
       lineId: parent.id,
+      quantity: "2.000",
       netAmount: "20.00",
       extras: [
         {
           lineId: extra.id,
-          quantity: "1.000",
+          quantity: "4.000",
+          perDish: 2,
           netAmount: "0.01",
           unitPriceGross: "0.01",
           priceQuantity: "1.000",

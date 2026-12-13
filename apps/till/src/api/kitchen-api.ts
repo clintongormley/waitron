@@ -114,6 +114,9 @@ export interface CurrentOrderRow {
     netAmount: string;
     unitPriceGross: string;
     priceQuantity: string;
+    perDish?: number;
+    amount?: string;
+    unitName?: Record<string, string>;
     cancelledQuantity?: string;
   }[];
 }

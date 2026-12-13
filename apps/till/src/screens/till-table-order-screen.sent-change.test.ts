@@ -1510,7 +1510,9 @@ it("localises the sent dish, extras and served quantity", async () => {
               {
                 lineId: "extra",
                 name: "Sauce",
-                quantity: "0.500",
+                quantity: "0.375",
+                amount: "0.500",
+                unitName: { en: "kg", es: "kg" },
                 netAmount: "1.00",
                 unitPriceGross: "2.00",
                 priceQuantity: "1.000",
@@ -1524,6 +1526,6 @@ it("localises the sent dish, extras and served quantity", async () => {
     null,
   );
   expect(facts(el).getAttribute("heading")).toContain("0,5");
-  expect(facts(el).textContent).toContain("Sauce ×0,5");
+  expect(facts(el).textContent).toContain("0,5 kg Sauce");
   expect(facts(el).textContent).toContain("0,25");
 });

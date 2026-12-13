@@ -7,7 +7,12 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
-import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
+import {
+  countedExtraText,
+  kitchenExtraLabel,
+  quantityText,
+  sentQuantityText,
+} from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
@@ -118,7 +123,10 @@ const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", 
 
 /** The dish's facts at the top of its sheet: its quantity and name, price, options, extras, note
  * and allergens, under who sent it where a group or station is given. */
-export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): TemplateResult {
+export function dishFacts<E extends SheetExtra>(
+  view: DishFactsView<E>,
+  extraLabel: (extra: E) => string = (extra) => countedExtraText(extra.name, extra.quantity),
+): TemplateResult {
   const { row, line } = view;
   const state = view.state ?? nothing;
   const caption = [view.group && sentByText(view.group), view.station]
@@ -127,7 +135,7 @@ export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): Templat
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
-      const name = countedExtraText(extra.name, extra.quantity);
+      const name = extraLabel(extra);
       const line = view.extraLine(extra);
       const said: (string | TemplateResult)[] = [
         ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),
@@ -237,27 +245,28 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
  * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const { part, change } = view;
+  const facts = dishFacts(view, kitchenExtraLabel);
   if (part !== undefined) {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
-    return html`${back}${dishFacts(view)}${parts(view, part)}`;
+    return html`${back}${facts}${parts(view, part)}`;
   }
   if (change?.kitchen === true) {
     const label = change.kitchenCan === undefined ? view.row.name : t("table.change_sent");
     const back = sentStepBack("data-sent-change-back", label, change.back);
-    return html`${back}${dishFacts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
+    return html`${back}${facts}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
   }
   const cancelChoice = view.choices.find((each) => each.action === "void");
   const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
   if (change?.ask === true) {
     const label = change.cancelOnly === true ? view.row.name : t("table.change_sent");
     const back = sentStepBack("data-sent-change-back", label, change.back);
-    return html`${back}${dishFacts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
+    return html`${back}${facts}${sentChangeAsk(change, view.disabled, cancel)}`;
   }
   const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
   const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
-  return html`${dishFacts(view)}${sentChangeRefusal(change)}${ordinary}${cancel}`;
+  return html`${facts}${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.

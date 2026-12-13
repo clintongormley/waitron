@@ -913,10 +913,7 @@ export class TillSentOrders extends LitElement {
       heading: section.title.state,
       now,
       heldNow: this.#heldNow(),
-      options:
-        this.coursePrices !== undefined && line?.lineNo === lineNo
-          ? optionNames(line.optionSnapshots)
-          : [],
+      options: line?.lineNo === lineNo ? optionNames(line.optionSnapshots) : [],
       marks: this.#marks(row.lead.row),
       press: (event) => this.#pressLine(row, event, view.portion !== undefined),
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
