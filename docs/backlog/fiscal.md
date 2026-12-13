@@ -1386,6 +1386,23 @@ invoice instead. When the payments cover the served dishes, the close is refused
 _**Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
 their part of any amount given off._
 
+_2026-12-13 (A1986, pull request 1b): with nothing served, the same route's `ending: "cancel"`
+cancels the bill; no till screen uses it yet. With no receipt it files nothing; with one and no
+money held it annuls the receipt, or files a corrective to zero when the receipt names a customer,
+once held money or already has a corrective. Either way the table gets a new empty bill. A printed
+bill still holding money gets its corrective to zero at once and keeps the table owing 0.00 until
+the last of the money, card tip included, is refunded; then it ends as cancelled, filing nothing
+more. It refuses a payment on account (`bill.payments_received`), money held with no receipt and a
+reopened bill (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
+cancelled" («Cuenta anulada»)._
+
+- _A printed bill with a payment on account and nothing served cannot be closed at all yet: the
+  [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
+  built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
+- _A simplified receipt's corrective to zero prints nothing until lane L's #5795 lands._
+- _A pay-later Counter order moved to a table with no receipt is refused
+  (`working_order.not_open`); A1986 pull request 1c builds it._
+
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 
 The recovery guide's **After a recovery** section (`apps/server/src/guide/en/backup-recovery.md`,
