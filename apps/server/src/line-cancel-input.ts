@@ -123,8 +123,10 @@ export function parseDishList<T extends object>(
     if (item === null || typeof item !== "object" || Array.isArray(item)) throw invalid("body");
     const dish = item as Body;
     const lineIds = parseLineIds(dish);
+    const lineId = requireBodyUuid(dish.lineId, "lineId").toLowerCase();
+    if (lineIds !== undefined && !lineIds.includes(lineId)) throw invalid("lineIds");
     return {
-      lineId: requireBodyUuid(dish.lineId, "lineId").toLowerCase(),
+      lineId,
       ...(lineIds === undefined ? {} : { lineIds }),
       ...parse(dish),
     };

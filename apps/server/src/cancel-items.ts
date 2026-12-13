@@ -116,7 +116,7 @@ async function requireUnchanged(
     // A row goes in the place of its first portion, whichever one the request named.
     placed.push([
       lineNoOf.get(dishIds[0]!)!,
-      { lineId, ...(lineIds === undefined ? {} : { lineIds: dishIds }) },
+      lineIds === undefined ? { lineId } : { lineId: dishIds[0]!, lineIds: dishIds },
     ]);
   }
   return placed.sort(([a], [b]) => a - b).map(([, dish]) => dish);
