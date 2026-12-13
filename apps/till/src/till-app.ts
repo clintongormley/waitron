@@ -4422,6 +4422,7 @@ export class TillApp extends LitElement {
     if (this.submitting || this.#refusePaidInPart()) return;
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
+    const newOrder = !this.#store.persisted;
     const placed = this.stage === "collect";
     if (this.#refuseOverLimit()) return;
     const choice =
@@ -4462,7 +4463,7 @@ export class TillApp extends LitElement {
         : undefined;
     try {
       if (
-        !this.#store.persisted &&
+        newOrder &&
         this.#store.label &&
         !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
       )
@@ -4545,7 +4546,7 @@ export class TillApp extends LitElement {
         )
           await this.#reloadCounterOrder(id, session);
         if (
-          !this.#store.persisted &&
+          newOrder &&
           (await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader"))
         ) {
           this.#commitBasket(payload);
@@ -4621,7 +4622,7 @@ export class TillApp extends LitElement {
                   : isPaymentInFlight(error)
                     ? "sale.payment_in_flight"
                     : counterError(error, "sale.error"));
-      if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
+      if (reachedFiscal && isNetworkFailure(error) && newOrder)
         await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader-unconfirmed");
       if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
       // The first attempt is still pending at the box, so the hold waits for its answer.

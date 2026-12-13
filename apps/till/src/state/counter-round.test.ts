@@ -149,10 +149,11 @@ it.each([
   { needsPreparation: true, numbered: false, label: undefined, askName: true },
   { needsPreparation: true, numbered: false, label: "Pat", askName: false },
   { needsPreparation: true, numbered: true, label: undefined, askName: false },
+  { needsPreparation: true, numbered: true, label: undefined, askName: false, first: true },
   { needsPreparation: false, numbered: false, label: undefined, askName: false },
 ])(
-  "checks collection before station choices for $needsPreparation / $numbered / $label",
-  async ({ needsPreparation, numbered, label, askName }) => {
+  "checks collection before station choices for $needsPreparation / $numbered / $label / $first",
+  async ({ needsPreparation, numbered, label, askName, first }) => {
     const store = new WorkingOrderStore();
     store.loadFrom("order", [bread, soup], label);
     const api = new TillApi();
@@ -165,7 +166,7 @@ it.each([
     const check = vi.fn(async () => false);
     expect(
       await askCounterDeadEnds(api, store, "counter", {
-        step: "edit",
+        step: first ? "place" : "edit",
         proceedWithoutAnswer: true,
         clearInactiveChoices: false,
         open,
@@ -174,7 +175,7 @@ it.each([
     ).toBe(false);
     expect(check).toHaveBeenCalledExactlyOnceWith({
       askName,
-      numberedSend: false,
+      numberedSend: first === true,
       needsPreparation,
       marked: [],
     });
