@@ -827,7 +827,8 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
 **Dispatch as three:** 2a.4a, `changeSinceLastClose` (the change lines, the split as fresh price
 minus last version, and "nothing changed", §7), linking every correction line that names no receipt row in
 `sale_line_dishes`, and core's `authorizeReopening` (§7); 2a.4b, the close route for `unchanged` and
-`print`, the status after closing and the cancelled-dish state; 2a.4c, `email`, reprint and email of
+`print`, the status after closing, the cancelled-dish state and the party guard admitting the new
+bill a dish moved to (below); 2a.4c, `email`, reprint and email of
 the latest version, and the receipt's payment lines.
 
 **Files:**
@@ -1034,6 +1035,9 @@ spread into the bill read in one line; move an existing helper out of `parties.t
   from `changeSinceLastClose`, §7); `closedReceipt?: { number: string; at: string; how: "printed" | "emailed" |
   "filed"; corrected: boolean }` (the latest version's number and time; `filed` when the day close
   issued it); `reopenNeedsRectify: boolean` (first receipt before the current trading day).
+- `changeSinceLastClose` writes the bill's discounts into its lines, as `priceForIssuance` does
+  (`apps/server/src/bill-reopen-change.ts:99`), so the read must not call it as it is to fill
+  `changedSinceLastClose`: a read writes nothing.
 
 - [ ] **Steps:** failing read test for each field → run → implement → pass → commit `-s`.
 
@@ -1059,6 +1063,10 @@ after 2a-iii and the owner's answer on point 14's fallback (Task 2b.5), and 2b-i
   and Bill 2 is left unissued, as when issuing fails after a capture today (trace how
   `bill-payment-settlement.ts:424` treats a failed `recordSale` and follow it).
 - Test: `apps/server/src/bill-reopen-split.test.ts`
+- **Every dish moved off bill 1 (O4)** (measured on PR 2a-ii-b, 2026-12-13): `changeSinceLastClose`
+  answers `sale.empty_basket`, because pricing a bill with no dishes for issue is refused, so the
+  to-zero corrective of Step 1 needs its own path. With an advance on the bill, giving every dish
+  away is accepted, and working out the change then answers `advance.exceeds_bill`.
 
 - [ ] **Step 1: failing tests** (spec §8.3): a reopened Bill 1 (Paella, Wine) moves the Wine to Bill
   2; printing Bill 2 files Bill 1's substitution (Paella only) first, then Bill 2's new receipt (Wine);
