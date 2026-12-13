@@ -39,6 +39,7 @@ import { requestCfg } from "./request-config.js";
 import { discardDraft } from "./order-drafts.js";
 import { requestLocale } from "./login-locale.js";
 import { requireSession } from "./till-session.js";
+import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
@@ -287,7 +288,7 @@ export function mountAdjustmentsApi(
       const { personId } = session;
       const id = requireBill(c.req.param("id"));
       const ask = parseAsk(id, personId, asObject(await readRawJsonBody<unknown>(c)));
-      const preview = await withTransaction(deps.db, async (tx) => {
+      const preview = await withTransactionUndone(deps.db, async (tx) => {
         await checkZones(tx, session, [{ orderId: id }]);
         return previewAdjustment(tx, deps.cfg, ask, requestLocale(c, deps));
       });

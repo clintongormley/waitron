@@ -1060,6 +1060,30 @@ describe("an approver's PIN derives its key outside the write lock", () => {
   });
 });
 
+describe("a preview that tries the change on the bill", () => {
+  it("tells no one watching for commits, where the save it previews does", async () => {
+    const { billId } = await billWith(venue, [{ name: "Steak" }, { name: "Burger" }]);
+    const comped = await post(billId, { lineId: await lineIdOf(venue, billId, 2), action: "comp" });
+    expect(comped.status, JSON.stringify(comped.json)).toBe(200);
+    // A cancel on a bill holding a discount works its total out by making the cancel and undoing it.
+    const cancel = { ...(await todayLine(venue, billId, 1)), action: "cancel", quantity: "1" };
+    const commitsOf = async (path: "" | "/preview") => {
+      let heard = 0;
+      const stop = venue.db.onCommit(() => (heard += 1));
+      try {
+        const answer = await postCancel(billId, cancel, { path });
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      } finally {
+        stop();
+      }
+      return heard;
+    };
+    // The device's first request of the test also notes when it was last seen.
+    expect((await postCancel(billId, cancel, { path: "/preview" })).status).toBe(200);
+    expect([await commitsOf("/preview"), await commitsOf("")]).toEqual([0, 1]);
+  });
+});
+
 describe("a cancel's preview", () => {
   it("names the line it removes and what the bill loses, writing nothing", async () => {
     const { billId } = await billWith(venue, [{ name: "Steak", quantity: "2" }]);

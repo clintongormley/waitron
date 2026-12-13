@@ -954,6 +954,24 @@ describe("previewing several dishes' discount", () => {
     }
   });
 
+  it("tells no one watching for commits, where the save it previews does", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    const request = await ask(bill.billId, bill.ids.slice(0, 2));
+    const commitsOf = async (sent: Promise<{ status: number }>) => {
+      let heard = 0;
+      const stop = venue.db.onCommit(() => (heard += 1));
+      try {
+        expect((await sent).status).toBe(200);
+      } finally {
+        stop();
+      }
+      return heard;
+    };
+    // The device's first request of the test also notes when it was last seen.
+    expect((await preview(request)).status).toBe(200);
+    expect([await commitsOf(preview(request)), await commitsOf(post(request))]).toEqual([0, 1]);
+  });
+
   it("matches the save on a bill paid off only between two dishes", async () => {
     const bill = await sent(["Steak", "Burger", "Water"]);
     await contribute(bill.billId, "27.00");

@@ -1,5 +1,4 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { withTransaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import type { Hono } from "hono";
@@ -32,6 +31,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
+import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
@@ -148,7 +148,7 @@ export function mountDiscountItemsApi(
       const session = await requireSession(deps, c);
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const ask = parseTerms(asObject(await readRawJsonBody<unknown>(c)), () => ({}));
-      const preview = await withTransaction(deps.db, async (tx) => {
+      const preview = await withTransactionUndone(deps.db, async (tx) => {
         await checkZones(tx, session, [{ partyId }]);
         return previewDiscountItems(
           tx,
