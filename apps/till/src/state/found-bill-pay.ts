@@ -163,7 +163,7 @@ export class FoundBillPay {
     this.host.showBillPaying({ ...part, refusal: { ...CHANGED, ...text } });
   }
 
-  /** The window's red line: its own payment's refusal, else a whole payment or a card on its bill
+  /** The window's message: its own payment's refusal, else a whole payment or a card on its bill
    * that got no answer. Cash from the table's Pay window and a Counter Collect are not read. */
   windowError(
     own: FoundBillError | undefined,

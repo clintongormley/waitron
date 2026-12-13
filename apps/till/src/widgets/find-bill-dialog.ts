@@ -106,7 +106,7 @@ export class TillFindBillDialog extends LitElement {
   /** A reader payment on the bill for less than it owed, whose slip Waitron prints. */
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
   /** The floor Reopen bill lists, and why the app's reopen was refused: the window then shows its
-   * body with that red line. */
+   * body with that refusal. */
   @property({ attribute: false }) reopen: FindBillReopenView = NO_REOPEN;
   /** Reopen bill's places are shown in place of the body. */
   @state() private choosingPlace = false;

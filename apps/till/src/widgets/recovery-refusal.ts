@@ -45,7 +45,7 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
       >`;
 }
 
-/** A payment's red line, with the owner's words (2026-12-12) after it where Check again cannot settle
+/** A payment's message, with the owner's words (2026-12-12) after it where Check again cannot settle
  * the card payment: `checkAgain` is `pressed` once the box answered it without settling the payment, and
  * `unavailable` where it cannot be pressed. They name a next step, and a manager, by the owner's
  * exception. */

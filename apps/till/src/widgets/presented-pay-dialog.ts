@@ -205,7 +205,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** The refusal still shown. */
   @state() private shownRefusal: PayRefusal | null = null;
   /** The refusal shown when greyed Cash or Other card machine was last tapped: while it is still
-   * shown, the red line adds that the payment could not be confirmed. */
+   * shown, Pay's message adds that the payment could not be confirmed. */
   @state() private tappedOver: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
