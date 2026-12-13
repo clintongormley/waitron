@@ -119,6 +119,26 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
   },
 );
 
+it("marks missing and invalid upgrade times in Valencian", async () => {
+  setLocale("ca-ES-valencia");
+  const words = regionalDashboardCatalogues["ca-ES-valencia"];
+  const { dialog } = await open();
+  await edit(dialog, "start", "");
+  await userEvent.click(save(dialog));
+  await expect
+    .poll(() => field(dialog, "start").error)
+    .toBe(words["box_status.upgrade_settings.start_required"]);
+
+  await edit(dialog, "start", "25:00");
+  await edit(dialog, "end", "");
+  await expect
+    .poll(() => field(dialog, "start").error)
+    .toBe(words["box_status.upgrade_settings.invalid_time"]);
+  await expect
+    .poll(() => field(dialog, "end").error)
+    .toBe(words["box_status.upgrade_settings.end_required"]);
+});
+
 it.each([
   ["upgrade.settings_stale", 409, "Someone saved different upgrade settings."],
   ["upgrade.settings_busy", 409, "Another save is in progress."],

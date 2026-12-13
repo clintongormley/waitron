@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { CODE_MESSAGES, codeMessage } from "../i18n/codes.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { BoxWifiDialog } from "./box-wifi-dialog.js";
 
 const networks = [
@@ -252,3 +253,12 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(join.disabled).toBe(false);
   },
 );
+
+it("marks a missing Wi-Fi password in Valencian", async () => {
+  const { choice, password, join } = await mount("ca-ES-valencia");
+  await chooseOption(choice, "426172:wpa-psk");
+  await userEvent.click(join);
+  await expect
+    .poll(() => password.error)
+    .toBe(regionalDashboardCatalogues["ca-ES-valencia"]["box_status.network.password_required"]);
+});
