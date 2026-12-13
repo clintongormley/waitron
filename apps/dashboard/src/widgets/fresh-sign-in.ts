@@ -94,6 +94,10 @@ export class FreshSignIn extends LitElement {
       : { password: own.hasPassword, passkey: !this.passwordOnly && own.passkeys.length > 0 };
   }
 
+  get recoveryEmail(): string | null {
+    return this.profile?.email ?? null;
+  }
+
   /** A sentence for the screen's bottom message that no refusal answered; "" when there is none. */
   get notice(): string {
     return this.message;
@@ -274,13 +278,9 @@ export class FreshSignIn extends LitElement {
     const ways = this.ways;
     if (ways === null) return nothing;
     if (!ways.password && !ways.passkey)
-      return html`<p data-test="no-way-in">
-        ${
-          this.passwordOnly
-            ? t("box_status.shutdown.add_password")
-            : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`
-        }
-      </p>`;
+      return this.passwordOnly
+        ? html`<p data-test="no-way-in">${t("box_status.shutdown.add_password")}</p>`
+        : nothing;
     return html`
       ${ways.password ? autofillUsername(this.profile!.email) : nothing}
       ${ways.password ? this.#passwordField() : nothing}

@@ -36,6 +36,7 @@ export class FreshSignInDialog extends LitElement {
     DashboardApi,
     "getProfile" | "freshSignInPasskeyOptions" | "confirmFreshSignIn" | "liveData"
   >;
+  @property({ attribute: false }) onSetPassword?: (email: string) => void;
   @state() private opened = false;
   @state() private allowRecoveryCode = true;
   @state() private passwordOnly = false;
@@ -138,6 +139,11 @@ export class FreshSignInDialog extends LitElement {
   override render() {
     const signIn = this.#signIn();
     const noWayIn = this.ways !== null && !this.ways.password && !this.ways.passkey;
+    const noCredentials = noWayIn && !this.passwordOnly;
+    const recoveryEmail = noCredentials ? signIn?.recoveryEmail : null;
+    const message = noCredentials
+      ? t("fresh_sign_in.no_way_in")
+      : bottomMessage(this.refusal, signIn?.notice);
     const dialog = html`<wt-dialog
       .open=${this.opened}
       heading=${t("fresh_sign_in.heading")}
@@ -166,14 +172,34 @@ export class FreshSignInDialog extends LitElement {
                   submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-proof]"));
                 }}
               ></dashboard-fresh-sign-in>
-              <wt-form-actions slot="footer" .error=${bottomMessage(this.refusal, signIn?.notice)}>
+              <wt-form-actions slot="footer" .error=${message}>
                 <wt-button
                   slot="cancel"
                   variant="secondary"
                   @click=${() => void this.#dialog()?.requestClose("cancel")}
                   >${t("action.cancel")}</wt-button
                 >
-                ${noWayIn ? nothing : html`<wt-button data-test="confirm-proof" variant="primary" ?disabled=${this.busy || this.ways === null || (signIn?.invalid ?? false)} @click=${() => void this.#confirm()}>${t("fresh_sign_in.confirm")}</wt-button>`}
+                ${
+                  recoveryEmail && this.onSetPassword
+                    ? html`<wt-button
+                        data-test="set-password"
+                        variant="primary"
+                        @click=${() => {
+                          this.#close(false);
+                          this.onSetPassword?.(recoveryEmail);
+                        }}
+                        >${t("action.set_password")}</wt-button
+                      >`
+                    : noWayIn
+                      ? nothing
+                      : html`<wt-button
+                          data-test="confirm-proof"
+                          variant="primary"
+                          ?disabled=${this.busy || this.ways === null || (signIn?.invalid ?? false)}
+                          @click=${() => void this.#confirm()}
+                          >${t("fresh_sign_in.confirm")}</wt-button
+                        >`
+                }
               </wt-form-actions>`
           : nothing
       }

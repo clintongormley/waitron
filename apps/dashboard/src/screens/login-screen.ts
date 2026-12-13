@@ -748,6 +748,12 @@ export class LoginScreen extends LitElement {
     } else this.#focusField("password");
   }
 
+  async startPasswordReset(email: string): Promise<void> {
+    this.email = email;
+    this.#showPasswordStep();
+    await this.#requestPasswordReset();
+  }
+
   async #requestPasswordReset(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;

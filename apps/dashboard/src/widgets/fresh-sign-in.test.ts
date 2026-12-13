@@ -322,12 +322,9 @@ describe("the ways in", () => {
     expect(el.ways).toEqual({ password: false, passkey: true });
   });
 
-  it("tells a person with neither a password nor a passkey how to get a password, and offers nothing to press", async () => {
+  it("offers no confirmation fields without a password or passkey", async () => {
     const { el, root, api } = await mount(profile({ hasPassword: false, passkeys: [] }));
     expect(root.querySelectorAll("wt-input, wt-button")).toHaveLength(0);
-    const words = root.querySelector("[data-test=no-way-in]")!.textContent!;
-    expect(words).toContain(t("fresh_sign_in.no_way_in"));
-    expect(words).toContain(t("profile.password_recovery"));
     expect(el.ways).toEqual({ password: false, passkey: false });
     expect(await el.signIn()).toBeNull();
     expect(await el.signIn("passkey")).toBeNull();
@@ -580,14 +577,12 @@ describe("refusals", () => {
     expect(navigator.credentials.get).not.toHaveBeenCalled();
   });
 
-  it("shows password recovery help after the last passkey is no longer registered", async () => {
+  it("reports no proof methods after the last passkey is no longer registered", async () => {
     const { el, root, api } = await mount(profile({ hasPassword: false, passkeys: [PASSKEY] }));
     expect(root.querySelector("[data-test=use-passkey]")).not.toBeNull();
     api.getProfile.mockResolvedValue(profile({ hasPassword: false }));
     const words = el.refuse({ code: "passkey.not_registered", status: 409 });
-    await expect
-      .poll(() => root.querySelector("[data-test=no-way-in]")?.textContent ?? "")
-      .toContain(t("profile.password_recovery"));
+    await expect.poll(() => el.ways).toEqual({ password: false, passkey: false });
     expect(api.getProfile).toHaveBeenCalledTimes(2);
     expect(root.querySelector("[data-test=use-passkey]")).toBeNull();
     expect(words).toBe(codeMessage("passkey.not_registered"));
@@ -678,13 +673,5 @@ describe("the words", () => {
     expect(root.querySelector("[data-test=use-passkey]")!.textContent!.trim()).toBe(
       words["fresh_sign_in.use_passkey_instead"],
     );
-  });
-
-  it("draws the no-way-in sentences in Spanish", async () => {
-    setLocale("es-ES");
-    const { root } = await mount(profile({ hasPassword: false, passkeys: [] }));
-    const words = root.querySelector("[data-test=no-way-in]")!.textContent!;
-    expect(words).toContain(es["fresh_sign_in.no_way_in"]);
-    expect(words).toContain(es["profile.password_recovery"]);
   });
 });
