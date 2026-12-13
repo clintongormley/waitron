@@ -782,8 +782,8 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
   that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
   think we need the counter name in the header as well"; and "yes" to both order screens using the
-  house icon, which goes to that zone's home (the floor plan, or the counter's list). A1988-2 PR 2
-  keeps the bottom bar on wide tills: check that against these words.
+  house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
+  (watcher, 14 December at 00:17).
 
 **Zones**
 

@@ -1628,7 +1628,7 @@ el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo 
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
 platos, consultar las acciones disponibles o cobrarlo antes de que esté listo. Toca un pedido en
 **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
-Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro
+Toca la casa para volver a la lista. Allí, toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).

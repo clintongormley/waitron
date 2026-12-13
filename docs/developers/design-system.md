@@ -672,6 +672,7 @@ In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows an
 callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
 you switch views. Give the rows a `draft-title` heading when you supply a menu. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
+For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.
