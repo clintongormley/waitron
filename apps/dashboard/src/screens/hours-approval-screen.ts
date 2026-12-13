@@ -1,5 +1,5 @@
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
-import { subscribeLocalDay } from "@waitron/shared";
+import { isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
@@ -123,7 +123,7 @@ export class HoursApprovalScreen extends LitElement {
   #initialized = false;
   #linkedDay?: Pick<AttendanceDayView, "personId" | "date">;
   readonly #url = new UrlStateController(this, () => void this.#restoreDay(), dashboardPath);
-  readonly #dayEntry = new DialogEntryHistory(this.#url, "person");
+  readonly #dayEntry = new DialogEntryHistory(this.#url, "dayPerson");
   readonly #editor = new ManagerDayEditor(this, {
     api: () => this.#api!,
     generation: () => this.#generation,
@@ -226,16 +226,16 @@ export class HoursApprovalScreen extends LitElement {
     return (
       this.isConnected &&
       this.#url.read("dashboard") === "time-corrections" &&
-      this.#url.read("person") === personId &&
+      this.#url.read("dayPerson") === personId &&
       this.#url.read("day") === date
     );
   }
   #clearDay(personId: string | null, date: string | null): void {
-    if (this.#atDay(personId, date)) void this.#url.write({ person: null, day: null }, true);
+    if (this.#atDay(personId, date)) void this.#url.write({ dayPerson: null, day: null }, true);
   }
   async #restoreDay(): Promise<void> {
     if (!this.lookups || this.#url.read("dashboard") !== "time-corrections") return;
-    const personId = this.#url.read("person");
+    const personId = this.#url.read("dayPerson");
     const date = this.#url.read("day");
     if (this.#linkedDay) {
       if (this.#linkedDay.personId === personId && this.#linkedDay.date === date) return;
@@ -250,7 +250,7 @@ export class HoursApprovalScreen extends LitElement {
     } else if (personId === this.lookups?.viewer.personId) {
       this.#commands.actionError = hoursText(currentLocale(), "hours.cannot_approve_own");
       this.#clearDay(personId, date);
-    } else if (!personId || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    } else if (!personId || !date || !isCalendarDate(date)) {
       this.#commands.actionError = t("attendance.day_address_invalid");
       this.#clearDay(personId, date);
     } else if (!this.lookups?.people.some((person) => person.personId === personId)) {
@@ -260,10 +260,8 @@ export class HoursApprovalScreen extends LitElement {
       await this.#edit(personId, date, "address");
     }
   }
-  /**
-   * Watches the chosen day, so a change while its editor is open marks the editor stale. A day
-   * opened from the finished list is refused once it has a request waiting.
-   */
+  /** Watches the chosen day so a change while its editor is open marks the editor stale.
+   * A row click rechecks the finished list. A saved address uses the picker’s day read. */
   async #edit(
     personId: string,
     date: string,

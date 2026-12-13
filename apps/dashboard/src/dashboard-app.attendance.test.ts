@@ -8,7 +8,7 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import "./dashboard-app.js";
-import { managerHours } from "../test/manager-hours-fixtures.js";
+import { deferred, managerHours } from "../test/manager-hours-fixtures.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import.meta.glob("./screens/attendance-corrections-screen.ts", { eager: true });
 import.meta.glob("./screens/hours-approval-screen.ts", { eager: true });
@@ -39,6 +39,7 @@ async function mount(
   role = "supervisor",
   path = "/",
   finishedDays: (typeof finishedDay)[] = [],
+  dayRead?: Promise<void>,
 ) {
   await page.viewport(1280, 900);
   history.replaceState(null, "", path);
@@ -103,6 +104,7 @@ async function mount(
         });
       if (path.includes("/attendance/hours?")) return Response.json(managerHours());
       if (path.startsWith("/management-api/attendance/day?")) {
+        await dayRead;
         const { searchParams } = new URL(path, location.origin);
         const personId = searchParams.get("personId")!;
         return Response.json({
@@ -207,7 +209,7 @@ it("opens a saved Finished days address after the day leaves the queue", async (
 
 it.each([
   ["boss/day/2026-01-05", "You don’t have permission to approve your own hours."],
-  ["worker/day/invalid", "This link does not name a valid work day."],
+  ["worker/day/2026-02-30", "This link does not name a valid work day."],
   ["a238b80e-2490-4b93-82e4-ba32d731f76d/day/2026-01-05", "That person could not be found"],
 ])("refuses a saved address for %s without reading a day", async (dayPath, message) => {
   const { el, requests } = await mount(
@@ -238,6 +240,43 @@ it("keeps a Staff person's address when Back leaves a Finished day", async () =>
   history.back();
   await expect.poll(() => el.shadowRoot!.querySelector("dashboard-staff-screen")).toBeTruthy();
   expect(location.pathname).toBe(staff);
+});
+
+it("opens the To approve list without a refusal when leaving a Staff person", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct", "person.manage"],
+    "supervisor",
+    "/staff/person/worker",
+    [finishedDay],
+  );
+  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-time-corrections"]')!);
+  const root = approvalScreen(el);
+  await finishedLink(root);
+  expect(location.pathname).toBe("/time-corrections");
+  expect(root.querySelector("workforce-hours-approval-queue")!.actionError).toBe("");
+});
+
+it("keeps the editor closed when Back leaves a Finished day before its read returns", async () => {
+  const read = deferred<void>();
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/time-corrections",
+    [finishedDay],
+    read.promise,
+  );
+  const root = approvalScreen(el);
+  await navigationGuardFor(window)!.write(new URL(finishedDayAddress, location.origin));
+  await expect
+    .poll(() => requests)
+    .toContain("/management-api/attendance/day?personId=worker&date=2026-01-05");
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/time-corrections");
+  read.resolve();
+  await finishedLink(root);
+  expect(approvalEditor(root).open).toBe(false);
 });
 
 it("keeps a Finished day draft and its address until Back is confirmed", async () => {

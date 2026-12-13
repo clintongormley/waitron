@@ -284,9 +284,9 @@ open the worker’s day over **To approve**. Its failed-load panel and command r
 `till-hours-approval-screen` and the dashboard's `dashboard-hours-approval-screen` own the reads.
 The till's screen also owns its commands and day editor; the dashboard's uses
 `ManagerDayEditor` and `AttendanceCommands` (`apps/dashboard/src/state/`), which the Hours page
-uses too. Both
-send an answer only when `currentItem` finds the request in a fresh read of its day still showing
-what its card showed, and open a finished day only when `finishedDayCurrent` finds it still finished.
+uses too. Both send an answer only when `currentItem` finds the request in a fresh read of its day
+still showing what its card showed. An in-place opening from a Finished days row checks
+`finishedDayCurrent`. A saved dashboard link uses the day picker’s read.
 
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range

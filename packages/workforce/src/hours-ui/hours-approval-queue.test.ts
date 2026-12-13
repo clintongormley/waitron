@@ -130,7 +130,11 @@ it("opens a finished day of another person but not the manager's own", async () 
   const edit = vi.fn();
   el.addEventListener("hours-approval-edit", edit);
   expect(root.querySelectorAll("[data-edit-day]")).toHaveLength(1);
-  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  const button = page.getByRole("button", { name: /Edit.*Javier/ });
+  await expect.element(button).toBeVisible();
+  expect(root.querySelector("[data-edit-day]")?.shadowRoot?.querySelector("a")).toBeNull();
+  (button.element() as HTMLElement).focus();
+  await userEvent.keyboard(" ");
   expect((edit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     personId: other.personId,
     date: other.date,
