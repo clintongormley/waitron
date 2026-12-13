@@ -54,6 +54,7 @@ interface AttendanceEditor {
   changes: AttendanceChange[];
   day?: AttendanceDayView;
   missingKinds?: AttendancePrompt["missingKinds"];
+  tillUse?: { at: string; offsetMinutes: number };
   questionId: string | null;
   itemId: string | null;
   timeZone: string;
@@ -583,6 +584,7 @@ export class TillOwnTime {
       changes: opening.initialChanges,
       day: opening.day,
       missingKinds: opening.missingKinds,
+      tillUse: "tillUse" in opening ? opening.tillUse : undefined,
       questionId: prompt.questionId,
       itemId: prompt.itemId,
       timeZone: prompt.timeZone,
@@ -686,6 +688,7 @@ export class TillOwnTime {
               .initialChanges=${this.attendanceEditor.changes}
               .workerDay=${this.attendanceEditor.day}
               .missingKinds=${this.attendanceEditor.missingKinds ?? []}
+              .tillUse=${this.attendanceEditor.tillUse}
               .timeZone=${this.attendanceEditor.timeZone}
               .reasonOnly=${this.attendanceEditor.kind === "disagree"}
               .busy=${snapshot?.busy ?? false}

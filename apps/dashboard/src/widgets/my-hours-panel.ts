@@ -22,7 +22,11 @@ import type {
   PersonHours,
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
-import { fixMyHoursOpening, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import {
+  fixMyHoursOpening,
+  hoursText,
+  type AttendanceCorrectionDialog,
+} from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
@@ -122,6 +126,7 @@ export class MyHoursPanel extends LitElement {
   @state() private editorChanges: AttendanceChange[] = [];
   @state() private editorDay?: AttendanceDayView;
   @state() private editorMissing: AttendanceInbox["prompts"][number]["missingKinds"] = [];
+  @state() private editorTillUse?: AttendanceCorrectionDialog["tillUse"];
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
   @state() private exportError: { error: unknown } | null = null;
@@ -397,10 +402,12 @@ export class MyHoursPanel extends LitElement {
     question: string | null = null,
     item: string | null = null,
     missing: AttendanceInbox["prompts"][number]["missingKinds"] = [],
+    tillUse?: AttendanceCorrectionDialog["tillUse"],
   ) {
     if (!this.day || this.#blocked || this.editorOpen || !this.active || !this.isConnected) return;
     this.editorDay = this.day;
     this.editorMissing = missing;
+    this.editorTillUse = tillUse;
     this.#editorRevision = question || item ? this.inbox!.revision : this.day.revision;
     this.#editorQuestion = question;
     this.#editorItem = item;
@@ -465,7 +472,13 @@ export class MyHoursPanel extends LitElement {
     else if (action === "edit") {
       const opening = fixMyHoursOpening(prompt, this.day);
       if (opening)
-        this.#edit(opening.initialChanges, prompt.questionId, null, opening.missingKinds);
+        this.#edit(
+          opening.initialChanges,
+          prompt.questionId,
+          null,
+          opening.missingKinds,
+          opening.tillUse,
+        );
     }
   }
   #save(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) {
@@ -730,6 +743,7 @@ export class MyHoursPanel extends LitElement {
         .locale=${currentLocale()}
         .workerDay=${workerDay}
         .missingKinds=${this.editorMissing}
+        .tillUse=${this.editorTillUse}
         .open=${this.editorOpen}
         .initialChanges=${this.editorChanges}
         .timeZone=${this.editorDay?.timeZone ?? "UTC"}
