@@ -532,6 +532,31 @@ describe("Fix my hours from a till-use question: the look", () => {
     return top >= 0 && bottom <= innerHeight;
   };
 
+  /** The innermost element drawn on top at a point, looking inside shadow roots. */
+  const topmost = (x: number, y: number) => {
+    let at = document.elementFromPoint(x, y);
+    while (at?.shadowRoot) {
+      const inner = at.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === at) break;
+      at = inner;
+    }
+    return at;
+  };
+  const inside = (node: Node | null, container: Element) => {
+    for (let at = node; at; at = at.parentNode ?? (at as ShadowRoot).host ?? null)
+      if (at === container) return true;
+    return false;
+  };
+  /** Whether a field of the window, other than the till use, lies under the point. */
+  const underneath = (el: AttendanceCorrectionDialog, tillUse: Element, x: number, y: number) =>
+    [...root(el).querySelectorAll("wt-input, wt-textarea, wt-menu-row, [data-group-label]")].some(
+      (field) => {
+        if (inside(field, tillUse)) return false;
+        const { left, right, top, bottom } = box(field);
+        return x >= left && x <= right && y >= top && y <= bottom;
+      },
+    );
+
   const frames = async (count: number) => {
     for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
   };
@@ -564,6 +589,18 @@ describe("Fix my hours from a till-use question: the look", () => {
         why: shown(why),
         inOrder: row!.bottom <= reason!.top + 0.5 && reason!.bottom <= buttons!.top + 0.5,
       }).toEqual({ scrolled: true, tillUse: true, why: true, inOrder: true });
+      const x = row!.left + row!.width / 2;
+      const y = row!.top + row!.height / 2;
+      expect(underneath(el, tillUse, x, y), "a field lies under the stuck till use").toBe(true);
+      expect(inside(topmost(x, y), tillUse), "the till use is drawn over that field").toBe(true);
+      const sticky = root(el).querySelector(".till-use")!;
+      const probe = document.createElement("div");
+      probe.style.background = "var(--wt-dialog-surface)";
+      dialog(el).append(probe);
+      const surface = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      expect(surface).not.toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(sticky).backgroundColor).toBe(surface);
     });
   });
 
