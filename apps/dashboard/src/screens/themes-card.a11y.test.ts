@@ -59,8 +59,8 @@ async function choose(el: Card, key: string, item: string): Promise<void> {
   await el.updateComplete;
 }
 
-it.each(cases)("themes $state, $locale / $mode at $width px", async (example) => {
-  const { state, mode, locale, width } = example;
+it.each(cases)("themes card, $state, $locale / $mode, $width px", async (testCase) => {
+  const { state, mode, locale, width } = testCase;
   const size = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...size));
   await page.viewport(width, 900);

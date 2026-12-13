@@ -85,6 +85,7 @@ export const rowActivateButtonStyles = css`
       wt-button,
       wt-row-actions,
       wt-relative-time,
+      wt-help-tooltip[placement="inline"],
       wt-switch,
       wt-combobox,
       wt-input,

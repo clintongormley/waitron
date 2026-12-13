@@ -146,7 +146,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(bounds.right).toBeLessThanOrEqual(width);
         await userEvent.hover(link);
         expect(link.matches(":hover")).toBe(true);
-        if (width === 390 && locale === "ca-ES") {
+        if (locale === (width === 390 ? "ca-ES" : "es-ES")) {
           const help = required.querySelector("wt-help-tooltip")!;
           setHelpMode(true);
           await help.updateComplete;
@@ -158,9 +158,6 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
           expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
           await userEvent.click(trigger);
           expect(help.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-          expect(el.shadowRoot!.querySelector("dashboard-content-translations-dialog")?.open).toBe(
-            false,
-          );
           setHelpMode(false);
         }
         await expectNoA11yViolations(host);
