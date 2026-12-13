@@ -281,6 +281,7 @@ export class HoursDayDialog extends LitElement {
         prompt,
         items: this.inboxItems,
         disabled: this.busy || this.blocked || this.reading,
+        withinDay: true,
         emit: (event, type, detail) => {
           event.stopPropagation();
           if (!this.#current()) return;

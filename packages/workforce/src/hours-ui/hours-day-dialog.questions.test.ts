@@ -294,6 +294,9 @@ describe("My hours' day with open questions (h4f)", () => {
     const out = row(el, "Clocked out");
     const question = out.querySelector<HTMLElement>(":scope > [data-prompt=proposal]");
     expect(question).not.toBeNull();
+    expect(words(question!)).toBe(
+      "A manager proposed 22:00 instead of 21:20: Closed the bar Accept Disagree",
+    );
     expect(question!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       out.querySelector("dd")!.getBoundingClientRect().bottom - 1,
     );
@@ -387,8 +390,27 @@ describe("My hours' day with open questions (h4f)", () => {
     ]);
     expect(drawn[2]!.querySelector("dt")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
     expect(drawn[2]!.querySelector("[data-prompt=proposal]")).not.toBeNull();
+    expect(words(drawn[2]!.querySelector("[data-prompt=proposal]")!)).toBe(
+      "Proposed time: 19:00 · Manager: Closed the bar Accept Disagree",
+    );
     expect(el.shadowRoot!.querySelector("[data-item=proposal]")).toBeNull();
     await expectNoA11yViolations(el);
+  });
+
+  it("leaves the date out of a proposal of a missing clock-out, as the title shows it", async () => {
+    const [item, proposal] = thursdayProposal({
+      changes: [
+        { target: { missingKind: "out" }, at: "2026-11-26T22:00:00.000Z", offsetMinutes: 60 },
+      ],
+    });
+    const el = await mount({
+      view: { ...thursday(), items: [item] },
+      prompts: [proposal],
+      inboxItems: [item],
+    });
+    expect(words(el.shadowRoot!.querySelector("[data-prompt=proposal]")!)).toBe(
+      "A manager proposed clocking out at 23:00: Closed the bar Accept Disagree",
+    );
   });
 
   it("leaves out a proposal whose item the day's read does not hold", async () => {

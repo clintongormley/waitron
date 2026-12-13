@@ -81,8 +81,10 @@ export function attendanceQuestionBody(options: {
   items: readonly CorrectionItem[];
   disabled: boolean;
   emit: QuestionEmit;
+  /** Drawn inside one day whose title already shows the date. */
+  withinDay?: boolean;
 }) {
-  const { locale, prompt, items, disabled, emit } = options;
+  const { locale, prompt, items, disabled, emit, withinDay = false } = options;
   const t = (key: Parameters<typeof hoursText>[1]) => hoursText(locale, key);
   const pendingProposalEntries = new Set(
     items.flatMap((item) => (item.status === "waiting-worker" ? item.requestEntryIds : [])),
@@ -99,7 +101,7 @@ export function attendanceQuestionBody(options: {
     : sentence
       ? questionAttendanceHistory(locale, { ...prompt, history }, items, { clockTimes: false })
       : proposal && item
-        ? questionAttendanceProposal(locale, item, prompt.timeZone)
+        ? questionAttendanceProposal(locale, item, prompt.timeZone, { dated: !withinDay })
         : questionAttendanceHistory(locale, { ...prompt, history }, items);
   return html`${proposal && !item ? html`<p>${t("attendance.proposal")}</p>` : nothing}
     ${sentence ? html`<p class="sentence">${sentence}</p>` : nothing}

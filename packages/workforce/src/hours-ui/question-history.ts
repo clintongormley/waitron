@@ -176,9 +176,15 @@ export function questionSentence(
   )}${after}`;
 }
 
-export function questionAttendanceProposal(locale: string, item: CorrectionItem, timeZone: string) {
+export function questionAttendanceProposal(
+  locale: string,
+  item: CorrectionItem,
+  timeZone: string,
+  { dated = true } = {},
+) {
   const t = (key: QuestionKey) => hoursText(locale, key);
   const dateSentence = (day: string) => {
+    if (!dated) return nothing;
     const date = attendanceDateInWords(locale, day);
     return date.endsWith(".") ? date : `${date}.`;
   };
