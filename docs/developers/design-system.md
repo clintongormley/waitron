@@ -878,7 +878,7 @@ What each element sends, and what its code does not show at a glance:
   `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size`. The till app sets them
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
-  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`). `wt-form-error` — `{ message }`. An app calls
+  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`. An app calls
   `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
   `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,

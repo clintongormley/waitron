@@ -1,8 +1,7 @@
 import { css, unsafeCSS } from "lit";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
-import { choicesBesideClose } from "./widgets/choices-beside-close.js";
 import {
   floatingPanelShadow,
   serverConnectionNoticeStyles,
