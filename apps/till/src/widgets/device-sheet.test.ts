@@ -199,6 +199,25 @@ describe("till-device-sheet", () => {
     expect(scanner(el)).toBeNull();
   });
 
+  it("films again when closed and opened again before it redraws", async () => {
+    const first = film();
+    const { el } = await mountSheet();
+    await open(el);
+    await expect.poll(() => first.getTracks()[0]!.readyState).toBe("live");
+    const second = film();
+
+    el.hide();
+    el.show();
+    await el.updateComplete;
+
+    expect(isOpen(el)).toBe(true);
+    expect(first.getTracks().every((track) => track.readyState === "ended")).toBe(true);
+    const video = () => scanner(el)?.shadowRoot!.querySelector("video");
+    await expect.poll(() => video()?.srcObject).toBe(second);
+    expect(second.getTracks()[0]!.readyState).toBe("live");
+    expect(video()!.paused).toBe(false);
+  });
+
   it("lists a printer role's default first, then the others by name", async () => {
     setLocale("es");
     const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
