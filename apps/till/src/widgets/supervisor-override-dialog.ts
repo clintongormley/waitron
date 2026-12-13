@@ -607,7 +607,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       <p class="prompt">${this.#text("enter_pin")}</p>
       <div class="pin-display" aria-hidden="true">${"●".repeat(this.pin.length)}</div>
       ${this.#renderPad(waiting)}
-      <wt-form-actions slot="footer" .error=${this.#errorText()} ?error-ends-itself=${waiting}>
+      <wt-form-actions slot="footer" .error=${this.#errorText()} error-as-line>
         <wt-button slot="cancel" class="back" variant="secondary" @click=${() => this.#back()}>
           ${t("action.back")}
         </wt-button>

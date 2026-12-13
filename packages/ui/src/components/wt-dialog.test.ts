@@ -3578,10 +3578,8 @@ test("aligns a table with the surrounding dialog content", async () => {
 });
 
 /** A stand-in for an app's drawing of a foot message. */
-const standInBox: FootMessageDrawing = (message, { closable }) =>
-  html`<div data-box ?data-closable=${closable} style="padding: 8px; background: white">
-    ${message}
-  </div>`;
+const standInBox: FootMessageDrawing = (message) =>
+  html`<div data-box style="padding: 8px; background: white">${message}</div>`;
 
 function drawFootMessages(): void {
   setFootMessageDrawing(standInBox);
@@ -3629,7 +3627,6 @@ test("with a drawing set, the window's foot shows the message once, 8 px above i
   const boxes = boxesIn(el);
   expect(boxes).toHaveLength(1);
   expect(boxes[0]!.textContent!.trim()).toBe("The card was declined.");
-  expect(boxes[0]!.hasAttribute("data-closable")).toBe(true);
   expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
   const box = boxes[0]!.getBoundingClientRect();
   const frame = el.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
@@ -3645,15 +3642,18 @@ test("with a drawing set, the window's foot shows the message once, 8 px above i
   expect(places()).toEqual(before);
 });
 
-test("a footer message that ends by itself is drawn with no ✕", async () => {
+test("with a drawing set, a footer row marked error-as-line keeps the window's red line", async () => {
   drawFootMessages();
   const el = await footed("<p>Enter your PIN</p>");
   const actions = el.querySelector("wt-form-actions")!;
-  actions.errorEndsItself = true;
-  actions.error = "PIN entry is locked for 12 seconds.";
+  actions.errorAsLine = true;
+  actions.error = "Wrong PIN.";
   await actions.updateComplete;
   await el.updateComplete;
-  expect(boxesIn(el)[0]!.hasAttribute("data-closable")).toBe(false);
+  const line = el.shadowRoot!.querySelector(".footer > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("Wrong PIN.");
+  expect(boxesIn(el)).toHaveLength(0);
+  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
 });
 
 test("a long drawn message in a one-line window is capped at the room above the foot, scrolls by keyboard, and leaves every button pressable", async () => {

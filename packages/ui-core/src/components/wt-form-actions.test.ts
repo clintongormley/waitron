@@ -1011,11 +1011,9 @@ test("formMessage puts its line in the slot it is given, and in none otherwise",
   expect(root.querySelector(".form-message")!.hasAttribute("slot")).toBe(false);
 });
 
-/** A stand-in for an app's drawing: a box with the message and whether it has a ✕. */
-const standIn: FootMessageDrawing = (message, { closable }) =>
-  html`<div data-box ?data-closable=${closable} style="padding: 8px; background: white">
-    ${message}
-  </div>`;
+/** A stand-in for an app's drawing: a box with the message. */
+const standIn: FootMessageDrawing = (message) =>
+  html`<div data-box style="padding: 8px; background: white">${message}</div>`;
 
 function drawFootMessages(): void {
   setFootMessageDrawing(standIn);
@@ -1049,7 +1047,6 @@ test("with a drawing set, a row shows its message once, drawn, 8 px above its li
   const boxes = drawnBoxes(el);
   expect(boxes).toHaveLength(1);
   expect(boxes[0]!.textContent!.trim()).toBe("Check the name.");
-  expect(boxes[0]!.hasAttribute("data-closable")).toBe(true);
   expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
   const line = el.shadowRoot!.querySelector("[data-bar]")!.getBoundingClientRect().top;
   expect(line - boxes[0]!.getBoundingClientRect().bottom).toBe(8);
@@ -1060,12 +1057,15 @@ test("with a drawing set, a row shows its message once, drawn, 8 px above its li
   expect(places()).toEqual(before);
 });
 
-test("a row's message that ends by itself is drawn with no ✕", async () => {
+test("with a drawing set, a row marked error-as-line keeps its red line and draws no box", async () => {
   drawFootMessages();
   const el = (await mount(
-    '<wt-form-actions error-ends-itself error="Locked for 12 seconds."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+    '<wt-form-actions error-as-line error="Wrong PIN."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
   )) as WtFormActions;
-  expect(drawnBoxes(el)[0]!.hasAttribute("data-closable")).toBe(false);
+  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("Wrong PIN.");
+  expect(drawnBoxes(el)).toHaveLength(0);
+  expect(el.hasAttribute("data-actions-empty")).toBe(false);
 });
 
 test("a row holding only a drawn message counts as empty, takes no room, and still shows it", async () => {

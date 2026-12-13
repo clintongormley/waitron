@@ -174,8 +174,6 @@ export class TillFootRefusal extends LitElement {
     `,
   ];
 
-  /** False for a message that ends by itself: it has no ✕. */
-  @property({ type: Boolean }) closable = true;
   @property() holds: WtBannerHolds = "sentence";
 
   #shown?: Shown;
@@ -329,7 +327,7 @@ export class TillFootRefusal extends LitElement {
   override render() {
     return html`<div data-refusal-stack>
       ${refusalBox(
-        { said: html`<slot></slot>`, close: this.closable ? this.#close : undefined },
+        { said: html`<slot></slot>`, close: this.#close },
         { held: this.holds, role: "none", resting: this.#resting },
       )}
     </div>`;
@@ -337,10 +335,8 @@ export class TillFootRefusal extends LitElement {
 }
 
 setFootMessageDrawing(
-  (message, { closable }) =>
-    html`<till-foot-refusal .closable=${closable} holds=${holds({ said: message })}
-      >${message}</till-foot-refusal
-    >`,
+  (message) =>
+    html`<till-foot-refusal holds=${holds({ said: message })}>${message}</till-foot-refusal>`,
 );
 
 declare global {

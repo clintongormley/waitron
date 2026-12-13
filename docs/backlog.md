@@ -477,7 +477,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1976. Refusals the person notices (owner, 2026-12-09).** The floating red box on the
   till screens, windows and Dashboard pop-ups that do not have it yet; a table's order and the till's
-  windows with the shared buttons row, Pay included, have it.
+  windows with the shared buttons row, Pay included, have it, except a wrong PIN in the approval window.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Done and active courses,

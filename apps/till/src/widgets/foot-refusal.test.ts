@@ -503,12 +503,11 @@ describe("in Cash", () => {
 
 const authorizers = [{ personId: "sup-1", displayName: "Responsable" }];
 
-async function mountApproval(theme?: "light" | "dark") {
+async function mountApproval() {
   setLocale("en-GB");
   const { el } = await mountWidget<TillSupervisorOverrideDialog>(
     "till-supervisor-override-dialog",
     { authorizers },
-    theme,
   );
   find(el, '[data-person="sup-1"]').click();
   await el.updateComplete;
@@ -531,102 +530,21 @@ async function settled(layout: () => string) {
 const approvalFoot = (el: TillSupervisorOverrideDialog) =>
   find(el, "wt-dialog").shadowRoot!.querySelector<HTMLElement>(".footer")!;
 
-const approvalButtons = (el: TillSupervisorOverrideDialog) => [
-  ...el.shadowRoot!.querySelectorAll("wt-form-actions wt-button"),
-];
-
 describe("in the approval window", () => {
-  it.each(sizes)(
-    "at %i×%i floats 8 px above the foot's line and keeps every key and button in place",
-    async (width, height) => {
-      await viewport(width, height);
-      const el = await mountApproval();
-      const shot = () => [
-        rect(approvalFoot(el)),
-        ...approvalButtons(el).map(rect),
-        ...keys(el).map(rect),
-      ];
-      const before = shot();
-      el.error = { code: "pin.invalid", personId: "sup-1" };
-      await el.updateComplete;
-      const box = await shownBox(el);
-      const banner = box.shadowRoot!.querySelector("wt-banner")!;
-      expect(
-        approvalFoot(el).getBoundingClientRect().top - banner.getBoundingClientRect().bottom,
-      ).toBeCloseTo(8, 0);
-      expect(shot()).toEqual(before);
-      expect(keys(el).filter((key) => overlaps(banner, key)).length).toBeGreaterThan(0);
-      await close(box);
-      expect(shot()).toEqual(before);
-      expect(keys(el).every(pressable)).toBe(true);
-    },
-  );
-
-  it("at 844×390 covers part of the keypad scrolled into view, moves nothing, and ✕ leaves every key pressable", async () => {
-    await viewport(844, 390);
+  it.each([
+    [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid")],
+    [
+      { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 },
+      () => t("override.throttled").replace("{n}", "30"),
+    ],
+  ])("draws a refused PIN as the red line in the foot, with no box (%o)", async (error, words) => {
     const el = await mountApproval();
-    keys(el).at(-1)!.scrollIntoView({ block: "nearest" });
-    await settled(() => JSON.stringify(keys(el).map(rect)));
-    expect(keys(el).every(pressable)).toBe(true);
-    const shot = () => [
-      rect(approvalFoot(el)),
-      ...approvalButtons(el).map(rect),
-      ...keys(el).map(rect),
-    ];
-    const before = shot();
-    el.error = { code: "pin.invalid", personId: "sup-1" };
-    await el.updateComplete;
-    const box = await shownBox(el);
-    expect(shot()).toEqual(before);
-    expect(keys(el).filter((key) => !pressable(key)).length).toBeGreaterThan(0);
-    await close(box);
-    expect(shot()).toEqual(before);
-    expect(keys(el).every(pressable)).toBe(true);
-  });
-
-  it("at 844×390 goes when a key it leaves clear is typed", async () => {
-    await viewport(844, 390);
-    const el = await mountApproval();
-    keys(el).at(-1)!.scrollIntoView({ block: "nearest" });
-    await settled(() => JSON.stringify(keys(el).map(rect)));
-    el.error = { code: "pin.invalid", personId: "sup-1" };
-    await el.updateComplete;
-    await shownBox(el);
-    keys(el)
-      .find((key) => pressable(key) && key.dataset.key === "1")!
-      .click();
+    el.error = error;
     await el.updateComplete;
     await frames();
-    expect(noBox(el)).toBe(true);
-  });
-
-  it("goes when a key it leaves clear is typed", async () => {
-    const el = await mountApproval();
-    el.error = { code: "pin.invalid", personId: "sup-1" };
-    await el.updateComplete;
-    await shownBox(el);
-    const clear = keys(el).find((key) => pressable(key) && key.dataset.key === "1")!;
-    clear.click();
-    await el.updateComplete;
-    await frames();
-    expect(noBox(el)).toBe(true);
-  });
-
-  it("draws the countdown with no ✕", async () => {
-    const el = await mountApproval();
-    el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
-    await el.updateComplete;
-    const box = await shownBox(el);
-    expect(box.textContent).toContain(t("override.throttled").replace("{n}", "30"));
-    expect(closeButton(box)).toBeNull();
-  });
-
-  it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
-    const el = await mountApproval(theme);
-    el.error = { code: "pin.invalid", personId: "sup-1" };
-    await el.updateComplete;
-    await shownBox(el);
-    await expectNoA11yViolations(el);
+    const line = approvalFoot(el).querySelector(':scope > .form-message[role="alert"]');
+    expect(line?.textContent?.trim()).toBe(words());
+    expect(deepAll(el, "till-foot-refusal, [data-foot-message]")).toEqual([]);
   });
 });
 

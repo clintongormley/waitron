@@ -41,12 +41,8 @@ export function formMessage(message: string | TemplateResult, slot?: string) {
     : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${message}</p>`;
 }
 
-/** How an app draws a foot's message instead of the red line. `closable` is false for a message
- * that ends by itself, which gets no ✕. */
-export type FootMessageDrawing = (
-  message: string | TemplateResult,
-  options: { closable: boolean },
-) => TemplateResult;
+/** How an app draws a foot's message instead of the red line. */
+export type FootMessageDrawing = (message: string | TemplateResult) => TemplateResult;
 
 let footMessageDrawing: FootMessageDrawing | undefined;
 
@@ -105,12 +101,10 @@ export const footMessageStyles = css`
 /** A foot's message as the app draws it, floating above the foot's line in a `.foot-anchor`, or
  * today's red line where no app has set a drawing. Its shadow root must include
  * `formMessageStyles` and `footMessageStyles`. */
-export function footMessage(message: string | TemplateResult, options = { closable: true }) {
+export function footMessage(message: string | TemplateResult) {
   if (message === "" || !footMessageDrawing) return formMessage(message);
   return html`<div class="foot-anchor">
-    <div class="foot-message" data-error data-foot-message>
-      ${footMessageDrawing(message, options)}
-    </div>
+    <div class="foot-message" data-error data-foot-message>${footMessageDrawing(message)}</div>
   </div>`;
 }
 
@@ -316,8 +310,8 @@ export class WtFormActions extends LitElement {
    * screen where a pair would wrap their words. */
   @property({ type: Boolean, reflect: true }) stacked = false;
 
-  /** `error` ends by itself, as a countdown does, so a drawn message has no ✕. */
-  @property({ type: Boolean, attribute: "error-ends-itself" }) errorEndsItself = false;
+  /** `error` is the red line even where an app has set a drawing for foot messages. */
+  @property({ type: Boolean, attribute: "error-as-line" }) errorAsLine = false;
 
   /** Off while a container shows `error` instead — `wt-dialog` does, above its footer's content. */
   @property({ attribute: false }) showError = true;
@@ -428,7 +422,7 @@ export class WtFormActions extends LitElement {
   /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
     const said = this.showError && this.error !== "";
-    const drawn = said && footMessageDrawn();
+    const drawn = said && footMessageDrawn() && !this.errorAsLine;
     const filled =
       (said && !drawn) ||
       [...this.renderRoot.querySelectorAll("slot")].some(
@@ -451,9 +445,9 @@ export class WtFormActions extends LitElement {
   }
 
   override render() {
-    const drawn = this.showError && footMessageDrawn();
+    const drawn = this.showError && footMessageDrawn() && !this.errorAsLine;
     return html`
-      ${drawn ? footMessage(this.error, { closable: !this.errorEndsItself }) : nothing}
+      ${drawn ? footMessage(this.error) : nothing}
       <div class="bar" data-bar>
         <slot name="above" @slotchange=${this.syncEmpty}></slot>
         ${this.showError && !drawn ? formMessage(this.error) : nothing}

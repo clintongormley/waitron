@@ -802,9 +802,9 @@ export class WtDialog extends LitElement {
     );
   }
 
-  /** A drawn footer message has a ✕ unless a row whose message ends by itself says it. */
-  private footerMessageClosable(): boolean {
-    return !this.footerActions.some((each) => each.error !== "" && each.errorEndsItself);
+  /** The footer's message is drawn as the app sets unless a footer row asks for the red line. */
+  private footerMessageDrawn(): boolean {
+    return footMessageDrawn() && !this.footerActions.some((each) => each.errorAsLine);
   }
 
   /** Every footer row's message, so one row's change cannot hide or clear another's. */
@@ -849,7 +849,7 @@ export class WtDialog extends LitElement {
   }
 
   override render() {
-    const drawn = footMessageDrawn();
+    const drawn = this.footerMessageDrawn();
     return html`
       <dialog
         part="dialog"
@@ -891,7 +891,7 @@ export class WtDialog extends LitElement {
           ${this.fixedHeading ? nothing : this.renderHeading()}
           <slot @wt-form-error=${this.onBodyMessage} @slotchange=${this.observeBody}></slot>
         </div>
-        ${drawn ? footMessage(this.footerMessage, { closable: this.footerMessageClosable() }) : nothing}
+        ${drawn ? footMessage(this.footerMessage) : nothing}
         <div class="footer">
           ${drawn ? nothing : formMessage(this.footerMessage)}
           <div class="footer-row">

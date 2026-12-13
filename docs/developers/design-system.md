@@ -844,9 +844,9 @@ What each element sends, and what its code does not show at a glance:
   `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`. An app calls
-  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself: the
-  drawing gets the message and `{ closable }`, false when the row sets `error-ends-itself` (a
-  countdown), and is shown in a holder floating 8 px above the row's top or the footer's line,
+  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself, except
+  a row set `error-as-line`, which keeps the red line, in a window's footer too: the drawing gets
+  the message and is shown in a holder floating 8 px above the row's top or the footer's line,
   over what lies there, moving nothing. In a window's footer it never rises above the window's
   heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for
   a row in a window's body, but a message there always gets at least 96 px, over the heading where
