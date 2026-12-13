@@ -4,7 +4,7 @@ import { html, nothing, render } from "lit";
 import type { WtDialog, WtStepSheet } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { endSlide, frames } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { leavingSheet } from "./leaving-sheet.js";
 
@@ -25,8 +25,6 @@ afterEach(async () => {
 const sheetIn = () => owner.querySelector<WtStepSheet>("wt-step-sheet");
 const layerOf = (sheet: WtStepSheet) =>
   sheet.shadowRoot!.querySelector<HTMLElement>("[part=layer]")!;
-const endMotion = (sheet: WtStepSheet) =>
-  endSlide(layerOf(sheet), sheet.shadowRoot!.querySelector(".sheet")!);
 
 const draw = (view: unknown) => render(html`${leavingSheet(view)}`, owner);
 const drawNothing = () => draw(nothing);
@@ -44,7 +42,7 @@ async function shown(answer = () => {}, pin = false): Promise<WtStepSheet> {
   drawSheet(answer, pin);
   const sheet = sheetIn()!;
   await sheet.updateComplete;
-  await endMotion(sheet);
+  await endSlideOf(sheet);
   return sheet;
 }
 
@@ -60,7 +58,7 @@ it("is closed at once and keeps the sheet until it has slid away", async () => {
   expect(sheet.textContent).toContain("Dropped");
   expect(layerOf(sheet).matches(":popover-open")).toBe(true);
   expect(layerOf(sheet).inert).toBe(true);
-  await endMotion(sheet);
+  await endSlideOf(sheet);
   expect(sheetIn()).toBeNull();
 });
 
@@ -82,7 +80,7 @@ it("opened again halfway, is drawn afresh and answers its own taps", async () =>
   expect(sheet).not.toBe(old);
   expect(old.isConnected).toBe(false);
   await sheet.updateComplete;
-  await endMotion(sheet);
+  await endSlideOf(sheet);
   expect(sheetIn()).toBe(sheet);
   sheet.querySelector("button")!.click();
   expect([first.mock.calls.length, second.mock.calls.length]).toEqual([0, 1]);
@@ -94,7 +92,7 @@ it("lets a manager's PIN window beside the sheet go at once", async () => {
   drawNothing();
   expect(owner.querySelector("wt-dialog")).toBeNull();
   expect(sheetIn()).toBe(sheet);
-  await endMotion(sheet);
+  await endSlideOf(sheet);
   expect(sheetIn()).toBeNull();
 });
 

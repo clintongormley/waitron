@@ -7,7 +7,7 @@ import { applyTokens, setContentLanguages } from "@waitron/ui";
 import {
   actionButtons,
   actionSheetPart,
-  endSlide,
+  endSlideOf,
   slidIn,
   textRects,
 } from "@waitron/ui/src/test-helpers.js";
@@ -108,7 +108,7 @@ export async function expectSlidesAway(host: HTMLElement): Promise<void> {
     true,
     true,
   ]);
-  await endSlide(layer, layer.querySelector(".sheet") ?? actionSheetPart(root));
+  await endSlideOf(host);
   expect(host.isConnected).toBe(false);
 }
 

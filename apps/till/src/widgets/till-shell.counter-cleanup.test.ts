@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -137,7 +137,7 @@ it.each(["bills", "you"])(
     more.hide();
     await frames(2);
     expect(sheet.getBoundingClientRect().height).toBe(height);
-    await endSlide(popup, sheet);
+    await endSlideOf(more);
     expect(popup.matches(":popover-open")).toBe(false);
     more.show();
     expect(more.querySelector("[data-floor-layer-back]")).toBeNull();
