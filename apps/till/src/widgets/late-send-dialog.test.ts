@@ -261,6 +261,23 @@ describe("till-late-send-dialog", () => {
       expect(words(button(el, "agreed"))).toBe("Stations agreed — send all");
     });
 
+    it.each([
+      [[{ ...kitchen, name: "Cociña", dishes: omelette }], "Cociña acepta — envía todo"],
+      [
+        [
+          { ...kitchen, name: "Cociña", dishes: omelette },
+          { ...bar, dishes: steak },
+        ],
+        "As estacións aceptan — envía todo",
+      ],
+    ])(
+      "uses the Galician command to send all through closed stations",
+      async (stations, agreed) => {
+        const { el } = await mount({ dishes, stations, purpose: "send" }, "gl-ES");
+        expect(words(button(el, "agreed"))).toBe(agreed);
+      },
+    );
+
     it("says closed with no time when the stop is unknown, and the period for dishes no station makes", async () => {
       const { el } = await mount({
         dishes,
