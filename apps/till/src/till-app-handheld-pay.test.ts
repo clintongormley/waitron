@@ -6648,9 +6648,14 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await expect
       .poll(() => vi.mocked(api.previewBillPayment).mock.calls.length)
       .toBeGreaterThan(quotes);
-    vi.mocked(api.previewBillPayment)
-      .mockResolvedValue({ ...share, charged: null, change: "0.00" })
-      .mockRejectedValueOnce({ code: "bill.not_open" });
+    let refuseCashQuote = true;
+    vi.mocked(api.previewBillPayment).mockImplementation((_id, ask) => {
+      if (refuseCashQuote && ask.method === "cash" && ask.tendered === "40") {
+        refuseCashQuote = false;
+        return Promise.reject({ code: "bill.not_open" });
+      }
+      return Promise.resolve({ ...share, charged: null, change: "0.00" });
+    });
     await type(el, "tendered", "40");
     await press(el, "[data-pay-continue]");
     await vi.waitFor(() => expect(dialog(el)!.balance!.payments[0]!.state).toBe("received"));
