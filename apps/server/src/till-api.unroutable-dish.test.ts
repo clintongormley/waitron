@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./modules.js";
 import { createPrinter, updatePrinter } from "@waitron/printing";
 import { seedDeviceProfiles, seedZone, seedActivityActor } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -1180,22 +1181,59 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     });
   });
 
+  it("saves the guest on both portions of the chosen dish before Pay", async () => {
+    const made = await strandedDish("Shared meal");
+    const id = randomUUID();
+    const guest = { who: "Window guest", allergens: { milk: {} }, note: "Separate pan" };
+    const saved = await app.request("/api/working-orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({
+        id,
+        dining: "eat_in",
+        lines: ["1", "2"].map((quantity) => ({ menuItemId: made.counterOffer, quantity })),
+        allergy: {
+          party: { answer: "allergies", guests: [guest] },
+          ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 }],
+        },
+      }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const lines = await inTx(v, (tx) =>
+      tx
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, id))
+        .orderBy(workingOrderLines.lineNo),
+    );
+    expect(lines).toHaveLength(3);
+    const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }));
+    expect(snapshot.guests).toMatchObject([guest]);
+    expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(
+      lines
+        .slice(1)
+        .map((line) => line.id)
+        .sort(),
+    );
+  });
+
   it("keeps a saved Counter answer and identifies the unsent dish on reload", async () => {
     const made = await strandedDish("Saved meal");
     const id = randomUUID();
-    await park(id, [made]);
-    const [line] = await inTx(v, async (tx) => {
-      const { personId } = await seedActivityActor(tx);
-      await tx
-        .update(workingOrders)
-        .set({
-          allergyAnswer: "none",
-          allergyAnsweredAt: new Date().toISOString(),
-          allergyAnsweredBy: personId,
-        })
-        .where(eq(workingOrders.id, id));
-      return tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, id));
+    const saved = await app.request("/api/working-orders", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({
+        id,
+        dining: "eat_in",
+        lines: [{ menuItemId: made.counterOffer, quantity: "1" }],
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      }),
     });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const [line] = await inTx(v, (tx) =>
+      tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, id)),
+    );
     const response = await app.request("/api/dead-ends/sale", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },

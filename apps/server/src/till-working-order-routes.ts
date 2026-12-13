@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import {
@@ -94,6 +95,7 @@ export function mountTillWorkingOrderRoutes(
         lateSend?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
+        allergy?: AllergyPatch;
         invoiceChoice?: unknown;
       }>(c);
       // The client mints `body.id`, which becomes the stored primary key; this screen is the only
@@ -125,6 +127,7 @@ export function mountTillWorkingOrderRoutes(
           cfg,
           {
             id: body.id,
+            allergy: body.allergy,
             lines,
             zoneId,
             label: body.label,

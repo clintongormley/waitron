@@ -1,4 +1,5 @@
-import type { ClosedZoneConfirmation } from "@waitron/module";
+import { applyCounterAllergyPatch } from "./party-allergy.js";
+import type { AllergyPatch, ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import {
@@ -79,6 +80,7 @@ import {
  * `operatorId` is credited with the order's lines (`working_order_lines.credited_to`).
  */
 export interface ParkOrderRequest {
+  allergy?: AllergyPatch;
   id: string;
   kitchenNote?: string | null;
   lines: (
@@ -323,17 +325,36 @@ export async function parkOrder(
 
   try {
     return await withTransaction(deps.db, async (tx) => {
-      const { orderNumber } = await createOpenOrder(tx, cfg, req.id, req.lines, req.label ?? null, {
-        billName: normalisePartyName(req.label),
-        kitchenNote: req.kitchenNote,
-        zoneId: req.zoneId,
-        creditedTo: req.operatorId,
-        lateSend: req.lateSend,
-        zoneConfirmation: req.zoneConfirmation,
-        dining: req.dining,
-        customItemConfirmation: req.customItemConfirmation,
-        invoiceChoice: req.invoiceChoice,
-      });
+      const { orderNumber, identities } = await createOpenOrder(
+        tx,
+        cfg,
+        req.id,
+        req.lines,
+        req.label ?? null,
+        {
+          billName: normalisePartyName(req.label),
+          kitchenNote: req.kitchenNote,
+          zoneId: req.zoneId,
+          creditedTo: req.operatorId,
+          lateSend: req.lateSend,
+          zoneConfirmation: req.zoneConfirmation,
+          dining: req.dining,
+          customItemConfirmation: req.customItemConfirmation,
+          invoiceChoice: req.invoiceChoice,
+        },
+      );
+      if (req.allergy !== undefined) {
+        if (!req.operatorId) throw new AppError("allergy.invalid", { field: "operatorId" });
+        await applyCounterAllergyPatch(
+          tx,
+          req.id,
+          req.allergy,
+          req.operatorId,
+          identities
+            .filter((line) => line.id === line.dishLineIds?.[0])
+            .map((line) => line.dishLineIds!),
+        );
+      }
       if (req.invoiceChoice !== undefined) {
         await saveParkInvoiceDelivery(tx, cfg, req.id, req.invoiceChoice, {
           personId: req.operatorId,
