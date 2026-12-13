@@ -390,6 +390,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const picker = switcher(el)!;
       await userEvent.click(picker.shadowRoot!.querySelector("button")!);
       const sheet = actionSheetPart(picker.shadowRoot!, "sheet");
+      await slidIn(sheet);
       const heading = (sheet.getRootNode() as ShadowRoot).getElementById(
         sheet.getAttribute("aria-labelledby")!,
       );

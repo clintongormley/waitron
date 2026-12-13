@@ -6657,7 +6657,6 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       return Promise.resolve({ ...share, charged: null, change: "0.00" });
     });
     await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
     await vi.waitFor(() => expect(dialog(el)!.balance!.payments[0]!.state).toBe("received"));
 
     answerOlder();
