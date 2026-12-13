@@ -55,7 +55,9 @@ describe.each([
       await expectNoA11yViolations(host);
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       await dialog.updateComplete;
-      const nativeError = dialog.shadowRoot!.querySelector<HTMLElement>(".footer > [role=alert]")!;
+      const nativeError = dialog.shadowRoot!.querySelector<HTMLElement>(
+        "[data-foot-message] > [role=alert]",
+      )!;
       expect(nativeError.textContent!.trim()).toBe(`${label}. ${sentence}`);
       expect(nativeError.checkVisibility()).toBe(true);
       const box = nativeError.getBoundingClientRect();

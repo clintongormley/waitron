@@ -1,5 +1,6 @@
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { menu } from "../test/allergy-app-fixture.js";
@@ -498,6 +499,26 @@ describe("A1976 each refusal goes by itself", () => {
     await tickToSelect(order);
     await flush(el);
     expect(boxes(el)).toEqual([]);
+  });
+
+  it.each(both)("at %i×%i, Enter on ✕ leaves focus on the foot", async (...size) => {
+    const { el, order } = await atOrder(size);
+    await refuse(el, STAYS);
+    const foot = inOrder(order, ".order-dock");
+    const pay = inOrder(order, "[data-pay-sheet]");
+    const before = pay.getBoundingClientRect().toJSON();
+    const pressed = vi.fn();
+    pay.addEventListener("click", pressed);
+    close(boxes(el)[0]!)!.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    expect(boxes(el)).toEqual([]);
+    expect(deepActiveElement()).toBe(foot);
+    expect(pay.getBoundingClientRect().toJSON()).toEqual(before);
+    await userEvent.keyboard("{Enter}");
+    expect(pressed).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Tab}");
+    expect(composedContains(foot, deepActiveElement())).toBe(true);
   });
 
   it("the start-up failure has no ✕", async () => {

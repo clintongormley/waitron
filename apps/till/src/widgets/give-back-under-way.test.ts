@@ -396,6 +396,26 @@ describe("ending it", () => {
       }
   });
 
+  it("says once why the cash was refused on a receipt that can never take it, keeping what Finish does", async () => {
+    const api = fakeApi();
+    const reason = "voided";
+    const fileNow = { refusal: "sale.correction_not_admitted", reason, closable: true };
+    api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "2.00", fileNow });
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+      refused("sale.correction_not_admitted", { reason }),
+    );
+    const { el } = await mount({ ...OPEN, moneyBack: "2.00" }, api);
+
+    press(el, "cash");
+    await vi.waitFor(() => expect(shown(el, "finish")).toBe(true));
+    expect(bottom(el)).toBe(
+      giveBackFilingMessage("sale.correction_not_admitted", "en", { reason }),
+    );
+    expect(text(root(el).querySelector("[data-file-refusal]"))).toBe(
+      t("give_back.uw_finish_unrecorded"),
+    );
+  });
+
   it("on a full invoice it cannot record the refund on for now, says so and offers Check again, not Finish", async () => {
     const fileNow = {
       refusal: "sale.correction_not_admitted",
@@ -532,7 +552,7 @@ describe("ending it", () => {
   });
 
   const RECORDS_NEED_CHECKING =
-    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.";
+    "No more can be refunded or recorded on this full invoice because the box's receipt and invoice records need checking.";
   const button = (el: TillGiveBackUnderWay, name: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-choice=${name}]`)!;
 
@@ -572,9 +592,15 @@ describe("ending it", () => {
     press(el, "card");
     await vi.waitFor(() => expect(shown(el, "stop")).toBe(false));
     expect(bottom(el)).toBe(RECORDS_NEED_CHECKING);
-    expect(text(root(el).querySelector("[data-file-refusal]"))).toBe(RECORDS_NEED_CHECKING);
+    expect(root(el).querySelector("[data-file-refusal]")).toBeNull();
     for (const name of ["cash", "card"]) expect(button(el, name).disabled).toBe(true);
     expect(shown(el, "finish")).toBe(false);
+
+    press(el, "check");
+    await vi.waitFor(() => expect(bottom(el)).toBe(""));
+    await vi.waitFor(() =>
+      expect(text(root(el).querySelector("[data-file-refusal]"))).toBe(RECORDS_NEED_CHECKING),
+    );
   });
 
   it("on a full invoice whose Finish is refused while its records need checking, says so and reads again, offering no Finish", async () => {
@@ -604,7 +630,7 @@ describe("ending it", () => {
     press(el, "stop");
     await vi.waitFor(() =>
       expect(bottom(el)).toBe(
-        "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
+        "The refund cannot be recorded on this receipt yet because the box's receipt and invoice records need checking.",
       ),
     );
     await vi.waitFor(() => expect(idle(el)).toBe(true));

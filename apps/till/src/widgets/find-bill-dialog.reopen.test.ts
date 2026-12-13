@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
@@ -96,6 +97,24 @@ describe("Find a bill's Reopen bill", () => {
     expect(tile(el)!.hint).toBe("");
     expect(tile(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("menu-map");
   });
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)(
+    "at %i×%i stays clear of the refusal's box on a device that takes no payment",
+    async (width, height) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({
+        takesCash: false,
+        reopen: { tables: floor, zones: [], refusal: "party.out_of_date" },
+      });
+      const box = await shownFootRefusal(dialog(el));
+      const gap = box.getBoundingClientRect().top - tile(el)!.getBoundingClientRect().bottom;
+      expect(gap).toBeGreaterThanOrEqual(15.5);
+    },
+  );
 
   it("is not offered for a bill the read does not mark, a Counter bill among them", async () => {
     const el = await mount({ bill: { ...left, tables: [], reopenElsewhere: undefined } });

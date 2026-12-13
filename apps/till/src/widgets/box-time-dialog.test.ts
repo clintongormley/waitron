@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -7,6 +7,7 @@ import {
   PHONE_FONT,
   textRects,
 } from "./test-helpers.js";
+import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { en, es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { clockDateTime, setLocale } from "../i18n/t.js";
@@ -427,6 +428,26 @@ describe("till-box-time-dialog", () => {
       expect(controls(el)).toEqual(buttons);
     },
   );
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)("at %i×%i shows a whole refusal below the heading", async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    setLocale("es-ES");
+    const el = await open(
+      fakeApi(BOX_BEHIND, refusing({ code: "clock.set_refused", reason: "host_unavailable" })),
+    );
+    await press(el, "device");
+    const dialog = root(el).querySelector("wt-dialog")!;
+    const box = await shownFootRefusal(dialog);
+    const heading = dialog.shadowRoot!.querySelector(".heading-row")!;
+    expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom,
+    );
+    expect(box.parentElement!.hasAttribute("data-scrolls")).toBe(false);
+  });
 
   it.each(REFUSALS)(
     "words a challenge refused for %s in Spanish too",

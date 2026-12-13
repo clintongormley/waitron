@@ -67,9 +67,9 @@ export const catalanPay = {
     "L’import màxim per a aquesta targeta és {amount} perquè l’establiment no accepta propines.",
   "bill_pay.charged": "Cobrat amb targeta",
   "bill_pay.charged_clock_unconfirmed":
-    "S’ha cobrat la targeta, però el servidor espera que se’n confirmi l’hora. El pagament es registrarà automàticament quan es confirmi.",
+    "S’ha cobrat la targeta, però el pagament no es registra fins que es confirmi l’hora del servidor.",
   "bill_pay.charged_clock_unusable":
-    "S’ha cobrat la targeta, però l’hora del servidor és incorrecta. El pagament es registrarà automàticament quan es corregeixi.",
+    "S’ha cobrat la targeta, però el pagament no es registra fins que es corregeixi l’hora del servidor.",
   "bill_pay.choose_refund_payment":
     "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calgui retornar continua al compte.",
   "bill_pay.close": "Tanca",
@@ -501,9 +501,9 @@ export const valencianPay = {
   "bill_pay.chargeable":
     "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
   "bill_pay.charged_clock_unconfirmed":
-    "S’ha cobrat la targeta, però el servidor espera que se’n confirme l’hora. El pagament es registrarà automàticament quan es confirme.",
+    "S’ha cobrat la targeta, però el pagament no es registra fins que es confirme l’hora del servidor.",
   "bill_pay.charged_clock_unusable":
-    "S’ha cobrat la targeta, però l’hora del servidor és incorrecta. El pagament es registrarà automàticament quan es corregisca.",
+    "S’ha cobrat la targeta, però el pagament no es registra fins que es corregisca l’hora del servidor.",
   "bill_pay.choose_refund_payment":
     "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calga retornar continua al compte.",
   "bill_pay.items_barred_counter_receipt":

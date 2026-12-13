@@ -505,7 +505,7 @@ export class TillGiveBackUnderWay extends LitElement {
     variant = "secondary",
     barred = false,
   ) {
-    return html`<div class="choice">
+    return html`<div class="choice" data-refusal-step>
       <wt-button
         variant=${variant}
         data-choice=${name}
@@ -622,16 +622,19 @@ export class TillGiveBackUnderWay extends LitElement {
     const end = (filed: CorrectionSplitLine[] | null) => () =>
       void this.#run(this.#end(filed), "give_back.uw_unknown_end");
     const finishes = !nothingBack && (split !== null || closes);
-    return html`${
+    const waits =
       fileNow !== null && "refusal" in fileNow
-        ? html`<p data-file-refusal>
-            ${giveBackFilingMessage(fileNow.refusal, currentLocale(), {
-              ...fileNow,
-              fullInvoice: this.fullInvoice,
-            })}${finishes && closes ? ` ${t("give_back.uw_finish_unrecorded")}` : ""}
-          </p>`
-        : nothing
-    }
+        ? giveBackFilingMessage(fileNow.refusal, currentLocale(), {
+            ...fileNow,
+            fullInvoice: this.fullInvoice,
+          })
+        : "";
+    const lines = [
+      // The box over the foot says it, or did until the person closed it.
+      waits === this.message ? "" : waits,
+      finishes && closes ? t("give_back.uw_finish_unrecorded") : "",
+    ].filter((line) => line !== "");
+    return html`${lines.length > 0 ? html`<p data-file-refusal>${lines.join(" ")}</p>` : nothing}
     ${
       finishes
         ? this.#choice(
@@ -700,54 +703,56 @@ export class TillGiveBackUnderWay extends LitElement {
       decimal(correction.pending),
       ...outcomes.map((refund) => negateDecimal(decimal(refund.appliedAmount))),
     ]);
-    return html`<p data-back>
-        ${t("give_back.uw_back")
-          .replace("{back}", () => this.#money(correction.moneyBack))
-          .replace("{gross}", () => this.#money(correction.gross))}
-      </p>
-      <p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>
-      ${
-        this.cashGiven === null
-          ? nothing
-          : html`<p data-cash-given role="status">
-              ${t("give_back.uw_cash_given").replace("{amount}", () =>
-                this.#money(this.cashGiven!),
-              )}
-            </p>`
-      }
-      ${
-        positive(pending)
-          ? html`<p data-pending>
-              ${t("give_back.pending").replace("{amount}", () => this.#money(pending))}
-            </p>`
-          : nothing
-      }
-      ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes) : nothing}
-      ${
-        this.unanswered
-          ? html`<p data-pending-status role="status">${t("give_back.pending_unanswered")}</p>`
-          : nothing
-      }
-      ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
-      ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
-      ${
-        this.lostCard !== null
-          ? html`<p data-lost role="status">
-                ${t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost")}
-              </p>
-              <wt-button
-                variant="primary"
-                data-send-again
-                .loading=${this.busy}
-                .disabled=${this.busy}
-                @click=${() => this.#resendCard()}
-                >${t("give_back.send_again")}</wt-button
-              >`
-          : positive(left)
-            ? this.#cards().map((row) => this.#cardChoice(row, left))
+    return html`<div class="body-step" data-refusal-steps>
+        <p data-back>
+          ${t("give_back.uw_back")
+            .replace("{back}", () => this.#money(correction.moneyBack))
+            .replace("{gross}", () => this.#money(correction.gross))}
+        </p>
+        <p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>
+        ${
+          this.cashGiven === null
+            ? nothing
+            : html`<p data-cash-given role="status">
+                ${t("give_back.uw_cash_given").replace("{amount}", () =>
+                  this.#money(this.cashGiven!),
+                )}
+              </p>`
+        }
+        ${
+          positive(pending)
+            ? html`<p data-pending>
+                ${t("give_back.pending").replace("{amount}", () => this.#money(pending))}
+              </p>`
             : nothing
-      }
-      ${this.#endChoices(correction)}
+        }
+        ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes) : nothing}
+        ${
+          this.unanswered
+            ? html`<p data-pending-status role="status">${t("give_back.pending_unanswered")}</p>`
+            : nothing
+        }
+        ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
+        ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
+        ${
+          this.lostCard !== null
+            ? html`<p data-lost role="status">
+                  ${t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost")}
+                </p>
+                <wt-button
+                  variant="primary"
+                  data-send-again
+                  .loading=${this.busy}
+                  .disabled=${this.busy}
+                  @click=${() => this.#resendCard()}
+                  >${t("give_back.send_again")}</wt-button
+                >`
+            : positive(left)
+              ? this.#cards().map((row) => this.#cardChoice(row, left))
+              : nothing
+        }
+        ${this.#endChoices(correction)}
+      </div>
       <wt-form-actions .error=${this.message}
         >${this.message === "" ? nothing : recoveryLinkOf(this.refused)}<wt-button
           slot="cancel"

@@ -480,6 +480,7 @@ export class TillFinishTableDialog extends LitElement {
             ? html`<wt-button
                 variant="secondary"
                 data-retry
+                data-refusal-steps
                 .disabled=${this.#busy() || this.reasonsLoading || this.confirmationLocked}
                 .loading=${this.reasonsLoading}
                 @click=${() => {

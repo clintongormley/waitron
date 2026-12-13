@@ -807,7 +807,7 @@ export class TillPartyAllergyDialog extends LitElement {
     >
       ${
         this.page === "question"
-          ? html`<div class="actions">
+          ? html`<div class="actions" data-refusal-steps>
               <wt-button
                 data-none
                 ?disabled=${this.busy || this.confirmation !== null}

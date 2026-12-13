@@ -9,6 +9,7 @@ import {
 import "@waitron/ui/src/components/wt-banner.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { t } from "../i18n/t.js";
 import type { PrintBill } from "../screens/print-bill.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -30,18 +31,18 @@ interface Refusal {
   close?: (() => void) | undefined;
 }
 
-export const refusalBoxStyles = css`
+/** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
+ * label opens upward, off the buttons below, and ends where ✕ ends. */
+export const refusalStackStyles = css`
   [data-refusal-stack] {
-    position: fixed;
-    left: calc(var(--till-foot-left) + var(--wt-space-3));
-    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
-    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
     pointer-events: none;
     --wt-floating-refusal-position: static;
     --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-icon-tooltip-above: 1;
+    --wt-icon-tooltip-end: 1;
   }
 
   [data-refusal-stack] > wt-banner {
@@ -51,14 +52,26 @@ export const refusalBoxStyles = css`
   [data-refusal-stack] .error-part + .error-part {
     border-top-color: var(--wt-color-danger-pulse-dim);
   }
-
-  [data-refusal-bands] {
-    position: fixed;
-    inset-inline: var(--wt-space-3);
-    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-    z-index: 10;
-  }
 `;
+
+export const refusalBoxStyles = [
+  refusalStackStyles,
+  css`
+    [data-refusal-stack] {
+      position: fixed;
+      left: calc(var(--till-foot-left) + var(--wt-space-3));
+      width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+      z-index: 4;
+    }
+
+    [data-refusal-bands] {
+      position: fixed;
+      inset-inline: var(--wt-space-3);
+      top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+      z-index: 10;
+    }
+  `,
+];
 
 /** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
 export const refusalRoomStyles = css`
@@ -66,6 +79,27 @@ export const refusalRoomStyles = css`
     margin-block-end: var(--till-refusal-room, 0px);
   }
 `;
+
+/** The lowest primary button shown in `steps`, or the lowest match for `buttons`. */
+export const nextStepIn = (
+  steps: Element,
+  buttons = 'wt-button[variant="primary"]',
+): HTMLElement | undefined =>
+  [...matchesIn(steps, buttons)]
+    .filter((button) => button.checkVisibility())
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+
+/** Scrolls `step` up until it ends at `limit` or above. */
+export function scrollClear(step: HTMLElement | undefined, limit: number): void {
+  const over = step ? step.getBoundingClientRect().bottom - limit : 0;
+  if (over > 0) scrollAreaOf(step!).scrollBy({ top: over });
+}
+
+/** How much of the `room` left at the end of what `inside` scrolls in is scrolled into view. */
+export function roomUsed(inside: Element, room: number): number {
+  const area = scrollAreaOf(inside);
+  return Math.max(0, area.scrollTop + area.clientHeight - (area.scrollHeight - room));
+}
 
 /** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
  * the page while none is reported. */
@@ -181,10 +215,7 @@ export class RefusalBox implements ReactiveController {
     const shown = `${height} ${stack.textContent}`;
     if (dragging || shown === this.#revealed) return;
     this.#revealed = shown;
-    const step = this.#from?.nextStep();
-    const over =
-      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - clear);
-    if (over !== undefined && over > 0) scrollAreaOf(step!).scrollBy({ top: over });
+    scrollClear(this.#from?.nextStep(), innerHeight - bottom - height - clear);
   };
 
   /** Takes away the room under the next step but for the part the page is scrolled into, so the
@@ -192,8 +223,7 @@ export class RefusalBox implements ReactiveController {
   #leaveRoom(style: CSSStyleDeclaration, footShown: boolean): void {
     const room = parseFloat(style.getPropertyValue("--till-refusal-room"));
     const step = footShown && room > 0 ? this.#from?.nextStep() : undefined;
-    const area = step && scrollAreaOf(step);
-    const used = area ? area.scrollTop + area.clientHeight - (area.scrollHeight - room) : 0;
+    const used = step ? roomUsed(step, room) : 0;
     if (used > 0) style.setProperty("--till-refusal-room", `${used}px`);
     else style.removeProperty("--till-refusal-room");
   }
@@ -257,7 +287,9 @@ export class RefusalBox implements ReactiveController {
       boxes.every((refusal) => refusal === undefined)
         ? nothing
         : html`<div data-refusal-stack>
-            ${boxes.map((refusal) => (refusal ? refusalBox(refusal) : nothing))}
+            ${boxes.map((refusal) =>
+              refusal ? refusalBox(refusal, { resting: () => this.#foot }) : nothing,
+            )}
           </div>`
     }${
       bands.length === 0
@@ -267,18 +299,38 @@ export class RefusalBox implements ReactiveController {
   }
 }
 
+type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
+
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
-const holds = ({ value, said }: Refusal): WtBannerHolds =>
+export const holds = ({ value, said }: Drawn): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
-const refusalBox = (refusal: Refusal) =>
+/** `role` replaces the box's own `alert` where an element around it is the alert. `resting` takes the
+ * focus a press left on ✕, which would otherwise be lost to the page as the box goes. */
+export const refusalBox = (
+  refusal: Drawn,
+  {
+    held = holds(refusal),
+    role,
+    resting,
+  }: { held?: WtBannerHolds; role?: string; resting: () => Element | undefined },
+) =>
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
-    holds=${holds(refusal)}
-    close-label=${refusal.close ? t("equipment.close") : ""}
+    role=${role ?? nothing}
+    holds=${held}
+    close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {
       event.stopPropagation();
+      const rest = resting();
+      if (
+        rest instanceof HTMLElement &&
+        composedContains(event.currentTarget as Element, deepActiveElement())
+      ) {
+        rest.tabIndex = -1;
+        rest.focus({ preventScroll: true });
+      }
       refusal.close?.();
     }}
     ><span slot="message">${refusal.said}</span></wt-banner
@@ -341,10 +393,7 @@ export class RefusalFoot implements ReactiveController {
 
   nextStep(): HTMLElement | undefined {
     const steps = this.#shown(this.#steps);
-    const buttons = steps === undefined ? [] : [...primaryButtons(steps)];
-    return buttons
-      .filter((button) => button.checkVisibility())
-      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+    return steps && nextStepIn(steps);
   }
 
   sayUnsent(unsent: boolean): void {
@@ -354,11 +403,11 @@ export class RefusalFoot implements ReactiveController {
   }
 }
 
-/** The primary buttons in `root`, through the shadow roots of what it holds. */
-function* primaryButtons(root: Element | ShadowRoot): Generator<HTMLElement> {
+/** What matches `selector` in `root`, through the shadow roots of what it holds. */
+function* matchesIn(root: Element | ShadowRoot, selector: string): Generator<HTMLElement> {
   for (const node of root.querySelectorAll<HTMLElement>("*")) {
-    if (node.matches('wt-button[variant="primary"]')) yield node;
-    if (node.shadowRoot !== null) yield* primaryButtons(node.shadowRoot);
+    if (node.matches(selector)) yield node;
+    if (node.shadowRoot !== null) yield* matchesIn(node.shadowRoot, selector);
   }
 }
 

@@ -95,3 +95,39 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("--wt-icon-tooltip-above opens the tooltip above its button, the bridge below it", async () => {
+  const { button, tooltip } = iconButton();
+  await userEvent.hover(button);
+  const pressed = button.getBoundingClientRect();
+  const below = tooltip.getBoundingClientRect();
+  const gap = below.top - pressed.bottom;
+  expect(gap).toBeGreaterThan(0);
+  button.parentElement!.style.setProperty("--wt-icon-tooltip-above", "1");
+  const shown = tooltip.getBoundingClientRect();
+  expect(pressed.top - shown.bottom).toBeCloseTo(gap, 1);
+  expect(shown.left).toBe(below.left);
+  const bridge = getComputedStyle(tooltip, "::before");
+  expect(parseFloat(bridge.top)).toBeCloseTo(shown.height, 0);
+  expect(parseFloat(bridge.height)).toBeCloseTo(4, 0);
+});
+
+test("--wt-icon-tooltip-end lines the tooltip's end up with its button's, above or below", async () => {
+  const { button, tooltip } = iconButton();
+  await userEvent.hover(button);
+  const start = tooltip.getBoundingClientRect();
+  const inner = () => {
+    const edge = button.getBoundingClientRect();
+    return { left: edge.left + button.clientLeft, right: edge.right - button.clientLeft };
+  };
+  expect(start.left).toBeCloseTo(inner().left, 1);
+  button.parentElement!.style.setProperty("--wt-icon-tooltip-end", "1");
+  const below = tooltip.getBoundingClientRect();
+  expect(below.right).toBeCloseTo(inner().right, 1);
+  expect(below.top).toBe(start.top);
+  expect(below.width).toBe(start.width);
+  button.parentElement!.style.setProperty("--wt-icon-tooltip-above", "1");
+  const above = tooltip.getBoundingClientRect();
+  expect(above.right).toBeCloseTo(inner().right, 1);
+  expect(above.bottom).toBeLessThan(button.getBoundingClientRect().top);
+});

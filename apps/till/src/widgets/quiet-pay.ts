@@ -140,6 +140,7 @@ export const quietPayStyles = css`
 
   .quiet-pay-footer > wt-form-actions {
     padding-inline: var(--wt-space-4);
+    --wt-foot-message-inset: calc(var(--wt-space-3) - var(--wt-space-4));
   }
 
   :is([data-quiet-pay-card], [data-quiet-pay-manual]) wt-icon {

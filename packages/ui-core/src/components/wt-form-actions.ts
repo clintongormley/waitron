@@ -41,6 +41,73 @@ export function formMessage(message: string | TemplateResult, slot?: string) {
     : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${message}</p>`;
 }
 
+/** How an app draws a foot's message instead of the red line. */
+export type FootMessageDrawing = (message: string | TemplateResult) => TemplateResult;
+
+let footMessageDrawing: FootMessageDrawing | undefined;
+
+/** Sets how every row and window foot draws its message from their next render; `undefined`
+ * restores the red line. */
+export function setFootMessageDrawing(drawing: FootMessageDrawing | undefined): void {
+  footMessageDrawing = drawing;
+}
+
+/** Whether an app has set a drawing for foot messages. */
+export function footMessageDrawn(): boolean {
+  return footMessageDrawing !== undefined;
+}
+
+/**
+ * The holder of a drawn foot message, inside a zero-height `.foot-anchor` standing on the foot's
+ * line: it floats `--wt-space-2` above that line, `--wt-foot-message-inset` in from each side, and
+ * scrolls once taller than `--wt-foot-message-room`, which its container sets along with
+ * `data-scrolls`. Its padding leaves room for the box's shadow and, above it, a ✕'s label, which
+ * the holder would otherwise clip, until it scrolls; it takes no presses.
+ */
+export const footMessageStyles = css`
+  .foot-anchor {
+    position: relative;
+    flex: none;
+    height: 0;
+  }
+
+  .foot-message {
+    --bleed-inline: var(--wt-space-5);
+    --bleed-start: var(--wt-space-6);
+    --bleed-end: var(--wt-space-6);
+    --wt-foot-message-room: 100dvh;
+    position: absolute;
+    inset-inline: calc(var(--wt-foot-message-inset, 0px) - var(--bleed-inline));
+    bottom: calc(var(--wt-space-2) - var(--bleed-end));
+    z-index: 2;
+    max-height: calc(var(--wt-foot-message-room) + var(--bleed-start) + var(--bleed-end));
+    padding: var(--bleed-start) var(--bleed-inline) var(--bleed-end);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: none;
+  }
+
+  .foot-message > * {
+    pointer-events: auto;
+  }
+
+  /* Scrolled content shows in a scroller's padding, where it would cover the foot. */
+  .foot-message[data-scrolls] {
+    --bleed-start: 0px;
+    --bleed-end: 0px;
+  }
+`;
+
+/** A foot's message as the app draws it, floating above the foot's line in a `.foot-anchor`, or
+ * today's red line where no app has set a drawing. Its shadow root must include
+ * `formMessageStyles` and `footMessageStyles`. */
+export function footMessage(message: string | TemplateResult) {
+  if (message === "" || !footMessageDrawing) return formMessage(message);
+  return html`<div class="foot-anchor">
+    <div class="foot-message" data-error data-foot-message>${footMessageDrawing(message)}</div>
+  </div>`;
+}
+
 export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;
 
 /** `node`'s parent in the tree the browser lays out: a slotted element's slot, a shadow root's host. */
@@ -61,6 +128,7 @@ export class WtFormActions extends LitElement {
     baseStyles,
     formMessageStyles,
     formMessageLinkStyles,
+    footMessageStyles,
     css`
       :host {
         display: block;
@@ -74,6 +142,16 @@ export class WtFormActions extends LitElement {
       }
 
       :host([data-actions-empty]) {
+        display: none;
+      }
+
+      /* Holding only a drawn message, the row takes no room and the message floats above it. */
+      :host([data-actions-empty][data-foot-message]) {
+        display: block;
+        padding-bottom: 0;
+      }
+
+      :host([data-actions-empty][data-foot-message]) :is(.bar, .below) {
         display: none;
       }
 
@@ -225,7 +303,7 @@ export class WtFormActions extends LitElement {
     `,
   ];
 
-  /** The form's one message about a failed submission, shown on its own line above the actions. */
+  /** The form's one message about a failed submission, shown above the actions. */
   @property() error: string | TemplateResult = "";
 
   /** One action a row, each the row's full width, in the order they sit side by side: for a narrow
@@ -338,14 +416,17 @@ export class WtFormActions extends LitElement {
     this.#measured = scroller;
   }
 
-  /** With no slotted element and no message shown, the row takes no room and covers nothing. */
+  /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
+    const said = this.showError && this.error !== "";
+    const drawn = said && footMessageDrawn();
     const filled =
-      (this.showError && this.error !== "") ||
+      (said && !drawn) ||
       [...this.renderRoot.querySelectorAll("slot")].some(
         (slot) => slot.assignedElements({ flatten: true }).length > 0,
       );
     this.toggleAttribute("data-actions-empty", !filled);
+    this.toggleAttribute("data-foot-message", drawn);
   }
 
   override updated(changed: Map<string, unknown>): void {
@@ -361,10 +442,12 @@ export class WtFormActions extends LitElement {
   }
 
   override render() {
+    const drawn = this.showError && footMessageDrawn();
     return html`
+      ${drawn ? footMessage(this.error) : nothing}
       <div class="bar" data-bar>
         <slot name="above" @slotchange=${this.syncEmpty}></slot>
-        ${this.showError ? formMessage(this.error) : nothing}
+        ${this.showError && !drawn ? formMessage(this.error) : nothing}
         <div class="actions" data-actions>
           <div class="cancel">
             <slot name="start" @slotchange=${this.syncEmpty}></slot>

@@ -91,15 +91,19 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
     await expect
-      .poll(() => dialog.shadowRoot!.querySelector('.footer [role="alert"]')?.textContent?.trim())
+      .poll(() =>
+        dialog
+          .shadowRoot!.querySelector('[data-foot-message] > [role="alert"]')
+          ?.textContent?.trim(),
+      )
       .toBe(t("equipment.scan_not_available"));
     const text = document.createRange();
-    text.selectNodeContents(dialog.shadowRoot!.querySelector('.footer [role="alert"]')!);
-    expect.soft(text.getClientRects()).toHaveLength(1);
-    expect(line(el)).toBe(t("equipment.nfc_hint"));
-    expect(page.getByText(t("equipment.scan_not_available"), { exact: true }).all()).toHaveLength(
-      1,
+    text.selectNodeContents(
+      dialog.shadowRoot!.querySelector('[data-foot-message] > [role="alert"]')!,
     );
+    await expect.poll(() => text.getClientRects().length).toBe(2);
+    expect(line(el)).toBe(t("equipment.nfc_hint"));
+    expect(page.getByText(t("equipment.scan_not_available")).all()).toHaveLength(1);
   });
   it("shows a newer held-hardware refusal after an unavailable NFC label", async () => {
     installNfc();

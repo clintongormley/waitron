@@ -519,6 +519,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
+      footer-message-as-line
       .panelInset=${this.inOrderColumn ? this.#column.insets.start : undefined}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}

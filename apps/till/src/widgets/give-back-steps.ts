@@ -71,19 +71,31 @@ export async function readApprovers(
   }
 }
 /** Why a choice, a dish or a payment must wait, on a full invoice when `fullInvoice`. */
-export const waitReasonText = (reason: GiveBackWaitReason, fullInvoice = false): string =>
+export const waitReasonText = (
+  reason: GiveBackWaitReason,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+): string =>
   recoveryText(reason) ??
   cashPayoutRefusal(reason.code) ??
   giveBackReasonMessage(reason.code, currentLocale(), {
     ...reason.params,
-    ...(fullInvoice && { fullInvoice }),
+    ...(fullInvoice && { fullInvoice, extraOpen: view?.choices.extra.available }),
   });
 /** A refusal's words, on a full invoice as Give money back words its waits when `fullInvoice`. */
-export const refusalWords = (refusal: ReturnType<typeof refusalOf>, fullInvoice: boolean): string =>
+export const refusalWords = (
+  refusal: ReturnType<typeof refusalOf>,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+): string =>
   recoveryText(refusal) ??
   cashPayoutRefusal(refusal.code) ??
   (fullInvoice
-    ? giveBackReasonMessage(refusal.code, currentLocale(), { ...refusal, fullInvoice })
+    ? giveBackReasonMessage(refusal.code, currentLocale(), {
+        ...refusal,
+        fullInvoice,
+        extraOpen: view?.choices.extra.available,
+      })
     : codeMessage(refusal.code, currentLocale(), refusal));
 /** Runs `work`, keeping the till from reloading for a box update until it ends, also when the
  * device locks meanwhile and the window goes. */

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -6,6 +6,7 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import "./finish-table-dialog.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
@@ -770,3 +771,18 @@ it("sends a free item's Refund when the money left gave it no amount of its own"
   expect(refundOf(calls, "water")).toBe(true);
   expect(refundOf(calls, "flan")).toBe(true);
 });
+
+it.each([
+  [390, 844],
+  [740, 360],
+] as const)(
+  "at %i×%i keeps Retry clear of the box saying the reasons could not be loaded",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ reasons: null, refusal: t("adjust.reasons_error") });
+    const box = await shownFootRefusal(root(el).querySelector("wt-dialog")!);
+    const retry = root(el).querySelector("[data-retry]")!.getBoundingClientRect();
+    expect(box.getBoundingClientRect().top - retry.bottom).toBeGreaterThanOrEqual(15.5);
+  },
+);
