@@ -2,6 +2,7 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import {
+  countryNameFor,
   getCountryPack,
   joinRegisteredAddress,
   resolveInstalledStarterLanguages,
@@ -13,7 +14,6 @@ import { errorStyles } from "../form-styles.js";
 import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
-import { countryName } from "../country-name.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -189,7 +189,7 @@ export class SetupReviewScreen extends LitElement {
             ${this.#row("review.legal_name", venue?.legalName, "summary-legalName")}
             ${mode === "demo" ? nothing : this.#row("review.taxpayer_domicile", venue?.taxpayerDomicile, "summary-taxpayerDomicile")}
             ${this.#row("review.tax_id", venue?.taxId, "summary-taxId")}
-            ${this.#row("review.country", venue?.country === undefined ? "—" : countryName(venue.country, currentLocale()), "summary-country")}
+            ${this.#row("review.country", venue?.country === undefined ? "—" : countryNameFor(venue.country, currentLocale()), "summary-country")}
           `,
         )}
         ${this.#group(

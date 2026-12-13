@@ -30,6 +30,13 @@ export const restoreEn = {
   "restore.environment_preproduction": "Preproduction",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Node",
+  "restore.facts.missing": "Sales and changes made after this will be missing.",
+  "restore.facts.mode": "Mode",
+  "restore.facts.more": "More about this backup",
+  "restore.facts.key_note":
+    "The restored venue uses this master key. Keep it with its recovery pack.",
+  "restore.facts.country": "Country",
+  "restore.facts.time_zone": "Time zone",
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
@@ -210,6 +217,13 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.environment_preproduction": "Preproducción",
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Nodo",
+  "restore.facts.missing": "Faltarán las ventas y los cambios posteriores.",
+  "restore.facts.mode": "Modo",
+  "restore.facts.more": "Más sobre esta copia",
+  "restore.facts.key_note":
+    "El local restaurado usa esta clave maestra. Guárdala con su paquete de recuperación.",
+  "restore.facts.country": "País",
+  "restore.facts.time_zone": "Zona horaria",
   "restore.preview_no_master_key":
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
@@ -400,6 +414,13 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.environment_preproduction": "Preproducció",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
+  "restore.facts.missing": "Hi faltaran les vendes i els canvis posteriors.",
+  "restore.facts.mode": "Mode",
+  "restore.facts.more": "Més sobre aquesta còpia",
+  "restore.facts.key_note":
+    "El local restaurat fa servir aquesta clau mestra. Guarda-la amb el seu paquet de recuperació.",
+  "restore.facts.country": "País",
+  "restore.facts.time_zone": "Fus horari",
   "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
   "restore.preview_older_key":
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
@@ -559,6 +580,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
 };
 
 export const restoreValencia = {
+  "restore.facts.more": "Més sobre esta còpia",
+  "restore.facts.key_note":
+    "El local restaurat fa servir esta clau mestra. Guarda-la amb el seu paquet de recuperació.",
   "restore.allocation_placeholder": "Apega el registre de recuperació del custodi o del mòbil.",
   "restore.allocation_key_missing": "Introduïx la clau mestra de la còpia seleccionada.",
   "restore.allocation_isolation_missing": "Confirma que esta és l’única recuperació en curs.",

@@ -32,6 +32,7 @@ import {
   addressPlaceParts,
   areaOfChosenAddress,
   cloudAddressProvider,
+  countryNameFor,
   findAdministrativeArea,
   getCountryPack,
 } from "@waitron/country-packs";
@@ -831,9 +832,7 @@ export class VenueDetailsPanel extends LitElement {
       .message=${
         this.refusedAddress === "country"
           ? fill("venue_details.address_lookup.other_country", {
-              country: new Intl.DisplayNames([currentLocale()], { type: "region" }).of(
-                model.issuer.country,
-              )!,
+              country: countryNameFor(model.issuer.country, currentLocale()),
             })
           : this.refusedAddress === "province"
             ? t("venue_details.address_lookup.other_province")

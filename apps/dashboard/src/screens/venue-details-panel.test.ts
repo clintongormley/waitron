@@ -885,6 +885,14 @@ it("shows an unknown country code as the code itself in this browser", async () 
   expect(text(q(el, "[data-test=saved-country]"))).toBe("XQ");
 });
 
+it("shows a stored country that is not a code as stored, rather than failing to draw", async () => {
+  setLocale("en-GB");
+  const model = venueDetailsFixture();
+  model.issuer.country = "Not a code";
+  const el = await mount(rig(model).api, false, "business");
+  expect(text(q(el, "[data-test=saved-country]"))).toBe("Not a code");
+});
+
 it("draws Business and Venue cards headed by h2s, with Business actions beside their values", async () => {
   setLocale("en-GB");
   const api = rig().api;

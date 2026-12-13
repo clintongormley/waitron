@@ -304,6 +304,8 @@ export interface RecoveryBackupPreview {
   readonly activationSourceId?: string;
   sourceId: string;
   createdAt: string;
+  /** A backup location's newest write, ISO; absent for a backup file. */
+  readonly locationWrittenAt?: string;
   environment: "production" | "preproduction";
   nodeId: string;
   nodeRecoveryKeyName: string | null;

@@ -1,0 +1,93 @@
+import { type CSSResultGroup, type TemplateResult, css, html, nothing } from "lit";
+import { countryNameFor } from "@waitron/country-packs";
+import { shortNodeId } from "@waitron/shared";
+import { detailListStyles, detailRow } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-disclosure.js";
+import type { RecoveryBackupPreview } from "../api/client.js";
+import { currentLocale, localTime, t } from "../i18n/t.js";
+import { modePill } from "../mode-pill.js";
+
+export function restoreFacts(
+  preview: RecoveryBackupPreview,
+  options: { lossLine: boolean },
+): TemplateResult {
+  const made = preview.locationWrittenAt || preview.createdAt;
+  const madeShown = localTime(made, "absolute");
+  return html`<dl class="details">
+    ${detailRow(t("restore.preview_venue"), html`<strong>${preview.venueName}</strong>`)}
+    ${detailRow(
+      t("restore.preview_business"),
+      `${preview.taxpayer.legalName} (${preview.taxpayer.taxId})`,
+    )}
+    ${detailRow(
+      t("restore.preview_date"),
+      madeShown === null
+        ? made || "—"
+        : html`<time datetime=${made}>${madeShown}</time>${
+              options.lossLine
+                ? html`<span class="loss">${t("restore.facts.missing")}</span>`
+                : nothing
+            }`,
+    )}
+    ${detailRow(
+      t("restore.facts.mode"),
+      modePill(preview.environment === "production" ? "live" : "not-live", "mode"),
+    )}
+  </dl>`;
+}
+
+/** The facts few people need, folded away, with the page's own evidence last. */
+export function restoreMore(
+  preview: RecoveryBackupPreview,
+  evidence: HTMLElement | null,
+): TemplateResult {
+  const selection = preview.fiscalSelection;
+  return html`<wt-disclosure heading=${t("restore.facts.more")}>
+    <dl class="details">
+      ${
+        preview.nodeRecoveryKeyName
+          ? detailRow(
+              t("restore.preview_node_key"),
+              html`${preview.nodeRecoveryKeyName}<span class="sub"
+                  >${t("restore.facts.key_note")}</span
+                >`,
+            )
+          : nothing
+      }
+      ${
+        selection === undefined
+          ? nothing
+          : html`${detailRow(
+              t("restore.facts.country"),
+              countryNameFor(selection.country, currentLocale()),
+            )}
+            ${detailRow(t("restore.facts.time_zone"), selection.timeZone)}`
+      }
+      ${detailRow(t("restore.preview_node"), shortNodeId(preview.nodeId))}
+    </dl>
+    ${evidence ?? nothing}
+  </wt-disclosure>`;
+}
+
+export const restoreFactsStyles: CSSResultGroup = [
+  detailListStyles,
+  css`
+    dl.details {
+      align-items: baseline;
+    }
+    .loss {
+      display: block;
+      margin-top: var(--wt-space-1);
+    }
+    .sub {
+      display: block;
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      margin-top: var(--wt-space-1);
+    }
+    wt-disclosure {
+      margin-block-start: 0;
+      margin-inline: calc(-1 * var(--wt-space-4));
+    }
+  `,
+];

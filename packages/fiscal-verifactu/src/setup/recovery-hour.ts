@@ -9,6 +9,7 @@ import {
   type MasterKeyInputCopy,
 } from "@waitron/ui";
 import { readInvoiceEvidenceReport } from "@waitron/fiscal/src/invoice-evidence.js";
+import { countryNameFor } from "@waitron/country-packs";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
   ModuleRecoveryCredentials,
@@ -23,7 +24,7 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
-import { checkVenueStyles, detailRow, focusNewScreen, regionName } from "./check-venue.js";
+import { checkVenueStyles, detailRow, focusNewScreen } from "./check-venue.js";
 import { emergencyClockWords, promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
 import {
   fiscalSetupLocale,
@@ -660,7 +661,7 @@ export class RecoveryHourEntry extends LitElement {
                     promote
                       ? nothing
                       : html`${detailRow(words.environment, words[context.selection.environment])}
-                        ${detailRow(words.country, regionName(locale, context.selection.country))}
+                        ${detailRow(words.country, countryNameFor(context.selection.country, locale))}
                         ${detailRow(words.taxId, context.selection.taxId)}`
                   }
                   ${detailRow(words.zone, displayZone)}
