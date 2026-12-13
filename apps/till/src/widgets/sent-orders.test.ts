@@ -150,6 +150,9 @@ it("keeps a fully served course visible for ten seconds before moving it into co
   const section = "[data-sent-section=drinks]";
   expect(find(el, `${section} [data-served-line=Beer]`).checkVisibility()).toBe(true);
   expect(root(el).querySelector("wt-disclosure[data-done]")).toBeNull();
+  await openRow(el, `${section} [data-served-line=Beer]`);
+  const rowButton = find(el, `${section} [data-sent-row=Beer]`);
+  expect(root(el).activeElement).toBe(rowButton);
   el.now += 1;
   await el.updateComplete;
   const done = root(el).querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
@@ -158,6 +161,8 @@ it("keeps a fully served course visible for ten seconds before moving it into co
   expect(done).not.toBeNull();
   await done.updateComplete;
   expect(done.open).toBe(false);
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
+  await expect.poll(() => root(el).activeElement).toBe(done);
   expect(text(done.querySelector('[slot="heading"]')!)).toBe("Done 3 dishes");
   expect(done.querySelector(`${section} [data-served-line=Beer]`)?.checkVisibility()).toBe(false);
   await userEvent.click(page.elementLocator(done.shadowRoot!.querySelector("button")!));
@@ -173,12 +178,16 @@ it("folds earlier courses when the first dish is drafted and opens them again af
   const el = await mount(current([row("Beer")]));
   const beer = find(el, "[data-fired-line=Beer]");
   expect(beer.checkVisibility()).toBe(true);
+  await openRow(el, "[data-fired-line=Beer]");
+  expect(root(el).activeElement).toBe(beer.querySelector("[data-sent-row]"));
   el.hasDraft = true;
   await el.updateComplete;
   const heading = root(el).querySelector("wt-course-heading")!;
   await heading.updateComplete;
   const toggle = heading.shadowRoot!.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
   expect(beer.checkVisibility()).toBe(false);
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
+  await expect.poll(() => heading.shadowRoot!.activeElement).toBe(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(text(heading.querySelector('[slot="end"]')!)).toBe("1 dish");
   await userEvent.click(page.elementLocator(toggle));
@@ -189,6 +198,15 @@ it("folds earlier courses when the first dish is drafted and opens them again af
   el.hasDraft = false;
   await el.updateComplete;
   expect(beer.checkVisibility()).toBe(true);
+});
+
+it("keeps the dish count on a folded course during the ten seconds before Done", async () => {
+  const servedAt = at(59);
+  const el = await mount(
+    current([row("Beer", { quantity: "3.000", servedQuantity: "3.000", servedAt })]),
+    { hasDraft: true, now: Date.parse(servedAt) + 9999 },
+  );
+  expect(text(find(el, "wt-course-heading [slot=end]"))).toBe("3 dishes");
 });
 
 it("draws every row with a hidden level-2 Sent heading and level-3 section headings", async () => {

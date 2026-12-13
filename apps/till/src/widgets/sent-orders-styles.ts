@@ -63,6 +63,7 @@ export const sentOrdersStyles = [
     }
     .section-title[data-group-drag] {
       display: inline-flex;
+      position: relative;
       align-items: center;
       min-height: var(--wt-tap-min);
       touch-action: none;

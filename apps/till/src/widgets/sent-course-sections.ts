@@ -33,19 +33,18 @@ export function courseSections(sections: readonly SentSection[], now: number) {
 }
 
 export function courseDishCount(sections: readonly SentSection[], completed = false): string {
-  const count = sections
-    .flatMap((section) => section.rows)
-    .reduce((total, row) => {
-      if (row.state === "cancelled_charged" || completed !== (row.state === "served")) return total;
-      return (
-        total +
-        itemCount({
-          quantity: row.quantity,
-          wholeUnits:
-            row.lead.row.unitPrecision === 0 && row.lead.row.countsWholePortions !== false,
-        })
-      );
-    }, 0);
+  const rows = sections.flatMap((section) => section.rows);
+  const countServed = completed || rows.every((row) => row.left.length === 0);
+  const count = rows.reduce((total, row) => {
+    if (row.state === "cancelled_charged" || countServed !== (row.state === "served")) return total;
+    return (
+      total +
+      itemCount({
+        quantity: row.quantity,
+        wholeUnits: row.lead.row.unitPrecision === 0 && row.lead.row.countsWholePortions !== false,
+      })
+    );
+  }, 0);
   return countText(count, "table.move_dishes_count", "table.move_dishes_count_one");
 }
 

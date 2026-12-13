@@ -1556,7 +1556,8 @@ uses the lozenge’s colour and font-size tokens.
 
 Set `.expanded` on `wt-course-heading` to draw the title as a toggle with a leading triangle.
 Handle `wt-toggle` with `{ open }` to update the value and show or hide your rows. The `end` slot
-holds separate actions or a count.
+holds separate actions or a count. Calling `focus()` on a heading with `.expanded` set focuses its
+toggle.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.

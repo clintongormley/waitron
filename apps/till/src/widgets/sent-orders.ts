@@ -260,7 +260,8 @@ export class TillSentOrders extends LitElement {
   protected override willUpdate(changed: ReadonlyMap<PropertyKey, unknown>): void {
     if (changed.has("setMenus")) this.#setMenuDishes = sentMenuDishes(this.setMenus);
     const opening = JSON.stringify([this.scope, this.billId]);
-    if (opening !== this.#opening) {
+    const changedOrder = opening !== this.#opening;
+    if (changedOrder) {
       this.#opening = opening;
       this.#doneOpen = false;
       this.#courseOpen.clear();
@@ -277,15 +278,42 @@ export class TillSentOrders extends LitElement {
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
     const oldFocus = (this.renderRoot as ShadowRoot).activeElement;
-    if (this.#focusAfterServe === undefined && this.#open.portion() && oldBox?.contains(oldFocus))
+    if (!changedOrder && oldBox !== null) this.#closeFoldedRow(oldBox, oldFocus);
+    if (
+      this.#focusAfterServe === undefined &&
+      this.#open.portion() &&
+      oldFocus?.matches("[data-sent-serve], [data-sent-more]") &&
+      oldBox?.contains(oldFocus)
+    )
       this.#focusAfterServe = { opening, kind: "one", drawn: "", portions: [] };
     this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
-    // An open row of several dishes is drawn unfolded: one followed into a row it did not unfold,
-    // as when a serve or the kitchen joins its dish to another row, closes.
+    // A row of several dishes stays open only if its portions are visible.
     const open = rows.find((row) => this.#open.is(opening, row.id));
     if (open !== undefined && unfolds(open) && !unfolded.includes(open)) this.#open.close();
   }
-  /** Whether the last render drew anything; `data-empty` says so to the screen's layout. */
+  #closeFoldedRow(row: Element, focused: Element | null): void {
+    const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
+    if (id === undefined) return;
+    const { done } = courseSections(this.#model()?.sections ?? [], this.#displayNow());
+    const completed = done.some(({ section }) => courseKey(section) === id);
+    if (completed ? this.#doneOpen : (this.#courseOpen.get(id) ?? !this.hasDraft)) return;
+    this.#open.close();
+    this.#unfolded = undefined;
+    if (!row.contains(focused)) return;
+    this.#focusAfterServe = undefined;
+    const selector = completed
+      ? "[data-done]"
+      : `[data-sent-section="${CSS.escape(id)}"] wt-course-heading`;
+    void this.updateComplete.then(async () => {
+      const heading = this.renderRoot.querySelector<LitElement>(selector);
+      await heading?.updateComplete;
+      if (
+        document.activeElement === document.body ||
+        (this.renderRoot as ShadowRoot).activeElement === focused
+      )
+        heading?.focus({ preventScroll: true });
+    });
+  }
   #drawn = false;
   protected override updated(): void {
     this.toggleAttribute("data-empty", !this.#drawn);

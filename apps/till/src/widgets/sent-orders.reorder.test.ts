@@ -205,6 +205,16 @@ it("only the heading reserves touch dragging; the rows retain native scrolling",
   expect(getComputedStyle(q(el, "[data-group-fire]")).touchAction).toBe("auto");
 });
 
+it("keeps the held course title reachable by a pointer when its heading can fold", async () => {
+  const el = await mount();
+  const title = q(el, '[data-group-drag="g3"]');
+  let pressed = false;
+  title.addEventListener("pointerdown", () => (pressed = true));
+  await userEvent.click(page.elementLocator(title), { force: true });
+  expect(pressed).toBe(true);
+  expect(q(el, '[data-held-group="g3"] ul').checkVisibility()).toBe(false);
+});
+
 function pointer(target: EventTarget, type: string, x: number, y: number) {
   target.dispatchEvent(
     new PointerEvent(type, {

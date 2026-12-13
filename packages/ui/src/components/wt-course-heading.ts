@@ -187,6 +187,12 @@ export class WtCourseHeading extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>("button.mark")?.focus();
   }
 
+  override focus(options?: FocusOptions): void {
+    const toggle = this.renderRoot.querySelector<HTMLButtonElement>(".course-toggle");
+    if (toggle) toggle.focus(options);
+    else super.focus(options);
+  }
+
   #activateMark(event: Event): void {
     event.stopPropagation();
     this.dispatchEvent(

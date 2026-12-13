@@ -315,6 +315,17 @@ it("Serve 1 on a portion of one line sends one of it, not the whole line", async
   expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "1" }] }]);
 });
 
+it("keeps focus on a portion's row button across an age redraw", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+  await tap(el, arrow("bravas"));
+  await tapPortion(el, 1);
+  const button = portions(el)[1]!.querySelector<HTMLElement>("[data-sent-row]")!;
+  expect(root(el).activeElement).toBe(button);
+  el.now += 1000;
+  await el.updateComplete;
+  expect(root(el).activeElement).toBe(button);
+});
+
 it("keeps keyboard focus on the portion moved to the served row and back after Undo", async () => {
   const dish = sentDish("bravas", { quantity: "3.000", netAmount: "12.00" });
   const el = await mount(sentCurrent([dish]));
