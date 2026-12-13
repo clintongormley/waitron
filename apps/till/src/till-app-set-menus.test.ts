@@ -489,6 +489,7 @@ async function takeawaySetMenuOnCounter(
     const takes = vi.mocked(api.takeBillPayment).mock.calls.length;
     await takeCash(el, { tendered: "4" });
     expect(vi.mocked(api.takeBillPayment).mock.calls.length).toBe(takes + 1);
+    expect(vi.mocked(api.takeBillPayment).mock.calls[takes]![1]).not.toHaveProperty("ownReceipt");
     return selected;
   }
   return { api, el, counter, pay, toTakePart };

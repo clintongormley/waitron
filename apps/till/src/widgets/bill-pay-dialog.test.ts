@@ -572,8 +572,10 @@ it.each([
   });
   const confirmed = capture(el, "bill-pay-confirm");
   await showCardQuote(el, "30.00");
+  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
+  expect(segmentedButton(root(el), receiptBar, "part")?.getAttribute("aria-checked")).toBe("true");
   if (separate) {
-    segmentedButton(root(el), "[data-pay-own-receipt] wt-segmented-control", "separate")!.click();
+    segmentedButton(root(el), receiptBar, "separate")!.click();
     await el.updateComplete;
   }
   await click(el, "[data-quiet-pay-manual]");
