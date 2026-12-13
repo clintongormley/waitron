@@ -28,6 +28,8 @@ import { shownName } from "../state/floor-today.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
 import { orderCountStyles, orderCounts } from "./order-counts.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -91,6 +93,7 @@ export class TillDepartmentTransfers extends LitElement {
   static override styles = [
     baseStyles,
     orderCountStyles,
+    ...firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -123,6 +126,9 @@ export class TillDepartmentTransfers extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
+      section > .first-read-notice {
+        margin-block-start: var(--wt-space-4);
+      }
       .error {
         color: var(--wt-color-danger);
       }
@@ -144,8 +150,9 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private selected?: string;
   @state() private detail?: DepartmentTransferDetail;
   @state() private loading = false;
-  @state() private error = "";
+  @state() private failure?: FailedReadView;
   #read?: AbortController;
+  #retryFocus?: string;
   @state() private action?: "accept" | "decline" | "request";
   @state() private destinationDepartmentId = "";
   @state() private requested?: DepartmentTransfer;
@@ -163,7 +170,7 @@ export class TillDepartmentTransfers extends LitElement {
   #write?: object;
   #saving = false;
   #tableRead?: AbortController;
-  @state() private tableReadError = "";
+  @state() private choicesFailure?: FailedReadView;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (this.#saving) return false;
     return (
@@ -195,7 +202,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.busy = false;
     this.fieldRefusal = undefined;
     this.actionError = "";
-    this.tableReadError = "";
+    this.choicesFailure = undefined;
   }
 
   #senderRows(): DepartmentTransfer[] {
@@ -252,7 +259,6 @@ export class TillDepartmentTransfers extends LitElement {
     const identity = {};
     this.#write = identity;
     this.busy = true;
-    this.tableReadError = "";
     const read = new AbortController();
     this.#tableRead = read;
     const limit = limited(25_000, read.signal);
@@ -271,9 +277,16 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#write === identity) {
         if (Array.isArray(choices)) this.tables = choices;
         else this.destinations = choices.destinations;
+        this.choicesFailure = undefined;
       }
     } catch (error) {
-      if (this.#write === identity) this.tableReadError = this.#message(error);
+      if (this.#write === identity)
+        this.choicesFailure = failedTillRead(
+          error,
+          this.action === "request"
+            ? "department_transfer.destinations_read_failed"
+            : "floor.read_failed",
+        );
     } finally {
       limit.signal.removeEventListener("abort", cancel);
       limit.done();
@@ -423,6 +436,14 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    const retry = this.shadowRoot?.activeElement;
+    this.#retryFocus = retry?.hasAttribute("data-first-read-retry")
+      ? retry.closest(".fields")
+        ? ".fields [name]"
+        : retry.closest("section")
+          ? "[data-current-tab]"
+          : "wt-dialog > h3"
+      : undefined;
     if (changed.has("api")) this.requested = undefined;
     if (
       changed.has("api") ||
@@ -445,10 +466,47 @@ export class TillDepartmentTransfers extends LitElement {
       void this.#view(entry.requestId);
   }
 
+  protected override updated(): void {
+    const target = this.#retryFocus;
+    this.#retryFocus = undefined;
+    if (target === undefined || this.shadowRoot!.activeElement !== null) return;
+    const element =
+      this.renderRoot.querySelector<HTMLElement>(target) ??
+      this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]");
+    // A heading is focusable only while it holds this focus, so the dialog never opens on one.
+    if (element instanceof HTMLHeadingElement) {
+      element.tabIndex = -1;
+      element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
+    }
+    // A field this render enabled enables its inner control only in its own next update.
+    void Promise.resolve((element as Partial<LitElement> | null)?.updateComplete).then(() =>
+      element?.focus(),
+    );
+  }
+
   override disconnectedCallback(): void {
     this.requested = undefined;
     this.#clearDetail();
     super.disconnectedCallback();
+  }
+
+  #listUnreachable(): boolean {
+    return (
+      this.snapshot.error !== undefined &&
+      failedTillRead(this.snapshot.error, "department_transfer.read_failed") === "box-unreachable"
+    );
+  }
+
+  #retryList(): Promise<unknown> | undefined {
+    this.#emit("refresh-transfers");
+    if (!this.#listUnreachable()) return undefined;
+    const reads = [
+      this.failure === "box-unreachable" && this.selected !== undefined
+        ? this.#view(this.selected)
+        : undefined,
+      this.choicesFailure === "box-unreachable" ? this.#loadChoices() : undefined,
+    ].filter((read) => read !== undefined);
+    return reads.length === 0 ? undefined : Promise.all(reads);
   }
 
   #emit(type: string, detail?: { requestId: string }): void {
@@ -462,7 +520,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.selected = undefined;
     this.detail = undefined;
     this.loading = false;
-    this.error = "";
+    this.failure = undefined;
   }
 
   #close(): void {
@@ -472,8 +530,10 @@ export class TillDepartmentTransfers extends LitElement {
   async #view(requestId: string): Promise<void> {
     if (this.action && !(await this.#beforeClose("navigation"))) return;
     if (!this.isConnected || !this.open) return;
+    const failure = requestId === this.selected ? this.failure : undefined;
     this.#clearDetail();
     this.selected = requestId;
+    this.failure = failure;
     this.loading = true;
     const read = new AbortController();
     this.#read = read;
@@ -488,17 +548,13 @@ export class TillDepartmentTransfers extends LitElement {
         this.api.getDepartmentTransfer(requestId, { signal: limit.signal }),
         cancelled,
       ]);
-      if (this.#read === read) this.detail = detail;
+      if (this.#read === read) {
+        this.detail = detail;
+        this.failure = undefined;
+      }
     } catch (error) {
-      if (this.#read !== read) return;
-      const code =
-        error !== null &&
-        typeof error === "object" &&
-        "code" in error &&
-        typeof error.code === "string"
-          ? error.code
-          : "server.internal";
-      this.error = codeMessage(code);
+      if (this.#read === read)
+        this.failure = failedTillRead(error, "department_transfer.tab_read_failed");
     } finally {
       limit.signal.removeEventListener("abort", cancel);
       limit.done();
@@ -572,8 +628,12 @@ export class TillDepartmentTransfers extends LitElement {
             counter: summary?.counter,
           });
     return html`<section>
-      ${this.loading ? html`<p role="status">${t("login.loading")}</p>` : nothing}
-      ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+      ${this.loading && !this.failure ? html`<p role="status">${t("login.loading")}</p>` : nothing}
+      ${
+        this.failure && !(this.failure === "box-unreachable" && this.#listUnreachable())
+          ? firstReadNotice(this.failure, () => this.#view(this.selected!), true, this.loading)
+          : nothing
+      }
       ${
         detail === undefined
           ? nothing
@@ -608,7 +668,7 @@ export class TillDepartmentTransfers extends LitElement {
       }
       ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button>`}
       ${
-        this.action
+        this.action || this.failure
           ? nothing
           : html`<wt-button
               data-refresh-detail
@@ -710,15 +770,9 @@ export class TillDepartmentTransfers extends LitElement {
               ></wt-textarea>`
       }
       ${
-        this.tableReadError
-          ? html`<p class="error" role="alert">${this.tableReadError}</p>
-              <wt-button
-                data-retry-tables
-                variant="secondary"
-                ?disabled=${this.busy}
-                @click=${() => void this.#loadChoices()}
-                >${t(this.action === "request" ? "department_transfer.retry_destinations" : "department_transfer.retry_tables")}</wt-button
-              >`
+        this.choicesFailure &&
+        !(this.choicesFailure === "box-unreachable" && this.#listUnreachable())
+          ? firstReadNotice(this.choicesFailure, () => this.#loadChoices(), true, this.busy)
           : nothing
       }
       <wt-form-actions
@@ -735,7 +789,11 @@ export class TillDepartmentTransfers extends LitElement {
         >
         <wt-button
           data-save-transfer
-          ?disabled=${this.busy || (this.attempted && this.#invalid())}
+          ?disabled=${
+            this.busy ||
+            (this.action === "request" && this.choicesFailure !== undefined) ||
+            (this.attempted && this.#invalid())
+          }
           @click=${() => void this.#save()}
           >${t("department_transfer.save")}</wt-button
         >
@@ -783,7 +841,15 @@ export class TillDepartmentTransfers extends LitElement {
                 this.#emit("close-transfers");
               }}
             >
-              ${snapshot.error === undefined ? nothing : html`<p role="alert" class="error">${t("department_transfer.read_failed")}</p>`}
+              ${
+                snapshot.error === undefined
+                  ? nothing
+                  : firstReadNotice(
+                      failedTillRead(snapshot.error, "department_transfer.read_failed"),
+                      () => this.#retryList(),
+                      true,
+                    )
+              }
               ${fromJob ? this.#currentTab() : nothing}
               ${
                 snapshot.receivingAllowed !== true

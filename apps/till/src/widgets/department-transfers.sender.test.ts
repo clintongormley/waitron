@@ -3,6 +3,8 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
+import { t } from "../i18n/t.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const sent: DepartmentTransfer = {
   id: "sent-one",
@@ -115,6 +117,15 @@ it("requests the selected tab only after an explicit permitted destination choic
   expect(calls.filter((c) => c.method === "GET").map((c) => c.url)).toEqual([
     "/api/department-transfers/destinations",
   ]);
+});
+it("a heading takes focus neither when the window opens nor when Request transfer is pressed without taking focus", async () => {
+  const { el } = await mount();
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true));
+  expect(deepActiveElement()?.localName).not.toBe("h3");
+  await begin(el);
+  expect(deepActiveElement()?.localName).not.toBe("h3");
 });
 it("a refused request retains the destination and marks the field with a valid retry enabled", async () => {
   const { el, calls } = await mount([], true);
@@ -319,4 +330,97 @@ it("withdraws a just-sent request before polling and immediately permits a new d
     expect(el.shadowRoot!.querySelector("[data-request-transfer]")).not.toBeNull(),
   );
   expect(el.shadowRoot!.querySelector("[data-withdraw-transfer]")).toBeNull();
+});
+
+it("a failed destination read shows the shared failed-load panel and its Retry offers the destinations", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () =>
+    ++reads === 1
+      ? json({ error: { code: "server.internal", params: {} } }, 500)
+      : json({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
+  );
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    currentTabId: "tab-one",
+    currentTabLabel: "Tab 12 — Lunch",
+    snapshot: {
+      incoming: [],
+      sent: [],
+      receivingAllowed: false,
+      notifications: [],
+      error: undefined,
+    },
+  });
+  const notice = () =>
+    el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice[data-first-read-failed]");
+  click(el, "[data-request-transfer]");
+  await vi.waitFor(() =>
+    expect(notice()?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("department_transfer.destinations_read_failed"),
+    ),
+  );
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() => expect(notice()).toBeNull());
+  expect(reads).toBe(2);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { options: unknown[] }>(
+      "[name=destinationDepartmentId]",
+    )!.options,
+  ).toEqual([{ value: "restaurant", label: "Restaurant" }]);
+});
+
+async function mountFailingDestinations(failure: () => Response, listError?: unknown) {
+  let reads = 0;
+  const api = new TillApi("", async () =>
+    ++reads === 1 ? failure() : json({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
+  );
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    currentTabId: "tab-one",
+    currentTabLabel: "Tab 12 — Lunch",
+    snapshot: {
+      incoming: [],
+      sent: [],
+      receivingAllowed: false,
+      notifications: [],
+      error: listError,
+    },
+  });
+  const button = (selector: string) =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(selector)!;
+  click(el, "[data-request-transfer]");
+  await vi.waitFor(() => expect(reads).toBe(1));
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  return { el, button, reads: () => reads };
+}
+
+it("a request whose destinations failed to load keeps Save disabled until Try again loads them", async () => {
+  const { el, button, reads } = await mountFailingDestinations(() =>
+    json({ error: { code: "server.internal", params: {} } }, 500),
+  );
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector(".first-read-notice[data-first-read-failed]"),
+    ).not.toBeNull(),
+  );
+  expect(button("[data-save-transfer]").disabled).toBe(true);
+  expect(button("[data-cancel-transfer]").disabled).toBe(false);
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() => expect(button("[data-save-transfer]").disabled).toBe(false));
+  expect(reads()).toBe(2);
+});
+
+it("a request whose destinations cannot reach the box, under a list that cannot either, keeps Save disabled", async () => {
+  const { el, button, reads } = await mountFailingDestinations(() => {
+    throw new TypeError("offline");
+  }, new TypeError("offline"));
+  await vi.waitFor(() => expect(button("[data-first-read-retry]").loading).toBe(false));
+  expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
+  expect(button("[data-save-transfer]").disabled).toBe(true);
+  expect(button("[data-cancel-transfer]").disabled).toBe(false);
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  await vi.waitFor(() => expect(button("[data-save-transfer]").disabled).toBe(false));
+  expect(reads()).toBe(2);
 });
