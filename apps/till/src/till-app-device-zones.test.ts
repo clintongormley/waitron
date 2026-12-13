@@ -11,6 +11,7 @@ import {
   draftServer,
   expectLoneActionAtLeft,
   mountWidget,
+  counterTicketMenu,
   openTillMore,
   pageAt,
   paintedAt,
@@ -971,13 +972,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await vi.waitFor(() =>
       expect(counter(el)?.counterWaiting.map(({ id }) => id)).toEqual(["sent"]),
     );
-    await page.getByRole("button", { name: "Back to Counter" }).click();
+    await page.getByRole("button", { name: "Bar", exact: true }).click();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
     await page.getByRole("button", { name: "Pay €4.00 #42 Sent soup", exact: true }).click();
     await vi.waitFor(() => expect(counter(el)?.stage).toBe("collect"));
     expect(counter(el)?.store.id).toBe("sent");
-    await page.getByRole("button", { name: "Back to Counter" }).click();
+    await page.getByRole("button", { name: "Bar", exact: true }).click();
     await page.getByRole("button", { name: "New order" }).click();
     await vi.waitFor(() =>
       expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).not.toBeNull(),
@@ -987,7 +988,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     basket.store.addProduct(basket.products[0]!, "1");
     await el.updateComplete;
     expect(page.getByRole("button", { name: "Send", exact: true }).query()).toBeNull();
-    const back = page.getByRole("button", { name: "Back to Counter" });
+    const back = page.getByRole("button", { name: "Bar", exact: true });
     await back.click();
     await chooseUnsaved(el, "keep");
     expect(basket.store.lines).toHaveLength(1);
@@ -1271,11 +1272,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   const alert = (el: TillApp) =>
     el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? null;
-  async function pickZone(el: TillApp, zoneId: string) {
-    const menu = await openZoneChooser(el);
-    await userEvent.click(
-      menu.querySelector<HTMLElement>(`[data-floor-counter-zone="${zoneId}"]`)!,
-    );
+  async function requestZone(el: TillApp, zoneId: string) {
+    await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
+    emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
     await el.updateComplete;
   }
   const popoverOpen = (el: TillApp) =>
@@ -1293,7 +1292,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder),
     });
     const store = await retrieveFromParked(el);
-    await pickZone(el, "bar");
+    await requestZone(el, "bar");
 
     await vi.waitFor(() =>
       expect(counter(el)!.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull(),
@@ -1301,7 +1300,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(store.lines.map((line) => line.product.productId)).toEqual(["coffee"]);
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
-    expect(popoverOpen(el)).toBe(false);
+    expect(zoneChooser(el)).toBeNull();
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
   });
 
@@ -1330,7 +1329,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(store.lines).toHaveLength(1);
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
-    expect(page.getByRole("button", { name: "Back to Counter" }).query()).not.toBeNull();
+    expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
 
     await browserBack(el);
     expect(location.pathname).toBe("/app/tabs/floor");
@@ -1345,7 +1344,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(store.lines).toHaveLength(1);
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
-    expect(page.getByRole("button", { name: "Back to Counter" }).query()).not.toBeNull();
+    expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
   });
 
   it("leaves a retrieved order off the Parked count on All zones", async () => {
@@ -1375,9 +1374,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     const { el } = await mount(selection(["bar", "shop"], "bar"));
     counter(el)!.store!.addProduct(counter(el)!.products[0]!, "1");
 
-    await pickZone(el, "shop");
+    await requestZone(el, "shop");
     await vi.waitFor(() => expect(alert(el)).toBe(REFUSAL));
-    await pickZone(el, "bar");
+    await requestZone(el, "bar");
     await vi.waitFor(() => expect(alert(el)).toBeNull());
 
     Object.assign(el, { errorKey: "held.stale" });
@@ -1385,7 +1384,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     const shown = alert(el);
     expect(shown).not.toBeNull();
     expect(shown).not.toBe(REFUSAL);
-    await pickZone(el, "bar");
+    await requestZone(el, "bar");
     expect(alert(el)).toBe(shown);
   });
 
@@ -1395,7 +1394,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     });
     const store = await retrieveFromParked(el);
 
-    await pickZone(el, "shop");
+    await requestZone(el, "shop");
 
     await vi.waitFor(() => expect(alert(el)).toBe(REFUSAL));
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
@@ -1409,11 +1408,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)!.store.lines).toHaveLength(0);
     Object.assign(el, { submitting: true });
 
-    await pickZone(el, "bar");
+    await requestZone(el, "bar");
     expect(counter(el)!.shadowRoot!.querySelector("till-basket")).not.toBeNull();
     expect(alert(el)).toBeNull();
 
-    await pickZone(el, "shop");
+    await requestZone(el, "shop");
     await vi.waitFor(() =>
       expect(alert(el)).toBe("Could not change zones while an order is in progress."),
     );
@@ -1421,29 +1420,42 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)!.shadowRoot!.querySelector("till-basket")).not.toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
 
-    await pickZone(el, "bar");
+    await requestZone(el, "bar");
     expect(alert(el)).toBeNull();
   });
 
-  it("adds only the chooser's own step, which picking the zone showing takes back, and re-reads no stations", async () => {
+  it("pops the list chooser and keeps history and stations unchanged on the edited order's own zone", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"));
-    await page.getByRole("button", { name: "New order", exact: true }).click();
-    counter(el)!.store!.addProduct(counter(el)!.products[0]!, "1");
-    await el.updateComplete;
-    expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
+    expect(location.pathname).toBe("/app/tabs/counter");
     const before = navigationGuardFor(window)!.position.index;
     const stationReads = api.listStations.mock.calls.length;
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
-      await pickZone(el, "bar");
-      await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/counter/pane/basket"));
+      await openZoneChooser(el);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/counter"));
       await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
-      expect(pushedPaths(push)).toEqual(["/app/tabs/counter/pane/basket/window/1"]);
+      expect(pushedPaths(push)).toEqual(["/app/tabs/counter/window/1"]);
       expect(navigationGuardFor(window)!.position.index).toBe(before);
       expect(replace).not.toHaveBeenCalled();
       expect(api.listStations).toHaveBeenCalledTimes(stationReads);
       expect(alert(el)).toBeNull();
+      expect(popoverOpen(el)).toBe(false);
+      expect(counter(el)!.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
+      await page.getByRole("button", { name: "New order", exact: true }).click();
+      counter(el)!.store.addProduct(counter(el)!.products[0]!, "1");
+      await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
+      const edited = navigationGuardFor(window)!.position.index;
+      push.mockClear();
+      replace.mockClear();
+      await requestZone(el, "bar");
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+      expect(navigationGuardFor(window)!.position.index).toBe(edited);
+      expect(api.listStations).toHaveBeenCalledTimes(stationReads);
+      expect(alert(el)).toBeNull();
+      expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
       expect(counter(el)!.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
     } finally {
       push.mockRestore();
@@ -1706,14 +1718,18 @@ it.each(["button", "backdrop"])(
 );
 
 it("opens Equipment from More without replacing the basket when its read fails", async () => {
+  const read = deferred<never>();
+  const getDeviceEquipment = vi.fn(() => read.promise);
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
-    getDeviceEquipment: vi.fn().mockRejectedValue(new TypeError("offline")),
+    getDeviceEquipment,
   });
   const store = counter(el)!.store;
-  store.addProduct(counter(el)!.products[0]!, "1");
-  const id = store.id;
   const menu = await openTillMore(shell(el), "phone");
   await page.getByRole("button", { name: t("equipment.open"), exact: true }).click();
+  await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
+  store.addProduct(counter(el)!.products[0]!, "1");
+  const id = store.id;
+  read.reject(new TypeError("offline"));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-equipment-dialog")?.open).toBe(true),
   );
@@ -2301,7 +2317,7 @@ describe("a handheld's zones", () => {
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
         await page.getByRole("button", { name: "New order", exact: true }).click();
-        await page.getByRole("button", { name: "Back to Counter" }).click();
+        await page.getByRole("button", { name: "Bar", exact: true }).click();
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();
@@ -3865,8 +3881,8 @@ describe("a handheld's zones", () => {
         submitDraft: drafts.submitDraft,
       });
       counter(el)!.store.addProduct(counter(el)!.products[0]!, "1");
-      await openZoneChooser(el);
-      await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+      await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
+      shell(el).dispatchEvent(new CustomEvent("select-floor-zone", { detail: "room" }));
       await vi.waitFor(() => expect(floor(el)?.tables.map((row) => row.id)).toEqual([table.id]));
       floor(el).dispatchEvent(
         new CustomEvent("open-table", {
@@ -3992,6 +4008,17 @@ describe("a handheld's zones", () => {
             1,
           );
           el.requestUpdate();
+          await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+          await el.updateComplete;
+          const actions = counterTicketMenu(screen);
+          await userEvent.click(actions.shadowRoot!.querySelector('button[part="trigger"]')!);
+          const transfer = actions.querySelector<HTMLButtonElement>('[data-action="transfers"]')!;
+          expect(transfer).toBeVisible();
+          await userEvent.click(transfer);
+          await expect
+            .poll(() => el.shadowRoot!.querySelector("till-department-transfers")?.open)
+            .toBe(true);
+          return;
         }
         const menu = await vi.waitFor(() => {
           const menu = shell(el).shadowRoot!.querySelector(

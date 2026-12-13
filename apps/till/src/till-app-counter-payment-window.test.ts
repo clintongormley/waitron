@@ -191,7 +191,7 @@ it("explains why a free Counter set menu costs nothing and what confirmation doe
   const { el, confirm } = await openSetMenuPay({ smallScreen: true });
   await expect.element(confirm).toBeVisible();
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
-  expect(text(counter.shadowRoot!.querySelector("[data-service-zone]"))).toBe("z1");
+  expect(counter.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
   const heading = inDialog(el, "wt-top-bar");
   expect.soft(heading).toHaveProperty("backLabel", "Counter");
   expect.soft(heading).toHaveProperty("subtitle", "z1");
