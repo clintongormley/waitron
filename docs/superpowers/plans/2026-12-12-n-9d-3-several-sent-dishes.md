@@ -104,7 +104,8 @@ reason and one manager PIN. PR 3 puts it on the screen.
   each dish goes with everything on it still cancellable, as the sheets open without How many.
 
 No `refundHandoff` and no `withFree`: paid bills are left out. A bill that is settled when read is refused
-`tab.not_open` (`assertTabOpen`), checked INSIDE the replayed command, so a retry after a lost reply to a request that closed
+`tab.not_open` (`assertTabOpen`; 2026-12-13, as built in PR 4: another party's settled bill is refused `bill.other_party`
+first), checked INSIDE the replayed command, so a retry after a lost reply to a request that closed
 the bill is answered, not refused. The check is explicit because `cancelItem` accepts `keep_charge` on a paid bill. Every dish must be on the one bill.
 Answer: `{ revision, billRevision, invoice? }`. Share `parseAsk`'s field checks with `line-cancel-api.ts` by moving them to
 `line-cancel-input.ts`, not by copying.

@@ -2778,7 +2778,7 @@ describe("A803 portions: the per-dish floor (plan D36)", () => {
     }
   });
 
-  it("A803 portions: a preview commits nothing where no held discount can move a dish's floor: with none held, or under House, which has no percentage limit; under Crew meal on a bill holding Complaint's 10% it commits the write it undid", async () => {
+  it("A803 portions: `previewAdjustment` in a transaction that commits commits nothing where no held discount can move a dish's floor: with none held, or under House, which has no percentage limit; under Crew meal on a bill holding Complaint's 10% it commits the write it undid", async () => {
     const commitsOf = async (billId: string, ask: Ask) => {
       let heard = 0;
       const stop = venue.db.onCommit(() => (heard += 1));
