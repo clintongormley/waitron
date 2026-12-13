@@ -5791,7 +5791,7 @@ export const es: Record<StringKey, string> = {
   "attendance.manager_proposed_times": "El responsable propuso {times}",
   "attendance.worker_version_times": "Hora de la persona {times}",
   "attendance.date": "Fecha",
-  "attendance.day_address_invalid": "El enlace no indica un día de trabajo válido.",
+  "attendance.day_address_invalid": "El enlace no indica una jornada válida.",
 
   "attendance.original": "Hora original",
   "attendance.proposed": "Hora propuesta",

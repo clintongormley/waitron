@@ -141,6 +141,19 @@ it("opens a finished day of another person but not the manager's own", async () 
   });
 });
 
+it("uses the large text-coloured row chevron on the dashboard", async () => {
+  const { root } = await mount(
+    { items: [], finishedDays: [{ ...other, times: [...times] }] },
+    { dashboard: true, finishedDayHref: () => "/time-corrections/person/worker/day/2026-10-13" },
+  );
+  const row = root.querySelector("[data-edit-day]")!;
+  const chevron = row.querySelector("wt-icon")!;
+  expect(chevron.size).toBe("lg");
+  expect(getComputedStyle(chevron).color).toBe(
+    getComputedStyle(row.querySelector("strong")!).color,
+  );
+});
+
 it("leaves a modified Finished days link click to the browser", async () => {
   const { el, root } = await mount(
     { items: [], finishedDays: [{ ...other, times: [...times] }] },

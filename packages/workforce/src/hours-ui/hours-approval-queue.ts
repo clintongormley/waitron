@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, leftToBrowser, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, leftToBrowser, rowLinkChevron, visuallyHiddenStyles } from "@waitron/ui";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   firstReadNotice,
@@ -328,11 +328,15 @@ export class HoursApprovalQueue extends LitElement {
         --wt-action-padding: var(--wt-space-2) var(--wt-space-1);
       }
       .finished {
+        --chevron: var(--wt-font-size-md);
+        /* The name can wrap to preserve space for an overnight time range. */
+        --name-width: calc(3 * var(--wt-space-6) + var(--wt-font-size-md) - var(--chevron));
         margin: 0 calc(-1 * var(--wt-space-3));
         padding: 0;
         list-style: none;
       }
       :host([dashboard]) .finished {
+        --chevron: var(--wt-font-size-lg);
         margin: 0;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
@@ -348,8 +352,7 @@ export class HoursApprovalQueue extends LitElement {
       .day-facts:not([data-edit-day]),
       [data-edit-day]::part(button) {
         display: grid;
-        --chevron: var(--wt-font-size-md);
-        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto var(--chevron);
+        grid-template-columns: var(--name-width) minmax(0, 1fr) auto var(--chevron);
         align-items: center;
         gap: var(--wt-space-2);
         min-block-size: var(--wt-dropdown-row-height);
@@ -359,13 +362,16 @@ export class HoursApprovalQueue extends LitElement {
         display: block;
       }
       [data-edit-day]::part(button) {
-        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto auto;
+        grid-template-columns: var(--name-width) minmax(0, 1fr) auto auto;
         border: 0;
         border-radius: 0;
         text-align: start;
         font-weight: var(--wt-font-weight-normal);
       }
-      [data-edit-day] wt-icon,
+      :host([dashboard]) [data-edit-day] wt-icon {
+        grid-column: -2;
+      }
+      :host(:not([dashboard])) [data-edit-day] wt-icon,
       .finished li > p {
         color: var(--wt-color-text-muted);
       }
@@ -613,11 +619,12 @@ export class HoursApprovalQueue extends LitElement {
                   date: day.date,
                 } satisfies ApprovalEdit);
               }}
-              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}<wt-icon
-                name="chevron-right"
-                aria-hidden="true"
-              ></wt-icon
-            ></wt-button>`
+              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}${
+                this.dashboard
+                  ? rowLinkChevron()
+                  : html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`
+              }</wt-button
+            >`
       }
       ${
         canApproveDay(this.personId, this.lookups, day.personId)

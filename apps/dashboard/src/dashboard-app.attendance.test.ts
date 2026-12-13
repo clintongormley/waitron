@@ -210,7 +210,7 @@ it("opens a saved Finished days address after the day leaves the queue", async (
 it.each([
   ["boss/day/2026-01-05", "You don’t have permission to approve your own hours."],
   ["worker/day/2026-02-30", "This link does not name a valid work day."],
-  ["a238b80e-2490-4b93-82e4-ba32d731f76d/day/2026-01-05", "That person could not be found"],
+  ["a238b80e-2490-4b93-82e4-ba32d731f76d/day/2026-01-05", "That person could not be found."],
 ])("refuses a saved address for %s without reading a day", async (dayPath, message) => {
   const { el, requests } = await mount(
     ["workforce"],
