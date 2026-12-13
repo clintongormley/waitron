@@ -1187,3 +1187,24 @@ it("a list that recovers while its Try again has focus moves focus to the list's
   expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-dialog > h3"));
   expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.incoming"));
 });
+
+it("an acceptance keeps Save enabled after its tables failed to load, since the table is optional", async () => {
+  const api = new TillApi("", async (url) =>
+    String(url).endsWith("/tables/state")
+      ? json({ error: { code: "server.internal", params: {} } }, 500)
+      : json(detail),
+  );
+  const { el } = await listFailing(api, undefined);
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  click(el, "[data-accept]");
+  await vi.waitFor(() =>
+    expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("floor.read_failed"),
+    ),
+  );
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
+      .disabled,
+  ).toBe(false);
+});

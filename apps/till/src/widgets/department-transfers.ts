@@ -126,6 +126,9 @@ export class TillDepartmentTransfers extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
+      section > .first-read-notice {
+        margin-block-start: var(--wt-space-4);
+      }
       .error {
         color: var(--wt-color-danger);
       }
@@ -781,7 +784,11 @@ export class TillDepartmentTransfers extends LitElement {
         >
         <wt-button
           data-save-transfer
-          ?disabled=${this.busy || (this.attempted && this.#invalid())}
+          ?disabled=${
+            this.busy ||
+            (this.action === "request" && this.choicesFailure !== undefined) ||
+            (this.attempted && this.#invalid())
+          }
           @click=${() => void this.#save()}
           >${t("department_transfer.save")}</wt-button
         >

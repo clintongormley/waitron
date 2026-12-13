@@ -359,3 +359,58 @@ it("a failed destination read shows the shared failed-load panel and its Retry o
     )!.options,
   ).toEqual([{ value: "restaurant", label: "Restaurant" }]);
 });
+
+async function mountFailingDestinations(failure: () => Response, listError?: unknown) {
+  let reads = 0;
+  const api = new TillApi("", async () =>
+    ++reads === 1 ? failure() : json({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
+  );
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    currentTabId: "tab-one",
+    currentTabLabel: "Tab 12 — Lunch",
+    snapshot: {
+      incoming: [],
+      sent: [],
+      receivingAllowed: false,
+      notifications: [],
+      error: listError,
+    },
+  });
+  const button = (selector: string) =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(selector)!;
+  click(el, "[data-request-transfer]");
+  await vi.waitFor(() => expect(reads).toBe(1));
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  return { el, button, reads: () => reads };
+}
+
+it("a request whose destinations failed to load keeps Save disabled until Try again loads them", async () => {
+  const { el, button, reads } = await mountFailingDestinations(() =>
+    json({ error: { code: "server.internal", params: {} } }, 500),
+  );
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector(".first-read-notice[data-first-read-failed]"),
+    ).not.toBeNull(),
+  );
+  expect(button("[data-save-transfer]").disabled).toBe(true);
+  expect(button("[data-cancel-transfer]").disabled).toBe(false);
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() => expect(button("[data-save-transfer]").disabled).toBe(false));
+  expect(reads()).toBe(2);
+});
+
+it("a request whose destinations cannot reach the box, under a list that cannot either, keeps Save disabled", async () => {
+  const { el, button, reads } = await mountFailingDestinations(() => {
+    throw new TypeError("offline");
+  }, new TypeError("offline"));
+  await vi.waitFor(() => expect(button("[data-first-read-retry]").loading).toBe(false));
+  expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
+  expect(button("[data-save-transfer]").disabled).toBe(true);
+  expect(button("[data-cancel-transfer]").disabled).toBe(false);
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  await vi.waitFor(() => expect(button("[data-save-transfer]").disabled).toBe(false));
+  expect(reads()).toBe(2);
+});
