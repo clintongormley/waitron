@@ -1838,7 +1838,7 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
 Esc te devuelven a **Cobrar** al momento y no cobran nada. En **Buscar cuenta**, **Cobrar** en una cuenta con importe
 pendiente abre **Cobrar** con lo que queda por pagar, con las mismas formas de pago que una cuenta
-ya presentada. Allí, **Atrás** o el botón Atrás del navegador vuelve a la cuenta y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
+ya presentada. Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás**, el botón Atrás
 del navegador o Esc vuelve al pedido al momento y no cobra nada.
 
