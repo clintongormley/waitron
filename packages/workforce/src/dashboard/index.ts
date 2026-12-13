@@ -1,4 +1,5 @@
 import { html } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { WORKFORCE_STRINGS } from "./strings.js";
 
@@ -25,9 +26,16 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
         requiresPermission: "workforce.correct",
       },
       create(ctx) {
+        const screen = createRef<
+          HTMLElement & {
+            navigationScopes(destination: URL): readonly object[];
+          }
+        >();
         return {
+          navigationScopes: (destination) => screen.value?.navigationScopes(destination),
           render: () =>
             html`<dashboard-attendance-corrections-screen
+              ${ref(screen)}
               .request=${ctx.request}
               .liveData=${ctx.liveData}
             ></dashboard-attendance-corrections-screen>`,

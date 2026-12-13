@@ -8,7 +8,7 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import "./dashboard-app.js";
-import { deferred, managerHours } from "../test/manager-hours-fixtures.js";
+import { change, deferred, managerHours } from "../test/manager-hours-fixtures.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import.meta.glob("./screens/attendance-corrections-screen.ts", { eager: true });
 import.meta.glob("./screens/hours-approval-screen.ts", { eager: true });
@@ -22,6 +22,7 @@ afterEach(() => {
   setLocale(locale);
 });
 const finishedDayAddress = "/time-corrections/person/worker/day/2026-01-05";
+const hoursDayAddress = "/hours/person/worker/day/2026-01-05";
 const finishedDay = {
   personId: "worker",
   date: "2026-01-05",
@@ -37,12 +38,12 @@ async function mount(
   modules: string[],
   permissions: string[],
   role = "supervisor",
-  path = "/",
+  initialPath = "/",
   finishedDays: (typeof finishedDay)[] = [],
-  dayRead?: Promise<void>,
+  dayRead?: Promise<void> | (() => Response | undefined),
 ) {
   await page.viewport(1280, 900);
-  history.replaceState(null, "", path);
+  history.replaceState(null, "", initialPath);
   const api = {
     getMe: vi.fn().mockResolvedValue({
       personId: "boss",
@@ -102,9 +103,21 @@ async function mount(
           record: hoursView({ personId: "boss" }).record,
           items: [],
         });
-      if (path.includes("/attendance/hours?")) return Response.json(managerHours());
+      if (path.includes("/attendance/hours?"))
+        return Response.json({
+          ...managerHours(),
+          monthClose: {
+            graceDays: 3,
+            canEdit: true,
+            scheduledCloseAt: "2026-02-05T04:00:00.000Z",
+            closedAt: null,
+            holidayCoverageComplete: true,
+            timeZone: "Europe/Madrid",
+          },
+        });
       if (path.startsWith("/management-api/attendance/day?")) {
-        await dayRead;
+        const failure = typeof dayRead === "function" ? dayRead() : await dayRead;
+        if (failure) return failure;
         const { searchParams } = new URL(path, location.origin);
         const personId = searchParams.get("personId")!;
         return Response.json({
@@ -116,7 +129,10 @@ async function mount(
             personId === "worker"
               ? hoursView({ personId }).record
               : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
-          items: [],
+          items:
+            initialPath.startsWith("/hours") && personId === "worker"
+              ? managerHours().people[0]!.hours.pending.items
+              : [],
         });
       }
       if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays });
@@ -153,6 +169,152 @@ it.each([
 function approvalScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!.shadowRoot!;
 }
+
+function hoursScreen(app: DashboardApp) {
+  return app.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!.shadowRoot!;
+}
+
+it.each(["picker", "worked day"])(
+  "opens an Hours link from the %s with one Back step",
+  async (source) => {
+    const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
+    const root = hoursScreen(el);
+    await expect.poll(() => root.querySelector("dashboard-hours-record")).not.toBeNull();
+    if (source === "picker") await change(root, "attendanceDay", "2026-01-05");
+    const host =
+      source === "picker"
+        ? root.querySelector("[data-open-day]")!
+        : root
+            .querySelector("dashboard-hours-record")!
+            .shadowRoot!.querySelector('[data-fix="2026-01-05"]')!;
+    const link = page.elementLocator(host).getByRole("link");
+    await expect.element(link, { timeout: 2000 }).toHaveAttribute("href", hoursDayAddress);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    await link.click();
+    await expect
+      .poll(() => root.querySelector("[data-day] h2")?.textContent ?? "")
+      .toContain("5 Jan");
+    expect(push.mock.calls.map(([, , address]) => address)).toEqual([
+      new URL(hoursDayAddress, location.origin).href,
+    ]);
+    history.back();
+    await expect.poll(() => root.querySelector("[data-day]")).toBeNull();
+    expect(location.pathname).toBe("/hours");
+    expect(root.querySelector('[name="attendanceDay"]')).toHaveProperty("value", "2026-01-05");
+  },
+);
+
+it("uses the saved Hours day to choose the pay period on first load", async () => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours/person/worker/day/2025-11-17",
+  );
+  const root = hoursScreen(el);
+  await expect
+    .poll(() => root.querySelector("[data-day] h2")?.textContent ?? "")
+    .toContain("17 Nov 2025");
+  expect(requests).toContain("/management-api/attendance/hours?kind=pay-period&date=2025-11-17");
+});
+
+it("gives a dismissible Hours refusal for a missing worker without reading the day", async () => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours/person/gone/day/2026-01-05",
+  );
+  const root = hoursScreen(el);
+  await expect
+    .poll(() => root.querySelector("wt-banner")?.getAttribute("variant"))
+    .toBe("floating-dismissible");
+  expect(location.pathname).toBe("/hours");
+  expect(requests.filter((path) => path.includes("/attendance/day?"))).toEqual([]);
+});
+
+it("keeps a month-close draft when opening an Hours day and protects an Edit draft on Back", async () => {
+  const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
+  const root = hoursScreen(el);
+  await expect.poll(() => root.querySelector('[name="closeGraceDays"]')).not.toBeNull();
+  await change(root, "closeGraceDays", "5");
+  await change(root, "attendanceDay", "2026-01-05");
+  await userEvent.click(root.querySelector("[data-open-day]")!);
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  expect(root.querySelector('[name="closeGraceDays"]')).toHaveProperty("value", "5");
+  await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
+  await userEvent.click(root.querySelector("[data-edit-day]")!);
+  const editor = approvalEditor(root);
+  await page.elementLocator(editor).getByRole("textbox", { name: "Why" }).fill("Worked later");
+  history.back();
+  const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question.open).toBe(true);
+  expect(location.pathname).toBe(hoursDayAddress);
+  question.dispatchEvent(
+    new CustomEvent("wt-unsaved-choice", {
+      detail: { decision: "discard" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => location.pathname).toBe("/hours");
+  expect(editor.open).toBe(false);
+  expect(root.querySelector('[name="closeGraceDays"]')).toHaveProperty("value", "5");
+});
+
+it("leaves a replaced Hours day closed when its held read returns after Back", async () => {
+  const pending = deferred<void>();
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours",
+    [],
+    pending.promise,
+  );
+  const root = hoursScreen(el);
+  await navigationGuardFor(window)!.write(new URL(hoursDayAddress, location.origin));
+  await expect
+    .poll(() => requests)
+    .toContain("/management-api/attendance/day?personId=worker&date=2026-01-05");
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/hours");
+  pending.resolve();
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  expect(root.querySelector("[data-day]")).toBeNull();
+});
+
+it("retries a saved Hours day and opens correction Details in place", async () => {
+  let offline = true;
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    hoursDayAddress,
+    [],
+    () => {
+      if (offline) throw new Error("offline");
+    },
+  );
+  const root = hoursScreen(el);
+  const retry = () => root.querySelector("[data-read-error] [data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  expect(location.pathname).toBe(hoursDayAddress);
+  offline = false;
+  await userEvent.click(retry()!);
+  await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
+  await userEvent.click(root.querySelector("[data-detail]")!);
+  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+  expect(location.pathname).toBe("/hours");
+  await userEvent.click(root.querySelector("[data-open-day]")!);
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  await userEvent.click(root.querySelector('[data-step="next"]')!);
+  await expect.poll(() => root.querySelector("[data-day]")).toBeNull();
+  expect(location.pathname).toBe("/hours");
+});
 
 function approvalEditor(root: ShadowRoot) {
   return root.querySelector("workforce-attendance-correction-dialog")!;

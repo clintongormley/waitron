@@ -29,6 +29,9 @@ export function productAddress(productId: string, categoryId: string | null = nu
   return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
 }
 
+export function hoursDayAddress(personId: string, date: string): string {
+  return `/hours/person/${encodePathSegment(personId)}/day/${encodePathSegment(date)}`;
+}
 export function modifierListPath(kind: "extras" | "options", id?: string): string {
   const base = `${dashboardPath.basePath}/${kind}`;
   return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
@@ -107,6 +110,7 @@ export const dashboardPath: UrlPathConfig = {
     units: { view: "view", unit: "unit" },
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },
+    hours: { dayPerson: "person", day: "day" },
     "time-corrections": { dayPerson: "person", day: "day" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme" },

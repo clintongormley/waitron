@@ -38,6 +38,37 @@ it("offers a calendar-day event only with a supplied action label", async () => 
     [{ date: "2026-01-06" }, true, true],
   ]);
 });
+it("leaves a modified day link click to the browser and handles a plain click once", async () => {
+  const { el, host } = await mount(hoursView(), "Open day");
+  el.dayHref = (date: string) => `/hours/person/worker/day/${date}`;
+  await el.updateComplete;
+  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    'wt-button[data-fix="2026-01-05"]',
+  )!;
+  await control.updateComplete;
+  const link = control.shadowRoot!.querySelector("a")!;
+  expect(link?.getAttribute("href")).toBe("/hours/person/worker/day/2026-01-05");
+  const opened = vi.fn();
+  host.addEventListener("hours-day", opened);
+  host.addEventListener(
+    "click",
+    (event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  link.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+  );
+  expect(opened).not.toHaveBeenCalled();
+  const plain = new MouseEvent("click", { bubbles: true, composed: true, cancelable: true });
+  link.dispatchEvent(plain);
+  expect(plain.defaultPrevented).toBe(true);
+  expect(opened).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { date: "2026-01-05" } }),
+  );
+});
 it("heads a pending question card by its work day alone", async () => {
   const { el } = await mount(hoursView());
   const headings = [...el.shadowRoot!.querySelectorAll("section article h3")];

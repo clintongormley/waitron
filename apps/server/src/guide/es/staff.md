@@ -409,6 +409,10 @@ Abre **Horas** en el panel. Usa las flechas junto al mes para cambiar de mes y *
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
 termina al día siguiente, búscalo en el mes en que empezó.
 
+Elige un trabajador y una fecha, o busca el día en la lista de horas. Haz clic con Ctrl o Cmd,
+o con el botón central, en **Abrir jornada para proponer un cambio** para ver ese día en
+**Horas** en otra pestaña.
+
 Si tu cuenta tiene una dirección de correo y tu local usa su propio servidor de correo, recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes
 pendientes. Abre **Horas** desde el correo y elige el mes indicado.

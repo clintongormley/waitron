@@ -819,7 +819,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   refusal reasons that point to one listed open case. The alert pop-up links an eligible refusal
   or a single-case summary to its open case.
   Finished days rows and the worker and date picker link to the worker’s day over To approve.
-  Opening a day from Hours and Edit on correction requests still need addresses. Lane H.
+  The Hours picker and worked-days list link to the inline day on Hours.
+  Correction-request Details and Edit still need addresses. Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

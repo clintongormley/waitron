@@ -383,6 +383,9 @@ Open **Hours** in the dashboard. Use the arrows beside the month to move between
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight
 shift, look in the month when the shift started.
 
+Choose a worker and date, or find the day in the worked-hours list. Use Ctrl-click, Cmd-click
+or middle-click on **Open day to propose a change** to see that day on **Hours** in another tab.
+
 If your account has an email address and your venue uses its own mail server, you receive a reminder
 the day before close when the month has missing times to check or requests waiting for review.
 Open **Hours** from the email and choose the month it names.

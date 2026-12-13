@@ -296,6 +296,8 @@ uses too. Both send an answer only when `currentItem` finds the request in a fre
 still showing what its card showed. An in-place opening from a Finished days row checks
 `finishedDayCurrent`. **Open day to propose a change** uses the same address as Finished days
 once you choose a worker and a date. A saved dashboard link uses the day picker’s read.
+On Dashboard **Hours**, the picker and the day cards rendered by `dashboard-hours-record`
+link to the inline day. Both screens use `dayAddressRefusal` to validate the saved choice.
 
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
