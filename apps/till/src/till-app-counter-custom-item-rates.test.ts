@@ -133,7 +133,7 @@ async function takeAway(el: TillApp, counter: TillCounterScreen) {
 }
 
 describe("a takeaway basket's custom item with no rate, before the customer pays", () => {
-  it("is asked before any tender's next step; Cancel answers false and asks nothing more", async () => {
+  it("checks the route before asking for a rate and checks again after Cancel", async () => {
     const { el, api, counter } = await counterApp();
     addCake(counter());
     await takeAway(el, counter());
@@ -145,16 +145,22 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     expect(answers).toEqual([]);
     await cancelRates(el, dialog);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).not.toHaveBeenCalled();
+    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
+    expect(api.recordSale).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(cake);
 
     checkBeforeTender(counter(), answers);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(answers).toEqual([false, true]);
     expect(ratesDialog(el)).toBeNull();
-    expect((vi.mocked(api.askSaleDeadEnds).mock.calls[0]![0] as { lines: unknown }).lines).toEqual([
-      { custom: { ...cake, takeawayRateBp: 2100 }, quantity: "1", makeAt: null },
-    ]);
+    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(api.askSaleDeadEnds).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dining: "takeaway",
+        lines: [{ custom: cake, quantity: "1", makeAt: null }],
+      }),
+    );
+    expect(counter().store.lines[0]!.custom).toEqual({ ...cake, takeawayRateBp: 2100 });
   });
 
   it("the Counter's Pay asks before the payment window saves anything, then saves it with the rate", async () => {
@@ -324,6 +330,57 @@ async function savedApp(switchDining: ReturnType<typeof vi.fn>, lines: unknown[]
 }
 
 describe("switching a saved order to takeaway with a custom item whose rate nobody chose", () => {
+  it.each([true, false])(
+    "continues to Pay only after reading back the takeaway rate on a saved order (read %s)",
+    async (read) => {
+      const switchDining = vi
+        .fn()
+        .mockRejectedValueOnce(RATE_REQUIRED)
+        .mockResolvedValueOnce({ revision: 3 });
+      const lines = [{ ...storedCake, makeAt: "kitchen" }];
+      const { el, api, counter } = await savedApp(switchDining, lines);
+      api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+        sends: true,
+        needsPreparation: true,
+        numbered: false,
+        deadEnds: [],
+        stations: [],
+      });
+      api.setWorkingOrderLabel = vi.fn().mockResolvedValue({ revision: 4 });
+      vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({
+        ...saved(lines),
+        dining: "takeaway",
+        revision: 3,
+      } as never);
+      if (!read)
+        vi.mocked(api.retrieveWorkingOrder).mockRejectedValueOnce(new TypeError("offline"));
+      const answers: boolean[] = [];
+      checkBeforeTender(counter(), answers);
+      await flush(el);
+      const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+      emit(sheet.querySelector("wt-input")!, "wt-change", { value: " Jo " });
+      sheet.querySelectorAll<HTMLElement>("wt-choice-tile")[1]!.click();
+      await flush(el);
+      sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+      const dialog = await ratesReady(el);
+      expect(askedNames(dialog)).toEqual(["Birthday cake"]);
+      await chooseRates(el, dialog, ["21.00"]);
+      expect(counter().store.dining).toBe("takeaway");
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+      if (!read) {
+        expect(answers).toEqual([false]);
+        expect(api.setWorkingOrderLabel).not.toHaveBeenCalled();
+        return;
+      }
+      expect(api.setWorkingOrderLabel).toHaveBeenCalledExactlyOnceWith("wo-1", {
+        label: "Jo",
+        revision: 3,
+        expectedEdit: null,
+      });
+      expect(answers).toEqual([true]);
+    },
+  );
+
   it("asks the item's rate by its name, switches again with it, and the order is takeaway", async () => {
     const switchDining = vi
       .fn()
@@ -561,7 +618,8 @@ describe("a rate question whose basket was replaced before staff answered", () =
     checkBeforeTender(counter(), answers);
     await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).not.toHaveBeenCalled();
+    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
+    expect(api.recordSale).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(wine);
   });
 });

@@ -2942,9 +2942,17 @@ describe("till-app counter: what Pay sends", () => {
     await flush(el);
   }
 
-  async function counterWithCoffee() {
+  async function counterWithCoffee(reader = false) {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(cashTill),
+      getTill: vi.fn().mockResolvedValue(
+        reader
+          ? {
+              ...cashTill,
+              cardProvider: "stripe_terminal",
+              capabilities: [...cashTill.capabilities, "integrated-card-payment"],
+            }
+          : cashTill,
+      ),
       collectOrder: vi.fn().mockResolvedValue(saleResult),
     });
     const c = await toCounter(el);
@@ -2952,6 +2960,46 @@ describe("till-app counter: what Pay sends", () => {
     await flush(el);
     return { el, c };
   }
+
+  it.each([false, true])(
+    "saves a collection name before completing a free order (reader %s)",
+    async (reader) => {
+      const { el, c } = await counterWithCoffee(reader);
+      api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+        sends: true,
+        needsPreparation: true,
+        numbered: false,
+        stations: [],
+        deadEnds: [],
+      });
+      const park = vi.fn().mockResolvedValue({ id: c.store.id, orderNumber: 1 });
+      api.parkOrder = park;
+      pane(el)
+        .shadowRoot!.querySelector<HTMLElement>(reader ? ".pay-card" : ".pay")!
+        .click();
+      await flush(el);
+      const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+      expect(sheet?.querySelector("wt-input")).toBeTruthy();
+      emit(sheet!.querySelector("wt-input")!, "wt-change", { value: "Sam" });
+      await flush(el);
+      sheet!.querySelector<HTMLElement>("[data-confirm]")!.click();
+      if (!reader) {
+        await vi.waitFor(() =>
+          expect(pane(el).shadowRoot!.querySelector(".confirm")).not.toBeNull(),
+        );
+        pane(el).shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+      }
+      await flush(el);
+      const payment = reader ? api.pay : api.recordSale;
+      expect(park).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: c.store.id, label: "Sam" }),
+      );
+      expect(payment).toHaveBeenCalledOnce();
+      expect(park.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(payment).mock.invocationCallOrder[0]!,
+      );
+    },
+  );
 
   it("a zero-total completion draws no guests field and sends no guests beside a bare tender", async () => {
     const { el, c } = await counterWithCoffee();
@@ -3344,27 +3392,34 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
   const takeawayZone = () =>
     vi.fn().mockResolvedValue(offersSelling({ policy: "takeaway", startsAs: "takeaway" }));
 
-  it("a declined card leaves the switch offered on the order it saved", async () => {
-    const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({
-        ...till,
-        cardProvider: "simulator",
-        capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
-      }),
-      listDefaultZoneOffers: vi
-        .fn()
-        .mockResolvedValue(offersSelling({ policy: "till_choice", startsAs: "eat_in" })),
-      pay: vi.fn().mockResolvedValue({ outcome: "declined" }),
-    });
-    const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    await el.updateComplete;
-    emit(c, "collect-card", { readerId: "reader-2" });
-    await flush(el);
-    expect(c.store.persisted).toBe(true);
-    expect(c.diningChoice).toBe("open");
-    expect(c.shadowRoot!.querySelector("wt-segmented-control[name='dining']")).not.toBeNull();
-  });
+  it.each([undefined, "Sam"])(
+    "a declined card leaves the switch offered on the order it saved (%s)",
+    async (label) => {
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          cardProvider: "simulator",
+          capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
+        }),
+        listDefaultZoneOffers: vi
+          .fn()
+          .mockResolvedValue(offersSelling({ policy: "till_choice", startsAs: "eat_in" })),
+        pay: vi.fn().mockResolvedValue({ outcome: "declined" }),
+      });
+      const c = await toCounter(el);
+      c.store.addProduct(c.products[0]!, "1");
+      c.store.label = label;
+      const park = vi.fn().mockResolvedValue({ id: c.store.id, orderNumber: 1 });
+      api.parkOrder = park;
+      await el.updateComplete;
+      emit(c, "collect-card", { readerId: "reader-2" });
+      await flush(el);
+      expect(park).toHaveBeenCalledTimes(label ? 1 : 0);
+      expect(c.store.persisted).toBe(true);
+      expect(c.diningChoice).toBe("open");
+      expect(c.shadowRoot!.querySelector("wt-segmented-control[name='dining']")).not.toBeNull();
+    },
+  );
 
   it.each([
     [

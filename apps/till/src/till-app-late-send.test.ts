@@ -2234,6 +2234,34 @@ const savedLateSends = () =>
   api.updateWorkingOrder!.mock.calls.map(([, request]) => request.lateSend);
 
 describe("counter pay of a partly paid order", () => {
+  it("passes the collection name and agreement from Pay to a single save", async () => {
+    const el = await lateCounter(
+      billPayment({
+        askSaleDeadEnds: vi.fn().mockResolvedValue({
+          sends: true,
+          needsPreparation: true,
+          numbered: false,
+          stations: [],
+          deadEnds: [],
+        }),
+      }),
+      { products: ["Omelette"], held: true },
+    );
+    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await flush(el, 6);
+    const sheet = windowOf(el)?.shadowRoot;
+    expect(sheet?.querySelector("h2")?.textContent).toMatch(/^Pay /);
+    emit(sheet!.querySelector("wt-input")!, "wt-change", { value: "May" });
+    await choose(el, "data-late-agreed");
+    sheet!.querySelector<HTMLElement>("[data-confirm]")!.click();
+    await flush(el, 10);
+    expect(windowOf(el)).toBeNull();
+    expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
+    expect(api.updateWorkingOrder!.mock.calls[0]![1].label).toBe("May");
+    expect(billPayDialog(el)).not.toBeNull();
+  });
+
   it("asks about a new marked dish, and saves it with the ended menu before the bill payment opens", async () => {
     const el = await lateCounter(billPayment(), { products: ["Omelette"], held: true });
     emit(counterScreen(el), "counter-bill-pay", {});
@@ -2596,12 +2624,69 @@ describe("counter place and park", () => {
     await flush(el, 6);
   }
 
+  async function confirmLateSheet(el: TillApp) {
+    await choose(el, "data-late-agreed");
+    windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
+    await flush(el, 8);
+  }
+
+  it("asks once for a name and a late agreement and saves both with Send", async () => {
+    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      sends: true,
+      deadEnds: [],
+      stations: [],
+      needsPreparation: true,
+      numbered: false,
+    });
+    const el = await lateCounter(parking({ askSaleDeadEnds }), PLACE);
+    await place(el);
+    const sheet = windowOf(el)!.shadowRoot!;
+    expect(sheet.querySelector("h2")?.textContent).toBe("Send 2 dishes");
+    emit(sheet.querySelector("wt-input")!, "wt-change", { value: "  Jo " });
+    await confirmLateSheet(el);
+    expect(askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(api.parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ label: "Jo", lateSend: BREAKFAST_CONFIRMED }),
+    );
+    expect(api.placeOrder).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks the remaining dish after Remove, keeps the typed name and cancels without saving", async () => {
+    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      sends: true,
+      deadEnds: [],
+      stations: [],
+      needsPreparation: true,
+      numbered: false,
+    });
+    const el = await lateCounter(parking({ askSaleDeadEnds }), PLACE);
+    await place(el);
+    emit(windowOf(el)!.shadowRoot!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
+    await choose(el, "data-late-remove");
+    expect(counterNames(el)).toEqual(["Coffee"]);
+    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    const sheet = windowOf(el)!.shadowRoot!;
+    expect(sheet.querySelector("wt-input")?.value).toBe("Jo");
+    expect(sheet.querySelector("h2")?.textContent).toBe("Send 1 dish");
+    emit(sheet.querySelector("wt-step-sheet")!, "wt-step-sheet-dismiss");
+    await flush(el, 6);
+    expect(windowOf(el)).toBeNull();
+    expect(counterScreen(el).store.label).toBeUndefined();
+    expect(api.parkOrder).not.toHaveBeenCalled();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+  });
+
   it("asks about the marked dish before Place parks anything, offering to send", async () => {
     const el = await lateCounter(parking(), PLACE);
     await place(el);
 
     expect(windowDishes(el)).toEqual(["1 × Omelette"]);
-    expect(agreedText(el)).toBe("Station agreed — send");
+    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-late-agreed]",
+      )?.label,
+    ).toBe("Send anyway");
     expect(api.parkOrder).not.toHaveBeenCalled();
     expect(api.placeOrder).not.toHaveBeenCalled();
   });
@@ -2610,7 +2695,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking(), PLACE);
     await place(el);
 
-    await choose(el, "data-late-agreed");
+    await confirmLateSheet(el);
 
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
     expect(api.placeOrder).toHaveBeenCalledOnce();
@@ -2625,7 +2710,7 @@ describe("counter place and park", () => {
     await place(el);
 
     expect(windowDishes(el)).toEqual(["1 × Omelette"]);
-    await choose(el, "data-late-agreed");
+    await confirmLateSheet(el);
 
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
     expect(api.placeOrder).toHaveBeenCalledOnce();
@@ -2705,7 +2790,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking({ parkOrder }), PLACE);
     await place(el);
 
-    await choose(el, "data-late-agreed");
+    await confirmLateSheet(el);
 
     expect(windowOf(el)).toBeNull();
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
@@ -2720,7 +2805,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking({ parkOrder }), PLACE);
     await place(el);
 
-    await choose(el, "data-late-agreed");
+    await confirmLateSheet(el);
 
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
     expect(api.placeOrder).toHaveBeenCalledOnce();
@@ -2736,7 +2821,7 @@ describe("counter place and park", () => {
       PLACE,
     );
     await place(el);
-    await choose(el, "data-late-agreed");
+    await confirmLateSheet(el);
 
     expect(approvalText(el, ".prompt")).toBe("Choose who approves");
     await authorize(el, "0123");
@@ -2783,7 +2868,11 @@ describe("counter place and park", () => {
       held: true,
     });
     await place(el);
-    expect(removeText(el)).toBe("Remove it");
+    expect(
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-late-remove]",
+      )?.label,
+    ).toBe("Remove it");
     await choose(el, "data-late-remove");
 
     expect(storedLines(el)).toEqual([["Omelette", "wol-omelette"]]);

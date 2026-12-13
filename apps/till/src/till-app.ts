@@ -243,7 +243,6 @@ import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import {
   CounterRound,
-  askCounterDeadEnds,
   counterOrderOffers,
   counterSaleLines,
   hasCounterAdditions,
@@ -608,7 +607,12 @@ import type {
 import type { ReadOptions } from "./api/till-request.js";
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
-import type { CardOutcome, CollectCardDetail, ConfirmPaymentDetail } from "./widgets/tender-pay.js";
+import {
+  tenderAgreement,
+  type CardOutcome,
+  type CollectCardDetail,
+  type ConfirmPaymentDetail,
+} from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
   EditDeadEnds,
@@ -4018,7 +4022,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A custom line keeps its station, as in {@link #askCounterDeadEnds}. */
   #clearUnlistedCounterStations(): void {
     if (!this.#stationsLoaded) return;
     const available = new Set(this.stations.map((station) => station.id));
@@ -4243,6 +4246,12 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
+      if (
+        !this.#store.persisted &&
+        this.#store.label &&
+        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
+      )
+        return;
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
@@ -4351,7 +4360,7 @@ export class TillApp extends LitElement {
       );
     if (
       recheck &&
-      (await this.#askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
       session === this.#operatorSession
     )
       await this.#onConfirmPayment(event, true, lateSend, form, closedZoneId);
@@ -4413,6 +4422,7 @@ export class TillApp extends LitElement {
     if (this.submitting || this.#refusePaidInPart()) return;
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
+    const newOrder = !this.#store.persisted;
     const placed = this.stage === "collect";
     if (this.#refuseOverLimit()) return;
     const choice =
@@ -4452,6 +4462,12 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
+      if (
+        newOrder &&
+        this.#store.label &&
+        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
+      )
+        return;
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
@@ -4530,7 +4546,7 @@ export class TillApp extends LitElement {
         )
           await this.#reloadCounterOrder(id, session);
         if (
-          !this.#store.persisted &&
+          newOrder &&
           (await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader"))
         ) {
           this.#commitBasket(payload);
@@ -4606,7 +4622,7 @@ export class TillApp extends LitElement {
                   : isPaymentInFlight(error)
                     ? "sale.payment_in_flight"
                     : counterError(error, "sale.error"));
-      if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
+      if (reachedFiscal && isNetworkFailure(error) && newOrder)
         await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader-unconfirmed");
       if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
       // The first attempt is still pending at the box, so the hold waits for its answer.
@@ -4629,7 +4645,7 @@ export class TillApp extends LitElement {
       );
     if (
       recheck &&
-      (await this.#askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
       session === this.#operatorSession
     )
       await this.#collectCard(event, true, lateSend, closedZoneId);
@@ -4692,19 +4708,6 @@ export class TillApp extends LitElement {
     resolve?.(decision);
   }
 
-  #askCounterDeadEnds(
-    step: "pay" | "place" | "edit",
-    proceedWithoutAnswer = true,
-    clearInactiveChoices = false,
-  ) {
-    return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
-      step,
-      proceedWithoutAnswer,
-      clearInactiveChoices,
-      open: this.#openDeadEnds.bind(this),
-    });
-  }
-
   #askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
     return askStoredDeadEnds(this.#openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
   }
@@ -4726,25 +4729,14 @@ export class TillApp extends LitElement {
   }
 
   #onCheckBeforeTender(event: Event): void {
-    const { resolve } = (event as CustomEvent<{ resolve: (proceed: boolean) => void }>).detail;
-    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
-    const unsent =
-      tender.store === this.#store &&
-      this.#canAddCounterRound() &&
-      hasCounterAdditions(this.#store);
-    if (unsent || this.#paymentsPaused()) {
-      if (unsent && !this.#refuseUnreadBasket(false)) this.errorKey = "bill_pay.unsent";
-      event.preventDefault();
-      resolve(false);
-      return;
-    }
-    if (tender.store !== this.#store || this.stage !== "order") return;
-    event.preventDefault();
-    const asks = asksCustomItemPin(this.#store, this.permissions);
-    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
-      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
-      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
-      .then(resolve);
+    this.#counterPlacement.checkBeforeTender(
+      event,
+      () => this.#paymentsPaused(),
+      () =>
+        asksCustomItemPin(this.#store, this.permissions)
+          ? this.#askCustomItemApproval("custom_item.approval_at_pay")
+          : Promise.resolve(true),
+    );
   }
 
   /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
@@ -4870,6 +4862,11 @@ export class TillApp extends LitElement {
     billDiscounts: this.#billDiscounts,
     rates: this.#rates,
     counterRound: this.#counterRound,
+    diningChoice: () =>
+      this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
+    switchDining: (choice) => this.#switchCounterDining(choice, true),
+    insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
+    removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
     navigation: this.#navigation,
     stationChoices: this.#stationChoices,
     invoiceChoice: () => this.invoiceChoice,
@@ -4912,7 +4909,8 @@ export class TillApp extends LitElement {
     refuseOverLimit: (saving) => this.#refuseOverLimit(saving),
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#askLateSendAtCounter(...args),
-    askCounterDeadEnds: (...args) => this.#askCounterDeadEnds(...args),
+    counterZone: () => this.counterServiceZoneId,
+    openDeadEnds: this.#openDeadEnds.bind(this),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
     saveUnsavedReceiptLanguage: (id) => this.#receiptLanguage.saveUnsavedChoice(id),
@@ -5487,7 +5485,7 @@ export class TillApp extends LitElement {
   }
 
   /** The box switches saved orders and stores the takeaway rates staff choose. */
-  async #switchCounterDining(dining: Dining): Promise<void> {
+  async #switchCounterDining(dining: Dining, checkingOrder = false): Promise<void> {
     const store = this.#store;
     if (!store.persisted) {
       store.setDining(dining);
@@ -5521,7 +5519,12 @@ export class TillApp extends LitElement {
       const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
       const needsRead = choseRates || (dining === "takeaway" && store.editsHeldFor === "unread");
-      if (needsRead && !store.dirty) await this.#reloadCounterOrder(id, session);
+      if (needsRead && !store.dirty) {
+        // Loading a new visit would cancel the Pay or Send that just chose the rates.
+        if (checkingOrder && choseRates)
+          await this.#counterPlacement.readBackSaved(id, session, visit);
+        else await this.#reloadCounterOrder(id, session);
+      }
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string } | undefined)?.code ?? "";
@@ -10136,33 +10139,15 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        const lines = counterSaleLines(this.#store);
-        const parked = await this.#overLimit.park(this.api, {
-          id,
-          lines,
-          label: this.#store.label,
-          dining: this.#store.dining,
-          ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
-          ...(lateSend === undefined ? {} : { lateSend }),
-          ...(closedZoneId === undefined ? {} : { closedZoneId }),
-          ...this.#customItemApproval(),
-        });
-        if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
-          return;
         if (
-          parked.behind &&
-          !(await this.#counterPlacement.saveOverReplay(
-            id,
-            lines,
-            basketLines,
-            this.#store.label,
+          !(await this.#counterPlacement.parkForPayment(
+            session,
+            basketVisit,
             lateSend,
             closedZoneId,
           ))
         )
           return;
-        this.#store.markPersisted();
-        await this.#receiptLanguage.saveUnsavedChoice(id);
         if ((await this.#reloadCounterOrder(id, session)) !== "read")
           return this.#holdUnreadCustomLine(id, session, basketVisit);
       } else if (
@@ -10235,7 +10220,11 @@ export class TillApp extends LitElement {
     if (refused) {
       if (
         deadEnd !== undefined &&
-        (await this.#askCounterDeadEnds("place", false, deadEnd === "route.station_inactive"))
+        (await this.#counterPlacement.askCounterDeadEnds(
+          "place",
+          false,
+          deadEnd === "route.station_inactive",
+        ))
       ) {
         this.errorKey = undefined;
         await this.#onCounterBillPay(event, true, lateSend, closedZoneId);
@@ -12855,7 +12844,7 @@ export class TillApp extends LitElement {
             this.#counterKitchenNote.close(event.detail.scopeKey, event.detail.visit);
           }
         }}
-        @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
+        @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event, false, tenderAgreement(event))}
         @choose-invoice=${(event: Event) =>
           this.#invoiceRecipient.chooseCounter(
             event
@@ -12866,7 +12855,7 @@ export class TillApp extends LitElement {
               ),
           )}
         @choose-receipt-language=${() => this.#receiptLanguage.chooseCounter()}
-        @collect-card=${(event: Event) => void this.#onCollectCard(event)}
+        @collect-card=${(event: Event) => void this.#onCollectCard(event, tenderAgreement(event))}
         @card-outcome-dismissed=${() => (this.dismissedCardOutcome = this.cardOutcome)}
         @check-before-tender=${(event: Event) => this.#onCheckBeforeTender(event)}
         @place-order=${() => void this.#counterPlacement.place()}
@@ -13048,7 +13037,7 @@ export class TillApp extends LitElement {
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
-        @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
+        @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) =>
           void this.#openRefund(event.detail.excess, {

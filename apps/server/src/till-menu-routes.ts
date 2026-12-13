@@ -1,7 +1,8 @@
 import type { MakerResolver } from "@waitron/module";
 import { withTransaction, workingOrders, workingOrderLines, newId, products } from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
-import { AppError, type Dining } from "@waitron/shared";
+import { resolveReceiptPrinter } from "./receipt-print.js";
+import { AppError, deviceOrigin, type Dining } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
@@ -390,23 +391,26 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             );
           }
         }
+        const deadEnds = sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [];
         return {
           sends,
           needsPreparation:
-            sends &&
-            (await needsPreparation(
-              await routing(),
-              zoneId ?? null,
-              zone?.departmentId ?? null,
-              await readMadeHereStations(tx, session.deviceId),
-              priced,
-              asked,
-              byParent,
-            )),
+            deadEnds.some((dish) => dish.why === "switched_off") ||
+            (sends &&
+              (await needsPreparation(
+                await routing(),
+                zoneId ?? null,
+                zone?.departmentId ?? null,
+                await readMadeHereStations(tx, session.deviceId),
+                priced,
+                asked,
+                byParent,
+              ))),
           numbered:
             zoneId !== undefined &&
-            (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered",
-          deadEnds: sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [],
+            (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered" &&
+            (await resolveReceiptPrinter(tx, deviceOrigin(session.deviceId))) !== undefined,
+          deadEnds,
           stations: await availableStations(tx, at),
         };
       });

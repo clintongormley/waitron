@@ -1,3 +1,4 @@
+import { createPrinter, updatePrinter } from "@waitron/printing";
 import { seedDeviceProfiles, seedZone, seedActivityActor } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -71,7 +72,7 @@ let app: Hono;
 let session: string;
 let operatorId: string;
 
-async function enrolTill(makes?: string): Promise<string> {
+async function enrolTill(makes?: string, receiptPrinterId?: string): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
@@ -81,11 +82,11 @@ async function enrolTill(makes?: string): Promise<string> {
     name: `Counter till ${randomUUID()}`,
     profileId: profile!.id,
   });
-  if (makes) {
+  if (makes || receiptPrinterId) {
     await inTx(v, (tx) =>
       tx
         .update(devices)
-        .set({ madeHereStationIds: [makes] })
+        .set({ madeHereStationIds: makes ? [makes] : [], receiptPrinterId })
         .where(eq(devices.id, dev.deviceId)),
     );
   }
@@ -120,8 +121,8 @@ beforeEach(async () => {
   session = await signIn();
 });
 
-async function signIn(makes?: string): Promise<string> {
-  const deviceCookie = await enrolTill(makes);
+async function signIn(makes?: string, receiptPrinterId?: string): Promise<string> {
+  const deviceCookie = await enrolTill(makes, receiptPrinterId);
   const login = await app.request("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: deviceCookie },
@@ -1146,12 +1147,44 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toMatchObject({
       numbered: false,
+      needsPreparation: true,
       sends: true,
       deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
     });
   });
 
+  async function numberedTill() {
+    const { id } = await inTx(v, (tx) =>
+      createPrinter(tx, { name: "Counter", transport: "cloud_poll", pollId: randomUUID() }),
+    );
+    return { id, cookie: await signIn(undefined, id) };
+  }
+
+  it.each([true, false])(
+    "offers a collection number with receipt printer active=%s",
+    async (active) => {
+      const { id, cookie } = await numberedTill();
+      const { dish: drink } = await routedDish("Coffee");
+      await inTx(v, async (tx) => {
+        await setZoneSalePolicyOverride(tx, v.counter.zoneId, "collectionNumber", "numbered");
+        if (!active) await updatePrinter(tx, id, { active: false });
+      });
+      const answer = await app.request("/api/dead-ends/sale", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({
+          step: "pay",
+          zoneId: v.counter.zoneId,
+          lines: [{ menuItemId: drink.counterOffer, quantity: "1" }],
+        }),
+      });
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toMatchObject({ numbered: active });
+    },
+  );
+
   it("asks an existing sale in its stored zone when the request omits or conflicts on zone", async () => {
+    const { cookie } = await numberedTill();
     const made = await dish("Table zone lager");
     await inTx(v, (tx) =>
       offerProducts(tx, {
@@ -1178,7 +1211,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     for (const suppliedZone of [undefined, v.counter.zoneId]) {
       const question = await app.request("/api/dead-ends/sale", {
         method: "POST",
-        headers: { "content-type": "application/json", cookie: session },
+        headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
           step: "pay",
           workingOrderId: id,

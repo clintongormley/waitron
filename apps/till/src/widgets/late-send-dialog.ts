@@ -1,11 +1,22 @@
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import { baseStyles, type WtDialog } from "@waitron/ui";
-import { conjunctionList } from "@waitron/shared";
+import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { conjunctionList, PARTY_NAME_MAX, type Dining } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-input.js";
+import {
+  orderSheetPlacement,
+  type OrderSheetInsets,
+} from "../screens/table-action-panel-placement.js";
+import { FormFeedback, baseStyles, type WtDialog } from "@waitron/ui";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "./notice-warning-icon.js";
 import { dishLine } from "./dish-format.js";
 
 export type LateSendPurpose = "send" | "save" | "extras" | "stored";
@@ -28,6 +39,16 @@ export interface LateSendStation {
   dishes: readonly LateSendDish[];
 }
 
+export interface SendCheck {
+  heading: string;
+  action: string;
+  askName?: boolean;
+  label?: string;
+  dining?: Dining;
+  numberedSend?: boolean;
+  insets?: OrderSheetInsets;
+}
+
 let sectionIds = 0;
 
 /**
@@ -41,6 +62,54 @@ export class TillLateSendDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      .check,
+      .check-actions,
+      .answers {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .answers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .check-actions {
+        width: 100%;
+      }
+      h2 {
+        margin: 0;
+        padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-2);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .check {
+        gap: var(--wt-space-4);
+      }
+      .check h3 {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+        margin-bottom: var(--wt-space-2);
+      }
+      .check h3.closed {
+        color: var(--wt-color-warning);
+      }
+      .closed wt-icon {
+        color: inherit;
+      }
+      .check li {
+        display: inline;
+      }
+      .check li + li::before {
+        content: " · ";
+      }
+      .check ul {
+        padding: 0;
+        margin-bottom: var(--wt-space-2);
+      }
       p {
         margin: 0 0 var(--wt-space-2);
       }
@@ -174,7 +243,119 @@ export class TillLateSendDialog extends LitElement {
     return t(this.dishes.length === 1 ? "late_send.remove_one" : "late_send.remove");
   }
 
+  @property({ attribute: false }) check?: SendCheck;
+  @state() private agreed = false;
+  readonly #feedback = new FormFeedback(this);
+
+  #sheet(check: SendCheck) {
+    const name = check.label?.trim() ?? "";
+    const error = !check.askName
+      ? ""
+      : !name
+        ? t("counter_check.required")
+        : name.length > PARTY_NAME_MAX
+          ? t("table.name_too_long")
+          : "";
+    const shownError = this.#feedback.attempted ? error : "";
+    const ready = !shownError && (!this.dishes.length || this.agreed);
+    const cancel = () => this.#emit("wt-late-send-cancelled");
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      open
+      aria-label=${check.heading}
+      style=${styleMap(check.insets ? orderSheetPlacement(check.insets) : {})}
+      @wt-step-sheet-dismiss=${cancel}
+    >
+      <h2 slot="heading">${check.heading}</h2>
+      <div class="check">
+        ${
+          check.askName
+            ? html`<wt-input
+                name="label"
+                required
+                .label=${t("counter_check.name")}
+                .value=${live(check.label ?? "")}
+                .error=${shownError}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  check.label = event.detail.value;
+                  this.requestUpdate();
+                }}
+              ></wt-input>`
+            : nothing
+        }
+        ${
+          check.dining
+            ? html`<div>
+                <h3>${t("counter_check.dining")}</h3>
+                <div class="answers">
+                  ${(["eat_in", "takeaway"] as const).map(
+                    (choice) =>
+                      html` <wt-choice-tile
+                        .label=${t(`dining.${choice}`)}
+                        .selected=${check.dining === choice}
+                        @click=${() => {
+                          check.dining = choice;
+                          this.requestUpdate();
+                        }}
+                      ></wt-choice-tile>`,
+                  )}
+                </div>
+              </div>`
+            : nothing
+        }
+        ${
+          this.dishes.length
+            ? html`<div>
+                <h3 class="closed">
+                  <wt-icon name="staff-notice-warning" aria-hidden="true"></wt-icon
+                  >${t("counter_check.closed")}
+                </h3>
+                ${this.#dishList(this.dishes)}
+                <div class="answers">
+                  <wt-choice-tile
+                    data-late-remove
+                    check-position="none"
+                    .label=${this.dishes.length === 1 ? t("late_send.remove_one") : fill(t("counter_check.remove"), { n: String(this.dishes.length) })}
+                    @click=${() => this.#emit("wt-late-send-removed")}
+                  ></wt-choice-tile>
+                  <wt-choice-tile
+                    data-late-agreed
+                    .label=${t("counter_check.anyway")}
+                    .selected=${this.agreed}
+                    @click=${() => (this.agreed = true)}
+                  ></wt-choice-tile>
+                </div>
+              </div>`
+            : nothing
+        }
+        ${check.numberedSend ? html`<p>${t("counter_check.slip")}</p>` : nothing}
+        <div class="check-actions">
+          <wt-button
+            data-confirm
+            variant="primary"
+            ?disabled=${!ready}
+            @click=${() => {
+              this.#feedback.press();
+              if (error) {
+                void this.#feedback.focus(this.shadowRoot!);
+                return;
+              }
+              if (!ready) return;
+              if (check.askName) check.label = name;
+              this.#emit("wt-late-send-agreed");
+            }}
+            >${check.action}</wt-button
+          >
+          <wt-button variant="link" @click=${cancel}>${t("action.cancel")}</wt-button>
+        </div>
+      </div>
+    </wt-step-sheet>`;
+  }
+
   override render() {
+    if (this.check) return this.#sheet(this.check);
     const zone = this.closedZone;
     const byStation = this.stations.length > 0;
     const heading =

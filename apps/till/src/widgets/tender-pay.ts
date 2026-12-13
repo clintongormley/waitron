@@ -1,3 +1,4 @@
+import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
@@ -539,12 +540,23 @@ export class TillTenderPay extends LitElement {
     } else if (this.#cash?.shown) this.#cash.close();
   }
 
+  #agreement?: { visit: number; answer: LateSend };
+  takeAgreement(): LateSend | undefined {
+    const held = this.#agreement;
+    this.#agreement = undefined;
+    return held?.visit === this.store.loadGeneration ? held?.answer : undefined;
+  }
+
   #checkBeforeTender(onProceed: () => void): void {
     if (!this.isConnected || this.busy || this.#checkingTender || this.#reading) return;
     this.#checkingTender = true;
-    const resolve = (proceed: boolean) => {
+    this.#agreement = undefined;
+    const resolve = (proceed: boolean, answer?: LateSend) => {
       this.#checkingTender = false;
-      if (proceed && this.isConnected && !this.busy) onProceed();
+      if (proceed && this.isConnected && !this.busy) {
+        if (answer) this.#agreement = { visit: this.store.loadGeneration, answer };
+        onProceed();
+      }
     };
     const event = new CustomEvent("check-before-tender", {
       detail: { resolve },
@@ -968,4 +980,11 @@ declare global {
   interface HTMLElementTagNameMap {
     "till-tender-pay": TillTenderPay;
   }
+}
+
+export function tenderAgreement(event: Event) {
+  return event
+    .composedPath()
+    .find((node): node is TillTenderPay => node instanceof TillTenderPay)
+    ?.takeAgreement();
 }

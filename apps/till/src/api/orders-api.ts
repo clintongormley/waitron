@@ -238,6 +238,7 @@ export interface PlaceOrderResult {
 }
 
 export interface CounterRoundRequest {
+  label?: string;
   submissionId: string;
   revision: number;
   expectedEdit: BillEditExpected | null;

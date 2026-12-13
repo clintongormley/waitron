@@ -2355,6 +2355,8 @@ it.each(counterItemsPaidScenarios)(
           .fn()
           .mockResolvedValueOnce({
             sends: true,
+            needsPreparation: true,
+            numbered: false,
             deadEnds: [
               {
                 key: "0",
@@ -2374,6 +2376,10 @@ it.each(counterItemsPaidScenarios)(
           throw new TypeError("Network request failed");
         });
         await userEvent.click(foot("send")!);
+        const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+        await expect.poll(() => sheet()?.querySelector("wt-input")).toBeTruthy();
+        emit(sheet()!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
+        await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
         const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
         await expect.poll(routing).toBeTruthy();
         expect(sendCounterRound).not.toHaveBeenCalled();
@@ -2433,6 +2439,7 @@ it.each(counterItemsPaidScenarios)(
       expect(sendCounterRound).toHaveBeenLastCalledWith(
         left.workingOrderId,
         expect.objectContaining({
+          ...(!phone ? { label: "Jo" } : {}),
           revision: phone ? 2 : 1,
           lines: [
             {
