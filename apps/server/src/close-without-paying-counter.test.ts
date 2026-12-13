@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import {
   BILL_CANCELLED_REASON,
   computeAdjustmentReport,
@@ -23,6 +23,7 @@ import {
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { setZoneSalePolicyOverride } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenBill } from "./bill-reopen.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
@@ -63,7 +64,6 @@ import {
 } from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { offerProducts } from "./testing/zone-offers.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -215,6 +215,14 @@ async function moveToCounter(bill: CloseBill): Promise<string> {
   );
   expect(await partyOf(bill.tabId)).toBeNull();
   return bill.tabId;
+}
+
+/** Makes the Counter pay later until the test ends. */
+async function payLaterAtCounter() {
+  const set = (paidWhen: "ticket_then_pay" | null) =>
+    inTx(venue, (tx) => setZoneSalePolicyOverride(tx, venue.counter.zoneId, "paidWhen", paidWhen));
+  await set("ticket_then_pay");
+  onTestFinished(() => set(null));
 }
 
 /** The ids on the Counter's waiting list, as the till reads it. */
@@ -555,13 +563,9 @@ describe("the cancel ending on a Counter order", () => {
       return { sales, count };
     });
 
-  /** A pay-later Counter order of one Burger (12.00), placed, so sent with no receipt. After it,
-   * sending dishes to a table's bill in this file is refused `menu.version_changed`, so the cases
-   * using it run last. */
+  /** A pay-later Counter order of one Burger (12.00), placed, so sent with no receipt. */
   async function payLaterOrder(): Promise<string> {
-    await inTx(venue, (tx) =>
-      offerProducts(tx, { zone: { zoneId: venue.counter.zoneId }, paidWhen: "ticket_then_pay" }),
-    );
+    await payLaterAtCounter();
     const billId = await counterOrder(venue, "Burger");
     await placeOrder(
       { ...specDeps(spec), admission: testTradingAdmission() },
@@ -819,10 +823,7 @@ describe("the cancel ending on a Counter order", () => {
 });
 
 it("takes the unpaid ending on a pay-later Counter order seated at a table with every dish served", async () => {
-  const counterZone = venue.counter.zoneId;
-  await inTx(venue, (tx) =>
-    offerProducts(tx, { zone: { zoneId: counterZone }, paidWhen: "ticket_then_pay" }),
-  );
+  await payLaterAtCounter();
   const billId = await counterOrder(venue, "Burger");
   await placeOrder(
     { ...specDeps(spec), admission: testTradingAdmission() },
