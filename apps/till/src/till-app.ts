@@ -23,7 +23,7 @@ import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import { partyTitle } from "./widgets/table-targets.js";
-import type { PartyAllergyRead } from "@waitron/module";
+import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
 import type { BillUnsent, BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
@@ -9970,7 +9970,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** Persist the Counter basket before the payment window allocates its stored dishes. */
   async #onCounterBillPay(
     event: Event,
     retried = false,
@@ -9992,6 +9991,7 @@ export class TillApp extends LitElement {
       return;
     this.#counterSends++;
     const id = this.#store.id;
+    const allergy = (event as CustomEvent<{ allergy?: AllergyPatch }>).detail?.allergy;
     const basketVisit = this.#store.loadGeneration;
     const session = this.#operatorSession;
     const basketLines = [...this.#store.lines];
@@ -10007,6 +10007,7 @@ export class TillApp extends LitElement {
             basketVisit,
             lateSend,
             closedZoneId,
+            allergy,
           ))
         )
           return;
@@ -10020,6 +10021,7 @@ export class TillApp extends LitElement {
           this.#store.label,
           lateSend,
           closedZoneId,
+          allergy,
         )) ||
         basketVisit !== this.#store.loadGeneration
       )

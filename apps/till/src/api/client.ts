@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import type { BillSetMenuState } from "@waitron/shared";
 import { rememberInvoiceEvidence } from "./invoice-evidence.js";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
@@ -496,6 +497,7 @@ export class TillApi extends FindBillApi {
    * lost-response retry is idempotent against the primary key; `lines` carry no price.
    */
   parkOrder(req: {
+    allergy?: AllergyPatch;
     id: string;
     lines: SaleLine[];
     dining: Dining;

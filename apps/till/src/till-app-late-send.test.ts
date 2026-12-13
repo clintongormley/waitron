@@ -1748,6 +1748,75 @@ const integratedCard = () => ({
 });
 
 describe("counter pay", () => {
+  it.each([".pay", ".pay-card"])(
+    "saves None before a zero-due Counter payment via %s",
+    async (button) => {
+      const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
+      const el = await counterBasket(
+        {
+          parkOrder,
+          askSaleDeadEnds: vi.fn().mockResolvedValue({
+            sends: true,
+            needsPreparation: true,
+            numbered: true,
+            stations: [],
+            deadEnds: [],
+            allergy: { snapshot: null, dishes: [] },
+          }),
+        },
+        { products: [] },
+      );
+      const screen = counterScreen(el);
+      const dish = menuOfferToTillProduct(offer(BREAKFAST_MENU, "Omelette"), "v1");
+      screen.store.addProduct({ ...dish, unitPrice: "0.00" }, "1");
+      await flush(el, 6);
+      const tender = screen.shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+      tender.querySelector<HTMLElement>(button)!.click();
+      await flush(el, 6);
+      const sheet = windowOf(el)!.shadowRoot!;
+      sheet.querySelector<HTMLElement>("[data-allergy-none]")!.click();
+      await flush(el, 3);
+      sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+      await flush(el, 6);
+      expect(parkOrder.mock.calls[0]?.[0].allergy).toEqual({
+        party: { answer: "none", guests: [] },
+        ticks: [],
+      });
+      expect(tender.querySelector(".confirm")).toBeTruthy();
+    },
+  );
+
+  it("saves the assigned guest on a numbered Counter order before opening Pay", async () => {
+    const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
+    const el = await counterBasket({
+      parkOrder,
+      askSaleDeadEnds: vi.fn().mockResolvedValue({
+        sends: true,
+        needsPreparation: true,
+        numbered: true,
+        stations: [],
+        deadEnds: [],
+        allergy: { snapshot: null, dishes: [] },
+      }),
+    });
+    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await flush(el, 6);
+    const sheet = windowOf(el)!.shadowRoot!;
+    sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
+    await flush(el, 3);
+    const patch = {
+      party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} } }] },
+      ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+    };
+    emit(sheet.querySelector("till-party-allergy-dialog")!, "allergy-confirm", { patch });
+    await flush(el, 3);
+    expect(parkOrder).not.toHaveBeenCalled();
+    sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+    await flush(el, 10);
+    expect(parkOrder.mock.calls[0]?.[0].allergy).toEqual(patch);
+  });
+
   it("asks about the closure before saving an order for the bill payment window", async () => {
     const parkOrder = vi.fn().mockRejectedValue({
       code: "service_zone.closed",
@@ -2235,6 +2304,7 @@ describe("counter pay of a partly paid order", () => {
           sends: true,
           needsPreparation: true,
           numbered: false,
+          allergy: { snapshot: null, dishes: [] },
           stations: [],
           deadEnds: [],
         }),
@@ -2244,15 +2314,37 @@ describe("counter pay of a partly paid order", () => {
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
+    const first = windowOf(el)!.shadowRoot!;
+    expect(first.querySelector("[data-allergy-add]")).toBeTruthy();
+    first.querySelector<HTMLElement>("[data-allergy-add]")!.click();
+    await flush(el, 3);
+    const editor = first.querySelector("till-party-allergy-dialog")!;
+    expect(editor.shadowRoot!.querySelector("wt-input")).toBeTruthy();
+    emit(editor, "allergy-cancel", {});
+    await flush(el, 3);
+    first.querySelector<HTMLElement>("[data-allergy-none]")!.click();
+    await flush(el, 3);
+    first.querySelector<HTMLElement>(".check-actions wt-button[variant=link]")!.click();
+    await flush(el, 6);
+    expect(api.updateWorkingOrder).not.toHaveBeenCalled();
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await flush(el, 6);
     const sheet = windowOf(el)?.shadowRoot;
     expect(sheet?.querySelector("h2")?.textContent).toMatch(/^Pay /);
     emit(sheet!.querySelector("wt-input")!, "wt-change", { value: "May" });
     await choose(el, "data-late-agreed");
+    expect(sheet!.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
+    sheet!.querySelector<HTMLElement>("[data-allergy-none]")!.click();
+    await flush(el, 3);
     sheet!.querySelector<HTMLElement>("[data-confirm]")!.click();
     await flush(el, 10);
     expect(windowOf(el)).toBeNull();
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
     expect(api.updateWorkingOrder!.mock.calls[0]![1].label).toBe("May");
+    expect(api.updateWorkingOrder!.mock.calls[0]![1].allergy).toEqual({
+      party: { answer: "none", guests: [] },
+      ticks: [],
+    });
     expect(billPayDialog(el)).not.toBeNull();
   });
 

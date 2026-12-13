@@ -135,6 +135,7 @@ export interface CounterCheck {
   askName: boolean;
   numberedSend: boolean;
   needsPreparation: boolean;
+  allergy?: SaleDeadEndAnswer["allergy"];
   marked: readonly OrderLine[];
 }
 
@@ -196,6 +197,7 @@ export async function askCounterDeadEnds(
         askName,
         numberedSend: numbered && step === "place",
         needsPreparation,
+        allergy: answer?.allergy,
         marked,
       })) ||
       !current()

@@ -1,3 +1,6 @@
+import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
+import type { AllergyConfirmDetail } from "./party-allergy-dialog.js";
+import "./party-allergy-dialog.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -43,6 +46,8 @@ export interface LateSendStation {
 export interface SendCheck {
   heading: string;
   action: string;
+  allergy?: Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
+  patch?: AllergyPatch;
   askName?: boolean;
   label?: string;
   dining?: Dining;
@@ -240,7 +245,22 @@ export class TillLateSendDialog extends LitElement {
   @state() private agreed = false;
   readonly #feedback = new FormFeedback(this);
 
+  @state() private editingAllergy = false;
+
   #sheet(check: SendCheck) {
+    if (check.allergy && this.editingAllergy)
+      return html`<till-party-allergy-dialog
+        mode="check"
+        .view=${check.allergy}
+        scopeKey="counter-pay"
+        @allergy-cancel=${() => {
+          this.editingAllergy = false;
+        }}
+        @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
+          check.patch = event.detail.patch;
+          this.editingAllergy = false;
+        }}
+      ></till-party-allergy-dialog>`;
     const name = check.label?.trim() ?? "";
     const error = !check.askName
       ? ""
@@ -250,7 +270,8 @@ export class TillLateSendDialog extends LitElement {
           ? t("table.name_too_long")
           : "";
     const shownError = this.#feedback.attempted ? error : "";
-    const ready = !shownError && (!this.dishes.length || this.agreed);
+    const ready =
+      (!check.allergy || !!check.patch) && !shownError && (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -294,6 +315,32 @@ export class TillLateSendDialog extends LitElement {
                         }}
                       ></wt-choice-tile>`,
                   )}
+                </div>
+              </div>`
+            : nothing
+        }
+        ${
+          check.allergy
+            ? html`<div>
+                <h3>${t("allergy.ask")}</h3>
+                <div class="answers">
+                  <wt-choice-tile
+                    data-allergy-none
+                    .label=${t("allergy.no")}
+                    .selected=${check.patch?.party?.answer === "none"}
+                    @click=${() => {
+                      check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
+                      this.requestUpdate();
+                    }}
+                  ></wt-choice-tile>
+                  <wt-choice-tile
+                    data-allergy-add
+                    .label=${t("allergy.add")}
+                    .selected=${check.patch?.party?.answer === "allergies"}
+                    @click=${() => {
+                      this.editingAllergy = true;
+                    }}
+                  ></wt-choice-tile>
                 </div>
               </div>`
             : nothing
