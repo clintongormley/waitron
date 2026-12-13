@@ -132,9 +132,7 @@ it.each(["en", "es"])(
     try {
       const el = await mountDialog({ notice: { code: "device.payment_in_progress" } });
       expect(el.shadowRoot!.querySelector("a")).toBeNull();
-      expect(await bottom(el)).toBe(
-        `${codeMessage("device.payment_in_progress")} ${t("profile.payment_recovery")}`,
-      );
+      expect(await bottom(el)).toBe(t("profile.payment_recovery"));
       expect(picker(el).error).toBe("");
       const seen = switches(el);
       let closed = 0;
