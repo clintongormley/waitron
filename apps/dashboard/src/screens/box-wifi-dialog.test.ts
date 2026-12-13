@@ -124,18 +124,24 @@ it.each([{ code: "connection.failed" }, { code: "server.internal" }, new Error("
   },
 );
 
-it("never collects or sends a password from HTTP, even on localhost", async () => {
-  const joinBoxNetwork = vi.fn();
-  const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
-    api: { joinBoxNetwork } as unknown as DashboardApi,
-  });
-  expect(new URL(document.URL).protocol).toBe("http:");
-  el.show(false);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-input[type=password]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toContain("HTTPS");
-  expect(joinBoxNetwork).not.toHaveBeenCalled();
-});
+it.each(["en", "ca-ES-valencia"] as const)(
+  "never collects or sends a password from HTTP, even on localhost (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const joinBoxNetwork = vi.fn();
+    const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
+      api: { joinBoxNetwork } as unknown as DashboardApi,
+    });
+    expect(new URL(document.URL).protocol).toBe("http:");
+    el.show(false);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-input[type=password]")).toBeNull();
+    const refusal = el.shadowRoot!.querySelector("wt-form-actions")?.error;
+    expect(refusal).toBe(CODE_MESSAGES["box_network.join_connection_insecure"][locale]);
+    expect(refusal).toContain("HTTPS");
+    expect(joinBoxNetwork).not.toHaveBeenCalled();
+  },
+);
 it("shows a failed first scan without claiming an empty successful scan", async () => {
   vi.spyOn(document, "URL", "get").mockReturnValue("https://box.example/box-status");
   const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {

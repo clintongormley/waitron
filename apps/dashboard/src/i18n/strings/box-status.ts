@@ -345,11 +345,15 @@ export const valencianBoxStatus = {
     "No s’ha pogut comprovar la còpia escrita per a l’arrancada.",
   "box_status.network.scan": "Busca xarxes Wi-Fi",
   "box_status.network.scan_again": "Torna a buscar",
+  "box_status.network.password_required": "Introduïx la contrasenya de la Wi-Fi.",
   "box_status.network.warning":
     "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",
   "box_status.network.saved": "Wi-Fi guardada",
   "box_status.upgrade_settings.hours_help":
     "Usa l’hora del local en format HH:MM. Si deixes les dos hores en blanc, el servidor no instal·la les actualitzacions que rep.",
+  "box_status.upgrade_settings.start_required": "Introduïx una hora d’inici.",
+  "box_status.upgrade_settings.end_required": "Introduïx una hora de finalització.",
+  "box_status.upgrade_settings.invalid_time": "Introduïx una hora en format HH:MM.",
   "box_status.upgrade_settings.save_unavailable":
     "El servidor no ha pogut confirmar que s’hagen guardat els canvis.",
   "box_status.upgrade_settings.save_stale":
