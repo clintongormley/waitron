@@ -309,8 +309,9 @@ If Waitron has questions about your times, **Check your times** appears when you
 **Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
 change or add a time. If Waitron asks about a time you used the till outside your clocked hours,
 or a rota shift with no clock-in or clock-out, choose **I wasn't working** if you weren't: the
-question closes and your hours stay as they are. If you were, **Fix my hours** keeps that time at
-the top and offers only the changes that fit it: a shift's clock-in or clock-out, or a separate shift. If a manager proposes missing times, check them and choose **Accept** or
+question closes and your hours stay as they are. If you were working when you used the till, **Fix my hours** keeps that time at the top and offers
+only the changes that fit it: a shift's clock-in or clock-out, a separate shift, or, on a day with
+no shift, a shift to add. If a manager proposes missing times, check them and choose **Accept** or
 **Disagree**. Choose **Answer later** to clock in now; the questions come back at your next clock-in,
 and until then your name in **More** and **My hours** in **You** show how many are waiting.
 

@@ -147,7 +147,7 @@ async function readWholeDayRequestAnswers(
   return (row) => requested.has(`${row.id}/${row.resolvedByEntryId}`);
 }
 
-/** A request answering a till use's card answers that till use alone; `false` when it answers none. */
+/** A whole-day request (one naming its date) on a till use's card answers that till use alone; `false` when it answers none. */
 export async function answerTillUseByRequest(
   tx: Transaction,
   questionId: string,
@@ -169,7 +169,7 @@ export async function answerTillUseByRequest(
 export interface NotWorkingAnswers {
   /** A till use the person said they were not working at: no evidence of work. */
   notWorkingFact(fact: AttendanceFact): boolean;
-  /** A till use whose card was answered, by "I wasn't working" or a request: not asked again. */
+  /** A till use whose card was answered, by "I wasn't working" or a whole-day request: not asked again. */
   answeredFact(fact: AttendanceFact): boolean;
   answeredShift(plan: Pick<PlannedAttendanceShift, "id" | "startsAt" | "endsAt">): boolean;
   /** The key a gap's question takes, given the facts left to ask about. */

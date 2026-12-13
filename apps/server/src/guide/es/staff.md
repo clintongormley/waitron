@@ -329,8 +329,9 @@ Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece a
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
 **Corregir mis horas** para cambiar o añadir un fichaje. Si Waitron pregunta por una vez que usaste
 la caja fuera de tus horas fichadas, o por un turno del cuadrante sin entrada ni salida, pulsa
-**No estaba trabajando** si no lo estabas: la pregunta se cierra y tus horas no cambian. Si lo estabas, **Corregir mis horas** mantiene esa hora
-arriba y ofrece solo los cambios que encajan: la entrada o la salida de un turno, o un turno aparte. Si un responsable propone fichajes que
+**No estaba trabajando** si no lo estabas: la pregunta se cierra y tus horas no cambian. Si estabas trabajando cuando usaste la caja, **Corregir mis horas** mantiene esa
+hora arriba y ofrece solo los cambios que encajan: la entrada o la salida de un turno, un turno aparte
+o, en un día sin turnos, un turno nuevo. Si un responsable propone fichajes que
 faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**. Pulsa **Responder más tarde** para
 fichar ya. Las preguntas vuelven en tu próxima entrada. Tu nombre en **Más** y **Mis horas**
 en **Tú** muestran cuántas quedan.

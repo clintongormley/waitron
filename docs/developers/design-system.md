@@ -1501,7 +1501,9 @@ inside its row.
 
 Opt into `fixed-heading` on `wt-dialog` or `wt-modal` to keep the heading, description and help
 above the scrolling body. Opt into `sticky` on `wt-tabs` to keep its strip at the top of that
-scroller. Both options default off.
+scroller. Both options default off. A component that sticks its own row at the top of a dialog's
+scrolling body sets `--wt-tabs-sticky-height` on its host to that row's height plus 1 px, as
+`TillUseHeight` does, so a focused field stops below it.
 
 `wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot.
 The restore time check uses that part to place the language links at the trailing edge.
