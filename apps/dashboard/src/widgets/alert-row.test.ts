@@ -2,6 +2,8 @@ import { NavigationGuard } from "@waitron/ui/src/navigation-guard.js";
 import { html } from "lit";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { filingSummaryAlert } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { AlertView } from "../api/servers-api.js";
@@ -95,12 +97,12 @@ describe("dashboard-alert-row", () => {
     expect(lines(english.el)).toEqual(["Problem · Tax filing · Today 12:00"]);
     setLocale("es-ES");
     await english.el.updateComplete;
-    expect(lines(english.el)).toEqual(["Problema · Facturación AEAT · Hoy 12:00"]);
+    expect(lines(english.el)).toEqual([`Problema · ${es["alerts.area.fiscal"]} · Hoy 12:00`]);
   });
 
   it.each([
     ["en-GB", "Card payments", "Problem · Card payments · Today 12:00"],
-    ["es-ES", "Pagos con tarjeta", "Problema · Pagos con tarjeta · Hoy 12:00"],
+    ["es-ES", es["alerts.area.payments"], `Problema · ${es["alerts.area.payments"]} · Hoy 12:00`],
     ["ca-ES", "Pagaments amb targeta", "Problema · Pagaments amb targeta · Avui 12:00"],
   ])(
     "leaves out a device whose name is the area's own words (%s)",
@@ -119,7 +121,7 @@ describe("dashboard-alert-row", () => {
     [
       "es-ES",
       "Problema · Copias de seguridad · Hoy 12:00",
-      "Problema · Facturación AEAT · Copias de seguridad · Hoy 12:00",
+      `Problema · ${es["alerts.area.fiscal"]} · Copias de seguridad · Hoy 12:00`,
     ],
   ])(
     "leaves out a source by what it is, not by its words, and keeps it in another area (%s)",
@@ -198,17 +200,9 @@ describe("dashboard-alert-row", () => {
   });
 
   it("opens the filing case from the link in its words", async () => {
-    const registroId = "3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23";
+    const recordId = "3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23";
     const { el } = await mountRow({
-      alert: {
-        ...ongoing,
-        severity: "error",
-        key: "fiscal.filing_cases_open",
-        code: "fiscal.filing_cases_open",
-        params: { count: 1, registroId },
-        area: "fiscal",
-        screen: "fiscal-filing",
-      },
+      alert: filingSummaryAlert(recordId),
       canOpen: (screen) => screen === "fiscal-filing",
     });
     const previous = { state: history.state as unknown, href: location.href };
@@ -226,6 +220,6 @@ describe("dashboard-alert-row", () => {
     const link = q(el, "a")!;
     expect(link.textContent).toBe("filing case");
     await userEvent.click(link);
-    await expect.poll(() => location.pathname).toBe(`/fiscal-filing/case/${registroId}`);
+    await expect.poll(() => location.pathname).toBe(`/fiscal-filing/case/${recordId}`);
   });
 });
