@@ -504,6 +504,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
   [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
 
+- **A2043. The Counter and the zones on a phone: one way in and out (owner, 2026-12-13).** Leaving a
+  Counter order with dishes parks it, with no question, no name and no Park button; Back does what
+  the house does; a dish tapped again raises its line. Counters join the swipe loop, the zone chooser
+  opens a counter, and All zones on a phone gets Map and List. Changes A1988-2 PRs 2 and 3 and the
+  9 December loop decision. [Detail](backlog/till.md#a2043-the-counter-and-the-zones-on-a-phone).
+
 - **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Retire the
   unused `act-as-kds` profile flag. Lane D;
   [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).

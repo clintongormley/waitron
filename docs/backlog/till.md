@@ -731,7 +731,11 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Alerts on the order screen (PR 5):** lateness on the course heading, another bill's line
   ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked;
   it needs the box to send each course's lateness first, as its own fully reviewed PR (watcher,
-  2026-12-11 19:12).
+  2026-12-11 19:12). The owner, 13 December 2026, on a phone at C3 · Bill 2 while Bill 1
+  was the forgotten one: "I think we need to flag which Bill is forgotten, and allow switching to that
+  bill by clicking the Forgotten banner". The same table also showed the old white "forgotten order"
+  pop-up that fades after a few seconds, which the owner expected gone; PR 5 removes it if nothing
+  earlier has.
 
 ## A1988. The Counter on the new order column
 
@@ -748,6 +752,54 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
+
+## A2043. The Counter and the zones on a phone
+
+The owner, 13 December 2026, 16:49–17:15, on an Android phone: a preproduction box's Counter
+("Mostrador") and the demo venue. It changes A1988-2 PRs 2 and 3
+(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and two 9 December decisions of the
+A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each fault on main first.
+
+**The Counter's order screen**
+
+- **Leaving parks it.** Remove Park from the Counter order's footer. The house and the phone's Back,
+  with an unpaid, unsent basket, park the order at once: no question, no name. This replaces A1988-2
+  PR 3's "Leave this order?" sheet with its Park, Discard and Keep; Discard stays in the bill sheet.
+  Owner: "i think maybe we remove the Park button and make it something which happens automatically
+  if you click Counter or the back button when the basket isn't empty".
+- **Parked orders have no name.** Owner: "in fact let's remove names from Parked bills. Parking is
+  temporary, when your basket isn't empty. it's not for things that have been sent to the kitchen or
+  paid." Remove the name from every way an order is parked, including the Counter payment's Hold
+  window if that is the same thing. The name the Pay or Send check asks for, where no numbered ticket
+  prints, is not a park name and stays. Settle the bill sheet's Name this order (A1988-2 PR 6) on an
+  unsent basket against these words.
+- **Back.** On the owner's phone, Back from a Counter order with a basket opened the browser's "Leave
+  site?" box, and Leave left Waitron (to another box's till in that tab). Back does what the house
+  does, also when the order is the tab's first page.
+- **One line per dish.** Tapping a dish already in the basket added a second "1 Practice lemonade"
+  line. It raises the existing line, by the table order screen's rule (copy it, including when it keeps
+  lines apart). Owner: "true, fix it".
+- **The same screen as a handheld.** The house icon, no "Counter · Mostrador" under the number and no
+  bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
+  that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
+  think we need the counter name in the header as well"; and "yes" to both order screens using the
+  house icon, which goes to that zone's home (the floor plan, or the counter's list). A1988-2 PR 2
+  keeps the bottom bar on wide tills: check that against these words.
+
+**Zones**
+
+- **Counters join the swipe loop:** All zones, the seating areas, then the counters, with the dots and
+  arrows on a counter's page too. The owner's "yes" reverses the 9 December line "counters are not in
+  it" (DESIGN.md, Zone list and All zones); change that line in the PR that builds it.
+- **Fault:** on Comedor, choosing a counter in the zone chooser closes the chooser and stays on
+  Comedor. It opens that counter.
+- **All zones on a phone gets Map and List.** List is today's page. Map shows the counter cards, then
+  each seating area's map, one under another; where there is no room, an area becomes one tile with
+  its name, in its most urgent status's colour. Owner: "maybe on a phone we retain the map/list choice
+  for the All Zones page"; to the stacked maps: "yes, depending on space. it could reduce to a single
+  blob representing that floor plan with the highest status". Drawings go to the owner before it is
+  built.
+- **"Other jobs" becomes "Jobs"** on All zones. Owner: "Jobs".
 
 ## Decisions and deliberate limits
 
