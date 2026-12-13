@@ -170,7 +170,7 @@ describe("account mail owner", () => {
     try {
       const message = await Promise.race([composed, pass.then(() => null)]);
       expect(message?.subject).toBe("Reset your Waitron PIN");
-      const code = /^Code: (\d{6})$/m.exec(message!.text)?.[1];
+      const code = /^PIN recovery code: (\d{6})$/m.exec(message!.text)?.[1];
       expect(code).toBeDefined();
       await withTransaction(suite.db, (tx) => replacePersonPin(tx, personId, hashPin("2468")));
       await expect(

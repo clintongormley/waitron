@@ -1,9 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { foldForUniqueness, withTransaction } from "@waitron/db";
 import {
+  assertPinLength,
   assertRecoveryAttemptAvailable,
   checkPinRecoveryCode,
   completePinRecoveryByCode,
+  hashPinAsync,
   isValidEmail,
   normalizeEmail,
   queueAccountRecovery,
@@ -44,6 +46,16 @@ export function mountTillPinRecoveryRoutes(
       if (step === "request" && !(await pinRecovery.mailAvailable()))
         throw new AppError("account_action.delivery_unavailable", {});
       const replyReady = delay(20);
+      let pinHash: string | undefined;
+      if (
+        step === "complete" &&
+        typeof body.pin === "string" &&
+        typeof body.code === "string" &&
+        !isSharedDisplay(proof.device.formFactor)
+      ) {
+        assertPinLength(body.pin);
+        pinHash = await hashPinAsync(body.pin);
+      }
       const result = await withTransaction(deps.db, async (tx) => {
         await pinRecovery.assertPrimary();
         const device = await assertDeviceStillProven(tx, proof);
@@ -58,8 +70,8 @@ export function mountTillPinRecoveryRoutes(
         if (typeof body.code !== "string") return false;
         const input = { email, code: body.code, keyRing: pinRecovery.keyRing };
         if (step === "check") return checkPinRecoveryCode(tx, input);
-        if (typeof body.pin !== "string") return false;
-        return completePinRecoveryByCode(tx, { ...input, pin: body.pin });
+        if (pinHash === undefined) return false;
+        return completePinRecoveryByCode(tx, { ...input, pinHash });
       });
       if (step === "request" || !result) await replyReady;
       if (!result) throw new AppError("account_action.invalid", {});

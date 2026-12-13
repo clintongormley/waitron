@@ -17,6 +17,7 @@ import {
   issueQueuedAccountAction,
   type PinThrottle,
 } from "@waitron/identity";
+import { ACCOUNT_ACTION_RATE_MAX } from "./account-rate-limit.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { mountTillApi } from "./till-api.js";
@@ -66,10 +67,10 @@ function mountApp(pinThrottle?: PinThrottle, pinRecovery?: TillApiDeps["pinRecov
   return app;
 }
 
-async function tillCookie(): Promise<string> {
+async function tillCookie(formFactor: "pos" | "kds" = "pos"): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${randomUUID()}`,
-    formFactor: "pos",
+    formFactor,
     capabilities: [],
   });
   const device = await enrolDeviceForTest(suite.db, v.cfg, {
@@ -128,6 +129,14 @@ it.each(["request", "check", "complete"])(
   },
 );
 
+it("refuses recovery from a kitchen display", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie("kds");
+  const response = await recover(app, "request", cookie, { email: "kitchen@example.test" });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ error: { code: "device.forbidden_action" } });
+});
+
 it("recovers a PIN from a queued code without signing the person in", async () => {
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie();
@@ -153,8 +162,18 @@ it("recovers a PIN from a queued code without signing the person in", async () =
     ),
   );
   const code = action!.code;
+  for (let attempt = 0; attempt <= PIN_THROTTLE_FREE_ATTEMPTS; attempt++) {
+    expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(401);
+  }
+  expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(429);
   expect((await recover(app, "check", cookie, { email, code })).status).toBe(204);
+  watchDerivations("2468", () =>
+    withTransaction(suite.db, async (tx) => {
+      await tx.select({ id: outgoingMail.id }).from(outgoingMail).limit(1);
+    }),
+  );
   const completed = await recover(app, "complete", cookie, { email, code, pin: "2468" });
+  expect(await watchedOrder()).toEqual(["writer", "derived"]);
   expect(completed.status).toBe(204);
   expect(completed.headers.getSetCookie()).toEqual([]);
   expect((await app.request("/api/session", { headers: { cookie } })).status).toBe(401);
@@ -165,10 +184,24 @@ it("gives an unknown recovery address the same acknowledgement and queues no mai
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie();
   const before = await suite.db.select({ id: outgoingMail.id }).from(outgoingMail);
+  const started = performance.now();
   const response = await recover(app, "request", cookie, { email: "unknown-pin@example.test" });
+  expect(performance.now() - started).toBeGreaterThanOrEqual(15);
   expect(response.status).toBe(202);
   expect(await response.text()).toBe("");
   expect(await suite.db.select({ id: outgoingMail.id }).from(outgoingMail)).toEqual(before);
+});
+
+it("limits recovery calls across steps on one till without blocking another till", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie();
+  for (let attempt = 0; attempt < ACCOUNT_ACTION_RATE_MAX; attempt++) {
+    expect((await recover(app, "check", cookie, { email: "" })).status).toBe(400);
+  }
+  const blocked = await recover(app, "request", cookie, { email: "" });
+  expect(blocked.status).toBe(429);
+  expect(await blocked.json()).toMatchObject({ error: { code: "account_action.rate_limited" } });
+  expect((await recover(app, "request", await tillCookie(), { email: "" })).status).toBe(400);
 });
 
 const THROTTLED = { error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } } };

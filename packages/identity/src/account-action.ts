@@ -582,13 +582,12 @@ export async function checkPinRecoveryCode(tx: Transaction, input: RecoveryCode)
 
 export async function completePinRecoveryByCode(
   tx: Transaction,
-  input: RecoveryCode & { pin: string },
+  input: RecoveryCode & { pinHash: string },
 ): Promise<string | null> {
-  assertPinLength(input.pin);
   const proof = await findRecoveryCode(tx, input, "pin_recovery");
   if (proof === null) return null;
   await consumeRecoveryCode(tx, proof);
-  await replacePersonPin(tx, proof.action.personId, await hashPinAsync(input.pin));
+  await replacePersonPin(tx, proof.action.personId, input.pinHash);
   return proof.action.personId;
 }
 

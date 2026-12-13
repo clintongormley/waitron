@@ -71,12 +71,9 @@ declare module "@waitron/shared" {
     "person.last_admin": Record<string, never>;
     /** The requested direct status change is not part of the account lifecycle. */
     "person.transition_invalid": Record<string, never>;
-    /** The invitation or password-reset token is unknown, expired, used or for the other purpose,
-     * or its person has since left the status that purpose needs, lost their login email, or no
-     * longer exists. `apps/server` also raises it for a malformed account-action request or a
-     * password-reset or email-change code it did not accept. */
+    /** The request or its proof cannot authorize this account action. */
     "account_action.invalid": Record<string, never>;
-    /** The public request flood guard or the password reset attempt limit refused this request. */
+    /** Only the PIN recovery address limit includes the time left in its block. */
     "account_action.rate_limited": { retryAfterSeconds?: number };
     /** Neither the session's operator nor any supplied override holds the required permission. */
     "authorization.not_permitted": { permission: string };

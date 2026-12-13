@@ -1153,7 +1153,7 @@ it("delivers a PIN recovery code over the box's SMTP and redeems the delivered c
     await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(1);
     const message = smtp.messages[0]!;
     expect(message).toContain("Subject: Reset your Waitron PIN");
-    const code = /^Code: (\d{6})$/m.exec(textPart(message))?.[1];
+    const code = /^PIN recovery code: (\d{6})$/m.exec(textPart(message))?.[1];
     expect(code).toBeDefined();
     expect(
       (await post("/api/session/pin-recovery/complete", { email, code, pin: "2468" })).status,

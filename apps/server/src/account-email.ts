@@ -55,7 +55,8 @@ export function composeAccountEmail(
       throw new Error(
         `Missing ${message.purpose === "pin_recovery" ? "PIN recovery" : "password reset"} code`,
       );
-    const lines = [subject, copy.code(message.code), copy.codeExpiry(codeExpiry)];
+    const code = message.purpose === "pin_recovery" ? copy.pinRecoveryCode : copy.code;
+    const lines = [subject, code(message.code), copy.codeExpiry(codeExpiry)];
     return {
       subject,
       text: [
