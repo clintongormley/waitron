@@ -39,7 +39,7 @@ import {
   type ApprovalDecision,
 } from "@waitron/dashboard-modules/hours-ui";
 
-const finishedDayHref = ({ personId, date }: FinishedAttendanceDay) =>
+const dayHref = (personId: string, date: string) =>
   `/time-corrections/person/${encodePathSegment(personId)}/day/${encodePathSegment(date)}`;
 
 @customElement("dashboard-hours-approval-screen")
@@ -56,7 +56,7 @@ export class HoursApprovalScreen extends LitElement {
       retryCommand: () => this.#commands.retryCommand(),
       settle: (item, action) => void this.#settle(item, action),
       edit: ({ personId, date, item }) =>
-        void this.#edit(personId, date, item ? "picker" : "finished", item),
+        void this.#edit(personId, date, item ? "request" : "finished", item),
       approveDays: (days) => void this.#approveDays(days),
     });
   }
@@ -277,7 +277,7 @@ export class HoursApprovalScreen extends LitElement {
   async #edit(
     personId: string,
     date: string,
-    source: "picker" | "finished" | "address" = "picker",
+    source: "picker" | "finished" | "address" | "request",
     item?: CorrectionItem,
   ): Promise<void> {
     if (
@@ -343,7 +343,7 @@ export class HoursApprovalScreen extends LitElement {
       },
       opener,
     );
-    if (finished && this.#atDay(null, null)) {
+    if ((finished || source === "picker") && this.#atDay(null, null)) {
       const day = { personId, date };
       this.#linkedDay = day;
       await this.#dayEntry.writeStep(personId, { day: date }, { start: true });
@@ -420,19 +420,23 @@ export class HoursApprovalScreen extends LitElement {
           date: this.date,
           people: this.lookups?.people,
           disabled,
+          openDayHref:
+            this.personId && isCalendarDate(this.date)
+              ? dayHref(this.personId, this.date)
+              : undefined,
           ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
           select: (field, value) => {
             this.#listRefusals.clear();
             this[field] = value;
             this.#opening++;
           },
-          openDay: () => void this.#edit(this.personId, this.date),
+          openDay: () => void this.#edit(this.personId, this.date, "picker"),
         })}
       </div>
       ${editor.staleNotice()}
       <workforce-hours-approval-queue
         dashboard
-        .finishedDayHref=${finishedDayHref}
+        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => dayHref(personId, date)}
         .locale=${currentLocale()}
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
