@@ -950,8 +950,9 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     // Side by side, the lines keep the usual gap above the menu picker.
     const picker = browser(el).querySelector("till-menu-switcher")!.getBoundingClientRect();
     const gap = picker.top - found(el, ".service-period")!.getBoundingClientRect().bottom;
+    // Layout rounding can leave the gap a millionth of a pixel short.
     expect(gap).toBeGreaterThanOrEqual(
-      parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")),
+      parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")) - 0.01,
     );
   });
 });
