@@ -132,6 +132,7 @@ export const floorCounterCardStyles = css`
   }
   .floor-counter-card wt-icon {
     flex: none;
+    margin-inline-start: var(--counter-card-icon-pull, 0);
     color: var(--wt-color-text-muted);
   }
   .floor-counter-card :is(dl, dd) {

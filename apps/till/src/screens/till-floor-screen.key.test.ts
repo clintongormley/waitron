@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+  tokenLength,
+  usePhoneFont,
+} from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -372,6 +380,7 @@ describe("till-floor-screen: the map's Key", () => {
     async (locale) => {
       setLocale(locale);
       await pageAt(1024, 768);
+      await usePhoneFont();
       const barTables = [3, 10, 17].map((x, index) =>
         table(String(7 + index), "z3", x, true, {
           x,
@@ -391,6 +400,7 @@ describe("till-floor-screen: the map's Key", () => {
         counterCards: [
           {
             ...counters[0]!,
+            name: locale === "es" ? "Barra de abajo" : "Downstairs bar",
             timedPreparing: [
               {
                 id: "waiting-43",
@@ -399,7 +409,7 @@ describe("till-floor-screen: the map's Key", () => {
                 since: 0,
                 preparationTiming: {
                   overdueAt: 500,
-                  forgottenAt: 1_500,
+                  forgottenAt: 5_000,
                   forgottenStationName: "Bar",
                 },
               },
@@ -426,8 +436,13 @@ describe("till-floor-screen: the map's Key", () => {
         range.selectNodeContents(title);
         return range.getBoundingClientRect().top;
       };
-      const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
-      expect(busy!.querySelector('[data-floor-alert-dot][data-mark="forgotten"]')).not.toBeNull();
+      const [busy, quiet] = root.querySelectorAll<HTMLElement>(".floor-counter-card");
+      const dot = busy!.querySelector<HTMLElement>('[data-floor-alert-dot][data-mark="overdue"]')!;
+      expect(getComputedStyle(dot)).toMatchObject({ width: "12px", height: "12px" });
+      expect(getComputedStyle(dot).backgroundColor).toBe(tokenColour(busy!, "--wt-color-warning"));
+      expect(busy!.querySelector(".floor-counter-title")!.textContent!.trim()).toBe(
+        locale === "es" ? "Barra de abajo" : "Downstairs bar",
+      );
       for (const card of [busy!, quiet!]) {
         const title = card.querySelector<HTMLElement>(".floor-counter-title")!;
         expect
@@ -457,6 +472,19 @@ describe("till-floor-screen: the map's Key", () => {
       const rowTops = (card: Element) =>
         [...card.querySelectorAll("dt")].map((row) => row.getBoundingClientRect().top);
       expect.soft(rowTops(busy!)).toEqual(rowTops(quiet!));
+      const busyTitle = busy!.querySelector(".floor-counter-title")!;
+      busyTitle.append(" by the terrace doors");
+      expect(busyTitle.scrollWidth).toBeGreaterThan(busyTitle.clientWidth);
+      const button = busy!.querySelector("button")!;
+      expect(
+        busy!.querySelector(".floor-counter-heading")!.getBoundingClientRect().right,
+        "a name too long to fit may use the chevron's empty start",
+      ).toBeCloseTo(
+        busy!.querySelector("wt-icon")!.getBoundingClientRect().left -
+          parseFloat(getComputedStyle(button).columnGap) +
+          tokenLength(busy!, "--wt-space-1"),
+        0,
+      );
       const names = busy!.querySelector(".floor-counter-names")!;
       const number = t("find_page.order_number").replace("{number}", "40");
       const walker = document.createTreeWalker(names, NodeFilter.SHOW_TEXT);
