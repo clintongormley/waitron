@@ -17,7 +17,6 @@ const COUNTED: Readonly<Record<string, Counted>> = {
   profile_reader_default: "payments.delete_profile_default",
 };
 
-/** The card reader Remove dialog's words, in the language the screen shows now. */
 export function readerDeleteCopy(
   reader: { name: string; provider: string },
   providerName: (providerId: string) => string,
