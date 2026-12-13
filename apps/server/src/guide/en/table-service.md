@@ -1245,6 +1245,8 @@ also open **Transfers** and choose **View current tab** beside the incoming requ
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
 To refuse it, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
 
+If **Transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
+
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
 Where takeaway food is charged a different VAT, a department's **Service** tab in the dashboard
