@@ -142,6 +142,8 @@ export class TillNavigation {
     });
   }
 
+  readonly collectionChanged = () => this.#windowSteps.schedule();
+
   #afterRemoval(action: () => void): void {
     this.#windowSteps.afterRemoval(action);
   }
@@ -971,6 +973,7 @@ export class TillNavigation {
     if (destination && !this.screen.allowsDestination(kind)) return;
     this.#leaveCounterPaid();
     const changes = { "till-view": kind, "till-station": null, ...noOrder };
+    if (destination) this.#windowSteps.toPageEntry(() => isTillDestination(this.read("till-view")));
     if (destination) this.#afterRemoval(() => this.#writeStep(changes, replace));
     this.screen.dismissStationChoices();
     diag.record("info", "nav", { screen: drill.kind });
@@ -978,6 +981,7 @@ export class TillNavigation {
   }
 
   closeDrill(): void {
+    this.#windowSteps.toPageEntry(() => isTillDestination(this.read("till-view")));
     this.#afterRemoval(() => {
       if (this.#back()) {
         this.screen.dismissStationChoices();

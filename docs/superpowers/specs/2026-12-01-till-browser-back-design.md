@@ -71,6 +71,8 @@ What the till does today (read from the code on 2026-12-01, not run):
    is collected there, take a step too; the Counter's paid pane, the delivery screen over a table's
    paid receipt, windows inside a destination, the Counter's phone menu and the floor basket still
    have none, `docs/backlog/till.md`.)
+   (13 December 2026, A2029, first part: windows inside destinations and the paid receipt reopened
+   from Find a bill now take steps. [Remaining pages](../../backlog/till.md#a2029-back-on-counter-paid-delivery-the-phone-menu-and-the-floor-basket).)
 8. **Closing a dialog by any route removes its step**: Cancel, Escape, Back, and finishing it (Save,
    Done, a choice that closes it). Closing never leaves a step behind for Back to land on. A dialog
    that opens another dialog adds its own step on top, and closing the inner one returns to the

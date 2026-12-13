@@ -15982,7 +15982,7 @@ describe("till-app", () => {
       expect(schedule(el)!.getAttribute("slot")).toBe("drill");
     });
 
-    it("W69 schedule Back keeps the real drill and URL until its staged request is discarded", async () => {
+    it("W69 schedule Back keeps Schedule beneath the question until its staged request is discarded", async () => {
       const el = await toShellCounter();
       currentApi.listMyShifts = vi.fn().mockResolvedValue([]);
       currentApi.listMySwaps = vi.fn().mockResolvedValue([]);
@@ -16001,12 +16001,14 @@ describe("till-app", () => {
       await question.updateComplete;
       expect(question.open).toBe(true);
       expect(schedule(el)).toBe(owner);
-      expect(window.location.href).toBe(originalUrl);
+      const warning = new URL(originalUrl);
+      warning.pathname += "/window/1";
+      await expect.poll(() => location.href).toBe(warning.href);
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
       await expect.poll(() => question.open).toBe(false);
       expect(input.value).toBe("Family visit");
       expect(schedule(el)).toBe(owner);
-      expect(window.location.href).toBe(originalUrl);
+      await expect.poll(() => location.href).toBe(originalUrl);
       await back.click();
       await expect.poll(() => question.open).toBe(true);
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
@@ -23180,16 +23182,21 @@ describe("W69 till shell leave routes", () => {
   );
   it("holds the first requested destination while another tab request arrives", async () => {
     const { el, owner } = await editedSchedule();
+    const parent = location.pathname;
+    const index = navigationGuardFor(window)!.position.index;
     const pushes = vi.spyOn(history, "pushState");
     emit(shell(el)!, "show-expo");
     await expect.poll(() => question(el).open).toBe(true);
+    await settledAt(index + 1, parent + "/window/1");
     selectTab(el, "floor");
     await flush(el);
     expect(schedule(el)).toBe(owner);
     await answer(el, "discard");
     await expect.poll(() => el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
     expect(shell(el)!.activeScreen).toBe("counter");
-    expect(pushes).toHaveBeenCalledOnce();
+    const pass = "/pos/tabs/counter/view/expo";
+    await settledAt(index + 1, pass);
+    expect(pushedPaths(pushes)).toEqual([parent + "/window/1", pass]);
   });
   it("counter tab changes and logout retain the same basket without a form warning", async () => {
     const { el } = await mountApp();
@@ -23296,7 +23303,7 @@ describe("W69 till shell leave routes", () => {
             await expect.poll(() => q.open).toBe(false);
             expect(schedule(el)).toBe(owner);
             expect(input.value).toBe("Family visit");
-            expect(location.href).toBe(href);
+            await expect.poll(() => location.href).toBe(href);
             await expect.poll(() => back.matches(":focus")).toBe(true);
             await page.screenshot({
               path: `__screenshots__/w69-till-shell-look/${locale}-${theme}-${width}-kept.png`,
@@ -24734,7 +24741,7 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(retrievePlacedOrder).not.toHaveBeenCalled();
   });
-  it.each(["", "/document/open"])(
+  it.each(["", "/document/open", "/document/open/print-again/open/window/2"])(
     "restores the Find a bill list from its address (%s)",
     async (suffix) => {
       history.replaceState(null, "", "/pos/tabs/counter/view/find-bill" + suffix);
@@ -26479,8 +26486,10 @@ describe("A737 post-invoice refund integration", () => {
         () => answer.promise,
       );
       const { el, view } = await open(giving({ giveBack: giveBackCall }));
-      const window = await pressGoodwill(el);
       const documentPath = location.pathname;
+      const index = navigationGuardFor(globalThis.window)!.position.index;
+      const window = await pressGoodwill(el);
+      await settledAt(index + 1, documentPath + "/window/1");
       const back = () => {
         const popped = new Promise((resolve) =>
           globalThis.addEventListener("popstate", resolve, { once: true }),
@@ -26491,7 +26500,7 @@ describe("A737 post-invoice refund integration", () => {
 
       expect(giveBackCall).toHaveBeenCalledOnce();
       await back();
-      await expect.poll(() => location.pathname).toBe(documentPath);
+      await settledAt(index + 1, documentPath + "/window/1");
       expect(giveBack(el)).toBe(window);
       expect(ticket(el)).not.toBeNull();
 
@@ -26499,7 +26508,7 @@ describe("A737 post-invoice refund integration", () => {
       await expect.poll(() => inWindow(el, "[data-outcome]")).not.toBeNull();
       await back();
       await expect.poll(() => giveBack(el)).toBeNull();
-      expect(location.pathname).toBe(documentPath);
+      await settledAt(index, documentPath);
       expect(ticket(el)).not.toBeNull();
 
       await back();

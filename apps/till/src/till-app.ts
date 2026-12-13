@@ -5060,6 +5060,7 @@ export class TillApp extends LitElement {
         if (!current()) return;
         this.result = result;
         this.#showTicket(workingOrderId, false);
+        this.#navigation.openFoundDocument();
       };
       if (reopened?.paid) return await showPaid();
       const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
@@ -5083,8 +5084,7 @@ export class TillApp extends LitElement {
         });
         this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
-        this.#navigation.openPay(row.workingOrderId, "counter");
-        return;
+        return this.#navigation.openPay(row.workingOrderId, "counter");
       }
       if (partPaidTableBill(row)) {
         await this.#openBillPaying("contribution", [], row.stillOwed, {
@@ -5150,15 +5150,14 @@ export class TillApp extends LitElement {
     }
   }
 
-  async #onFindTransactionOpen(event: CustomEvent<TransactionOpen>): Promise<void> {
+  async #onFindTransactionOpen({ detail }: CustomEvent<TransactionOpen>): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
     this.#deferredClose.foundSelectionChanged();
-    const { row } = event.detail;
     await this.#openHistoricalReceipt({
-      saleId: row.saleId,
-      workingOrderId: row.workingOrderId,
-      refundId: row.type === "refund" ? row.refundId : null,
-      found: event.detail.found,
+      saleId: detail.row.saleId,
+      workingOrderId: detail.row.workingOrderId,
+      refundId: detail.row.type === "refund" ? detail.row.refundId : null,
+      found: detail.found,
     });
   }
 
@@ -13176,6 +13175,7 @@ export class TillApp extends LitElement {
           this.findingBill
             ? html`<till-find-bill-dialog
                   .sumUpConnected=${this.sumUpConnected}
+                  @find-bill-cash-change=${() => this.#navigation.collectionChanged()}
                   .bill=${this.collectionBill}
                   .confirmationTender=${this.collectionBill === null ? undefined : this.#unansweredWholePayments.get(this.collectionBill.workingOrderId)?.tender}
                   .unconfirmed=${this.collectionBill !== null && this.#unansweredWholePayments.has(this.collectionBill.workingOrderId)}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  retireDocumentStep,
   backTarget,
   replaceTableStep,
   retiredStepTarget,
@@ -92,4 +93,21 @@ describe("replaceTableStep", () => {
     replaceTableStep(steps, step({ epoch: "e0", route: "bill", opening: 1 }), at, "");
     expect(steps.size).toBe(0);
   });
+});
+
+it("detached retirement removes a found document and its window address", () => {
+  const original = location.href;
+  try {
+    history.replaceState(
+      history.state,
+      "",
+      "/pos/tabs/floor/view/find-bill/document/open/window/1",
+    );
+    retireDocumentStep(step({ parent: 4 }), false, () => {
+      throw new Error("detached");
+    });
+    expect(location.pathname).toBe("/pos/tabs/floor/view/find-bill");
+  } finally {
+    history.replaceState(history.state, "", original);
+  }
 });

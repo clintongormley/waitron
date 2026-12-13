@@ -1,6 +1,6 @@
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { isTillDestination } from "./navigation.js";
-import { windowKey } from "./till-history-steps.js";
+import { foundDocumentKey, printAgainKey, windowKey } from "./till-history-steps.js";
 import type { TillNavigationScreen } from "./till-navigation.js";
 
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone
@@ -74,16 +74,17 @@ export function onTabPage(
   );
 }
 
-/** Whether the page shown takes a step for each window open over it: Pay, `pay`, unless it opened
- * from a destination such as Find a bill or is the Counter's paid pane; a table's order once drawn;
- * the floor or the Counter. */
 export function pageTakesWindowSteps(
   screen: TillNavigationScreen,
   address: { read(key: string): string | null; tableAddress(): unknown },
   pay: boolean,
   tableShown: () => boolean,
 ): boolean {
-  if (pay) return !isTillDestination(screen.drill()?.kind) && !screen.counterPaidOpen();
+  if (pay) return !screen.counterPaidOpen();
+  const kind = screen.drill()?.kind;
+  if (isTillDestination(kind)) return true;
+  if (kind === "ticket")
+    return address.read(foundDocumentKey) !== null && address.read(printAgainKey) === null;
   return address.tableAddress() ? tableShown() : onTabPage(screen, address);
 }
 

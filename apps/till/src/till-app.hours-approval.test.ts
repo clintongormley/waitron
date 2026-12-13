@@ -1,3 +1,4 @@
+import { pageEntry, settledAt, pressBack, openDialogs } from "../test/window-back.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
@@ -1206,3 +1207,22 @@ it.each(["Hours to approve", "This device"])(
     }
   },
 );
+
+it("Back closes the hours approval report and leaves the queue open", async () => {
+  const { el } = await manager({ items: [requested], finishedDays: [] });
+  await open(el);
+  const { index, pathname: parent } = await pageEntry(/\/view\/hours-approval$/);
+  expect(parent.endsWith("/view/hours-approval")).toBe(true);
+  shell(el).dispatchEvent(
+    new CustomEvent("open-problem-report", {
+      bubbles: true,
+      composed: true,
+      detail: { opener: shell(el) },
+    }),
+  );
+  await expect.poll(() => location.pathname).toBe(parent + "/window/1");
+  await pressBack(el);
+  await settledAt(index, parent);
+  expect(openDialogs()).toEqual([]);
+  expect(screen(el)?.active).toBe(true);
+});

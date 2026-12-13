@@ -43,6 +43,7 @@ function openOutsidePay(): Element[] {
  * one of Pay's own steps, which carries its own address, so its own window takes no window step. */
 const payPhaseHosts = new Set([
   payHost,
+  "till-find-bill-dialog",
   "till-presented-pay-dialog",
   "till-bill-refund-dialog",
   "till-settlement-document-dialog",
@@ -67,10 +68,14 @@ function openOverPay(): Element[] {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
       hosts.add(host);
-      cut = at;
+      // Cash replaces the collection sheet inside the same dialog. Back closes only Cash.
+      cut =
+        host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")
+          ? at
+          : at + 1;
     }
   });
-  return cut < 0 ? [] : open.slice(cut + 1);
+  return cut < 0 ? [] : open.slice(cut);
 }
 
 /** The windows, sheets and action menus open over the page shown, the earliest opened first: over

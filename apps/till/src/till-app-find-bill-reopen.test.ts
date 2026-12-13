@@ -1,3 +1,5 @@
+import { pressCashKeys, cashField } from "../test/cash-pay.js";
+import { openDialogs, pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   balanceOf,
@@ -94,6 +96,17 @@ async function openLeftBill(over: Record<string, unknown> = {}, shown = "[data-r
   emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
   await vi.waitFor(() => expect(collection(el)?.querySelector(shown)).toBeTruthy());
   return { el, api };
+}
+
+async function signOutDuringReopen(el: TillApp) {
+  const step = await pageEntry(/\/payment\/pay\/window\/1$/);
+  await pressBack(el);
+  await settledAt(step.index, step.pathname);
+  expect(question(el)?.busy).toBe(true);
+  expect(collection(el)).toBeTruthy();
+  emit(shell(el), "logout");
+  await expect.poll(() => lock(el)).toBeTruthy();
+  expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
 }
 
 async function pressTile(el: TillApp) {
@@ -288,6 +301,57 @@ describe("Reopen bill from Find a bill", () => {
     );
     expect(getFindBill).not.toHaveBeenCalledWith("wo-10", expect.anything());
     expect(root(el).querySelector('p.error[role="alert"]')).toBeNull();
+    const receipt = await pageEntry(/\/view\/find-bill\/document\/open$/);
+    emit(shell(el), "open-problem-report", { opener: shell(el) });
+    await expect.poll(openDialogs).toHaveLength(1);
+    await settledAt(receipt.index + 1, receipt.pathname + "/window/1");
+    await pressBack(el);
+    await settledAt(receipt.index, receipt.pathname);
+    expect(openDialogs()).toEqual([]);
+    expect(root(el).querySelector("till-ticket-view")).toBeTruthy();
+    await pressBack(el);
+    await settledAt(receipt.index - 1, receipt.pathname.split("/document/")[0]!);
+    expect(root(el).querySelector("till-find-bill-screen")).toBeTruthy();
+    expect(root(el).querySelector("till-ticket-view")).toBeNull();
+    await pressBack(el);
+    await expect.poll(() => tableOrder(el)).toBeTruthy();
+  });
+
+  it("Back asks before discarding typed cash in Find a bill", async () => {
+    const { el } = await openLeftBill();
+    const parent = await pageEntry(/\/payment\/pay$/);
+    collection(el)!.querySelector<HTMLElement>("[data-collect]")!.click();
+    await settledAt(parent.index + 1, parent.pathname + "/window/1");
+    const dialog = root(el).querySelector("till-find-bill-dialog")!;
+    await pressCashKeys(dialog, ["4"]);
+    const value = cashField(dialog)!.value;
+    expect(value).not.toBe("");
+    await pressBack(el);
+    const warning = root(el).querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => warning.open).toBe(true);
+    await settledAt(parent.index + 2, parent.pathname + "/window/2");
+    emit(warning, "wt-unsaved-choice", { decision: "keep" });
+    await settledAt(parent.index + 1, parent.pathname + "/window/1");
+    expect(cashField(dialog)!.value).toBe(value);
+    await pressBack(el);
+    await expect.poll(() => warning.open).toBe(true);
+    emit(warning, "wt-unsaved-choice", { decision: "discard" });
+    await settledAt(parent.index, parent.pathname);
+    expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
+  });
+
+  it("Back closes cash before collection and then shows Find a bill", async () => {
+    const { el } = await openLeftBill();
+    const parent = await pageEntry(/\/payment\/pay$/);
+    collection(el)!.querySelector<HTMLElement>("[data-collect]")!.click();
+    await expect.poll(() => collection(el)?.querySelector("[data-cash-pay]")).toBeTruthy();
+    await settledAt(parent.index + 1, parent.pathname + "/window/1");
+    await pressBack(el);
+    await settledAt(parent.index, parent.pathname);
+    expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
+    await pressBack(el);
+    await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
+    expect(collection(el)).toBeFalsy();
   });
 
   it("a bill reopened at the counter and left to pay, then not found, says so and shows no receipt", async () => {
@@ -311,7 +375,7 @@ describe("Reopen bill from Find a bill", () => {
     expect(root(el).querySelector("till-ticket-view")).toBeNull();
   });
 
-  it("a reopen answered after the window was closed through Back leaves the till where it is", async () => {
+  it("a reopen answered after sign-out leaves the till where it is", async () => {
     let answer!: (value: { billId: string; correctiveNumber: string }) => void;
     const { el, api } = await openLeftBill({
       getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
@@ -322,8 +386,7 @@ describe("Reopen bill from Find a bill", () => {
     questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
     await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
 
-    history.back();
-    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    await signOutDuringReopen(el);
     const pushes = vi.spyOn(history, "pushState");
     const tableId = (el as unknown as { activeTableId?: string }).activeTableId;
     answer({ billId: "wo-10", correctiveNumber: "R/5" });
@@ -991,7 +1054,7 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
   });
 
-  it("a refusal answered after the window was closed through Back leaves a question asked since untouched", async () => {
+  it("a refusal answered after sign-out leaves a question asked since untouched", async () => {
     let refuse!: (error: unknown) => void;
     const { el, api } = await openLeftBill({
       getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
@@ -1001,10 +1064,17 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     await tapTable(el, "t2");
     confirm(el);
     await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
-    history.back();
-    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    await signOutDuringReopen(el);
     expect(question(el)).toBeNull();
 
+    emit(lock(el), "logged-in", {
+      personId: "p2",
+      displayName: "Bea",
+      permissions: ["payment.take"],
+    });
+    await expect.poll(() => shell(el)).toBeTruthy();
+    emit(shell(el), "find-bill");
+    await expect.poll(() => root(el).querySelector("till-find-bill-screen")).toBeTruthy();
     emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
     await vi.waitFor(() =>
       expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy(),

@@ -8,7 +8,7 @@ export const printAgainKey = "till-print-again";
 export const printAgainSegment = "print-again";
 export const printAgainChanges = { [printAgainKey]: "open" };
 export const noPrintAgain = { [printAgainKey]: null };
-export const noFoundDocument = { [foundDocumentKey]: null, ...noPrintAgain };
+export const noFoundDocument = { [foundDocumentKey]: null, [windowKey]: null, ...noPrintAgain };
 
 export type Position = { epoch: string; index: number };
 export type RoutePosition = Position & { route: string };
@@ -126,7 +126,10 @@ export function retireDocumentStep(
   if (connected) clearAddress();
   else {
     const url = new URL(location.href);
-    url.pathname = url.pathname.replace(/\/document\/[^/]+(\/print-again\/[^/]+)?$/, "");
+    url.pathname = url.pathname.replace(
+      /\/document\/[^/]+(\/print-again\/[^/]+)?(\/window\/\d+)?$/,
+      "",
+    );
     history.replaceState(history.state, "", url);
   }
 }
