@@ -7,7 +7,6 @@ import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { kitchenExtraLabel, sentQuantityText, sentUnitText } from "./dish-format.js";
-import { commaParts } from "./dot-parts.js";
 import {
   GRIP_WIDTH,
   discountQuantity,
@@ -130,10 +129,8 @@ export function sentRow(view: SentRowView): TemplateResult {
     : stateText(view);
   const open = view.opened !== nothing;
   const folded = view.expanded !== undefined;
-  const details = [...extraWords(dish), ...view.options];
-  if (folded && dish.note) details.push(dish.note);
-  const more: (TemplateResult | string)[] =
-    folded && details.length > 0 ? [commaParts(details)] : details;
+  const more: (TemplateResult | string)[] = [...extraWords(dish), ...view.options];
+  if (folded && dish.note) more.push(dish.note);
   if (state !== undefined) more.push(state);
   const contents = html`${cells(dish, row.quantity, view.marks, more, folded ? null : dish.note)}<span
       class="row-price"

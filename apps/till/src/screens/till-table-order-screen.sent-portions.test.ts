@@ -235,7 +235,7 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   expect(text(sheet)).toContain("2 × Lime");
   expect(sheet.getAttribute("price")).toBe("€21.00");
   const summary = panel.shadowRoot!.querySelector<HTMLElement>('[data-held-line="s-1"] .row-more')!;
-  expect(text(summary)).toBe("2 × Lime, Medium, No salt");
+  expect(text(summary)).toBe("2 × Lime · Medium · No salt");
   summary.style.inlineSize = "max-content";
   const walker = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
   let note = walker.nextNode();
