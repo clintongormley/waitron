@@ -208,7 +208,7 @@ async function moveBillOnce(
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
   if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
-  // A table's bill left unpaid moves only while its party is still open; a Counter order has none.
+  // A Counter order has no party for the party guard to refuse it by.
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const affected = [
     billId,

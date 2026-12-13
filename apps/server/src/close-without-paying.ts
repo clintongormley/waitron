@@ -324,8 +324,8 @@ type Paid = Awaited<ReturnType<typeof readPaid>>;
 
 /**
  * The figures of closing the bill `billId` without payment, and the checks the read and the close
- * share after the caller's `requireEconomicWrite`. On a bill with no receipt it takes the unserved
- * dishes off to find them, so a read undoes its transaction. `expectedEdits` is the bill's edit
+ * share after the caller's `requireEconomicWrite`. On an open bill with no receipt it takes the
+ * unserved dishes off to find them, so a read undoes its transaction. `expectedEdits` is the bill's edit
  * state as the till holds it, left out by a read.
  */
 export async function prepareCloseWithoutPaying(
@@ -726,7 +726,8 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
  * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
  * cancels the whole bill instead ({@link cancelBill}).
- * `fallbackLocale` names the reason for an operator with no language of their own.
+ * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
+ * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
  */
 export async function closeWithoutPaying(
   tx: Transaction,

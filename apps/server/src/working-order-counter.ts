@@ -530,7 +530,8 @@ async function handOver(
   await captureKitchenActivity(tx, attendance, attendance?.personId, [id]);
 }
 
-/** A counter order the counter is still waiting on: sent and not paid, or settled and not handed over. */
+/** A counter order the counter is still waiting on: sent and neither paid nor left unpaid, or settled
+ * and not handed over. */
 export interface CounterWaitingOrder {
   items: OrderPreviewItem[];
   counts: OrderStateCounts;
