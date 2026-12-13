@@ -332,7 +332,7 @@ export async function cancelPlacedOrder(
       if (partyId !== null && (await ensureFamilyBill(tx, cfg, partyId))) {
         await bumpPartyRevision(tx, partyId);
       }
-      await recordPlacedOrderCancelled(tx, deps, cfg, id, operator.personId, reason);
+      await recordOrderCancelled(tx, deps, cfg, id, operator.personId, reason);
       if (permission === "sale.void") return "cancellation";
       return invoice === undefined ? undefined : "corrective";
     }),
@@ -436,7 +436,7 @@ export async function abandonPlacedOrder(
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, id));
 }
 /** Withdraws the order's pending department transfers and records its cancellation. */
-export async function recordPlacedOrderCancelled(
+export async function recordOrderCancelled(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "clock" | "attendance">,
   cfg: DeviceRequestConfig,

@@ -7,7 +7,7 @@ import { endCancelledBill } from "./cancelled-bill.js";
 import type { CloseDeps, PreparedClose } from "./close-without-paying.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { stopDepartureKitchen } from "./unpaid-departure.js";
-import { recordPlacedOrderCancelled } from "./working-order-counter.js";
+import { recordOrderCancelled } from "./working-order-counter.js";
 
 /**
  * Cancels the bill, with nothing served. Its receipt, when it has one, is annulled under `sale.void`
@@ -39,6 +39,6 @@ export async function cancelBill(
       });
     await stopDepartureKitchen(tx, cfg, [billId], operatorId, true);
   }
-  await recordPlacedOrderCancelled(tx, deps, cfg, billId, operatorId, reason);
+  await recordOrderCancelled(tx, deps, cfg, billId, operatorId, reason);
   if (!waits) await endCancelledBill(tx, cfg, { billId, partyId }, deps.log);
 }

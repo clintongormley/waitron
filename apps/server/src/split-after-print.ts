@@ -40,7 +40,7 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import {
   abandonPlacedOrder,
   lockPlacedOrder,
-  recordPlacedOrderCancelled,
+  recordOrderCancelled,
   type BillRead,
 } from "./working-order-counter.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -154,7 +154,7 @@ export async function reopenToSplitIn(
   if (unserved.length > 0 && (await readBillExcess(tx, opened.billId)).excess !== undefined)
     await refuseDiscountsCutDown(tx, opened.billId);
   const revision = (await bumpPartyRevision(tx, partyId))!;
-  await recordPlacedOrderCancelled(
+  await recordOrderCancelled(
     tx,
     deps,
     cfg,
