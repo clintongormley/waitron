@@ -914,9 +914,9 @@ declare module "@waitron/shared" {
      * `saleId`, numbered `invoiceNumber`, is still open: that correction is filed or closed first. */
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.unsent_dishes": { billId: string };
-    /** A dish's cancel that removes its charge would leave the bill paid off, so the box would issue
-     * its invoice or settle it; it is refused unless the request carries `closeConfirmed: true`.
-     * `billTotal` is the bill's total before and after the cancel. */
+    /** A cancel of one or several dishes that removes their charge would leave the bill paid off, so
+     * the box would issue its invoice or settle it; it is refused unless the request carries
+     * `closeConfirmed: true`. `billTotal` is the bill's total before and after the whole request. */
     "bill.cancel_would_close": {
       workingOrderId: string;
       billTotal: { before: string; after: string };

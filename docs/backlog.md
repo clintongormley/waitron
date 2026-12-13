@@ -243,6 +243,10 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   it is what is left.
   [Detail](backlog/fiscal.md#receipts-issued-a-day-after-the-meal-ended-that-still-carry-only-the-issue-date)
 
+- **Taking the whole charge of a dish off a reopened bill whose receipt lists it fails** (reported for lane L, A1950): the cancel
+  answers "server.internal" and takes nothing off, on one dish or several.
+  [Detail](backlog/fiscal.md#taking-the-whole-charge-of-a-dish-off-a-reopened-bill-whose-receipt-lists-it-fails)
+
 - **Allocated standby adoption still needs the primary's venue copy and fresh establishment
   authority.** Complete the copy and authenticated establishment path before presenting a successful fiscal
   join. The pending file alone supplies no live authority.

@@ -1,7 +1,9 @@
 import { ticketState, workingOrderStatus } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
 import type { CancellationContext } from "./line-cancel-context.js";
+import type { CancelItemAsk } from "./line-cancel.js";
 import { invalid } from "./bill-allocation.js";
+import { parseDrawerOverride } from "./till-request-fields.js";
 
 function oneOf<T extends string>(value: unknown, choices: readonly T[], field: string): T {
   if (typeof value !== "string" || !choices.includes(value as T)) throw invalid(field);
@@ -52,4 +54,56 @@ export function parseWithFree(raw: unknown): string[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) throw invalid("withFree");
   return raw.map((id: unknown) => requireBodyUuid(id, "withFree").toLowerCase());
+}
+
+type Body = Record<string, unknown>;
+
+export function parseOutcome(body: Body): CancelItemAsk["outcome"] {
+  return oneOf(body.outcome, ["remove_charge", "keep_charge"], "outcome");
+}
+
+export function parseFlag(
+  body: Body,
+  field: "preparationStarted" | "refundHandoff" | "closeConfirmed",
+): boolean | undefined {
+  const value = body[field];
+  if (value !== undefined && typeof value !== "boolean") throw invalid(field);
+  return value;
+}
+
+export function parseNote(body: Body): string | undefined {
+  if (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 500))
+    throw invalid("note");
+  return body.note;
+}
+
+export function parseApprover(body: Body): CancelItemAsk["approver"] {
+  if (
+    body.approver !== undefined &&
+    (body.approver === null || typeof body.approver !== "object" || Array.isArray(body.approver))
+  )
+    throw invalid("approver");
+  const approver = parseDrawerOverride(
+    body.approver as { personId?: unknown; pin?: unknown } | undefined,
+  );
+  return approver === undefined
+    ? undefined
+    : { ...approver, personId: approver.personId.toLowerCase() };
+}
+
+export function parseReasonId(body: Body): string | undefined {
+  return body.reasonId === undefined
+    ? undefined
+    : requireBodyUuid(body.reasonId, "reasonId").toLowerCase();
+}
+
+export function parseLineIds(body: Body): string[] | undefined {
+  if (
+    body.lineIds !== undefined &&
+    (!Array.isArray(body.lineIds) || body.lineIds.some((id) => typeof id !== "string"))
+  )
+    throw invalid("lineIds");
+  return (body.lineIds as string[] | undefined)?.map((id) =>
+    requireBodyUuid(id, "lineIds").toLowerCase(),
+  );
 }

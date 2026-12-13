@@ -20,6 +20,7 @@ import {
   CANCEL_REASON,
   COMP_BILL_REASON,
   cancelItemHttp,
+  cancelItemsRequest,
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
@@ -193,6 +194,25 @@ describe("a bill reopened in a party Finish table closed", () => {
     ok(answer);
     expect((await dish(party.reopened, "Croquettes")).quantity).toBe(1000);
     expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
+    expect(await partyState(party.partyId)).toBe("closed");
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("cancels its dishes together in one request", async () => {
+    const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
+    expect(ids).toHaveLength(2);
+    // Taking the Tarta's whole charge off fails: docs/backlog/fiscal.md, "Taking the whole charge of
+    // a dish off a reopened bill whose receipt lists it fails".
+    const { path, body } = await cancelItemsRequest(venue.db, party.reopened, ids, {
+      outcome: "keep_charge",
+    });
+    ok(await act("POST", path, body));
+    const left = await cancelItemsRequest(venue.db, party.reopened, ids);
+    expect(
+      (left.body.dishes as { expectedContext: { components: unknown[] } }[]).map(
+        ({ expectedContext }) => expectedContext.components,
+      ),
+    ).toMatchObject([[{ cancelledQuantity: "1.000" }], [{ cancelledQuantity: "2.000" }]]);
     expect(await partyState(party.partyId)).toBe("closed");
     expect(filedNow()).toEqual(filed);
   });

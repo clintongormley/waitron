@@ -14,7 +14,16 @@ import { authorize, canUseDeviceProfile, type PinThrottle } from "@waitron/ident
 import { AppError, stringToThousandths, thousandthsToDecimal, type Decimal } from "@waitron/shared";
 import { staffPresentationName } from "@waitron/menu";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
-import { parseCancellationContext, parseWithFree } from "./line-cancel-input.js";
+import {
+  parseApprover,
+  parseCancellationContext,
+  parseFlag,
+  parseLineIds,
+  parseNote,
+  parseOutcome,
+  parseReasonId,
+  parseWithFree,
+} from "./line-cancel-input.js";
 import { parseBillEditExpected } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { requestLocale } from "./login-locale.js";
@@ -27,7 +36,7 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import type { Logger } from "./logger.js";
-import { madeHereSinkFor, replayPrepayMadeHere, sendingCfg } from "./made-here.js";
+import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
 import { partyRevision } from "./parties.js";
 import {
   freeItemRefund,
@@ -46,11 +55,7 @@ import {
   withPinCheckAhead,
 } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
-import {
-  overridePinAttempts,
-  parseDrawerOverride,
-  requireRevision,
-} from "./till-request-fields.js";
+import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { assertStillSignedIn, requireSession } from "./till-session.js";
@@ -67,7 +72,7 @@ class WouldClose extends Error {
   }
 }
 
-async function admittedSession(
+export async function admittedSession(
   tx: Transaction,
   session: Awaited<ReturnType<typeof requireSession>>,
 ) {
@@ -77,6 +82,50 @@ async function admittedSession(
   if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
     throw new AppError("device_profile.not_admitted", {});
   return { ...session, device };
+}
+
+/**
+ * Runs `cancel`, handing it what issues its bill's invoice once it is fully paid. With `ask`, a
+ * cancel that would close the bill is undone and refused `bill.cancel_would_close` instead.
+ */
+export async function cancelCompletingBill<T>(
+  tx: Transaction,
+  deps: {
+    fiscal: Parameters<typeof issueIfFullyPaid>[1];
+    cfg: Parameters<typeof issueIfFullyPaid>[2];
+    operatorId: string;
+  },
+  ask: boolean,
+  cancel: (complete: (billId: string) => ReturnType<typeof issueIfFullyPaid>) => Promise<T>,
+): Promise<T> {
+  const run = () =>
+    cancel(async (billId) => {
+      const invoice = await issueIfFullyPaid(
+        tx,
+        deps.fiscal,
+        deps.cfg,
+        billId,
+        deps.operatorId,
+        ask
+          ? {
+              beforeClosing: async () => {
+                throw new WouldClose(billId, await storedOrderTotal(tx, billId));
+              },
+            }
+          : {},
+      );
+      await replayPrepayMadeHere(tx, deps.cfg, billId);
+      return invoice;
+    });
+  if (!ask) return run();
+  // The savepoint undoes the cancel, so the bill's total is read again as it stood.
+  return withRecoverableWrite(tx, run, async (error) => {
+    if (!(error instanceof WouldClose)) throw error;
+    throw new AppError("bill.cancel_would_close", {
+      workingOrderId: error.billId,
+      billTotal: { before: await storedOrderTotal(tx, error.billId), after: error.after },
+    });
+  });
 }
 
 async function makeNowCancellations(
@@ -155,48 +204,23 @@ async function makeNowCancellations(
   ];
 }
 
-function oneOf<T extends string>(value: unknown, choices: readonly T[], field: string): T {
-  if (typeof value !== "string" || !choices.includes(value as T)) throw invalid(field);
-  return value as T;
-}
-
 function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAsk {
-  const outcome = oneOf(body.outcome, ["remove_charge", "keep_charge"], "outcome");
-  if (body.preparationStarted !== undefined && typeof body.preparationStarted !== "boolean")
-    throw invalid("preparationStarted");
-  if (body.refundHandoff !== undefined && typeof body.refundHandoff !== "boolean")
-    throw invalid("refundHandoff");
-  if (body.refundHandoff === true && outcome !== "keep_charge") throw invalid("refundHandoff");
+  const outcome = parseOutcome(body);
+  const preparationStarted = parseFlag(body, "preparationStarted");
+  const refundHandoff = parseFlag(body, "refundHandoff");
+  if (refundHandoff === true && outcome !== "keep_charge") throw invalid("refundHandoff");
   if (typeof body.quantity !== "string") throw invalid("quantity");
-  if (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 500))
-    throw invalid("note");
-  if (
-    body.approver !== undefined &&
-    (body.approver === null || typeof body.approver !== "object" || Array.isArray(body.approver))
-  )
-    throw invalid("approver");
-  const approver = parseDrawerOverride(
-    body.approver as { personId?: unknown; pin?: unknown } | undefined,
-  );
-  const reasonId =
-    body.reasonId === undefined
-      ? undefined
-      : requireBodyUuid(body.reasonId, "reasonId").toLowerCase();
-  if (
-    body.lineIds !== undefined &&
-    (!Array.isArray(body.lineIds) || body.lineIds.some((id) => typeof id !== "string"))
-  )
-    throw invalid("lineIds");
-  const lineIds = (body.lineIds as string[] | undefined)?.map((id) =>
-    requireBodyUuid(id, "lineIds").toLowerCase(),
-  );
+  const note = parseNote(body);
+  const approver = parseApprover(body);
+  const reasonId = parseReasonId(body);
+  const lineIds = parseLineIds(body);
   const withFree = parseWithFree(body.withFree);
   const expectedContext = parseCancellationContext(body.expectedContext);
-  if (body.refundHandoff === true && expectedContext.billStatus !== "settled")
+  if (refundHandoff === true && expectedContext.billStatus !== "settled")
     throw invalid("refundHandoff");
   if (
     outcome === "remove_charge" &&
-    (expectedContext.stage === "started" || body.preparationStarted === true) &&
+    (expectedContext.stage === "started" || preparationStarted === true) &&
     reasonId === undefined
   )
     throw invalid("reasonId");
@@ -204,8 +228,8 @@ function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAs
     quantity: body.quantity,
     expectedEdit: counter ? null : parseBillEditExpected(body.expectedEdit),
     outcome,
-    refundHandoff: body.refundHandoff as boolean | undefined,
-    preparationStarted: body.preparationStarted as boolean | undefined,
+    refundHandoff,
+    preparationStarted,
     ...(counter
       ? {}
       : {
@@ -220,11 +244,8 @@ function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAs
     ...(withFree === undefined ? {} : { withFree }),
     submissionId: submissionIdOf(body),
     reasonId,
-    note: body.note as string | undefined,
-    approver:
-      approver === undefined
-        ? undefined
-        : { ...approver, personId: approver.personId.toLowerCase() },
+    note,
+    approver,
   };
 }
 
@@ -357,9 +378,7 @@ export function mountLineCancelApi(
       const lineId = requireBodyUuid(c.req.param("lineId"), "lineId").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const ask = parseAsk(body, counter);
-      if (body.closeConfirmed !== undefined && typeof body.closeConfirmed !== "boolean")
-        throw invalid("closeConfirmed");
-      const closeConfirmed = body.closeConfirmed === true;
+      const closeConfirmed = parseFlag(body, "closeConfirmed") === true;
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const [line] = await deps.db
         .select({ billId: workingOrderLines.workingOrderId })
@@ -412,59 +431,28 @@ export function mountLineCancelApi(
                     attempts,
                   )
                 : undefined;
-            const cancel = (askBeforeClosing: boolean) =>
-              cancelItem(
-                tx,
-                cfg,
-                target,
-                lineId,
-                {
-                  ...ask,
-                  admission: deps.admission,
-                  approver: withCheckUnder(ask.approver, checked, attempts),
-                  refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
-                },
-                session.personId,
-                deps.attendance === undefined
-                  ? undefined
-                  : { recorder: deps.attendance, clock: deps.clock },
-                {
-                  fallbackLocale: requestLocale(c, deps),
-                  completeAdjustment: async (billId) => {
-                    const invoice = await issueIfFullyPaid(
-                      tx,
-                      fiscal,
-                      cfg,
-                      billId,
-                      session.personId,
-                      askBeforeClosing
-                        ? {
-                            beforeClosing: async () => {
-                              throw new WouldClose(billId, await storedOrderTotal(tx, billId));
-                            },
-                          }
-                        : {},
-                    );
-                    await replayPrepayMadeHere(tx, { madeHereSink: madeHereSinkFor(c) }, billId);
-                    return invoice;
-                  },
-                },
-              );
-            if (closeConfirmed || ask.outcome !== "remove_charge") return cancel(false);
-            // The savepoint undoes the cancel, so the bill's total is read again as it stood.
-            return await withRecoverableWrite(
+            return cancelCompletingBill(
               tx,
-              () => cancel(true),
-              async (error) => {
-                if (!(error instanceof WouldClose)) throw error;
-                throw new AppError("bill.cancel_would_close", {
-                  workingOrderId: error.billId,
-                  billTotal: {
-                    before: await storedOrderTotal(tx, error.billId),
-                    after: error.after,
+              { fiscal, cfg, operatorId: session.personId },
+              !closeConfirmed && ask.outcome === "remove_charge",
+              (completeAdjustment) =>
+                cancelItem(
+                  tx,
+                  cfg,
+                  target,
+                  lineId,
+                  {
+                    ...ask,
+                    admission: deps.admission,
+                    approver: withCheckUnder(ask.approver, checked, attempts),
+                    refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
                   },
-                });
-              },
+                  session.personId,
+                  deps.attendance === undefined
+                    ? undefined
+                    : { recorder: deps.attendance, clock: deps.clock },
+                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+                ),
             );
           },
           log,

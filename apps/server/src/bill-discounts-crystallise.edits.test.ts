@@ -20,7 +20,7 @@ import {
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { observedCancelItem } from "./testing/cancel-line.js";
+import { cancelItemsRequest, observedCancelItem } from "./testing/cancel-line.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { observedGroupCompositionBody } from "./testing/group-composition-fixture.js";
 import { observedGroupSubmitBody } from "./testing/group-submit-fixture.js";
@@ -291,6 +291,18 @@ describe("while a card payment is pending, every edit that changes what the bill
       { ...body, reasonId: voidReason },
     );
     expectRefused(cancelled);
+    expect(snapshot(p.tabId)).toEqual(p.before);
+  });
+
+  it("cancelling several dishes: POST /api/parties/:id/cancel-items", async () => {
+    const p = await paying();
+    const { path, body } = await cancelItemsRequest(
+      venue.db,
+      p.tabId,
+      [await lineIdOf(venue, p.tabId, 1), await lineIdOf(venue, p.tabId, 2)],
+      { reasonId: voidReason },
+    );
+    expectRefused(await send(venue.app, venue.cookie, "POST", path, body));
     expect(snapshot(p.tabId)).toEqual(p.before);
   });
 

@@ -302,6 +302,42 @@ export async function cancelItemHttp(
 }
 
 /**
+ * The request cancelling several dishes of a table's bill, read as it stands now. A dish is named
+ * by its line, or by every portion line of its till row.
+ */
+export async function cancelItemsRequest(
+  db: Database,
+  billId: string,
+  dishes: readonly (string | readonly string[])[],
+  overrides: Record<string, unknown> = {},
+) {
+  return withTransaction(db, async (tx) => {
+    const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    const partyId = bill!.partyId!;
+    const named = [];
+    for (const dish of dishes) {
+      const row = typeof dish === "string" ? undefined : [...dish];
+      const lineId = row === undefined ? (dish as string) : row[0]!;
+      named.push({
+        lineId,
+        ...(row === undefined ? {} : { lineIds: row }),
+        expectedContext: await readCancellationContext(tx, partyId, lineId, row),
+      });
+    }
+    const body: Record<string, unknown> = {
+      submissionId: randomUUID(),
+      expectedEdit: await readBillEditState(tx, billId),
+      expectedPartyRevision: await partyRevision(tx, partyId),
+      expectedBillRevision: bill!.revision,
+      outcome: "remove_charge",
+      dishes: named,
+      ...overrides,
+    };
+    return { path: `/api/parties/${partyId}/cancel-items`, body };
+  });
+}
+
+/**
  * Cancels all of line `lineNo` of a settled bill keeping its charge, with the Refund tick, through
  * {@link cancelItem}, as Cancel and refund does; answers the cancel's id for a refund to name.
  */

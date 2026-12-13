@@ -1114,9 +1114,12 @@ payment's day, no later than the day the business day ended; what is left is bui
 review of #5763):
 
 - **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
-  (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
-  11 December: 6.00 paid on 10 December, the Burger cancelled on 11 December, an F2 of 6.00 filed
-  11-12-2026 with no sale date, whether or not the bill was opened on the 10th.
+  (`cancelCompletingBill`, `line-cancel-api.ts`) passes no payment moment, unchanged since #5662.
+  Tried on #5763's branch, 11 December: 6.00 paid on 10 December, the Burger cancelled on
+  11 December, an F2 of 6.00 filed 11-12-2026 with no sale date, whether or not the bill was opened
+  on the 10th. Cancelling several in one request does the same: 2.00 paid on 11 December, two dishes
+  cancelled on 12 December, a receipt dated 12-12-2026 with no sale date (run by a review,
+  12 December).
 - **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt, and the
   receipt for the items paid for, are issued when the card completes, with no meal end from the
   printed bill (read, not run). Paid in cash or by a hand-keyed card, both take the printed
@@ -1126,6 +1129,16 @@ review of #5763):
 - **Other issues that pass no meal end** (read, not run): moving dishes off a bill
   (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
   the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
+
+## Taking the whole charge of a dish off a reopened bill whose receipt lists it fails
+
+On a bill reopened in place, cancelling all of a dish line its issued receipt lists, with the charge
+taken off, answers `500 server.internal` and cancels nothing. Cancelling one of a line's two portions
+works. The single-dish route does it at main `d62ffc7919` as well, and the route for several dishes
+does the same (run 12 December on the fixture of `reopened-party-guard.test.ts`, its Tarta). The cause
+is the foreign key from `sale_line_dishes`, the append-only link from a receipt's line to its dishes:
+with that dish's link removed by hand, the same request took the dish off. Reported to the watcher for
+lane L (A1950).
 
 ## Decisions and deliberate limits
 
