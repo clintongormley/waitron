@@ -36,7 +36,7 @@ export async function cancelBill(
       reason: "article_80",
       personId: operatorId,
     });
-  await stopDepartureKitchen(tx, cfg, [billId], operatorId, true);
+  if (bill.status !== "open") await stopDepartureKitchen(tx, cfg, [billId], operatorId, true);
   await recordOrderCancelled(tx, deps, cfg, billId, operatorId, reason);
   if (!waits) await endCancelledBill(tx, cfg, { billId, partyId }, deps.log);
 }
