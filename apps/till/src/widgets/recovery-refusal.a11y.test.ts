@@ -44,17 +44,19 @@ for (const locale of ["en", "es"] as const)
             theme,
           );
           await expectNoA11yViolations(host);
-          const words = el
-            .shadowRoot!.querySelector("wt-form-actions")!
-            .shadowRoot!.querySelector("[data-manager-finalises]")!;
-          expect(words.textContent).toBe(
-            t(
-              capabilities.length > 0
-                ? "bill_pay.recheck_or_manager"
-                : "bill_pay.manager_finalises",
-            ),
+          const actions = el.shadowRoot!.querySelector<HTMLElement & { error: unknown }>(
+            "wt-form-actions",
+          )!;
+          const words = t(
+            capabilities.length > 0 ? "bill_pay.recheck_or_manager" : "bill_pay.manager_finalises",
           );
-          const box = words.getBoundingClientRect();
+          expect(typeof actions.error).toBe("string");
+          const said = actions.error as string;
+          expect(said.slice(-words.length - 2)).toBe(`. ${words}`);
+          const drawn = actions.shadowRoot!.querySelector("till-foot-refusal")!;
+          await drawn.updateComplete;
+          expect(drawn.textContent!.trim()).toBe(said);
+          const box = drawn.shadowRoot!.querySelector("wt-banner")!.getBoundingClientRect();
           expect(box.width).toBeGreaterThan(0);
           expect(box.left).toBeGreaterThanOrEqual(0);
           expect(box.right).toBeLessThanOrEqual(width);

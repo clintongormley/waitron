@@ -40,7 +40,7 @@ interface Confirmation {
   equipment: Fragment;
   receipt: Fragment;
   recovery: Fragment;
-  bottom: string | TemplateResult;
+  bottom: string;
   readerName?: string;
   collecting: boolean;
   showTip: boolean;

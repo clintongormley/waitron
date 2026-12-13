@@ -1,5 +1,5 @@
 import { isDashboardPath } from "@waitron/shared";
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 
 export interface RecoveryRefusal {
@@ -52,10 +52,10 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
 export function orManagerFinalises(
   message: string,
   checkAgain: "pressed" | "unavailable" | null,
-): string | TemplateResult {
+): string {
   if (checkAgain === null || message === "") return message;
   const words = t(
     checkAgain === "pressed" ? "bill_pay.recheck_or_manager" : "bill_pay.manager_finalises",
   );
-  return html`${message} <span data-manager-finalises>${words}</span>`;
+  return `${message} ${words}`;
 }

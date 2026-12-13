@@ -1363,6 +1363,12 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   /** What the red line says, as a person reads it. */
   const line = (el: TillPresentedPayDialog) =>
     text(actions(el).shadowRoot!.querySelector('[role="alert"]'));
+  /** How the red box lays out its words: one message, of any number of sentences, is `sentence`. */
+  const layout = async (el: TillPresentedPayDialog) => {
+    const box = actions(el).shadowRoot!.querySelector("till-foot-refusal")!;
+    await box.updateComplete;
+    return box.shadowRoot!.querySelector("wt-banner")!.getAttribute("holds");
+  };
 
   it("says nothing of a manager until Check again has come back with no outcome, then offers both", async () => {
     const el = await mount({ readerOnly: true, refusal: null });
@@ -1372,6 +1378,8 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     await el.updateComplete;
 
     expect(line(el)).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
+    expect(actions(el).error).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
+    expect(await layout(el)).toBe("sentence");
     expect(text(charge(el))).toBe(t("bill_pay.recheck"));
     expect(recovery(el)).toBeNull();
   });
@@ -1411,6 +1419,8 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       expect(card === null || card.disabled).toBe(true);
       expect(recovery(el)).toBeNull();
       expect(line(el)).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
+      expect(actions(el).error).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
+      expect(await layout(el)).toBe("sentence");
     },
   );
 

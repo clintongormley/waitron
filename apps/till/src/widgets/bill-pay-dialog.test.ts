@@ -3150,6 +3150,14 @@ describe("till-bill-pay-dialog: the locked confirmation (A796 default 7)", () =>
         text(root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("[data-error]")),
       )
       .toBe(`${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`);
+    expect(actions(el).error).toBe(
+      `${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+    );
+    const drawn = root(el)
+      .querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("till-foot-refusal")!;
+    await drawn.updateComplete;
+    expect(drawn.shadowRoot!.querySelector("wt-banner")!.getAttribute("holds")).toBe("sentence");
   });
 
   for (const locale of ["es", "en"] as const) {
