@@ -58,6 +58,11 @@ import {
 import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
+import {
+  readCounterBill,
+  refuseStaleRevision,
+  type ClosingBill,
+} from "./close-without-paying-counter.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
 import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
@@ -75,7 +80,6 @@ import {
   readBillsOfParties,
   requireOpenParty,
   runServiceCommand,
-  type FamilyBill,
 } from "./parties.js";
 import {
   correctiveReceiptPrints,
@@ -253,12 +257,15 @@ export interface CloseWithoutPayingView {
 
 export type PreparedClose = {
   view: CloseWithoutPayingView;
-  partyId: string;
-  /** The party's revision before any dish came off, which moves it. */
+  /** Null for a bill with no table. */
+  partyId: string | null;
+  /** The party's revision before any dish came off, which moves it; the bill's own with no party. */
   revision: number;
-  bill: FamilyBill;
-  /** The party's bills. */
-  bills: FamilyBill[];
+  /** The bill's own revision, read before any dish came off. */
+  billRevision: number;
+  bill: ClosingBill;
+  /** The party's bills; the bill alone with no party. */
+  bills: ClosingBill[];
   reading: TrustedReading;
   /** Every right closing needs; a cancel needs exactly one. */
   rights: CloseRight[];
@@ -323,20 +330,22 @@ export async function prepareCloseWithoutPaying(
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   const [order] = await tx
-    .select({ partyId: workingOrders.partyId })
+    .select({ partyId: workingOrders.partyId, billRevision: workingOrders.revision })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   if (order === undefined) throw new AppError("tab.not_open", { tabId: billId });
-  const { partyId } = order;
-  if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
-  if (await isReopenedIn(tx, partyId, billId))
+  const { partyId, billRevision } = order;
+  if (partyId !== null && (await isReopenedIn(tx, partyId, billId)))
     throw new AppError("bill.reopened", { workingOrderId: billId });
-  const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
+  const bills =
+    partyId === null
+      ? [await readCounterBill(tx, billId)]
+      : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
   if (!billOwes(bill) || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
-  await requireOpenParty(tx, partyId);
-  const revision = await partyRevision(tx, partyId);
+  if (partyId !== null) await requireOpenParty(tx, partyId);
+  const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await requireBillEditors(
     tx,
@@ -347,7 +356,7 @@ export async function prepareCloseWithoutPaying(
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
-  const saved = await savedDishes(tx, partyId, billId);
+  const saved = partyId === null ? [] : await savedDishes(tx, partyId, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
@@ -379,6 +388,7 @@ export async function prepareCloseWithoutPaying(
     },
     partyId,
     revision,
+    billRevision,
     bill,
     bills,
     reading,
@@ -480,7 +490,7 @@ async function workOutOnReceipt(
 async function workOutWithNoReceipt(
   tx: Transaction,
   cfg: DeviceRequestConfig,
-  { workingOrderId: billId, status }: FamilyBill,
+  { workingOrderId: billId, status }: ClosingBill,
   operatorId: string,
   { onAccount, paid }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
@@ -668,8 +678,11 @@ export interface CloseWithoutPayingRequest {
   ending: CloseWithoutPayingView["ending"];
   /** {@link CloseWithoutPayingView.shown} as the till read it. */
   shown: string;
-  expectedPartyRevision: number;
-  /** The edit state of every bill of the party, as {@link leaveUnpaid} takes it. */
+  /** Sent for a bill at a table; `expectedRevision`, the bill's own, for one with none. */
+  expectedPartyRevision?: number;
+  expectedRevision?: number;
+  /** The edit state of every bill of the party, or of the bill with none, as {@link leaveUnpaid}
+   * takes it. */
   expectedEdits: BillEditExpected[];
   /** The one approver of every right the operator lacks. */
   override?: Override;
@@ -716,17 +729,16 @@ export async function closeWithoutPaying(
         operatorId,
         req.expectedEdits.filter((edit) => edit.billId === billId),
       );
-      const { view, partyId, revision, bill, bills, reading } = prepared;
+      const { view, partyId, bill, bills, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
-      if (revision !== req.expectedPartyRevision)
-        throw new AppError("party.out_of_date", { partyId, revision });
+      refuseStaleRevision(billId, prepared, req);
       if (cancels) {
         if (prepared.saleId === null) await refuseBillHoldingMoney(tx, [billId]);
         approvedBy = await approved(prepared.rights[0]!);
       }
-      await bumpPartyRevision(tx, partyId);
+      if (partyId !== null) await bumpPartyRevision(tx, partyId);
       const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
       if (prepared.saleId !== null && prepared.corrective !== null) {
         const { saleId, corrective } = prepared;

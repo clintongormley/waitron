@@ -61,7 +61,6 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
-  counterOrder,
   inTx,
   placeByHand,
   revisionOf,
@@ -347,14 +346,6 @@ describe("the read's guards", () => {
     await read(bill);
     await arrange(bill);
     expect((await ask(bill.tabId)).body).toMatchObject({ error: { code } });
-  });
-});
-
-it("refuses a bill with no table", async () => {
-  const billId = await counterOrder(venue, "Burger");
-  expect(await ask(billId)).toEqual({
-    status: 409,
-    body: { error: { code: "bill.not_at_table", params: { workingOrderId: billId } } },
   });
 });
 

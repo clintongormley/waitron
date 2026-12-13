@@ -176,7 +176,7 @@ export async function issueOwing(
 /**
  * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00;
  * stops its kitchen work, or with `stopEveryDish` every dish not served, and closes the party when
- * nothing else keeps it open.
+ * nothing else keeps it open. A bill with no party answers `closed`.
  */
 export async function leaveUnpaid(
   tx: Transaction,
@@ -190,7 +190,7 @@ export async function leaveUnpaid(
     saleId: SaleId;
     due: Decimal;
     owed: Decimal;
-    partyId: string;
+    partyId: string | null;
     expectedEdits: BillEditExpected[];
     reason: string;
     operatorId: string;
@@ -239,6 +239,7 @@ export async function leaveUnpaid(
       and(inArray(workingOrders.id, stopped.kitchenBillIds), isNull(workingOrders.collectedAt)),
     );
   await clearBillRequestIfPaid(tx, billId, deps.log);
+  if (partyId === null) return { state: "closed", departures };
   const readiness = await readPartyFinishReadiness(tx, {
     partyId,
     expectedPartyRevision: await partyRevision(tx, partyId),
@@ -355,7 +356,7 @@ async function insertDeparture(
   saleId: SaleId,
   amount: Decimal,
   common: {
-    partyId: string;
+    partyId: string | null;
     reason: string;
     recordedBy: string;
     authorizedBy: string;
