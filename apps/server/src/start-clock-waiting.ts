@@ -260,7 +260,9 @@ function renderWaitingPage(
       body:
         setupEntry === undefined
           ? `<p role="alert">${escapeHtml(setRefused)}</p>${leaveWhenDone(destination)}`
-          : `<div id="restore-clock-waiting" data-restore-clock="${mount}"></div><script type="module" src="${RESTORE_CLOCK_ASSETS}/${setupEntry}"></script>`,
+          : `<div id="restore-clock-waiting" data-restore-clock="${mount}"></div>
+<script>document.getElementById("restore-clock-waiting").dataset.receivedAt = performance.now();</script>
+<script type="module" src="${RESTORE_CLOCK_ASSETS}/${setupEntry}"></script>`,
     },
     query,
   );

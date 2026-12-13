@@ -619,8 +619,9 @@ export class SetupApi {
   restoreClock<T>(
     route: "challenge" | "compare" | "confirm" | "set",
     body: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<T> {
-    return this.#request<T>(`/restore-clock/${route}`, "POST", body);
+    return this.#request<T>(`/restore-clock/${route}`, "POST", body, {}, signal);
   }
 
   getStatus(signal?: AbortSignal): Promise<SetupStatus> {

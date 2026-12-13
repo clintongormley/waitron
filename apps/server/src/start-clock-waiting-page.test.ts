@@ -70,6 +70,7 @@ async function open(
     stateDir?: string;
     destination?: string;
     missingAssets?: boolean;
+    delaySetupMs?: number;
   } = {},
 ) {
   const started = Date.now();
@@ -118,6 +119,12 @@ async function open(
       body: Buffer.from(await res.arrayBuffer()),
     });
   });
+  if (options.delaySetupMs !== undefined) {
+    await page.route(/\/restore-clock-ui\/assets\/index-[^/]+\.js$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, options.delaySetupMs));
+      await route.fallback();
+    });
+  }
   await page.clock.install({ time: NOON_MS });
   if (options.paused) {
     const installedTime = await page.evaluate(() => Date.now());
@@ -126,7 +133,9 @@ async function open(
     await page.clock.pauseAt(installedTime);
     await page.clock.setSystemTime(NOON_MS);
   }
-  const response = await page.goto(options.destination ?? "http://waitron.local:8080/pos/");
+  const response = await page.goto(options.destination ?? "http://waitron.local:8080/pos/", {
+    timeout: 2500 + (options.delaySetupMs ?? 0),
+  });
   return { ...subject, sets, control, response };
 }
 
@@ -476,4 +485,29 @@ it("can leave the waiting page when the box starts even if the Setup build is un
     box.control.finished = true;
     await page.clock.runFor(5000);
     await page.getByRole("heading", { name: "Trading" }).waitFor({ timeout: 2000 });
+  }));
+
+it("stops the master-key spinner when the box does not answer a confirmation", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0);
+    await page.route("**/restore-clock/confirm", () => {});
+    const request = page.waitForRequest("**/restore-clock/confirm", { timeout: 5000 });
+    await button(page, "Yes").click();
+    await enterKey(page, KEY);
+    await request;
+    await page.getByText(words.setRefused, { exact: true }).waitFor({ timeout: 7500 });
+    expect(await button(page, words.keyContinue).getAttribute("aria-busy")).not.toBe("true");
+    await button(page, "Close").click();
+    expect(await button(page, "Yes").isVisible()).toBe(true);
+    expect(await keyField(page).count()).toBe(0);
+  }));
+
+it("compares the readings from the page response even if the Setup entry loads slowly", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0, { delaySetupMs: 3500 });
+    await button(page, "Yes").waitFor();
+    const readings = await clock(page).locator("dd").allTextContents();
+    const seconds = readings.map((text) => Number(text.slice(-2)));
+    expect(seconds).toHaveLength(2);
+    expect(Math.abs(seconds[0]! - seconds[1]!)).toBeLessThanOrEqual(1);
   }));

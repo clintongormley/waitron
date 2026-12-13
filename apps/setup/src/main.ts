@@ -27,10 +27,12 @@ startWithPopover(
     if (waiting?.dataset.restoreClock !== undefined) {
       setLocale(document.documentElement.lang);
       const languages = document.querySelector(".box-languages");
+      const page = JSON.parse(waiting.dataset.restoreClock) as RestoreClockPage;
+      const receivedAt = Number(waiting.dataset.receivedAt);
+      // The box's reading predates the bundle, so carry it forward over the wait for the script.
+      if (Number.isFinite(receivedAt)) page.boxAt += Math.max(0, performance.now() - receivedAt);
       render(
-        html`<setup-restore-clock-waiting
-          .page=${JSON.parse(waiting.dataset.restoreClock) as RestoreClockPage}
-          .api=${new SetupApi("", transport)}
+        html`<setup-restore-clock-waiting .page=${page} .api=${new SetupApi("", transport)}
           >${languages}</setup-restore-clock-waiting
         >`,
         waiting,

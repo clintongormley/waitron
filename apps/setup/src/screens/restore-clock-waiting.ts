@@ -23,6 +23,10 @@ export interface RestoreClockPage {
   clockLines: Record<string, string>;
 }
 
+const READ_WAIT_MS = 5000;
+// The set request must outlast the host clock setter's 20-second wait.
+const SET_WAIT_MS = 25_000;
+
 type Choice = "yes" | "device";
 type ClockAnswer = {
   result?: string;
@@ -85,13 +89,17 @@ export class SetupRestoreClockWaiting extends LitElement {
     key: string,
     generation: number,
   ): Promise<ClockAnswer | undefined> {
-    const { id } = await this.api.restoreClock<{ id: string }>("challenge", { key });
+    const { id } = await this.api.restoreClock<{ id: string }>(
+      "challenge",
+      { key },
+      AbortSignal.timeout(READ_WAIT_MS),
+    );
     if (generation !== this.#generation) return undefined;
-    return this.api.restoreClock<ClockAnswer>(route, {
-      key,
-      challengeId: id,
-      instantMs: Date.now(),
-    });
+    return this.api.restoreClock<ClockAnswer>(
+      route,
+      { key, challengeId: id, instantMs: Date.now() },
+      AbortSignal.timeout(route === "set" ? SET_WAIT_MS : READ_WAIT_MS),
+    );
   }
 
   #clockLine(reason: string): string {
@@ -163,7 +171,7 @@ export class SetupRestoreClockWaiting extends LitElement {
         const response = await fetch(location.href, {
           cache: "no-store",
           headers: { accept: "text/html" },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(READ_WAIT_MS),
         });
         const html = new DOMParser().parseFromString(await response.text(), "text/html");
         const config =
@@ -194,7 +202,19 @@ export class SetupRestoreClockWaiting extends LitElement {
         this.view = { kind: "refused", text: this.page.keyRefused, checkAgain: true };
         return;
       }
-      this.view = { kind: "refused", text: actionError ?? this.page.setRefused, checkAgain: true };
+      if (
+        this.view.kind === "ask" &&
+        error instanceof DOMException &&
+        error.name === "TimeoutError"
+      ) {
+        this.view = { ...this.view, error: this.page.setRefused, checkAgain: true };
+      } else {
+        this.view = {
+          kind: "refused",
+          text: actionError ?? this.page.setRefused,
+          checkAgain: true,
+        };
+      }
     }
   }
 
@@ -202,7 +222,7 @@ export class SetupRestoreClockWaiting extends LitElement {
     const confirmed = this.view.kind === "done";
     const generation = this.#generation;
     const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 5000);
+    const deadline = setTimeout(() => controller.abort(), READ_WAIT_MS);
     try {
       const response = await fetch(this.page.destination, {
         cache: "no-store",
