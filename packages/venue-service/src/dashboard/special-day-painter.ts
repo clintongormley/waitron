@@ -283,7 +283,8 @@ export class SpecialDayPainter extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-4);
         overflow-y: auto;
-        padding: var(--wt-field-line-width-active);
+        /* Keep the Name field's outer focus ring inside the scroller. */
+        padding: var(--wt-space-1);
       }
       .dates {
         flex: 1 1 0;

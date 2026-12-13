@@ -1505,6 +1505,34 @@ it("puts the selected table's panel above the tables list, beside the canvas and
   expect([...sheet(el)!.children].map((c) => c.localName)).toEqual(["floor-plan-tables-panel"]);
 });
 
+it.each([1440, 390])(
+  "at %i px keeps the table Name focus ring inside the editor",
+  async (width) => {
+    await viewport(width, 844);
+    const el = await open();
+    if (width === 390) await expect.poll(() => sheet(el)).not.toBeNull();
+    await fromCanvas(el, "wt-table-select", { key: "m1" });
+    if (width === 390) await expandSheet(el);
+    const panel = tablePanel(el)!;
+    await panel.updateComplete;
+    const name = panel.shadowRoot!.querySelector("wt-input[name=table-name]")!;
+    name.shadowRoot!.querySelector("input")!.focus();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    const field = name.shadowRoot!.querySelector('[part="field"]')!;
+    const bounds = field.getBoundingClientRect();
+    const style = getComputedStyle(field);
+    const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    expect(style.outlineStyle).toBe("solid");
+    for (const clip of el.shadowRoot!.querySelectorAll(".side, .table-slot")) {
+      const edge = clip.getBoundingClientRect();
+      expect(
+        Math.min(bounds.left - edge.left, edge.right - bounds.right, bounds.top - edge.top),
+      ).toBeGreaterThanOrEqual(reach);
+    }
+  },
+);
+
 it("a panel's typed name goes into the draft and Undo takes the whole typing back", async () => {
   const el = await open();
   await fromCanvas(el, "wt-table-select", { key: "m1" });
