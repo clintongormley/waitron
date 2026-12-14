@@ -62,7 +62,6 @@ import {
 } from "./till-table-order-action-window.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
 import { columnInsets, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
-import { keyed } from "lit/directives/keyed.js";
 import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
@@ -649,7 +648,6 @@ export class TillTableOrderScreen extends LitElement {
   readonly #dock = new TableOrderDock(this, {
     pay: () => this.#pay,
     dishes: () => this.#draftDishes,
-    showingBill: () => this.#setMenu.showingBill,
     dragging: () => this.#drag.dragging,
     selecting: () => this.#selecting.active,
     selected: (line) => this.#selected.has(line),
@@ -959,7 +957,6 @@ export class TillTableOrderScreen extends LitElement {
     return this.productSelectable?.(product) !== false && sellsFrom(this.menus, product);
   }
 
-  @state() private setMenuBillView = false;
   readonly #setMenu = TillTableOrderScreen.setMenuDisplay(this);
 
   private static setMenuDisplay(screen: TillTableOrderScreen): TableOrderSetMenuDisplay {
@@ -968,25 +965,19 @@ export class TillTableOrderScreen extends LitElement {
       get shownBill() {
         return screen.#shownBill;
       },
-      get billView() {
-        return screen.setMenuBillView;
-      },
-      set billView(value) {
-        screen.setMenuBillView = value;
-      },
       draftLines: () => screen.#pay.billDraftLines(screen.#draftStore),
       held: () => screen.#undo.held,
       nameForLine: (line) => screen.#nameForLine(line),
       adjustable: () => screen.#adjustable(),
-      compMenu: (lineId, name) => screen.#compMenu(lineId, name),
-      discounts: () => screen.#discounts(),
     });
   }
 
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
     if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
-      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true });
+      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true }, () =>
+        this.#focusMenuOpener("[data-table-menu]"),
+      );
   };
 
   get #draftStore(): WorkingOrderStore | null {
@@ -1131,8 +1122,7 @@ export class TillTableOrderScreen extends LitElement {
         !store.editsLocked &&
         !store.sending &&
         !this.groupCommandBusy &&
-        !this.tablePayFirst &&
-        !this.#setMenu.showingBill,
+        !this.tablePayFirst,
       closeOpenRow: () => this.#openRow.close(),
     },
     this.#selected,
@@ -1158,8 +1148,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#selected,
   );
 
-  /** Selecting ends when its rows can no longer be chosen from: a lock, the Menu view on a phone,
-   * the set-menu Bill view, or the ticked dishes gone. */
+  /** Selecting ends when dishes are locked, hidden by Menu or no longer present. */
   #endSelectingIfShut(): void {
     if (!this.#selecting.active) {
       this.#selectionSent = false;
@@ -1170,7 +1159,6 @@ export class TillTableOrderScreen extends LitElement {
     if (
       store === null ||
       store.editsLocked ||
-      this.#setMenu.showingBill ||
       (!this.wide && this.view === "menu") ||
       this.#selected.size === 0
     ) {
@@ -1258,6 +1246,8 @@ export class TillTableOrderScreen extends LitElement {
       adjustable: () => screen.#adjustable(),
       openBillNaming: () => screen.#names.openBillNaming(),
       discount: (target) => screen.#adjust("discount", target, () => screen.#focusMenuOpener()),
+      setMenusToDiscount: () => screen.#setMenu.discountsAvailable(screen.#draftStore),
+      discountSetMenu: (lineId, name) => screen.#compMenu(lineId, name),
       serveRefused: () => screen.#serveRefused(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
@@ -1290,8 +1280,7 @@ export class TillTableOrderScreen extends LitElement {
       money: (amount) => screen.#money(amount),
       finishRefusal: () => screen.#billDocuments.finishRefusal(),
       mealEndOutcome: () => screen.#billDocuments.outcome(),
-      discountFoot: () =>
-        screen.#setMenu.showingBill ? nothing : discountFoot(screen.#discounts()),
+      discountFoot: () => discountFoot(screen.#discounts()),
       retryQuote: () => screen.#setMenu.retryQuote(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
@@ -1662,8 +1651,7 @@ export class TillTableOrderScreen extends LitElement {
         draft === null
           ? html`${this.#orderLead()}
             ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#focusNoteMenu)}
-            ${this.#setMenu.viewSwitch()} ${this.#setMenu.rows(null)}
-            ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
+            ${this.#setMenu.estimateNotice()} ${this.#sentView.render()}
             ${this.#pay.orderSummary(null)} `
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
@@ -1732,8 +1720,8 @@ export class TillTableOrderScreen extends LitElement {
       ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
       ${this.#orderLead()} ${separate ? nothing : this.#notices(false)}
       ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#focusNoteMenu)}
-      ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
-      <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
+      ${this.#setMenu.estimateNotice()}
+      <div class="order-dishes">
         ${this.#sentView.render(draft.lineCount > 0)}
         ${
           draft.lineCount === 0

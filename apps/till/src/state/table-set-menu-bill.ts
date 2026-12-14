@@ -45,6 +45,13 @@ export interface BillMenu {
   places: { term: TermsLine; dishes: BillDish[] }[];
 }
 
+export function namedBillMenus(menus: readonly BillMenu[]) {
+  return menus.map((menu, index) => ({
+    menu,
+    name: menus.length === 1 ? menu.name : menu.name + " " + (index + 1),
+  }));
+}
+
 export interface TableSetMenuBill {
   menus: BillMenu[];
   other: BillDish[];

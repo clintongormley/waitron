@@ -1,4 +1,3 @@
-import type { WtSelectingHeader } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
@@ -18,14 +17,8 @@ import {
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import {
-  draftRow,
-  mount,
-  resized,
-  showView,
-  tickToSelect,
-} from "./till-table-order-screen.test-helpers.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { draftRow, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -45,107 +38,84 @@ it("keeps the held set-menu tile available after the regular menu ends", async (
   await expect.element(order.getByRole("button", { name: /Daily menu/ })).toBeVisible();
 });
 
-it("shows an unsent dish in Bill and the same included price in Courses while a quote is unavailable", async () => {
-  const draft = new WorkingOrderStore();
-  draft.appendLines([seaBass]);
-  const { el } = await mount({
-    party: switcherParty,
-    handheld: true,
-    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
-    draftStore: draft,
-    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
-  });
-  await showView(el, "order", { ifShown: true });
-  const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
-  expect(pane.querySelector("till-set-menu-counts")).toBeNull();
-  expect(pane.querySelector("till-set-menu-bill-view")).toBeNull();
-  const order = page.elementLocator(el);
-  const views = order.getByRole("radiogroup", { name: "Courses or Bill" });
-  const courses = views.getByRole("radio", { name: "Courses", exact: true });
-  const billChoice = views.getByRole("radio", { name: "Bill", exact: true });
-  await expect.element(courses, { timeout: 3000 }).toHaveAttribute("aria-checked", "true");
-  await expect.element(order.getByText("Courses or Bill", { exact: true })).not.toBeInTheDocument();
-  const courseChoice = (await courses.element()) as HTMLElement;
-  expect(courseChoice.getBoundingClientRect().width).toBeCloseTo(
-    (await billChoice.element()).getBoundingClientRect().width,
-  );
-  const billControls = pane.getBoundingClientRect();
-  const viewBar = (await views.element()).getBoundingClientRect();
-  const padding = Number.parseFloat(getComputedStyle(pane).paddingInlineStart);
-  expect(viewBar.left).toBeCloseTo(billControls.left + padding);
-  expect(viewBar.right).toBeCloseTo(billControls.right - padding);
-  const row = draftRow(el, 0)!;
-  const price = row.querySelector(".row-price")!;
-  expect(price.textContent?.trim()).toBe("in menu");
-  expect(getComputedStyle(price).fontSize).toBe("15px");
-
-  courseChoice.focus();
-  await userEvent.keyboard("{ArrowRight}");
-  await expect.element(billChoice).toHaveAttribute("aria-checked", "true");
-  const listing = order.getByRole("region", { name: "Bill", exact: true });
-  await expect.element(listing.getByText(/^Sea bass/)).toBeVisible();
-  await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
-  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
-  expect(pane.querySelector("[data-round-controls]")?.checkVisibility()).toBe(false);
-  const dock = page.elementLocator(el.shadowRoot!.querySelector("[data-order-dock]")!);
-  await expect.element(dock.getByText("€47.00", { exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Pay €47.00", exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
-  expect(el.shadowRoot!.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
-
-  el.orderId = "wo-5";
-  el.bills = [...el.bills, partyBill("wo-5", 2, "47.00", { setMenus: bill })];
-  await el.updateComplete;
-  await showView(el, "order", { ifShown: true });
-  await expect.element(courses).toHaveAttribute("aria-checked", "true");
-});
+it.each([
+  ["phone", 390, true],
+  ["wide till", 1280, false],
+] as const)(
+  "keeps set-menu dishes and Pay on Order at %s without a view chooser",
+  async (_, width, handheld) => {
+    await resizeTestWindow(width);
+    const draft = new WorkingOrderStore();
+    draft.appendLines([seaBass]);
+    const { el, host } = await mount({
+      party: switcherParty,
+      handheld,
+      bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+      draftStore: draft,
+      setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+    });
+    host.style.width = `${width}px`;
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    const order = page.elementLocator(el);
+    await expect.element(order.getByText(/^Sea bass$/)).toBeVisible();
+    await expect
+      .element(order.getByRole("button", { name: "Pay €47.00", exact: true }))
+      .toBeVisible();
+    const price = draftRow(el, 0)!.querySelector(".row-price")!;
+    expect(price.textContent?.trim()).toBe("in menu");
+    expect(getComputedStyle(price).fontSize).toBe("15px");
+    await expect.element(order.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
+    expect(order.getByRole("radiogroup", { name: "Courses or Bill" }).elements()).toHaveLength(0);
+  },
+);
 
 it.each([
   ["en-GB", "light", en],
   ["es-ES", "dark", es],
-] as const)(
-  "keeps the estimate notice and view switch accessible in %s",
-  async (locale, theme, strings) => {
-    const previous = currentLocale();
-    try {
-      setLocale(locale);
-      const { el, host } = await mountWidget<TillTableOrderScreen>(
-        "till-table-order-screen",
-        {
-          party: switcherParty,
-          orderId: "wo-4",
-          bills: [
-            partyBill("wo-4", 1, "0.00", {
-              setMenus: { ...bill, setMenus: [], dishes: [], exact: false },
-            }),
-          ],
-          draftStore: new WorkingOrderStore(),
-        },
-        theme,
-      );
-      await showView(el, "order", { ifShown: true });
-      const order = page.elementLocator(el);
-      await expect
-        .element(order.getByText(strings["set_menu.none_maybe_cheaper"], { exact: true }))
-        .toBeVisible();
-      await expectNoA11yViolations(host);
+] as const)("keeps the estimate notice accessible in %s", async (locale, theme, strings) => {
+  const previous = currentLocale();
+  try {
+    setLocale(locale);
+    const { el, host } = await mountWidget<TillTableOrderScreen>(
+      "till-table-order-screen",
+      {
+        party: switcherParty,
+        orderId: "wo-4",
+        bills: [
+          partyBill("wo-4", 1, "0.00", {
+            setMenus: { ...bill, setMenus: [], dishes: [], exact: false },
+          }),
+        ],
+        draftStore: new WorkingOrderStore(),
+      },
+      theme,
+    );
+    await showView(el, "order", { ifShown: true });
+    const order = page.elementLocator(el);
+    await expect
+      .element(order.getByText(strings["set_menu.none_maybe_cheaper"], { exact: true }))
+      .toBeVisible();
+    await expectNoA11yViolations(host);
 
-      el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
-      await el.updateComplete;
-      await expect
-        .element(order.getByRole("radiogroup", { name: strings["set_menu.view_switch"] }))
-        .toBeVisible();
-      await expectNoA11yViolations(host);
-    } finally {
-      setLocale(previous);
-    }
-  },
-);
+    el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
+    await el.updateComplete;
+    await expect
+      .element(order.getByText(strings["set_menu.none_maybe_cheaper"], { exact: true }))
+      .not.toBeInTheDocument();
+    await expectNoA11yViolations(host);
+  } finally {
+    setLocale(previous);
+  }
+});
 
-it("keeps the bill balance below its total and the table balance above Pay on a till", async () => {
+it("keeps the bill balance separate from the table balance above Pay on a till", async () => {
   await resizeTestWindow(1180, 800);
   const { el, host } = await mount({
     party: { ...switcherParty, outstanding: "27.00" },
+    lines: Array.from({ length: 16 }, (_, index) =>
+      savedDish(`sent-${index}`, index + 10, `Dish ${index}`),
+    ),
     bills: [partyBill("wo-4", 1, "27.00", { setMenus: bill, total: "47.00", hasPayments: true })],
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
@@ -154,19 +124,10 @@ it("keeps the bill balance below its total and the table balance above Pay on a 
   await resized(el);
   expect(el.wide).toBe(true);
   await showView(el, "order", { ifShown: true });
-  const order = page.elementLocator(el);
-  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-  const listing = order.getByRole("region", { name: "Bill", exact: true });
-  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
   // One bill owes, so Still to pay is not drawn; the bill's own balance due shows in its pay section.
   expect(el.shadowRoot!.querySelector("[data-party-outstanding]")).toBeNull();
   const amount = el.shadowRoot!.querySelector("[data-bill-payments] .amount")!;
-  const itemisation = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   expect(amount.textContent?.trim()).toBe("€27.00 to pay");
-  expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    itemisation.getBoundingClientRect().bottom,
-  );
-  expect(el.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
 
   el.party = { ...switcherParty, outstanding: "32.00" };
   el.bills = [...el.bills, partyBill("wo-5", 2, "5.00")];
@@ -186,7 +147,7 @@ it("keeps the bill balance below its total and the table balance above Pay on a 
   expect(still.getBoundingClientRect().top).toBeCloseTo(beforeScroll.top);
 });
 
-it("disables the Bill view's Send while the New order is sending or holds nothing it can send", async () => {
+it("disables the set-menu order’s Send while the New order is sending or holds nothing it can send", async () => {
   const draft = new WorkingOrderStore();
   draft.appendLines([seaBass]);
   const { el } = await mount({
@@ -196,9 +157,6 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
   await showView(el, "order", { ifShown: true });
-  const order = page.elementLocator(el);
-  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-  // One Send on the Bill view: the order foot's, counting what it sends.
   const sends = () =>
     el.shadowRoot!.querySelectorAll<HTMLElement & { disabled: boolean }>(
       '[data-draft-action="send-all"]',
@@ -224,110 +182,25 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
   await expect.poll(() => send().disabled).toBe(true);
 });
 
-it.each([
-  ["a till", 1280, false],
-  ["a handheld", 390, true],
-] as const)(
-  "the Bill view ends selecting on %s, leaving the selection foot's bin, Move and Send these off and keeping the foot's one Send",
-  async (_, width, handheld) => {
-    const draft = new WorkingOrderStore();
-    draft.appendLines([seaBass]);
-    const { el, host } = await mount({
-      party: switcherParty,
-      handheld,
-      bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
-      draftStore: draft,
-      setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
-    });
-    let reported = 0;
-    el.addEventListener("order-dock-resized", (event) => {
-      reported = (event as CustomEvent<number>).detail;
-    });
-    await resizeTestWindow(width);
-    host.style.width = `${width}px`;
-    await resized(el);
-    await showView(el, "order", { ifShown: true });
-    await tickToSelect(el);
-    const root = el.shadowRoot!;
-    const order = page.elementLocator(el);
-    const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
-    const kept = () => dock().parentElement!.style.getPropertyValue("--order-dock-size");
-    // Side by side the dock is under the order, so the rows keep no room for it; the app is still
-    // told its height.
-    const dockSize = () => (el.wide ? `${reported}px` : kept());
-    const drawnSize = () => `${Math.ceil(dock().getBoundingClientRect().height)}px`;
-    const allBar = [
-      "[data-draft-move]",
-      "[data-draft-remove]",
-      '[data-draft-action="fire-selected"]',
-    ];
-    const barControls = () => allBar.filter((selector) => root.querySelector(selector) !== null);
-    // The dock holds one foot and nothing else, and is exactly as tall as that foot.
-    const expectDockHolds = (foot: string) => {
-      const held = [...dock().children].flatMap((child) =>
-        child instanceof HTMLSlotElement ? child.assignedElements({ flatten: true }) : [child],
-      );
-      expect(held.map((child) => child.matches(foot))).toEqual([true]);
-      const height = dock().getBoundingClientRect().height;
-      expect(height).toBeGreaterThan(0);
-      expect(Math.abs(height - held[0]!.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
-    };
-    const sendOne = () => order.getByRole("button", { name: "Send 1", exact: true });
-    expect(barControls()).toEqual(allBar);
-    await expect.poll(dockSize).toBe(drawnSize());
-    expect(kept()).toBe(el.wide ? "0px" : drawnSize());
-    const withBar = dockSize();
-    expectDockHolds("[data-selection-foot]");
-
-    await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-    await el.updateComplete;
-    expect(barControls()).toEqual([]);
-    expect(root.querySelector<WtSelectingHeader>("wt-selecting-header")!.open).toBe(false);
-    expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
-    await expect.element(sendOne()).toBeEnabled();
-    await expect.poll(dockSize).toBe(drawnSize());
-    expect(parseFloat(dockSize())).toBeGreaterThan(0);
-    expect(withBar).not.toBe("0px");
-    expectDockHolds("[data-order-foot-bar]");
-
-    await userEvent.click(order.getByRole("radio", { name: "Courses", exact: true }));
-    await el.updateComplete;
-    expect(barControls()).toEqual([]);
-    expect(root.querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
-    expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
-    await expect.poll(dockSize).toBe(drawnSize());
-    expectDockHolds("[data-order-foot-bar]");
-  },
-);
-
-it("waits for the Bill rows before showing a newer total", async () => {
+it("waits for the bill's current rows before offering a set-menu discount", async () => {
+  const lines = [dailyLine("daily-1", 1), dailyLine("daily-2", 2)];
   const { el } = await mount({
     party: switcherParty,
     bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+    lines,
   });
   await showView(el, "order", { ifShown: true });
-  const order = page.elementLocator(el);
-  const openBill = order.getByRole("radio", { name: "Bill", exact: true });
-  await userEvent.click(openBill);
-  const listing = order.getByRole("region", { name: "Bill", exact: true });
-  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+  const picker = () => el.shadowRoot!.querySelector("[data-set-menu-discount]");
+  expect(picker()).not.toBeNull();
 
-  const savedView = el.shadowRoot!.querySelector("till-set-menu-bill-view");
   el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("till-set-menu-bill-view")).toBe(savedView);
-  expect(savedView?.shadowRoot?.querySelector("[data-comp-menu]")?.hasAttribute("disabled")).toBe(
-    true,
-  );
-  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+  expect(picker()).toBeNull();
 
-  el.lines = [
-    { ...dailyLine("burger", 4), name: "Burger", productId: "burger", unitPriceGross: "20.00" },
-  ];
+  el.lines = [...lines, savedDish("burger", 4, "Burger", { unitPriceGross: "20.00" })];
   el.revision = 1;
   await el.updateComplete;
-  await expect.element(listing.getByText("€67.00", { exact: true })).toBeVisible();
-  await expect.element(listing.getByText("Burger", { exact: true })).toBeVisible();
+  expect(picker()).not.toBeNull();
 });
 
 it("shows an unplaced dish's own price and its extra in the row and on Pay", async () => {
@@ -394,42 +267,14 @@ const dailyLine = (id: string, lineNo: number): TabLine => ({
   parentProductId: null,
 });
 
-async function savedMenuRows(status: "open" | "placed", discounts: PendingDiscountView[] = []) {
+it("hides set-menu discounts when the bill can no longer be adjusted", async () => {
   const { el } = await mount({
     party: switcherParty,
-    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill, status, discounts })],
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill, status: "placed" })],
     lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
-    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
   await showView(el, "order", { ifShown: true });
-  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
-  const rows = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  await rows.updateComplete;
-  const seen: AdjustDetail[] = [];
-  el.addEventListener("adjust", (event) => seen.push((event as CustomEvent<AdjustDetail>).detail));
-  return { el, rows, seen };
-}
-
-it("comps one saved set-menu row from Bill", async () => {
-  const { rows, seen } = await savedMenuRows("open");
-  const menu = rows.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
-    "wt-disclosure[data-bill-menu]",
-  )[1]!;
-  expect(menu.open).toBe(true);
-  expect(menu.querySelector("[data-cancel-line], [data-move-station]")).toBeNull();
-  const comp = menu.querySelector<HTMLElement>("[data-comp-menu]")!;
-  expect(comp.textContent?.trim()).toBe(en["comp.title"]);
-  await userEvent.click(comp);
-  expect(seen.map(({ kind, target }) => [kind, target.lineId, target.name, target.total])).toEqual([
-    ["comp", "daily-2", "Daily menu 2", "14.00"],
-  ]);
-  expect(seen[0]!.target.setMenu, "named bare, without its count").toBe(true);
-});
-
-it("shows the Menu row without Discount… when the bill can no longer be adjusted", async () => {
-  const { rows } = await savedMenuRows("placed");
-  expect(rows.shadowRoot!.querySelector("wt-disclosure[data-bill-menu]")).not.toBeNull();
-  expect(rows.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-set-menu-discount]")).toBeNull();
 });
 
 const menuDiscount = (
@@ -450,46 +295,24 @@ const menuDiscount = (
   ...over,
 });
 
-/** Every discount row the screen draws, in its own tree and the Bill view's. */
 async function discountRows(el: TillTableOrderScreen) {
-  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view");
-  const rows = [
-    ...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
-    ...(view?.shadowRoot?.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row") ?? []),
-  ];
+  const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
   return rows;
 }
 const labelOf = (row: TillBillDiscountRow) =>
   row.shadowRoot!.querySelector("[data-discount-label]")!.textContent!.trim();
 
-it("draws a set menu's discount once in Bill, under its set menu, and a gone set menu's at Bill's foot, marked", async () => {
-  const { el, rows: view } = await savedMenuRows("open", [
-    menuDiscount("d-menu", "daily-2"),
-    menuDiscount("d-gone", null, { holds: "set_menu_gone", takes: "0.00" }),
-  ]);
-  const rows = await discountRows(el);
-
-  expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-gone", "d-menu"]);
-  const menu = view.shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")[1]!;
-  const under = menu.nextElementSibling as TillBillDiscountRow;
-  expect(under.discount.id).toBe("d-menu");
-  expect(labelOf(under)).toBe("10%");
-  const gone = rows.find((row) => row.discount.id === "d-gone")!;
-  expect(gone.closest("[data-bill-discounts]")).not.toBeNull();
-  expect(labelOf(gone)).toBe("10% · Set menu");
-  expect(gone.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
-    "No longer applies",
-  );
-});
-
-it("draws a set menu's discount once in Courses, at the bill's foot by its set menu", async () => {
+it("draws a set menu's discount once and marks the one that no longer applies", async () => {
   const { el } = await mount({
     party: switcherParty,
     bills: [
       partyBill("wo-4", 1, "47.00", {
         setMenus: bill,
-        discounts: [menuDiscount("d-menu", "daily-2")],
+        discounts: [
+          menuDiscount("d-menu", "daily-2"),
+          menuDiscount("d-gone", null, { holds: "set_menu_gone", takes: "0.00" }),
+        ],
       }),
     ],
     lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
@@ -498,9 +321,13 @@ it("draws a set menu's discount once in Courses, at the bill's foot by its set m
   await showView(el, "order", { ifShown: true });
   const rows = await discountRows(el);
 
-  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
-  expect(rows[0]!.closest("[data-bill-discounts]")).not.toBeNull();
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu", "d-gone"]);
+  expect(rows.every((row) => row.closest("[data-bill-discounts]") !== null)).toBe(true);
   expect(labelOf(rows[0]!)).toBe("10% · Daily menu");
+  expect(labelOf(rows[1]!)).toBe("10% · Set menu");
+  expect(rows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
+    "No longer applies",
+  );
 });
 
 const dishDiscount = (id: string, lineId: string, takes: string): PendingDiscountView => ({
@@ -524,7 +351,7 @@ const savedDish = (id: string, lineNo: number, name: string, over: Partial<TabLi
 async function visibleDiscountRows(el: TillTableOrderScreen) {
   const roots = [
     el.shadowRoot!,
-    ...["till-set-menu-bill-view", "till-sent-orders", "till-basket"].flatMap((tag) =>
+    ...["till-sent-orders", "till-basket"].flatMap((tag) =>
       [...el.shadowRoot!.querySelectorAll(tag)].map((host) => host.shadowRoot!),
     ),
   ];
@@ -535,7 +362,7 @@ async function visibleDiscountRows(el: TillTableOrderScreen) {
   return rows.filter((row) => row.checkVisibility());
 }
 
-it("draws a dish's and an extra's discount once in Bill, by the dish they are on, and once in Courses", async () => {
+it("draws a dish's and an extra's discount once in Order", async () => {
   const { el } = await mount({
     party: switcherParty,
     bills: [
@@ -561,28 +388,9 @@ it("draws a dish's and an extra's discount once in Bill, by the dish they are on
   const ids = (rows: TillBillDiscountRow[]) => rows.map((row) => row.discount.id).sort();
 
   expect(ids(await visibleDiscountRows(el))).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
-
-  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
-  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  await view.updateComplete;
-  const rows = await visibleDiscountRows(el);
-  expect(ids(rows)).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
-  expect(rows.every((row) => view.shadowRoot!.contains(row))).toBe(true);
-  const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
-  const sirloinMenu = [...view.shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")].find(
-    (menu) => menu.textContent!.includes("Sirloin"),
-  );
-  expect(byId("d-sirloin").previousElementSibling).toBe(sirloinMenu);
-  expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
-  const burger = [...view.shadowRoot!.querySelectorAll("[data-bill-dish]")].find((row) =>
-    row.textContent!.includes("Burger"),
-  );
-  expect(burger!.nextElementSibling).toBe(byId("d-burger"));
-  expect(labelOf(byId("d-burger"))).toBe("Discount €1.00");
-  expect(labelOf(byId("d-bacon"))).toBe("Discount €0.50 · Bacon");
 });
 
-it("shows in Bill what the box's quote takes off for each discount, and whether it holds, beside the quote's Total", async () => {
+it("shows the box's quoted total on Pay and what each discount takes off", async () => {
   const draft = new WorkingOrderStore();
   draft.appendLines([seaBass]);
   const quote: DraftPreview = {
@@ -635,11 +443,9 @@ it("shows in Bill what the box's quote takes off for each discount, and whether 
   });
   await showView(el, "order", { ifShown: true });
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalled());
-  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
-  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€18.00"),
-  );
+  await expect
+    .element(page.elementLocator(el).getByRole("button", { name: "Pay €18.00", exact: true }))
+    .toBeVisible();
   const rows = await visibleDiscountRows(el);
   const amountOf = (id: string) =>
     rows

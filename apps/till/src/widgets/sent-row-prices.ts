@@ -88,8 +88,6 @@ export function sentPortionPrices(
   return prices;
 }
 
-/** The read-only Sent list's rows. On a bill whose set menus are known, the set menus' own rows are
- * left to the Bill view and `price` is a dish's Courses price, which holds its extras'. */
 export function sentFallbackRows<T extends { members: readonly TabLine[] }>(
   groups: readonly T[],
   display: Pick<TableSetMenuBill, "menus" | "sent"> | undefined,

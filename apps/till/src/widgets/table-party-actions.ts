@@ -28,6 +28,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "table.action_split_table": "menu-split",
   "table.bill_receipt": "menu-bill",
   "table.discount_bill_dialog": "menu-discount",
+  "table.discount_set_menu": "menu-discount",
   "table.new_bill_menu": "menu-add",
 };
 

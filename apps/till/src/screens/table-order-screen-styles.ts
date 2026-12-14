@@ -4,7 +4,6 @@ import { visuallyHiddenStyles, floorChipStyles, formMessageStyles, baseStyles } 
 import { flagChoiceStyles } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { tableOrderLoadingStyles } from "./table-order-loading.js";
-import { tableSetMenuViewStyles } from "./table-set-menu-views.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { allergyMarkStyles } from "../widgets/party-allergy-mark.js";
 import { nutritionIconStyles } from "../widgets/nutrition-icons.js";
@@ -373,7 +372,11 @@ export const tableOrderScreenStyles = css`
     display: none;
   }
 
-  .set-menu-courses:has(
+  .order-dishes {
+    display: contents;
+  }
+
+  .order-dishes:has(
       > [data-sent-orders] > :is(till-sent-orders:not([data-empty]), [data-sent-fallback])
     )
     .round-bar
@@ -381,7 +384,7 @@ export const tableOrderScreenStyles = css`
     display: none;
   }
 
-  .set-menu-courses:has(.draft-title:not([data-empty]))
+  .order-dishes:has(.draft-title:not([data-empty]))
     > [data-sent-orders]:has(> till-sent-orders:not([data-empty])) {
     --sent-panel-padding-end: 0px;
     margin-block-end: calc(-1 * var(--order-pane-gap));
@@ -495,7 +498,6 @@ export const tableOrderStyleSheets = [
   orderFootStyles,
   priceWasStyles,
   billControlStyles,
-  tableSetMenuViewStyles,
   tablePartyMenuStyles,
   tableActionPanelStyles,
   emptyReadMessageStyles,

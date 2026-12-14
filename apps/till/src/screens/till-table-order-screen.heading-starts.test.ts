@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { bill, daily, special } from "../../test/set-menu-widgets.js";
+import { page } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
   baskets,
   open,
@@ -13,7 +11,6 @@ import {
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
-import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -28,33 +25,14 @@ function wordsStart(element: Element): number {
   return words.getClientRects()[0]!.left;
 }
 
-async function openAt(width: number, menus = 1) {
+async function openAt(width: number) {
   await page.viewport(width, 1800);
   const opened = await open(`${width}px`);
   const { el } = opened;
-  el.party = switcherParty;
-  const [saved] = bill.setMenus;
-  el.bills = [
-    partyBill("wo-4", 1, "47.00", {
-      setMenus: {
-        ...bill,
-        setMenus: Array.from({ length: menus }, (_, at) => ({ ...saved!, lineId: `menu-${at}` })),
-        dishes: [],
-      },
-    }),
-  ];
-  el.setMenuCopies = [daily, special].map((copy) => ({ copy, versionId: "lunch" }));
   await resized(el);
   await showView(el, "order", { ifShown: true });
   await baskets(el);
   return opened;
-}
-
-async function billHeadings(el: TillTableOrderScreen, kind: string): Promise<Element[]> {
-  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
-  const view = q(el, "till-set-menu-bill-view") as HTMLElementTagNameMap["till-set-menu-bill-view"];
-  await view.updateComplete;
-  return [...view.shadowRoot!.querySelectorAll(`wt-disclosure[${kind}] > [slot="heading"]`)];
 }
 
 function sentMarkerStart(title: Element): number {
@@ -67,7 +45,7 @@ function sentMarkerStart(title: Element): number {
 }
 
 it.each([390, 1280])(
-  "at %i px sent course markers, new course words and set menu headings share a left edge",
+  "at %i px sent course markers and new course words share a left edge",
   async (width) => {
     const { el } = await openAt(width);
     const sent = [
@@ -86,26 +64,6 @@ it.each([390, 1280])(
       expect
         .soft(wordsStart(q(el, `[data-draft-group="${key}"] [data-draft-group-name]`)), key)
         .toBeCloseTo(edge, 1);
-
-    const menus = await billHeadings(el, "data-bill-menu");
-    expect(menus).toHaveLength(1);
-    expect(menus[0]!.querySelector(".name")!.textContent).toBe("Daily menu");
-    expect(wordsStart(menus[0]!)).toBeCloseTo(edge, 1);
-  },
-);
-
-it.each([390, 1280])(
-  "at %i px a set-menu heading with a count starts its count at the headings' edge",
-  async (width) => {
-    const { el } = await openAt(width, 7);
-    const edge = sentMarkerStart(
-      q(el, "till-sent-orders").shadowRoot!.querySelector("[data-section-title]")!,
-    );
-    const [kind] = await billHeadings(el, "data-bill-menu-kind");
-    const count = kind!.querySelector(".quantity")!;
-    expect(count.textContent).toBe("7");
-    expect(wordsStart(count)).toBeCloseTo(edge, 1);
-    expect(wordsStart(kind!.querySelector(".name")!)).toBeCloseTo(edge + 28, 1);
   },
 );
 

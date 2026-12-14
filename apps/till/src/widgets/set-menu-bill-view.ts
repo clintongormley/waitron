@@ -8,7 +8,12 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import type { BillDish, BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import {
+  namedBillMenus,
+  type BillDish,
+  type BillMenu,
+  type TableSetMenuBill,
+} from "../state/table-set-menu-bill.js";
 import {
   type BillDiscountsView,
   discountFoot,
@@ -262,11 +267,6 @@ export class TillSetMenuBillView extends LitElement {
       rows.push(menu);
       groups.set(menu.kind, rows);
     }
-    const named = (menus: readonly BillMenu[]) =>
-      menus.map((menu, index) => ({
-        menu,
-        name: menus.length === 1 ? menu.name : menu.name + " " + (index + 1),
-      }));
     const under = ({ menu, name }: { menu: BillMenu; name: string }) => {
       const dishes = savedIds(menuDishes(menu));
       return html`${setMenuDiscountsUnder(this.discounts, menu.key, name)}${discountsUnder(this.discounts, dishes, false, dishes)}`;
@@ -275,7 +275,7 @@ export class TillSetMenuBillView extends LitElement {
     // menus', so they show while it is closed.
     const renderMenus = (menus: readonly BillMenu[], folded: boolean) =>
       repeat(
-        named(menus),
+        namedBillMenus(menus),
         ({ menu }) => menu.key,
         (one) => html`${this.#menu(one.menu, one.name)}${folded ? nothing : under(one)}`,
       );
@@ -295,7 +295,7 @@ export class TillSetMenuBillView extends LitElement {
                 </span>
                 ${renderMenus(rows, true)}
               </wt-disclosure>
-              ${named(rows).map(under)}`,
+              ${namedBillMenus(rows).map(under)}`,
     );
     return html`<section aria-label=${t("set_menu.view_bill")}>
       ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}

@@ -20,6 +20,8 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import type { BillMenu } from "../state/table-set-menu-bill.js";
+import { setMenuDiscountPicker } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billActions, discountBillRow } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
@@ -43,6 +45,8 @@ interface BillDocumentOptions {
   adjustable(): boolean;
   openBillNaming(): void;
   discount(target: AdjustTarget): void;
+  setMenusToDiscount(): readonly BillMenu[];
+  discountSetMenu(lineId: string, name: string): void;
   serveRefused(): boolean;
   dispatch(type: string, detail: unknown): void;
 }
@@ -96,6 +100,11 @@ export class TableOrderBillDocuments {
             (event, target) => this.options.fromMenu(event, () => this.options.discount(target)),
           )
         : nothing,
+      setMenuDiscountPicker(
+        this.options.setMenusToDiscount(),
+        this.options.fromMenu,
+        this.options.discountSetMenu,
+      ),
       owing(shown) &&
       !shown.leftUnpaid &&
       compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0

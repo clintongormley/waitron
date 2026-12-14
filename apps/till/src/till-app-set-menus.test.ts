@@ -725,7 +725,7 @@ function holdPrice() {
   return { reply, release };
 }
 
-it("shows the box's price for an unsent set menu in Courses, Bill and the menu's Order button, and no Total", async () => {
+it("shows the box's price for an unsent set menu on the menu's Order button", async () => {
   const { reply: repriced, release: releasePrice } = holdPrice();
   const getDraftPreview = vi.fn(async () => {
     const [dish, beer] = screen.draftStore!.lines;
@@ -787,28 +787,18 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   );
   const order = page.elementLocator(screen);
   await expect.element(order.getByText("+€2.00", { exact: true }), { timeout: 2000 }).toBeVisible();
-  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-  const billView = order.getByRole("region", { name: "Bill", exact: true });
-  await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
-  await expect.element(billView.getByText(/not sent yet/)).toBeVisible();
-  await expect.element(billView.getByText("€16.00", { exact: true })).toBeVisible();
+  await vi.waitFor(() => expect(screen.unsentAdds()).toBe("16.00"));
+  expect(screen.shadowRoot!.querySelector("[data-set-menu-discount]")).toBeNull();
 
   const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
   screen.draftStore!.addProduct(beer, "1");
   try {
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
-    await expect
-      .element(order.getByRole("radio", { name: "Bill", exact: true }))
-      .toHaveAttribute("aria-checked", "true");
-    await expect.element(billView.getByRole("status")).toHaveTextContent("Updating prices…");
-    await expect.element(billView.getByText("€16.00", { exact: true })).not.toBeInTheDocument();
+    expect(screen.unsentAdds()).toBeUndefined();
   } finally {
     releasePrice();
   }
-  await expect
-    .element(order.getByRole("radio", { name: "Bill", exact: true }), { timeout: 1000 })
-    .toHaveAttribute("aria-checked", "true");
-  await expect.element(billView.getByText("€21.00", { exact: true })).toBeVisible();
+  await vi.waitFor(() => expect(screen.unsentAdds()).toBe("21.00"));
 
   await showView(screen, "menu", { scripted: true });
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
@@ -871,24 +861,23 @@ async function orderWithQuotedSetMenu(beforeReprice: () => Promise<void>) {
     "1",
     { setMenu: { id: daily.menuId } },
   );
-  const views = () => screen.shadowRoot!.querySelector(".set-menu-views");
-  await vi.waitFor(() => expect(views()).not.toBeNull(), { timeout: 2000 });
+  await vi.waitFor(() => expect(screen.unsentAdds()).toBe("14.00"), { timeout: 2000 });
 
-  return { el, screen, getDraftPreview, views };
+  return { el, screen, getDraftPreview };
 }
 
 it.each([
   [414, 896, false],
   [1280, 800, true],
 ])(
-  "at %i × %i keeps the Courses / Bill switch, and the order's first row in place, while the box prices a dish just added",
+  "at %i × %i keeps the order's first row in place, while the box prices a dish just added",
   async (width, height, wide) => {
     const oldWidth = innerWidth;
     const oldHeight = innerHeight;
     await page.viewport(width, height);
     const { reply: repriced, release: releasePrice } = holdPrice();
     try {
-      const { el, screen, getDraftPreview, views } = await orderWithQuotedSetMenu(() => repriced);
+      const { el, screen, getDraftPreview } = await orderWithQuotedSetMenu(() => repriced);
       await vi.waitFor(() => {
         expect(screen.shadowRoot!.querySelector(".ordering.side-by-side") !== null).toBe(wide);
       });
@@ -906,7 +895,6 @@ it.each([
       await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2), { timeout: 2000 });
       await flush(el);
       await resized(screen);
-      expect(views(), "while the box prices the beer").not.toBeNull();
       expect(firstRow()).toBeCloseTo(top, 0);
     } finally {
       releasePrice();
@@ -916,25 +904,18 @@ it.each([
 );
 
 it(
-  "keeps Bill selected and lets staff return to Courses after both price requests fail",
+  "keeps the new dish visible and withholds its price after both price requests fail",
   { timeout: 10000 },
   async () => {
     const { screen, getDraftPreview } = await orderWithQuotedSetMenu(async () => {
       throw new Error("price request refused");
     });
     const order = page.elementLocator(screen);
-    const billChoice = order.getByRole("radio", { name: "Bill", exact: true });
-    await userEvent.click(billChoice);
     const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
     screen.draftStore!.addProduct(beer, "1");
 
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(3), { timeout: 6000 });
-    const billView = order.getByRole("region", { name: "Bill", exact: true });
-    await expect
-      .element(billView.getByRole("status"), { timeout: 1000 })
-      .toHaveTextContent("Could not update prices.");
-    await expect.element(billChoice).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(order.getByRole("radio", { name: "Courses", exact: true }));
+    expect(screen.unsentAdds()).toBeUndefined();
     const courses = order.getByRole("region", { name: "New order", exact: true });
     await expect.element(courses.getByText("Beer", { exact: true })).toBeVisible();
   },
@@ -1318,7 +1299,7 @@ it("shows Pay without an amount while a set-menu dish's save is refused, then th
   expect(saveDraft).toHaveBeenCalledTimes(saves + 2);
 });
 
-it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {
+it("withholds the amount on Pay when a stale quote finishes and the new quote is refused", async () => {
   let finishFirst!: (quote: DraftPreview) => void;
   const first = new Promise<DraftPreview>((resolve) => {
     finishFirst = resolve;
@@ -1364,13 +1345,15 @@ it("keeps the local total when a quote for the previous saved draft finishes and
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
   await flush(el);
 
+  expect(payAmount(screen)).toBeUndefined();
   const order = page.elementLocator(screen);
-  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-  const listing = order.getByRole("region", { name: "Bill", exact: true });
-  const itemised = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  expect(itemised.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€57.00");
-  await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
-  expect(screen.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
+  await expect
+    .element(
+      order
+        .getByRole("region", { name: "New order", exact: true })
+        .getByText("Beer", { exact: true }),
+    )
+    .toBeVisible();
 });
 
 it("gives Items the covered dishes with their set menu names", async () => {
@@ -1592,25 +1575,23 @@ async function openSetMenuDiscount(
     ...overrides,
   });
   await vi.waitFor(() => expect(screen.lines).toHaveLength(2));
-  await userEvent.click(
-    page.elementLocator(screen).getByRole("radio", { name: "Bill", exact: true }),
-  );
-  await flush(el);
-  const rows = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  await rows.updateComplete;
-  const opener = rows
-    .shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")[1]!
-    .querySelector<HTMLElement>("[data-comp-menu]")!;
-  await userEvent.click(opener);
+  const order = page.elementLocator(screen);
+  const opener = screen.shadowRoot!.querySelector("wt-row-actions[data-table-menu]")!;
+  await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
+  await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
+  await expect
+    .element(order.getByRole("dialog", { name: "Discount a set menu…", exact: true }))
+    .toBeVisible();
+  await userEvent.click(order.getByRole("button", { name: /Daily menu 2/ }));
   await flush(el);
   const sheet = () => el.shadowRoot!.querySelector("till-discount-sheet");
   await expect.poll(sheet).not.toBeNull();
-  return { el, screen, rows, opener, sheet };
+  return { el, screen, opener, sheet };
 }
 
-it("opens a set menu's Discount… as the Discount sheet with no Back, and Escape gives focus back to what opened it", async () => {
-  const { screen, rows, opener, sheet } = await openSetMenuDiscount();
-  expect(sheet()!.target).toMatchObject({ lineId: "daily-2", total: "14.00" });
+it("opens the Discount sheet from the bill menu for the selected set menu and restores focus on Escape", async () => {
+  const { screen, opener, sheet } = await openSetMenuDiscount();
+  expect(sheet()!.target).toMatchObject({ lineId: "daily-2", total: "14.00", setMenu: true });
   expect(sheet()!.backLabel).toBe("");
   expect(sheet()!.anchor).toBeNull();
   await sheet()!.updateComplete;
@@ -1624,7 +1605,7 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
 
   await userEvent.keyboard("{Escape}");
   await expect.poll(sheet).toBeNull();
-  await expect.poll(() => rows.shadowRoot!.activeElement).toBe(opener);
+  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(opener);
 });
 
 describe("a set menu's one-tap Free, weighed against what the table's bill has already taken", () => {

@@ -31,7 +31,6 @@ export class TableOrderDock {
     private readonly options: {
       pay(): TableOrderPaySummary;
       dishes(): TableOrderDraftDishes;
-      showingBill(): boolean;
       dragging(): boolean;
       selecting(): boolean;
       selected(line: OrderLine): boolean;
@@ -107,11 +106,7 @@ export class TableOrderDock {
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot = balanceAtFoot || paid !== undefined;
     const docked = hasFoot || this.screen.servedUndoPending;
-    const sendHelp =
-      draft !== null &&
-      !this.screen.tablePayFirst &&
-      !this.options.showingBill() &&
-      draft.lineCount > 0;
+    const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
       docked,
       foot: html`
@@ -136,7 +131,7 @@ export class TableOrderDock {
       finish: paid !== undefined,
       ...this.options.pay().footControls(store),
       help: sendHelp ? this.options.dishes().sendHelp() : undefined,
-      selected: (line) => !this.options.showingBill() && this.options.selected(line),
+      selected: (line) => this.options.selected(line),
       remove: (draft) => this.options.dishes().payFirstRemoveButton(draft),
       draftActionsBusy: (draft) => this.options.dishes().draftActionsBusy(draft),
       sendable: (line) => this.options.dishes().draftSendable(line),
