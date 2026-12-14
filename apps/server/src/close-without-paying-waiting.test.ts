@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
+  billPayments,
   orderAmendments,
   refunds,
   saleSettlements,
@@ -18,10 +19,12 @@ import { findPaymentByBillPayment } from "@waitron/payments";
 import { getBillBalance } from "./bill-balance.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { readBillEditState } from "./bill-editing.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueAdvanceIfOwed, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { readBillsOfParties } from "./parties.js";
+import { printerLookup } from "./receipt-print.js";
+import { storedDeviceOrigin } from "./request-config.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -338,6 +341,22 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await expectUnprintedWaiting(bill);
     expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
     expect(recordCount()).toBe(before);
+  });
+
+  it("issues no advance for a payment asking for its own receipt, and keeps the payment", async () => {
+    const { bill, ids, before, productId } = await unprinted({ amount: "0.50" });
+    await inTx(venue, async (tx) => {
+      await insertContextlessLines(tx, bill.tabId, [productId]);
+      const [payment] = await tx.select().from(billPayments).where(eq(billPayments.id, ids[0]!));
+      const origin = storedDeviceOrigin(payment!);
+      const deps = { ...venue, admission: testTradingAdmission() };
+      const printers = printerLookup(tx, origin);
+      // The database refuses the choice on a stored payment, so only the row handed in carries it.
+      const asked = { ...payment!, ownReceipt: true, invoiceType: "F2" as const };
+      await issueAdvanceIfOwed(tx, deps, { ...venue.cfg, origin }, asked, printers, undefined);
+    });
+    expect(recordCount()).toBe(before);
+    expect(await paymentRows(venue, bill.tabId)).toMatchObject([{ state: "received" }]);
   });
 
   it("is refused while a card paying for some of its dishes is at the reader", async () => {
