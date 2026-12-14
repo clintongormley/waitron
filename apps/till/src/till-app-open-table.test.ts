@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { loadedAs } from "../test/page-load.js";
@@ -680,7 +681,7 @@ describe("A768 the left draft saves in the background", () => {
     cleanupWidgets();
   });
 
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+  const banner = (el: TillApp) => appRefusal(el);
   const rows = (el: TillApp) =>
     tableOrder(el)!.draftStore?.lines.map((line) => `${line.product.name} ×${line.quantity}`) ??
     null;
@@ -1615,7 +1616,7 @@ describe("A768 the order screen shows at once", () => {
     cleanupWidgets();
   });
 
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+  const banner = (el: TillApp) => appRefusal(el);
   const loadingLine = (el: TillApp) =>
     tableOrder(el)?.shadowRoot?.querySelector<HTMLElement>("[data-loading]") ?? null;
   const opening = (el: TillApp) => (el as unknown as { tableOpening: boolean }).tableOpening;

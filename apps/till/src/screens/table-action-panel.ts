@@ -23,12 +23,13 @@ export const tableActionPanelStyles = css`
     text-transform: uppercase;
   }
 
-  .table-action-message {
+  .table-action-message:not([slot="message"]) {
     padding-inline: var(--wt-space-4);
   }
 
+  /* No buttons follow it: as far from the window's foot as from the list above it. */
   .table-action-message[data-move-bill-refusal] {
-    padding-block-end: var(--wt-space-2);
+    --wt-form-message-margin: var(--wt-space-4) 0;
   }
 
   .move-dishes-destinations {

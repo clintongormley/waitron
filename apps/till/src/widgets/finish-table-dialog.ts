@@ -25,6 +25,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { quantityText } from "./dish-format.js";
 import { tickStyles } from "./portion-picker.js";
+import { footLine } from "./recovery-refusal.js";
 import { trackDialog } from "./track-dialog.js";
 
 type Choice = { lineId: string; preparationStarted: boolean | null; refund: boolean };
@@ -480,7 +481,6 @@ export class TillFinishTableDialog extends LitElement {
             ? html`<wt-button
                 variant="secondary"
                 data-retry
-                data-refusal-steps
                 .disabled=${this.#busy() || this.reasonsLoading || this.confirmationLocked}
                 .loading=${this.reasonsLoading}
                 @click=${() => {
@@ -499,8 +499,8 @@ export class TillFinishTableDialog extends LitElement {
         }
       </div>
       <div slot="footer" class="finish-footer">
-        <wt-form-actions .error=${message}></wt-form-actions>
         <wt-foot-button-bar>
+          ${footLine(message)}
           <wt-button
             data-confirm
             variant=${disabled && !cancelling ? "secondary" : "danger"}

@@ -1,4 +1,5 @@
 import { es } from "./i18n/strings.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { userEvent } from "vitest/browser";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
@@ -40,7 +41,8 @@ import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillModifierPicker } from "./widgets/modifier-picker.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
-import type { WtDialog, WtStepSheet, WtTextarea } from "@waitron/ui";
+import type { WtDialog, WtFormActions, WtStepSheet, WtTextarea } from "@waitron/ui";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { FormFactor, CapabilityFlag } from "./layout.js";
 import type { MadeHereItem, TillApi } from "./api/client.js";
 import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
@@ -390,7 +392,7 @@ const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen") ??
   tabGrid(el)?.shadowRoot?.querySelector<TillTableOrderScreen>("till-table-order-screen") ??
   null;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const ticket = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-ticket-view, till-settlement-document-dialog");
 
@@ -1933,10 +1935,12 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
   }
 
   /** The window's sentence above its buttons. */
-  const windowSentence = (dialog: WtDialog) =>
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]')
-      ?.textContent?.trim();
+  const windowSentence = async (dialog: WtDialog) =>
+    (
+      await formMessageOf(
+        dialog.querySelector<WtFormActions>(":scope > wt-form-actions[slot=footer]")!,
+      )
+    )?.textContent?.trim();
 
   it.each(["es", "en"] as const)(
     "shows a started item's refusal inside its window, as it was left, with Cancel… and Discount… (%s)",
@@ -2129,7 +2133,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(
         flan.querySelector<TillModifierPicker>("[data-sent-change-fields]")!.product!.name,
       ).toContain("Flan");
-      expect(windowSentence(flan) ?? "").toBe("");
+      expect((await windowSentence(flan)) ?? "").toBe("");
     });
 
     it("matches each refusal to its own change: the burger's in its window, then the flan's on the banner", async () => {
@@ -2153,7 +2157,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         .poll(() => banner(el)?.textContent ?? "")
         .toContain("Flan ya se está preparando y no se puede cambiar.");
       expect(banner(el)!.textContent).not.toContain("Usa Cancelar…");
-      expect(windowSentence(dialog)).toBe(started.es);
+      expect(await windowSentence(dialog)).toBe(started.es);
       expect((await noteBox(screen)).value).toBe("no onions");
     });
   });

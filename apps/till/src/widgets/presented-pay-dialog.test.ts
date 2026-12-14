@@ -25,10 +25,12 @@ import {
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./presented-pay-dialog.js";
 import {
   cashFoot,
+  cashFootButtonTops,
   cashKeypad,
   cashScreen,
   cashTiles,
   deepActive,
+  expectCashRoomGivenUp,
   pressCashFoot,
   pressCashKeys,
 } from "../../test/cash-pay.js";
@@ -1557,7 +1559,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     [1024, 768, null],
     [1024, 768, "clock.unconfirmed"],
   ] as const)(
-    "keeps every key above the foot at %i×%i with short cash (refusal above the foot: %s)",
+    "keeps every key above the foot at %i×%i with short cash, or under a refusal the foot's buttons in place and every key and the change in reach (refusal above the foot: %s)",
     async (w, h, code) => {
       await page.viewport(w, h);
       onTestFinished(() => page.viewport(414, 896));
@@ -1567,6 +1569,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
       await settled(el);
       const without = keyBoxes(el).map((key) => key.toJSON());
+      const buttonsAt = cashFootButtonTops(el);
       if (code !== null) {
         el.refusal = { code };
         await el.updateComplete;
@@ -1578,16 +1581,17 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
         await settled(el);
       }
 
-      expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
       if (code !== null) {
-        for (const { height } of keyBoxes(el)) expect(height).toBeCloseTo(69.1, 1);
-        expect(keyBoxes(el).map((key) => key.toJSON())).toEqual(without);
+        await expectCashRoomGivenUp(el, buttonsAt);
+        return;
       }
+      expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
+      expect(keyBoxes(el).map((key) => key.toJSON())).toEqual(without);
     },
   );
 
   it.each(["notice", "refusal"] as const)(
-    "keeps Cash's full-size keys at 390×844 while a %s shows, as they still fit above the foot, and their size and spacing when it clears",
+    "keeps Cash's full-size keys at 390×844 while a notice shows, its foot's buttons and every key in reach while a refusal shows, and the keys' size and spacing when either clears (%s)",
     async (shown) => {
       await page.viewport(390, 844);
       onTestFinished(() => page.viewport(414, 896));
@@ -1609,12 +1613,15 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
         root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!
           .error !== "";
       expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
+      const buttonsAt = cashFootButtonTops(el);
 
       await show(true);
       await settled(el);
       expect(showing()).toBe(true);
-      expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
-      expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
+      if (shown === "notice") {
+        expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
+        expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
+      } else await expectCashRoomGivenUp(el, buttonsAt);
       await pressCashKeys(el, ["1", "0", "0"]);
       const before = padShape();
       await show(false);
@@ -1629,7 +1636,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     [667, 375],
     [568, 320],
   ])(
-    "shows the whole change, its label on one line, above the foot at %i×%i in Spanish in a phone's font under a refusal, without scrolling",
+    "keeps the change's label on one line at %i×%i in Spanish in a phone's font under a refusal, with the foot's buttons in place and every key and the change in reach above the foot",
     async (w, h) => {
       const font = await loadPhoneFont();
       onTestFinished(() => void document.fonts.delete(font));
@@ -1639,6 +1646,8 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       await openCash(el);
       await pressCashKeys(el, ["1", "0", "0"]);
+      await settled(el);
+      const buttonsAt = cashFootButtonTops(el);
       el.refusal = { code: "bill.allocation_changed" };
       await el.updateComplete;
       expect(
@@ -1650,11 +1659,8 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       const label = change.querySelector("span")!;
       expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
 
-      const body = root(el).querySelector("[data-cash-pay]")!.shadowRoot!.querySelector(".body")!;
-      expect(body.scrollTop).toBe(0);
-      const topBar = root(el).querySelector("[data-cash-pay] wt-top-bar")!.getBoundingClientRect();
-      expect(change.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBar.bottom);
-      expect(change.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
+      await settled(el);
+      await expectCashRoomGivenUp(el, buttonsAt);
       expect(new Set(textRects(label).map((line) => Math.round(line.top))).size).toBe(1);
     },
   );

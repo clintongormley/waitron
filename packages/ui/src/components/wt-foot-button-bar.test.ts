@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "vitest";
+import { html, render } from "lit";
 import { cleanup, host, mount } from "../test-helpers.js";
-import "../index.js";
+import { formMessage, formMessageStyles } from "../index.js";
 
 afterEach(cleanup);
 
@@ -179,3 +180,49 @@ test.each([1024, 700, 640, 390])(
     expect(option).toEqual(formula);
   },
 );
+
+test("the shared form line in the message slot ends 12 px above the actions, with only the footer's padding above it", async () => {
+  const holder = await mount("<div></div>");
+  const root = holder.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [formMessageStyles.styleSheet!];
+  render(
+    html`<wt-foot-button-bar>
+      ${formMessage("The bill could not be closed.", "message")}
+      <wt-button variant="primary">Pay</wt-button>
+    </wt-foot-button-bar>`,
+    root,
+  );
+  const bar = root.querySelector("wt-foot-button-bar")!;
+  await bar.updateComplete;
+  const footer = bar.shadowRoot!.querySelector("footer")!;
+  const line = root.querySelector<HTMLElement>(".form-message")!.getBoundingClientRect();
+  const pay = root.querySelector("wt-button")!.getBoundingClientRect();
+  expect(pay.top - line.bottom).toBe(12);
+  expect(line.top - footer.getBoundingClientRect().top).toBe(
+    parseFloat(getComputedStyle(footer).paddingTop) +
+      parseFloat(getComputedStyle(footer).borderTopWidth),
+  );
+});
+
+test("a wt-form-actions in the message slot draws only its line there, the same 12 px above the actions, and takes no room without one", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar>
+      <wt-form-actions slot="message"></wt-form-actions>
+      <wt-button variant="primary">Pay</wt-button>
+    </wt-foot-button-bar>`);
+  const row = element.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!;
+  const pay = element.querySelector("wt-button")!;
+  const footer = element.shadowRoot!.querySelector("footer")!;
+  const edge = () =>
+    footer.getBoundingClientRect().top +
+    parseFloat(getComputedStyle(footer).paddingTop) +
+    parseFloat(getComputedStyle(footer).borderTopWidth);
+  expect(pay.getBoundingClientRect().top).toBe(edge());
+
+  row.error = "The bill could not be closed.";
+  await row.updateComplete;
+  const line = row.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+  expect(getComputedStyle(row).position).toBe("static");
+  expect(line.top).toBe(edge());
+  expect(pay.getBoundingClientRect().top - line.bottom).toBe(12);
+});

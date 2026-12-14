@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { trackPointerFocus } from "@waitron/ui-core/pointer-focus";
+import { dangerIconMarkup } from "@waitron/ui-core/danger-icon-paths";
+import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { PAGE_THEME_SCRIPT as THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import type { Context, Hono } from "hono";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
@@ -189,7 +191,7 @@ color: var(--wt-color-text);
 @media (pointer: fine) {
 .box-form { --wt-text-control-font-size: var(--wt-field-text-font-size-fine); }
 }
-.box-form p { margin: 0; }
+.box-form p:where(:not(.form-message)) { margin: 0; }
 .box-form label[for] {
 display: block;
 margin: var(--wt-space-4) 0 var(--wt-space-1);
@@ -280,14 +282,12 @@ outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
 .box-form .required { color: var(--wt-color-danger); }
-.box-form [id$="-error"],
-.box-form [role="alert"] {
+.box-form [id$="-error"] {
 color: var(--wt-color-danger);
 font-size: var(--wt-font-size-sm);
 overflow-wrap: anywhere;
 }
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
-.box-form [role="alert"] { margin-top: var(--wt-space-4); }
 .box-form button { margin-top: var(--wt-space-4); }
 .box-form.recovery-actions, .box-form .recovery-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); margin-block-start: var(--wt-space-4); }
 .recovery-actions button { margin-top: 0; }
@@ -296,7 +296,18 @@ overflow-wrap: anywhere;
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
-}`;
+}
+${FORM_MESSAGE_STYLE}
+/* The line's own 12 px below replaces the space above a button or a row of them. */
+.form-message + p > button,
+.form-message + button,
+.form-message + .recovery-actions { margin-block-start: 0; }`;
+
+/** A form's one line about a failed request, drawn above its buttons: the sign, then `words`. */
+export function formLine(words: string, id?: string): string {
+  const named = id === undefined ? "" : ` id="${escapeHtml(id)}"`;
+  return `<p${named} class="form-message" role="alert">${dangerIconMarkup("warning")}<span>${escapeHtml(words)}</span></p>`;
+}
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(

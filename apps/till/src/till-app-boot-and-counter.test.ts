@@ -1902,7 +1902,7 @@ describe("till-app session activity", () => {
     { logo: true, scale: 100 },
     { logo: true, scale: 130 },
   ])(
-    "keeps the phone PIN pad in place as notices and sign-in state change (logo $logo, text $scale%)",
+    "keeps the phone PIN keys still through notices, a wrong PIN and the wait, and takes a refusal's room from above Log in, which on a sign-in already past its area moves at most the line down and never up (logo $logo, text $scale%)",
     async ({ logo, scale }) => {
       let refuse!: (reason: unknown) => void;
       const response = new Promise<never>((_resolve, reject) => {
@@ -1953,6 +1953,14 @@ describe("till-app session activity", () => {
         const status = root.querySelector(".pin-line")!;
         const top = () => key.getBoundingClientRect().top;
         const restingTop = top();
+        const restingLogIn = submit.getBoundingClientRect().bottom;
+        const pinScreen = root.querySelector(".pin-screen")!;
+        // Spec: the buttons stay still where they are fixed to the bottom; on a sign-in already
+        // running past its area, a full-page form, they move down by at most the line's height.
+        const overflowsAtRest =
+          pinScreen.lastElementChild!.getBoundingClientRect().bottom >
+          pinScreen.getBoundingClientRect().bottom;
+        expect(overflowsAtRest).toBe(logo);
         const fitsStatus = (element = status) => {
           const line = element.getBoundingClientRect();
           for (const rect of textRects(element)) {
@@ -1992,7 +2000,21 @@ describe("till-app session activity", () => {
         await flush(el);
         const refusal = root.querySelector(".form-message")!;
         expect(refusal.textContent).toContain(codeMessage("storage.disk_full"));
-        expect(top()).toBe(restingTop);
+        if (logo) {
+          expect(submit.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(restingLogIn - 0.5);
+          expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            restingLogIn + refusal.getBoundingClientRect().height,
+          );
+          for (const each of pad.shadowRoot!.querySelectorAll("[data-key]"))
+            expect(each.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+          submit.scrollIntoView({ block: "end" });
+          // The page scrolls in whole pixels, so a fraction of one can stay below the edge.
+          expect(submit.getBoundingClientRect().bottom).toBeLessThan(innerHeight + 1);
+          scrollTo(0, 0);
+        } else {
+          expect(submit.getBoundingClientRect().bottom).toBe(restingLogIn);
+          expect(top()).toBeLessThan(restingTop);
+        }
         fitsStatus(refusal);
         await userEvent.keyboard("1234");
         await screen.updateComplete;

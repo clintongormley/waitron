@@ -7,7 +7,8 @@ import {
   PHONE_FONT,
   textRects,
 } from "./test-helpers.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { en, es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { clockDateTime, setLocale } from "../i18n/t.js";
@@ -442,12 +443,20 @@ describe("till-box-time-dialog", () => {
     );
     await press(el, "device");
     const dialog = root(el).querySelector("wt-dialog")!;
-    const box = await shownFootRefusal(dialog);
+    const actions = root(el).querySelector<WtFormActions>("wt-form-actions")!;
+    await expect.poll(() => formMessageOf(actions)).not.toBeNull();
+    const line = (await formMessageOf(actions))!;
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent!.trim()).toBe(shownError(el));
     const heading = dialog.shadowRoot!.querySelector(".heading-row")!;
-    expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       heading.getBoundingClientRect().bottom,
     );
-    expect(box.parentElement!.hasAttribute("data-scrolls")).toBe(false);
+    expect(line.scrollHeight).toBeLessThanOrEqual(line.clientHeight);
+    for (const button of actions.querySelectorAll("wt-button"))
+      expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        button.getBoundingClientRect().top,
+      );
   });
 
   it.each(REFUSALS)(

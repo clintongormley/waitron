@@ -172,7 +172,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     @wt-step-sheet-dismiss=${view.close}
   >
     <h2 class="sheet-title" slot="heading">${title}</h2>
-    <div class="finish-overpaid-bills" data-refusal-steps>
+    <div class="finish-overpaid-bills">
       ${view.paid.map(
         ({ label, total }) =>
           html`<wt-menu-row

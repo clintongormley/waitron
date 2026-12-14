@@ -1,4 +1,5 @@
 import { pressBack, openDialogs, pageEntry, settledAt } from "../test/window-back.js";
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -1851,9 +1852,7 @@ describe("payment choices on an issued table bill", () => {
       await expect.poll(() => reopenDialog(el)).toBeNull();
       expect(tableOrder(el).orderId).not.toBe("wo-4");
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-        t("table.reread_failed"),
-      );
+      expect(text(appRefusal(el))).toBe(t("table.reread_failed"));
       expect(splitAfterPrint).toHaveBeenCalledOnce();
       expect(sent()).toEqual([]);
     },
@@ -1886,7 +1885,7 @@ describe("payment choices on an issued table bill", () => {
     expect(dialog(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(tableOrder(el).bills).toEqual([cancelled, paidElsewhere]);
-    expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     expect(splitAfterPrint).toHaveBeenCalledOnce();
     expect(sent()).toEqual([]);
   });
@@ -2111,9 +2110,7 @@ describe("a presented bill on a handheld", () => {
     await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      "Luis has taken over this order.",
-    );
+    expect(text(appRefusal(el))).toContain("Luis has taken over this order.");
   });
 
   it("Pay opens the presented bill's sheet on its whole amount and reads the equipment again", async () => {
@@ -4144,7 +4141,7 @@ describe("an unanswered presented payment on a handheld", () => {
     expect(api.previewBillPayment).not.toHaveBeenCalled();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.textContent).toContain(t("sale.unconfirmed"));
+    expect(appText(el)).toContain(t("sale.unconfirmed"));
   });
 
   it.each(["cash", "manual"] as const)(
@@ -7782,7 +7779,7 @@ describe("the document choice on a handheld", () => {
 
       await finishFromTable(el);
 
-      const alert = el.shadowRoot!.querySelector<HTMLElement>('.error[role="alert"]');
+      const alert = appRefusal(el);
       expect(alert).not.toBeNull();
       await expect.poll(() => alert!.firstElementChild!.checkVisibility()).toBe(true);
       expect(text(alert)).not.toBe("");
@@ -7863,7 +7860,7 @@ describe("the document choice on a handheld", () => {
   async function holdsMoneyOnOrder(el: TillApp): Promise<void> {
     expect(documentChoice(el)).toBeNull();
     expect(tableOrder(el).checkVisibility()).toBe(true);
-    const alert = el.shadowRoot!.querySelector<HTMLElement>('.error[role="alert"]');
+    const alert = appRefusal(el);
     expect(alert).not.toBeNull();
     await expect.poll(() => alert!.firstElementChild!.checkVisibility()).toBe(true);
     expect(text(alert)).toBe(t("table.finish_bill_holds_money"));
@@ -8461,9 +8458,7 @@ describe("the document choice on a handheld", () => {
         await pressFinish(el);
 
         expect(documentChoice(el)).toBeNull();
-        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-          t("table.finish_bill_holds_money"),
-        );
+        expect(text(appRefusal(el))).toBe(t("table.finish_bill_holds_money"));
         expect(stillToPay(el)).toBe(money("50.00"));
       });
 
@@ -8477,9 +8472,7 @@ describe("the document choice on a handheld", () => {
 
         await pressFinish(el);
 
-        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-          t("table.finish_bill_holds_money"),
-        );
+        expect(text(appRefusal(el))).toBe(t("table.finish_bill_holds_money"));
       });
     });
 
@@ -8573,10 +8566,10 @@ describe("the document choice on a handheld", () => {
         "wo-4",
         "wo-5",
       ]);
-      expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
+      expect(appRefusal(el)).toBeNull();
     });
 
-    const alert = (el: TillApp) => el.shadowRoot!.querySelector('.error[role="alert"]');
+    const alert = (el: TillApp) => appRefusal(el);
 
     /** A read that answers only when the test says. */
     function heldRead<T = PartyBill[]>() {

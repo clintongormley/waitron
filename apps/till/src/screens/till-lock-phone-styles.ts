@@ -30,17 +30,37 @@ export const tillLockPhoneStyles = css`
       padding-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
     }
 
-    /* The notice has the loose space. The pad can give up room after that space runs out. */
-    .pin-screen .pad-wrap {
-      --pin-key-min: max(
+    .pin-screen {
+      --pin-key-rest: max(
         calc(var(--wt-tap-min) + var(--wt-space-1)),
         calc(var(--pin-key-row-at-layout-height) - var(--wt-till-page-bottom, 0px))
       );
+      --pin-keys-can-give: calc(4 * (var(--pin-key-rest) - var(--wt-tap-min)));
+    }
+
+    /* The notice has the loose space. The pad can give up room after that space runs out. */
+    .pin-screen .pad-wrap {
+      --pin-key-min: var(--pin-key-rest);
       flex: 0 1 calc(4 * var(--pin-key-row-at-layout-height) + 3 * var(--wt-space-2));
       min-block-size: calc(4 * var(--pin-key-min) + 3 * var(--wt-space-2));
       container-type: size;
     }
 
+    .pin-screen:has(> .form-message) .pad-wrap {
+      --pin-key-min: max(var(--wt-tap-min), calc(var(--pin-key-rest) - var(--pin-keys-give) / 4));
+    }
+
+    .pin-screen:has(> .form-message) .pin-notices:not([role]) + .pad-wrap {
+      --pin-keys-give: max(0px, calc(var(--pin-refusal-room) - var(--wt-tap-min)));
+    }
+
+    /* The pad's weight makes it shrink to its floor before the notice beside it gives anything. */
+    .pin-screen:has(> .form-message) .pin-notices[role] + .pad-wrap {
+      --pin-keys-give: var(--pin-refusal-room);
+      flex-shrink: 1000000;
+    }
+
+    /* After the refusal rules: Forgot PIN's own red line leaves its keys at this floor. */
     .pin-screen:has(.recovery-back) .pad-wrap {
       --pin-key-min: calc(var(--wt-tap-min) + var(--wt-space-1));
     }

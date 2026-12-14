@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney, type BillSetMenuState, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
@@ -49,7 +50,7 @@ afterEach(() => {
 });
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const bannerText = (el: TillApp) => banner(el)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 
 function bill(id: string, billNumber: number, over: Partial<PartyBill> = {}): PartyBill {

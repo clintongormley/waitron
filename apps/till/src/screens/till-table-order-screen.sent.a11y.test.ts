@@ -1,7 +1,7 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtCountRow, WtDialog, WtTextarea } from "@waitron/ui";
+import type { WtCountRow, WtDialog, WtFormActions, WtTextarea } from "@waitron/ui";
 import type { TabLine } from "../api/kitchen-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -108,9 +108,11 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       await userEvent.click(change);
       await el.updateComplete;
       const sentence = () =>
-        dialog.shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]');
+        formMessageOf(
+          dialog.querySelector<WtFormActions>(":scope > wt-form-actions[slot=footer]")!,
+        );
       await expect.poll(() => count.error).toBe(t("line.quantity_invalid"));
-      expect(sentence()?.checkVisibility() ?? false).toBe(false);
+      expect((await sentence())?.checkVisibility() ?? false).toBe(false);
       await expectNoA11yViolations(host);
       await page.screenshot({
         element: native,
@@ -124,7 +126,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       expect(voidButton.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(voidButton.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       expect(count.error).toBe(t("table.change_dish_lower"));
-      expect(sentence()?.checkVisibility() ?? false).toBe(false);
+      expect((await sentence())?.checkVisibility() ?? false).toBe(false);
       expect(change.hasAttribute("disabled")).toBe(true);
       await expectNoA11yViolations(host);
       await page.screenshot({

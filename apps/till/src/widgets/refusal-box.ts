@@ -7,8 +7,9 @@ import {
   type TemplateResult,
 } from "lit";
 import "@waitron/ui/src/components/wt-banner.js";
+import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
-import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
+import { drawnInside, modalOpen, onModalChange, openWindows } from "@waitron/ui/src/modal-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { t } from "../i18n/t.js";
 import type { PrintBill } from "../screens/print-bill.js";
@@ -45,7 +46,7 @@ export const refusalPartStyles = css`
 
 /** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
  * label opens upward, off the buttons below, and ends where ✕ ends. */
-export const refusalStackStyles = css`
+const refusalStackStyles = css`
   [data-refusal-stack] {
     display: flex;
     flex-direction: column;
@@ -98,7 +99,7 @@ export const refusalRoomStyles = css`
 `;
 
 /** The lowest primary button shown in `steps`, or the lowest match for `buttons`. */
-export const nextStepIn = (
+const nextStepIn = (
   steps: Element,
   buttons = 'wt-button[variant="primary"]',
 ): HTMLElement | undefined =>
@@ -107,13 +108,13 @@ export const nextStepIn = (
     .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
 
 /** Scrolls `step` up until it ends at `limit` or above. */
-export function scrollClear(step: HTMLElement | undefined, limit: number): void {
+function scrollClear(step: HTMLElement | undefined, limit: number): void {
   const over = step ? step.getBoundingClientRect().bottom - limit : 0;
   if (over > 0) scrollAreaOf(step!).scrollBy({ top: over });
 }
 
 /** How much of the `room` left at the end of what `inside` scrolls in is scrolled into view. */
-export function roomUsed(inside: Element, room: number): number {
+function roomUsed(inside: Element, room: number): number {
   const area = scrollAreaOf(inside);
   return Math.max(0, area.scrollTop + area.clientHeight - (area.scrollHeight - room));
 }
@@ -127,8 +128,8 @@ export function pageRefusal(
   return error ?? (nfcRefused ? "equipment.scan_not_available" : undefined);
 }
 
-/** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
- * the page while none is reported. */
+/** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or lines it draws
+ * in that foot, or red bands in the page while none is reported. */
 export class RefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   #from?: RefusalFoot;
@@ -202,6 +203,9 @@ export class RefusalBox implements ReactiveController {
     }
     this.#host.requestUpdate();
   }
+
+  /** Once the app has drawn what it last changed. */
+  readonly drawn = (): Promise<unknown> => this.#host.updateComplete;
 
   leave(from: RefusalFoot): void {
     if (from !== this.#from) return;
@@ -300,16 +304,22 @@ export class RefusalBox implements ReactiveController {
       this.saying = saying;
       this.#from?.changed();
     }
-    if (this.#foot === undefined)
+    if (this.#foot === undefined) {
+      this.#from?.show([]);
       return html`${shown.map((refusal) => (refusal ? errorNotice(refusal.said) : nothing))}`;
+    }
     const covered = modalOpen();
     const boxes = shown.map((refusal, at) =>
       covered && refusal?.value !== this.#boxed[at] ? undefined : refusal,
     );
     this.#boxed = boxes.map((refusal) => refusal?.value);
     const bands = shown.filter((refusal, at) => refusal !== boxes[at]);
+    const lines = this.#from?.drawsLine === true;
+    this.#from?.show(
+      lines ? boxes.flatMap((refusal) => (refusal ? linesOf(refusal, wordsOf) : [])) : [],
+    );
     return html`${
-      boxes.every((refusal) => refusal === undefined)
+      lines || boxes.every((refusal) => refusal === undefined)
         ? nothing
         : html`<div data-refusal-stack>
             ${boxes.map((refusal) =>
@@ -324,10 +334,24 @@ export class RefusalBox implements ReactiveController {
   }
 }
 
+/** A refusal that says two things is two lines, each with its own sign. */
+function linesOf(
+  refusal: Refusal,
+  wordsOf: (error: CounterError) => string | TemplateResult,
+): Refusal[] {
+  const { value } = refusal;
+  if (typeof value !== "object" || !("lateChange" in value) || value.also === undefined)
+    return [refusal];
+  return [
+    { ...refusal, said: wordsOf({ lateChange: value.lateChange }) },
+    { ...refusal, said: wordsOf(value.also) },
+  ];
+}
+
 type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
 
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
-export const holds = ({ value, said }: Drawn): WtBannerHolds =>
+const holds = ({ value, said }: Drawn): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
 /** `role` replaces the box's own `alert` where an element around it is the alert. `resting` takes the
@@ -362,22 +386,35 @@ export const refusalBox = (
   >`;
 
 /** Tells the app which of a screen's elements matching `feet` is the foot now showing, and holds
- * whether the screen's quiet Pay was tapped, in a place of its own so it replaces no other refusal. */
+ * whether the screen's quiet Pay was tapped, in a place of its own so it replaces no other refusal.
+ * With `drawsLine`, the screen draws the app's refusals as {@link lines} in its foot, and the next
+ * press on it, outside a window it opened over itself, ends those it can. */
 export class RefusalFoot implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #feet: string;
   readonly #steps: string;
   readonly #targets: string | undefined;
+  readonly drawsLine: boolean;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
+  #lines: readonly Refusal[] = [];
+  /** New lines are drawn and the screen's next step not yet scrolled clear of the foot. */
+  #unrevealed = false;
   unsent = false;
 
-  /** The lowest matching control in `steps` stays clear of the refusal. */
-  constructor(host: ReactiveElement, feet: string, steps: string, targets?: string) {
+  /** `steps` holds the screen's next step: the lowest primary button shown in it, or the lowest
+   * match for `targets`. */
+  constructor(
+    host: ReactiveElement,
+    feet: string,
+    steps: string,
+    { targets, drawsLine = false }: { targets?: string; drawsLine?: boolean } = {},
+  ) {
     this.#host = host;
     this.#feet = feet;
     this.#steps = steps;
     this.#targets = targets;
+    this.drawsLine = drawsLine;
     host.addController(this);
   }
 
@@ -386,9 +423,15 @@ export class RefusalFoot implements ReactiveController {
     this.#host.dispatchEvent(new CustomEvent(ASK_EVENT, { detail, bubbles: true, composed: true }));
     this.#box = detail.box;
     this.#host.renderRoot.addEventListener("transitionend", this.#moved);
+    if (!this.drawsLine) return;
+    // Capturing, so the press's own action can raise a refusal again before anything is drawn.
+    this.#host.addEventListener("click", this.#pressed, true);
+    this.#host.addEventListener("click", this.#pressedLine);
   }
 
   hostDisconnected(): void {
+    this.#host.removeEventListener("click", this.#pressed, true);
+    this.#host.removeEventListener("click", this.#pressedLine);
     this.#host.renderRoot.removeEventListener("transitionend", this.#moved);
     this.#foot = undefined;
     this.#box?.leave(this);
@@ -399,6 +442,12 @@ export class RefusalFoot implements ReactiveController {
     const foot = this.#shown(this.#feet);
     if (foot === this.#foot) this.#box?.place();
     else this.#box?.report(this, (this.#foot = foot));
+    if (!this.#unrevealed || foot === undefined) return;
+    this.#unrevealed = false;
+    // In the next frame, once what the screen holds (Pay's Confirm payment) has drawn its next step.
+    requestAnimationFrame(() => {
+      if (foot.isConnected) scrollClear(this.nextStep(), foot.getBoundingClientRect().top);
+    });
   }
 
   #shown(selector: string): HTMLElement | undefined {
@@ -409,7 +458,65 @@ export class RefusalFoot implements ReactiveController {
 
   readonly #moved = (): void => this.#box?.place();
 
-  /** Whether the app's refusal box says `error`, or did until the person closed it. */
+  /** A press on a line, or on a button in it, ends the lines it was on only once the press has
+   * reached its button: ended first, the line would be gone, and its button's event with it, before
+   * the button heard the press. Those the button's own action replaced stay: a scripted click
+   * reaches this listener before the app has drawn what the button changed, so it waits for that. */
+  #pressOnLine?: { event: Event; lines: readonly Refusal[] } | undefined;
+
+  readonly #pressed = (event: Event): void => {
+    const root = this.#host.renderRoot;
+    const path = event.composedPath();
+    if (this.#inWindowOver(path)) {
+      this.#pressOnLine = undefined;
+      return;
+    }
+    const onLine = path.some(
+      (node) =>
+        node instanceof HTMLElement &&
+        node.classList.contains("form-message") &&
+        node.getRootNode() === root,
+    );
+    this.#pressOnLine = onLine ? { event, lines: this.#lines } : undefined;
+    if (!onLine) this.#end(this.#lines);
+  };
+
+  /** Whether `path` passes through a window the screen opened over itself. */
+  #inWindowOver(path: EventTarget[]): boolean {
+    return openWindows().some((window) => path.includes(window) && drawnInside(window, this.#host));
+  }
+
+  readonly #pressedLine = async (event: Event): Promise<void> => {
+    const pressed = this.#pressOnLine;
+    if (pressed?.event !== event) return;
+    this.#pressOnLine = undefined;
+    await this.#box?.drawn();
+    this.#end(pressed.lines.filter((line) => this.#lines.some((now) => now.value === line.value)));
+  };
+
+  #end(lines: readonly Refusal[]): void {
+    for (const close of new Set(lines.map((line) => line.close))) close?.();
+  }
+
+  /** The app's refusals for this foot to draw. */
+  show(lines: readonly Refusal[]): void {
+    const before = this.#lines;
+    this.#lines = lines;
+    const same = (each: (line: Refusal, other: Refusal) => boolean) =>
+      lines.length === before.length && lines.every((line, at) => each(line, before[at]!));
+    if (!same((line, other) => line.value === other.value)) this.#unrevealed = lines.length > 0;
+    else if (same((line, other) => sameWords(line.said, other.said))) return;
+    this.#host.requestUpdate();
+  }
+
+  /** The app's refusals, each the shared red line for a foot bar's message slot. */
+  get lines(): TemplateResult | typeof nothing {
+    return this.#lines.length === 0
+      ? nothing
+      : html`${this.#lines.map((line) => formMessage(line.said, "message"))}`;
+  }
+
+  /** Whether the app's refusal says `error`, or did until the person ended it. */
   says(error: CounterError): boolean {
     return this.#box?.saying === error;
   }
@@ -428,6 +535,28 @@ export class RefusalFoot implements ReactiveController {
     this.unsent = unsent;
     this.#box?.report(this, this.#foot);
   }
+}
+
+const isTemplate = (value: unknown): value is TemplateResult =>
+  typeof value === "object" && value !== null && "strings" in value && "values" in value;
+
+/** Words drawn alike. A handler in them acts on the refusal's own value, which the caller has
+ * already found unchanged, so a handler made anew at the app's render changes nothing drawn. */
+function sameWords(one: unknown, other: unknown): boolean {
+  if (one === other) return true;
+  if (typeof one === "function") return typeof other === "function";
+  if (Array.isArray(one))
+    return (
+      Array.isArray(other) &&
+      one.length === other.length &&
+      one.every((each, at) => sameWords(each, other[at]))
+    );
+  return (
+    isTemplate(one) &&
+    isTemplate(other) &&
+    one.strings === other.strings &&
+    one.values.every((value, at) => sameWords(value, other.values[at]))
+  );
 }
 
 /** What matches `selector` in `root`, through the shadow roots of what it holds. */

@@ -39,7 +39,7 @@ import {
   currentGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -493,14 +493,14 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     expect(Math.abs(selectionFoot.bottom - dock.bottom)).toBeLessThanOrEqual(1);
   });
 
-  it("on a handheld, the quiet sentence shows just above the dock", async () => {
+  it("on a handheld, the quiet sentence shows in the dock", async () => {
     const { el, host } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLElement>("[data-pay-sheet]")!);
     const alert = (await payUnsent())!;
     await resized(el);
 
-    expect(aboveDock(alert, el)).toBeCloseTo(8);
+    expectInside(alert, root.querySelector<HTMLElement>("[data-order-dock]")!);
     expectInside(alert, host);
   });
 

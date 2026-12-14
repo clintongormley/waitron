@@ -25,6 +25,8 @@ export interface OrderFoot {
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
   readonly sendLoading?: boolean;
+  /** Lines for the foot bar's message slot, above the buttons. */
+  readonly message?: TemplateResult | typeof nothing;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
   readonly help?: TemplateResult;
   readonly busy?: boolean;
@@ -163,7 +165,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
-    ${foot.extraAction ?? nothing}
+    ${foot.message ?? nothing}${foot.extraAction ?? nothing}
     ${
       foot.menu
         ? html`<wt-button

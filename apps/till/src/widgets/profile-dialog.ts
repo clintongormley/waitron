@@ -103,7 +103,6 @@ export class TillProfileDialog extends LitElement {
       .heading=${t("profile.title")}
       form-width
       .dismissible=${!this.busy}
-      footer-message-as-line
       @wt-close=${() => this.#emit("close")}
     >
       <div class="fields">

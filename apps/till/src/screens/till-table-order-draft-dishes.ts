@@ -829,7 +829,10 @@ export class TableOrderDraftDishes {
       ?.focus();
   }
 
-  selectionFoot(store: WorkingOrderStore): TemplateResult {
+  selectionFoot(
+    store: WorkingOrderStore,
+    message: TemplateResult | typeof nothing,
+  ): TemplateResult {
     const counts = this.options.selected.counts(
       store.lines,
       (line) => this.canEditDraftLine(store, line),
@@ -843,6 +846,7 @@ export class TableOrderDraftDishes {
       moveDisabled: off || !this.options.canDragDraft(store),
       sendDisabled: off || counts.send === 0,
       sendLoading: this.sendLoading(store),
+      message,
       onRemove: () => {
         const lines = this.options.selected
           .ticked(store.lines)

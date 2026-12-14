@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
 import {
@@ -852,7 +853,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
         "settled",
       );
       expect(tableOrder(el).billBalance?.status).toBe("settled");
-      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
     },
   );
 
@@ -933,7 +934,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
         .toBe("settled");
       await flush(el, 10);
       expect(dialog(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
     } else await expect.poll(() => dialog(el)?.way).toBe(way);
     expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
@@ -2581,11 +2582,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(text(counter(el).shadowRoot!.querySelector("[data-overpaid]"))).toContain(
         money("5.00"),
       );
-      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
 
       emit(counter(el), "confirm-payment", { method: "cash", amount: "5.00" });
       await flush(el);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toBe(codeMessage("bill.overpaid"));
+      expect(text(appRefusal(el))).toBe(codeMessage("bill.overpaid"));
     });
 
     async function pickFirst(el: TillApp): Promise<string> {
@@ -2806,9 +2807,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .click();
       await flush(el, 6);
 
-      expect(text(el.shadowRoot!.querySelector(".error"))).toBe(
-        codeMessage("bill.overpaid_changed"),
-      );
+      expect(text(appRefusal(el))).toBe(codeMessage("bill.overpaid_changed"));
     });
 
     it("at the Counter Keep as tip refused because the card payments' tip changed says so in its own words", async () => {
@@ -2826,7 +2825,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .click();
       await flush(el, 6);
 
-      expect(text(el.shadowRoot!.querySelector(".error"))).toBe(codeMessage("bill.tip_changed"));
+      expect(text(appRefusal(el))).toBe(codeMessage("bill.tip_changed"));
     });
 
     it("at the Counter the overpaid amount shown and sent is the bill balance's, read once", async () => {
@@ -3008,7 +3007,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
       expect(counter(el).store.id).not.toBe("wo-1");
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
-      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
       expect(location.pathname).toBe(orderPath);
       history.back();
       await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
@@ -3451,7 +3450,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           t("table.bill_to_pay").replace("{amount}", money(amount)),
           t("bill.pay_with_bill_payments"),
         ].join(". ");
-      const banner = (el: TillApp) => text(el.shadowRoot!.querySelector(".error"));
+      const banner = (el: TillApp) => text(appRefusal(el));
       /** Opening the order draws no notice; pressing Pay on it is refused with what is left. */
       async function refusePay(el: TillApp) {
         expect(banner(el)).toBe("");
@@ -3648,7 +3647,7 @@ describe("till-app: a bill paid more than it comes to", () => {
   });
   /** {@link overpaidBalance} paid by card, which Keep as tip can put a tip on. */
   const tippableBalance = { ...overpaidBalance, payments: [cardPaymentOf({ applied: "15.00" })] };
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+  const banner = (el: TillApp) => appRefusal(el);
 
   async function printedGiveBack(payments: BillPaymentView[], settle = false) {
     let balance: BillBalance = {

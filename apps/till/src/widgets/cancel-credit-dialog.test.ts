@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./cancel-credit-dialog.js";
@@ -29,7 +30,7 @@ const reason = (el: TillCancelCreditDialog) =>
     'wt-input[name="reason"]',
   );
 const actions = (el: TillCancelCreditDialog) =>
-  root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
+  root(el).querySelector<WtFormActions>("wt-form-actions")!;
 const confirm = (el: TillCancelCreditDialog) =>
   root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
     "[data-cancel-credit-confirm]",
@@ -205,11 +206,18 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
       onTestFinished(() => page.viewport(414, 896));
       setLocale("es-ES");
       const el = await mount({ refusal: { code: "storage.disk_full" } });
-      const box = await shownFootRefusal(root(el).querySelector("wt-dialog")!);
-      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      await expect.poll(() => formMessageOf(actions(el))).not.toBeNull();
+      const line = (await formMessageOf(actions(el)))!;
+      expect(line.getAttribute("role")).toBe("alert");
+      expect(line.textContent!.trim()).toBe(actions(el).error);
+      expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         root(el).querySelector("[data-cancel-credit-scope]")!.getBoundingClientRect().bottom,
       );
-      expect(box.parentElement!.hasAttribute("data-scrolls")).toBe(false);
+      expect(line.scrollHeight).toBeLessThanOrEqual(line.clientHeight);
+      for (const button of actions(el).querySelectorAll("wt-button"))
+        expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          button.getBoundingClientRect().top,
+        );
     },
   );
 

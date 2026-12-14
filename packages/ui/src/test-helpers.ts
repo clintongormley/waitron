@@ -185,8 +185,7 @@ export async function focusByKeyboard(target: HTMLElement): Promise<void> {
 
 /**
  * The one message shown for a form's action row: in the row itself, or — when the row sits in a
- * dialog's footer — above the buttons, where the dialog shows it instead. Where an app draws the
- * message, it is the drawing's alert, which holds the words alone.
+ * dialog's footer — above the buttons, where the dialog shows it instead.
  */
 export async function formMessageOf(actions: WtFormActions): Promise<Element | null> {
   await actions.updateComplete;
@@ -194,10 +193,7 @@ export async function formMessageOf(actions: WtFormActions): Promise<Element | n
   const inDialog = dialog?.localName === "wt-dialog" || dialog?.localName === "wt-modal";
   if (inDialog) await (dialog as WtDialog).updateComplete;
   const root = inDialog ? dialog!.shadowRoot! : actions.shadowRoot!;
-  return (
-    root.querySelector("[data-foot-message] > [role='alert']") ??
-    root.querySelector(inDialog ? ".footer > [data-error]" : "[data-error]")
-  );
+  return root.querySelector(inDialog ? ".footer > [data-error]" : "[data-error]");
 }
 
 /** Sets `value` on a wt-combobox and sends the `wt-change` (bubbling, composed) a click on its row

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import {
   emit,
   flush,
@@ -41,7 +42,7 @@ const product: TillProduct = {
 };
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+const banner = (el: TillApp) => appRefusal(el);
 
 beforeEach(() => {
   resetBillPayDrafts();

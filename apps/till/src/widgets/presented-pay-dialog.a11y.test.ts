@@ -472,7 +472,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
             buttonInFooter,
             buttonTop: button?.top ?? null,
             buttonBottom: button?.bottom ?? null,
-            footerMessages: dialog.shadowRoot!.querySelectorAll("[data-foot-message]").length,
+            footerMessages: dialog.shadowRoot!.querySelectorAll(".footer > [data-error]").length,
             background,
           }),
         );

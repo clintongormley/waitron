@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import {
@@ -63,7 +64,7 @@ const noOrders: CurrentOrders = {
 
 const heading = (el: TillApp) => inSheet(el, "[data-check-heading]")[0]?.textContent?.trim();
 const back = (el: TillApp) => inSheet(el, "[data-check-back]")[0]?.textContent?.trim();
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 
 function api(over: Record<string, unknown> = {}) {
   return stubApi({

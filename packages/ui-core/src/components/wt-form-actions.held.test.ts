@@ -95,6 +95,31 @@ test("in a scroller with no padding, draws the line along its top edge only whil
   expect(row.getBoundingClientRect().height, "being held keeps the row's height").toBe(held.height);
 });
 
+test("with its message, while held, draws the line 8 px above the message on the surface, and neither at rest", async () => {
+  const { scroller, row } = await mountRow(
+    `<div style="height: 200px; overflow-y: auto"><div style="height: 1000px">Fields</div><wt-form-actions error="Correct the highlighted fields to continue."><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+  );
+  host.style.setProperty("--wt-color-surface", "rgb(7, 8, 9)");
+  const band = () => getComputedStyle(bar(row), "::before");
+  const message = row.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(bar(row).getBoundingClientRect().top, "the band ends where the message starts").toBe(
+    message.getBoundingClientRect().top,
+  );
+  expect([band().height, band().borderTopWidth, band().position, band().bottom]).toEqual([
+    "9px",
+    "1px",
+    "absolute",
+    `${bar(row).getBoundingClientRect().height}px`,
+  ]);
+  expect([band().borderTopColor, band().backgroundColor], "held").toEqual([LINE, "rgb(7, 8, 9)"]);
+
+  await scrollTo(scroller, scroller.scrollHeight - scroller.clientHeight);
+  expect([band().borderTopColor, band().backgroundColor], "at rest").toEqual([
+    UNPAINTED,
+    UNPAINTED,
+  ]);
+});
+
 test("on a page that does not scroll, draws no line and paints nothing below it", async () => {
   const { row } = await mountRow(`<div>${ROW}</div>`);
   expect(document.documentElement.scrollHeight).toBe(document.documentElement.clientHeight);
@@ -212,6 +237,11 @@ test.each([
     await vi.waitFor(() => expect(getComputedStyle(row).position).toBe("static"));
     expect(getComputedStyle(bar(row)).borderTopWidth).toBe("0px");
     expect(paintsBelow(row)).toBe(false);
+    row.error = "Correct the highlighted fields to continue.";
+    await row.updateComplete;
+    expect(getComputedStyle(bar(row), "::before").display, "no line above its message").toBe(
+      "none",
+    );
   },
 );
 

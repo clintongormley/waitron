@@ -1,4 +1,5 @@
 import { leaveCoordinatorFor } from "@waitron/ui";
+import { appRefusal } from "../test/order-refusal.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CloseWithoutPayingView } from "./api/client.js";
@@ -63,7 +64,7 @@ const product: TillProduct = {
 };
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+const banner = (el: TillApp) => appRefusal(el);
 
 beforeEach(() => {
   resetBillPayDrafts();

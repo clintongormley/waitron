@@ -17,7 +17,7 @@ import {
   type StartAgainMessage,
 } from "./recovery-start-again.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { boxMessageLocale } from "./guide-pages.js";
+import { boxMessageLocale, formLine } from "./guide-pages.js";
 import { sentFromThisOrigin } from "./own-page.js";
 
 export type AuthorizeAdministrator = (hashes: readonly string[]) => Promise<void>;
@@ -201,7 +201,7 @@ export function renderEnvironmentSection(input: {
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordError === "" ? "" : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
-${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}
+${error === "" ? "" : formLine(error)}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;

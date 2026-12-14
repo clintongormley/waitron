@@ -921,7 +921,7 @@ export class FinishTable {
               this.closeFinishRefunds();
             }}
           >
-            <div class="finish-refund-list" data-refusal-steps>
+            <div class="finish-refund-list">
               ${handoff.receipts.map(
                 (receipt) =>
                   html`<wt-button

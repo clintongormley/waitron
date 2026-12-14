@@ -9,6 +9,7 @@ import { lastOtherCardMachine } from "../state/local-storage.js";
 import { outsideCardValues } from "./outside-card.js";
 import { payNotice, type PayNotice } from "./pay-equipment.js";
 import { quietPay } from "./quiet-pay.js";
+import { footLine } from "./recovery-refusal.js";
 import { mainLast } from "./sideways-foot.js";
 
 /** The machine Other card machine opens on: the venue's only one, or the one this device last
@@ -216,31 +217,29 @@ export function otherCardPay(view: {
         </label>
         ${payNotice(view.notice)}
       </div>`,
-    actions: html`<wt-form-actions
-        .error=${machines.length === 0 && fieldError ? fieldError : view.feedback}
-        >${view.recovery}</wt-form-actions
-      >
-      <wt-foot-button-bar class="other-card-actions" layout=${view.row ? "row" : nothing}
-        >${mainLast(
-          view.row,
-          html`<wt-button
-            data-pay-continue
-            data-quiet-pay-record
-            variant=${ready || busy ? "primary" : "secondary"}
-            .disabled=${busy || !ready}
-            .loading=${busy}
-            @click=${view.record}
-            >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
-          >`,
-          html`<wt-button
-            data-other-card-declined
-            data-quiet-pay-declined
-            variant="secondary"
-            .disabled=${busy}
-            @click=${view.decline}
-            >${t("other_card.declined")}</wt-button
-          >`,
-        )}</wt-foot-button-bar
-      >`,
+    actions: html`<wt-foot-button-bar
+      class="other-card-actions"
+      layout=${view.row ? "row" : nothing}
+      >${footLine(machines.length === 0 && fieldError ? fieldError : view.feedback, view.recovery)}${mainLast(
+        view.row,
+        html`<wt-button
+          data-pay-continue
+          data-quiet-pay-record
+          variant=${ready || busy ? "primary" : "secondary"}
+          .disabled=${busy || !ready}
+          .loading=${busy}
+          @click=${view.record}
+          >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
+        >`,
+        html`<wt-button
+          data-other-card-declined
+          data-quiet-pay-declined
+          variant="secondary"
+          .disabled=${busy}
+          @click=${view.decline}
+          >${t("other_card.declined")}</wt-button
+        >`,
+      )}</wt-foot-button-bar
+    >`,
   });
 }

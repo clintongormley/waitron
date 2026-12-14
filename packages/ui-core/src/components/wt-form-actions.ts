@@ -1,27 +1,11 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import { dangerIcon } from "../danger-icon.js";
+import { FORM_MESSAGE_STYLE } from "../form-message-style.js";
 
-/**
- * The look of a form's one message about a failed submission, for any shadow root that shows it.
- * A link in it that fits on a line moves to the next line whole rather than breaking, at a hyphen
- * or anywhere else; one longer than the line wraps within it.
- */
-export const formMessageStyles = css`
-  .form-message {
-    display: block;
-    width: 100%;
-    max-width: var(--wt-field-max-width);
-    margin: 0 0 var(--wt-space-2);
-    color: var(--wt-color-danger);
-    font-size: var(--wt-font-size-sm);
-    text-align: start;
-  }
-  .form-message a {
-    display: inline-block;
-    overflow-wrap: anywhere;
-  }
-`;
+/** The line's look for a shadow root that shows it; see `FORM_MESSAGE_STYLE`. */
+export const formMessageStyles = unsafeCSS(FORM_MESSAGE_STYLE);
 
 /**
  * A link in that message, for a shadow root with no link colour of its own: kept apart from
@@ -36,76 +20,10 @@ export const formMessageLinkStyles = css`
 /** A form's one message about a failed submission, on its own line; nothing when it is empty.
  * Its shadow root must include `formMessageStyles`. `slot` names the slot it goes in, if any. */
 export function formMessage(message: string | TemplateResult, slot?: string) {
+  // prettier-ignore
   return message === ""
     ? nothing
-    : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${message}</p>`;
-}
-
-/** How an app draws a foot's message instead of the red line. */
-export type FootMessageDrawing = (message: string | TemplateResult) => TemplateResult;
-
-let footMessageDrawing: FootMessageDrawing | undefined;
-
-/** Sets how every row and window foot draws its message from their next render; `undefined`
- * restores the red line. */
-export function setFootMessageDrawing(drawing: FootMessageDrawing | undefined): void {
-  footMessageDrawing = drawing;
-}
-
-/** Whether an app has set a drawing for foot messages. */
-export function footMessageDrawn(): boolean {
-  return footMessageDrawing !== undefined;
-}
-
-/**
- * The holder of a drawn foot message, inside a zero-height `.foot-anchor` standing on the foot's
- * line: it floats `--wt-space-2` above that line, `--wt-foot-message-inset` in from each side, and
- * scrolls once taller than `--wt-foot-message-room`, which its container sets along with
- * `data-scrolls`. Its padding leaves room for the box's shadow and, above it, a ✕'s label, which
- * the holder would otherwise clip, until it scrolls; it takes no presses.
- */
-export const footMessageStyles = css`
-  .foot-anchor {
-    position: relative;
-    flex: none;
-    height: 0;
-  }
-
-  .foot-message {
-    --bleed-inline: var(--wt-space-5);
-    --bleed-start: var(--wt-space-6);
-    --bleed-end: var(--wt-space-6);
-    --wt-foot-message-room: 100dvh;
-    position: absolute;
-    inset-inline: calc(var(--wt-foot-message-inset, 0px) - var(--bleed-inline));
-    bottom: calc(var(--wt-space-2) - var(--bleed-end));
-    z-index: 2;
-    max-height: calc(var(--wt-foot-message-room) + var(--bleed-start) + var(--bleed-end));
-    padding: var(--bleed-start) var(--bleed-inline) var(--bleed-end);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    pointer-events: none;
-  }
-
-  .foot-message > * {
-    pointer-events: auto;
-  }
-
-  /* Scrolled content shows in a scroller's padding, where it would cover the foot. */
-  .foot-message[data-scrolls] {
-    --bleed-start: 0px;
-    --bleed-end: 0px;
-  }
-`;
-
-/** A foot's message as the app draws it, floating above the foot's line in a `.foot-anchor`, or
- * today's red line where no app has set a drawing. Its shadow root must include
- * `formMessageStyles` and `footMessageStyles`. */
-export function footMessage(message: string | TemplateResult) {
-  if (message === "" || !footMessageDrawing) return formMessage(message);
-  return html`<div class="foot-anchor">
-    <div class="foot-message" data-error data-foot-message>${footMessageDrawing(message)}</div>
-  </div>`;
+    : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${dangerIcon("warning")}<span>${message}</span></p>`;
 }
 
 export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;
@@ -116,9 +34,10 @@ function flatParent(node: Node): Node | null {
   return node instanceof ShadowRoot ? node.host : node.parentNode;
 }
 
-/** Whether `element` scrolls the content that overflows it, rather than showing or clipping it. */
-function scrollsOverflow(element: Element): boolean {
-  const overflow = getComputedStyle(element).overflowY;
+/** Whether an element styled so scrolls the content that overflows it, rather than showing or
+ * clipping it. */
+function scrollsOverflow(style: CSSStyleDeclaration): boolean {
+  const overflow = style.overflowY;
   return overflow !== "visible" && overflow !== "clip";
 }
 
@@ -128,7 +47,6 @@ export class WtFormActions extends LitElement {
     baseStyles,
     formMessageStyles,
     formMessageLinkStyles,
-    footMessageStyles,
     css`
       :host {
         display: block;
@@ -142,16 +60,6 @@ export class WtFormActions extends LitElement {
       }
 
       :host([data-actions-empty]) {
-        display: none;
-      }
-
-      /* Holding only a drawn message, the row takes no room and the message floats above it. */
-      :host([data-actions-empty][data-foot-message]) {
-        display: block;
-        padding-bottom: 0;
-      }
-
-      :host([data-actions-empty][data-foot-message]) :is(.bar, .below) {
         display: none;
       }
 
@@ -178,9 +86,40 @@ export class WtFormActions extends LitElement {
         background: var(--wt-form-actions-surface, var(--wt-color-surface));
       }
 
+      /* With the line, the bar's top padding and border step aside, so the line's own space above
+         it and the screen's space above the row meet as one margin (in block layout) rather than
+         adding up. The held row draws them above the line instead, in the bar's held colours. */
+      .bar:has(> .form-message) {
+        position: relative;
+        padding-top: 0;
+        border-top-width: 0;
+      }
+
+      /* Where the row's container spaces its items with a gap, margins do not meet, so the line
+         takes only what the gap and the row's own margin leave of its 16 px. */
+      .bar > .form-message {
+        margin: var(
+          --wt-form-message-margin,
+          max(0px, var(--wt-space-4) - var(--space-above, 0px)) 0 var(--wt-space-3)
+        );
+      }
+
+      .bar:has(> .form-message)::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 100%;
+        height: calc(var(--wt-space-2) + 1px);
+        border-top: 1px solid;
+        border-top-color: inherit;
+        background-color: inherit;
+        pointer-events: none;
+      }
+
       @container scroll-state(stuck: bottom) {
         .bar {
           border-top-color: var(--wt-color-border);
+          background-color: var(--wt-form-actions-surface, var(--wt-color-surface));
         }
 
         .below {
@@ -222,6 +161,7 @@ export class WtFormActions extends LitElement {
       @keyframes wt-form-actions-held-line {
         from {
           border-top-color: var(--wt-color-border);
+          background-color: var(--wt-form-actions-surface, var(--wt-color-surface));
         }
       }
 
@@ -245,6 +185,7 @@ export class WtFormActions extends LitElement {
           border-top: 0;
         }
 
+        .bar:has(> .form-message)::before,
         .below {
           display: none;
         }
@@ -262,6 +203,7 @@ export class WtFormActions extends LitElement {
         border-top: 0;
       }
 
+      :host([slot="footer"]) .bar::before,
       :host([slot="footer"]) .below {
         display: none;
       }
@@ -321,21 +263,26 @@ export class WtFormActions extends LitElement {
   /** Off while a container shows `error` instead — `wt-dialog` does, above its footer's content. */
   @property({ attribute: false }) showError = true;
 
-  /** The message is the red line even where an app has set a drawing for foot messages. */
-  @property({ type: Boolean, attribute: "message-as-line" }) messageAsLine = false;
-
-  get #drawn(): boolean {
-    return this.showError && footMessageDrawn() && !this.messageAsLine;
-  }
-
   private watched!: Node;
   #focusFrame = 0;
-  readonly #resize = new ResizeObserver(() => this.#fitBelow());
+  readonly #resize = new ResizeObserver(() => {
+    const { layout, scroller } = this.#holders(true);
+    this.#fitBelow(scroller);
+    // A frame later: observing the scroller, which sits above the row, or moving the line, from
+    // this observer's own callback leaves a report undelivered, and the browser reports that as
+    // an error.
+    cancelAnimationFrame(this.#fitFrame);
+    this.#fitFrame = requestAnimationFrame(() => {
+      this.#fitFrame = 0;
+      this.#measure(scroller);
+      this.#fitSpaceAbove(layout);
+    });
+  });
+  #fitFrame = 0;
   /** The scroller `#fitBelow` measured, observed as well: its padding can change while the row's
    * size does not. Only its content box is observed, so this follows a scroller sized border-box,
    * as `baseStyles` sizes everything in a shadow root. */
   #measured: Element | null = null;
-  #measureFrame = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -348,7 +295,8 @@ export class WtFormActions extends LitElement {
     super.disconnectedCallback();
     this.watched.removeEventListener("focusin", this.onFocusIn);
     this.#resize.unobserve(this);
-    cancelAnimationFrame(this.#measureFrame);
+    cancelAnimationFrame(this.#fitFrame);
+    this.#fitFrame = 0;
     this.#measure(null);
     cancelAnimationFrame(this.#focusFrame);
     this.#focusFrame = 0;
@@ -372,14 +320,22 @@ export class WtFormActions extends LitElement {
       this.#focusFrame = 0;
       if (getComputedStyle(this).position !== "sticky") return;
       const row = this.getBoundingClientRect();
+      const bar = this.renderRoot.querySelector(".bar")!;
+      // The line and space a held row with its message draws above itself, when painted.
+      const band =
+        bar.querySelector(":scope > .form-message") &&
+        getComputedStyle(bar).borderTopColor !== "rgba(0, 0, 0, 0)"
+          ? parseFloat(getComputedStyle(bar, "::before").height)
+          : 0;
+      const top = row.top - band;
       const below = this.renderRoot.querySelector(".below")!;
       const covered = below.checkVisibility({ visibilityProperty: true })
         ? below.getBoundingClientRect().bottom
         : row.bottom;
       const box = field.getBoundingClientRect();
-      if (box.bottom <= row.top || box.top >= covered) return;
+      if (box.bottom <= top || box.top >= covered) return;
       if (box.right <= row.left || box.left >= row.right) return;
-      this.scroller().scrollBy({ top: box.bottom - row.top });
+      this.scroller().scrollBy({ top: box.bottom - top });
     });
   };
 
@@ -399,29 +355,39 @@ export class WtFormActions extends LitElement {
   private scroller(): Element {
     for (let at = flatParent(this); at; at = flatParent(at)) {
       if (!(at instanceof Element) || at.scrollHeight <= at.clientHeight) continue;
-      if (scrollsOverflow(at)) return at;
+      if (scrollsOverflow(getComputedStyle(at))) return at;
     }
     return document.documentElement;
   }
 
-  /** Sizes the strip below the row to the bottom padding of the scroller that holds it. The page
-   * holds it with none. */
-  #fitBelow(): void {
+  /** One walk up from the row: the nearest ancestor that lays it out (not `display: contents`)
+   * and, when asked, the nearest below the body that scrolls it. */
+  #holders(withScroller: boolean): {
+    layout: CSSStyleDeclaration | null;
+    scroller: Element | null;
+  } {
+    let layout: CSSStyleDeclaration | null = null;
     let scroller: Element | null = null;
-    for (let at = flatParent(this); at && at !== document.body; at = flatParent(at)) {
-      if (at instanceof Element && scrollsOverflow(at)) {
+    let seeking = withScroller;
+    for (let at = flatParent(this); at && (!layout || seeking); at = flatParent(at)) {
+      if (at === document.body) seeking = false;
+      if (!(at instanceof Element)) continue;
+      const style = getComputedStyle(at);
+      if (!layout && style.display !== "contents") layout = style;
+      if (seeking && scrollsOverflow(style)) {
         scroller = at;
-        break;
+        seeking = false;
       }
     }
+    return { layout, scroller };
+  }
+
+  /** Sizes the strip below the row to the bottom padding of the scroller that holds it. The page
+   * holds it with none. */
+  #fitBelow(scroller: Element | null): void {
     const padding = scroller ? getComputedStyle(scroller).paddingBottom : "0px";
     this.renderRoot.querySelector<HTMLElement>(".below")!.style.height = padding;
     this.renderRoot.querySelector<HTMLElement>(".bar")!.style.setProperty("--below", padding);
-    cancelAnimationFrame(this.#measureFrame);
-    // A frame later: observing the scroller, which sits above the row, from this observer's own
-    // callback leaves its first report undelivered, and the browser reports that as an error.
-    if (scroller !== this.#measured)
-      this.#measureFrame = requestAnimationFrame(() => this.#measure(scroller));
   }
 
   #measure(scroller: Element | null): void {
@@ -433,19 +399,34 @@ export class WtFormActions extends LitElement {
 
   /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
-    const said = this.showError && this.error !== "";
-    const drawn = said && this.#drawn;
     const filled =
-      (said && !drawn) ||
+      (this.showError && this.error !== "") ||
       [...this.renderRoot.querySelectorAll("slot")].some(
         (slot) => slot.assignedElements({ flatten: true }).length > 0,
       );
     this.toggleAttribute("data-actions-empty", !filled);
-    this.toggleAttribute("data-foot-message", drawn);
+  }
+
+  /** In a flex or grid container the gap above the row and its own top margin do not meet the
+   * line's, so the line is told how much of its space they already give. */
+  #fitSpaceAbove(layout?: CSSStyleDeclaration | null): void {
+    const bar = this.renderRoot.querySelector<HTMLElement>(".bar")!;
+    const style = bar.querySelector(":scope > .form-message")
+      ? layout === undefined
+        ? this.#holders(false).layout
+        : layout
+      : null;
+    if (!style || !/flex|grid/.test(style.display)) {
+      bar.style.removeProperty("--space-above");
+      return;
+    }
+    const above = (parseFloat(style.rowGap) || 0) + parseFloat(getComputedStyle(this).marginTop);
+    bar.style.setProperty("--space-above", `${above}px`);
   }
 
   override updated(changed: Map<string, unknown>): void {
     this.syncEmpty();
+    this.#fitSpaceAbove();
     if (!changed.has("error")) return;
     this.dispatchEvent(
       new CustomEvent("wt-form-error", {
@@ -457,12 +438,10 @@ export class WtFormActions extends LitElement {
   }
 
   override render() {
-    const drawn = this.#drawn;
     return html`
-      ${drawn ? footMessage(this.error) : nothing}
       <div class="bar" data-bar>
         <slot name="above" @slotchange=${this.syncEmpty}></slot>
-        ${this.showError && !drawn ? formMessage(this.error) : nothing}
+        ${this.showError ? formMessage(this.error) : nothing}
         <div class="actions" data-actions>
           <div class="cancel">
             <slot name="start" @slotchange=${this.syncEmpty}></slot>

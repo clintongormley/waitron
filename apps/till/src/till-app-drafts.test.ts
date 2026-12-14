@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { balanceOf, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
 import { payFoundTableBill } from "../test/cash-pay.js";
 import {
@@ -381,7 +382,7 @@ const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen") ??
   cardGrid(el)?.shadowRoot?.querySelector<TillTableOrderScreen>("till-table-order-screen") ??
   null;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const browser = (el: TillApp) =>
   tableOrder(el)!.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser");
 const draft = (el: TillApp) => tableOrder(el)!.draftStore!;

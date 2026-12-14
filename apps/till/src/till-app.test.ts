@@ -1,5 +1,6 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { refusalText } from "./widgets/pay-refusal.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -8140,18 +8141,14 @@ describe("till-app", () => {
     counter.store.setLineQuantity(0, "3");
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector(".error")!.textContent!.trim()).toBe(
-      t("held.extra_blocks_raise"),
-    );
+    expect(appRefusal(el)!.textContent!.trim()).toBe(t("held.extra_blocks_raise"));
     expect(counter.store.lines[0]!.quantity).toBe("2");
     expect(totalText(el)).toContain(formatMoney("6.00", currentLocale()));
 
     setLocale("en-GB");
     counter.store.setLineQuantity(0, "3");
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".error")!.textContent!.trim()).toBe(
-      t("held.extra_blocks_raise"),
-    );
+    expect(appRefusal(el)!.textContent!.trim()).toBe(t("held.extra_blocks_raise"));
 
     emit(counter, "park-order", { label: undefined });
     await flush(el);
@@ -11450,7 +11447,7 @@ describe("till-app", () => {
         emit(screen, "fire-group", { groupId: "g1" });
         await flush(el);
         expect(tableOrder(el)).not.toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("table.error"));
+        expect(appRefusal(el)!.textContent).toContain(t("table.error"));
       });
 
       it("serve-lines marks the chosen quantity of a row served, on its party, then reloads its lines", async () => {
@@ -11486,9 +11483,7 @@ describe("till-app", () => {
         emit(screen, "serve-lines", { items: [{ lineId: "line-1", quantity: "2" }] });
         await flush(el);
 
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(
-          codeMessage("tab.serve_quantity_invalid"),
-        );
+        expect(appRefusal(el)!.textContent).toContain(codeMessage("tab.serve_quantity_invalid"));
       });
 
       it("set-line-course moves a held line's course then reloads its lines", async () => {
@@ -11553,7 +11548,7 @@ describe("till-app", () => {
         await flush(el);
 
         expect(tableOrder(el)).not.toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("table.error"));
+        expect(appRefusal(el)!.textContent).toContain(t("table.error"));
         // …and the tab is re-read even on the reject, so the picker reconciles to server truth.
         expect(getTabLines).toHaveBeenCalledTimes(2);
       });
@@ -11577,7 +11572,7 @@ describe("till-app", () => {
           emit(screen, type, detail);
           await flush(el);
           expect(tableOrder(el)).not.toBeNull();
-          expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("table.error"));
+          expect(appRefusal(el)!.textContent).toContain(t("table.error"));
         }
       });
 
@@ -11653,7 +11648,7 @@ describe("till-app", () => {
         emit(screen, "send-lines", { lineNos: [1] });
         await flush(el);
         expect(tableOrder(el)).not.toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("table.error"));
+        expect(appRefusal(el)!.textContent).toContain(t("table.error"));
         expect(getTabLines).toHaveBeenCalledTimes(1);
       });
 
@@ -11738,7 +11733,7 @@ describe("till-app", () => {
         await flush(el);
 
         expect(tableOrder(el)).not.toBeNull();
-        const banner = el.shadowRoot!.querySelector(".error")!.textContent!;
+        const banner = appRefusal(el)!.textContent!;
         expect(banner).toContain(codeMessage("table.not_found"));
         expect(banner).not.toContain(t("table.error"));
       });
@@ -11967,9 +11962,7 @@ describe("till-app", () => {
         emit(screen, "move-guests", { toTableId: "t9" });
         await flush(el);
         expect(tableOrder(el)).not.toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(
-          codeMessage("table.needs_clearing"),
-        );
+        expect(appRefusal(el)!.textContent).toContain(codeMessage("table.needs_clearing"));
       });
 
       it("threads the occupancy read-model to the table-order screen for its action targets", async () => {
@@ -12053,7 +12046,7 @@ describe("till-app", () => {
 
         expect(ticket(el)).toBeNull();
         expect(tableOrder(el)).not.toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("sale.error"));
+        expect(appRefusal(el)!.textContent).toContain(t("sale.error"));
       });
 
       it("a PERMANENT fiscal refusal on a tab pay surfaces sale.refused, not the retry message", async () => {
@@ -12071,7 +12064,7 @@ describe("till-app", () => {
         await flush(el);
 
         expect(ticket(el)).toBeNull();
-        const banner = el.shadowRoot!.querySelector(".error")!;
+        const banner = appRefusal(el)!;
         expect(banner.textContent).toContain(t("sale.refused"));
         expect(banner.textContent).not.toContain(t("sale.error"));
       });

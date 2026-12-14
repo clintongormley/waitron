@@ -2,6 +2,7 @@ import "../src/till-app.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { answeredPartyAllergy } from "./answered-party-allergy.js";
 import { deviceZonesFixture } from "./device-zones.js";
+import { appRefusal } from "./order-refusal.js";
 import { afterEach, beforeEach, vi } from "vitest";
 import {
   adjustmentStubs,
@@ -381,7 +382,7 @@ export const floor = (el: TillApp) =>
   tabGrid(el)?.shadowRoot?.querySelector<TillFloorScreen>("till-floor-screen") ?? null;
 export const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen");
-export const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+export const banner = (el: TillApp) => appRefusal(el);
 
 export async function toFloor(
   el: TillApp,

@@ -1114,6 +1114,23 @@ describe("login-screen", () => {
     ).toBe("");
   });
 
+  it("draws the refusal as the shared line, 16 px under the field and 12 px above the button", async () => {
+    const api = stubApi({ login: vi.fn().mockRejectedValue({ code: "password.invalid" }) });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await el.updateComplete;
+    await openPassword(el);
+    (el as unknown as { password: string }).password = "wrong";
+    await el.updateComplete;
+    const submit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!;
+    submit.click();
+    await flush(el);
+    const line = (await bottomMessageOf(el))!;
+    expect(line.nextElementSibling).toBe(submit);
+    const box = line.getBoundingClientRect();
+    expect(submit.getBoundingClientRect().top - box.bottom).toBe(12);
+    expect(box.top - line.previousElementSibling!.getBoundingClientRect().bottom).toBe(16);
+  });
+
   it("reads the email first, then the password chosen as another way", async () => {
     const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
@@ -2221,6 +2238,10 @@ describe("login-screen: password reset by email", () => {
     expect(field(el, "password").value).toBe("");
     expect(field(el, "password").error).toBe("");
     expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).not.toBeNull();
+    const line = (await bottomMessageOf(el))!.getBoundingClientRect();
+    const save = el.shadowRoot!.querySelector("[data-test=save-reset-password]")!;
+    expect(line.top - field(el, "repeat-password").getBoundingClientRect().bottom).toBe(16);
+    expect(save.getBoundingClientRect().top - line.bottom).toBe(12);
   });
 
   it("starts no countdown when the reset answer arrives after the screen is removed", async () => {

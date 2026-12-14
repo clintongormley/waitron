@@ -127,7 +127,13 @@ export class TableOrderMenuPane {
       shownBills(this.screen.bills).length < 2 || bill === undefined
         ? undefined
         : (bill.billName ?? billNumberLabel(bill));
-    return menuSheetFoot(newOrderItems(store.lines), amount, this.options.requestOrder, name);
+    return menuSheetFoot(
+      newOrderItems(store.lines),
+      amount,
+      this.options.requestOrder,
+      name,
+      this.screen.footRefusals,
+    );
   }
 
   #servicePeriod() {

@@ -26,6 +26,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { footLine } from "./recovery-refusal.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import {
   amountEntry,
@@ -193,18 +194,16 @@ export const cashPayStyles = css`
     background: var(--wt-color-surface);
   }
 
-  .cash-pay-footer > wt-form-actions {
-    --wt-form-actions-surface: transparent;
-    max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
-    margin-inline: auto;
+  /* The line keeps to the keys' column with the page margin either side, reaching into the foot's
+     own padding where the screen is narrower than that. */
+  .cash-pay-footer wt-form-actions {
+    --wt-cash-line-room: calc(100% + 2 * var(--wt-foot-padding-inline));
+    justify-self: unsafe center;
+    inline-size: min(
+      calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3)),
+      var(--wt-cash-line-room)
+    );
     padding-inline: var(--wt-space-3);
-    padding-block-end: 0;
-  }
-
-  /* The recovery link above the foot takes part of its room from the foot's bottom margin; the
-     refusal itself floats and takes none. */
-  .cash-pay-footer:has(> wt-form-actions > [data-recovery]) wt-foot-button-bar {
-    --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 
   .cash-pay-footer wt-foot-button-bar {
@@ -253,8 +252,8 @@ export const cashPayStyles = css`
       display: none;
     }
 
-    .cash-pay-footer > wt-form-actions {
-      max-inline-size: none;
+    .cash-pay-footer wt-form-actions {
+      inline-size: var(--wt-cash-line-room);
     }
 
     .cash-pay-figures {
@@ -480,8 +479,8 @@ export function cashPay(screen: CashScreen): TemplateResult {
       <div class="cash-entry">${entry.field} ${entry.pad}</div>
     </div>
     <div class="cash-pay-footer" slot="footer">
-      <wt-form-actions .error=${screen.refusal}>${screen.recovery}</wt-form-actions>
       <wt-foot-button-bar>
+        ${footLine(screen.refusal, screen.recovery)}
         <wt-button
           data-pay-continue
           variant=${screen.ready || screen.busy ? "primary" : "secondary"}

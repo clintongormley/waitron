@@ -1,4 +1,5 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { accessibleDialogs, actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -350,7 +351,7 @@ const shell = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-s
 const floor = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen")!;
 const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const adjustmentSheet = (el: TillApp) =>
   el.shadowRoot!.querySelector(":is(till-discount-sheet, till-extra-cancel-sheet):not([inert])");
 const approval = (el: TillApp) => approvalIn(el);
@@ -5071,9 +5072,7 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await chooseRefund(el);
-      await expect
-        .poll(() => el.shadowRoot!.textContent)
-        .toContain(t("find_bill.invoice_load_failed"));
+      await expect.poll(() => appText(el)).toContain(t("find_bill.invoice_load_failed"));
       expect(cancelDialog(el)).toBeNull();
       expect(giving(el)).toBeNull();
       expect(methods.cancelItem).toHaveBeenCalledOnce();

@@ -121,6 +121,7 @@ import { mountTillApi } from "./till-api.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import {
   createStaffNoticeLog,
@@ -2351,7 +2352,7 @@ describe("a Start again choice on a real full disk", () => {
       small.fill();
       expect(small.free()).toBeLessThan(65_536);
 
-      const diskFull = escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].diskFull);
+      const diskFull = formLine(START_AGAIN_PAGE_WORDS["en-GB"].diskFull, "start-again-message");
       // A wrong password is answered diskFull, not wrongPassword.
       for (const password of ["not-the-password", START_AGAIN_ADMIN_PASSWORD]) {
         const answer = await postFormOver(port!, ca, "/recovery-api/start-again", {
@@ -2360,7 +2361,7 @@ describe("a Start again choice on a real full disk", () => {
           listed: listed!,
         });
         expect(answer.status).toBe(409);
-        expect(answer.body).toContain(`<p id="start-again-message">${diskFull}</p>`);
+        expect(answer.body).toContain(diskFull);
         expect(answer.body).not.toContain(
           escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].wrongPassword),
         );

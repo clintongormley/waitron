@@ -229,8 +229,12 @@ async function setCount(el: TillTableOrderScreen, side: Side, value: string): Pr
 
 const split = (el: TillTableOrderScreen) =>
   q<HTMLElementTagNameMap["wt-button"]>(el, "[data-split-confirm]")!;
-const bottom = (el: TillTableOrderScreen) =>
-  q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-split-pick] wt-form-actions")!;
+/** The words of the split's read failure above its buttons, "" while none shows. */
+const readFailure = (el: TillTableOrderScreen) => {
+  const panel = q(el, "[data-split-pick]");
+  expect(panel).not.toBeNull();
+  return panel!.querySelector("[data-split-read-failed]")?.textContent!.trim() ?? "";
+};
 const textOf = (el: TillTableOrderScreen, selector: string) =>
   q(el, selector)?.textContent!.replace(/\s+/g, " ").trim();
 
@@ -258,11 +262,7 @@ describe("Split a table's panel at phone width", () => {
     const el = await mountScreen();
     await toPanel(el);
     await pickDish(el, "b1", "soup");
-    await Promise.all([
-      stepper(el, "leaving").updateComplete,
-      split(el).updateComplete,
-      bottom(el).updateComplete,
-    ]);
+    await Promise.all([stepper(el, "leaving").updateComplete, split(el).updateComplete]);
     expect(window.innerWidth).toBe(390);
     const section = q(el, "[data-split-pick]")!;
     const body = section.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
@@ -573,7 +573,7 @@ describe("Split a table's panel", () => {
     expect(splitPicker(el)).toBeNull();
     expect(split(el).variant).toBe("secondary");
     expect(split(el).disabled).toBe(true);
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
 
     el.personId = "me";
     await settled(el);
@@ -596,7 +596,7 @@ describe("Split a table's panel", () => {
     expect(stepper(el, "staying").value).toBe(5);
     expect(stepper(el, "leaving").value).toBe(null);
     expect(stepper(el, "staying").error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
   });
 
   it.each(["en-GB", "es-ES"])(
@@ -773,7 +773,7 @@ describe("Split a table's panel", () => {
 
       expect(split(el).variant).toBe("secondary");
       expect(split(el).disabled).toBe(true);
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
       split(el).click();
       await el.updateComplete;
       expect(sent).toEqual([]);
@@ -784,7 +784,7 @@ describe("Split a table's panel", () => {
       const sent = heard(el, "split-table");
       await toPanel(el);
 
-      expect(bottom(el).error).toBe(t("table.split_read_failed"));
+      expect(readFailure(el)).toBe(t("table.split_read_failed"));
       expect(split(el).variant).toBe("secondary");
       expect(split(el).disabled).toBe(true);
       split(el).click();
@@ -799,7 +799,7 @@ describe("Split a table's panel", () => {
       el.splitRead = board08.splitRead;
       await settled(el);
 
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
       expect(billIds(el)).toEqual(["b1", "b2", "b3"]);
       expect(split(el).variant).toBe("primary");
     });
@@ -814,7 +814,7 @@ describe("Split a table's panel", () => {
       await settled(el);
 
       expect(billIds(el)).toEqual(["b1", "b2", "b3"]);
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
       expect(split(el).variant).toBe("primary");
       expect(split(el).disabled).toBe(false);
       split(el).click();
@@ -945,7 +945,7 @@ describe("Split a table's panel", () => {
           expect(q(el, "[data-action-panel]")).not.toBeNull();
           expect(stepper(el, side).error).toBe("Guests must be from 1 to 999");
           expect(stepper(el, other).error).toBe("");
-          expect(bottom(el).error).toBe("");
+          expect(readFailure(el)).toBe("");
           expect(split(el).disabled).toBe(true);
           await vi.waitFor(() => expect(focused(el)).toBe(stepper(el, side)));
 
@@ -953,7 +953,7 @@ describe("Split a table's panel", () => {
           await el.updateComplete;
 
           expect(stepper(el, side).error).toBe("");
-          expect(bottom(el).error).toBe("");
+          expect(readFailure(el)).toBe("");
           expect(split(el).disabled).toBe(false);
           split(el).click();
           await el.updateComplete;
@@ -972,7 +972,7 @@ describe("Split a table's panel", () => {
       await setCount(el, "leaving", "0");
 
       expect(stepper(el, "leaving").error).toBe("");
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
       expect(split(el).disabled).toBe(false);
     });
 
@@ -1137,7 +1137,7 @@ async function refuse(el: TillTableOrderScreen, refusal: SplitRefusal): Promise<
 }
 
 const ticked = (el: TillTableOrderScreen) => splitPicker(el)!.split;
-const refusalLine = (el: TillTableOrderScreen) => q(el, "[data-split-refusal]");
+const refusalLine = (el: TillTableOrderScreen) => q(el, "[data-split-refusal] > p.form-message");
 const inPanel = (el: TillTableOrderScreen) => q(el, "[data-action-panel]") !== null;
 
 /** What a token comes to on a `property` under the screen, for comparing a computed style with. */
@@ -1458,7 +1458,7 @@ describe("A803 split: reopening with a refusal", () => {
     expect(stepper(el, "leaving").value).toBe(2);
     expect(stepper(el, "leaving").error).toBe("Too many");
     expect(stepper(el, "staying").error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
     expect(refusalLine(el)).toBeNull();
     expect(split(el).disabled).toBe(false);
     expect(split(el).getAttribute("variant")).toBe("primary");
@@ -1479,7 +1479,7 @@ describe("A803 split: reopening with a refusal", () => {
 
     await setCount(el, "leaving", "1");
     expect(stepper(el, "leaving").error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
     expect(split(el).disabled).toBe(false);
   });
 
@@ -1501,7 +1501,7 @@ describe("A803 split: reopening with a refusal", () => {
     await settled(el);
     await refuse(el, reopenedAt({ message: "Another", prompt }));
     expect(stepper(el, "staying").error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
   });
 
   it("reopen: a refusal with no field marks nothing and says it above the buttons, announced, until Split is pressed", async () => {
@@ -1512,13 +1512,11 @@ describe("A803 split: reopening with a refusal", () => {
     expect([...ticked(el).whole]).toEqual(["b3"]);
     expect(stepper(el, "staying").error).toBe("");
     expect(stepper(el, "leaving").error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
     const line = refusalLine(el)!;
     expect(line.textContent!.trim()).toBe("Bill 1 changed");
     expect(line.getAttribute("role")).toBe("alert");
-    expect(
-      line.compareDocumentPosition(bottom(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(line.compareDocumentPosition(split(el)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(split(el).disabled).toBe(false);
 
     await tickBill(el, "b2");
@@ -1529,6 +1527,18 @@ describe("A803 split: reopening with a refusal", () => {
     await settled(el);
     expect(refusalLine(el)).toBeNull();
     expect(sent).toHaveLength(2);
+  });
+
+  it("reopen: draws a refusal in the foot, under its top line, 12 px above Split", async () => {
+    const { el, prompt } = await sentOnce();
+
+    await refuse(el, reopenedAt({ message: "Bill 1 changed", prompt }));
+
+    const line = refusalLine(el)!.getBoundingClientRect();
+    const bar = split(el).closest("wt-foot-button-bar")!;
+    const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+    expect(line.top, "the line under the foot's top line").toBeGreaterThan(foot.top);
+    expect(split(el).getBoundingClientRect().top - line.bottom).toBe(12);
   });
 
   it("reopen: Split pressed with a bad count takes the sentence away too", async () => {
@@ -1857,7 +1867,7 @@ describe("A803 split: Everything ticked", () => {
 
     expect(anyway().disabled).toBe(true);
     expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
     expect(q(el, "[data-split-question]")).not.toBeNull();
     expect(sent).toEqual([]);
 
@@ -2253,13 +2263,13 @@ describe("A803 split: a read and a selected bill", () => {
     await setCount(el, "leaving", "0");
     await press(el);
     expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
 
     el.partyDrafts = [draft("b3", "luis", "Luis")];
     await settled(el);
 
     expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
     expect(sentence(el)).toBe(taken("Luis"));
   });
 
@@ -2773,7 +2783,7 @@ describe("A803 split: a read and a selected bill", () => {
       expect(sent).toEqual([]);
       expect(refusalLine(el)).toBeNull();
       expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
 
       await setCount(el, "leaving", "1");
       await press(el);

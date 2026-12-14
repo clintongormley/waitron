@@ -694,7 +694,9 @@ that does not fit unless `--wt-foot-actions-wrap` is `nowrap`. Each button's wor
 across the lines they take (`text-wrap: balance`).
 A ghost button in the `link` slot goes below the main actions. A line in the `message` slot, such
 as `formMessage(message, "message")`, goes above them as its own row of the `footer` part's grid,
-outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
+outside the actions' row, under the foot's top line and 12 px above the actions. A window whose
+refusal comes from a `wt-form-actions` puts that row in the slot (`slot="message"`): there it
+draws only its line, laid out in place, and takes no room without one. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
 own bottom inset. Set `--wt-foot-content-max-width` on a full-width foot to centre its contents at
 that width while its top border still spans the screen; on a narrower screen the sides keep
 `--wt-space-4`. Use the `footer` part to remove the top border when the buttons share the sheet's
@@ -710,9 +712,11 @@ On the Counter, pass `counter` with `headScrolls` and `round`, and give the head
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
 For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
-Use `refusalRoomStyles` with `RefusalFoot` to leave space under the last action. Its fourth
-argument selects targets inside the third argument’s container. It defaults to primary buttons.
-On the Counter, pass the draft pane and its entry rows so the last dish stays in reach.
+Use `refusalRoomStyles` with a `RefusalFoot` that keeps the floating box to leave space under the
+last action. Its options' `targets` selects the controls inside the third argument’s container to
+keep clear of the box. It defaults to primary buttons. On the Counter, pass the draft pane and its
+entry rows so the last dish stays in reach. A foot given `drawsLine: true` draws the red line
+instead and needs neither.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.
@@ -871,8 +875,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it,
-  `FloorRefusalBox` over the foot of the floor, and `till-foot-refusal` over a buttons row's or window's foot. Close uses a thin
+  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it, and
+  `FloorRefusalBox` over the foot of the floor. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
   returns `false` so it preserves the last closed app error.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
@@ -947,10 +951,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-dialog`: set `.dismissible=${false}` so Escape cannot close it. `opener` is where focus goes on
   close when it would otherwise be left on the body or inside the dialog. `focusHeading()` focuses
   its heading, or with none the first `wt-top-bar` or heading inside it, without making it a Tab stop. A `wt-form-actions` placed
-  directly in `footer` shows its message once in the footer instead; with an app's foot-message
-  drawing (see `wt-form-actions`), unless the dialog sets `footer-message-as-line`, which keeps the
-  red line, it floats 8 px above the footer's line and 12 px in from the window's sides, over the
-  body, and a message taller than the window above the footer scrolls there and is a tab stop. Mark an icon in `heading-icon`
+  directly in `footer` shows its message once in the footer instead, as the red line above the
+  footer's buttons. The body gives up its height before the line does; a line taller than the room
+  left to it scrolls and is then a tab stop. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
@@ -982,27 +985,22 @@ What each element sends, and what its code does not show at a glance:
 - `wt-form-error-summary`: retiring: a form no longer shows a summary; Waitron Cloud's portal still
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
-- `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`;
-  `formMessage(message, slot)` puts the line in that slot. The
+- `wt-form-actions`: its message is the red line above its buttons, drawn by
+  `formMessage(message)`: the warning sign (20 px), then the words in bold 16 px
+  `--wt-color-danger`, wrapping beside it, 16 px above and 12 px below. In the row, the 16 px
+  counts the space the form already leaves above the row: a field's margin or the row's own (they
+  meet in block layout), or a flex or grid container's gap and the row's margin; more space than
+  16 px is kept. A container whose own spacing replaces that margin sets
+  `--wt-form-message-margin`. A shadow root using
+  `formMessage(message)` includes `formMessageStyles` (and `formMessageLinkStyles` where it gives
+  links no colour of its own); `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. An ancestor sizes the `wt-button`s placed
   directly in the row's slots, links (`variant="link"`) apart, with
   `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size`. The till app sets them
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
-  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`. An app calls
-  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
-  `wt-dialog` can keep its footer's red line, see `wt-dialog`, and a row set `message-as-line`
-  keeps its own): the drawing gets
-  the message and is shown in a holder floating 8 px above the row's top or the footer's line,
-  over what lies there, moving nothing. In a window's footer it never rises above the window's
-  heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for
-  a row in a window's body, but a message there always gets at least 96 px, over the heading where
-  the body is shorter; and where the window's content draws its own top bar (`wt-full-screen-panel`),
-  the limit is the window's top. A row holding only that message counts as empty
-  (`data-actions-empty`) and takes no room. `footMessage(message)` gives the drawing, or
-  `formMessage` where no app set one; its shadow root also includes `footMessageStyles`. The
-  Dashboard and setup set no drawing and keep the red line.
+  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: use the `leading` slot for decorative content before the label, for example
@@ -2342,7 +2340,8 @@ scrolls, its message included (owner, 2026-11-14, A1530). It sits on an opaque b
 within its parent element, so that parent holds the row's own form and nothing above it. While the
 row is held, in browsers that support scroll-state container queries (Chromium) or scroll-driven
 animations (WebKit 27.2), it draws a line along its top and paints its scroller's bottom padding
-below itself in its own colour. In WebKit 27.2 a row its parent keeps from moving, such as the first
+below itself in its own colour; with a message, that line and 8 px of its colour are drawn above
+the message, over what scrolls under it. In WebKit 27.2 a row its parent keeps from moving, such as the first
 thing in a short parent, also draws both while it is below the scroller's foot, until it reaches its
 own place; Chromium does not. When focus
 moves to a field the held row covers, the row scrolls it above itself. The row's own

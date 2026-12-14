@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { frames } from "@waitron/ui/src/test-helpers.js";
@@ -136,9 +137,7 @@ it("a refused Remove says the code's words and keeps the discount", async () => 
   removeOf(footRows(order.shadowRoot!)[0]!).click();
   await flush(el, 6);
 
-  expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(
-    codeMessage("bill.payment_in_flight"),
-  );
+  expect(appRefusal(el)!.textContent).toContain(codeMessage("bill.payment_in_flight"));
   expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
   expect(bar(el).open).toBe(false);
 });
@@ -166,7 +165,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   const [first, second] = vi.mocked(api.removeDiscount).mock.calls;
   expect(first![2]).toMatchObject({ submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
-  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(appRefusal(el)).toBeNull();
   expect(footRows(order.shadowRoot!)).toEqual([]);
   expect(bar(el).message).toBe("10% removed");
 });
@@ -315,7 +314,7 @@ it("a Remove that would take another discount past its limit asks for an approve
   expect(step.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim()).toBe(
     "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
   );
-  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(appRefusal(el)).toBeNull();
   // No question stands under this one, so it is not moved to the order column.
   await pageAt(1024, 768);
   await frames(3);

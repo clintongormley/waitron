@@ -14,6 +14,7 @@ import { seedManager } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordHandoverRestrictionTx } from "@waitron/node-db";
 import { boxHostnameFor, BOX_HOSTNAME } from "./box-name.js";
+import { formLine } from "./guide-pages.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import type { Logger } from "./logger.js";
 import { oldBoxDataRoute } from "./old-box-data-page.js";
@@ -181,6 +182,20 @@ async function drawRefusal(): Promise<void> {
     .toBe(words.signInRefused);
 }
 
+it("draws the sign-in's refusal line 16 px under the password field and 12 px over Download", async () => {
+  await drawRefusal();
+  const gaps = await page.locator("#old-box-data-message").evaluate((line) => {
+    const box = line.getBoundingClientRect();
+    const field = line.previousElementSibling!.querySelector("#old-box-data-password")!;
+    const button = line.nextElementSibling!.querySelector("button[type=submit]")!;
+    return {
+      above: box.top - field.getBoundingClientRect().bottom,
+      below: button.getBoundingClientRect().top - box.bottom,
+    };
+  });
+  expect(gaps).toEqual({ above: 16, below: 12 });
+});
+
 it("downloads the workbook from the passkey button, at this box's own name", async () => {
   await page.goto(ownPage());
   const button = page.getByRole("button", { name: words.passkeyAction });
@@ -215,6 +230,15 @@ it("shows its one failure line above the button, in place of the page's refusal 
   await page.getByRole("button", { name: words.passkeyAction }).click();
   const line = page.locator("#old-box-data-passkey-message");
   await expect.poll(() => line.textContent()).toBe(words.passkeyCancelled);
+  const drawn = formLine(words.passkeyCancelled, "old-box-data-passkey-message");
+  expect(
+    await line.evaluate((alert, markup) => {
+      const parsed = document.createElement("template");
+      parsed.innerHTML = markup;
+      return alert.isEqualNode(parsed.content.firstElementChild);
+    }, drawn),
+  ).toBe(true);
+  expect(await line.evaluate((alert) => getComputedStyle(alert).fontSize)).toBe("16px");
   expect(await page.locator("[role=alert]").count()).toBe(1);
   expect(await page.locator("#old-box-data-message, [id$=-error], [aria-invalid]").count()).toBe(0);
   expect(

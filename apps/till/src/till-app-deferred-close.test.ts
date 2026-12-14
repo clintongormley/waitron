@@ -1,4 +1,5 @@
 import { invoiceScreen } from "../test/invoice-screen.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { TillApp } from "./till-app.js";
@@ -434,7 +435,7 @@ it("closes the window and shows the refusal when the re-read bill can no longer 
   await confirm(el);
   expect(closing(el)).toBeNull();
   expect(api.closeDeferred).toHaveBeenCalledOnce();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
+  expect(text(appRefusal(el))).toContain(
     codeMessage("deferred_close.ineligible", "en", { reason: "final_without_deferral" }),
   );
 });
@@ -470,7 +471,7 @@ it("a failed receipt read after the close is a load failure; nothing is sent aga
   expect(api.closeDeferred).toHaveBeenCalledOnce();
   expect(closing(el)).toBeNull();
   expect(documents(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("deferred_close.ticket_unread"));
+  expect(text(appRefusal(el))).toContain(t("deferred_close.ticket_unread"));
 });
 
 it("a failed receipt read after a close that finished the party still says so on the floor", async () => {
@@ -486,7 +487,7 @@ it("a failed receipt read after a close that finished the party still says so on
   expect(floor(el)).not.toBeNull();
   expect(tableOrder(el)).toBeNull();
   expect(documents(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("deferred_close.ticket_unread"));
+  expect(text(appRefusal(el))).toContain(t("deferred_close.ticket_unread"));
 });
 
 it("returns to the floor when the close finished the party; stays on the table when it did not", async () => {
@@ -620,9 +621,7 @@ it.each([
     expect(getDeferredClosure).toHaveBeenCalledWith("wo-4");
     expect(closing(el)).toBeNull();
     expect(documents(el)).toBeNull();
-    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
-      t("deferred_close.already_closed"),
-    );
+    expect(text(appRefusal(el))).toContain(t("deferred_close.already_closed"));
   },
 );
 
@@ -638,7 +637,7 @@ it("a conflict on a bill another device closed this way says the bill is already
   await confirm(el);
   expect(api.closeDeferred).toHaveBeenCalledOnce();
   expect(closing(el)).toBeNull();
-  const shown = text(el.shadowRoot!.querySelector(".error"));
+  const shown = text(appRefusal(el));
   expect(shown).toContain(t("deferred_close.already_closed"));
   expect(shown).not.toContain(codeMessage("deferred_close.conflict"));
 });
@@ -667,7 +666,7 @@ it("a lost answer on a bill another payment settled closes the window saying so,
   expect(api.closeDeferred).toHaveBeenCalledOnce();
   expect(closing(el)).toBeNull();
   expect(documents(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
+  expect(text(appRefusal(el))).toContain(
     codeMessage("deferred_close.ineligible", "en", { reason: "final_without_deferral" }),
   );
 });
@@ -998,7 +997,7 @@ it("a failed receipt read after a Counter close lets the order go and reads the 
   await confirm(el);
   expect(api.closeDeferred).toHaveBeenCalledOnce();
   expect(documents(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("deferred_close.ticket_unread"));
+  expect(text(appRefusal(el))).toContain(t("deferred_close.ticket_unread"));
   expect(
     el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!.store.lines,
   ).toEqual([]);
@@ -1226,7 +1225,7 @@ it("a refused Counter close closes the window and says why on the screen", async
   await confirm(el);
   expect(closing(el)).toBeNull();
   expect(api.closeDeferred).toHaveBeenCalledOnce();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
+  expect(text(appRefusal(el))).toContain(
     codeMessage("deferred_close.ineligible", "en", { reason: "non_positive" }),
   );
   expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads);
@@ -1241,7 +1240,7 @@ it("a Counter close refused because the old main box invoiced the bill names tha
   await flush(el);
   await confirm(el);
   expect(closing(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(SOLD_BY_OLD_BOX_SAID);
+  expect(text(appRefusal(el))).toContain(SOLD_BY_OLD_BOX_SAID);
 });
 
 it("Cancel on a Counter close returns to the Counter's Pay window", async () => {
@@ -1300,7 +1299,7 @@ it("a refused Counter close of an order another till closed lets the order go an
   expect(documents(el)).toBeNull();
   expect(basket(el).id).not.toBe(id());
   expect(basket(el).lines).toEqual([]);
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.stale"));
+  expect(text(appRefusal(el))).toContain(t("held.stale"));
   expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(heldReads);
 });
 
@@ -1319,7 +1318,7 @@ it("Cancel after an unanswered Counter close, on an order gone with no closure o
   expect(documents(el)).toBeNull();
   expect(basket(el).id).not.toBe(id());
   expect(basket(el).lines).toEqual([]);
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.stale"));
+  expect(text(appRefusal(el))).toContain(t("held.stale"));
   expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(heldReads);
 });
 
@@ -1340,7 +1339,7 @@ it("Cancel after an unanswered Counter close that went through opens the documen
   expect(api.getFiledTicket).toHaveBeenCalledExactlyOnceWith(id());
   expect(closing(el)).toBeNull();
   expect(documents(el)).not.toBeNull();
-  expect(text(el.shadowRoot!.querySelector(".error"))).not.toContain(t("held.stale"));
+  expect(text(appRefusal(el))).not.toContain(t("held.stale"));
 });
 
 it.each([
@@ -1492,7 +1491,7 @@ it.each(["received", "refused"] as const)(
     await flush(el, 8);
     expect(lock(el)).not.toBeNull();
     expect(documents(el)).toBeNull();
-    expect(text(el.shadowRoot!.querySelector(".error"))).toBe("");
+    expect(text(appRefusal(el))).toBe("");
     expect(api.listWorkingOrders).toHaveBeenCalledTimes(heldReads);
     expect(api.closeDeferred).toHaveBeenCalledOnce();
   },

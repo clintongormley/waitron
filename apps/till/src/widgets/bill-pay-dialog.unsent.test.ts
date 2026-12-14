@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 
@@ -55,15 +56,18 @@ describe.each([
       await expectNoA11yViolations(host);
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       await dialog.updateComplete;
-      const nativeError = dialog.shadowRoot!.querySelector<HTMLElement>(
-        "[data-foot-message] > [role=alert]",
-      )!;
+      const nativeError = (await formMessageOf(form)) as HTMLElement;
+      expect(nativeError.getAttribute("role")).toBe("alert");
       expect(nativeError.textContent!.trim()).toBe(`${label}. ${sentence}`);
       expect(nativeError.checkVisibility()).toBe(true);
       const box = nativeError.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width);
       expect(nativeError.scrollWidth).toBeLessThanOrEqual(nativeError.clientWidth);
+      const buttons = [...form.querySelectorAll("wt-button")];
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons)
+        expect(box.bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
       expect(window.innerWidth).toBe(width);
       await page.screenshot({
         path: `__screenshots__/a773-pay-unsent-${locale}-${theme}-${width}.png`,
@@ -74,6 +78,15 @@ describe.each([
       await dialog.updateComplete;
       expect(form.error).toBe(codeOnly);
       expect(nativeError.textContent!.trim()).toBe(codeOnly);
+      const tops = buttons.map((button) => button.getBoundingClientRect().top);
+      el.refusal = null;
+      await el.updateComplete;
+      await form.updateComplete;
+      await dialog.updateComplete;
+      expect(await formMessageOf(form)).toBeNull();
+      buttons.forEach((button, at) =>
+        expect(button.getBoundingClientRect().top).toBeCloseTo(tops[at]!, 0),
+      );
     });
   });
 });

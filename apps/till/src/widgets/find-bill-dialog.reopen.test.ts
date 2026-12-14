@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { page } from "vitest/browser";
 import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
@@ -105,7 +106,7 @@ describe("Find a bill's Reopen bill", () => {
     [390, 844, true],
     [740, 360, true],
   ] as const)(
-    "at %i×%i stays clear of the refusal's box (takes cash: %s)",
+    "at %i×%i draws the refusal as the red line under Reopen bill and above the buttons (takes cash: %s)",
     async (width, height, takesCash) => {
       await page.viewport(width, height);
       onTestFinished(() => page.viewport(414, 896));
@@ -113,9 +114,18 @@ describe("Find a bill's Reopen bill", () => {
         takesCash,
         reopen: { tables: floor, zones: [], refusal: "party.out_of_date" },
       });
-      const box = await shownFootRefusal(dialog(el));
-      const gap = box.getBoundingClientRect().top - tile(el)!.getBoundingClientRect().bottom;
-      expect(gap).toBeGreaterThanOrEqual(15.5);
+      const actions = root(el).querySelector<WtFormActions>("wt-form-actions")!;
+      await expect.poll(() => formMessageOf(actions)).not.toBeNull();
+      const line = (await formMessageOf(actions))!;
+      expect(line.getAttribute("role")).toBe("alert");
+      expect(line.textContent!.trim()).toBe(codeMessage("party.out_of_date"));
+      expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        tile(el)!.getBoundingClientRect().bottom,
+      );
+      for (const button of actions.querySelectorAll("wt-button"))
+        expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          button.getBoundingClientRect().top,
+        );
     },
   );
 

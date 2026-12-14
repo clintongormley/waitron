@@ -903,7 +903,7 @@ export class WtStepSheet extends LitElement {
             ? html`<span id="name-detail" hidden>${this.nameDetail}</span>`
             : nothing
         }
-        <div class="grip" ?data-dialog-heading=${this.modal} @click=${this.gripTap}>
+        <div class="grip" @click=${this.gripTap}>
           <div class="handle" part="handle" aria-hidden="true"></div>
           ${
             this.backLabel && !this.headingBack

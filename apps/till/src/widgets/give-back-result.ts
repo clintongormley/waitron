@@ -15,6 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { positive } from "./give-back-draft.js";
+import { footLine } from "./recovery-refusal.js";
 import { mainLast } from "./sideways-foot.js";
 
 export const money = (value: string) => formatMoney(value, currentLocale());
@@ -208,11 +209,7 @@ export const refundFoot = (
   sideways: boolean,
 ) =>
   html`${
-    error === "" && recovery === nothing
-      ? nothing
-      : html`<wt-form-actions slot="message" message-as-line .error=${error}
-          >${recovery}</wt-form-actions
-        >`
+    error === "" && recovery === nothing ? nothing : footLine(error, recovery)
   }${mainLast(sideways, main, ...others)}`;
 
 export const refundResultStyles = css`

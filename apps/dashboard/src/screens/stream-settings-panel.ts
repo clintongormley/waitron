@@ -132,8 +132,9 @@ export class StreamSettingsPanel extends LitElement {
       section {
         container: stream-panel / inline-size;
       }
+      /* The section's 12 px gap gives the line part of its 16 px above and all of its 12 px below. */
       section > .form-message {
-        margin-block-end: 0;
+        --wt-form-message-margin: calc(var(--wt-space-4) - var(--wt-space-3)) 0 0;
       }
       p {
         margin: 0;

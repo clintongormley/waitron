@@ -36,8 +36,11 @@ export class FreshSignInDialog extends LitElement {
         box-sizing: border-box;
       }
 
+      /* The heading row's space below stands in for the line's own space above it: the empty
+         sign-in between them is a flex box, so the two would add up rather than meet. */
       wt-dialog[data-no-credentials]::part(body) {
         --wt-form-actions-in-place: true;
+        --wt-form-message-margin: 0 0 var(--wt-space-3);
       }
 
       wt-dialog[data-no-credentials]::part(heading-row) {

@@ -240,16 +240,16 @@ export class LoginScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      .form-message {
-        margin: var(--wt-space-4) 0 0;
-      }
-
       wt-button.method {
         display: block;
       }
       wt-button.method[variant="primary"],
       wt-button.method.own-way {
         margin-top: var(--wt-space-4);
+      }
+      /* The line's own 12 px below it is the gap. */
+      .form-message + wt-button.method {
+        margin-top: 0;
       }
 
       .other-ways {

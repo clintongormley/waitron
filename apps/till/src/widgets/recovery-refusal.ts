@@ -1,5 +1,6 @@
 import { isDashboardPath } from "@waitron/shared";
 import { html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { t } from "../i18n/t.js";
 
 export interface RecoveryRefusal {
@@ -58,4 +59,9 @@ export function orManagerFinalises(
     checkAgain === "pressed" ? "bill_pay.recheck_or_manager" : "bill_pay.manager_finalises",
   );
   return `${message} ${words}`;
+}
+
+/** A window foot's red line, in its bar's `message` slot, with `recovery` (a link) inside it. */
+export function footLine(error: string, recovery: unknown = nothing) {
+  return html`<wt-form-actions slot="message" .error=${error}>${recovery}</wt-form-actions>`;
 }

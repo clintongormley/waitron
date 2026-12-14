@@ -1,4 +1,5 @@
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -212,24 +213,32 @@ async function backAndAgain(el: TillApp): Promise<void> {
 const picker = (el: TillApp) => q<TillSplitPicker>(el, "till-split-picker");
 const splitButton = (el: TillApp) =>
   q<HTMLElementTagNameMap["wt-button"]>(el, "[data-split-confirm]")!;
-const bottom = (el: TillApp) =>
-  q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-split-pick] wt-form-actions")!;
+/** The words of the split's read failure above its buttons, "" while none shows. */
+const readFailure = (el: TillApp) => {
+  const panel = q(el, "[data-split-pick]");
+  expect(panel).not.toBeNull();
+  return panel!.querySelector("[data-split-read-failed]")?.textContent!.trim() ?? "";
+};
 const onScreen = (control: HTMLElement) => {
   const box = control.getBoundingClientRect();
   return box.top >= 0 && box.bottom <= innerHeight;
 };
-/** On screen and above the held Save row, not behind it. */
+/** On screen, in the foot under its top line, and above Split. */
 const shownAboveRow = (el: TillApp, said: HTMLElement) => {
   const box = said.getBoundingClientRect();
   const row = q(el, "[data-split-pick] wt-foot-button-bar")!;
-  return box.top >= 0 && box.bottom <= row.getBoundingClientRect().top;
+  return (
+    box.top > row.getBoundingClientRect().top &&
+    box.bottom <= splitButton(el).getBoundingClientRect().top &&
+    box.bottom <= innerHeight
+  );
 };
 
 function expectBlank(el: TillApp): void {
   expect(picker(el)).toBeNull();
   expect(splitButton(el).variant).toBe("secondary");
   expect(splitButton(el).disabled).toBe(true);
-  expect(bottom(el).error).toBe("");
+  expect(readFailure(el)).toBe("");
 }
 
 /** Its 15-second timer is what reads the bills, so a case using this starts on {@link fakeTimers}. */
@@ -479,7 +488,7 @@ describe("till-app: the read behind Split a table's panel", () => {
 
     expect(tableOrder(el)!.splitRead).toBe("failed");
     expect(picker(el)).toBeNull();
-    expect(bottom(el).error).toBe(t("table.split_read_failed"));
+    expect(readFailure(el)).toBe(t("table.split_read_failed"));
   });
 
   it("keeps the last answer when a later read fails", async () => {
@@ -494,7 +503,7 @@ describe("till-app: the read behind Split a table's panel", () => {
     expect(api.getSplitSources).toHaveBeenCalledTimes(2);
     expect(tableOrder(el)!.splitRead).toBe(read);
     expect(picker(el)).not.toBeNull();
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
   });
 
   it("says a new opening's read failed even after an earlier opening had an answer", async () => {
@@ -507,7 +516,7 @@ describe("till-app: the read behind Split a table's panel", () => {
     expect(api.getSplitSources).toHaveBeenCalledTimes(2);
     expect(tableOrder(el)!.splitRead).toBe("failed");
     expect(picker(el)).toBeNull();
-    expect(bottom(el).error).toBe(t("table.split_read_failed"));
+    expect(readFailure(el)).toBe(t("table.split_read_failed"));
   });
 
   it("reads again on Back and the same table, and that answer replaces the failure", async () => {
@@ -523,7 +532,7 @@ describe("till-app: the read behind Split a table's panel", () => {
     expect(api.getSplitSources).toHaveBeenCalledTimes(2);
     expect(tableOrder(el)!.splitRead).toBe(read);
     expect(picker(el)).not.toBeNull();
-    expect(bottom(el).error).toBe("");
+    expect(readFailure(el)).toBe("");
   });
 
   it.each([
@@ -570,7 +579,7 @@ describe("till-app: the read behind Split a table's panel", () => {
       expect(picker(el)!.sources).toEqual([]);
       expect(splitButton(el).variant).toBe("primary");
       expect(splitButton(el).disabled).toBe(false);
-      expect(bottom(el).error).toBe("");
+      expect(readFailure(el)).toBe("");
       expect(q(el, "[data-split-takes], [data-split-keeps]")).toBeNull();
     }
 
@@ -734,10 +743,10 @@ describe("till-app: the read behind Split a table's panel", () => {
           api.listDrafts!.mockRejectedValueOnce(lost());
 
           await rereadBills(el, firstBill());
-          expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+          expect(appRefusal(el)).toBeNull();
 
           await rereadBills(el, firstBill());
-          expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+          expect(appRefusal(el)).toBeNull();
           expectHeldByLuis(el);
         });
 
@@ -1226,7 +1235,7 @@ describe("till-app: Split a table sends the selection and follows it", () => {
     },
     tableId = "t5",
   ) => emit(tableOrder(el)!, "split-table", { tableId, selection, guestCounts: guests });
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+  const banner = (el: TillApp) => appRefusal(el);
   const question = (el: TillApp) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-confirm-different-people]");
 
@@ -1758,7 +1767,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
   });
   const whole = (...wholeBillIds: string[]) => ({ wholeBillIds, loose: [] });
   const noGuests = { staying: 2, leaving: null };
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+  const banner = (el: TillApp) => appRefusal(el);
   const refusal = (el: TillApp) => q(el, "[data-split-refusal]");
   async function expectLinkInWordsColour(el: TillApp): Promise<void> {
     const link = banner(el)!.querySelector("[data-recovery]")!;
@@ -2788,7 +2797,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           expect(String(steppers("stayingGuests").value ?? "")).toBe(staying);
           expect(String(steppers("leavingGuests").value ?? "")).toBe(leaving);
           expect(steppers(stepper).error).toBe(t("seat.guest_count_invalid"));
-          expect(bottom(el).error).toBe("");
+          expect(readFailure(el)).toBe("");
           expect(banner(el)).toBeNull();
           expect(reads()).toEqual(before);
         },
@@ -3608,7 +3617,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           save().resolve();
           await flush(el, 6);
 
-          expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+          expect(appRefusal(el)).toBeNull();
         },
       );
 
@@ -3640,7 +3649,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(tickBox(el, "b2").checked).toBe(true);
         expect(splitButton(el).disabled).toBe(false);
         expect(said(el)).toBe(changedWords("Bill 2"));
-        expect(bottom(el).error).toBe("");
+        expect(readFailure(el)).toBe("");
       });
     });
 
@@ -3658,7 +3667,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(tickBox(el, "b2").checked).toBe(true);
         expect(splitButton(el).disabled).toBe(false);
         expect(refusal(el)).toBeNull();
-        expect(bottom(el).error).toBe("");
+        expect(readFailure(el)).toBe("");
       });
 
       it("on a lost reply's re-read: the panel reopens with its rows", async () => {
@@ -3730,7 +3739,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           ),
         ).toBe("2");
         expect(refusal(el)).toBeNull();
-        expect(bottom(el).error).toBe("");
+        expect(readFailure(el)).toBe("");
         expect(banner(el)).toBeNull();
         expect(api.splitTable).not.toHaveBeenCalled();
       });
@@ -4963,7 +4972,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(lock(el)).not.toBeNull();
         expect(shell(el)).toBeNull();
         expect(tableOrder(el)).toBeNull();
-        expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+        expect(appRefusal(el)).toBeNull();
         expect(api.logout).not.toHaveBeenCalled();
         expect(api.listDrafts!.mock.calls.length).toBe(reads);
       },
@@ -5148,6 +5157,25 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
       expect(footRefusal(el)).toBeUndefined();
       expect(refusal(el)).not.toBeNull();
+    });
+
+    it("take-over: both refusal lines open with the warning sign before their words, like every refusal line", async () => {
+      server.drafts.push(luisOn("b2"));
+      const el = await panelWith({
+        splitTable: vi.fn().mockRejectedValue({ code: "table.not_shared" }),
+      });
+      await pressSplit(el);
+      server.takeOverDraft.mockRejectedValueOnce({ code: "draft.out_of_date", status: 409 });
+      await taken(el);
+
+      for (const marked of [refusal(el)!, q(el, "[data-split-take-over-refusal]")!]) {
+        const line = marked.querySelector(":scope > p.form-message")!;
+        expect(line.getAttribute("role")).toBe("alert");
+        const [sign, words] = [...line.children];
+        expect(sign!.matches("[data-danger-icon]")).toBe(true);
+        expect(words!.tagName).toBe("SPAN");
+        expect(words!.textContent!.trim()).toBe(line.textContent!.trim());
+      }
     });
 
     it('take-over: "failed" says table.error at the foot, still held, nothing sent', async () => {

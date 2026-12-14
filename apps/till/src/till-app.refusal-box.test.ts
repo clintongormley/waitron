@@ -1,10 +1,11 @@
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
-import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { composedContains } from "@waitron/ui/src/tabbable.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { menu } from "../test/allergy-app-fixture.js";
 import { diskFullNotice } from "../test/bill-pay-app.js";
+import { orderFootLines, pressOrder } from "../test/order-refusal.js";
 import { asPage } from "../test/page-layout.js";
 import {
   drafts,
@@ -20,7 +21,6 @@ import {
 import type { TillProduct } from "./api/menu-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { t } from "./i18n/t.js";
-import { watchKeyboardInsets, type VisibleArea } from "./state/keyboard-inset.js";
 import { current } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { point, pointer } from "./screens/till-table-order-screen.drag.test-helpers.js";
 import {
@@ -35,6 +35,7 @@ import {
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { CounterError } from "./state/counter-error.js";
 import type { TillApp } from "./till-app.js";
+import { scrollAreaOf } from "./widgets/row-text.js";
 import { lineNoteBox, rgb, type Theme } from "./widgets/test-helpers.js";
 
 const dish: TillProduct = {
@@ -57,7 +58,6 @@ const recovery: CounterError = {
   recoveryUrl: "/recovery/fiscal-conflict",
 };
 const twoMessages = { ...(lateChange as object), also: "table.error" } as CounterError;
-const fullInvoice: CounterError = { orderOverLimit: "400.00", fullInvoice: true };
 
 /** A refusal a change to a dish leaves standing. */
 const STAYS = "sale.unconfirmed";
@@ -68,13 +68,10 @@ const PHONE = [390, 844] as const;
 const WIDE = [1024, 768] as const;
 const both = [PHONE, WIDE];
 
-const boxes = (el: TillApp) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLElement>('wt-banner[variant="floating-dismissible"]'),
-];
+/** The red lines shown in the order screen's foot. */
+const lines = (el: TillApp) => orderFootLines(el.shadowRoot!);
 const band = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("p.error");
 const words = (node: Element | null | undefined) => node?.textContent?.trim();
-const bar = (box: Element) => box.shadowRoot!.querySelector<HTMLElement>("[part=bar]")!;
-const close = (box: Element) => box.shadowRoot!.querySelector<HTMLElement>("wt-icon-button");
 const inOrder = (order: TillTableOrderScreen, selector: string) =>
   order.shadowRoot!.querySelector<HTMLElement>(selector)!;
 
@@ -83,8 +80,11 @@ async function refuse(el: TillApp, errorKey: CounterError): Promise<void> {
   await flush(el);
 }
 
-/** A box draws its words two frames after it comes. */
-const drawn = (node: Element) => expect.poll(() => node.checkVisibility()).toBe(true);
+/** A press on the order screen, away from its controls, and what follows from it. */
+async function press(el: TillApp): Promise<void> {
+  await pressOrder(el);
+  await flush(el);
+}
 
 /** The app with table 4's order open, laid out as the page is. */
 async function atOrder(
@@ -112,52 +112,14 @@ async function addDish(el: TillApp, order: TillTableOrderScreen): Promise<void> 
   await resized(order);
 }
 
-class FakeViewport extends EventTarget implements VisibleArea {
-  height = innerHeight;
-  offsetTop = 0;
-  scale = 1;
-}
-
-/** The device's keyboard, reported through the real watcher: `covers` is its height, `panned` how far
- * the person has dragged the visible part of the page down. */
-function keyboard(host: HTMLElement): (covers: number, panned?: number) => void {
-  const viewport = new FakeViewport();
-  onTestFinished(watchKeyboardInsets({ visualViewport: viewport, innerHeight }, host));
-  return (covers, panned = 0) => {
-    viewport.height = innerHeight - covers;
-    viewport.offsetTop = panned;
-    viewport.dispatchEvent(new Event(panned > 0 ? "scroll" : "resize"));
-    if (panned > 0) window.visualViewport!.dispatchEvent(new Event("scroll"));
-  };
-}
-
-/** Waits until nothing already under way is still going to place the box. */
-async function still(el: TillApp, foot: HTMLElement): Promise<void> {
-  await drawn(boxes(el)[0]!.querySelector("[slot=message]")!);
-  const now = () =>
-    JSON.stringify([bar(boxes(el)[0]!), foot].map((each) => each.getBoundingClientRect()));
-  for (let frames = 0, last = now(); frames < 10;) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    const next = now();
-    frames = next === last ? frames + 1 : 0;
-    last = next;
-  }
-}
-
-/** The lowest box sits 8 above `foot` and every box 12 in from its sides, inside its line. */
-async function expectAbove(el: TillApp, foot: HTMLElement): Promise<void> {
+/** Every line shown is drawn inside `foot`, and is seen. */
+async function expectIn(el: TillApp, foot: HTMLElement): Promise<void> {
   expect(foot.checkVisibility()).toBe(true);
-  await expect
-    .poll(() => {
-      const drawn = boxes(el).map((box) => bar(box).getBoundingClientRect());
-      const at = foot.getBoundingClientRect();
-      return {
-        above: Math.round((at.top - Math.max(...drawn.map((box) => box.bottom))) * 10) / 10,
-        start: drawn.map((box) => Math.round(box.left - at.left - foot.clientLeft)),
-        end: drawn.map((box) => Math.round(at.right - box.right)),
-      };
-    })
-    .toEqual({ above: 8, start: boxes(el).map(() => 12), end: boxes(el).map(() => 12) });
+  expect(lines(el).length).toBeGreaterThan(0);
+  for (const line of lines(el)) {
+    expect(composedContains(foot, line)).toBe(true);
+    await expect.poll(() => line.checkVisibility()).toBe(true);
+  }
 }
 
 /** What is drawn at `x`, `y`, through every shadow root above it. */
@@ -171,13 +133,13 @@ function drawnAt(x: number, y: number): Element | null {
   return at;
 }
 
-/** `button` is wholly clear of every box, and a tap at its centre reaches it. */
+/** `button` is wholly clear of every line, and a tap at its centre reaches it. */
 async function expectClear(el: TillApp, button: HTMLElement): Promise<void> {
   await expect
     .poll(() => {
       const at = button.getBoundingClientRect();
-      const covered = boxes(el).some((box) => {
-        const drawn = bar(box).getBoundingClientRect();
+      const covered = lines(el).some((line) => {
+        const drawn = line.getBoundingClientRect();
         return (
           at.left < drawn.right &&
           drawn.left < at.right &&
@@ -194,77 +156,95 @@ async function expectClear(el: TillApp, button: HTMLElement): Promise<void> {
     .toEqual({ covered: false, tapped: true });
 }
 
+const where = (nodes: HTMLElement[]) =>
+  JSON.stringify(nodes.map((node) => node.getBoundingClientRect()));
+
+/** Where `nodes` sit once they have not moved for ten frames. */
+async function settled(nodes: HTMLElement[]): Promise<string> {
+  let last = where(nodes);
+  for (let frames = 0; frames < 10;) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const next = where(nodes);
+    frames = next === last ? frames + 1 : 0;
+    last = next;
+  }
+  return last;
+}
+
 const oldWidth = innerWidth,
   oldHeight = innerHeight;
 afterEach(async () => {
   await page.viewport(oldWidth, oldHeight);
 });
 
-describe("A1976 a refusal on the table's order floats above the buttons", () => {
-  it.each(both)("sits above the order's foot and moves nothing (%i×%i)", async (...size) => {
-    const { el, order } = await atOrder(size);
-    await showView(order, "order", { ifShown: true });
-    const top = order.getBoundingClientRect().top;
-    const foot = inOrder(order, ".order-dock");
-    const footTop = foot.getBoundingClientRect().top;
+describe("A2037 a refusal on the table's order is the red line in its foot", () => {
+  it.each(both)(
+    "shows in the order's foot above Pay and moves nothing (%i×%i)",
+    async (...size) => {
+      const { el, order } = await atOrder(size);
+      await showView(order, "order", { ifShown: true });
+      const top = order.getBoundingClientRect().top;
+      const foot = inOrder(order, ".order-dock");
+      const pay = inOrder(order, "[data-pay-sheet]");
+      const payAt = await settled([pay]);
 
-    await refuse(el, "held.stale");
+      await refuse(el, "held.stale");
 
-    expect(boxes(el).map(words)).toEqual([t("held.stale")]);
-    expect(boxes(el)[0]!.getAttribute("role")).toBe("alert");
-    expect(band(el)).toBeNull();
-    await expectAbove(el, foot);
-    expect(getComputedStyle(bar(boxes(el)[0]!)).fontSize).toBe("16px");
-    expect(order.getBoundingClientRect().top).toBe(top);
-    expect(foot.getBoundingClientRect().top).toBe(footTop);
-    const pay = inOrder(order, "[data-pay-sheet]").getBoundingClientRect();
-    const box = bar(boxes(el)[0]!).getBoundingClientRect();
-    expect(box.bottom).toBeLessThanOrEqual(pay.top);
-    expect(box.left).toBe(foot.querySelector("wt-button")!.getBoundingClientRect().left);
-  });
+      expect(lines(el).map(words)).toEqual([t("held.stale")]);
+      expect(lines(el)[0]!.getAttribute("role")).toBe("alert");
+      expect(band(el)).toBeNull();
+      await expectIn(el, foot);
+      expect(getComputedStyle(lines(el)[0]!).fontSize).toBe("16px");
+      expect(order.getBoundingClientRect().top).toBe(top);
+      expect(await settled([pay])).toBe(payAt);
+      expect(lines(el)[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        pay.getBoundingClientRect().top,
+      );
+    },
+  );
 
-  it.each(both)("follows the foot as an Undo bar comes into it (%i×%i)", async (...size) => {
-    const { el, order } = await atOrder(size);
-    await showView(order, "order", { ifShown: true });
-    await addDish(el, order);
-    await addDish(el, order);
-    await refuse(el, STAYS);
-    const [box] = boxes(el);
-    await tickToSelect(order);
-    await userEvent.click(inOrder(order, "[data-draft-remove]"));
-    await flush(el);
-    expect(inOrder(order, ".order-dock [data-undo-bar]").checkVisibility()).toBe(true);
-    expect(boxes(el)).toEqual([box]);
+  it.each(both)(
+    "ends at the press that brings an Undo bar, and shows in the foot with it (%i×%i)",
+    async (...size) => {
+      const { el, order } = await atOrder(size);
+      await showView(order, "order", { ifShown: true });
+      await addDish(el, order);
+      await addDish(el, order);
+      await refuse(el, STAYS);
+      await tickToSelect(order);
+      await userEvent.click(inOrder(order, "[data-draft-remove]"));
+      await flush(el);
+      expect(inOrder(order, ".order-dock [data-undo-bar]").checkVisibility()).toBe(true);
+      expect(lines(el)).toEqual([]);
+      await refuse(el, STAYS);
+      expect(lines(el).map(words)).toEqual([t(STAYS)]);
+      expect(inOrder(order, ".order-dock [data-undo-bar]").checkVisibility()).toBe(true);
+      await expectIn(el, inOrder(order, ".order-dock"));
+    },
+  );
 
-    await expectAbove(el, inOrder(order, ".order-dock"));
-    expect(bar(boxes(el)[0]!).getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      inOrder(order, "[data-undo-bar]").getBoundingClientRect().top,
-    );
-  });
-
-  it("sits above the phone menu's whole foot once the menu has risen, Last added included", async () => {
+  it("shows in the phone menu's foot once the menu has risen, Last added included", async () => {
     const { el, order } = await atOrder(PHONE);
     await showView(order, "order", { ifShown: true });
     await refuse(el, STAYS);
     const sheet = inOrder(order, "[data-menu-sheet]");
     sheet.style.setProperty("--wt-duration-move", "300ms");
     await showView(order, "menu");
+    expect(lines(el)).toEqual([]);
+    await refuse(el, STAYS);
     const rise = sheet.getAnimations();
     expect(rise).toHaveLength(1);
-    await expect.poll(() => boxes(el)).toHaveLength(1);
     await rise[0]!.finished;
     const foot = inOrder(order, ".menu-sheet-footer");
-    await expectAbove(el, foot);
+    await expectIn(el, foot);
 
-    const before = foot.getBoundingClientRect().height;
     await addDish(el, order);
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     expect(inOrder(order, ".menu-sheet-footer till-last-added").checkVisibility()).toBe(true);
-    expect(foot.getBoundingClientRect().height).toBeGreaterThan(before);
-    await expectAbove(el, foot);
+    await expectIn(el, foot);
   });
 
-  it("sits above the phone menu's whole foot with its Undo bar up", async () => {
+  it("shows in the phone menu's foot with its Undo bar up", async () => {
     const { el, order } = await atOrder(PHONE);
     await showView(order, "menu", { ifShown: true });
     await addDish(el, order);
@@ -273,53 +253,11 @@ describe("A1976 a refusal on the table's order floats above the buttons", () => 
     await flush(el);
     const undo = inOrder(order, ".menu-sheet-footer [data-undo-bar]");
     expect(undo.checkVisibility()).toBe(true);
-    expect(boxes(el)).toHaveLength(1);
-    await expectAbove(el, inOrder(order, ".menu-sheet-footer"));
-    expect(bar(boxes(el)[0]!).getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      undo.getBoundingClientRect().top,
-    );
-  });
-
-  it.each([
-    [...PHONE, "menu", ".menu-sheet-footer"],
-    [...WIDE, "order", ".order-dock"],
-  ] as const)(
-    "moves with the foot as the on-screen keyboard comes, the page is dragged, and it goes (%i×%i, %s)",
-    async (width, height, view, selector) => {
-      const { el, host, order } = await atOrder([width, height]);
-      await showView(order, view, { ifShown: true });
-      await refuse(el, "held.stale");
-      const covers = keyboard(host);
-      const foot = inOrder(order, selector);
-      await still(el, foot);
-      const rest = foot.getBoundingClientRect().top;
-
-      covers(300);
-      expect(foot.getBoundingClientRect().top).toBe(rest - 300);
-      await expectAbove(el, foot);
-      await still(el, foot);
-
-      covers(300, 100);
-      expect(foot.getBoundingClientRect().top).toBe(rest - 200);
-      await expectAbove(el, foot);
-      await still(el, foot);
-
-      covers(0);
-      expect(foot.getBoundingClientRect().top).toBe(rest);
-      await expectAbove(el, foot);
-    },
-  );
-
-  it("follows the order's column as a wide window widens", async () => {
-    const { el, order } = await atOrder(WIDE);
-    await refuse(el, "held.stale");
-    const foot = inOrder(order, ".order-dock");
-    await still(el, foot);
-    const { left, width } = foot.getBoundingClientRect();
-    await page.viewport(1180, 768);
-    expect(foot.getBoundingClientRect().left).toBe(left + 156);
-    expect(foot.getBoundingClientRect().width).toBe(width);
-    await expectAbove(el, foot);
+    expect(lines(el)).toEqual([]);
+    await refuse(el, STAYS);
+    expect(undo.checkVisibility()).toBe(true);
+    expect(lines(el)).toHaveLength(1);
+    await expectIn(el, inOrder(order, ".menu-sheet-footer"));
   });
 
   it("follows the window from the phone's order to side by side and back, with no ResizeObserver loop", async () => {
@@ -333,12 +271,12 @@ describe("A1976 a refusal on the table's order floats above the buttons", () => 
     await page.viewport(...WIDE);
     await resized(order);
     expect(wideMenuBody(order)).not.toBeNull();
-    await expectAbove(el, inOrder(order, ".order-dock"));
+    await expectIn(el, inOrder(order, ".order-dock"));
     await page.viewport(...PHONE);
     await resized(order);
     await showView(order, "order", { ifShown: true });
-    await expectAbove(el, inOrder(order, ".order-dock"));
-    await still(el, inOrder(order, ".order-dock"));
+    await expectIn(el, inOrder(order, ".order-dock"));
+    await settled(lines(el));
     expect(errors).toEqual([]);
   });
 });
@@ -347,13 +285,13 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
   it.each(both)("on the floor, and again after leaving an order (%i×%i)", async (...size) => {
     const { el, order } = await atOrder(size);
     await refuse(el, "held.stale");
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     expect(order.isConnected).toBe(false);
     expect(tableOrder(el)).toBeNull();
     await refuse(el, "held.stale");
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
     expect(words(band(el))).toBe(t("held.stale"));
   });
 
@@ -361,7 +299,7 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till) });
     await toFloor(el);
     await refuse(el, "held.stale");
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
     expect(words(band(el))).toBe(t("held.stale"));
   });
 
@@ -378,56 +316,42 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
     const { el, order } = await atOrder(PHONE);
     await showView(order, "menu", { ifShown: true });
     await refuse(el, "held.stale");
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     const browser = inOrder(order, "till-menu-browser");
     emit(browser, "weighing-change", { weighing: true });
     await flush(el);
     expect(inOrder(order, ".menu-sheet-footer").checkVisibility()).toBe(false);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el).filter((line) => line.checkVisibility())).toEqual([]);
     expect(words(band(el))).toBe(t("held.stale"));
     emit(browser, "weighing-change", { weighing: false });
     await flush(el);
     expect(band(el)).toBeNull();
-    await expectAbove(el, inOrder(order, ".menu-sheet-footer"));
+    await expectIn(el, inOrder(order, ".menu-sheet-footer"));
   });
 });
 
 describe("A1976 each refusal goes by itself", () => {
   it.each(both)(
-    "a tap on greyed Pay shows the box, starts nothing and keeps a standing late-change refusal; ✕ clears one (%i×%i)",
+    "a tap on greyed Pay ends a standing late-change refusal, starts nothing and shows its own line; a press ends it (%i×%i)",
     async (...size) => {
       const { el, order } = await atOrder(size);
       await addDish(el, order);
       await showView(order, "order", { ifShown: true });
       await refuse(el, lateChange);
-      const late = words(boxes(el)[0]);
+      expect(lines(el)).toHaveLength(1);
       const started = vi.fn();
       for (const name of ["bill-pay", "pay-presented", "pay-tab"])
         el.shadowRoot!.addEventListener(name, started);
-      const closed = vi.fn();
-      el.addEventListener("wt-close", closed);
 
       await userEvent.click(inOrder(order, "[data-pay-sheet]"));
       await flush(el);
 
       expect(started).not.toHaveBeenCalled();
-      expect(boxes(el).map(words)).toEqual([late, t("bill_pay.unsent")]);
-      await expectAbove(el, inOrder(order, ".order-dock"));
-      const [upper, lower] = boxes(el).map((box) => bar(box).getBoundingClientRect());
-      expect(lower!.top - upper!.bottom).toBe(8);
+      expect(lines(el).map(words)).toEqual([t("bill_pay.unsent")]);
+      await expectIn(el, inOrder(order, ".order-dock"));
 
-      await userEvent.click(close(boxes(el)[1]!)!);
-      await flush(el);
-      expect(boxes(el).map(words)).toEqual([late]);
-
-      await userEvent.click(inOrder(order, "[data-pay-sheet]"));
-      await flush(el);
-      const unsent = boxes(el)[1]!;
-      await userEvent.click(close(boxes(el)[0]!)!);
-      await flush(el);
-      expect(boxes(el)).toEqual([unsent]);
-      expect(words(unsent)).toBe(t("bill_pay.unsent"));
-      expect(closed).not.toHaveBeenCalled();
+      await press(el);
+      expect(lines(el)).toEqual([]);
     },
   );
 
@@ -436,7 +360,7 @@ describe("A1976 each refusal goes by itself", () => {
     await addDish(shown.el, shown.order);
     await userEvent.click(inOrder(shown.order, "[data-pay-sheet]"));
     await flush(shown.el);
-    expect(boxes(shown.el).map(words)).toEqual([t("bill_pay.unsent")]);
+    expect(lines(shown.el).map(words)).toEqual([t("bill_pay.unsent")]);
     return shown;
   }
 
@@ -453,23 +377,23 @@ describe("A1976 each refusal goes by itself", () => {
     save();
     await expect.poll(() => order.draftStore!.lines[0]!.draftLineId).toBeDefined();
     await flush(el);
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     order.draftStore!.setLineExtras(0, { note: "no nuts" });
     await flush(el);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
 
     await userEvent.click(inOrder(order, "[data-pay-sheet]"));
     await flush(el);
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     await addDish(el, order);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
   });
 
   it("the unsent sentence goes when the dishes are being sent", async () => {
     const { el, order } = await unsentShown();
     order.draftStore!.sending = true;
     await flush(el);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
   });
 
   it("the unsent sentence goes with the order", async () => {
@@ -477,55 +401,49 @@ describe("A1976 each refusal goes by itself", () => {
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     expect(tableOrder(el)).toBeNull();
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
     expect(band(el)).toBeNull();
   });
 
-  it("the box's own refusal for the bill on screen names no bill, says it once, and one ✕ ends it", async () => {
+  it("the box's own refusal for the bill on screen names no bill, says it once, and a press ends it", async () => {
     const { el } = await unsentShown();
     await refuse(el, { unsentBill: { billId: "wo-check" } });
-    expect(boxes(el)).toHaveLength(2);
-    expect(words(boxes(el)[0])).not.toBe(t("bill_pay.unsent"));
-    expect(words(boxes(el)[0])).toContain(t("bill_pay.unsent"));
+    expect(lines(el)).toHaveLength(2);
+    expect(words(lines(el)[0])).not.toBe(t("bill_pay.unsent"));
+    expect(words(lines(el)[0])).toContain(t("bill_pay.unsent"));
     await refuse(el, { unsentBill: { billId: "wo-4" } });
-    expect(boxes(el).map(words)).toEqual([t("bill_pay.unsent")]);
-    await userEvent.click(close(boxes(el)[0]!)!);
-    await flush(el);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el).map(words)).toEqual([t("bill_pay.unsent")]);
+    await press(el);
+    expect(lines(el)).toEqual([]);
   });
 
   it("the unsent sentence goes when dishes are being selected", async () => {
     const { el, order } = await unsentShown();
     await tickToSelect(order);
     await flush(el);
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
   });
 
-  it.each(both)("at %i×%i, Enter on ✕ leaves focus on the foot", async (...size) => {
+  it.each(both)("at %i×%i, a press ends it and moves no button", async (...size) => {
     const { el, order } = await atOrder(size);
     await refuse(el, STAYS);
-    const foot = inOrder(order, ".order-dock");
     const pay = inOrder(order, "[data-pay-sheet]");
-    const before = pay.getBoundingClientRect().toJSON();
+    const before = await settled([pay]);
     const pressed = vi.fn();
     pay.addEventListener("click", pressed);
-    close(boxes(el)[0]!)!.shadowRoot!.querySelector("button")!.focus();
-    await userEvent.keyboard("{Enter}");
-    await flush(el);
-    expect(boxes(el)).toEqual([]);
-    expect(deepActiveElement()).toBe(foot);
-    expect(pay.getBoundingClientRect().toJSON()).toEqual(before);
-    await userEvent.keyboard("{Enter}");
+    await press(el);
+    expect(lines(el)).toEqual([]);
+    expect(await settled([pay])).toBe(before);
     expect(pressed).not.toHaveBeenCalled();
-    await userEvent.keyboard("{Tab}");
-    expect(composedContains(foot, deepActiveElement())).toBe(true);
   });
 
-  it("the start-up failure has no ✕", async () => {
+  it("a press does not end the start-up failure", async () => {
     const { el } = await atOrder(WIDE);
     await refuse(el, "boot.error");
-    expect(boxes(el)).toHaveLength(1);
-    expect(close(boxes(el)[0]!)).toBeNull();
+    const said = lines(el).map(words);
+    expect(said).toHaveLength(1);
+    await press(el);
+    expect(lines(el).map(words)).toEqual(said);
   });
 
   it.each<CounterError>([
@@ -539,10 +457,9 @@ describe("A1976 each refusal goes by itself", () => {
     async (error) => {
       const { el } = await atOrder(WIDE);
       await refuse(el, error);
-      const said = words(boxes(el)[0]);
-      await userEvent.click(close(boxes(el)[0]!)!);
-      await flush(el);
-      expect(boxes(el)).toEqual([]);
+      const said = words(lines(el)[0]);
+      await press(el);
+      expect(lines(el)).toEqual([]);
       Object.assign(el, { staffNotices: [diskFullNotice] });
       await flush(el);
       const advice = () => words(el.shadowRoot!.querySelector("wt-stop-screen > p"));
@@ -555,24 +472,24 @@ describe("A1976 each refusal goes by itself", () => {
     },
   );
 
-  it("✕ on Print bill's refusal leaves the other, and pressing again repeats the same request", async () => {
+  it("a press ends Print bill's refusal and the other, and pressing Print bill again repeats the same request", async () => {
     const { el, order } = await atOrder(WIDE);
     const endMeal = vi.fn().mockRejectedValue({ code: "server.internal" });
     Object.assign((el as unknown as { api: object }).api, { endMeal });
     emit(order, "end-meal", { workingOrderId: "wo-4" });
-    await expect.poll(() => boxes(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
+    await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
     await refuse(el, "held.stale");
-    await expectAbove(el, inOrder(order, ".order-dock"));
+    expect(lines(el).map(words)).toEqual([t("meal_end.unconfirmed"), t("held.stale")]);
+    await expectIn(el, inOrder(order, ".order-dock"));
     const sends = endMeal.mock.calls.length;
 
-    await userEvent.click(close(boxes(el)[0]!)!);
-    await flush(el);
-    expect(boxes(el).map(words)).toEqual([t("held.stale")]);
+    await press(el);
+    expect(lines(el)).toEqual([]);
 
     emit(order, "end-meal", { workingOrderId: "wo-4" });
     await expect.poll(() => endMeal.mock.calls.length).toBeGreaterThan(sends);
     expect(new Set(endMeal.mock.calls.map(([, body]) => body.submissionId)).size).toBe(1);
-    await expect.poll(() => boxes(el).map(words)).toContain(t("meal_end.unconfirmed"));
+    await expect.poll(() => lines(el).map(words)).toContain(t("meal_end.unconfirmed"));
   });
 });
 
@@ -601,6 +518,16 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
   const dishes = (order: TillTableOrderScreen) =>
     order.draftStore!.lines.map((line) => `${line.product.name} ×${line.quantity}`);
 
+  /** Adds a Beer as a change that is not a press (a dish dragged to another course is one). */
+  async function changeDish(el: TillApp, order: TillTableOrderScreen): Promise<void> {
+    await expect.poll(() => order.products.some((product) => product.name === "Beer")).toBe(true);
+    order.draftStore!.addProduct(
+      order.products.find((product) => product.name === "Beer")!,
+      "1",
+    );
+    await flush(el);
+  }
+
   const saved = (order: TillTableOrderScreen) =>
     expect
       .poll(() => order.draftStore!.lines.map((line) => typeof line.draftLineId))
@@ -619,11 +546,11 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       const { el, order } = await atMenu(size);
       const refusedThen = async (act: () => Promise<unknown>, then: string[]) => {
         await refuse(el, "sale.error");
-        expect(boxes(el).map(words)).toEqual([t("sale.error")]);
+        expect(lines(el).map(words)).toEqual([t("sale.error")]);
         await act();
         await flush(el);
         expect(dishes(order)).toEqual(then);
-        expect(boxes(el).map(words)).toEqual([]);
+        expect(lines(el).map(words)).toEqual([]);
         expect(band(el)).toBeNull();
       };
       await refusedThen(() => tapDish(el, order), ["Beer ×1"]);
@@ -664,10 +591,10 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     await resized(order);
     expect(order.party).toBeNull();
     await refuse(el, "sale.error");
-    expect(boxes(el)).toHaveLength(1);
+    expect(lines(el)).toHaveLength(1);
     await tapDish(el, order);
     expect(dishes(order)).toEqual(["Beer ×1"]);
-    expect(boxes(el).map(words)).toEqual([]);
+    expect(lines(el).map(words)).toEqual([]);
   });
 
   it.each(both)(
@@ -677,15 +604,15 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       const endMeal = vi.fn().mockRejectedValue({ code: "server.internal" });
       Object.assign((el as unknown as { api: object }).api, { endMeal });
       emit(order, "end-meal", { workingOrderId: "wo-4" });
-      await expect.poll(() => boxes(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
+      await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
       const sends = endMeal.mock.calls.length;
 
       await tapDish(el, order);
-      expect(boxes(el).map(words)).toEqual([]);
+      expect(lines(el).map(words)).toEqual([]);
       await saved(order);
 
       emit(order, "end-meal", { workingOrderId: "wo-4" });
-      await expect.poll(() => boxes(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
+      await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
       expect(endMeal.mock.calls.length).toBeGreaterThan(sends);
       expect(new Set(endMeal.mock.calls.map(([, body]) => body.submissionId)).size).toBe(1);
     },
@@ -706,10 +633,10 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     save();
     await saved(order);
     await flush(el);
-    expect(boxes(el).map(words)).toEqual([t("sale.error")]);
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
 
     await reread(el);
-    expect(boxes(el).map(words)).toEqual([t("sale.error")]);
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
 
     const own = drafts.drafts[0]!;
     drafts.save("v1", {
@@ -720,7 +647,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     });
     await reread(el);
     expect(dishes(order)).toEqual(["Beer ×4"]);
-    expect(boxes(el).map(words)).toEqual([t("sale.error")]);
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
   });
 
   it("a station the till takes off the dish because it is no longer listed leaves it", async () => {
@@ -734,7 +661,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     list([]);
     await expect.poll(() => order.draftStore!.lines[0]!.makeAt).toBeUndefined();
     await flush(el);
-    expect(boxes(el).map(words)).toEqual([t("sale.error")]);
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
   });
 
   it("a save refused because of the dish just added is said, and stays until the next change", async () => {
@@ -742,43 +669,47 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     const { el, order } = await atMenu(WIDE, { saveDraft });
     await refuse(el, "sale.error");
     await tapDish(el, order);
-    expect(boxes(el).map(words)).toEqual([]);
-    await expect.poll(() => boxes(el)).toHaveLength(1);
+    expect(lines(el).map(words)).toEqual([]);
+    await expect.poll(() => lines(el)).toHaveLength(1);
     const said = codeMessage("product.not_sold_separately");
-    expect(boxes(el).map(words)).toEqual([said]);
+    expect(lines(el).map(words)).toEqual([said]);
     await reread(el);
-    expect(boxes(el).map(words)).toEqual([said]);
+    expect(lines(el).map(words)).toEqual([said]);
 
     saveDraft.mockImplementation(drafts.saveDraft);
     await tapDish(el, order, "Steak");
-    expect(boxes(el).map(words)).toEqual([]);
+    expect(lines(el).map(words)).toEqual([]);
     await saved(order);
-    expect(boxes(el).map(words)).toEqual([]);
+    expect(lines(el).map(words)).toEqual([]);
   });
 
-  it("a payment that got no answer stays through a dish, and ✕ ends it", async () => {
+  it("a payment that got no answer stays through a dish changed without a press, and a press ends it", async () => {
     const { el, order } = await atMenu(PHONE, {
       recordSale: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     await showView(order, "order", { ifShown: true });
     emit(order, "pay-tab", { method: "cash", amount: "150.00" });
-    await expect.poll(() => boxes(el).map(words)).toEqual([t("sale.unconfirmed")]);
-    await tapDish(el, order);
+    await expect.poll(() => lines(el).map(words)).toEqual([t("sale.unconfirmed")]);
+    await changeDish(el, order);
     expect(dishes(order)).toEqual(["Beer ×1"]);
-    expect(boxes(el).map(words)).toEqual([t("sale.unconfirmed")]);
-    await userEvent.click(close(boxes(el)[0]!)!);
-    await flush(el);
-    expect(boxes(el).map(words)).toEqual([]);
+    expect(lines(el).map(words)).toEqual([t("sale.unconfirmed")]);
+    await press(el);
+    expect(lines(el).map(words)).toEqual([]);
   });
 
-  it("whatever says what became of a payment stays through a dish, and so does the start-up failure", async () => {
+  it("whatever says what became of a payment stays through a dish changed without a press but not a tap on a dish; the start-up failure stays through both", async () => {
     const { el, order } = await atMenu(WIDE);
+    /** Whether `error`'s line stays through a dish changed without a press, and through a tap on a
+     * dish. */
     const through = async (error: CounterError) => {
       await refuse(el, error);
-      const said = boxes(el).map(words);
+      const said = lines(el).map(words);
       expect(said).toHaveLength(1);
+      await changeDish(el, order);
+      const changed = lines(el).map(words).join() === said.join();
+      await refuse(el, error);
       await tapDish(el, order);
-      return boxes(el).map(words).join() === said.join();
+      return [changed, lines(el).map(words).join() === said.join()];
     };
     const stays: CounterError[] = [
       "boot.error",
@@ -818,7 +749,10 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       lateChange,
     ];
     for (const error of [...stays, ...goes])
-      expect([error, await through(error)]).toEqual([error, stays.includes(error)]);
+      expect([error, await through(error)]).toEqual([
+        error,
+        [stays.includes(error), error === "boot.error"],
+      ]);
   });
 
   it("closing an order refusal does not bring back an earlier NFC refusal", async () => {
@@ -831,17 +765,16 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       },
     });
     await flush(el);
-    expect(words(boxes(el)[0])).toBe(t("equipment.scan_not_available"));
+    expect(words(lines(el)[0])).toBe(t("equipment.scan_not_available"));
     await refuse(el, "held.stale");
-    await userEvent.click(close(boxes(el)[0]!)!);
-    await flush(el);
-    expect(boxes(el)).toEqual([]);
+    await press(el);
+    expect(lines(el)).toEqual([]);
   });
 
   it("closing an NFC refusal preserves the last closed payment outcome", async () => {
     const { el } = await atOrder(WIDE);
     await refuse(el, "sale.charged_disk_full");
-    await userEvent.click(close(boxes(el)[0]!)!);
+    await press(el);
     Object.assign(el, {
       nfcNotice: {
         message: "Old tag",
@@ -850,8 +783,8 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       },
     });
     await flush(el);
-    expect(words(boxes(el)[0])).toBe(t("equipment.scan_not_available"));
-    await userEvent.click(close(boxes(el)[0]!)!);
+    expect(words(lines(el)[0])).toBe(t("equipment.scan_not_available"));
+    await press(el);
 
     Object.assign(el, { staffNotices: [diskFullNotice] });
     await flush(el);
@@ -863,7 +796,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
   it("the disk-full screen keeps the payment words of one closed before a dish", async () => {
     const { el, order } = await atMenu(WIDE);
     await refuse(el, "sale.charged_disk_full");
-    await userEvent.click(close(boxes(el)[0]!)!);
+    await press(el);
     await tapDish(el, order);
     Object.assign(el, { staffNotices: [diskFullNotice] });
     await flush(el);
@@ -891,16 +824,17 @@ describe("A1976 a refusal around an open window", () => {
       await showView(order, "order", { ifShown: true });
       await userEvent.click(inOrder(order, "[data-pay-sheet]"));
       await flush(el);
-      const [before] = boxes(el);
+      const before = lines(el).map(words);
       const foot = inOrder(order, ".order-dock");
-      const places = () => [order, foot].map((each) => each.getBoundingClientRect().toJSON());
+      const pay = inOrder(order, "[data-pay-sheet]");
+      const places = () => [order, pay].map((each) => each.getBoundingClientRect().toJSON());
       const at = places();
 
       await settings(el, true);
-      expect(boxes(el)).toEqual([before]);
+      expect(lines(el).map(words)).toEqual(before);
       expect(bands(el)).toEqual([]);
       await refuse(el, "held.stale");
-      expect(boxes(el)).toEqual([before]);
+      expect(lines(el).map(words)).toEqual(before);
       expect(bands(el).map(words)).toEqual([t("held.stale")]);
       const band = bands(el)[0]!.getBoundingClientRect();
       expect(band.top).toBeGreaterThanOrEqual(0);
@@ -910,9 +844,8 @@ describe("A1976 a refusal around an open window", () => {
 
       await settings(el, false);
       expect(bands(el)).toEqual([]);
-      expect(boxes(el).map(words)).toEqual([t("held.stale"), t("bill_pay.unsent")]);
-      expect(boxes(el)[1]).toBe(before);
-      await expectAbove(el, foot);
+      expect(lines(el).map(words)).toEqual([t("held.stale"), t("bill_pay.unsent")]);
+      await expectIn(el, foot);
       expect(places()).toEqual(at);
     },
   );
@@ -924,7 +857,7 @@ describe("A1976 a refusal around an open window", () => {
     Object.assign(el, { errorKey: undefined });
     await flush(el);
     await refuse(el, "held.stale");
-    expect(boxes(el)).toEqual([]);
+    expect(lines(el)).toEqual([]);
     expect(bands(el).map(words)).toEqual([t("held.stale")]);
   });
 
@@ -939,28 +872,24 @@ describe("A1976 a refusal around an open window", () => {
 });
 
 describe("A1976 what else is above the buttons", () => {
+  /** How far `notice` ends above the first line. */
   const gap = (el: TillApp, notice: HTMLElement) =>
-    Math.round(
-      bar(boxes(el)[0]!).getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
-    );
+    Math.round(lines(el)[0]!.getBoundingClientRect().top - notice.getBoundingClientRect().bottom);
 
   it.each([
-    [...PHONE, "order", 8],
-    [...PHONE, "menu", 8],
-    [...WIDE, "order", 8],
-    [844, 390, "order", 8],
+    [...PHONE, "order"],
+    [...PHONE, "menu"],
+    [...WIDE, "order"],
+    [844, 390, "order"],
   ] as const)(
-    "an ordinary notice sits above the box (%i×%i, %s, by %i)",
-    async (width, height, view, by) => {
+    "an ordinary notice stays clear above the line (%i×%i, %s)",
+    async (width, height, view) => {
       const { el, order } = await atOrder([width, height]);
       await showView(order, view, { ifShown: true });
       Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
       await refuse(el, "held.stale");
       const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-submitted-toast]")!;
-      await expect.poll(() => gap(el, notice)).toBe(by);
-      const alone = notice.getBoundingClientRect().bottom;
-      Object.assign(el, { errorKey: undefined });
-      await expect.poll(() => notice.getBoundingClientRect().bottom).toBeGreaterThan(alone);
+      await expect.poll(() => gap(el, notice)).toBeGreaterThanOrEqual(0);
     },
   );
 
@@ -1000,12 +929,9 @@ describe("A1976 what else is above the buttons", () => {
     },
   );
 
-  it.each([
-    [...WIDE, 8],
-    [844, 390, 8],
-  ] as const)(
-    "the table's status notice sits above the box (%i×%i, by %i)",
-    async (width, height, by) => {
+  it.each([WIDE, [844, 390] as const])(
+    "the table's status notice stays clear above the line (%i×%i)",
+    async (width, height) => {
       const { el, order } = await atOrder([width, height]);
       const notice = inOrder(order, "till-table-status").shadowRoot!.querySelector<WtToast>(
         "[data-flash-notice]",
@@ -1013,16 +939,19 @@ describe("A1976 what else is above the buttons", () => {
       notice.message = "Bill requested";
       notice.show();
       await refuse(el, "held.stale");
-      await expect.poll(() => gap(el, notice)).toBe(by);
+      await expect.poll(() => gap(el, notice)).toBeGreaterThanOrEqual(0);
     },
   );
 
-  it("the box is hidden while a dish is dragged", async () => {
+  it("the line is hidden while a dish is dragged", async () => {
     const { el, order } = await atOrder(WIDE, undefined, sentDishes);
     await addDish(el, order);
     await expect.poll(() => order.draftStore!.lines[0]!.draftLineId).toBeDefined();
     await refuse(el, "held.stale");
-    const visible = () => boxes(el)[0]!.checkVisibility({ visibilityProperty: true });
+    const visible = () =>
+      orderFootLines(el.shadowRoot!).some((line) =>
+        line.checkVisibility({ visibilityProperty: true }),
+      );
     expect(visible()).toBe(true);
     const grip = inOrder(order, '[data-draft-grip="0"]');
     const start = point(grip);
@@ -1037,85 +966,95 @@ describe("A1976 what else is above the buttons", () => {
   });
 });
 
-describe("A1976 the box floats above the foot in every case, and moves no button", () => {
-  const where = (nodes: HTMLElement[]) =>
-    JSON.stringify(nodes.map((node) => node.getBoundingClientRect()));
-
-  /** Where `nodes` sit once they have not moved for ten frames. */
-  async function settled(nodes: HTMLElement[]): Promise<string> {
-    let last = where(nodes);
-    for (let frames = 0; frames < 10;) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const next = where(nodes);
-      frames = next === last ? frames + 1 : 0;
-      last = next;
-    }
-    return last;
-  }
-
-  /** The box floats 8 above `foot`, and `kept` sits where it sat before the box came, and after ✕. */
-  async function expectFloats(
+describe("A2037 the line shows in the foot in every case, and moves no button", () => {
+  /** The line shows in `foot`, and `kept` sits where it sat before the line came, and after a press
+   * ends it. */
+  async function expectShown(
     el: TillApp,
     foot: HTMLElement,
     kept: HTMLElement[],
     before: string,
   ): Promise<void> {
-    await still(el, foot);
-    await expectAbove(el, foot);
-    expect(where(kept)).toBe(before);
-    for (const box of boxes(el).reverse()) await userEvent.click(close(box)!);
-    await expect.poll(() => boxes(el)).toEqual([]);
-    expect(where(kept)).toBe(before);
+    await expectIn(el, foot);
+    expect(await settled(kept)).toBe(before);
+    await press(el);
+    await expect.poll(() => lines(el)).toEqual([]);
+    expect(await settled(kept)).toBe(before);
   }
 
-  it("sideways, a tap on greyed Pay floats the box and moves neither Pay nor the foot", async () => {
+  it("sideways, a tap on greyed Pay shows the line and does not move Pay", async () => {
     const { el, order } = await atOrder([844, 390], undefined, sentDishes);
     await addDish(el, order);
     const foot = inOrder(order, ".order-dock");
-    const kept = [foot, inOrder(order, "[data-pay-sheet]")];
+    const kept = [inOrder(order, "[data-pay-sheet]")];
     const before = await settled(kept);
     await userEvent.click(inOrder(order, "[data-pay-sheet]"));
     await flush(el);
-    await expectFloats(el, foot, kept, before);
+    await expectShown(el, foot, kept, before);
     expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
   });
 
   it.each<[string, CounterError]>([
     ["Refund", { excess: "5.00" }],
     ["a second message", twoMessages],
-  ])("sideways, a box with %s floats and moves nothing", async (_, error) => {
+  ])("sideways, a line with %s moves nothing", async (_, error) => {
     const { el, order } = await atOrder([844, 390]);
     await addDish(el, order);
     const foot = inOrder(order, ".order-dock");
-    const kept = [foot, inOrder(order, "[data-pay-sheet]")];
+    const kept = [inOrder(order, "[data-pay-sheet]")];
     const before = await settled(kept);
     await refuse(el, error);
-    await expectFloats(el, foot, kept, before);
+    await expectShown(el, foot, kept, before);
   });
 
-  it("sideways, floats above the foot and its Undo bar, which stay where they were", async () => {
+  /** The line shows in `foot`; `above`, drawn in the foot over its buttons, rises by the room the
+   * line takes and stays clear of it, and `kept`, a button of the foot's, does not move. */
+  async function expectRisen(
+    el: TillApp,
+    foot: HTMLElement,
+    above: HTMLElement,
+    kept: HTMLElement,
+  ): Promise<void> {
+    await settled([above, kept]);
+    const [aboveAt, footAt] = [above, foot].map((node) => node.getBoundingClientRect().top);
+    const keptAt = await settled([kept]);
+    await refuse(el, "held.stale");
+    await expectIn(el, foot);
+    await settled([above, kept]);
+    const room = footAt! - foot.getBoundingClientRect().top;
+    expect(room).toBeGreaterThan(0);
+    expect(aboveAt! - above.getBoundingClientRect().top).toBeCloseTo(room, 0);
+    const line = lines(el)[0]!.getBoundingClientRect();
+    expect(above.getBoundingClientRect().bottom).toBeLessThanOrEqual(line.top);
+    expect(line.bottom).toBeLessThanOrEqual(kept.getBoundingClientRect().top);
+    expect(await settled([kept])).toBe(keptAt);
+  }
+
+  it("sideways, shows in the foot with its Undo bar, which gives up the line's room", async () => {
     const { el, order } = await atOrder([844, 390]);
     await addDish(el, order);
     await addDish(el, order);
     await tickToSelect(order);
     await userEvent.click(inOrder(order, "[data-draft-remove]"));
     await flush(el);
-    const foot = inOrder(order, ".order-dock");
-    const kept = [foot, inOrder(order, ".order-dock [data-undo-bar]")];
-    const before = await settled(kept);
-    await refuse(el, "held.stale");
-    await expectFloats(el, foot, kept, before);
+    await expectRisen(
+      el,
+      inOrder(order, ".order-dock"),
+      inOrder(order, ".order-dock [data-undo-bar] [data-undo]"),
+      inOrder(order, "[data-pay-sheet]"),
+    );
   });
 
-  it("sideways, floats above the phone menu's foot, its Last added strip where it was", async () => {
+  it("sideways, shows in the phone menu's foot, its Last added strip giving up the line's room", async () => {
     const { el, order } = await atOrder([740, 360]);
     await showView(order, "menu", { ifShown: true });
     await addDish(el, order);
-    const foot = inOrder(order, ".menu-sheet-footer");
-    const kept = [foot, inOrder(order, ".menu-sheet-footer till-last-added")];
-    const before = await settled(kept);
-    await refuse(el, "held.stale");
-    await expectFloats(el, foot, kept, before);
+    await expectRisen(
+      el,
+      inOrder(order, ".menu-sheet-footer"),
+      inOrder(order, ".menu-sheet-footer till-last-added"),
+      inOrder(order, ".menu-sheet-footer [data-menu-foot]"),
+    );
   });
 
   async function unansweredPayment() {
@@ -1124,85 +1063,43 @@ describe("A1976 the box floats above the foot in every case, and moves no button
     });
     await showView(shown.order, "order", { ifShown: true });
     emit(shown.order, "pay-tab", { method: "cash", amount: "150.00" });
-    await expect.poll(() => boxes(shown.el)).toHaveLength(1);
+    await expect.poll(() => lines(shown.el)).toHaveLength(1);
     return shown;
   }
 
-  it("a payment to confirm on the phone's hidden order takes no room in the menu's foot", async () => {
+  it("a payment to confirm on the phone's hidden order leaves the line in the menu's foot", async () => {
     const { el, order } = await unansweredPayment();
     Object.assign(el, { errorKey: undefined });
     await showView(order, "menu");
     const foot = inOrder(order, ".menu-sheet-footer");
-    const height = foot.getBoundingClientRect().height;
     expect(inOrder(order, "till-tender-pay").checkVisibility()).toBe(false);
     await refuse(el, "held.stale");
-    await expectAbove(el, foot);
-    expect(foot.getBoundingClientRect().height).toBe(height);
+    await expectIn(el, foot);
   });
 
   it.each<[string, CounterError | undefined]>([
-    ["the box", undefined],
-    ["a box with Refund", { excess: "5.00" }],
+    ["the line", undefined],
+    ["a line with Refund", { excess: "5.00" }],
   ])(
-    "on a phone, %s floats above the foot clear of Confirm payment, and ✕ moves neither",
+    "on a phone, %s stays clear of Confirm payment, and a press moves it not",
     async (_, error) => {
       const { el, order } = await unansweredPayment();
       const foot = inOrder(order, ".order-dock");
       const confirm = inOrder(order, "till-tender-pay").shadowRoot!.querySelector<HTMLElement>(
         ".confirm",
       )!;
-      const kept = [foot, confirm];
       const raised = (el as unknown as { errorKey: CounterError }).errorKey;
-      await still(el, foot);
-      await userEvent.click(close(boxes(el)[0]!)!);
-      await expect.poll(() => boxes(el)).toEqual([]);
-      await settled(kept);
-      const footBefore = where([foot]);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
       await refuse(el, error ?? raised);
-      await still(el, foot);
-      await expectAbove(el, foot);
-      expect(where([foot])).toBe(footBefore);
+      await expectIn(el, foot);
       await expectClear(el, confirm);
-      const shown = await settled(kept);
-      for (const box of boxes(el).reverse()) await userEvent.click(close(box)!);
-      await expect.poll(() => boxes(el)).toEqual([]);
-      expect(await settled(kept)).toBe(shown);
+      const shown = await settled([confirm]);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
+      expect(await settled([confirm])).toBe(shown);
     },
   );
-});
-
-describe("A1976 what a refusal holds sets its spacing and where its sign and ✕ sit", () => {
-  it.each<[string, CounterError, { sign: string; close: string; clear: number }]>([
-    ["a plain sentence", lateChange, { sign: "middle", close: "middle", clear: 4 }],
-    ["Open recovery", recovery, { sign: "middle", close: "middle", clear: 4 }],
-    ["Refund", { excess: "5.00" }, { sign: "first line", close: "sign", clear: 10 }],
-    ["Full invoice", fullInvoice, { sign: "first line", close: "sign", clear: 10 }],
-    ["a second message", twoMessages, { sign: "first line", close: "sign", clear: 10 }],
-  ])("%s", async (_, error, expected) => {
-    const { el, order } = await atOrder(PHONE);
-    await showView(order, "order", { ifShown: true });
-    await refuse(el, error);
-    await still(el, inOrder(order, ".order-dock"));
-    const [box] = boxes(el);
-    const middle = ({ top, height }: DOMRect) => top + height / 2;
-    const inBox = (selector: string) =>
-      box!.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(
-      box!.querySelector(".error-part") ?? box!.querySelector("[slot=message]")!,
-    );
-    const text = [...range.getClientRects()].find((line) => line.height > 0)!;
-    const all = inBox("[part=bar]");
-    const near = (a: number, b: number) => Math.abs(a - b) < 1;
-    const sign = middle(inBox("[data-danger-icon]"));
-    const ended = middle(inBox("wt-icon-button"));
-    expect(middle(all) - middle(text)).toBeGreaterThan(5);
-    expect({
-      sign: near(sign, middle(all)) ? "middle" : near(sign, middle(text)) ? "first line" : sign,
-      close: near(ended, middle(all)) ? "middle" : near(ended, sign) ? "sign" : ended,
-      clear: Math.round(all.bottom - inBox(".message").bottom - 1),
-    }).toEqual(expected);
-  });
 });
 
 /** WCAG's contrast between two `rgb()` colours. */
@@ -1218,31 +1115,53 @@ function contrast(a: string, b: string): number {
   return (high! + 0.05) / (low! + 0.05);
 }
 
+/** The first colour painted behind `node`, through the shadow roots above it. */
+function backdrop(node: Element): string {
+  for (let at: Node | null = node; at !== null;) {
+    if (at instanceof Element) {
+      const fill = getComputedStyle(at).backgroundColor;
+      if (fill !== "rgba(0, 0, 0, 0)" && fill !== "transparent") return fill;
+    }
+    at =
+      at instanceof Element && at.assignedSlot
+        ? at.assignedSlot
+        : at instanceof ShadowRoot
+          ? at.host
+          : at.parentNode;
+  }
+  return getComputedStyle(document.body).backgroundColor;
+}
+
 describe.each(["light", "dark"] as const)("A1976 what a refusal carries, %s theme", (theme) => {
   it("keeps the recovery link, underlined, in the words' colour", async () => {
     const { el } = await atOrder(WIDE, theme);
     await refuse(el, recovery);
-    const box = boxes(el)[0]!;
-    await drawn(box.querySelector("a[data-recovery]")!);
-    const link = getComputedStyle(box.querySelector("a[data-recovery]")!);
-    const fill = getComputedStyle(bar(box));
-    expect(link.color).toBe(fill.color);
+    const line = lines(el)[0]!;
+    await expect.poll(() => line.querySelector("a[data-recovery]")?.checkVisibility()).toBe(true);
+    const link = getComputedStyle(line.querySelector("a[data-recovery]")!);
+    expect(link.color).toBe(getComputedStyle(line).color);
     expect(link.textDecorationLine).toBe("underline");
-    expect(contrast(link.color, fill.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(link.color, backdrop(line))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("keeps two messages apart with a line in the box's edge colour", async () => {
-    const { el } = await atOrder(WIDE, theme);
+  it("says two messages as two lines, each with its sign, 12 px apart as the line is from its buttons", async () => {
+    const { el, order } = await atOrder(WIDE, theme);
+    await refuse(el, lateChange);
+    const late = words(lines(el)[0]);
     await refuse(el, twoMessages);
-    const box = boxes(el)[0]!;
-    const parts = [...box.querySelectorAll<HTMLElement>(".error-part")];
-    expect(parts).toHaveLength(2);
-    await drawn(parts[1]!);
-    const line = getComputedStyle(parts[1]!);
-    expect(parseFloat(line.borderTopWidth)).toBeGreaterThan(0);
-    const edge = getComputedStyle(bar(box));
-    expect(line.borderTopColor).toBe(edge.borderTopColor);
-    expect(line.borderTopColor).not.toBe(edge.color);
+    const [first, second] = lines(el);
+    expect(lines(el).map(words)).toEqual([late, t("table.error")]);
+    for (const line of [first!, second!]) {
+      await expect.poll(() => line.checkVisibility()).toBe(true);
+      expect(line.querySelector("svg[data-danger-icon]")?.checkVisibility()).toBe(true);
+    }
+    const twelve = parseFloat(getComputedStyle(order).getPropertyValue("--wt-space-3"));
+    expect(twelve).toBe(12);
+    const pay = inOrder(order, "[data-pay-sheet]").getBoundingClientRect();
+    expect(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom).toBe(
+      twelve,
+    );
+    expect(pay.top - second!.getBoundingClientRect().bottom).toBe(twelve);
   });
 
   it.each([
@@ -1258,13 +1177,15 @@ describe.each(["light", "dark"] as const)("A1976 what a refusal carries, %s them
     await refuse(el, error as CounterError);
     const pressed = vi.fn((sent: Event) => sent.stopImmediatePropagation());
     el.shadowRoot!.addEventListener(event, pressed, { capture: true });
-    await userEvent.click(boxes(el)[0]!.querySelector<HTMLElement>(selector)!);
+    await expectIn(el, inOrder(tableOrder(el)!, ".order-dock"));
+    await userEvent.click(lines(el)[0]!.querySelector<HTMLElement>(selector)!);
     expect(pressed).toHaveBeenCalledOnce();
-    await expectAbove(el, inOrder(tableOrder(el)!, ".order-dock"));
+    await flush(el);
+    expect(lines(el)).toEqual([]);
   });
 });
 
-describe("A1976 the box says a payment's outcome once, and never covers the next step", () => {
+describe("A1976 the line says a payment's outcome once, and never covers the next step", () => {
   const confirmOf = (order: TillTableOrderScreen) =>
     inOrder(order, "till-tender-pay").shadowRoot!.querySelector<HTMLElement>(".confirm")!;
   const saidInFlow = (order: TillTableOrderScreen) =>
@@ -1286,25 +1207,25 @@ describe("A1976 the box says a payment's outcome once, and never covers the next
     if (fontSize !== undefined) shown.host.style.setProperty("--wt-font-size-md", `${fontSize}px`);
     await showView(shown.order, "order", { ifShown: true });
     emit(shown.order, "pay-tab", { method, amount: "150.00" });
-    await expect.poll(() => boxes(shown.el).map(words)).toEqual([t("sale.unconfirmed")]);
-    await still(shown.el, inOrder(shown.order, ".order-dock"));
+    await expect.poll(() => lines(shown.el).map(words)).toEqual([t("sale.unconfirmed")]);
+    await settled(lines(shown.el));
     return shown;
   }
 
   it.each(["cash", "card"] as const)(
-    "a %s payment that got no answer says so in the box only, and ✕ does not bring it back",
+    "a %s payment that got no answer says so in the line only, and a press does not bring it back",
     async (method) => {
       const { el, order } = await unanswered(PHONE, method);
       expect(confirmOf(order).checkVisibility()).toBe(true);
       expect(saidInFlow(order)).not.toContain(t("sale.unconfirmed"));
-      await userEvent.click(close(boxes(el)[0]!)!);
-      await expect.poll(() => boxes(el)).toEqual([]);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
       await order.updateComplete;
       expect(saidInFlow(order)).not.toContain(t("sale.unconfirmed"));
     },
   );
 
-  it("the payment's own line stays while the box says something else", async () => {
+  it("the payment's own line stays while the foot says something else", async () => {
     const { el, order } = await unanswered(PHONE);
     await refuse(el, "held.stale");
     await expect.poll(() => saidInFlow(order)).toContain(t("sale.unconfirmed"));
@@ -1314,55 +1235,70 @@ describe("A1976 the box says a payment's outcome once, and never covers the next
     [[390, 844] as const, [390, 667] as const, [844, 390] as const, WIDE].flatMap((size) =>
       [14, 16].map((font) => [size[0], size[1], font] as const),
     ),
-  )("at %i×%i in %i px text, Confirm payment stays clear of the box", async (w, h, font) => {
+  )("at %i×%i in %i px text, Confirm payment stays clear of the line", async (w, h, font) => {
     const { el, order } = await unanswered([w, h], "cash", font);
     await expectClear(el, confirmOf(order));
   });
 
-  /** The box's top stands one `--wt-space-4` below `button`'s bottom, within a pixel. */
-  async function expectGapAbove(el: TillApp, button: HTMLElement): Promise<void> {
-    const gap = parseFloat(getComputedStyle(button).getPropertyValue("--wt-space-4"));
-    await expect
-      .poll(() => {
-        const top = Math.min(...boxes(el).map((box) => bar(box).getBoundingClientRect().top));
-        return Math.round((top - button.getBoundingClientRect().bottom) * 10) / 10;
-      })
-      .toSatisfy((drawn: number) => Math.abs(drawn - gap) <= 1);
-  }
-
-  it.each(
-    [
-      [390, 844] as const,
-      [390, 667] as const,
-      [844, 390] as const,
-      WIDE,
-      [1280, 800] as const,
-    ].flatMap((size) => [14, 16].map((font) => [size[0], size[1], font] as const)),
-  )(
-    "at %i×%i in %i px text, Confirm payment stops one gap above the box, clear of its shadow",
-    async (w, h, font) => {
-      const { el, order } = await unanswered([w, h], "cash", font);
-      await expectGapAbove(el, confirmOf(order));
-    },
-  );
-
   it.each([PHONE, [1280, 800] as const])(
-    "at %i×%i, a card payment that got no answer leaves its Confirm payment clear of the box",
+    "at %i×%i, a card payment that got no answer leaves its Confirm payment clear of the line",
     async (w, h) => {
       const { el, order } = await unanswered([w, h], "card");
       await expectClear(el, confirmOf(order));
-      await expectGapAbove(el, confirmOf(order));
+    },
+  );
+
+  it.each([
+    ["a recovery link", recovery],
+    ["an action", { excess: "5.00" }],
+  ] as const)(
+    "the app drawing again leaves the order where the person scrolled it, the line holding %s",
+    async (_, error) => {
+      const { el, order } = await unanswered(PHONE);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
+      await refuse(el, error as CounterError);
+      await settled([...lines(el), confirmOf(order)]);
+      const area = scrollAreaOf(confirmOf(order));
+      expect(area.scrollTop).toBeGreaterThan(0);
+      area.scrollTop = 0;
+      await settled([confirmOf(order)]);
+
+      el.requestUpdate();
+      await flush(el);
+      await settled([confirmOf(order)]);
+      expect(area.scrollTop).toBe(0);
+    },
+  );
+
+  it.each([
+    ["a recovery link", recovery],
+    ["an action", { excess: "5.00" }],
+  ] as const)(
+    "the app drawing again for something else leaves the order screen undrawn, the line holding %s",
+    async (_, error) => {
+      const { el, order } = await unanswered(PHONE);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
+      await refuse(el, error as CounterError);
+      await settled(lines(el));
+      const drawn = vi.spyOn(order as unknown as { update(changed: unknown): void }, "update");
+
+      el.requestUpdate();
+      await flush(el);
+      expect(drawn).not.toHaveBeenCalled();
+      expect(lines(el)).toHaveLength(1);
     },
   );
 
   it.each(both)(
-    "at %i×%i, the box raised over Confirm payment again leaves it clear",
+    "at %i×%i, the line raised again under Confirm payment leaves it clear",
     async (w, h) => {
       const { el, order } = await unanswered([w, h]);
-      await userEvent.click(close(boxes(el)[0]!)!);
-      await expect.poll(() => boxes(el)).toEqual([]);
+      await press(el);
+      await expect.poll(() => lines(el)).toEqual([]);
       await refuse(el, { excess: "5.00" });
-      await still(el, inOrder(order, ".order-dock"));
+      await settled(lines(el));
       await expectClear(el, confirmOf(order));
     },
   );

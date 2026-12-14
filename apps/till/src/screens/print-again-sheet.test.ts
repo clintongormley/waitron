@@ -31,7 +31,7 @@ import {
 const refusalLine = (root: ShadowRoot) =>
   root
     .querySelector("wt-form-actions")
-    ?.shadowRoot?.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]') ?? null;
+    ?.shadowRoot?.querySelector<HTMLElement>('[role="alert"][data-error]') ?? null;
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
 const terrace = equipmentItem("terrace", "Terrace", { kind: "receipt" });
@@ -251,7 +251,7 @@ it("shows a refusal inside the sheet and keeps it open", async () => {
   expect(open()).toBe(true);
 });
 
-it("draws a refusal as the app's red box above Print, in both themes", async () => {
+it("draws a refusal as the red line above Print, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {
     const { root, button } = await opened(
       {
@@ -262,13 +262,8 @@ it("draws a refusal as the app's red box above Print, in both themes", async () 
     );
     await userEvent.click(button());
     const refusal = await vi.waitFor(() => refusalLine(root)!);
-    expect(refusal.localName, theme).toBe("till-foot-refusal");
-    await vi.waitFor(() =>
-      expect(
-        refusal.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]'),
-        theme,
-      ).not.toBeNull(),
-    );
+    expect(refusal.getAttribute("role"), theme).toBe("alert");
+    expect(refusal.textContent!.trim(), theme).toBe("That receipt printer is unavailable.");
     expect(refusal.checkVisibility(), theme).toBe(true);
     const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
     expect(refusal.getBoundingClientRect().bottom, theme).toBeLessThanOrEqual(print.top);
@@ -618,7 +613,7 @@ it.each([
     460,
     "es-ES",
     codeMessage("receipt.no_printer", "es"),
-    false,
+    true,
   ],
   [
     "a short refusal on a shorter phone",
@@ -649,21 +644,13 @@ it.each([
           (y) => el.shadowRoot!.elementFromPoint(across.left + across.width / 2, y)?.localName,
         );
       };
-      const places = () => ({
-        rows: rows().scrollHeight,
-        title: el.shadowRoot!.querySelector("h2")!.getBoundingClientRect().toJSON(),
-        print: printButton().getBoundingClientRect().toJSON(),
-        under: under(),
-      });
-      const without = places();
       await refused(el);
-      expect(places(), "the box moves nothing").toEqual(without);
       expect(rows().scrollHeight > rows().clientHeight, "the fields above scroll").toBe(scrolls);
       expect(panel().top).toBeCloseTo(tile().top, 0);
       expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
       const seen = rows().getBoundingClientRect();
       const shown = refusalLine(el.shadowRoot!)!;
-      expect(shown.textContent).toBe(refusal);
+      expect(shown.textContent!.trim()).toBe(refusal);
       expect(shown.getBoundingClientRect().top).toBeGreaterThanOrEqual(seen.top);
       const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
       expect(print.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -687,7 +674,10 @@ it("draws the shared row's line along the top of the refusal and Print on a side
   const before = { width: window.innerWidth, height: window.innerHeight };
   const bar = (el: SheetHost) =>
     el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.querySelector("[data-bar]")!;
-  const line = (el: SheetHost) => getComputedStyle(bar(el)).borderTopColor;
+  /** The row's painted line: the bar's top border, or, above a refusal, the bar's `::before`. */
+  const divider = (el: SheetHost) =>
+    getComputedStyle(bar(el), bar(el).querySelector(":scope > .form-message") ? "::before" : null);
+  const line = (el: SheetHost) => divider(el).borderTopColor;
   const transparent = "rgba(0, 0, 0, 0)";
   try {
     const plain = await openedWide([844, 390], { row: 360, left: 460, top: 90 });
@@ -695,18 +685,13 @@ it("draws the shared row's line along the top of the refusal and Print on a side
     expect(line(plain.el), "nothing scrolls, with no refusal").toBe(transparent);
     cleanupWidgets();
 
-    const fits = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
-    await refused(fits.el);
-    expect(fits.rows().scrollHeight).toBe(fits.rows().clientHeight);
-    expect(line(fits.el), "nothing scrolls").toBe(transparent);
-    cleanupWidgets();
-
     const { el, rows } = await openedWide([740, 360], { row: 360, left: 370, top: 90 }, refusing());
     await refused(el);
     expect(rows().scrollHeight).toBeGreaterThan(rows().clientHeight);
     const drawn = resolved(el.shadowRoot!.querySelector("h2")!, "color", "var(--wt-color-border)");
     expect(line(el), "the fields scroll under them").toBe(drawn);
-    expect(getComputedStyle(bar(el)).borderTopWidth).toBe("1px");
+    expect(divider(el).borderTopWidth).toBe("1px");
+    expect(getComputedStyle(bar(el), "::before").display, "the line is painted").not.toBe("none");
     const row = el.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
     expect(row.left).toBeCloseTo(rows().getBoundingClientRect().left, 0);
     expect(row.right).toBeCloseTo(rows().getBoundingClientRect().right, 0);
@@ -761,12 +746,20 @@ it.each([
 
 it("keeps a sideways phone's spacing when a refusal shows", async () => {
   const before = { width: window.innerWidth, height: window.innerHeight };
+  /** With a refusal, the gaps either side of its line: the fields scroll behind the row and its
+   * line, so they are measured with the fields scrolled to their end. */
   const spacing = (el: SheetHost, rows: HTMLElement) => {
     const root = el.shadowRoot!;
     const field = root.querySelector("wt-combobox[name=language]")!.getBoundingClientRect();
     const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
+    const line = refusalLine(root)?.getBoundingClientRect();
     return {
-      underFields: Math.round(print.top - field.bottom),
+      ...(line
+        ? {
+            fieldsToLine: Math.round(line.top - field.bottom),
+            lineToPrint: Math.round(print.top - line.bottom),
+          }
+        : { underFields: Math.round(print.top - field.bottom) }),
       print: Math.round(print.height),
       title: getComputedStyle(root.querySelector("h2")!).paddingBlockStart,
       rows: getComputedStyle(rows).paddingBlockStart,
@@ -783,8 +776,13 @@ it("keeps a sideways phone's spacing when a refusal shows", async () => {
     cleanupWidgets();
     const refusedOne = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
     await refused(refusedOne.el);
-    expect(spacing(refusedOne.el, refusedOne.rows())).toEqual({
-      underFields: 18,
+    const rows = refusedOne.rows();
+    rows.scrollTop = rows.scrollHeight;
+    await frame();
+    expect(rows.scrollTop, "the fields scroll behind the row").toBeGreaterThan(0);
+    expect(spacing(refusedOne.el, rows)).toEqual({
+      fieldsToLine: 22,
+      lineToPrint: 12,
       print: 52,
       title: "4px",
       rows: "16px",
@@ -794,8 +792,10 @@ it("keeps a sideways phone's spacing when a refusal shows", async () => {
   }
 });
 
+// The row sits low enough that the panel, with a refusal wrapped to two lines in CI's wider font,
+// still fits above it.
 it.each([
-  [1280, 800, 360, 460, 360],
+  [1280, 800, 360, 460, 440],
   [800, 1280, 360, 220, 820],
 ] as const)(
   "keeps a refusal's panel above the Print again row at %i x %i, lined up with it and on the page",

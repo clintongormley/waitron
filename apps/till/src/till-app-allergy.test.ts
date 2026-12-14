@@ -1,4 +1,5 @@
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { WtInput, WtSelectingHeader } from "@waitron/ui";
@@ -1723,7 +1724,7 @@ describe("A669 table orchestration", () => {
     await flush(el);
     expect(api.submitDraft).not.toHaveBeenCalled();
     expect(draft(el).sending).toBe(false);
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBeTruthy();
+    expect(appRefusal(el)?.textContent?.trim()).toBeTruthy();
   });
 });
 
@@ -2162,7 +2163,7 @@ it.each(["success", "refusal"] as const)(
     await flush(el, 6);
     expect(tableOrder(el)).not.toBeNull();
     expect(tableOrder(el)!.party!.revision).toBe(3);
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim() ?? "").toBe("");
+    expect(appRefusal(el)?.textContent?.trim() ?? "").toBe("");
   },
 );
 

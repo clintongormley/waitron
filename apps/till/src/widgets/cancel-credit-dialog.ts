@@ -323,7 +323,7 @@ export class TillCancelCreditDialog extends LitElement {
       this.shownRefusal?.canStop !== true;
     const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
-      <p data-cancel-credit-scope data-refusal-steps>${this.#scopeText()}</p>
+      <p data-cancel-credit-scope>${this.#scopeText()}</p>
       ${unserved === null || unservedInFooter ? nothing : this.#unservedBody(unserved)}
       <wt-form-actions ?stacked=${this.#phone.matches} .error=${error}
         >${recoveryLink(this.shownRefusal)}

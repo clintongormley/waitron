@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -831,9 +832,7 @@ describe("a table's send from the refusal", () => {
     await act(el, "send-all");
 
     expect(windowOf(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-      codeMessage("menu_period.ended"),
-    );
+    expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("menu_period.ended"));
     expect(names()).toEqual(["Omelette", "Coffee"]);
     expect(store.sending).toBe(false);
   });
@@ -1169,7 +1168,7 @@ describe("a manager's PIN", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     await authorize(el, "4567");
 
     expect(submissions().map((each) => each.lateSend?.override)).toEqual([
@@ -1221,9 +1220,7 @@ describe("a manager's PIN", () => {
     await choose(el, "data-late-agreed");
 
     expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-      codeMessage("connection.failed"),
-    );
+    expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("connection.failed"));
     expect(submissions()).toHaveLength(1);
   });
 
@@ -1257,9 +1254,7 @@ describe("a manager's PIN", () => {
 
       expect(send().hasAttribute("disabled")).toBe(false);
       expect(approval(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-        codeMessage("server.internal"),
-      );
+      expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("server.internal"));
       expect(submissions()).toHaveLength(1);
     } finally {
       vi.useRealTimers();
@@ -1278,7 +1273,7 @@ describe("a manager's PIN", () => {
 
     expect(approval(el)).toBeNull();
     expect(api.serviceDayAuthorizers).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(t("table.error"));
+    expect(appRefusal(el)?.textContent?.trim()).toBe(t("table.error"));
   });
 
   it("keeps the dialog open with the lock-out sentence on a throttled PIN", async () => {
@@ -1286,7 +1281,7 @@ describe("a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(shownRefusal(approval(el)!)).toBe(t("override.pin_throttled"));
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     expect(submissions()).toHaveLength(2);
   });
 
@@ -1328,7 +1323,7 @@ describe("a manager's PIN", () => {
       await flush(el, 6);
 
       expect(approval(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(said());
+      expect(appRefusal(el)?.textContent?.trim()).toBe(said());
     },
   );
 
@@ -1351,9 +1346,7 @@ describe("a manager's PIN", () => {
     await flush(el, 6);
 
     expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-      t("override.pin_invalid"),
-    );
+    expect(appRefusal(el)?.textContent?.trim()).toBe(t("override.pin_invalid"));
     await act(el, "send-all");
     await choose(el, "data-late-agreed");
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
@@ -1495,9 +1488,7 @@ describe("an allergy party's PIN rerun", () => {
     await flush(el, 6);
     expect(allergyDialog(el)).toBeNull();
     expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-      t("override.pin_invalid"),
-    );
+    expect(appRefusal(el)?.textContent?.trim()).toBe(t("override.pin_invalid"));
     expect(submitDraft.mock.calls[2]![2].lateSend).toEqual({
       menuIds: ["lunch"],
       override: { personId: MARTA.personId, pin: "0123" },
@@ -2182,9 +2173,7 @@ describe("counter pay", () => {
     await poll(el);
     counterScreen(el).store.setLineQuantity(0, "2");
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".error")!.textContent!.trim()).toBe(
-      t("menu.last_orders_ended"),
-    );
+    expect(appRefusal(el)!.textContent!.trim()).toBe(t("menu.last_orders_ended"));
     expect(counterScreen(el).store.lines.map((line) => line.quantity)).toEqual(["1"]);
 
     emit(counterScreen(el), "confirm-payment", CASH);
@@ -2331,8 +2320,7 @@ const billPayment = (overrides: Record<string, unknown> = {}) => ({
   getBillBalance: vi.fn().mockResolvedValue(partlyPaidBalance),
   ...overrides,
 });
-const errorLine = (el: TillApp) =>
-  el.shadowRoot!.querySelector(".error")?.textContent?.trim() ?? "";
+const errorLine = (el: TillApp) => appRefusal(el)?.textContent?.trim() ?? "";
 const savedLateSends = () =>
   api.updateWorkingOrder!.mock.calls.map(([, request]) => request.lateSend);
 
@@ -2626,7 +2614,7 @@ describe("counter pay with a manager's PIN", () => {
     await choose(el, "data-late-agreed");
 
     expect(approverShown(el)).toBe("Choose who approves");
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     await authorize(el, "0123");
 
     expect(recordSale.mock.calls.map((call) => call[10])).toEqual([
@@ -2654,7 +2642,7 @@ describe("counter pay with a manager's PIN", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     await authorize(el, "4567");
 
     expect(recordSale.mock.calls.map((call) => call[10])).toEqual([
@@ -3501,9 +3489,7 @@ describe("extras added to a sent dish after its period", () => {
       extras: bacon,
     });
     expect(updateOrderLine.mock.calls[1]![5]).toEqual({ menuIds: [BREAKFAST_MENU.id] });
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).not.toBe(
-      codeMessage("menu_period.ended"),
-    );
+    expect(appRefusal(el)?.textContent?.trim()).not.toBe(codeMessage("menu_period.ended"));
   });
 
   it("asks for a manager's PIN on the retry when the department needs one", async () => {
@@ -3598,7 +3584,7 @@ describe("extras added to a sent dish after its period", () => {
     expect(api.getTabLines!.mock.calls.length).toBeGreaterThan(reads);
     expect(screen(el).textContent).toContain("Omelette");
     expect(screen(el).textContent).not.toContain("bacon");
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim() ?? "").toBe("");
+    expect(appRefusal(el)?.textContent?.trim() ?? "").toBe("");
   });
 });
 

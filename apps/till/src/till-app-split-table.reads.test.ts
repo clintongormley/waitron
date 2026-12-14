@@ -352,7 +352,7 @@ describe("a refusal's own reads have a time limit", () => {
     expect(panelOpen(el)).toBe(true);
     expect(picker(el)).toBeNull();
     expect(tableOrder(el)!.splitRead).toBe("failed");
-    expect((q(el, "[data-split-pick] wt-form-actions") as unknown as { error: string }).error).toBe(
+    expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
       t("table.split_read_failed"),
     );
   });

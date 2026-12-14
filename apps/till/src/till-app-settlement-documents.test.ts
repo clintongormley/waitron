@@ -1,4 +1,5 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
@@ -466,7 +467,7 @@ it.each(["open", "invoice read fails"])(
       patch: { quantity: "1" },
       revision: 0,
     });
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error")).not.toBeNull());
+    await vi.waitFor(() => expect(appRefusal(el)).not.toBeNull());
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
     if (state === "open") expect(api.getFiledTicket).not.toHaveBeenCalled();
     else expect(api.getFiledTicket).toHaveBeenCalledWith("wo-4");

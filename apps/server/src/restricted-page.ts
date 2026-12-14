@@ -16,7 +16,7 @@ import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import type { OldBoxDataDeps } from "./old-box-data-page.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
-import { BOX_FORM_STYLE, boxPageAnswer, renderLogoBoxPage } from "./guide-pages.js";
+import { BOX_FORM_STYLE, boxPageAnswer, formLine, renderLogoBoxPage } from "./guide-pages.js";
 import { codeInput, emailInput } from "./carry-on.js";
 import { isSecure } from "./encrypted-connection.js";
 import { passwordInput } from "./recovery-start-again.js";
@@ -318,10 +318,9 @@ const PASSKEY_SCRIPT = `(() => {
   };
   const say = (line) => {
     clear();
-    const alert = document.createElement("p");
-    alert.id = "old-box-data-passkey-message";
-    alert.setAttribute("role", "alert");
-    alert.textContent = line;
+    const template = document.getElementById("old-box-data-passkey-line");
+    const alert = template.content.firstElementChild.cloneNode(true);
+    alert.querySelector("span").textContent = line;
     button.parentElement.before(alert);
   };
   button.addEventListener("click", async () => {
@@ -426,9 +425,7 @@ export function downloadForm(
 <p>${codeInput("old-box-data-totp", invalid("totp"), true)}</p>\n${error("totp")}`
     : "";
   const bottom =
-    shown.message === undefined
-      ? ""
-      : `<p id="old-box-data-message" role="alert">${escapeHtml(shown.message)}</p>\n`;
+    shown.message === undefined ? "" : `${formLine(shown.message, "old-box-data-message")}\n`;
   const returnField =
     returnTo === undefined
       ? ""
@@ -436,7 +433,8 @@ export function downloadForm(
   const passkeyForm = withPasskey
     ? `<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">
 ${returnField}<input type="hidden" name="passkey">
-${passkeyLine === undefined ? "" : `<p id="old-box-data-passkey-message" role="alert">${escapeHtml(passkeyLine)}</p>\n`}<p><button type="button" class="secondary" id="old-box-data-passkey" data-failed="${escapeHtml(words.passkeyCancelled)}" hidden>${escapeHtml(words.passkeyAction)}</button></p>
+<template id="old-box-data-passkey-line">${formLine("", "old-box-data-passkey-message")}</template>
+${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passkey-message")}\n`}<p><button type="button" class="secondary" id="old-box-data-passkey" data-failed="${escapeHtml(words.passkeyCancelled)}" hidden>${escapeHtml(words.passkeyAction)}</button></p>
 </form>
 <script>${PASSKEY_SCRIPT}</script>
 `

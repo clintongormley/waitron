@@ -17,6 +17,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import { hashPassword } from "@waitron/identity";
+import { formLine } from "./guide-pages.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
@@ -171,9 +172,9 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   expect(answer.status).toBe(409);
   const html = await answer.text();
   expect(html).toContain(
-    "<p>The restore could not be thrown away completely. The box remains stopped.</p>",
+    formLine("The restore could not be thrown away completely. The box remains stopped."),
   );
-  expect(html).toContain(`<p>${recoveryFailureExpectedTextEs.restoreDiscard}</p>`);
+  expect(html).toContain(formLine(recoveryFailureExpectedTextEs.restoreDiscard));
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
     errorCode: null,
     errno: "EACCES",

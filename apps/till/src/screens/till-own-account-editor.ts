@@ -92,6 +92,8 @@ export class TillOwnAccountEditor extends LitElement {
       .editor {
         display: grid;
         gap: var(--wt-space-3);
+        /* With the 12 px gap, the line sits 16 px under what is above it and 12 px over what follows. */
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
         inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-form-max-width));
         margin: var(--wt-space-4) auto;
       }

@@ -8,6 +8,9 @@
   "include": [
     "src/index.ts",
     "src/nutrition-icons.ts",
+    "src/danger-icon.ts",
+    "src/danger-icon-paths.ts",
+    "src/form-message-style.ts",
     "src/theme/index.ts",
     "src/theme/waitron.ts",
     "src/vite-env.d.ts"

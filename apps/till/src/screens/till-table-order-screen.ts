@@ -27,6 +27,7 @@ import { focusSheetOverCovered, returnCoveredFocusToSheet } from "./table-menu-s
 import { noteWideMenu, TableViewScroll } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
+import { billEditChanged, billEditsChanged } from "../state/bill-edit-changed.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
@@ -640,10 +641,12 @@ export class TillTableOrderScreen extends LitElement {
 
   /** The revision {@link lines} was read at. */
   @property({ attribute: false }) revision = 0;
-  @property({ attribute: false }) billEdit: BillEditExpected | null = null;
+  @property({ attribute: false, hasChanged: billEditChanged }) billEdit: BillEditExpected | null =
+    null;
   @property({ attribute: false }) discountRemoving: string | null = null;
   @property({ attribute: false }) routingRevision: number | null = null;
-  @property({ attribute: false }) billEdits: readonly BillEditExpected[] = [];
+  @property({ attribute: false, hasChanged: billEditsChanged })
+  billEdits: readonly BillEditExpected[] = [];
 
   /** The held group whose Fire waits for confirmation. */
   @state() private fireGroupPending: OrderGroup | null = null;
@@ -921,7 +924,11 @@ export class TillTableOrderScreen extends LitElement {
     this,
     ".order-dock, .menu-sheet-footer",
     "[data-bill-actions]",
+    { drawsLine: true },
   );
+  get footRefusals() {
+    return this.#refusals.lines;
+  }
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
   @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];

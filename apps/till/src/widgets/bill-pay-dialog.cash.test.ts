@@ -22,13 +22,16 @@ import {
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
-import { pressCashKeys } from "../../test/cash-pay.js";
+import { refusalOf } from "../state/bill-payment.js";
+import { cashFootButtonTops, expectCashRoomGivenUp, pressCashKeys } from "../../test/cash-pay.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -878,20 +881,11 @@ it("measures nothing once the dialog leaves the page with Cash showing", async (
   expect(measured.count).toBe(0);
 });
 
-/** Every element matching `selector` under `root`, through every shadow root. */
-function deepAll(root: ParentNode, selector: string): HTMLElement[] {
-  const found = [...root.querySelectorAll<HTMLElement>(selector)];
-  for (const each of root.querySelectorAll("*"))
-    if (each.shadowRoot) found.push(...deepAll(each.shadowRoot, selector));
-  return found;
-}
+/** The red line in Cash's foot, or in Pay's own foot once Cash has closed. */
+const cashLine = (el: TillBillPayDialog) =>
+  formMessageOf(find<WtFormActions>(el, "[data-cash-pay] wt-form-actions")!);
 
-const shownBoxes = () =>
-  deepAll(document, "till-foot-refusal").filter(
-    (box) => !box.hidden && box.getBoundingClientRect().height > 0,
-  );
-
-it("moves nothing in Cash while the box refuses the payment, and leaves no box and no error when Cash closes", async () => {
+it("keeps Cash's foot buttons in place while the box refuses the payment, the keys above the line, and shows the refusal in Pay's foot when Cash closes", async () => {
   setLocale("es-ES");
   await page.viewport(414, 896);
   onTestFinished(() => page.viewport(414, 896));
@@ -904,25 +898,20 @@ it("moves nothing in Cash while the box refuses the payment, and leaves no box a
   const record = (event: ErrorEvent) => errors.push(event.message);
   addEventListener("error", record);
   onTestFinished(() => removeEventListener("error", record));
-  const measured = fitMeasurements();
-  const layout = () => ({
-    keys: keyBoxes(el).map((key) => key.toJSON()),
-    field: cashField(el).getBoundingClientRect().toJSON(),
-    foot: footTop(el),
-    crowded: find(el, ".cash-pay")?.hasAttribute("data-crowded"),
-  });
-  const without = layout();
-  expect(shownBoxes()).toEqual([]);
+  const buttonsAt = cashFootButtonTops(el);
+  expect(buttonsAt.length).toBeGreaterThan(0);
+  expect(await cashLine(el)).toBeNull();
 
   const refusal = { code: "clock.unconfirmed" } as const;
   const said = refusalText(refusal, { billPayment: true });
   el.refusal = refusal;
   await settled(el);
-  await expect.poll(() => shownBoxes().length).toBe(1);
-  const cashBox = shownBoxes()[0]!;
-  expect(find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.contains(cashBox)).toBe(true);
-  expect(text(cashBox)).toBe(said);
-  expect(layout()).toEqual(without);
+  await expect.poll(() => cashLine(el)).not.toBeNull();
+  const line = (await cashLine(el))!;
+  expect(line.getAttribute("role")).toBe("alert");
+  expect(text(line)).toBe(said);
+  cashFootButtonTops(el).forEach((top, at) => expect(top).toBeCloseTo(buttonsAt[at]!, 0));
+  expect(lowestKey(el)).toBeLessThanOrEqual(line.getBoundingClientRect().top);
 
   find(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
     new CustomEvent("wt-back", { bubbles: true, composed: true }),
@@ -930,9 +919,9 @@ it("moves nothing in Cash while the box refuses the payment, and leaves no box a
   await el.updateComplete;
   expect(find(el, "[data-cash-pay]")).toBeNull();
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  expect(cashBox.isConnected).toBe(false);
-  expect(shownBoxes().map(text)).toEqual([said]);
-  expect(measured.count).toBe(0);
+  expect(line.isConnected).toBe(false);
+  const payLine = await formMessageOf(find<WtFormActions>(el, "wt-form-actions")!);
+  expect(text(payLine)).toBe(said);
   expect(errors).toEqual([]);
 });
 
@@ -1030,7 +1019,7 @@ it.each([
   [768, 1024],
   [1024, 768],
 ])(
-  "keeps full-size keys, every one above the foot, at %i×%i when the box says the bill changed",
+  "has full-size keys at %i×%i, and when the box says the bill changed keeps the foot's buttons in place and every key and the change in reach above the foot",
   async (width, height) => {
     await page.viewport(width, height);
     onTestFinished(() => page.viewport(414, 896));
@@ -1038,6 +1027,7 @@ it.each([
     await typeCash(el, false);
     const full = padShape(el);
     expect(Math.min(...full.map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+    const buttonsAt = cashFootButtonTops(el);
 
     el.refusal = { code: "bill.allocation_changed" };
     await settled(el);
@@ -1045,8 +1035,34 @@ it.each([
     expect(
       find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
     ).toBe(t("bill_pay.cash_bill_changed"));
-    expect(padShape(el)).toEqual(full);
-    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    await expectCashRoomGivenUp(el, buttonsAt);
+  },
+);
+
+it.each([
+  [740, 360],
+  [390, 844],
+])(
+  "at %i×%i, keeps the foot's buttons in place and every key and the change in reach above the foot under a refusal with a recovery link",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    await typeCash(el, false);
+    await settled(el);
+    const buttonsAt = cashFootButtonTops(el);
+
+    el.refusal = refusalOf({
+      code: "sif.allocation_invalid",
+      reason: "conflict_requires_administrator",
+      recoveryUrl: "/recovery/fiscal-conflict",
+    });
+    await settled(el);
+
+    const link = find(el, "[data-cash-pay] wt-form-actions > a[data-recovery]")!;
+    expect(link.checkVisibility()).toBe(true);
+    await expectCashRoomGivenUp(el, buttonsAt);
+    expect(link.getBoundingClientRect().bottom).toBeLessThanOrEqual(Math.min(...buttonsAt));
   },
 );
 
@@ -1070,26 +1086,26 @@ async function expectEveryKeyReachable(el: TillBillPayDialog) {
   }
 }
 
-/** Cash with a box refusal above the foot that names no field: one line, or three. */
+/** Cash with a box refusal above the foot that names no field: one line, or more, as many as the
+ * page's font wraps it to. */
 async function refuseCash(
   el: TillBillPayDialog,
   short: boolean,
   refusal: PayRefusal,
-  lines: number,
+  lines: "one" | "several",
 ) {
   await typeCash(el, short);
   el.refusal = refusal;
   await el.updateComplete;
-  const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-    '[data-foot-message] > [role="alert"]',
-  )!;
+  const message = (await cashLine(el))!;
+  expect(message.getAttribute("role")).toBe("alert");
   expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
   expect(message.checkVisibility()).toBe(true);
   const range = document.createRange();
-  range.selectNodeContents(message);
-  await expect
-    .poll(() => new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size)
-    .toBe(lines);
+  range.selectNodeContents(message.querySelector("span")!);
+  const count = () => new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+  if (lines === "one") await expect.poll(count).toBe(1);
+  else await expect.poll(count).toBeGreaterThan(1);
   if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
 }
 
@@ -1098,8 +1114,8 @@ const chargedClockRefusal = {
   reason: "clock_unconfirmed",
 };
 const refusals = [
-  ["one line", { code: "bill.paid" }, 1],
-  ["three lines", chargedClockRefusal, 3],
+  ["one line", { code: "bill.paid" }, "one"],
+  ["more than one line", chargedClockRefusal, "several"],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
   sizes.flatMap(([width, height]) =>
@@ -1747,7 +1763,7 @@ describe("in a phone's font", () => {
   );
 
   it.each(sideways360)(
-    "keeps every key above the foot at %i×360 when the box says the bill changed (%s)",
+    "keeps the foot's buttons in place, and every key and the change in reach above the foot, at %i×360 when the box says the bill changed (%s)",
     async (width, locale) => {
       setLocale(locale);
       await page.viewport(width, 360);
@@ -1755,16 +1771,15 @@ describe("in a phone's font", () => {
       const el = await mount();
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       await typeCash(el, false);
+      await settled(el);
+      const buttonsAt = cashFootButtonTops(el);
       el.refusal = { code: "bill.allocation_changed" };
       await settled(el);
 
       expect(
         find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
       ).toBe(t("bill_pay.cash_bill_changed"));
-      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
-      expect(find(el, "[data-cash-change]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        footTop(el),
-      );
+      await expectCashRoomGivenUp(el, buttonsAt);
     },
   );
 
@@ -1773,7 +1788,7 @@ describe("in a phone's font", () => {
       [false, true].map((short) => [width, locale, short] as const),
     ),
   )(
-    "shows the clock's long refusal whole above the foot at %i×360, and every key above a foot that stays put (%s, short cash: %s)",
+    "shows the clock's long refusal whole above the foot's buttons at %i×360, which stay put, with every key and the change in reach above the foot (%s, short cash: %s)",
     async (width, locale, short) => {
       setLocale(locale);
       await page.viewport(width, 360);
@@ -1781,19 +1796,20 @@ describe("in a phone's font", () => {
       const el = await mount();
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       await typeCash(el, short);
+      await settled(el);
+      const buttonsAt = cashFootButtonTops(el);
       el.refusal = chargedClockRefusal;
       await settled(el);
 
-      const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-        '[data-foot-message] > [role="alert"]',
-      )!;
+      const message = (await cashLine(el))!;
+      expect(message.getAttribute("role")).toBe("alert");
       expect(text(message)).toBe(refusalText(chargedClockRefusal, { billPayment: true }));
       expect(message.checkVisibility()).toBe(true);
-      const cap = message.parentElement!;
-      expect(cap.scrollHeight).toBeLessThanOrEqual(cap.clientHeight);
+      expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight);
       expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBarBottom(el));
-      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
-      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+      const buttonTop = Math.min(...cashFootButtonTops(el));
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(buttonTop);
+      await expectCashRoomGivenUp(el, buttonsAt);
       await expectEveryKeyReachable(el);
       if (short) {
         const shortMessage = cashField(el).shadowRoot!.querySelector("[data-error]")!;
@@ -1992,7 +2008,7 @@ describe("in a phone's font", () => {
       ),
     ),
   )(
-    "shows the whole change, its label on one line, above the foot at %i×%i in %s without scrolling (bill changed: %s)",
+    "shows the whole change, its label on one line, above the foot at %i×%i in %s, without scrolling unless the bill changed, when the foot's buttons stay put and every key and the change are in reach (bill changed: %s)",
     async (width, height, locale, changed) => {
       setLocale(locale);
       await page.viewport(width, height);
@@ -2000,6 +2016,8 @@ describe("in a phone's font", () => {
       const el = await mount();
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       await typeCash(el, false);
+      await settled(el);
+      const buttonsAt = cashFootButtonTops(el);
       if (changed) {
         const figure = cashFigure("85.52", "14.48");
         el.checkedQuote = { ...el.checkedQuote!, preview: figure, cash: figure };
@@ -2015,6 +2033,12 @@ describe("in a phone's font", () => {
       const label = find(el, "[data-cash-change] span")!;
       expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
 
+      if (changed) {
+        await settled(el);
+        await expectCashRoomGivenUp(el, buttonsAt);
+        expect(changeShown(el).labelLines).toBe(1);
+        return;
+      }
       expect(bodyScrolled(el)).toBe(0);
       const change = changeShown(el);
       expect(change.top).toBeGreaterThanOrEqual(topBarBottom(el));

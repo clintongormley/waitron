@@ -936,11 +936,12 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       const box = control.getBoundingClientRect();
       return box.top >= 0 && box.bottom <= innerHeight;
     };
-    /** On screen and above the held Save row, not behind it. */
+    /** On screen, in the foot under its top line, and above Split. */
     const refusalShown = (el: TillApp) => {
       const box = q(el, "[data-split-refusal]")!.getBoundingClientRect();
       const row = q(el, "[data-split-pick] wt-foot-button-bar")!.getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= row.top;
+      const split = q(el, "[data-split-confirm]")!.getBoundingClientRect();
+      return box.top > row.top && box.bottom <= split.top && box.bottom <= innerHeight;
     };
     const longRows = (partyRevision: number): SplitSources => ({
       partyRevision,
@@ -999,9 +1000,9 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       expect(picker(el)).toBeNull();
       expect(splitButton(el)!.disabled).toBe(true);
       expect(splitButton(el)!.variant).toBe("secondary");
-      expect(
-        (q(el, "[data-split-pick] wt-form-actions") as unknown as { error: string }).error,
-      ).toBe(t("table.split_read_failed"));
+      expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
+        t("table.split_read_failed"),
+      );
       expect(api.getSplitSources!.mock.calls[0]![1]!.signal!.aborted).toBe(true);
       late.calls[0]!.answer(rowsAt(3, "20.00"));
       await flush(el);
@@ -1026,7 +1027,7 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
     await toPanel(el);
 
     expect(q(el, "[data-split-hint]")).toBeNull();
-    expect((q(el, "[data-split-pick] wt-form-actions") as unknown as { error: string }).error).toBe(
+    expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
       t("table.split_read_failed"),
     );
   });
