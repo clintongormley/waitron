@@ -1084,7 +1084,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Top bar and title row
 
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
-- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1; Back named after the Counter, as Station and Pass were built (#4934) and the watcher extended to My schedule, 14 Dec 2026 (#6012); dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
+- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1, and 13 Dec 2026, A2043; Back named after the Counter, as Station and Pass were built (#4934) and the watcher extended to My schedule, 14 Dec 2026 (#6012); dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
 
 ### Sub-page heading
 
@@ -1355,11 +1355,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     sits on the order screen. The bottom bar stays on the list at every width.
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
-    dishes. The foot adds Park as a full button (see Button row and pinned footer). ⌂ with an
+    dishes. It is the handheld order screen at every width: no bottom bar on a phone or a till
+    (owner, 13 Dec 2026, A2043, replacing `c2`'s till bar). The bar stays on an order only when
+    the till cannot open the list, such as a menu that failed to load at sign-in (the watcher,
+    14 Dec 2026, 00:17; not an owner decision). The foot adds Park as a full button (see Button row and pinned footer). ⌂ with an
     order not yet paid or sent asks "Leave this order?" with Park, Discard (red) and Keep ordering
     (a link). ⋮ is the bill menu's sheet with the rows Full invoice, Name this order, Kitchen
     note, Discount the bill, Move to a table, then Discard in red, last (A1972's payment left for
     later joins it, under the word A1972 settles); the discount words are the table's, never "Comp".
+    Transfers («Traspasos») is in ⋮ only when the bill can be transferred, and opens the Transfers
+    window; incoming transfers stay on the list (owner, 14 Dec 2026, "Transfer in the order's ⋮
+    (Recommended)"). A refusal is the table order screen's own, drawn by the same piece
+    (`RefusalFoot`) above the foot's buttons, and moves with it under A2037 (owner, 13 Dec 2026,
+    A2037).
   - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
     at Pay on a counter paid first and at Send on one paid afterwards, and only when the order
     sends something to a preparation station; a drink poured on the spot goes straight to
