@@ -793,6 +793,30 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await emailsOf(receiptId)).toHaveLength(1);
   });
 
+  it("refuses an Email close of a later reopening sent with an earlier email's request key, filing nothing", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    printedAll();
+    await reopen(party.tabId);
+    const requestKey = randomUUID();
+    ok(await closeByEmail(party.tabId, requestKey));
+    await reopen(party.tabId);
+    const was = filed();
+
+    expect(refusal(await closeByEmail(party.tabId, requestKey, venue.app))).toEqual({
+      status: 409,
+      code: "submission.id_reused",
+      params: { submissionId: requestKey },
+    });
+
+    expect(filed()).toEqual(was);
+    expect(await emailsOf(receiptId)).toHaveLength(1);
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "emailed" }),
+      expect.objectContaining({ closedAt: null }),
+    ]);
+  });
+
   it("refuses Email without an address or a request key, leaving the bill reopened", async () => {
     const party = await printedBill("Tarta");
     printedAll();

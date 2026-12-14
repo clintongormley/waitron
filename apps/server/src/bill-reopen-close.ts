@@ -1,7 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { recordCorrection } from "@waitron/core";
 import {
   billReopenings,
+  invoiceDeliveries,
   readLiveSeriesIdTx,
   sales,
   workingOrders,
@@ -123,7 +124,9 @@ export async function printClosedBill(
 /**
  * Emails the bill a close just closed to `request.recipient`, as the till's receipt email does
  * ({@link requestEmailDelivery}): the correction it filed, or, when it filed none, each document
- * {@link receiptDocumentsOf} names. Refuses `invoice_delivery.email_unavailable` when this box cannot send it now.
+ * {@link receiptDocumentsOf} names. Refuses `invoice_delivery.email_unavailable` when this box cannot send it now,
+ * and `submission.id_reused` when one of those documents already has a delivery under
+ * `request.requestKey`, which would otherwise answer for that earlier delivery in place of sending.
  */
 export async function emailClosedBill(
   tx: Transaction,
@@ -137,6 +140,18 @@ export async function emailClosedBill(
     .where(eq(sales.workingOrderId, billId));
   const documents =
     correctiveSaleId === null ? await receiptDocumentsOf(tx, billId, own!.id) : [correctiveSaleId];
+  const [used] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        inArray(invoiceDeliveries.saleId, documents),
+        eq(invoiceDeliveries.requestKey, request.requestKey),
+      ),
+    )
+    .limit(1);
+  if (used !== undefined)
+    throw new AppError("submission.id_reused", { submissionId: request.requestKey });
   for (const saleId of documents) await requestEmailDelivery(tx, saleId, request);
 }
 
