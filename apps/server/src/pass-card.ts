@@ -292,6 +292,7 @@ function placeCard(
 
 export interface PassBoardOptions {
   showNonPassStations?: boolean;
+  visibleStationsOnly?: boolean;
   /** Releasing needs a pass screen, so a monitor's and a till's All stations cards name nothing
    *  to release. */
   release?: boolean;
@@ -303,6 +304,7 @@ export function buildPassBoard(
   scope: PassScope,
   {
     showNonPassStations = true,
+    visibleStationsOnly = false,
     release = true,
     aStationInViewWaits = false,
   }: PassBoardOptions = {},
@@ -340,6 +342,7 @@ export function buildPassBoard(
     overview: [],
   };
   for (const card of [...board.held, ...board.toFire, ...board.inProgress, ...board.ready]) {
+    if (visibleStationsOnly) card.items = card.items.filter((item) => item.visible);
     if (!showNonPassStations) {
       const hidden = card.items.filter((item) => item.informational);
       if (hidden.length > 0) {

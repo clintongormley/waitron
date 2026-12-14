@@ -1,11 +1,22 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
+import type { TillLiveConnection } from "../api/live-connection.js";
+import { localStorageOrNull } from "../state/local-storage.js";
+import type { StationChoice } from "../state/station-screen-settings.js";
+import {
+  stationChoiceSummary,
+  watchedStationHeading,
+} from "../widgets/kitchen-station-settings.js";
+import "./till-pass-screen.js";
+import type { StationColour } from "@waitron/shared";
 import type {
   KitchenNotice,
   StationPrinterDown,
   StationQueueGroup,
   TillApi,
 } from "../api/client.js";
-import type { DeviceStationScreen } from "../api/kitchen-api.js";
+import type { DeviceStationScreen, Station } from "../api/kitchen-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
@@ -25,11 +36,62 @@ export interface StationBoardHost {
   columnsFor(stationId?: string): ColumnState;
   onToggleColumn(event: Event, stationId?: string): void;
   onOpenColumns(event: Event, stationId: string | undefined, boardName: string): void;
+  relatedStations?: ReadonlyMap<string, StationColour | undefined>;
 }
 
 interface DeviceBoardHost extends StationBoardHost {
   api: TillApi;
   reload(): Promise<void>;
+}
+
+export function renderStationPicker(view: {
+  stations: Station[];
+  allStations: Station[];
+  active: Station | undefined;
+  host: DeviceBoardHost;
+  queue: StationQueueGroup[];
+  notices: KitchenNotice[];
+  printersDown: StationPrinterDown[];
+  choose(id: string): void;
+}): TemplateResult {
+  return html` <wt-segmented-control
+      class="picker"
+      name="station"
+      hide-label
+      scroll-overflow
+      manual-activation
+      reselect
+      .label=${t("station.pick")}
+      .value=${view.active?.id ?? ""}
+      .options=${view.stations.map((station) => ({
+        value: station.id,
+        label: station.open
+          ? station.name
+          : t("station_today.picker_closed").replace("{station}", () => station.name),
+      }))}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => view.choose(event.detail.value)}
+    ></wt-segmented-control>
+    ${renderStationQueue(
+      view.host,
+      false,
+      {
+        id: view.active?.id,
+        queue: view.queue,
+        notices: view.notices,
+        printersDown: view.printersDown,
+      },
+      html`<till-station-today
+        slot="lead"
+        .api=${view.host.api}
+        .station=${view.active}
+        .stations=${view.allStations}
+        @station-today-changed=${(event: Event) => {
+          event.stopPropagation();
+          void view.host.reload();
+        }}
+      ></till-station-today>`,
+      view.active?.name ?? "",
+    )}`;
 }
 
 export const worked = (station: DeviceStation): station is WorkedStation =>
@@ -38,6 +100,21 @@ export const worked = (station: DeviceStation): station is WorkedStation =>
 const drawsQueue = (station: DeviceStation): station is WorkedStation =>
   station.available ||
   (worked(station) && (station.queue.length > 0 || station.notices.length > 0));
+
+function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): StationQueueGroup[] {
+  const watched = host.relatedStations;
+  if (watched === undefined) return groups;
+  return groups.map((group) =>
+    group.elsewhere === undefined
+      ? group
+      : {
+          ...group,
+          elsewhere: group.elsewhere.filter(
+            (dish) => dish.stationId !== undefined && watched.has(dish.stationId),
+          ),
+        },
+  );
+}
 
 export function drawnDeviceStationBoards(
   stations: DeviceStation[],
@@ -48,6 +125,64 @@ export function drawnDeviceStationBoards(
   if (stations.length === 1 && only?.available === true) return [only.id];
   if (stations.length > 1 && merged) return [undefined];
   return stations.filter(drawsQueue).map((station) => station.id);
+}
+
+export function renderStationDevice(view: {
+  choices?: StationChoice[];
+  controlled: DeviceStation[];
+  watched: string[];
+  header?: KitchenHeaderControls;
+  merged: boolean;
+  live?: TillLiveConnection;
+  host: DeviceBoardHost;
+  status(showMerge: boolean): TemplateResult;
+  watchFailed: boolean;
+  failWatch(): void;
+  open(opener: HTMLElement): void;
+}): { watch: boolean; body: TemplateResult } {
+  const { choices, controlled, watched, merged, host } = view;
+  const header =
+    view.header && choices?.length
+      ? {
+          ...view.header,
+          stations: { summary: stationChoiceSummary(choices), open: view.open },
+        }
+      : view.header;
+  if (controlled.length === 0 && watched.length > 0 && !view.watchFailed) {
+    return {
+      watch: true,
+      body: html`${keyed(
+        JSON.stringify(watched),
+        html`<till-pass-screen
+          monitor
+          .deviceMode=${true}
+          .api=${host.api}
+          .live=${view.live}
+          .deviceHeader=${header}
+          .deviceName=${watchedStationHeading(choices!)}
+          .watchedStationIds=${watched}
+          @station-watch-read-failed=${view.failWatch}
+        ></till-pass-screen>`,
+      )}`,
+    };
+  }
+  const relatedStations =
+    choices &&
+    new Map(
+      choices.flatMap(({ station, role }) =>
+        role === "watch" && worked(station) ? [[station.id, station.colour]] : [],
+      ),
+    );
+  return {
+    watch: false,
+    body: renderDeviceStationBoards(
+      controlled,
+      merged,
+      { ...host, relatedStations },
+      view.status,
+      header,
+    ),
+  };
 }
 
 export function renderDeviceStationBoards(
@@ -88,6 +223,26 @@ export function renderDeviceStationBoards(
   ${stations.map((station) => deviceSection(host, station))}`;
 }
 
+const viewKey = (deviceId: string): string => `waitron.stationScreenView.${deviceId}`;
+
+export function rememberedMerged(deviceId: string | undefined): boolean {
+  if (deviceId === undefined) return false;
+  try {
+    return localStorageOrNull()?.getItem(viewKey(deviceId)) === "merged";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberMerged(deviceId: string | undefined, merged: boolean): void {
+  if (deviceId === undefined) return;
+  try {
+    localStorageOrNull()?.setItem(viewKey(deviceId), merged ? "merged" : "stacked");
+  } catch {
+    // The current screen still holds the layout.
+  }
+}
+
 export function renderMergeToggle(merged: boolean, onToggle: () => void): TemplateResult {
   const label = merged ? t("station.view_stacked") : t("station.view_merged");
   return html`<span class="help-anchor"
@@ -109,7 +264,9 @@ function mergedBody(
   const drawn = stations.filter(drawsQueue);
   // A stable sort, so two orders queued at the same moment keep their stations' order.
   const queue: MergedQueueGroup[] = drawn
-    .flatMap((station) => station.queue.map((group) => ({ ...group, stationId: station.id })))
+    .flatMap((station) =>
+      relatedGroups(station.queue, host).map((group) => ({ ...group, stationId: station.id })),
+    )
     .sort((a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt));
   const notices = html`${available.map(
     (station) =>
@@ -133,6 +290,7 @@ function mergedBody(
     <till-station-queue
       .groups=${queue}
       .notices=${drawn.flatMap((station) => station.notices)}
+      .relatedStationColours=${host.relatedStations}
       .stationNames=${new Map(drawn.map((station) => [station.id, station.name]))}
       .advanceOnly=${true}
       .canMove=${host.canMove()}
@@ -221,8 +379,9 @@ export function renderStationQueue(
   status?: TemplateResult,
 ): TemplateResult {
   return html`<till-station-queue
-    .groups=${station.queue}
+    .groups=${relatedGroups(station.queue, host)}
     .notices=${station.notices}
+    .relatedStationColours=${host.relatedStations}
     .stationId=${station.id}
     .advanceOnly=${advanceOnly}
     .showReprint=${!advanceOnly}
@@ -256,4 +415,58 @@ function printersDown(
       ${station === undefined ? line : `${station}: ${line}`}
     </p>`;
   });
+}
+
+export function renderStationStatus(view: {
+  toggleMerged?: () => void;
+  merged: boolean;
+  stale: boolean;
+  lastGoodAt: Date;
+  watchFailed: boolean;
+  retryWatch(): void;
+  bumpErrorCode?: string;
+  reprintErrorCode?: string;
+  moveErrorCode?: string;
+  acknowledgeError?: { code: string };
+}): TemplateResult {
+  return html`<div class="actions">
+      ${
+        view.watchFailed
+          ? html`<p class="error" role="alert">${t("kitchen_screen.read_failed")}</p>
+              <wt-button variant="secondary" @click=${view.retryWatch}
+                >${t("server.try_again")}</wt-button
+              >`
+          : nothing
+      }
+      ${view.toggleMerged ? renderMergeToggle(view.merged, view.toggleMerged) : nothing}
+      <p class="stale" role="status" ?data-stale=${view.stale}>
+        ${
+          view.stale
+            ? html`<till-stale-since .since=${view.lastGoodAt}></till-stale-since>`
+            : nothing
+        }
+      </p>
+    </div>
+    ${
+      view.bumpErrorCode
+        ? html`<p class="error" role="alert">${codeMessage(view.bumpErrorCode)}</p>`
+        : nothing
+    }
+    ${
+      view.reprintErrorCode
+        ? html`<p class="error" role="alert">${codeMessage(view.reprintErrorCode)}</p>`
+        : nothing
+    }
+    ${
+      view.moveErrorCode
+        ? html`<p class="error" role="alert" data-move-error>${codeMessage(view.moveErrorCode)}</p>`
+        : nothing
+    }
+    ${
+      view.acknowledgeError
+        ? html`<p class="error" role="alert">
+            ${view.acknowledgeError.code === "storage.disk_full" ? codeMessage(view.acknowledgeError.code) : t("station.acknowledge_error")}
+          </p>`
+        : nothing
+    } `;
 }

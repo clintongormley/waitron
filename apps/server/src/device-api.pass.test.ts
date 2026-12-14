@@ -717,6 +717,53 @@ describe("A773 pass display policy", () => {
       releaseContext: card.releaseContext,
     }));
 
+  it("Station settings keeps a watched dish on its course card and hides dishes at other stations", async () => {
+    const f = await fixture();
+    const { burger, riceDish } = await burgerAndRiceDish(f, false);
+    await inTx(f.v, async (tx) => {
+      await advanceTicketItem(tx, burger, "preparing");
+      await advanceTicketItem(tx, burger, "ready");
+      await advanceTicketItem(tx, riceDish, "preparing");
+    });
+    const station = await f.device("Grill screen", f.kds, { stationId: f.grill });
+    const cold = await inTx(
+      f.v,
+      async (tx) =>
+        (
+          await tx
+            .select({ stationId: ticketItems.stationId })
+            .from(ticketItems)
+            .where(eq(ticketItems.id, riceDish))
+        )[0]!.stationId,
+    );
+    const path = "/api/device/station-watch-board";
+    const watched = await read(
+      f.app,
+      station.cookie,
+      `${path}?stationId=${f.grill}&stationId=${cold}`,
+    );
+
+    expect(watched.stations.map(({ name }) => name)).toEqual(["Grill"]);
+    expect(watched.board.ready).toEqual([]);
+    expect(watched.board.inProgress).toHaveLength(1);
+    expect(watched.board.inProgress[0]).toMatchObject({
+      items: [{ id: burger, phase: "ready" }],
+      releaseTicketItemIds: [],
+      releaseContext: null,
+    });
+    expect(watched.board.inProgress[0]).not.toHaveProperty("hiddenItems");
+    expect(watched.board.overview.map(({ stationId }) => stationId)).toEqual([f.grill]);
+    expect(
+      boardCards((await read(f.app, station.cookie, `${path}?stationId=${cold}`)).board),
+    ).toEqual([]);
+
+    const refused = await f.app.request(`${path}?stationId=${f.grill}`, {
+      headers: { cookie: f.a.cookie },
+    });
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ error: { code: "device.unauthorized" } });
+  });
+
   it("moves a pass's dimmed dishes to their card's hidden dishes and drops their overview facts when its profile hides them, leaving every card's column and release as shown", async () => {
     const f = await fixture();
     const { burger, riceDish } = await burgerAndRiceDish(f, true);

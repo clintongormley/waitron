@@ -1637,7 +1637,11 @@ On a dedicated station or pass, use `kitchenDeviceHeader` from
 loader and device-chooser setting. Add the board’s counts and a station action when present. Supply
 the Columns guide link to show Columns and handle its `open-columns` event with the existing
 Columns dialog. A dedicated Pass display supplies `viewOnly` and uses the default work columns.
-The till’s Station and Pass views use their normal Back and Columns controls.
+For a Station device, supply `controls.stations` with the summary and the callback that opens
+`kitchenStationSettings`. Give the sheet the header’s menu opener and the effective Control, Watch
+and Off choices. When a Station device only watches, give the existing Pass display those station
+names and keep the Stations callback available. The till’s Station and Pass views use their normal
+Back and Columns controls.
 For the ☰ on a `wt-row-actions` trigger, place `screenMenuIcon` inside the row actions and include
 `screenMenuIconStyles` in the host’s styles. The till floor and the kitchen device header use both.
 

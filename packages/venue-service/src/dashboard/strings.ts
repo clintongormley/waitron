@@ -340,7 +340,7 @@ const en = {
   "prep.devices": "Devices",
   "prep.none": "None",
   "prep.shows_rest_of_order": "Also list the order's dishes from other stations",
-  "prep.shows_rest_of_order_hint": "On this station's tickets and station screen",
+  "prep.shows_rest_of_order_hint": "On this station’s tickets and its Station screen on the till",
   "prep.moved_slips": "Print a slip when sent dishes move table",
   "prep.late_flags": "Late flags (minutes)",
   "prep.timing_from": "Counted from when a dish reaches this station.",
@@ -1407,7 +1407,8 @@ const es: Record<keyof typeof en, string> = {
   "prep.devices": "Dispositivos",
   "prep.none": "Ninguno",
   "prep.shows_rest_of_order": "Mostrar también los platos del pedido de otras estaciones",
-  "prep.shows_rest_of_order_hint": "En las comandas y la pantalla de estación de esta estación",
+  "prep.shows_rest_of_order_hint":
+    "En las comandas y en la pantalla de estación del punto de venta",
   "prep.moved_slips": "Aviso al cambiar platos enviados de mesa",
   "prep.late_flags": "Avisos de demora (minutos)",
   "prep.timing_from": "Se cuenta desde que el plato llega a esta estación.",
@@ -2214,7 +2215,7 @@ const ca = {
   "prep.devices": "Dispositius",
   "prep.none": "Cap",
   "prep.shows_rest_of_order": "Mostra també els plats de la comanda d’altres estacions",
-  "prep.shows_rest_of_order_hint": "Als tiquets i a la pantalla d’aquesta estació",
+  "prep.shows_rest_of_order_hint": "Als tiquets i a la pantalla d’estació del punt de venda",
   "prep.moved_slips": "Imprimeix un avís quan els plats enviats canvien de taula",
   "prep.late_flags": "Avisos de retard (minuts)",
   "prep.timing_from": "El temps compta des que el plat arriba a l’estació.",
@@ -2448,7 +2449,7 @@ const valencian = {
     "L’estació ha d’estar activa per a poder canviar-ne les impressores.",
   "prep.printers_every_station":
     "Les impressores que fan servir totes les estacions ja estan marcades. Deixa marcada la impressora del passe perquè els plats d’esta estació isquen en el tiquet del passe.",
-  "prep.shows_rest_of_order_hint": "En els tiquets i en la pantalla d’esta estació",
+  "prep.shows_rest_of_order_hint": "En els tiquets i en la pantalla d’estació del punt de venda",
   "prep.mark.overdue": "Tota la vora de la targeta de l’estació es torna roja.",
   "prep.mark.forgotten": "La vora roja de la targeta de l’estació parpelleja.",
   "prep.mark.ready_warning":

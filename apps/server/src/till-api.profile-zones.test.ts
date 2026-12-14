@@ -272,7 +272,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  *
  * Not zone-gated: `GET /api/service-day/authorizers`, `GET /api/stations/:stationId/today`,
  * `PUT /api/stations/:stationId/today` name no zone; the session, staff, till, locale and product
- * reads; the kitchen's `/api/device/station-screen`, notice, ticket-item and
+ * reads; the kitchen's `/api/device/station-screen`, `/api/device/station-watch-board`, notice, ticket-item and
  * `/api/device/working-orders/:id/lines/move-station` routes, scoped by the device's station screen
  * ("a kitchen display" below; for the move route, "refuses a dish at a station the screen does not
  * work, and moves nothing" in `apps/server/src/device-api.station-move.test.ts`);

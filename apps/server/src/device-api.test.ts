@@ -1292,6 +1292,54 @@ describe("Device API — the device-guarded routes", () => {
     ]);
   });
 
+  it("Station settings describes control permission and colours and reads watched dishes with the ticket option off", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountApp(venue.cfg);
+    const cold = await withTransaction(suite.db, (tx) =>
+      createStation(tx, { name: "Cold", isDefault: false }),
+    );
+    const { orderId, items } = await fireOrder(venue);
+    const grillId = venue.defaultStationId;
+    await moveItemToStation(items[1]!, cold.id);
+    await suite.db
+      .update(kitchenStations)
+      .set({ colour: "teal" })
+      .where(eq(kitchenStations.id, cold.id));
+    const { jar, profileId } = await enrolStationScreen(app, venue, [grillId, cold.id]);
+    await suite.db
+      .update(deviceProfiles)
+      .set({ capabilities: ["prepare-orders"] })
+      .where(eq(deviceProfiles.id, profileId));
+
+    const read = async (suffix = "") => {
+      const response = await send(app, "GET", `/api/device/station-screen${suffix}`, {
+        cookie: jar,
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        canControl: boolean;
+        stations: {
+          id: string;
+          colour: string;
+          queue: { orderId: string; elsewhere?: unknown[] }[];
+        }[];
+      };
+    };
+    const before = await read(`?watch=${cold.id}`);
+    expect(before.canControl).toBe(true);
+    expect(before.stations.find(({ id }) => id === cold.id)?.colour).toBe("teal");
+    expect(
+      before.stations.find(({ id }) => id === grillId)?.queue.find((g) => g.orderId === orderId)
+        ?.elsewhere,
+    ).toEqual([expect.objectContaining({ id: items[1], stationId: cold.id, courseId: null })]);
+
+    await suite.db
+      .update(deviceProfiles)
+      .set({ capabilities: [] })
+      .where(eq(deviceProfiles.id, profileId));
+    expect((await read()).canControl).toBe(false);
+  });
+
   it("the station screen gives each station's orders that station's bump mode", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);

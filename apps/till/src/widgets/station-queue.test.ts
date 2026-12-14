@@ -154,6 +154,37 @@ afterEach(resetPage);
 afterEach(cleanupWidgets);
 
 describe("till-station-queue", () => {
+  it("puts the card's course first in Also on this order on the dedicated Station board", async () => {
+    const course = { id: "main", name: "Main", displayOrder: 1 };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        {
+          ...withElsewhere,
+          items: withElsewhere.items.map((item) => ({ ...item, course })),
+          elsewhere: withElsewhere.elsewhere!.map((item) => ({
+            ...item,
+            stationId: "st-grill",
+            courseId: item.id === "other-steak" ? "main" : null,
+          })),
+        },
+      ],
+      stationId: "st-1",
+    });
+    Object.assign(el, { relatedStationColours: new Map([["st-grill", "teal"]]) });
+    el.requestUpdate();
+    await el.updateComplete;
+    const related = [...el.shadowRoot!.querySelectorAll("[data-elsewhere-item]")];
+    expect(related.map((item) => item.getAttribute("data-elsewhere-item"))).toEqual([
+      "other-steak",
+      "other-burger",
+      "other-fries",
+    ]);
+    expect(
+      related[0]!.querySelector("[data-station-colour]")?.getAttribute("data-station-colour"),
+    ).toBe("teal");
+    expect(related[0]!.querySelector("button, wt-button")).toBeNull();
+  });
+
   it("rail shows other stations' dishes and their progress without bump controls", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [withElsewhere],

@@ -77,6 +77,8 @@ export interface StationQueueCourse {
 /** One item of the order at another station, shown in this station's card. */
 export interface ElsewhereItem {
   id: string;
+  stationId?: string;
+  courseId?: string | null;
   name: string;
   quantity: string;
   unitName: Record<string, string> | null;

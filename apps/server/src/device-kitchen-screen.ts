@@ -51,19 +51,23 @@ export async function kitchenScreenOf(
 export async function stationScreenSlots(
   tx: Transaction,
   screen: ResolvedKitchenScreen,
+  watch?: readonly string[],
 ): Promise<{ slots: ScreenSlot[]; queues: Map<string, StationQueueGroup[]> }> {
   const worked = (slot: ScreenSlot) => slot.available || slot.switchedOff;
-  if (!screen.everyStation) {
-    const queues = await listStationQueues(
+  const queuesFor = (ids: string[]) =>
+    listStationQueues(
       tx,
-      screen.stations.filter(worked).map((slot) => slot.id),
+      ids,
+      watch === undefined ? undefined : watch.some((id) => ids.includes(id)) ? ids : [],
     );
+  if (!screen.everyStation) {
+    const queues = await queuesFor(screen.stations.filter(worked).map((slot) => slot.id));
     return { slots: [...screen.stations], queues };
   }
   const listed = new Map(screen.stations.map((slot) => [slot.id, slot]));
   const everyStation = await stationsHere(tx);
   const off = everyStation.filter((station) => !station.active && !listed.has(station.id));
-  const queues = await listStationQueues(tx, [
+  const queues = await queuesFor([
     ...screen.stations.filter(worked).map((slot) => slot.id),
     ...off.map((station) => station.id),
   ]);

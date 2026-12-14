@@ -282,10 +282,17 @@ en la comanda que falló para que las instrucciones actualizadas lleguen en pape
 Un plato desaparece de las pantallas de estación en cuanto el camarero lo marca como servido; si se
 sirve solo en parte, se queda con lo que falta.
 
-Cuando una tarjeta tiene un plato que se empezó sin esperar al pase y su grupo tiene platos para el
-pase, la tarjeta muestra debajo de sus platos **Sale con** y los nombres de las estaciones de esos
-platos, por ejemplo **Sale con Parrilla y Pastelería** ([Haz que una estación espere
-al pase](kitchen-service.md#station-waits)).
+En una pantalla de cocina, abre **☰ → Estaciones** para elegir dónde trabajas. Elige **Controlar**
+para las estaciones cuyos platos preparas, **Seguir** para ver platos relacionados en **También en
+este pedido** u **Ocultar** para quitar una estación de esta pantalla. Por ejemplo, controla Cocina
+y sigue Preparación fría para ver cómo va su parte del mismo pedido. Si solo sigues estaciones, ves
+sus pedidos en la pantalla de pase de **Solo lectura**. La selección se guarda en el dispositivo.
+Si el perfil no permite marcar platos como listos, puedes elegir **Seguir** u **Ocultar**.
+
+En la pantalla de estación del punto de venta, **Sale con Parrilla y Pastelería** indica que esas
+estaciones tienen platos para el pase en el mismo grupo. El ajuste **Mostrar también los platos
+del pedido de otras estaciones** se aplica a las comandas y a la pantalla de estación del punto de
+venta. [Haz que una estación espere al pase](kitchen-service.md#station-waits)
 
 ## Trabaja en el pase {#pass-screen}
 
@@ -496,8 +503,8 @@ por hoy, se empieza allí enseguida, y su comanda dice **Viene de Parrilla**. Si
 estación que espera, sigue esperando.
 
 Un plato que no espera al pase se empieza enseguida. Si su grupo tiene también platos para el pase,
-esperándolo o ya marchados por él y sin servir, la comanda del plato y su tarjeta en la pantalla de
-la estación dicen **Sale con** y los nombres de las estaciones de esos platos, por ejemplo **Sale
+esperándolo o ya marchados por él y sin servir, la comanda del plato y su tarjeta en la pantalla de estación
+del punto de venta dicen **Sale con** y los nombres de las estaciones de esos platos, por ejemplo **Sale
 con Parrilla y Pastelería**: sácalo con esos platos, no por separado. Un
 ticket anticipado de espera nunca lo dice. Una comanda lo dice según estén las cosas al imprimirse;
 una reimpresión lo vuelve a comprobar.

@@ -84,7 +84,7 @@ import {
 import { releasePassItems, type PassActor } from "./pass-release.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { stationPrintersDown } from "./station-outputs-down.js";
+import { mountDeviceStationReads } from "./device-station-reads.js";
 import { deviceDrawer } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
@@ -110,7 +110,6 @@ import {
   kitchenScreenOf,
   passBoardAnswer,
   stationScreenOf,
-  stationScreenSlots,
   worksStation,
 } from "./device-kitchen-screen.js";
 
@@ -552,56 +551,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
     }),
   );
 
-  // ── The device's station screen (DEVICE-GUARDED) ──────────────────────────────────────────────────
-  app.get("/api/device/station-screen", (c) =>
-    run(c, log, async () => {
-      const device = await requireDevice(deps, c);
-      const stations = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
-        const screen = await stationScreenOf(tx, c, device);
-        const { slots, queues } = await stationScreenSlots(tx, screen);
-        const live = [...queues.keys()];
-        const now = new Date();
-        // An Every screen can still hold ready dishes at a deleted station.
-        const states = await (await VENUE_SERVICE.routingAt(tx, now)).stations();
-        const down = await stationPrintersDown(tx, now, live, {
-          withSwitchedOff: true,
-        });
-        const notices = await VENUE_SERVICE.listStationsNotices(tx, live);
-        const shown = [];
-        for (const { id, name, available, switchedOff } of slots) {
-          if (!available && !switchedOff) {
-            shown.push({ id, name, available, switchedOff });
-            continue;
-          }
-          const state = states.get(id);
-          if (state === undefined) throw new AppError("station.not_found", { stationId: id });
-          const destination = state.sendsTo === null ? undefined : states.get(state.sendsTo);
-          shown.push({
-            id,
-            name,
-            available,
-            ...(available ? {} : { switchedOff }),
-            today: {
-              open: state.open,
-              isDefault: state.isDefault,
-              byHand: state.byHand,
-              sendsTo:
-                destination === undefined ? null : { id: state.sendsTo!, name: destination.name },
-              why: state.why,
-            },
-            queue: queues.get(id)!,
-            notices: notices.get(id)!,
-            printersDown: down
-              .filter((printer) => printer.stationId === id)
-              .map(({ printerId, printerName, since }) => ({ printerId, printerName, since })),
-          });
-        }
-        return shown;
-      });
-      return c.json({ stations });
-    }),
-  );
+  mountDeviceStationReads(app, deps, log);
 
   // ── Acknowledge a kitchen notice at one of the screen's stations (DEVICE-GUARDED) ────────────────────
   // A notice at another station answers as an unknown one does: the display names only its own.

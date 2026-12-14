@@ -5,13 +5,21 @@ import { limited } from "../state/draft-request.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import type { KitchenHeaderControls } from "../widgets/kitchen-device-header.js";
+import {
+  StationScreenSettings,
+  type StationChoice,
+  type StationRole,
+} from "../state/station-screen-settings.js";
+import {
+  kitchenStationSettings,
+  kitchenStationSettingsStyles,
+} from "../widgets/kitchen-station-settings.js";
 import { kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { TickingClock, UrlStateController, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { tillPath } from "../navigation.js";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import {
   emptiedScreenGuidance,
   kitchenScreenNoticeText,
@@ -44,9 +52,11 @@ import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-ap
 import type { BillEditExpected } from "../api/order-types.js";
 import {
   drawnDeviceStationBoards,
-  renderDeviceStationBoards,
-  renderMergeToggle,
-  renderStationQueue,
+  renderStationDevice,
+  rememberedMerged,
+  rememberMerged,
+  renderStationPicker,
+  renderStationStatus,
   renderStationUnavailable,
   type StationBoardHost,
   worked,
@@ -61,8 +71,6 @@ const REFRESH_MS = 15_000;
  * slow server's answer still lands, and due well before the tick after next.
  */
 const READ_LIMIT_MS = 25_000;
-
-const viewKey = (deviceId: string): string => `waitron.stationScreenView.${deviceId}`;
 
 /** The board a Columns window edits: a station's, or the merged board's with no station. */
 interface ColumnsWindow {
@@ -112,6 +120,7 @@ export class TillStationScreen extends LitElement {
     kitchenScreenLayout,
     kitchenHelpStyles,
     tillStationScreenStyles,
+    kitchenStationSettingsStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
@@ -149,13 +158,17 @@ export class TillStationScreen extends LitElement {
   @state() private notices: KitchenNotice[] = [];
   @state() private deviceStations: DeviceStationScreen["stations"] = [];
   @state() private merged = false;
+  @state() private choices?: StationChoice[];
+  @state() private settingsOpener?: HTMLElement;
+  @state() private watchFailed = false;
+  #canControl = false;
+  readonly #stationSettings = new StationScreenSettings();
   /**
    * UNLIKE the advance/collect levers, a failed reprint is not swallowed: it changes no order state,
    * so a reload reconciles nothing and a silent failure would leave the operator no feedback.
    */
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
-  /** A bump the box could not save because its disk is full; any other refusal stays silent. */
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -215,7 +228,7 @@ export class TillStationScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("deviceId")) this.merged = this.#rememberedMerged();
+    if (changed.has("deviceId")) this.merged = rememberedMerged(this.deviceId);
     const scopeKeys = ["api", "deviceMode", "deviceId"] as const;
     if (scopeKeys.some((key) => changed.has(key) && changed.get(key) !== undefined)) {
       this.#moveGeneration++;
@@ -227,10 +240,9 @@ export class TillStationScreen extends LitElement {
       this.columnsWindow = null;
   }
 
-  /** The boards the render draws, each by its station, the merged board by none. */
   #drawnBoards(): (string | undefined)[] {
     if (!this.deviceMode) return this.stations.length > 0 ? [this.activeStationId] : [];
-    return drawnDeviceStationBoards(this.deviceStations, this.merged);
+    return drawnDeviceStationBoards(this.#controlledStations(), this.merged);
   }
 
   readonly #layouts = new KitchenColumnLayouts(
@@ -289,24 +301,9 @@ export class TillStationScreen extends LitElement {
     ></till-kitchen-columns-dialog>`;
   }
 
-  /** The read is wrapped because localStorage can throw in a private window. */
-  #rememberedMerged(): boolean {
-    if (this.deviceId === undefined) return false;
-    try {
-      return localStorage.getItem(viewKey(this.deviceId)) === "merged";
-    } catch {
-      return false;
-    }
-  }
-
   #toggleMerged(): void {
     this.merged = !this.merged;
-    if (this.deviceId === undefined) return;
-    try {
-      localStorage.setItem(viewKey(this.deviceId), this.merged ? "merged" : "stacked");
-    } catch {
-      // no storage → the choice lasts until the next load
-    }
+    rememberMerged(this.deviceId, this.merged);
   }
 
   override connectedCallback(): void {
@@ -451,9 +448,17 @@ export class TillStationScreen extends LitElement {
   }
 
   #readDeviceStation(signal: AbortSignal | undefined): Promise<DeviceStationScreen> {
-    return signal === undefined
-      ? this.api.getDeviceStationScreen()
-      : this.api.getDeviceStationScreen({ signal });
+    const choices = this.choices;
+    if (choices === undefined && signal === undefined) return this.api.getDeviceStationScreen();
+    return this.api.getDeviceStationScreen({
+      signal,
+      ...(choices === undefined
+        ? {}
+        : {
+            control: this.#stationIds("control"),
+            watch: this.#stationIds("watch"),
+          }),
+    });
   }
 
   #adoptDeviceStation(answer: DeviceStationScreen, request: number): void {
@@ -472,13 +477,20 @@ export class TillStationScreen extends LitElement {
         : station,
     );
     this.#readSucceeded(request);
+    if (answer.canControl !== undefined) {
+      this.#canControl = answer.canControl;
+      if (this.#resolveStationChoices()) void this.#refresh();
+    }
     this.#publishDeviceStation();
   }
 
   #publishDeviceStation(): void {
     this.dispatchEvent(
       new CustomEvent<DeviceStationScreen>("station-screen-snapshot", {
-        detail: { stations: this.deviceStations },
+        detail: {
+          stations: this.deviceStations,
+          ...(this.choices === undefined ? {} : { canControl: this.#canControl }),
+        },
         bubbles: true,
         composed: true,
       }),
@@ -816,7 +828,22 @@ export class TillStationScreen extends LitElement {
   override render() {
     return html`${this.deviceMode ? this.#renderDevice() : this.#renderOperator()}${
       this.moving === null ? nothing : this.#renderMoveDialog(this.moving)
-    }${this.columnsWindow === null ? nothing : this.#renderColumnsWindow(this.columnsWindow)}`;
+    }${this.columnsWindow === null ? nothing : this.#renderColumnsWindow(this.columnsWindow)}${
+      this.settingsOpener && this.choices
+        ? kitchenStationSettings({
+            anchor: this.settingsOpener,
+            choices: this.choices,
+            canControl: this.#canControl,
+            close: () => {
+              this.settingsOpener = undefined;
+            },
+            choose: (id, role) => {
+              this.#stationSettings.choose(id, role);
+              if (this.#resolveStationChoices()) void this.#refresh();
+            },
+          })
+        : nothing
+    }`;
   }
 
   #renderOperator(): TemplateResult {
@@ -837,22 +864,55 @@ export class TillStationScreen extends LitElement {
             ? emptiedScreenGuidance(this.stationScreenGone)
             : this.stale && !this.#choiceRead
               ? html`<p class="empty">${t("kitchen_screen.read_failed")}</p>`
-              : this.#noStations()
+              : emptyReadMessage(t("station.no_stations"))
       }`,
     });
   }
 
+  #stationIds(role: StationRole): string[] {
+    return (
+      this.choices?.filter((choice) => choice.role === role).map(({ station }) => station.id) ?? []
+    );
+  }
+
+  #resolveStationChoices(): boolean {
+    const before = JSON.stringify(this.choices?.map(({ station, role }) => [station.id, role]));
+    this.choices = this.#stationSettings.resolve(
+      this.#columnScope(undefined),
+      this.deviceStations,
+      this.#canControl,
+    );
+    const changed =
+      before !== JSON.stringify(this.choices.map(({ station, role }) => [station.id, role]));
+    if (changed) this.watchFailed = false;
+    return changed;
+  }
+
+  #controlledStations(): DeviceStationScreen["stations"] {
+    return this.choices === undefined
+      ? this.deviceStations
+      : this.choices.flatMap(({ station, role }) => (role === "control" ? [station] : []));
+  }
+
   #renderDevice(): TemplateResult {
-    return this.#renderQueueSurface({
-      showBack: false,
-      body: renderDeviceStationBoards(
-        this.deviceStations,
-        this.merged,
-        { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
-        (showMerge) => this.#renderStatus(showMerge),
-        this.deviceHeader,
-      ),
+    const view = renderStationDevice({
+      choices: this.choices,
+      controlled: this.#controlledStations(),
+      watched: this.#stationIds("watch"),
+      header: this.deviceHeader,
+      merged: this.merged,
+      live: this.live,
+      host: { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
+      status: (showMerge) => this.#renderStatus(showMerge),
+      watchFailed: this.watchFailed,
+      failWatch: () => {
+        this.watchFailed = true;
+      },
+      open: (opener) => {
+        this.settingsOpener = opener;
+      },
     });
+    return view.watch ? view.body : this.#renderQueueSurface({ showBack: false, body: view.body });
   }
 
   get #boardHost(): StationBoardHost {
@@ -897,44 +957,20 @@ export class TillStationScreen extends LitElement {
   }
 
   #renderStatus(showMerge: boolean): TemplateResult {
-    return html`<div class="actions">
-        ${showMerge ? renderMergeToggle(this.merged, () => this.#toggleMerged()) : nothing}
-        <p class="stale" role="status" ?data-stale=${this.stale}>
-          ${
-            this.stale
-              ? html`<till-stale-since .since=${this.#lastGoodAt}></till-stale-since>`
-              : nothing
-          }
-        </p>
-      </div>
-      ${
-        this.bumpErrorCode
-          ? html`<p class="error" role="alert">${codeMessage(this.bumpErrorCode)}</p>`
-          : nothing
-      }
-      ${
-        this.reprintErrorCode
-          ? html`<p class="error" role="alert">${codeMessage(this.reprintErrorCode)}</p>`
-          : nothing
-      }
-      ${
-        this.moveErrorCode
-          ? html`<p class="error" role="alert" data-move-error>
-              ${codeMessage(this.moveErrorCode)}
-            </p>`
-          : nothing
-      }
-      ${
-        this.acknowledgeError
-          ? html`<p class="error" role="alert">
-              ${this.acknowledgeError.code === "storage.disk_full" ? codeMessage(this.acknowledgeError.code) : t("station.acknowledge_error")}
-            </p>`
-          : nothing
-      } `;
-  }
-
-  #noStations(): TemplateResult {
-    return emptyReadMessage(t("station.no_stations"));
+    return renderStationStatus({
+      toggleMerged: showMerge ? () => this.#toggleMerged() : undefined,
+      merged: this.merged,
+      stale: this.stale,
+      lastGoodAt: this.#lastGoodAt,
+      watchFailed: this.watchFailed,
+      retryWatch: () => {
+        this.watchFailed = false;
+      },
+      bumpErrorCode: this.bumpErrorCode,
+      reprintErrorCode: this.reprintErrorCode,
+      moveErrorCode: this.moveErrorCode,
+      acknowledgeError: this.acknowledgeError,
+    });
   }
 
   get #activeStation(): Station | undefined {
@@ -942,48 +978,16 @@ export class TillStationScreen extends LitElement {
   }
 
   #body(): TemplateResult {
-    const active = this.#activeStation;
-    return html`
-      <wt-segmented-control
-        class="picker"
-        name="station"
-        hide-label
-        scroll-overflow
-        manual-activation
-        reselect
-        .label=${t("station.pick")}
-        .value=${this.activeStationId ?? ""}
-        .options=${this.stations.map((station) => ({
-          value: station.id,
-          label: station.open
-            ? station.name
-            : t("station_today.picker_closed").replace("{station}", () => station.name),
-        }))}
-        @wt-change=${(event: CustomEvent<{ value: string }>) =>
-          void this.#selectStation(event.detail.value)}
-      ></wt-segmented-control>
-      ${renderStationQueue(
-        this.#boardHost,
-        false,
-        {
-          id: this.activeStationId,
-          queue: this.groups,
-          notices: this.notices,
-          printersDown: this.printersDown,
-        },
-        html`<till-station-today
-          slot="lead"
-          .api=${this.api}
-          .station=${active}
-          .stations=${this.allStations}
-          @station-today-changed=${(event: Event) => {
-            event.stopPropagation();
-            void this.#reload(undefined, true);
-          }}
-        ></till-station-today>`,
-        active?.name ?? "",
-      )}
-    `;
+    return renderStationPicker({
+      host: { ...this.#boardHost, api: this.api, reload: () => this.#reload(undefined, true) },
+      stations: this.stations,
+      allStations: this.allStations,
+      active: this.#activeStation,
+      queue: this.groups,
+      notices: this.notices,
+      printersDown: this.printersDown,
+      choose: (id) => void this.#selectStation(id),
+    });
   }
 }
 

@@ -20,7 +20,13 @@ import { compareStationNames } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { firedPassDishes, passScopeOf, passSees } from "./pass-board.js";
 import { kitchenWork, queuedSinceFiredHere } from "./kitchen-ticket-state.js";
-import { lastDeviceSighting } from "./device-session.js";
+import {
+  deviceBindingColumns,
+  lastDeviceSighting,
+  stationControlSighting,
+  toDeviceBinding,
+} from "./device-session.js";
+import { profileAllows } from "@waitron/layouts";
 
 export interface DownPrinter {
   stationId: string;
@@ -155,26 +161,40 @@ export async function stationScreensDark(tx: Transaction, now: Date): Promise<Da
   const seen = new Map(
     (
       await tx
-        .select({ id: devices.id, lastSeenAt: devices.lastSeenAt })
+        .select({
+          id: devices.id,
+          lastSeenAt: devices.lastSeenAt,
+          ...deviceBindingColumns,
+        })
         .from(devices)
+        .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
         .where(
           inArray(
             devices.id,
             screens.map((screen) => screen.deviceId),
           ),
         )
-    ).map((row) => [row.id, row.lastSeenAt]),
+    ).map((row) => [row.id, row]),
   );
   // A station's screens are dark when the most recent sighting among them is: one live screen
   // keeps the station lit.
   const lastSeen = new Map<string, string | null>();
   for (const screen of screens) {
-    const at = lastDeviceSighting(tx, screen.deviceId, seen.get(screen.deviceId) ?? null);
+    const device = seen.get(screen.deviceId)!;
+    const report = stationControlSighting(tx, screen.deviceId, device.deviceProfileId);
+    const canControl = profileAllows(toDeviceBinding(screen.deviceId, device), "prepare-orders");
+    const at = report?.at ?? lastDeviceSighting(tx, screen.deviceId, device.lastSeenAt);
     for (const stationId of screen.stationIds) {
+      const controllingAt =
+        canControl && (report === undefined || report.stations.has(stationId)) ? at : null;
       const before = lastSeen.get(stationId);
       lastSeen.set(
         stationId,
-        before === undefined ? at : before === null || (at !== null && at > before) ? at : before,
+        before === undefined ||
+          before === null ||
+          (controllingAt !== null && controllingAt > before)
+          ? controllingAt
+          : before,
       );
     }
   }

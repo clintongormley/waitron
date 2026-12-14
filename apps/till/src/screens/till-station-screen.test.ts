@@ -1516,6 +1516,120 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   const sectionQueue = (section: HTMLElement) =>
     section.querySelector<TillStationQueue>("till-station-queue");
 
+  it("Station settings keeps notices on Control and restores each device's choices", async () => {
+    const related = [
+      { id: "kitchen-dish", stationId: "st-1", stationName: "Kitchen" },
+      { id: "deli-dish", stationId: "st-3", stationName: "Deli" },
+    ].map((dish) => ({
+      ...dish,
+      name: "Bread",
+      quantity: "1.000",
+      unitName: null,
+      unitPrecision: null,
+      soldInEach: true,
+      state: "queued" as const,
+      held: false,
+      courseId: null,
+    }));
+    const read = {
+      canControl: true,
+      stations: [
+        available("st-1", "Kitchen", kitchenQueue, [kitchenNotice]),
+        available("st-2", "Bar", [{ ...barQueue[0]!, elsewhere: related }]),
+        available("st-3", "Deli", deliQueue),
+      ],
+    };
+    const getDeviceStationScreen = vi.fn().mockResolvedValue(read);
+    const props = {
+      api: { getDeviceStationScreen } as unknown as TillApi,
+      deviceMode: true,
+      deviceId: "station-settings",
+      serverOrigin: "https://station-settings.example",
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+    };
+    const mount = async () => {
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", props);
+      await flush(el);
+      return el;
+    };
+    onTestFinished(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (key.includes(props.serverOrigin) && key.includes(props.deviceId))
+          localStorage.removeItem(key);
+      }
+    });
+    const el = await mount();
+    expect(sectionQueue(sections(el)[0]!)?.notices).toEqual([kitchenNotice]);
+    expect(
+      sectionQueue(sections(el)[1]!)?.shadowRoot?.querySelector("[data-elsewhere]"),
+    ).toBeNull();
+    const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
+    await userEvent.click(
+      header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
+    );
+    const row = header.querySelector<HTMLElement>("[data-kitchen-stations]");
+    expect(row).not.toBeNull();
+    await userEvent.click(row!);
+    await flush(el);
+    const pick = (station: string, role: string) =>
+      segmentedButton(el.shadowRoot!, `[data-station-role="${station}"]`, role)!;
+    await userEvent.click(pick("st-3", "off"));
+    await userEvent.click(pick("st-1", "watch"));
+    await flush(el);
+    expect(queueWidget(el)?.stationId).toBe("st-2");
+    expect(queueWidget(el)?.notices).toEqual([]);
+    expect(
+      [...queueWidget(el)!.shadowRoot!.querySelectorAll("[data-elsewhere-item]")].map((item) =>
+        item.getAttribute("data-elsewhere-item"),
+      ),
+    ).toEqual(["kitchen-dish"]);
+    expect(getDeviceStationScreen.mock.lastCall?.[0]).toMatchObject({
+      control: ["st-2"],
+      watch: ["st-1"],
+    });
+    await userEvent.click(pick("st-1", "off"));
+    await flush(el);
+    expect(pick("st-2", "off")).toBeNull();
+    el.remove();
+    const reloaded = await mount();
+    expect(queueWidget(reloaded)?.stationId).toBe("st-2");
+    expect(queueWidget(reloaded)?.notices).toEqual([]);
+  });
+
+  it("Station settings opens the read-only Pass display for a profile without Control", async () => {
+    const stations = [
+      available("st-1", "Kitchen", kitchenQueue),
+      available("st-2", "Deli prep", barQueue),
+    ];
+    const getDeviceStationWatchBoard = vi.fn(async (ids: readonly string[]) => ({
+      stations: stations.filter(({ id }) => ids.includes(id)),
+      zones: null,
+      display: { showNonPassStations: true },
+      board: { toFire: [], held: [], inProgress: [], ready: [], overview: [] },
+    }));
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api: {
+        getDeviceStationScreen: vi.fn().mockResolvedValue({ stations, canControl: false }),
+        getDeviceStationWatchBoard,
+      } as unknown as TillApi,
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+    });
+    const display = () => el.shadowRoot!.querySelector("till-pass-screen");
+    await expect.poll(display).not.toBeNull();
+    expect(queueWidget(el)).toBeNull();
+    expect(getDeviceStationWatchBoard.mock.calls[0]?.[0]).toEqual(["st-1", "st-2"]);
+    const header = display()!
+      .shadowRoot!.querySelector("till-pass-board")!
+      .shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
+    expect(header.querySelector("h1")?.textContent?.trim()).toBe("Kitchen + Deli prep");
+    expect(header.querySelector("[data-view-only], .view-only")?.textContent?.trim()).toBe(
+      "View only",
+    );
+    expect(header.querySelector("[data-columns-open]")).toBeNull();
+    expect(header.querySelector("[data-kitchen-stations]")).not.toBeNull();
+  });
+
   it("two stations render two sections, each named and with its own queue and notices", async () => {
     const printer = { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" };
     const { el } = await mountDevice({
