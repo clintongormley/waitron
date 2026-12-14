@@ -303,7 +303,10 @@ export function itemsField(field: ItemsField): TemplateResult {
   </div>`;
 }
 
-/** A set menu and its dishes leave a count of one blank (frame sm-ab 3); a fold above one keeps it. */
+/**
+ * On the Items list (not Paying for), a set menu and its dishes leave a count of one blank, as
+ * frame sm-ab 3 draws them; any other count stays.
+ */
 const setMenuCount = (quantity: string): string => (quantity === "1" ? "" : quantity);
 
 function shownGroupQuantity(group: PayLine[], units: number): string {

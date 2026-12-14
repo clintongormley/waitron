@@ -90,7 +90,7 @@ test("a row shows its quantity only when it has one", async () => {
   expect(quantity.hidden).toBe(true);
 });
 
-test("a blank quantity keeps its column when asked, so the label lines up with a counted row", async () => {
+test("a blank quantity keeps its column when asked, so the label lines up with a row counting 1", async () => {
   await mount(
     '<div style="inline-size: 360px">' +
       '<wt-dish-pick-row label="Paella" quantity="1" amount="€12.00"></wt-dish-pick-row>' +
