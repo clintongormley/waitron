@@ -587,11 +587,15 @@ describe("dashboard-courses-screen", () => {
         const card = q(el, ".card")!;
         expect(getComputedStyle(card).borderTopWidth).toBe(inPage ? "0px" : "1px");
         if (!inPage) {
+          await panel()!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!
+            .updateComplete;
+          await new Promise(requestAnimationFrame);
           const frame = card.getBoundingClientRect();
           const box = panel()!.getBoundingClientRect();
           expect(box.top).toBeGreaterThanOrEqual(frame.top);
           expect(box.left).toBeGreaterThanOrEqual(frame.left);
           expect(box.right).toBeLessThanOrEqual(frame.right);
+          expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
         }
       } finally {
         await page.viewport(...previous);

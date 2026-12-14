@@ -392,21 +392,27 @@ describe("loading", () => {
     expect(box.bottom <= row.top || box.top >= row.bottom).toBe(true);
   });
 
-  it.each([false, true])(
-    "floats a failed refresh's panel over the read-only list it keeps, greying the list (editable first: %s)",
-    async (editableFirst) => {
+  it.each([
+    ["read-only from the start", false, 3],
+    ["after switching from editable", true, 3],
+    ["holding one course", false, 1],
+  ] as const)(
+    "floats a failed refresh's panel over the read-only list it keeps, greying it, with room for the whole panel (%s)",
+    async (_, editableFirst, count) => {
       const liveData = new LiveData();
-      const api = Object.assign(stubApi(), { liveData });
+      const kept = COURSES.slice(0, count);
+      const ids = kept.map(({ id }) => id);
+      const api = Object.assign(stubApi({}, kept), { liveData });
       const { el } = await mountWidget<CourseList>("dashboard-course-list", {
         api,
         readOnly: !editableFirst,
       });
       if (editableFirst) {
-        await vi.waitFor(() => expect(rowIds(el)).toEqual(["c1", "c2", "c3"]));
+        await vi.waitFor(() => expect(rowIds(el)).toEqual(ids));
         el.readOnly = true;
       }
       const items = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>("li[data-course]")];
-      await vi.waitFor(() => expect(items()).toHaveLength(3));
+      await vi.waitFor(() => expect(items()).toHaveLength(count));
       vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
       liveData.refresh();
       await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
@@ -416,13 +422,14 @@ describe("loading", () => {
       expect(panel.querySelector("[role=alert]")!.textContent!.trim()).toBe(
         t("courses.load_error"),
       );
-      expect(getComputedStyle(panel).position).toBe("absolute");
-      expect(items().map((item) => item.getAttribute("data-course"))).toEqual(["c1", "c2", "c3"]);
+      expect(items().map((item) => item.getAttribute("data-course"))).toEqual(ids);
       expect(Number(getComputedStyle(q(el, "ul")!).opacity)).toBeLessThan(1);
-      const list = q(el, "ul")!.getBoundingClientRect();
+      const area = q(el, ".table-read")!.getBoundingClientRect();
       const box = panel.getBoundingClientRect();
-      expect(Math.abs(box.top - list.top)).toBeLessThan(0.5);
+      expect(Math.abs(box.top - area.top)).toBeLessThan(0.5);
+      expect(box.bottom).toBeLessThanOrEqual(area.bottom + 0.5);
       const { left, top, bottom } = items()[0]!.getBoundingClientRect();
+      expect(top).toBeLessThan(box.bottom);
       expect(panel.contains(el.shadowRoot!.elementFromPoint(left + 2, (top + bottom) / 2))).toBe(
         true,
       );

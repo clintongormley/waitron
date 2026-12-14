@@ -71,4 +71,16 @@ export const courseListStyles = css`
   .table-read:has(> [data-first-read-failed]:not(.inline)) :is(tbody, ul) {
     opacity: var(--wt-opacity-disabled);
   }
+  /* The read-only list can be shorter than the panel: sharing one cell grows the area to hold it. */
+  .table-read:has(> ul) {
+    display: grid;
+  }
+  .table-read:has(> ul) > :is(ul, [data-first-read-failed]:not(.inline)) {
+    grid-area: 1 / 1;
+  }
+  .table-read:has(> ul) > [data-first-read-failed]:not(.inline) {
+    position: relative;
+    inset: auto;
+    align-self: start;
+  }
 `;
