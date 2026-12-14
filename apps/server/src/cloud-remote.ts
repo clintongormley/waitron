@@ -16,7 +16,6 @@ import {
 import { closeListener } from "./close-listener.js";
 import type { ServerConfig } from "./config.js";
 import type { Logger } from "./logger.js";
-import { trackRequestRoutes } from "./request-id.js";
 import { generateKeyPair, X509Certificate, randomUUID } from "node:crypto";
 import { chmodSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
 import { validStaffHostname } from "./cloud-tunnel.js";
@@ -156,7 +155,7 @@ export function createStaffApp(
   log: Logger = () => {},
 ): Hono {
   const staff = new Hono();
-  const dashboard = trackRequestRoutes(new Hono());
+  const dashboard = new Hono();
   if (pages !== undefined) {
     for (const gate of pages.gates ?? []) dashboard.use("*", gate);
     mountSpa(

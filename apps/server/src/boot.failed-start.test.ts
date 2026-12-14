@@ -2004,8 +2004,10 @@ it("boot gives remote dashboard files the main handover stop and request metadat
     expect(await open.text()).toBe("<html>dashboard</html>");
     const localOpen = await local!.request("/devices", { headers: { accept: "text/html" } });
     const build = open.headers.get(BUILD_HEADER);
-    gate!.close({ allowed: () => false });
+    const salePath = "/api/sales/2ecbbef3-e05d-4c56-9b52-81d596ebc74c/reprint";
     const stoppedLines = await withLoggedLines(async () => {
+      expect((await local!.request(salePath, { method: "POST" })).status).toBe(401);
+      gate!.close({ allowed: () => false });
       const stoppedPage = await staff!.request("https://staff.example.test/devices", {
         headers: { accept: "text/html", "x-request-id": "remote-stopped" },
       });
@@ -2023,7 +2025,9 @@ it("boot gives remote dashboard files the main handover stop and request metadat
       });
       expect(stopped.status).toBe(503);
     });
-    expect(stoppedLines.filter((line) => line.event === "http.request")).toEqual(
+    const [sale, ...stopped] = stoppedLines.filter((line) => line.event === "http.request");
+    expect(sale?.routePath).toBe(salePath);
+    expect(stopped).toEqual(
       ["remote-stopped", "remote-stopped", "local-stopped"].map((requestId) =>
         expect.objectContaining({
           requestId,

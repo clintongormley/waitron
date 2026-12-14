@@ -56,7 +56,11 @@ const ID_ROUTES = new Set([
   "/management-api/orders/:id/invoice-pdf",
 ]);
 
-export function trackRequestRoutes(app: Hono): Hono {
+export function mountRequestId(
+  app: Hono,
+  log: Logger,
+  now: () => Date | number,
+): MiddlewareHandler {
   const { router } = app;
   const add = router.add.bind(router);
   router.add = (method, path, [handler, route]) => {
@@ -72,12 +76,13 @@ export function trackRequestRoutes(app: Hono): Hono {
       route,
     ]);
   };
-  return app;
+  const middleware = requestIdMiddleware(log, now);
+  app.use("*", middleware);
+  return middleware;
 }
 
 function loggedPath(c: Context, template: string): string {
-  const route = c.get("handledRoute");
-  const params = route?.path === template ? route.params : undefined;
+  const params = c.get("handledRoute")?.params;
   const path = params
     ? template.replace(/:(id|saleId|deliveryId)(?=\/|$)/g, (placeholder, name: string) => {
         const id = params[name];
@@ -88,7 +93,7 @@ function loggedPath(c: Context, template: string): string {
   return c.req.url.includes("?") ? `${path}?***` : path;
 }
 
-export function requestIdMiddleware(log: Logger, now: () => Date | number): MiddlewareHandler {
+function requestIdMiddleware(log: Logger, now: () => Date | number): MiddlewareHandler {
   return async (c, next) => {
     const id = sanitizeRequestId(c.req.header("x-request-id")) ?? randomUUID();
     c.set("requestId", id);

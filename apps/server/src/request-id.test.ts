@@ -6,7 +6,7 @@ import { readOnlyGate } from "./read-only-gate.js";
 import "./errors.js";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "./logger.js";
-import { requestIdMiddleware, sanitizeRequestId, trackRequestRoutes } from "./request-id.js";
+import { mountRequestId, sanitizeRequestId } from "./request-id.js";
 
 const at = () => new Date("2026-08-31T10:00:00.000Z");
 
@@ -28,8 +28,8 @@ describe("requestIdMiddleware", () => {
       at,
       () => "debug",
     );
-    const a = trackRequestRoutes(new Hono());
-    a.use("*", requestIdMiddleware(log, at));
+    const a = new Hono();
+    mountRequestId(a, log, at);
     a.post("/api/thing/:id", (c) => c.json({ requestId: c.get("requestId") }));
     return { a, lines };
   };

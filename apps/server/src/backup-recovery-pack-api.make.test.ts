@@ -57,7 +57,7 @@ import { createTurns, type Turns } from "./backup-turns.js";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { WaitingMasterKeyHolder } from "./waiting-master-key.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
-import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import {
   PACK_ARCHIVES,
@@ -127,9 +127,9 @@ function fixture(
     node?: ProvisionedNode;
   } = {},
 ) {
-  const local = trackRequestRoutes(new Hono());
+  const local = new Hono();
   if (options.requestLog === true)
-    local.use(requestIdMiddleware((...values) => logs.push(values), Date.now));
+    mountRequestId(local, (...values) => logs.push(values), Date.now);
   const app = options.remote
     ? createStaffApp(local, async () => "https://staff.example.test")
     : local;
