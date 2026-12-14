@@ -23,7 +23,7 @@ import {
   transactionRow,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
-import type { BillRow, TransactionRow } from "../api/find-bill-types.js";
+import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
   api: TillApi;
@@ -2444,13 +2444,14 @@ const departed = billRow({
   departedAt: "2026-10-15T21:30:00Z",
   collectionStatus: "left_without_paying",
 });
-const counterRow = (state: "held" | "unpaid" | "paid-not-handed-over") =>
+const counterRow = (state: BillState) =>
   billRow({
     workingOrderId: `counter-${state}`,
     tables: [],
     label: "Riley",
     state,
-    orderStatus: state === "held" ? "open" : state === "unpaid" ? "placed" : "settled",
+    orderStatus:
+      state === "held" ? "open" : state === "paid-not-handed-over" ? "settled" : "placed",
   });
 
 it("shows one list of finished sales with no tabs, and reads unpaid bills and counter orders once", async () => {
