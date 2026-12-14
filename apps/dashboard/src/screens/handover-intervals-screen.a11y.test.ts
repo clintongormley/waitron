@@ -269,6 +269,7 @@ describe.each(["light", "dark"] as const)("lists kept under the page's one panel
     await vi.waitFor(() => {
       expect(el.shadowRoot!.querySelector("wt-data-table")!.readError?.unreachable).toBe(true);
       expect(tables().map((table) => table?.readError)).toEqual([undefined, undefined]);
+      expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]);
       expect(list.shadowRoot!.querySelector("wt-data-table")!.loading).toBe(false);
     });
     await expectNoA11yViolations(host);

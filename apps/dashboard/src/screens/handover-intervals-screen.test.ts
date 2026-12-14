@@ -790,7 +790,7 @@ it("moves keyboard focus from Try again to the page's heading once the intervals
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
 });
 
-it("draws no table for a list whose failed read the page's one panel stands for, and brings it back with its rows", async () => {
+it("draws no table for a list with no rows whose failed read the page's one panel stands for, and brings it back with its rows", async () => {
   setLocale("en-GB");
   const unreachable = { code: "connection.failed" };
   const listHandoverIntervals = vi

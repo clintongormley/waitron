@@ -127,7 +127,8 @@ for the slot starts applying, an older apply that finishes after a newer read fa
 and an older apply that throws after a newer answer started sets it true. The controller asks the
 screen to update whenever this answer changes while the screen is connected, so a screen that draws
 from `failing(slot)` need not request an update for it, even when the error callback receives the
-code it already shows. A screen that shows a read's and an action's failure in one field remembers
+code it already shows. `failure(slot)` returns the latest error behind `failing`; the screen is also
+asked to update when it changes. A screen that shows a read's and an action's failure in one field remembers
 whether the message came from a read (Payments' `#readErrorShown`, set only through
 `#showError(code, fromRead)`, `apps/dashboard/src/screens/payments-screen.ts`): `recovered` clears
 only a read's message; a reload that runs after a successful action and can finish after another
