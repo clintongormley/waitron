@@ -59,7 +59,7 @@ import {
   type WaitingBookingPaymentView,
 } from "./booking-advance-waiting.js";
 
-/** Money given back from one bill payment before the invoice. */
+/** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
   method?: "cash";
   refusalReason?: RefundRefusalReason;
@@ -253,8 +253,8 @@ function toView(
     }),
   };
 }
-/** What is left to refund of a received payment: an advance's what is left of it, and any other
- * its own amounts less every refund of it not failed. */
+/** What is left to refund of a received payment: for an advance, what is left of it; for any other,
+ * its amount and tip less every refund of it that has not failed. */
 function refundableOf(
   payment: PaymentRow,
   own: readonly PaymentRefund[],

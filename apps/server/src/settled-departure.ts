@@ -15,7 +15,7 @@ import "./errors.js";
 
 /**
  * Records a settled bill that a refund left owing (frame 8) as left unpaid for what it owes. Its
- * receipt is filed and settled already, so nothing is issued or filed, and its party may be closed.
+ * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
  */
 export async function leaveSettledUnpaid(
   tx: Transaction,

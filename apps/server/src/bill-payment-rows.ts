@@ -126,8 +126,8 @@ export async function readHeld(
 export async function readOnePaymentMoney(tx: Transaction, row: PaymentRow): Promise<PaymentMoney> {
   return moneyOf([row], await completedRefundsOf(tx, [row]), new Map())[0]!;
 }
-/** The bill's payments, oldest first, every refund of them, oldest first, and those of them that
- * paid an advance. */
+/** The bill's payments, oldest first, the refunds that name them (not those given back through a
+ * tender: `refundsOfPayments`), oldest first, and those of them that paid an advance. */
 export async function readPaymentsAndRefunds(
   tx: Transaction,
   workingOrderId: string,

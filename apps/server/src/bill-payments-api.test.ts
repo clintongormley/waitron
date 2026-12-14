@@ -4827,7 +4827,7 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
   });
 });
 
-describe("a bill refund before the invoice (design §6)", () => {
+describe("a bill refund (design §6)", () => {
   it("gives the money back with a manager's PIN, recording who asked, who authorised it and the till", async () => {
     const billId = await bill120();
     const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));

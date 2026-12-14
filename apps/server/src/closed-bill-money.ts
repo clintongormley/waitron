@@ -25,8 +25,9 @@ export function deductedBySql(sale: SQL): SQL {
  * total has already taken off; a booking's payment is the one an advance's tender does not name.
  */
 export function keptCentsSql(sale: SQL, bill: SQL): SQL {
-  // A correction opens only on a settled sale, and Give money back on a full invoice opens it on
-  // the receipt it was made from, so `original_sale_id` is the bill's own sale. The unary `+`
+  // A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give money
+  // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
+  // `original_sale_id` is the bill's own sale. The unary `+`
   // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
   return sql`((select coalesce(sum(kt.amount - kt.tip_amount), 0) from tenders kt
       where kt.sale_id = ${sale})
