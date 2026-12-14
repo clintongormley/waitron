@@ -1,3 +1,4 @@
+import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
 import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billSwitcher } from "./table-bill-controls.js";
@@ -13,11 +14,7 @@ import {
 } from "./till-table-order-draft-panel.js";
 import { TableOrderTakeOver } from "./till-table-order-take-over.js";
 import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-service-dialogs.js";
-import {
-  TableOrderSentDishes,
-  stationAllowsChange,
-  type SentLinePending,
-} from "./till-table-order-sent-dishes.js";
+import { TableOrderSentDishes, type SentLinePending } from "./till-table-order-sent-dishes.js";
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
@@ -29,16 +26,11 @@ import { focusSheetOverCovered, returnCoveredFocusToSheet } from "./table-menu-s
 import { noteWideMenu, TableViewScroll } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
-import { unsentNutrition } from "../widgets/unsent-nutrition.js";
-import { nutritionIcons } from "../widgets/nutrition-icons.js";
-import { nutritionDietLabels } from "../diet-labels.js";
-import type { LineNutrition } from "../api/kitchen-api.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
-import { optionAnswers } from "../widgets/option-snapshot.js";
-import { ContentLanguageController, formatDecimalInput } from "@waitron/ui";
+import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { MediaQueryController } from "@waitron/ui";
@@ -66,19 +58,14 @@ import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   allergenLabel,
-  conjunctionList,
   decimal,
   formatMoney,
   type BillSetMenuState,
-  type Decimal,
-  type PlacedDish,
   type Dining,
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
-import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import { countText, currentLocale, t } from "../i18n/t.js";
 import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
-import { lineProductName, productName } from "../widgets/product-name.js";
-import { kitchenExtraLabel, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { sellsFrom } from "../state/ended-menus.js";
 import "../widgets/basket.js";
@@ -103,7 +90,7 @@ import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/mod
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
 import { billLabel, overpaidOf, shownBills } from "../state/bill-state.js";
-import { lineAdjustTarget, tabLineGross } from "../state/adjust-target.js";
+import { lineAdjustTarget } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
   AllergyTabStop,
@@ -141,15 +128,14 @@ import { billRequestOf } from "../state/table-signals.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
-import { apartInSetMenus } from "../state/portion-groups.js";
-import { pickGroups, type PickGroups, type Picks } from "../state/portion-selection.js";
+import type { Picks } from "../state/portion-selection.js";
 import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
 import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
 import type { SplitGuestsDetail } from "../widgets/guest-count.js";
 import { TableOrderDock } from "./table-order-dock.js";
 import { printProblem } from "./table-print-problem.js";
-import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
+import type { DishSources } from "./table-order-sources.js";
 
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
@@ -191,11 +177,6 @@ export interface TakeOverDraftDetail {
   /** Set when Split a table's panel asked, with that panel's prompt: the bill the draft is on. */
   billId?: string;
   prompt?: object;
-}
-
-/** A dish the table's offers no longer hold has no name to show, so it reads as not offered. */
-function shownName(product: TillProduct): string {
-  return lineProductName(product) || t("basket.not_offered");
 }
 
 export type ActionVerb = TableVerb | "merge" | "move-dishes";
@@ -300,13 +281,7 @@ export interface ChangeLineDetail {
 export type ActionStep =
   "closed" | "pick" | "move-dishes" | "move-dishes-table" | "split-table" | "split-table-pick";
 
-export interface LinesIndex {
-  lines: readonly TabLine[];
-  byNo: Map<number, TabLine>;
-  children: Map<number, TabLine[]>;
-  /** The dishes an extra's station keeps from changing. */
-  extraForbidsChange: Set<number>;
-}
+export type { LinesIndex };
 
 @customElement("till-table-order-screen")
 export class TillTableOrderScreen extends LitElement {
@@ -519,6 +494,11 @@ export class TillTableOrderScreen extends LitElement {
   @state() private sentChangeOvertaken: NonNullable<
     TillTableOrderScreen["sentLinePending"]
   > | null = null;
+  readonly #lookups = new TableOrderLines({
+    lines: () => this.lines,
+    products: () => this.products,
+    draftAllergyMark: (line) => this.#draftDishes.draftAllergyMark(line),
+  });
   readonly #sent = TillTableOrderScreen.sentDishes(this);
 
   readonly #sentView = TillTableOrderScreen.sentView(this);
@@ -543,11 +523,11 @@ export class TillTableOrderScreen extends LitElement {
         return screen.#unprintedLineIds;
       },
       dishSources: () => screen.#dishSources(),
-      dishGroupsFor: (sources) => screen.#dishGroupsFor(sources),
+      dishGroupsFor: (sources) => screen.#lookups.dishGroupsFor(sources),
       discounts: () => screen.#discounts(),
-      nameForLine: (line) => screen.#nameForLine(line),
-      nutrition: (line) => screen.#nutrition(line),
-      lineGross: (line) => screen.#lineGross(line),
+      nameForLine: (line) => screen.#lookups.nameForLine(line),
+      nutrition: (line) => screen.#lookups.nutrition(line),
+      lineGross: (line) => screen.#lookups.lineGross(line),
       placeOrderPanels: () => screen.#placeOrderPanels(),
       requestFireGroup: (group) => screen.#serviceDialogs.requestFireGroup(group),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
@@ -602,14 +582,14 @@ export class TillTableOrderScreen extends LitElement {
       },
       draftStore: () => screen.#draftStore,
       shownBill: () => screen.#shownBill,
-      linesIndex: () => screen.#linesIndex(),
-      liveProduct: (line) => screen.#liveProduct(line),
-      nameForLine: (line) => screen.#nameForLine(line),
+      linesIndex: () => screen.#lookups.linesIndex(),
+      liveProduct: (line) => screen.#lookups.liveProduct(line),
+      nameForLine: (line) => screen.#lookups.nameForLine(line),
       setMenus: () => screen.#setMenus,
       allergy: () => screen.#allergy()?.snapshot ?? null,
       unprintedLineIds: () => screen.#unprintedLineIds,
-      adjustName: (line) => screen.#adjustName(line),
-      displayQty: (quantity) => screen.#displayQty(quantity),
+      adjustName: (line) => screen.#lookups.adjustName(line),
+      displayQty: (quantity) => screen.#lookups.displayQty(quantity),
       requestUnserve: (row, shown, members) =>
         screen.#serviceDialogs.requestUnserve(row, shown, members),
       openRecalled: (store, line) =>
@@ -719,7 +699,6 @@ export class TillTableOrderScreen extends LitElement {
   @state() private splitAsking = false;
   @state() private moveDishesPicks: Picks = new Set();
   @state() private moveDishesTo: DishDestination | undefined = undefined;
-  #dishGroups?: { sources: DishSources; groups: PickGroups };
   readonly #pickerOptions = TillTableOrderScreen.pickerOptions(this);
   readonly #splitPanel = new TableOrderSplitPanel(this.#pickerOptions);
   readonly #moveDishes = new TableOrderMoveDishes(this.#pickerOptions);
@@ -845,9 +824,9 @@ export class TillTableOrderScreen extends LitElement {
       stepFocusPending: () => screen.#actionWindow.stepFocusPending,
       clearRelocation: () => screen.#actionWindow.clearRelocation(),
       allergy: () => screen.#allergy()?.snapshot ?? null,
-      nameForLine: (line) => screen.#nameForLine(line),
-      waitingMark: (line) => screen.#waitingMark(line),
-      pickContents: (line, dishes, lines) => screen.#pickContents(line, dishes, lines),
+      nameForLine: (line) => screen.#lookups.nameForLine(line),
+      waitingMark: (line) => screen.#lookups.waitingMark(line),
+      pickContents: (line, dishes, lines) => screen.#lookups.pickContents(line, dishes, lines),
       money: (amount) => screen.#money(amount),
       leavingActions: (choose) => screen.#actionWindow.leavingActions(choose),
       prepareRelocation: (verb, table, proceed) =>
@@ -857,7 +836,7 @@ export class TillTableOrderScreen extends LitElement {
         screen.#actionWindow.sendTableAction(verb, table, prompt),
       shownBillLabel: () => screen.#shownBillLabel(),
       dishSources: () => screen.#dishSources(),
-      dishGroupsFor: (sources) => screen.#dishGroupsFor(sources),
+      dishGroupsFor: (sources) => screen.#lookups.dishGroupsFor(sources),
       tableTargets: () => screen.#actionWindow.tableTargets(),
       otherOpenBills: () => screen.#actionWindow.otherOpenBills(),
       watchActions: () => screen.#actionWindow.watchActions(),
@@ -920,7 +899,7 @@ export class TillTableOrderScreen extends LitElement {
       },
       orderShown: () => screen.view === "order",
       showOrder: () => screen.#viewScroll.showOrder(),
-      lineSummary: (line, nameClass) => screen.#lineSummary(line, nameClass),
+      lineSummary: (line, nameClass) => screen.#lookups.lineSummary(line, nameClass),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
   }
@@ -966,7 +945,7 @@ export class TillTableOrderScreen extends LitElement {
       },
       draftLines: () => screen.#pay.billDraftLines(screen.#draftStore),
       held: () => screen.#undo.held,
-      nameForLine: (line) => screen.#nameForLine(line),
+      nameForLine: (line) => screen.#lookups.nameForLine(line),
       adjustable: () => screen.#adjustable(),
     });
   }
@@ -1273,7 +1252,7 @@ export class TillTableOrderScreen extends LitElement {
         return screen.#setMenu.quotedBill?.total;
       },
       refusals: screen.#refusals,
-      nameForLine: (line) => screen.#nameForLine(line),
+      nameForLine: (line) => screen.#lookups.nameForLine(line),
       money: (amount) => screen.#money(amount),
       finishRefusal: () => screen.#billDocuments.finishRefusal(),
       mealEndOutcome: () => screen.#billDocuments.outcome(),
@@ -1300,8 +1279,6 @@ export class TillTableOrderScreen extends LitElement {
     return this.#pay.unsentAdds();
   }
 
-  /** Memoised so a render triggered by a draft change does not recompute every line's gross. */
-  #lineGrossByLineNo = new Map<number, Decimal>();
   #heldGroupIds?: ReadonlySet<string>;
   /** The party's bill on screen, when {@link bills} lists it. */
   #shownBill: PartyBill | undefined;
@@ -1361,12 +1338,9 @@ export class TillTableOrderScreen extends LitElement {
     this.#move.closeIfStale();
     this.#takeOver.watchReply();
     // The gross map is filled BEFORE the total is summed from it below.
-    if (changed.has("lines") || this.#pay.store === undefined)
-      this.#lineGrossByLineNo = new Map(
-        this.lines.map((line) => [line.lineNo, tabLineGross(line)]),
-      );
+    if (changed.has("lines") || this.#pay.store === undefined) this.#lookups.rebuildGross();
     this.#shownBill = this.bills.find((bill) => bill.workingOrderId === this.orderId);
-    this.#pay.refreshStore(changed, (line) => this.#lineGross(line));
+    this.#pay.refreshStore(changed, (line) => this.#lookups.lineGross(line));
     this.#moveDishes.tidyPicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
@@ -1506,32 +1480,6 @@ export class TillTableOrderScreen extends LitElement {
     if (notice !== null) await this.#scrollIntoViewOnceDrawn(notice);
   }
 
-  #lineGross(line: TabLine): Decimal {
-    return this.#lineGrossByLineNo.get(line.lineNo)!;
-  }
-
-  /** The STAFF label the server froze onto the line, falling back to the live menu, then to the raw
-   * id for a product deactivated since the line was added. */
-  #nameForLine(line: TabLine): string {
-    return line.name ?? this.#nameFor(line.productId);
-  }
-
-  /** `productId` cannot tell a child extras row from a dish, because a child carries the PICKED
-   * product. */
-  #isChild(line: TabLine): boolean {
-    return (line.parentLineNo ?? null) !== null;
-  }
-
-  #nameFor(productId: string | null): string {
-    if (productId === null) return "";
-    const product = this.products.find((candidate) => candidate.id === productId);
-    return product ? productName(product) : productId;
-  }
-
-  #displayQty(quantity: string): string {
-    return trimQuantity(quantity);
-  }
-
   refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
     this.#draftDishes.refreshDraftRouting(store, sent);
   }
@@ -1544,72 +1492,11 @@ export class TillTableOrderScreen extends LitElement {
     this.#draftDishes.answerDeadEnds(sent, answer, checkId);
   }
 
-  /** Built from {@link lines} as they are when read, not at the last redraw: a press can land
-   * between a new `lines` and the redraw that shows it. */
-  #linesIndexed?: LinesIndex;
-
-  #linesIndex(): LinesIndex {
-    if (this.#linesIndexed?.lines !== this.lines) {
-      const extraForbidsChange = new Set<number>();
-      const children = new Map<number, TabLine[]>();
-      for (const row of this.lines) {
-        if (row.parentLineNo == null) continue;
-        if (!stationAllowsChange(row)) extraForbidsChange.add(row.parentLineNo);
-        const kept = children.get(row.parentLineNo);
-        if (kept === undefined) children.set(row.parentLineNo, [row]);
-        else kept.push(row);
-      }
-      this.#linesIndexed = {
-        lines: this.lines,
-        byNo: new Map(this.lines.map((line) => [line.lineNo, line])),
-        children,
-        extraForbidsChange,
-      };
-    }
-    return this.#linesIndexed;
-  }
-
-  #productIndex?: {
-    products: readonly TillProduct[];
-    byOffer: Map<string, TillProduct>;
-    byId: Map<string, TillProduct>;
-  };
-
-  #liveProduct(line: TabLine): TillProduct | undefined {
-    if (this.#productIndex?.products !== this.products) {
-      const byOffer = new Map<string, TillProduct>();
-      const byId = new Map<string, TillProduct>();
-      for (const product of this.products) {
-        if (product.menuItemId !== undefined && !byOffer.has(product.menuItemId))
-          byOffer.set(product.menuItemId, product);
-        if (!byId.has(product.id)) byId.set(product.id, product);
-      }
-      this.#productIndex = { products: this.products, byOffer, byId };
-    }
-    const { byOffer, byId } = this.#productIndex;
-    const productId = line.parentProductId ?? line.productId;
-    return (
-      (line.menuItemId === null ? undefined : byOffer.get(line.menuItemId)) ??
-      (productId === null ? undefined : byId.get(productId))
-    );
-  }
-
   /** A bill with no party is adjusted from the counter's basket, not from this screen. */
   #adjustable(): boolean {
     return (
       this.party !== null && (this.#shownBill === undefined || this.#shownBill.status === "open")
     );
-  }
-
-  /** A dish's name, and an extra's with its dish's, so two extras of one name can be told apart. */
-  #adjustName(line: TabLine): string {
-    const dish = this.#isChild(line) ? this.#linesIndex().byNo.get(line.parentLineNo!) : undefined;
-    return dish === undefined
-      ? this.#nameForLine(line)
-      : fill(t("table.extra_of"), {
-          extra: this.#nameForLine(line),
-          dish: this.#nameForLine(dish),
-        });
   }
 
   #adjust(kind: AdjustKind, target: AdjustTarget, refocus?: () => void): void {
@@ -1750,7 +1637,7 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#takeOver.panels(draft)}
         ${retainedDraftPanel(
           this,
-          (line) => this.#lineSummary(line, "other-draft-name"),
+          (line) => this.#lookups.lineSummary(line, "other-draft-name"),
           (candidate, apply) => this.#dispatch("resolve-draft-candidate", { candidate, apply }),
         )}
       </div>
@@ -1780,29 +1667,6 @@ export class TillTableOrderScreen extends LitElement {
         workingOrderId: billId,
         ...detail,
       } satisfies SwitchBillDetail);
-  }
-
-  /** A line's name and quantity, its staff answers, its extras and its note. A dish or pick the
-   * table's offers no longer hold has no name to show, so it reads as not offered. */
-  #lineSummary(line: OrderLine, nameClass: string): TemplateResult {
-    const name = shownName(line.product);
-    const quantity = formatDecimalInput(this.#displayQty(line.quantity), currentLocale());
-    const mark = this.#draftDishes.draftAllergyMark(line);
-    return html`<span class=${nameClass}>${name}${this.#nutrition(line)}${mark} ×${quantity}</span>
-      ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map(
-        (answer) => html`<span class="modifier-answer">${answer}</span>`,
-      )}
-      ${(line.extras ?? []).map(
-        (extra) =>
-          html`<span class="modifier-answer"
-            >${kitchenExtraLabel({ name: extra.name || t("basket.not_offered"), perDish: extra.quantity })}</span
-          >`,
-      )}
-      ${
-        line.note === undefined
-          ? nothing
-          : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`
-      }`;
   }
 
   get historyPane(): "order" | "menu" {
@@ -1868,17 +1732,6 @@ export class TillTableOrderScreen extends LitElement {
     return formatMoney(decimal(amount), currentLocale());
   }
 
-  #nutrition(line: OrderLine | { nutrition?: LineNutrition }) {
-    if ("product" in line) {
-      const own = unsentNutrition(line);
-      return nutritionIcons(own.allergens, own.dietaryDeclarations);
-    }
-    return nutritionIcons(
-      line.nutrition?.allergens,
-      nutritionDietLabels(undefined, line.nutrition?.dietaryDeclarations),
-    );
-  }
-
   /** No serve is sent while another command is out or the dishes on the table are unread. */
   #serveRefused(): boolean {
     return !this.isConnected || this.busy || this.groupCommandBusy || this.currentOrdersUnread;
@@ -1891,13 +1744,6 @@ export class TillTableOrderScreen extends LitElement {
 
   #dispatch(type: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
-  }
-
-  /** The word the order screen gives a held dish, and the course it waits for when it has one. */
-  #waitingMark(line: TabLine): string {
-    if (line.waitsInHeldGroup !== true) return "";
-    const held = t("table.group_held");
-    return line.course === undefined ? held : `${held} · ${line.course.name}`;
   }
 
   @state() private relocationRefusal = "";
@@ -2079,27 +1925,6 @@ export class TillTableOrderScreen extends LitElement {
       setMenus: this.#setMenus,
       discounts: this.#shownBill?.discounts ?? NO_DISCOUNTS,
     };
-  }
-
-  #dishGroupsFor(sources: DishSources): PickGroups {
-    const grouped = this.#dishGroups;
-    if (grouped !== undefined && sameSources(grouped.sources, sources)) return grouped.groups;
-    const keyOf = apartInSetMenus(sources.setMenus, fallbackPortionKeys(sources));
-    const groups = pickGroups(sources.lines, keyOf, sources.balance);
-    this.#dishGroups = { sources, groups };
-    return groups;
-  }
-
-  #pickContents(line: TabLine, dishes: readonly PlacedDish[], lines: readonly TabLine[]): string {
-    const names = dishes
-      .filter(({ setMenuLineId }) => setMenuLineId === line.id)
-      .flatMap(({ lineId }) => {
-        const dish = lines.find(({ id }) => id === lineId);
-        return dish === undefined ? [] : [this.#nameForLine(dish)];
-      });
-    return names.length > 0
-      ? fill(t("table.move_dishes_includes"), { dishes: conjunctionList(names, currentLocale()) })
-      : "";
   }
 }
 

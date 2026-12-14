@@ -13,7 +13,7 @@ const otherSurfaces = {
   "apps/dashboard/src/widgets/order-detail-dialog.ts": 1,
   "apps/server/src/kitchen-ticket-items.ts": 1,
   "apps/server/src/order-group-reads.ts": 1,
-  "apps/till/src/screens/till-table-order-screen.ts": 1,
+  "apps/till/src/screens/till-table-order-lines.ts": 1,
   "apps/till/src/screens/till-table-order-service-dialogs.ts": 3,
   "apps/till/src/widgets/cancel-sheet.ts": 1,
   "apps/till/src/widgets/dead-ends-section.ts": 1,

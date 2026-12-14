@@ -559,6 +559,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
   Counter and Table Order share the dish browser binding. Table Order keeps pane changes with
   menu scrolling and measures the bottom bar in the file that draws it.
+  Table Order keeps dish lookups and labels together in one file.
   The Floor now fits within 1,000 lines. Its table dialogs, refusal sentences and zone calculation
   each have their own file.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
