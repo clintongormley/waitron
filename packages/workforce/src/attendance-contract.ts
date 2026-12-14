@@ -222,3 +222,14 @@ export interface AttendanceExportOptions {
   available: boolean;
   canExportAll: boolean;
 }
+
+export type SignInClockAction = "in" | "break-end";
+
+/** The clock prompt a till shows after a sign-in, or false for none. */
+export function signInClockAction(clock: {
+  state: "out" | "working" | "on_break";
+  firstClockIn: boolean;
+}): SignInClockAction | false {
+  if (clock.state === "on_break") return "break-end";
+  return clock.state === "out" && clock.firstClockIn ? "in" : false;
+}

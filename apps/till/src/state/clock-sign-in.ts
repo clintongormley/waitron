@@ -1,11 +1,11 @@
-import type { TillClockState } from "../api/attendance-api.js";
+import type { SignInClockAction } from "@waitron/workforce/attendance-contract";
 import type { TillApi } from "../api/client.js";
 import { codeHasWords, codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { AttendanceSnapshot } from "./attendance.js";
 import type { ClockingSnapshot, TillClockAction } from "./clocking.js";
 
-export type SignInClockAction = "in" | "break-end";
+export { signInClockAction, type SignInClockAction } from "@waitron/workforce/attendance-contract";
 
 export interface ClockIntent {
   action: TillClockAction;
@@ -29,11 +29,6 @@ export function matchesClockIntent(
     intent.session === session &&
     intent.api === api
   );
-}
-
-export function signInClockAction(state: TillClockState): SignInClockAction | false {
-  if (state.state === "on_break") return "break-end";
-  return state.state === "out" && state.firstClockIn ? "in" : false;
 }
 
 export function breakPromptCanClose(
