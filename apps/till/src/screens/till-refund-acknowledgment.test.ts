@@ -136,6 +136,7 @@ it.each([
   ["failed", "en-GB", "failed"],
   ["pending", "ca-ES", t("tender_refund.pending", "ca-ES")],
   ["failed", "ca-ES-valencia", t("tender_refund.failed", "ca-ES-valencia")],
+  ["pending", "gl-ES", "A devolución está pendente de confirmación."],
 ] as const)(
   "never presents a %s refund as a completed acknowledgment in %s",
   async (state, language, expected) => {

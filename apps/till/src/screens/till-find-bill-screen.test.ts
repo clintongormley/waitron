@@ -160,6 +160,16 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+it("shows the Galician bill list and keeps staff names in the filter", async () => {
+  const { el } = await mount(answering([transactionRow()]), "gl-ES");
+  await ready(el);
+
+  expect(topBar(el).heading).toBe("Busca unha conta");
+  const staff = await openSheet(el, "staff");
+  expect(rowLabel(staff.querySelector('[data-choice="any"]')!)).toBe("Calquera persoa");
+  expect(rowLabel(staff.querySelector('[data-choice="staff-2"]')!)).toBe("Former worker");
+});
+
 it("formats both lists in the venue time zone even when the browser uses another day", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T09:45:00.000Z"));
@@ -734,6 +744,7 @@ it.each([
   ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
   ["ca-ES", t("find_page.transaction_search", "ca-ES")],
   ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
+  ["gl-ES", "Número, mesa, nome, tarxeta ou importe"],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {

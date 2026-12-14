@@ -1011,6 +1011,11 @@ const topics: {
     ),
   },
   {
+    name: "Galician till Find a bill",
+    english: tillFindBill(tillEnglish),
+    base: tillFindBill(tillCatalogues["gl-ES"]),
+  },
+  {
     name: "Galician till Pay",
     english: tillPay(tillEnglish),
     base: tillPay(tillCatalogues["gl-ES"]),
