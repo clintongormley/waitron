@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
-import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
@@ -88,8 +88,7 @@ export function mountBillReopenApi(
       const cfg = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const how = CLOSE_HOW.get(body.how as string);
-      if (how === undefined) throw new AppError("management.request_invalid", { field: "how" });
+      const how = CLOSE_HOW[requireEnum(body.how, "how", ["unchanged", "print", "email"])];
       // The close prints on the till's own receipt printer, as Print the bill does.
       if (body.printerId !== undefined)
         throw new AppError("management.request_invalid", { field: "printerId" });
@@ -148,11 +147,11 @@ export function mountBillReopenApi(
   }
 }
 
-const CLOSE_HOW = new Map<string, ReopenCloseHow>([
-  ["unchanged", "unchanged"],
-  ["print", "printed"],
-  ["email", "emailed"],
-]);
+const CLOSE_HOW = {
+  unchanged: "unchanged",
+  print: "printed",
+  email: "emailed",
+} as const satisfies Record<string, ReopenCloseHow>;
 
 /** The bill `id`'s party, once its revision is `expectedRevision`. */
 async function requireRevisionOf(
