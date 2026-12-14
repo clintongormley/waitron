@@ -5,7 +5,8 @@ import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
 import { overpaidOf, reservedOf } from "../state/bill-state.js";
-import { uncertainPayment } from "./payment-taken.js";
+import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
+import { lateCardRefusal, paymentTaken, refundNotice } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { billTotalPair } from "./bill-total-pair.js";
@@ -40,7 +41,7 @@ export function paymentsOnlyView(
 }
 
 /** A locked confirmation's title; its message is the step's own, under the form. */
-export function unreadPayConfirmation(
+function unreadPayConfirmation(
   locked: boolean,
   refusal: PayRefusal | null,
 ): TemplateResult | typeof nothing {
@@ -58,19 +59,23 @@ export function payCreditNotice(credit: string | null): TemplateResult | typeof 
     : html`<p class="credited" role="status" data-pay-credited>${credit}</p>`;
 }
 
-/** A handheld's card still in progress, and money the bill holds for cards in progress. */
-export function payHeldNotices(
-  balance: BillBalance | null,
-  pending: string | undefined,
-): TemplateResult | typeof nothing {
-  const reserved = reservedOf(balance);
-  if (pending === undefined && reserved === null) return nothing;
-  return html`${pending !== undefined ? uncertainPayment(pending) : nothing}
-  ${
-    reserved === null
-      ? nothing
-      : html`<p class="muted" data-pay-reserved>${t("bill_pay.reserved")} · ${money(reserved)}</p>`
-  }`;
+export function paymentResult(
+  pay: TillBillPayDialog,
+  way: PayWay | undefined,
+  payments: TemplateResult | typeof nothing,
+  step: SheetView,
+  next: boolean,
+): SheetView {
+  const taken = paymentTaken(
+    lateCardRefusal(pay) ? null : pay.taken,
+    pay.handheld,
+    pay.showsTaken ? pay.paymentSlip : undefined,
+    way === "items" && pay.balance?.beingPaidOn !== undefined,
+  );
+  const body = html`${billPayBalance(pay.balance)} ${payCaptureWarning(pay.balance?.captureWarning)}
+  ${taken} ${refundNotice(pay.refunded)} ${payments}
+  ${next ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
+  return { body, actions: step.actions };
 }
 
 export function payCaptureWarning(

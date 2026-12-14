@@ -34,7 +34,7 @@ import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
   lateCardRefusal,
   nextPaymentActions,
-  paymentTaken,
+  payHeldNotices,
   refundNotice,
   uncertainPayment,
   type PayTaken,
@@ -47,6 +47,7 @@ import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
   quietPay,
   quietPayFit,
+  secondCardPay,
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
@@ -117,13 +118,11 @@ import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-e
 import type { PayChild } from "../till-history-steps.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import {
-  billPayBalance,
+  paymentResult,
   payCaptureWarning,
   payCreditNotice,
-  payHeldNotices,
   paymentsList,
   paymentsOnlyView,
-  unreadPayConfirmation,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { paidFeedback, sharePaidScreen } from "./share-paid.js";
@@ -349,8 +348,8 @@ export class TillBillPayDialog extends LitElement {
   /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
   #afterTaken: "next" | "editing" | null = null;
-  /** The payment last taken paid for items, which wait for its card on a bill of their own. */
-  #takenForItems = false;
+  /** Pay returns to Whole bill while a card is pending. Paid still belongs to the original choice. */
+  #takenWay?: PayWay;
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
@@ -661,7 +660,7 @@ export class TillBillPayDialog extends LitElement {
       this.#run.received(changed.get("taken") as PayTaken, this.#printer());
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
-      this.#takenForItems = asked?.choice.kind === "items";
+      if (!this.taken.settled) this.#takenWay = asked?.choice.kind ?? this.chosenWay;
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       const sent = this.#sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
@@ -761,6 +760,7 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#afterTaken = null;
     this.#startAgain();
+    if (taken?.pending !== undefined && this.#widePending) this.chosenWay = "whole";
     if (taken !== null && (this.handheld || (this.#splitsOnScreen && taken.pending === undefined)))
       this.#offerNext(taken);
     else if (taken !== null) this.#run.end();
@@ -1018,9 +1018,8 @@ export class TillBillPayDialog extends LitElement {
     this.#emit("bill-pay-preview", this.#request());
   }
 
-  #takeSecondCard(): void {
-    if (!this.isConnected || !this.#active || this.busy || !this.askingSecondCard) return;
-    this.#send();
+  get #widePending(): boolean {
+    return this.#splitsOnScreen && !this.handheld && this.taken?.pending !== undefined;
   }
 
   get #opening(): boolean {
@@ -1033,10 +1032,12 @@ export class TillBillPayDialog extends LitElement {
       !this.nextOffered &&
       !this.confirmationLocked &&
       (this.taken === null ||
+        this.#widePending ||
+        this.#afterTaken === "editing" ||
         (this.#afterTaken === "next" &&
           (this.#splitsOnScreen || paidContribution(this.balance, this.taken) !== undefined))) &&
       this.preview === null &&
-      !this.askingSecondCard
+      (!this.askingSecondCard || this.#splitsOnScreen)
     );
   }
 
@@ -1277,7 +1278,30 @@ export class TillBillPayDialog extends LitElement {
     return this.#quoteForChoice()?.applied ?? this.#quietAmount();
   }
 
+  #secondCard() {
+    return secondCardQuestion(
+      this.busy,
+      () => this.#backFromChild("second-card"),
+      () => {
+        if (this.isConnected && this.#active && !this.busy && this.askingSecondCard) this.#send();
+      },
+    );
+  }
+
   #quietPay(): TemplateResult {
+    if (this.askingSecondCard)
+      return secondCardPay(
+        this,
+        this.#openingQuote()?.preview?.charged,
+        this.#equipmentRow(this.method === "card"),
+        this.#payments(),
+        this.#secondCard(),
+        () => this.#backFromChild("second-card"),
+        () => {
+          this.#retireSecondCard();
+          this.#quietMethod("cash");
+        },
+      );
     if (this.zeroClose)
       return quietZeroPay(this, this.zeroClose, this.#money("0.00"), () => this.#requestClose());
     if (this.#takeOff.shown)
@@ -1352,10 +1376,8 @@ export class TillBillPayDialog extends LitElement {
         wrapBack: true,
         close: () => this.#backFromChild("items"),
         body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
-          ${reading}
-          ${this.#notices(payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined))}
-          ${this.#wayFields(errors, itemsUnpriced)}`,
-        actions: html`<wt-form-actions .error=${this.#messages.bottom(errors)}
+          ${reading} ${this.#notices(this.#held())} ${this.#wayFields(errors, itemsUnpriced)}`,
+        actions: html`<wt-form-actions .error=${this.#messages.bottom(errors) || this.#late}
             >${recoveryLink(this.#shownRefusal)}</wt-form-actions
           >${itemsContinue(pickedCount, base, this.busy || !quoted, () => {
             if (this.busy || this.#openingQuote() !== quote || !quoted) return;
@@ -1423,11 +1445,7 @@ export class TillBillPayDialog extends LitElement {
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
-      body: html`${this.#notices(
-        payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
-        !this.rowOpen,
-        true,
-      )}
+      body: html`${this.#notices(this.#held(), !this.rowOpen, true)}
       ${
         this.quietTip
           ? partItems
@@ -1469,7 +1487,7 @@ export class TillBillPayDialog extends LitElement {
       ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${this.#messages.bottom(errors)}
+      actions: html`<wt-form-actions .error=${this.#messages.bottom(errors) || this.#late}
           >${recoveryLink(this.#shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
@@ -1521,6 +1539,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #openAmount(value = ""): void {
+    if (this.#widePending) this.#afterTaken = "editing";
     this.#chooseWay("contribution");
     this.typedAmountValue = value;
     this.ownReceipt = false;
@@ -1536,10 +1555,8 @@ export class TillBillPayDialog extends LitElement {
     return amountPay(this, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
-      notices: this.#notices(
-        payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
-      ),
-      feedback: html`<wt-form-actions .error=${this.#messages.bottom(new Map())}
+      notices: this.#notices(this.#held()),
+      feedback: html`<wt-form-actions .error=${this.#messages.bottom(new Map()) || this.#late}
         >${recoveryLink(this.#shownRefusal)}</wt-form-actions
       >`,
       back: () => this.#backFromChild("amount"),
@@ -1675,7 +1692,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #paidContribution() {
-    return this.quiet && this.chosenWay === "contribution" && this.showsTaken && this.#owing()
+    return this.quiet && this.#takenWay === "contribution" && this.showsTaken && this.#owing()
       ? paidContribution(this.balance, this.taken)
       : undefined;
   }
@@ -1858,6 +1875,10 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
+  #held() {
+    return payHeldNotices(this, this.#afterTaken === "editing");
+  }
+
   #notices(
     between: TemplateResult | typeof nothing = nothing,
     notice = true,
@@ -1912,7 +1933,7 @@ export class TillBillPayDialog extends LitElement {
     const shown = {
       refusal: this.#messages.cash(),
       notices: this.#noticeList([
-        payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
+        this.#held(),
         quote?.preview ? itemsReceiptWarning(quote.preview, this) : nothing,
       ]),
     };
@@ -1969,17 +1990,12 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #body(): SheetView {
-    const step = this.nextOffered ? this.#nextActions() : this.#step();
-    const taken = paymentTaken(
-      lateCardRefusal(this) ? null : this.taken,
-      this.handheld,
-      this.showsTaken ? this.paymentSlip : undefined,
-      this.#takenForItems && this.balance?.beingPaidOn !== undefined,
-    );
-    const body = html`${billPayBalance(this.balance)}
-    ${payCaptureWarning(this.balance?.captureWarning)} ${taken} ${refundNotice(this.refunded)}
-    ${this.#payments()} ${step.body}`;
-    return { body, actions: step.actions };
+    const step = this.nextOffered
+      ? this.#nextActions()
+      : this.asked === null || this.preview === null
+        ? this.#form()
+        : this.#confirmStep(this.asked, this.preview);
+    return paymentResult(this, this.#takenWay, this.#payments(), step, this.nextOffered);
   }
 
   #nextActions(): SheetView {
@@ -2019,17 +2035,6 @@ export class TillBillPayDialog extends LitElement {
       busy: this.busy,
       emit: (type, detail) => this.#emit(type, detail),
     });
-  }
-
-  #step(): SheetView {
-    const step =
-      this.asked === null || this.preview === null
-        ? this.#form()
-        : this.#confirmStep(this.asked, this.preview);
-    return {
-      body: html`${unreadPayConfirmation(this.confirmationLocked, this.refusal)}${step.body}`,
-      actions: step.actions,
-    };
   }
 
   #scope(): string {
@@ -2113,10 +2118,13 @@ export class TillBillPayDialog extends LitElement {
     });
   }
 
+  get #late(): string {
+    return this.#feedback.shows("late") ? lateCardRefusal(this) : "";
+  }
+
   #form(): SheetView {
     const own = this.#entryErrors();
     const errors = this.#messages.fieldErrors(own);
-    const late = this.#feedback.shows("late") ? lateCardRefusal(this) : "";
     return billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
@@ -2125,16 +2133,10 @@ export class TillBillPayDialog extends LitElement {
       deferred: this.#deferred(),
       wayFields: this.#wayFields(errors),
       methodFields: this.#methodFields(errors),
-      secondCard: this.askingSecondCard
-        ? secondCardQuestion(
-            this.busy,
-            () => this.#backFromChild("second-card"),
-            () => this.#takeSecondCard(),
-          )
-        : nothing,
+      secondCard: this.askingSecondCard ? this.#secondCard() : nothing,
       notice: this.#methods().length === 0 ? this.#notice() : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.bottom(errors) || late,
+      bottom: this.#messages.bottom(errors) || this.#late,
       disabled:
         this.busy ||
         own.size > 0 ||

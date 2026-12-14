@@ -1761,6 +1761,11 @@ After the final payment, choose the
 [document to give the guest](table-service.md#settlement-document). Finishing a table is a
 separate action after payment.
 
+**The reader hasn't answered.** On a wide till, **Pay** shows how much the card holds and
+how much you can still take. On a phone, press **Take the next** to continue if there's money
+left to pay. If you choose **An amount** for the next guest, you can keep typing while the
+earlier card's result comes in. Check that result before you charge the same guest again.
+
 **Another phone is taking payment.** **Card payment in progress** is money already reserved for
 that card, so it is taken off **Still to pay**. On a €70 bill with a €30 card out, another phone
 can take the remaining €40. It cannot pay the reserved €30 again towards the bill. If no balance

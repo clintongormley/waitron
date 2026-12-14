@@ -1870,6 +1870,12 @@ continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras e
 último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
 aparte, después del cobro.
 
+**El lector no ha respondido.** En una caja de pantalla grande, **Cobrar** muestra cuánto
+se reserva para la tarjeta y cuánto puedes cobrar todavía. En un teléfono, pulsa **Cobrar al
+siguiente** para continuar si queda algo por pagar. Si eliges **Una cantidad** para el siguiente
+comensal, puedes seguir escribiendo mientras llega el resultado de la tarjeta anterior.
+Comprueba ese resultado antes de volver a cobrar al mismo comensal.
+
 **Otro teléfono está cobrando.** **Pago con tarjeta en curso** es dinero reservado para esa
 tarjeta, por lo que se resta de **Queda por pagar**. En una cuenta de 70 € con un cobro de 30 €
 en curso, otro teléfono puede cobrar los 40 € restantes. No puede volver a descontar de la cuenta

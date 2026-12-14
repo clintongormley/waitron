@@ -5,7 +5,8 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { fill, t } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
 import { mainLast } from "./sideways-foot.js";
@@ -264,6 +265,28 @@ export function quietPay(panel: {
     </div>
     <div class="quiet-pay-footer" slot="footer">${panel.actions}</div>
   </wt-full-screen-panel>`;
+}
+
+export function secondCardPay(
+  pay: { billName: string; busy: boolean; takesCash: boolean },
+  charged: string | null | undefined,
+  equipment: TemplateResult | typeof nothing,
+  payments: TemplateResult | typeof nothing,
+  question: TemplateResult,
+  back: () => void,
+  cash: () => void,
+): TemplateResult {
+  return quietPay({
+    title: t("action.pay"),
+    subtitle: pay.billName,
+    back: t("action.back"),
+    wrapBack: false,
+    close: back,
+    amount: charged ? formatMoney(charged, currentLocale()) : undefined,
+    body: html`${equipment} ${payments}`,
+    actions: html`${question}
+    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
+  });
 }
 
 export function quietZeroPay(

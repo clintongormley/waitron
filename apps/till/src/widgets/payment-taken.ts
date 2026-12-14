@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { reservedOf } from "../state/bill-state.js";
 import { takenPayment, type PaidItems } from "../state/items-paid.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -73,6 +74,22 @@ export function nextPaymentActions(next: {
       </wt-button>
     </wt-form-actions>`,
   };
+}
+
+export function payHeldNotices(
+  pay: Pick<TillBillPayDialog, "handheld" | "taken" | "balance">,
+  editing: boolean,
+): TemplateResult | typeof nothing {
+  const reserved = reservedOf(pay.balance);
+  if (editing && pay.taken?.settled) return paymentTaken(pay.taken, false, undefined, false);
+  const pending = lateCardRefusal(pay) ? undefined : pay.taken?.pending;
+  if (pending === undefined && reserved === null) return nothing;
+  return html`${pending !== undefined ? uncertainPayment(pending) : nothing}
+  ${
+    reserved === null
+      ? nothing
+      : html`<p class="muted" data-pay-reserved>${t("bill_pay.reserved")} · ${money(reserved)}</p>`
+  }`;
 }
 
 export function lateCardRefusal(

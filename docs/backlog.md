@@ -519,6 +519,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   Bring the venue's Other card machines picker to ordinary Counter payments and Find a bill.
+  The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
+  a payment in another dialog, and unprinted parked Counter bills (A1988-2).
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** A cash refund of a card payment needs Give cash refunds. The till asks a

@@ -645,6 +645,11 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
+When a card is still in progress, use [`secondCardPay()`](../../apps/till/src/widgets/quiet-pay.ts)
+for Table Pay's second-card question. Pass the quoted charge, equipment, payment list and
+`secondCardQuestion()` with its Back and Take another actions. The caller handles navigation
+and Cash where offered. Only **Take another** submits the card.
+
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one
 that does not fit unless `--wt-foot-actions-wrap` is `nowrap`. Each button's words are balanced
