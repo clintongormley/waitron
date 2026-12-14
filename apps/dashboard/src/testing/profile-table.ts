@@ -16,6 +16,22 @@ export function profilePrinterTable(screen: DeviceProfilesScreen) {
   );
 }
 
+/** The printer table's own loading block, or null when the table is absent or not loading. */
+export function profilePrinterLoading(screen: DeviceProfilesScreen) {
+  return (
+    profilePrinterTable(screen)?.shadowRoot?.querySelector<HTMLElement>(".table-loading") ?? null
+  );
+}
+
+/** The printer table's empty sentence, or null when the table is absent or has rows. */
+export function profileNoPrinters(screen: DeviceProfilesScreen) {
+  return (
+    profilePrinterTable(screen)?.shadowRoot?.querySelector<HTMLElement>(
+      ".empty .empty-read-message",
+    ) ?? null
+  );
+}
+
 export function profilePrinterControl<T extends HTMLElement = HTMLElement>(
   screen: DeviceProfilesScreen,
   id: string,

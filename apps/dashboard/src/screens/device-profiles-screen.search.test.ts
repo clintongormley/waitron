@@ -7,7 +7,7 @@ import {
   mountProfileApp,
   profileScreen,
 } from "../testing/device-settings-fixture.js";
-import { profilePrinterTable } from "../testing/profile-table.js";
+import { profilePrinterLoading, profilePrinterTable } from "../testing/profile-table.js";
 import * as editor from "./device-profiles-screen.js";
 afterEach(() => {
   cleanupWidgets();
@@ -56,9 +56,7 @@ it.each(["en-GB", "es-ES"])(
         });
         const screen = profileScreen(app);
         await expect.poll(() => screen.shadowRoot!.querySelector("[name=name]")).toBeTruthy();
-        await expect
-          .poll(() => screen.shadowRoot!.querySelector("[data-test=printers-loading]"))
-          .toBeNull();
+        await expect.poll(() => profilePrinterLoading(screen)).toBeNull();
         if (formFactor !== "kds" && equipment !== "empty")
           await expect.poll(() => profilePrinterTable(screen)).toBeTruthy();
         if (formFactor !== "kds" && equipment === "full")

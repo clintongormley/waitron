@@ -8,7 +8,6 @@ import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
-import { FirstListRead } from "./first-list-read.js";
 import type { DashboardQueries } from "../api/query-controller.js";
 import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 
@@ -61,7 +60,7 @@ interface PrinterListEntry<L extends PrinterList> {
   defaultValue: string;
 }
 
-export type PrinterRead = "printers" | "pages";
+type PrinterRead = "printers" | "pages";
 
 /** Both printer reads must answer before the lists are drawn. */
 export class PrinterListReads {
@@ -89,31 +88,31 @@ export class PrinterListReads {
         queries.watchSent(
           "listPrinters",
           [],
-          (read) => this.send("printers", read),
+          (read) => this.#send("printers", read),
           (value) => {
             apply.printers(value);
-            this.answered("printers");
+            this.#answer("printers");
           },
         ),
       again("listPagePrinters") &&
         queries.watchSent(
           "listPagePrinters",
           [],
-          (read) => this.send("pages", read),
+          (read) => this.#send("pages", read),
           (value) => {
             apply.pages(value);
-            this.answered("pages");
+            this.#answer("pages");
           },
         ),
     ];
   }
 
-  answered(read: PrinterRead): void {
+  #answer(read: PrinterRead): void {
     this.#answered.add(read);
     this.host.requestUpdate();
   }
 
-  async send<T>(read: PrinterRead, send: () => Promise<T>): Promise<T> {
+  async #send<T>(read: PrinterRead, send: () => Promise<T>): Promise<T> {
     this.#sending.add(read);
     this.host.requestUpdate();
     try {
@@ -125,21 +124,11 @@ export class PrinterListReads {
   }
 }
 
-export interface PrinterListState {
+interface PrinterListsProps<L extends PrinterList> {
   loading: boolean;
   reading: boolean;
   readFailed: boolean;
   rows: readonly PrinterAssignmentRow[];
-}
-
-/** One condition for the shapes' timer and the draw. */
-export function printerListLoading({ loading, reading, readFailed, rows }: PrinterListState) {
-  const unread = rows.length === 0 && readFailed;
-  return (loading || unread) && !(unread && !reading);
-}
-
-interface PrinterListsProps<L extends PrinterList> extends PrinterListState {
-  loadingView: TemplateResult;
   lists: readonly PrinterListEntry<L>[];
   onPrinterToggle: (checkbox: HTMLInputElement, list: L, printerId: string) => void;
   onPrinterDefault: (list: L, printerId: string) => void;
@@ -147,7 +136,6 @@ interface PrinterListsProps<L extends PrinterList> extends PrinterListState {
 
 export const profileEquipmentStyles = css`
   ${emptyReadMessageStyles}
-  ${FirstListRead.insideCardStyles}
   @media (width > 768px) {
     wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
       display: flex;
@@ -207,18 +195,11 @@ export const profileEquipmentStyles = css`
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
   }
-  .printer-frame:has(.first-content-read, .empty-read-message) {
-    padding: var(--wt-space-4);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
   [data-test="no-profile-readers"] {
     display: grid;
     justify-items: center;
   }
   [data-test="printer-assignments"],
-  .printer-frame,
   [data-test="no-profile-readers"] {
     inline-size: max-content;
     min-inline-size: min(100%, var(--wt-modal-standard-width));
@@ -347,13 +328,11 @@ function printerColumn<L extends PrinterList>(
 export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   props: PrinterListsProps<L>,
 ): TemplateResult | typeof nothing {
-  const { reading, readFailed, rows, lists } = props;
+  const { loading, reading, readFailed, rows, lists } = props;
+  const unread = rows.length === 0 && readFailed;
   // The failed read is the form's bottom message.
-  if (rows.length === 0 && readFailed && !reading) return nothing;
+  if (unread && !reading) return nothing;
   const title = t("nav.printers");
-  if (printerListLoading(props))
-    return html`<h2 class="equipment-heading">${title}</h2>
-      <div class="printer-frame">${props.loadingView}</div>`;
   const compare = createLabelComparator(currentLocale());
   const byName = [...rows].sort((a, b) => compare(a.name, b.name));
   const columns: DataTableColumn<PrinterAssignmentRow>[] = [
@@ -371,25 +350,27 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     },
     ...lists.map((entry) => printerColumn(entry, props)),
   ];
+  const waiting = loading || unread;
   return html`<h2 class="equipment-heading">${title}</h2>
     ${
-      rows.length === 0
-        ? html`<div class="printer-frame" data-test="no-printers">
-            ${emptyReadMessage(t("printers.no_printers"))}
-          </div>`
+      waiting || rows.length === 0
+        ? nothing
         : html`<p class="hint" data-test="printer-jobs-hint">
-              ${t("device_profiles.printer_jobs_hint")}
-            </p>
-            <wt-data-table
-              data-test="printer-assignments"
-              aria-label=${title}
-              sortKey="name"
-              .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
-              .rowCellParts=${() => "printer-job-cell"}
-              .rows=${byName}
-              .columns=${columns}
-            ></wt-data-table>`
+            ${t("device_profiles.printer_jobs_hint")}
+          </p>`
     }
+    <wt-data-table
+      data-test="printer-assignments"
+      aria-label=${title}
+      sortKey="name"
+      .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
+      .rowCellParts=${() => "printer-job-cell"}
+      .rows=${byName}
+      .columns=${columns}
+      .loading=${waiting}
+      .loadingMessage=${t("device_profiles.printers_loading")}
+      .emptyMessage=${t("printers.no_printers")}
+    ></wt-data-table>
     ${lists.map(({ list, error }) =>
       error
         ? html`<p
