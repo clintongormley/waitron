@@ -432,7 +432,7 @@ export function renderStationStatus(view: {
   return html`<div class="actions">
       ${
         view.watchFailed
-          ? html`<p class="error" role="alert">${t("kitchen_screen.read_failed")}</p>
+          ? html`<p class="error" role="alert">${codeMessage("device.unauthorized")}</p>
               <wt-button variant="secondary" @click=${view.retryWatch}
                 >${t("server.try_again")}</wt-button
               >`

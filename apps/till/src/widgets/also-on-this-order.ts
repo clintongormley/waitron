@@ -32,13 +32,13 @@ export function alsoOnThisOrder(
   order: StationQueueGroup,
   tag: string,
   colours: ReadonlyMap<string, StationColour | undefined> | undefined,
-  course: string | null,
+  courses: ReadonlySet<string | null>,
 ) {
   if (!order.elsewhere?.length) return nothing;
   const watched = colours !== undefined;
   const items = watched
     ? [...order.elsewhere].sort(
-        (a, b) => Number(b.courseId === course) - Number(a.courseId === course),
+        (a, b) => Number(courses.has(b.courseId ?? null)) - Number(courses.has(a.courseId ?? null)),
       )
     : order.elsewhere;
   return html`<section class="elsewhere" data-elsewhere=${order.orderId} ?data-watched=${watched}>

@@ -1311,9 +1311,9 @@ describe("Device API — the device-guarded routes", () => {
       .set({ capabilities: ["prepare-orders"] })
       .where(eq(deviceProfiles.id, profileId));
 
-    const read = async (suffix = "") => {
+    const read = async (suffix = "", cookie = jar) => {
       const response = await send(app, "GET", `/api/device/station-screen${suffix}`, {
-        cookie: jar,
+        cookie,
       });
       expect(response.status).toBe(200);
       return (await response.json()) as {
@@ -1338,6 +1338,12 @@ describe("Device API — the device-guarded routes", () => {
       .set({ capabilities: [] })
       .where(eq(deviceProfiles.id, profileId));
     expect((await read()).canControl).toBe(false);
+
+    const grillOnly = await enrolStationScreen(app, venue, [grillId], "kds", "Grill display");
+    const restricted = await read(`?watch=${cold.id}`, grillOnly.jar);
+    expect(restricted.stations[0]!.queue.find((g) => g.orderId === orderId)).not.toHaveProperty(
+      "elsewhere",
+    );
   });
 
   it("the station screen gives each station's orders that station's bump mode", async () => {

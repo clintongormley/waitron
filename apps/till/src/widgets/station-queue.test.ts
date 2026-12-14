@@ -156,15 +156,25 @@ afterEach(cleanupWidgets);
 describe("till-station-queue", () => {
   it("puts the card's course first in Also on this order on the dedicated Station board", async () => {
     const course = { id: "main", name: "Main", displayOrder: 1 };
+    const starter = { id: "starter", name: "Starter", displayOrder: 0 };
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [
         {
           ...withElsewhere,
-          items: withElsewhere.items.map((item) => ({ ...item, course })),
+          items: [
+            ...withElsewhere.items.map((item) => ({ ...item, course })),
+            {
+              ...withElsewhere.items[0]!,
+              id: "starter-dish",
+              workingOrderLineId: "starter-line",
+              course: starter,
+            },
+          ],
           elsewhere: withElsewhere.elsewhere!.map((item) => ({
             ...item,
             stationId: "st-grill",
-            courseId: item.id === "other-steak" ? "main" : null,
+            courseId:
+              item.id === "other-steak" ? "main" : item.id === "other-burger" ? "starter" : null,
           })),
         },
       ],
@@ -175,8 +185,8 @@ describe("till-station-queue", () => {
     await el.updateComplete;
     const related = [...el.shadowRoot!.querySelectorAll("[data-elsewhere-item]")];
     expect(related.map((item) => item.getAttribute("data-elsewhere-item"))).toEqual([
-      "other-steak",
       "other-burger",
+      "other-steak",
       "other-fries",
     ]);
     expect(

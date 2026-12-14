@@ -1,7 +1,10 @@
 import { css, html } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { stationColourStyles } from "@waitron/venue-service/dashboard/station-colour-styles";
+import {
+  stationColourDot,
+  stationColourStyles,
+} from "@waitron/venue-service/dashboard/station-colour-styles";
 import { fill, t } from "../i18n/t.js";
 import type { StationChoice, StationRole } from "../state/station-screen-settings.js";
 
@@ -9,12 +12,8 @@ export const stationColourDotStyles = [
   stationColourStyles,
   css`
     .station-dot {
-      display: inline-block;
+      ${stationColourDot}
       flex: none;
-      inline-size: var(--wt-space-2);
-      block-size: var(--wt-space-2);
-      border-radius: 50%;
-      background: var(--station-dot, var(--wt-color-text-muted));
     }
   `,
 ];

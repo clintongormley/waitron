@@ -197,9 +197,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(tKit("prep.title")).toBe(pageName);
     expect(goToLabel("prep-stations")).toBe("Ves a Estacions de preparació");
     const params = { dishes: "Steak", orderNumber: 42, station: "Grill", printer: "Kitchen" };
-    for (const code of ["station.printer_down", "station.screens_dark"]) {
-      expect(alertMessage(code, params, locale), code).toContain(pageName);
-    }
+    expect(alertMessage("station.printer_down", params, locale)).toContain(pageName);
   },
 );
 

@@ -22,22 +22,20 @@ export class StationScreenSettings {
       this.#roles = this.#read();
     }
     const fallback = canControl ? "control" : "watch";
-    const choices = stations
+    const offered = stations.filter((station) => station.available || station.switchedOff);
+    const next = new Map(offered.map(({ id }) => [id, this.#roles.get(id) ?? fallback]));
+    if (next.size !== this.#roles.size || offered.some(({ id }) => !this.#roles.has(id))) {
+      this.#roles = next;
+      this.#save();
+    }
+    const choices = offered
       .filter((station) => station.available || (station.switchedOff && station.queue.length > 0))
       .map((station): StationChoice => {
-        const role = this.#roles.get(station.id) ?? fallback;
+        const role = next.get(station.id)!;
         return { station, role: !canControl && role === "control" ? fallback : role };
       });
     if (choices.length > 0 && choices.every(({ role }) => role === "off"))
       choices[0]!.role = fallback;
-    const next = new Map(choices.map(({ station, role }) => [station.id, role]));
-    if (
-      next.size !== this.#roles.size ||
-      choices.some(({ station, role }) => this.#roles.get(station.id) !== role)
-    ) {
-      this.#roles = next;
-      this.#save();
-    }
     return choices;
   }
 

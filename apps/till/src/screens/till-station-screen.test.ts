@@ -1630,6 +1630,34 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(header.querySelector("[data-kitchen-stations]")).not.toBeNull();
   });
 
+  it("Station settings restores the watched Pass display after a brief read failure", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => vi.useRealTimers());
+    const stations = [available("st-1", "Kitchen", kitchenQueue)];
+    const getDeviceStationWatchBoard = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "network.error" })
+      .mockResolvedValue({
+        stations,
+        zones: null,
+        display: { showNonPassStations: true },
+        board: { toFire: [], held: [], inProgress: [], ready: [], overview: [] },
+      });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api: {
+        getDeviceStationScreen: vi.fn().mockResolvedValue({ stations, canControl: false }),
+        getDeviceStationWatchBoard,
+      } as unknown as TillApi,
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+    });
+    await flush(el);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await flush(el);
+    expect(getDeviceStationWatchBoard).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
+  });
+
   it("two stations render two sections, each named and with its own queue and notices", async () => {
     const printer = { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" };
     const { el } = await mountDevice({

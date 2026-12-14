@@ -13,6 +13,7 @@ import { DEVICE_COOKIE, requireDevice, requireDeviceProof } from "./device-sessi
 import { mountDeviceApi } from "./device-api.js";
 import { createPairingMode } from "./pairing-mode.js";
 import {
+  deviceProfiles,
   devices,
   kitchenStations,
   kitchenPrintJobs,
@@ -677,6 +678,11 @@ describe("station output status", () => {
     expect(await report(`control=${f.grill}`)).toEqual([]);
     expect(await report(`control=&watch=${f.grill}`)).toEqual([`station.screens_dark:${f.grill}`]);
     expect(await report(`control=${f.grill}`)).toEqual([]);
+    await suite.db
+      .update(deviceProfiles)
+      .set({ capabilities: [] })
+      .where(eq(deviceProfiles.id, profile!.id));
+    expect(await darkScreenAlertKeys(f)).toEqual([`station.screens_dark:${f.grill}`]);
   });
 
   describe("no screen is normal", () => {

@@ -8,7 +8,7 @@ import {
   THEME_STORAGE_KEY,
 } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { PASS_COLUMNS } from "./state/kitchen-columns.js";
+import { kitchenDeviceStorageKey, PASS_COLUMNS } from "./state/kitchen-columns.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -17,6 +17,7 @@ import {
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
 import { KITCHEN_HELP_IDLE_MS } from "./state/help-idle.js";
 import { es } from "./i18n/strings.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -650,7 +651,73 @@ describe("A773 pass screen: app", () => {
     expect(screen!.serverOrigin).toBe(location.origin);
     expect(boardOf(el)).not.toBeNull();
     expect(boardOf(el)!.shadowRoot!.querySelector("[data-pass-fire]")).toBeNull();
+    expect(deviceHeader(el)?.shadowRoot?.querySelector("[data-kitchen-stations]")).toBeNull();
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
+  });
+
+  it("leaves Stations available after a watch refusal and returns to Control during a retry", async () => {
+    const key = kitchenDeviceStorageKey("stationSettings", {
+      venueId: location.origin,
+      deviceId: "kd-1",
+      screen: "station",
+    })!;
+    localStorage.removeItem(key);
+    onTestFinished(() => localStorage.removeItem(key));
+    const stations = [
+      {
+        id: "grill",
+        name: "Grill",
+        available: true,
+        queue: [],
+        notices: [],
+        printersDown: [],
+        today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+      },
+    ];
+    let finish!: (board: DevicePassBoard) => void;
+    const watch = vi
+      .fn(
+        (_ids: readonly string[], _options: ReadOptions) =>
+          new Promise<DevicePassBoard>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockRejectedValueOnce({ code: "device.unauthorized" });
+    const { el } = await mountDisplay("station", ["prepare-orders"], {
+      getDeviceStationScreen: vi.fn().mockResolvedValue({ stations, canControl: true }),
+      getDeviceStationWatchBoard: watch,
+    });
+    const station = el.shadowRoot!.querySelector("till-station-screen")!.shadowRoot!;
+    const open = async () => {
+      const screen = station.querySelector("till-pass-screen")?.shadowRoot ?? station;
+      const board = screen.querySelector("till-pass-board, till-station-queue")?.shadowRoot;
+      const header = (board ?? screen).querySelector("till-kitchen-device-header")!.shadowRoot!;
+      await userEvent.click(
+        header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
+      );
+      await userEvent.click(header.querySelector("[data-kitchen-stations]")!);
+    };
+    await open();
+    await userEvent.click(segmentedButton(station, '[data-station-role="grill"]', "watch")!);
+    emit(station.querySelector("wt-step-sheet")!, "wt-step-sheet-dismiss");
+    await flush(el);
+    expect(station.querySelector("[role=alert]")?.textContent).toContain(
+      codeMessage("device.unauthorized", "es-ES"),
+    );
+    await open();
+    expect(segmentedButton(station, '[data-station-role="grill"]', "control")).not.toBeNull();
+    emit(station.querySelector("wt-step-sheet")!, "wt-step-sheet-dismiss");
+    await userEvent.click(station.querySelector(".actions wt-button")!);
+    await flush(el);
+    expect(watch).toHaveBeenCalledTimes(2);
+    await open();
+    await userEvent.click(segmentedButton(station, '[data-station-role="grill"]', "control")!);
+    await flush(el);
+    expect(watch.mock.calls[1]![1].signal?.aborted).toBe(true);
+    finish(deviceBoard());
+    await flush(el);
+    expect(station.querySelector("till-pass-screen")).toBeNull();
+    expect(station.querySelector("till-station-queue")).not.toBeNull();
   });
 
   it.each([

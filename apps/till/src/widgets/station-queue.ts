@@ -742,6 +742,7 @@ export class TillStationQueue extends LitElement {
         this.#dishParts(members[0]!, members.length),
       );
     const { sections } = card;
+    const courses = new Set(sections.map(({ course }) => course?.id ?? null));
     // One shared course is named in the heading; its dishes keep their `.course` wrapper (D5).
     const sharedCourse = sections.length === 1 ? sections[0]!.course : null;
     // On a card merging bills, each bill's facts and actions name their bill (D11).
@@ -794,7 +795,7 @@ export class TillStationQueue extends LitElement {
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
         ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
         ${this.relatedStationColours === undefined ? goesWith(card) : nothing}
-        ${card.orders.map((order) => alsoOnThisOrder(order, tag(order), this.relatedStationColours, sharedCourse?.id ?? null))}
+        ${card.orders.map((order) => alsoOnThisOrder(order, tag(order), this.relatedStationColours, courses))}
       `,
       actions: card.orders.flatMap((order) => [
         this.#collectAction(order, tag(order)),

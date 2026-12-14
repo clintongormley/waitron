@@ -52,7 +52,7 @@ import {
   type RoutingSearch,
   type SearchRow,
 } from "./routing-grid-model.js";
-import { stationColourStyles } from "./station-colour-styles.js";
+import { stationColourDot, stationColourStyles } from "./station-colour-styles.js";
 import { t } from "./strings.js";
 
 /** A refused write. `code` and `params` reach the cell's editor while it is open. */
@@ -409,12 +409,8 @@ export class RoutingGrid extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
       .dot {
-        display: inline-block;
-        inline-size: var(--wt-space-2);
-        block-size: var(--wt-space-2);
+        ${stationColourDot}
         margin-inline-end: var(--wt-space-1);
-        border-radius: var(--wt-radius-full);
-        background: var(--station-dot);
       }
       .key {
         display: flex;

@@ -343,7 +343,10 @@ export class TillPassScreen extends LitElement {
         this.#tableChangedNext = null;
       }
     } catch (error) {
-      if (this.watchedStationIds !== undefined) {
+      if (
+        this.watchedStationIds !== undefined &&
+        (error as { code?: string } | null)?.code === "device.unauthorized"
+      ) {
         if (this.isConnected && request >= this.#appliedRequest) {
           this.dispatchEvent(new Event("station-watch-read-failed"));
         }

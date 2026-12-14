@@ -340,7 +340,7 @@ const en = {
   "prep.devices": "Devices",
   "prep.none": "None",
   "prep.shows_rest_of_order": "Also list the order's dishes from other stations",
-  "prep.shows_rest_of_order_hint": "On this station’s tickets and its Station screen on the till",
+  "prep.shows_rest_of_order_hint": "On tickets and the till’s Station screen",
   "prep.moved_slips": "Print a slip when sent dishes move table",
   "prep.late_flags": "Late flags (minutes)",
   "prep.timing_from": "Counted from when a dish reaches this station.",

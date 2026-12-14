@@ -102,3 +102,11 @@ export const stationColourStyles = css`
       .join("\n"),
   )}
 `;
+
+export const stationColourDot = css`
+  display: inline-block;
+  inline-size: var(--wt-space-2);
+  block-size: var(--wt-space-2);
+  border-radius: var(--wt-radius-full);
+  background: var(--station-dot, var(--wt-color-text-muted));
+`;
