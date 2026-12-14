@@ -5,7 +5,7 @@ export class QueryController implements ReactiveController {
   #slots = new Map<string, () => void>();
   #keys = new Map<string, string>();
   #unrecovered = new Set<string>();
-  #failing = new Set<string>();
+  #failing = new Map<string, { error: unknown }>();
   #lastError: unknown = undefined;
   #failures = 0;
 
@@ -43,7 +43,7 @@ export class QueryController implements ReactiveController {
       const reject = (error: unknown): void => {
         if (active) {
           this.#unrecovered.add(slot);
-          this.#markFailing(slot, true);
+          this.#markFailing(slot, { error });
           this.#lastError = error;
           this.#failures += 1;
           this.error(error);
@@ -57,7 +57,7 @@ export class QueryController implements ReactiveController {
           const failures = this.#failures;
           // Cleared before the apply, so the render the apply schedules already sees it, and a newer
           // read's failure while the apply is pending is never cleared by it.
-          this.#markFailing(slot, false);
+          this.#markFailing(slot, null);
           try {
             await apply(value);
           } catch (error) {
@@ -98,10 +98,16 @@ export class QueryController implements ReactiveController {
     return this.#failing.has(slot);
   }
 
-  #markFailing(slot: string, failing: boolean): void {
-    if (this.#failing.has(slot) === failing) return;
-    if (failing) this.#failing.add(slot);
-    else this.#failing.delete(slot);
+  /** The error behind `failing`; the host is asked to update when it changes. */
+  failure(slot: string): { error: unknown } | undefined {
+    return this.#failing.get(slot);
+  }
+
+  #markFailing(slot: string, failure: { error: unknown } | null): void {
+    const held = this.#failing.get(slot);
+    if (failure === null ? held === undefined : held?.error === failure.error) return;
+    if (failure === null) this.#failing.delete(slot);
+    else this.#failing.set(slot, failure);
     this.host.requestUpdate();
   }
 
@@ -117,7 +123,7 @@ export class QueryController implements ReactiveController {
     this.#slots.delete(slot);
     this.#keys.delete(slot);
     this.#unrecovered.delete(slot);
-    this.#markFailing(slot, false);
+    this.#markFailing(slot, null);
   }
 
   hostDisconnected(): void {

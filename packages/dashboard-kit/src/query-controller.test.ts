@@ -64,6 +64,37 @@ describe("query controller", () => {
     await vi.waitFor(() => expect(controller.failing("jobs")).toBe(false));
     controller.hostDisconnected();
   });
+  it("keeps each failing slot's latest error, and asks the host to update when it changes", async () => {
+    const data = new LiveData();
+    let updates = 0;
+    const controller = new QueryController(
+      { ...host(), requestUpdate: () => (updates += 1) },
+      () => data,
+      () => {},
+    );
+    const unreachable = { code: "connection.failed" };
+    const internal = { code: "server.internal" };
+    let answer: unknown = unreachable;
+    const read = async () => {
+      if (answer !== null) throw answer;
+      return 1;
+    };
+    await controller
+      .watch("jobs", { key: "jobs", dependencies: [{ type: "print_jobs" }], read }, () => {})
+      .catch(() => undefined);
+    expect(controller.failure("jobs")).toEqual({ error: unreachable });
+    expect(controller.failure("printers")).toBeUndefined();
+    updates = 0;
+    answer = internal;
+    data.invalidate([{ type: "print_jobs" }]);
+    await vi.waitFor(() => expect(controller.failure("jobs")).toEqual({ error: internal }));
+    expect(updates).toBe(1);
+    expect(controller.failing("jobs")).toBe(true);
+    answer = null;
+    data.invalidate([{ type: "print_jobs" }]);
+    await vi.waitFor(() => expect(controller.failure("jobs")).toBeUndefined());
+    controller.hostDisconnected();
+  });
   it("asks the host to update whenever a slot's failing answer changes, even when no other slot recovers", async () => {
     const data = new LiveData();
     const owner = host();
