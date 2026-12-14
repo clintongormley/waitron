@@ -869,9 +869,8 @@ it("a disagreement shows both readings without a countdown and waits for Check a
     await ready(el);
     expect(text(el)).not.toContain(DIFFER);
     await proceed(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-box-time-dialog")?.open).toBe(true),
-    );
+    await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(true));
+    expect(el.shadowRoot!.querySelector("[data-test=clock-refused]")).toBeNull();
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
     expect(detailRows(el, "clock-times")).toEqual([
@@ -1898,7 +1897,7 @@ it.each([
       vi.advanceTimersByTime(45_000);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(calls).toHaveLength(before);
-      expect(clockButton(el, "both-wrong")).toBeDefined();
+      expect(clockButton(el, "both-wrong")).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -2450,7 +2449,9 @@ it("when only this device agrees, the window shows both times and Yes confirms t
     [BOX_READING, "18 Oct 2026 14:30:00"],
     [DEVICE_READING, "18 Oct 2026 14:30:00"],
   ]);
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-time]")).toBeNull();
+  expect(
+    el.shadowRoot!.querySelector("[data-test=clock-confirm], [data-test=confirm-time]"),
+  ).toBeNull();
   await pressClock(el, "close");
   await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(false));
   expect(actionsOf(calls)).not.toContain("candidates");

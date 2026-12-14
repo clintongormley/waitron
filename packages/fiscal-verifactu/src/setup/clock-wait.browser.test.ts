@@ -686,24 +686,33 @@ describe("This device sets the box's clock", () => {
     ).toBe("La hora del servidor ya está puesta desde este dispositivo.");
   });
 
-  it("keeps a completed clock set when a request from the previous setup answers late", async () => {
-    const wait = disagreeing();
-    let reject!: (error: Error) => void;
-    const first = box(new Promise<never>((_resolve, fail) => (reject = fail)));
-    const late = wait.setFromDevice(first.send);
-    await vi.waitFor(() => expect(first.sent).toHaveLength(2));
+  it.each([true, false])(
+    "keeps a completed clock set when an earlier request answers late (rejected: %s)",
+    async (rejects) => {
+      const wait = disagreeing();
+      const stale = new Error("Setup changed while the clock request was pending");
+      let answer!: () => void;
+      const pending = new Promise((resolve, reject) => {
+        answer = rejects
+          ? () => reject(stale)
+          : () => resolve({ status: "refused", reason: "later" });
+      });
+      const first = box(pending);
+      const late = wait.setFromDevice(first.send);
+      await vi.waitFor(() => expect(first.sent).toHaveLength(2));
 
-    wait.show();
-    await wait.setFromDevice(box({ status: "set" }).send);
-    const stale = new Error("Setup changed while the clock request was pending");
-    const refused = expect(late).rejects.toBe(stale);
-    reject(stale);
-    await refused;
-
-    expect(text(draw(wait).querySelector("[data-test=device-clock]"))).toBe(
-      "The box's time is now set from this device.",
-    );
-  });
+      wait.show();
+      await wait.setFromDevice(box({ status: "set" }).send);
+      const discarded = rejects
+        ? expect(late).rejects.toBe(stale)
+        : expect(late).resolves.toBe(false);
+      answer();
+      await discarded;
+      expect(text(draw(wait).querySelector("[data-test=device-clock]"))).toBe(
+        "The box's time is now set from this device.",
+      );
+    },
+  );
 
   it("keeps saying the time was set while the next comparison's answer is a wait, until the person starts again", async () => {
     const wait = disagreeing();
