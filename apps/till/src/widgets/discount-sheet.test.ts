@@ -1,6 +1,6 @@
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatPercent } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -199,12 +199,14 @@ it("draws a chevron on each reason that opens a further step, and none on one th
   expect(chevrons(extras.el)).toContainEqual(["Staff meal", true]);
 });
 
-it("offers only the reasons that discount, each described by what it allows", async () => {
+it.each([
+  ["en", "Free or a percentage · up to 20%"],
+  ["gl-ES", `De balde ou unha porcentaxe · ata o ${formatPercent(20, "gl-ES")}`],
+])("offers only discount reasons and describes the choices in %s", async (locale, words) => {
+  setLocale(locale);
   const { el } = await mount();
   expect(find(el, '[data-reason="Void"]')).toBeNull();
-  expect(find(el, '[data-reason="Complaint"]')!.getAttribute("description")).toBe(
-    "Free or a percentage · up to 20%",
-  );
+  expect(find(el, '[data-reason="Complaint"]')!.getAttribute("description")).toBe(words);
 });
 
 it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops on How much", async () => {

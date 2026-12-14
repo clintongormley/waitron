@@ -1,5 +1,6 @@
 import {
   ALLERGEN_CODES,
+  disjunctionList,
   formatMoney,
   type guestMenuWords,
   type GuestDeclarations,
@@ -32,6 +33,6 @@ export function courseLabel(
   { count, courses }: Extract<GuestMember, { kind: "set_menu" }>["lines"][number],
   language: string,
 ) {
-  const text = new Intl.ListFormat(language, { type: "disjunction" }).format(courses);
+  const text = disjunctionList(courses, language);
   return count === 1 ? text : `${new Intl.NumberFormat(language).format(count)} × ${text}`;
 }

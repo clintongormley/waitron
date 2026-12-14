@@ -45,6 +45,16 @@ afterEach(async () => {
 });
 
 describe("Customer menu page", () => {
+  it("joins the choices for a set-menu course in Galician", async () => {
+    await openMenu({ ...published().menu, language: "gl-ES" });
+    await page.getByRole("button", { name: "Two courses", exact: true }).click();
+    await expect
+      .element(page.getByRole("heading", { name: /House vegetarian main course/ }), {
+        timeout: 2000,
+      })
+      .toHaveTextContent("2 × House vegetarian main course ou Classic garden salad");
+  });
+
   it("joins picked allergens in the filter dialog's language", async () => {
     document.documentElement.lang = "ja";
     await openMenu(published().menu);
