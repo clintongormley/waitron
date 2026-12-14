@@ -1,5 +1,5 @@
-import { eq, inArray, or } from "drizzle-orm";
-import { correctionTargetsFor, formatInvoiceNumber } from "@waitron/core";
+import { eq, inArray, sql } from "drizzle-orm";
+import { formatInvoiceNumber } from "@waitron/core";
 import {
   billReopenings,
   invoiceSeries,
@@ -8,9 +8,10 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { AppError, earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, earlierBusinessDayCheck } from "@waitron/shared";
 import { ChangeNotWorkedOut, changeSinceLastClose } from "./bill-reopen-change.js";
 import type { Logger } from "./logger.js";
+import { newestDocumentOf } from "./receipt-version.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
 
@@ -52,22 +53,20 @@ export async function readPartyBillReopen(
       correctiveSaleId: billReopenings.correctiveSaleId,
     })
     .from(billReopenings)
-    .where(inArray(billReopenings.workingOrderId, [...billIds]));
+    .where(inArray(billReopenings.workingOrderId, [...billIds]))
+    .orderBy(sql`${billReopenings}.rowid`);
   const own = await tx
     .select({ id: sales.id, billId: sales.workingOrderId, issuedAt: sales.issuedAt })
     .from(sales)
     .where(inArray(sales.workingOrderId, [...billIds]));
-  const targets = await correctionTargetsFor(
-    tx,
-    own.map((sale) => brandSaleId(sale.id)),
-  );
+  const versions = new Map<string, { target: string; newest: string }>();
+  for (const sale of own) versions.set(sale.billId!, await newestDocumentOf(tx, sale.id));
   const documents =
-    targets.size === 0
+    versions.size === 0
       ? []
       : await tx
           .select({
             id: sales.id,
-            correctsSaleId: sales.correctsSaleId,
             code: invoiceSeries.code,
             number: sales.invoiceNumber,
             issuedAt: sales.issuedAt,
@@ -76,9 +75,9 @@ export async function readPartyBillReopen(
           .from(sales)
           .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
           .where(
-            or(
-              inArray(sales.id, [...targets.values()]),
-              inArray(sales.correctsSaleId, [...targets.values()]),
+            inArray(
+              sales.id,
+              [...versions.values()].map(({ newest }) => newest),
             ),
           );
   const earlier =
@@ -90,12 +89,8 @@ export async function readPartyBillReopen(
   for (const billId of billIds) {
     const reopened = reopenings.some((row) => row.billId === billId && row.closedAt === null);
     const sale = own.find((row) => row.billId === billId);
-    const target = sale === undefined ? undefined : targets.get(brandSaleId(sale.id));
-    const newest = documents
-      .filter((doc) => doc.id === target || doc.correctsSaleId === target)
-      .sort((a, b) => a.issuedAt.localeCompare(b.issuedAt) || a.id.localeCompare(b.id))
-      .at(-1);
-    const closedHow = reopenings.find((row) => row.correctiveSaleId === newest?.id)?.closedHow;
+    const version = versions.get(billId);
+    const newest = documents.find((doc) => doc.id === version?.newest);
     answers.set(billId, {
       reopened,
       changedSinceLastClose: reopened && (await changed(tx, deps, cfg, log, billId)),
@@ -105,19 +100,44 @@ export async function readPartyBillReopen(
             closedReceipt: {
               number: formatInvoiceNumber(newest.code, newest.number),
               at: newest.issuedAt,
-              how:
-                closedHow === "emailed"
-                  ? "emailed"
-                  : closedHow === "day_close" || newest.source === "business_day_close"
-                    ? "filed"
-                    : "printed",
-              corrected: newest.id !== target,
+              how: howSent(newest, lastSendingClose(reopenings, billId)),
+              corrected: newest.id !== version!.target,
             },
           }),
       reopenNeedsRectify: sale !== undefined && earlier!(sale.issuedAt),
     });
   }
   return answers;
+}
+
+type Reopening = Pick<
+  typeof billReopenings.$inferSelect,
+  "closedAt" | "closedHow" | "correctiveSaleId"
+> & { billId: string };
+
+/** The latest close of bill `billId` among `reopenings`, in the order this box wrote them, that sent
+ * the guest something: a close with no changes sends nothing. */
+function lastSendingClose(reopenings: readonly Reopening[], billId: string): Reopening | undefined {
+  return reopenings
+    .filter(
+      (row) => row.billId === billId && row.closedAt !== null && row.closedHow !== "unchanged",
+    )
+    .at(-1);
+}
+
+/** How `newest`, the newest document filed for a bill, last reached the guest: as `close` sent it
+ * when that close filed nothing or filed `newest`; otherwise as it was issued. */
+function howSent(
+  newest: { id: string; source: string },
+  close: Reopening | undefined,
+): "printed" | "emailed" | "filed" {
+  const closedHow =
+    close !== undefined && (close.correctiveSaleId === null || close.correctiveSaleId === newest.id)
+      ? close.closedHow
+      : null;
+  if (closedHow === "emailed") return "emailed";
+  if (closedHow === "day_close" || newest.source === "business_day_close") return "filed";
+  return "printed";
 }
 
 async function changed(

@@ -17,15 +17,7 @@ export async function receiptVersionOf(
   workingOrderId: string,
   saleId: string,
 ): Promise<SaleId> {
-  return (await reopenedVersionOf(tx, workingOrderId, saleId)) ?? brandSaleId(saleId);
-}
-
-async function reopenedVersionOf(
-  tx: Transaction,
-  workingOrderId: string,
-  saleId: string,
-): Promise<SaleId | undefined> {
-  if (!(await wasReopened(tx, workingOrderId))) return undefined;
+  if (!(await wasReopened(tx, workingOrderId))) return brandSaleId(saleId);
   return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
 }
 
@@ -54,12 +46,37 @@ export async function receiptDocumentsOf(
   saleId: string,
   requestKey?: string,
 ): Promise<SaleId[]> {
-  const version = await reopenedVersionOf(tx, workingOrderId, saleId);
-  if (version === undefined) return [brandSaleId(saleId)];
+  if (!(await wasReopened(tx, workingOrderId))) return [brandSaleId(saleId)];
   const delivered =
     requestKey === undefined ? undefined : await firstDeliveredUnder(tx, saleId, requestKey);
   if (delivered !== undefined) return [delivered];
-  return [version, ...(await correctionsByDifferencesAfter(tx, saleId, version))];
+  return (await versionDocumentsOf(tx, saleId)).documents;
+}
+
+/**
+ * The invoice the corrections of sale `saleId` are filed against, and the newest document filed
+ * for it: the last of its latest version and each correction filed after that version, in the
+ * order this box filed them. Not by `issued_at`: a correction filed on a clock behind an earlier
+ * document's is still the newer.
+ */
+export async function newestDocumentOf(
+  tx: Transaction,
+  saleId: string,
+): Promise<{ target: SaleId; newest: SaleId }> {
+  const { target, documents } = await versionDocumentsOf(tx, saleId);
+  return { target, newest: documents.at(-1)! };
+}
+
+async function versionDocumentsOf(
+  tx: Transaction,
+  saleId: string,
+): Promise<{ target: SaleId; documents: SaleId[] }> {
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const version = await latestVersionOf(tx, target);
+  return {
+    target,
+    documents: [version, ...(await correctionsByDifferencesAfter(tx, target, version))],
+  };
 }
 
 /** The first of the sale `saleId`, the invoice its corrections are filed against and each of
@@ -87,10 +104,9 @@ async function firstDeliveredUnder(
 
 async function correctionsByDifferencesAfter(
   tx: Transaction,
-  saleId: string,
+  target: SaleId,
   version: SaleId,
 ): Promise<SaleId[]> {
-  const target = await correctionTargetFor(tx, brandSaleId(saleId));
   const corrections = await earlierCorrectionTotalsOf(tx, target);
   if (corrections.length === 0) return [];
   const later = await tx

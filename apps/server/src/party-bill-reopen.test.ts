@@ -10,6 +10,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { type Answer, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
@@ -130,11 +131,11 @@ async function tenPercentOff(billId: string) {
   );
 }
 
-async function close(billId: string, how: "print" | "email") {
-  const app =
-    how === "email"
-      ? venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) })
-      : venue.app;
+async function close(billId: string, how: "print" | "email" | "unchanged", clock = venue.clock) {
+  const app = venue.appWith({
+    clock,
+    ...(how === "email" && { invoiceEmailAvailable: () => Promise.resolve(true) }),
+  });
   ok(
     await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
       how,
@@ -237,6 +238,68 @@ describe("the till's bill read of a bill's reopening", () => {
     await reopen(party.tabId);
     await order(party, "Octopus");
     await close(party.tabId, "email");
+    const corrective = await correctionOf(await ownSale(party.tabId));
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(corrective)),
+      how: "emailed",
+      corrected: true,
+    });
+  });
+
+  it("shows a bill closed again on a clock behind its receipt's time as its corrected receipt", async () => {
+    const party = await printedBill("Tarta");
+    const receipt = await documentOf(await ownSale(party.tabId));
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    await close(party.tabId, "print", clockAt(Date.parse(receipt.at) - 1000));
+    const corrective = await documentOf(await correctionOf(await ownSale(party.tabId)));
+    expect(corrective.at < receipt.at).toBe(true);
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...corrective,
+      how: "printed",
+      corrected: true,
+    });
+  });
+
+  it("shows a bill closed again unchanged by email as its emailed receipt", async () => {
+    const party = await printedBill("Tarta");
+    // An email of a printed receipt follows only once its print is done.
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    await reopen(party.tabId);
+    await close(party.tabId, "email");
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(await ownSale(party.tabId))),
+      how: "emailed",
+      corrected: false,
+    });
+  });
+
+  it("shows a bill closed again unchanged by print, after a close that emailed its correction, as its printed corrected receipt", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    await close(party.tabId, "email");
+    await reopen(party.tabId);
+    await close(party.tabId, "print");
+    const corrective = await correctionOf(await ownSale(party.tabId));
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(corrective)),
+      how: "printed",
+      corrected: true,
+    });
+  });
+
+  it("shows a bill closed again with no changes, after a close that emailed its correction, as its emailed corrected receipt", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    await close(party.tabId, "email");
+    await reopen(party.tabId);
+    await close(party.tabId, "unchanged");
     const corrective = await correctionOf(await ownSale(party.tabId));
 
     expect((await readOf(party)).closedReceipt).toEqual({
