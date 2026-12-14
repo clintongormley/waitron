@@ -8,6 +8,7 @@ describe("printerDetail's words", () => {
     ["ca-ES", "paper de tiquet · en ús", "Carta · desactivada"],
     ["ca-ES-valencia", "paper de tiquet · en ús", "Carta · desactivada"],
     ["CA-es-VALENCIA", "paper de tiquet · en ús", "Carta · desactivada"],
+    ["gl-ES", "papel de tícket · ocupada", "Carta · desactivada"],
   ] as const)("words it in %s", (locale, receiptBusy, letterOff) => {
     expect(printerDetail(locale, { paper: "receipt", state: "busy" })).toBe(receiptBusy);
     expect(printerDetail(locale, { paper: "letter", state: "switched_off" })).toBe(letterOff);

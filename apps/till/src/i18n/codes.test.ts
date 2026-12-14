@@ -1481,6 +1481,13 @@ it.each(["ca-ES", "ca-ES-valencia"])("joins the payments on account in %s", (loc
   );
 });
 
+it("joins the payments on account in Galician", () => {
+  const params = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
+  expect(codeMessage("give_back.paid_by_advance", "gl-ES", params)).toBe(
+    "Este prato pagouse cos pagamentos á conta S/90, S/91 e S/92.",
+  );
+});
+
 it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
   const params = { money: "49.50" };
   expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(
@@ -1882,12 +1889,15 @@ it("explains why set-menu prices prevent seating a Counter order, with or withou
   }
 });
 
-it("words known and unknown refund failures in both languages", () => {
+it("words known and unknown refund failures", () => {
   expect(codeMessage("give_back.changed", "en")).toBe(
     "What can be refunded on this receipt changed since it was checked.",
   );
   expect(codeMessage("give_back.changed", "es")).toBe(
     "Lo que se puede devolver de este ticket cambió desde que se comprobó.",
+  );
+  expect(codeMessage("give_back.changed", "gl-ES")).toBe(
+    "Cambiou o que se pode devolver deste tícket desde que se comprobou.",
   );
   expect(codeMessage("give_back.refund_failed", "en")).toBe(
     "The card company did not make the refund, so that money was not refunded.",

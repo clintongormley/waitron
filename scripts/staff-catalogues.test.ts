@@ -364,6 +364,22 @@ const tillCorrectionCodes = Object.fromEntries(
   ),
 );
 
+const tillCorrectionCodeTables = [
+  "DEFERRED_INELIGIBLE",
+  "CORRECTION_SCOPE_INVALID",
+  "GIVE_BACK_CHAIN_UNSOUND",
+  "GIVE_BACK_NEVER_RECORDED",
+  "FULL_INVOICE_NEVER_RECORDED",
+  "GIVE_BACK_NOT_RECORDED_BY_CODE",
+  "GIVE_BACK_RECORDS_NEED_CHECKING",
+  "GIVE_BACK_NOT_RECORDED_NOW",
+  "FREE_ITEM_WITH_DISH",
+  "FREE_ITEM_AT_FINISH",
+  "CORRECTION_NOT_ADMITTED",
+  "CREDIT_NOT_ADMITTED",
+  "REISSUE_NOT_ADMITTED",
+];
+
 const tillPayCodeKeys = [
   /^reader\./,
   /^advance\.(correction_open|exceeds_bill|keep_changed|not_waiting|party_bill_open)$/,
@@ -892,21 +908,7 @@ const topics: {
     base: localizedCodeText(tillCorrectionCodes, "ca-ES"),
     overrides: localizedCodeText(tillCorrectionCodes, "ca-ES-valencia"),
   },
-  ...[
-    "DEFERRED_INELIGIBLE",
-    "CORRECTION_SCOPE_INVALID",
-    "GIVE_BACK_CHAIN_UNSOUND",
-    "GIVE_BACK_NEVER_RECORDED",
-    "FULL_INVOICE_NEVER_RECORDED",
-    "GIVE_BACK_NOT_RECORDED_BY_CODE",
-    "GIVE_BACK_RECORDS_NEED_CHECKING",
-    "GIVE_BACK_NOT_RECORDED_NOW",
-    "FREE_ITEM_WITH_DISH",
-    "FREE_ITEM_AT_FINISH",
-    "CORRECTION_NOT_ADMITTED",
-    "CREDIT_NOT_ADMITTED",
-    "REISSUE_NOT_ADMITTED",
-  ].map((table) => ({
+  ...tillCorrectionCodeTables.map((table) => ({
     name: `Catalan and Valencian till correction refusals (${table})`,
     english: localizedCodeText(tillCodeTables[table], "en"),
     base: localizedCodeText(tillCodeTables[table], "ca-ES"),
@@ -1010,6 +1012,21 @@ const topics: {
       ),
     ),
   },
+  {
+    name: "Galician till payment deferrals, corrections and invoice delivery",
+    english: tillCorrections(tillEnglish),
+    base: tillCorrections(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till payment correction and delivery refusals",
+    english: localizedCodeText(tillCorrectionCodes, "en"),
+    base: localizedCodeText(tillCorrectionCodes, "gl-ES"),
+  },
+  ...tillCorrectionCodeTables.map((table) => ({
+    name: `Galician till correction refusals (${table})`,
+    english: localizedCodeText(tillCodeTables[table], "en"),
+    base: localizedCodeText(tillCodeTables[table], "gl-ES"),
+  })),
   {
     name: "Galician till Find a bill",
     english: tillFindBill(tillEnglish),

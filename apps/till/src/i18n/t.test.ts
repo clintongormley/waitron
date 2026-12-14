@@ -13,6 +13,7 @@ import {
   setLocale,
   subscribeLocale,
   t,
+  vatSplitText,
 } from "./t.js";
 import { catalogues, en } from "./strings.js";
 import { codeMessage } from "./codes.js";
@@ -126,6 +127,13 @@ it.each([
   ],
 ] as const)("reads the staged Galician Pay wording for %s", (key, words) => {
   expect(t(key, "gl-ES")).toBe(words);
+});
+
+it("shows the VAT split of an advance in Galician", () => {
+  setLocale("gl-ES");
+  expect(vatSplitText({ rate: "10.00", base: "27.27", tax: "2.73" })).toBe(
+    "IVE 10 %: base 27,27\u00a0€, IVE 2,73\u00a0€",
+  );
 });
 
 it("distinguishes this box from the main box the till follows in Galician", () => {

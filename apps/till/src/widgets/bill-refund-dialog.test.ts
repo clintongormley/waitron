@@ -12,6 +12,7 @@ import {
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { catalanCorrections } from "../i18n/strings/corrections.js";
+import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
@@ -137,6 +138,16 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", asy
   );
   await pick(el, "part");
   expect(field(el, "amount")?.label).toBe(catalanCorrections["bill_refund.amount"]);
+});
+
+it("shows the refund amount choice in Galician", async () => {
+  setLocale("gl-ES");
+  const el = await mount();
+  expect
+    .soft(text(root(el).querySelector("[data-refund-how-much] legend")))
+    .toBe(galicianCorrections["bill_refund.how_much"]);
+  await pick(el, "part");
+  expect(field(el, "amount")?.label).toBe(galicianCorrections["bill_refund.amount"]);
 });
 
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {

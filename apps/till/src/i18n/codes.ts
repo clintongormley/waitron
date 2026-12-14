@@ -108,6 +108,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Un plato por invitación solo devuelve dinero junto con el último plato pagado de la cuenta.",
     "ca-ES":
       "Un plat de franc només es pot incloure en la devolució de l’últim plat pagat del compte.",
+    "gl-ES": "Un prato de balde só se inclúe na devolución do último prato pagado da conta.",
   },
   "ticket.pass_context_changed": {
     en: en["station.table_changed"],
@@ -570,11 +571,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
     "ca-ES":
       "No es pot tancar el compte com a pagament ajornat si ja s’ha pagat, modificat o anul·lat, o si no queda res per pagar.",
+    "gl-ES":
+      "Non se pode pechar esta conta como pagamento aprazado. Xa se pagou, cambiou ou se anulou, ou non queda nada por pagar.",
   },
   "deferred_close.conflict": {
     en: "This bill's total or invoice changed since you opened this window.",
     es: "El total o la factura de esta cuenta han cambiado desde que abriste esta ventana.",
     "ca-ES": "El total o la factura del compte ha canviat des que has obert la finestra.",
+    "gl-ES": "Cambiou o total ou a factura da conta desde que abriches esta xanela.",
   },
   "submission.id_reused": {
     en: "This request could not be matched to what was sent before.",
@@ -671,55 +675,67 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "El dispositiu no té cap impressora de tiquets assignada i encesa per imprimir la còpia.",
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la còpia.",
+    "gl-ES":
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a copia.",
   },
   "receipt.printer_unavailable": {
     en: "That receipt printer is unavailable.",
     es: "Esa impresora de tickets no está disponible.",
     "ca-ES": "La impressora de tiquets no està disponible.",
+    "gl-ES": "A impresora de tíckets non está dispoñible.",
   },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni corregir una factura completa.",
     "ca-ES":
       "Falta el domicili fiscal del negoci. No es pot emetre ni corregir una factura completa.",
+    "gl-ES":
+      "Falta o domicilio fiscal do negocio. Non se pode emitir nin corrixir unha factura completa.",
   },
   "invoice.recipient_invalid": {
     en: "The customer's invoice details are invalid.",
     es: "Los datos de facturación del cliente no son válidos.",
     "ca-ES": "Les dades de facturació del client no són vàlides.",
+    "gl-ES": "Os datos de facturación do cliente non son válidos.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery.",
     es: "Esta factura ya está pendiente de entrega.",
     "ca-ES": "La factura ja està pendent de lliurament.",
+    "gl-ES": "Esta factura xa está pendente de entrega.",
   },
   "invoice_delivery.receipt_invalid": {
     en: "That original receipt cannot be printed.",
     es: "No se puede imprimir ese ticket original.",
     "ca-ES": "No es pot imprimir el tiquet original.",
+    "gl-ES": "Non se pode imprimir ese tícket orixinal.",
   },
   "invoice_delivery.printer_invalid": {
     en: "That invoice printer is unavailable.",
     es: "Esa impresora de facturas no está disponible.",
     "ca-ES": "La impressora de factures no està disponible.",
+    "gl-ES": "A impresora de facturas non está dispoñible.",
   },
   "invoice_delivery.not_found": {
     en: "That delivery is no longer on this invoice.",
     es: "Esa entrega ya no figura en esta factura.",
     "ca-ES": "El lliurament ja no consta a la factura.",
     "ca-ES-valencia": "El lliurament ja no consta en la factura.",
+    "gl-ES": "Esa entrega xa non figura nesta factura.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
     "ca-ES": "Només les factures completes es poden enviar d’aquesta manera.",
     "ca-ES-valencia": "Només les factures completes es poden enviar d’esta manera.",
+    "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.corrective_only": {
     en: "Find a bill cannot email this invoice.",
     es: "Buscar cuenta no puede enviar esta factura por correo.",
     "ca-ES": "No es pot enviar la factura per correu electrònic des de Cerca un compte.",
     "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des de Busca un compte.",
+    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta».",
   },
   "invoice_delivery.receipt_unavailable": {
     en: "No receipt printer is assigned and switched on for this device to print the invoice on.",
@@ -728,23 +744,28 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "El dispositiu no té cap impressora de tiquets assignada i encesa per imprimir la factura.",
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la factura.",
+    "gl-ES":
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a factura.",
   },
   "print_job.sale_payload_expired": {
     en: "The saved print data for this receipt or invoice was removed after a week.",
     es: "Los datos de impresión de este ticket o factura se eliminaron al cabo de una semana.",
     "ca-ES":
       "Les dades d’impressió del tiquet o de la factura es van eliminar al cap d’una setmana.",
+    "gl-ES": "Os datos de impresión deste tícket ou factura borráronse ao cabo dunha semana.",
   },
   "print_job.not_resendable": {
     en: "The original receipt cannot be printed again now.",
     es: "Ahora no se puede volver a imprimir el ticket original.",
     "ca-ES": "Ara no es pot tornar a imprimir el tiquet original.",
+    "gl-ES": "Agora non se pode volver imprimir o tícket orixinal.",
   },
   "invoice_delivery.email_unavailable": {
     en: "This invoice can't be emailed from this box.",
     es: "Esta factura no se puede enviar por correo desde este servidor.",
     "ca-ES": "No es pot enviar la factura per correu electrònic des d’aquest servidor.",
     "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des d’este servidor.",
+    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde este servidor.",
   },
   "invoice.choice_locked": {
     en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
@@ -768,96 +789,116 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta aún no está pagada del todo, así que no se puede devolver desde su ticket dinero de platos o por cortesía.",
     "ca-ES":
       "El compte encara no s’ha pagat del tot. No es poden retornar diners del tiquet pels plats o per cortesia.",
+    "gl-ES":
+      "A conta aínda non está pagada de todo. Non se poden devolver cartos do tícket por pratos ou por cortesía.",
   },
   "invoice_correction.already_open": {
     en: "A refund on this receipt is already under way.",
     es: "Ya hay una devolución en curso en este ticket.",
     "ca-ES": "Ja hi ha una devolució en curs per a aquest tiquet.",
     "ca-ES-valencia": "Ja hi ha una devolució en curs per a este tiquet.",
+    "gl-ES": "Xa hai unha devolución en curso neste tícket.",
   },
   "invoice_correction.not_open": {
     en: "This refund has already ended.",
     es: "Esta devolución ya ha terminado.",
     "ca-ES": "La devolució ja s’ha acabat.",
+    "gl-ES": "Esta devolución xa rematou.",
   },
   "invoice_correction.not_found": {
     en: "This refund no longer exists.",
     es: "Esta devolución ya no existe.",
     "ca-ES": "La devolució ja no existeix.",
     "ca-ES-valencia": "La devolució ja no existix.",
+    "gl-ES": "Esta devolución xa non existe.",
   },
   "invoice_correction.leg_too_large": {
     en: "That is more than is left to refund.",
     es: "Es más de lo que queda por devolver.",
     "ca-ES": "L’import supera el que queda per retornar.",
+    "gl-ES": "O importe supera o que queda por devolver.",
   },
   "invoice_correction.own_money_left": {
     en: "The bill's own payments still hold {money}.",
     es: "Los pagos de la propia cuenta aún tienen {money}.",
     "ca-ES": "Dels pagaments del compte encara queden {money} per retornar.",
+    "gl-ES": "Aínda quedan {money} por devolver dos pagamentos da conta.",
   },
   "invoice_correction.advance_money_left": {
     en: "The payment on account {invoiceNumber}, taken off first, still holds {money}.",
     es: "El pago a cuenta {invoiceNumber}, descontado antes, aún tiene {money}.",
     "ca-ES":
       "Del pagament a compte {invoiceNumber}, que s’ha descomptat primer, encara queden {money} per retornar.",
+    "gl-ES":
+      "Aínda quedan {money} por devolver do pagamento á conta {invoiceNumber}, que se descontou primeiro.",
   },
   "invoice_correction.nothing_back": {
     en: "Nothing has been refunded yet, so there is nothing to record.",
     es: "Aún no se ha devuelto dinero, así que no hay nada que registrar.",
     "ca-ES": "Encara no s’ha retornat cap import i no hi ha res per registrar.",
     "ca-ES-valencia": "Encara no s’ha retornat cap import i no hi ha res per a registrar.",
+    "gl-ES": "Aínda non se devolveu ningún importe. Non hai nada que rexistrar.",
   },
   "invoice_correction.still_correctable": {
     en: "A refund was made and can still be recorded.",
     es: "Ya se ha devuelto dinero y aún se puede registrar.",
     "ca-ES": "Ja s’han retornat diners i encara es pot registrar la devolució.",
+    "gl-ES": "Xa se fixo unha devolución e aínda se pode rexistrar.",
   },
   "invoice_correction.cash_short": {
     en: "This bill's cash payments hold less than that.",
     es: "Los pagos en efectivo de esta cuenta no llegan a ese importe.",
     "ca-ES": "Els pagaments en efectiu del compte no arriben a aquest import.",
     "ca-ES-valencia": "Els pagaments en efectiu del compte no arriben a este import.",
+    "gl-ES": "Os pagamentos en efectivo desta conta non chegan a ese importe.",
   },
   "invoice_correction.cash_route_only": {
     en: "This refund cannot be paid in cash here.",
     es: "Aquí no se puede hacer esta devolución en efectivo.",
     "ca-ES": "Aquí no es pot fer la devolució en efectiu.",
     "ca-ES-valencia": "Ací no es pot fer la devolució en efectiu.",
+    "gl-ES": "Aquí non se pode facer esta devolución en efectivo.",
   },
   "invoice_correction.split_changed": {
     en: "The VAT split has changed since it was shown.",
     es: "El desglose del IVA ha cambiado desde que se mostró.",
     "ca-ES": "El desglossament de l’IVA ha canviat des que s’ha mostrat.",
+    "gl-ES": "Cambiou a desagregación do IVE desde que se amosou.",
   },
   "customer_change.give_back_open": {
     en: "A refund on this invoice is still under way.",
     es: "Aún se está devolviendo dinero de esta factura.",
     "ca-ES": "Encara hi ha una devolució en curs per a aquesta factura.",
     "ca-ES-valencia": "Encara hi ha una devolució en curs per a esta factura.",
+    "gl-ES": "Aínda hai unha devolución en curso nesta factura.",
   },
   "sale.customer_unchanged": {
     en: "These details match the invoice, so nothing was issued.",
     es: "Estos datos coinciden con los de la factura, así que no se ha emitido nada.",
     "ca-ES": "Les dades coincideixen amb les de la factura. No s’ha emès cap document.",
     "ca-ES-valencia": "Les dades coincidixen amb les de la factura. No s’ha emés cap document.",
+    "gl-ES": "Os datos coinciden cos da factura. Non se emitiu ningún documento.",
   },
   "invoice_correction.refund_pending": {
     en: "A card refund of this bill is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta.",
     "ca-ES":
       "La devolució amb targeta del compte encara està pendent de resposta del proveïdor de la targeta.",
+    "gl-ES": "Unha devolución con tarxeta desta conta segue á espera do provedor da tarxeta.",
   },
   "invoice_correction.money_short": {
     en: "That is more than is left to refund from this bill's payments.",
     es: "Es más de lo que queda por devolver de los pagos de esta cuenta.",
     "ca-ES": "L’import supera el que queda per retornar dels pagaments del compte.",
+    "gl-ES": "O importe supera o que queda por devolver dos pagamentos desta conta.",
   },
   "invoice_correction.chain_unsound": {
     en: "Dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
     es: "Ahora no se puede devolver ni registrar dinero de platos o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
       "Ara no es poden retornar ni registrar diners pels plats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+    "gl-ES":
+      "Agora non se poden devolver nin rexistrar cartos por pratos ou por cortesía porque os rexistros de tíckets e facturas do servidor están pendentes de revisión.",
   },
   "sale.correction_amount_invalid": {
     en: "Enter an amount above zero and no more than is left to refund on this receipt for the dishes chosen or as goodwill.",
@@ -866,70 +907,86 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "L’import de la devolució ha de ser superior a zero i no pot superar el que queda per retornar al tiquet pels plats seleccionats o per cortesia.",
     "ca-ES-valencia":
       "L’import de la devolució ha de ser superior a zero i no pot superar el que queda per retornar en el tiquet pels plats seleccionats o per cortesia.",
+    "gl-ES":
+      "O importe da devolución debe ser maior ca cero e non pode superar o que queda por devolver neste tícket polos pratos escollidos ou por cortesía.",
   },
   "sale.correction_scope_invalid": {
     en: "The dishes chosen are not on this receipt.",
     es: "Los platos elegidos no están en este ticket.",
     "ca-ES": "Els plats seleccionats no consten al tiquet.",
     "ca-ES-valencia": "Els plats seleccionats no consten en el tiquet.",
+    "gl-ES": "Os pratos escollidos non figuran neste tícket.",
   },
   "sale.correction_history_unusable": {
     en: "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",
     es: "No se pueden leer las correcciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
     "ca-ES":
       "No s’ha pogut completar la sol·licitud perquè no es poden llegir les correccions anteriors del tiquet o de la factura.",
+    "gl-ES":
+      "Non se puido completar a solicitude porque non se poden ler as correccións anteriores deste tícket ou factura.",
   },
   "give_back.changed": {
     en: "What can be refunded on this receipt changed since it was checked.",
     es: "Lo que se puede devolver de este ticket cambió desde que se comprobó.",
     "ca-ES": "Ha canviat el que es pot retornar del tiquet des que es va comprovar.",
+    "gl-ES": "Cambiou o que se pode devolver deste tícket desde que se comprobou.",
   },
   "give_back.refund_failed": {
     en: "The card company did not make the refund, so that money was not refunded.",
     es: "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
     "ca-ES": "El proveïdor de la targeta no ha fet la devolució. No s’ha retornat l’import.",
+    "gl-ES": "O provedor da tarxeta non fixo a devolución. Non se devolveu ese importe.",
   },
   "give_back.paid_by_advance": {
     en: "The payment on account {invoiceNumber} paid for this.",
     es: "El pago a cuenta {invoiceNumber} pagó esto.",
     "ca-ES": "El plat es va pagar a compte ({invoiceNumber}).",
+    "gl-ES": "Este prato pagouse co pagamento á conta {invoiceNumber}.",
   },
   "give_back.failed": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
   "sale.correction_not_admitted": {
     en: "This invoice cannot be corrected.",
     es: "Esta factura no se puede corregir.",
     "ca-ES": "La factura no es pot corregir.",
+    "gl-ES": "Non se pode corrixir esta factura.",
   },
   "sale.reissue_not_admitted": {
     en: "This receipt cannot be made a full invoice.",
     es: "Este ticket no se puede convertir en factura completa.",
     "ca-ES": "No es pot convertir el tiquet en factura completa.",
+    "gl-ES": "Non se pode converter este tícket nunha factura completa.",
   },
   "fiscal.credit_not_admitted": {
     en: "This receipt cannot be made a full invoice.",
     es: "Este ticket no se puede convertir en factura completa.",
     "ca-ES": "No es pot convertir el tiquet en factura completa.",
+    "gl-ES": "Non se pode converter este tícket nunha factura completa.",
   },
   "sale.correction_exceeds_total": {
     en: "That is more than is left of this receipt after the money already refunded.",
     es: "Es más de lo que queda de este ticket después del dinero ya devuelto.",
     "ca-ES":
       "L’import supera el que queda per retornar del tiquet després de les devolucions ja fetes.",
+    "gl-ES":
+      "O importe supera o que queda por devolver deste tícket despois das devolucións xa feitas.",
   },
   "sale.correction_not_whole": {
     en: "This invoice was corrected while you were working.",
     es: "Esta factura se ha corregido mientras trabajabas.",
     "ca-ES": "La factura s’ha corregit mentre hi treballaves.",
+    "gl-ES": "Esta factura corrixiuse mentres traballabas nela.",
   },
   "sale.correction_unsupported": {
     en: "The till cannot cancel or credit this invoice this way.",
     es: "La caja no puede anular ni abonar esta factura de esta forma.",
     "ca-ES": "La caixa no pot anul·lar ni abonar la factura d’aquesta manera.",
     "ca-ES-valencia": "La caixa no pot anul·lar ni abonar la factura d’esta manera.",
+    "gl-ES": "Non se pode anular nin aboar esta factura deste xeito no punto de venda.",
   },
   "bill.presented": {
     en: "This bill is ready for payment, so it cannot be changed.",
@@ -1054,26 +1111,31 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill is not closed",
     es: "Esta cuenta no está cerrada",
     "ca-ES": "El compte no està tancat.",
+    "gl-ES": "Esta conta non está pechada.",
   },
   "bill.reopened": {
     en: "This bill has been reopened",
     es: "Esta cuenta se ha reabierto",
     "ca-ES": "El compte s’ha reobert.",
+    "gl-ES": "Reabriuse esta conta.",
   },
   "bill.closed_at_zero": {
     en: "This bill was corrected to zero",
     es: "Esta cuenta se corrigió a cero",
     "ca-ES": "El compte s’ha corregit a zero.",
+    "gl-ES": "Corrixiuse esta conta e o seu total quedou en cero.",
   },
   "bill.changed_since_last_close": {
     en: "This bill has changed since it was closed",
     es: "Esta cuenta ha cambiado desde que se cerró",
     "ca-ES": "El compte ha canviat des que es va tancar.",
+    "gl-ES": "Esta conta cambiou desde que se pechou.",
   },
   "bill.not_reopened": {
     en: "This bill has not been reopened",
     es: "Esta cuenta no se ha reabierto",
     "ca-ES": "El compte no s’ha reobert.",
+    "gl-ES": "Esta conta non se reabriu.",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
@@ -1202,41 +1264,53 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
     "ca-ES":
       "L’import supera el que es pot retornar del pagament. La propina només es pot retornar amb el pagament sencer.",
+    "gl-ES":
+      "O importe supera o que se pode devolver deste pagamento. A propina só se devolve co pagamento enteiro.",
   },
   "tender.refund_exceeds_payment": {
     en: "That is more than can be refunded from this payment. A tip is refunded on its own, or with all the remaining payment",
     es: "Es más de lo que se puede devolver de este pago. La propina se devuelve sola o con todo lo que queda del pago",
     "ca-ES":
       "L’import supera el que es pot retornar del pagament. La propina es retorna per separat o amb tot el que queda del pagament.",
+    "gl-ES":
+      "O importe supera o que se pode devolver deste pagamento. A propina devólvese por separado ou con todo o que queda do pagamento.",
   },
   "tender.refund_exceeds_cancelled": {
     en: "This refund is more than the cancelled dishes' value",
     es: "Esta devolución supera el valor de los platos cancelados",
     "ca-ES": "L’import de la devolució supera el valor dels plats cancel·lats.",
+    "gl-ES": "O importe da devolución supera o valor dos pratos cancelados.",
   },
   "tender.refund_needs_correction": {
     en: "This money now has to be recorded on the receipt or invoice as it is refunded.",
     es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse.",
     "ca-ES": "La devolució s’ha de registrar al tiquet o a la factura quan es faci.",
     "ca-ES-valencia": "La devolució s’ha de registrar en el tiquet o en la factura quan es faça.",
+    "gl-ES": "A devolución ten que quedar rexistrada no tícket ou na factura cando se faga.",
   },
   "tender.refund_of_advance": {
     en: "This ticket or invoice{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
       "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
+    "gl-ES":
+      "Este tícket ou factura{invoiceNumber} corresponde a un pagamento á conta. Agora non se poden devolver desde el cartos por pratos ou por cortesía. O importe pagado de máis, se o hai, pódese devolver.",
   },
   "bill.refund_of_advance": {
     en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
     "ca-ES":
       "El pagament es va cobrar a compte i té el seu propi tiquet o factura{invoiceNumber}. No es pot retornar des del compte.",
+    "gl-ES":
+      "Este pagamento cobrouse á conta e ten o seu propio tícket ou factura{invoiceNumber}. Non se pode devolver desde a conta.",
   },
   "advance.taken_off_final_invoice": {
     en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
       "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
+    "gl-ES":
+      "O pagamento á conta descontouse da conta da mesa{invoiceNumber}. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
   },
   "advance.not_waiting": {
     en: "This booking's payment is no longer waiting.",
@@ -1277,32 +1351,38 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este pago no se puede devolver aquí.",
     "ca-ES": "Aquí no es pot retornar el pagament.",
     "ca-ES-valencia": "Ací no es pot retornar el pagament.",
+    "gl-ES": "Aquí non se pode devolver este pagamento.",
   },
   "tender.refund_not_found": {
     en: "That refund could not be found",
     es: "No se ha encontrado esa devolución",
     "ca-ES": "No s’ha trobat la devolució.",
+    "gl-ES": "Non se atopou esa devolución.",
   },
   "tender.refund_in_progress": {
     en: "A card refund of this payment is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
     "ca-ES":
       "La devolució amb targeta encara està pendent de resposta del proveïdor de la targeta.",
+    "gl-ES": "Unha devolución con tarxeta deste pagamento segue á espera do provedor da tarxeta.",
   },
   "bill.refund_unsupported": {
     en: "This card payment can't be refunded automatically.",
     es: "Este pago con tarjeta no se puede devolver automáticamente.",
     "ca-ES": "El pagament amb targeta no es pot retornar automàticament.",
+    "gl-ES": "Este pagamento con tarxeta non se pode devolver automaticamente.",
   },
   "payment.not_refundable": {
     en: "This card payment can no longer be refunded.",
     es: "Este pago con tarjeta ya no se puede devolver.",
     "ca-ES": "El pagament amb targeta ja no es pot retornar.",
+    "gl-ES": "Este pagamento con tarxeta xa non se pode devolver.",
   },
   "payment.refund_exceeds_capture": {
     en: "That is more than is left to refund on this card payment.",
     es: "Es más de lo que queda por devolver de este pago con tarjeta.",
     "ca-ES": "L’import supera el que queda per retornar del pagament amb targeta.",
+    "gl-ES": "O importe supera o que queda por devolver deste pagamento con tarxeta.",
   },
   "authorization.not_permitted": {
     en: "The person who approved this may not do it.",
@@ -1880,12 +1960,15 @@ const DEFERRED_TAKEN = {
   en: "This bill has already been paid, closed or cancelled.",
   es: "Esta cuenta ya se ha cobrado, cerrado o anulado.",
   "ca-ES": "El compte ja s’ha pagat, tancat o anul·lat.",
+  "gl-ES": "Esta conta xa se pagou, se pechou ou se anulou.",
 };
 const DEFERRED_CORRECTED = {
   en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
   es: "La factura de esta cuenta se ha corregido, así que no se puede cerrar como pago aplazado.",
   "ca-ES":
     "La factura del compte s’ha corregit i no es pot tancar el compte com a pagament ajornat.",
+  "gl-ES":
+    "A factura desta conta xa se corrixiu. A conta non se pode pechar como pagamento aprazado.",
 };
 
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
@@ -1897,6 +1980,8 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string } & RegionalS
       "El servidor principal anterior ja va facturar un pagament amb targeta del compte{invoice} abans de tornar els registres a aquest servidor.",
     "ca-ES-valencia":
       "El servidor principal anterior ja va facturar un pagament amb targeta del compte{invoice} abans de tornar els registres a este servidor.",
+    "gl-ES":
+      "O servidor principal anterior xa facturara un pagamento con tarxeta desta conta{invoice} antes de devolver os seus rexistros a este servidor.",
   },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,
@@ -1906,6 +1991,7 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string } & RegionalS
     en: "This bill owes nothing now, so there is nothing to close.",
     es: "Esta cuenta ya no debe nada, así que no hay nada que cerrar.",
     "ca-ES": "Ja no queda res per pagar en el compte.",
+    "gl-ES": "Xa non queda nada por pagar nesta conta.",
   },
 };
 
@@ -1914,6 +2000,8 @@ const FIGURES_UNCHECKED = {
   es: "No se pueden comprobar las cifras presentadas de esta factura, así que no se puede corregir.",
   "ca-ES":
     "No es poden comprovar els imports del registre de la factura. La factura no es pot corregir.",
+  "gl-ES":
+    "Non se poden comprobar os importes que figuran no rexistro desta factura. Non se pode corrixir a factura.",
 };
 
 /** Why `sale.correction_not_admitted` refused, by its `reason`. */
@@ -1923,23 +2011,27 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string } & Regio
     es: "En este local no se pueden corregir facturas.",
     "ca-ES": "En aquest local no es poden corregir factures.",
     "ca-ES-valencia": "En este local no es poden corregir factures.",
+    "gl-ES": "Neste local non se poden corrixir facturas.",
   },
   missing: {
     en: "This invoice has no filing record, so it cannot be corrected.",
     es: "Esta factura no tiene registro presentado, así que no se puede corregir.",
     "ca-ES": "La factura no té registre de facturació i no es pot corregir.",
+    "gl-ES": "Esta factura non ten rexistro de facturación. Non se pode corrixir.",
   },
   voided: {
     en: "This invoice was cancelled, so there is nothing left to correct.",
     es: "Esta factura se anuló, así que no queda nada por corregir.",
     "ca-ES": "La factura s’ha anul·lat i ja no hi ha res per corregir.",
     "ca-ES-valencia": "La factura s’ha anul·lat i ja no hi ha res per a corregir.",
+    "gl-ES": "Anulouse esta factura. Xa non hai nada que corrixir.",
   },
   not_simplified: {
     en: "This invoice cannot be corrected here.",
     es: "Aquí no se puede corregir esta factura.",
     "ca-ES": "Aquí no es pot corregir la factura.",
     "ca-ES-valencia": "Ací no es pot corregir la factura.",
+    "gl-ES": "Aquí non se pode corrixir esta factura.",
   },
   credit: {
     en: "This credit cannot be refunded. It was issued when the receipt became a full invoice.",
@@ -1948,6 +2040,8 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string } & Regio
       "No es poden retornar diners d’un abonament emès en convertir un tiquet en factura completa.",
     "ca-ES-valencia":
       "No es poden retornar diners d’un abonament emés en convertir un tiquet en factura completa.",
+    "gl-ES":
+      "Non se poden devolver cartos do abono que se emitiu ao converter o tícket nunha factura completa.",
   },
   filing_versions_unusable: FIGURES_UNCHECKED,
   filed_figures_unreadable: FIGURES_UNCHECKED,
@@ -1961,6 +2055,7 @@ const CORRECTION_SCOPE_INVALID: Record<string, { en: string; es: string } & Regi
     es: "Este ticket o factura no descuenta ningún pago a cuenta.",
     "ca-ES": "Al tiquet o a la factura no s’hi ha descomptat cap pagament a compte.",
     "ca-ES-valencia": "En el tiquet o en la factura no s’ha descomptat cap pagament a compte.",
+    "gl-ES": "Neste tícket ou factura non se descontou ningún pagamento á conta.",
   },
 };
 
@@ -1972,28 +2067,35 @@ const CREDIT_NOT_ADMITTED: Record<string, { en: string; es: string } & RegionalS
     es: "En este local los tickets no se pueden convertir en factura completa.",
     "ca-ES": "En aquest local no es poden convertir els tiquets en factures completes.",
     "ca-ES-valencia": "En este local no es poden convertir els tiquets en factures completes.",
+    "gl-ES": "Neste local non se poden converter os tíckets en facturas completas.",
   },
   missing: {
     en: "This receipt has no filing record, so it cannot become a full invoice.",
     es: "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa.",
     "ca-ES": "El tiquet no té registre de facturació i no es pot convertir en factura completa.",
+    "gl-ES":
+      "Este tícket non ten rexistro de facturación. Non se pode converter nunha factura completa.",
   },
   voided: {
     en: "This receipt was cancelled, so there is nothing to invoice.",
     es: "Este ticket se anuló, así que no hay nada que facturar.",
     "ca-ES": "El tiquet s’ha anul·lat i no hi ha res per facturar.",
     "ca-ES-valencia": "El tiquet s’ha anul·lat i no hi ha res per a facturar.",
+    "gl-ES": "Anulouse este tícket. Non hai nada que facturar.",
   },
   not_simplified: {
     en: "This is not a receipt, so it cannot become a full invoice.",
     es: "Esto no es un ticket, así que no se puede convertir en factura completa.",
     "ca-ES": "Només els tiquets es poden convertir en factures completes.",
+    "gl-ES": "Só os tíckets se poden converter en facturas completas.",
   },
   filing_versions_unusable: {
     en: "This receipt's filed figures cannot be checked, so it cannot become a full invoice.",
     es: "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa.",
     "ca-ES":
       "No es poden comprovar els imports del registre del tiquet. No es pot convertir en factura completa.",
+    "gl-ES":
+      "Non se poden comprobar os importes que figuran no rexistro deste tícket. Non se pode converter nunha factura completa.",
   },
 };
 
@@ -2004,36 +2106,44 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
     en: "This receipt is already a full invoice.",
     es: "Este ticket ya es una factura completa.",
     "ca-ES": "El tiquet ja s’ha convertit en factura completa.",
+    "gl-ES": "Este tícket xa se converteu nunha factura completa.",
   },
   is_credit: {
     en: "This is the credit made when its receipt became a full invoice, so it cannot become one itself.",
     es: "Es el abono hecho al convertir su ticket en factura completa, así que no puede convertirse en una.",
     "ca-ES":
       "L’abonament que es va emetre en convertir el tiquet en factura completa no es pot convertir en una factura completa.",
+    "gl-ES":
+      "Non se pode converter nunha factura completa o abono que se emitiu ao converter o tícket.",
   },
   nothing_left: {
     en: "Everything on this receipt has been refunded, so there is nothing to invoice.",
     es: "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
     "ca-ES": "Ja s’ha retornat tot l’import del tiquet i no hi ha res per facturar.",
     "ca-ES-valencia": "Ja s’ha retornat tot l’import del tiquet i no hi ha res per a facturar.",
+    "gl-ES": "Xa se devolveu todo o importe deste tícket. Non hai nada que facturar.",
   },
   correction_open: {
     en: "A refund on this receipt is under way.",
     es: "Hay una devolución en curso en este ticket.",
     "ca-ES": "Hi ha una devolució en curs per a aquest tiquet.",
     "ca-ES-valencia": "Hi ha una devolució en curs per a este tiquet.",
+    "gl-ES": "Hai unha devolución en curso neste tícket.",
   },
   refund_pending: {
     en: "A card refund on this receipt is still waiting for the card company.",
     es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta.",
     "ca-ES":
       "La devolució amb targeta del tiquet encara està pendent de resposta del proveïdor de la targeta.",
+    "gl-ES": "Unha devolución con tarxeta deste tícket segue á espera do provedor de pagamentos.",
   },
   advance_taken_off: {
     en: "This payment on account was already taken off the table's bill, so it cannot become a full invoice.",
     es: "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
     "ca-ES":
       "El pagament a compte ja s’ha descomptat del compte de la taula i no es pot convertir en factura completa.",
+    "gl-ES":
+      "O pagamento á conta xa se descontou da conta da mesa. Non se pode converter nunha factura completa.",
   },
 };
 
@@ -2044,6 +2154,7 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
     es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
     "ca-ES":
       "El plat era de franc i només es pot incloure en la devolució de l’últim plat pagat del compte.",
+    "gl-ES": "Este prato foi de balde. Só se inclúe na devolución do último prato pagado da conta.",
   },
   served: {
     en: "A dish given free with this one has been served, so it cannot come back with it.",
@@ -2052,11 +2163,14 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
       "El plat de franc que anava amb aquest plat ja s’ha servit i no es pot incloure en la devolució.",
     "ca-ES-valencia":
       "El plat de franc que anava amb este plat ja s’ha servit i no es pot incloure en la devolució.",
+    "gl-ES":
+      "Xa se serviu un prato de balde que acompañaba este. Non se pode incluír na devolución.",
   },
   not_listed: {
     en: "A dish given free comes back with this one, so the amount has changed.",
     es: "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
     "ca-ES": "La devolució inclou un plat de franc i l’import ha canviat.",
+    "gl-ES": "A devolución inclúe un prato de balde e cambiou o importe.",
   },
 };
 
@@ -2069,12 +2183,16 @@ const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalS
     es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
       "El compte ha canviat des que es va obrir la finestra i ja no es pot incloure el plat de franc en la devolució dels plats pagats que has marcat.",
+    "gl-ES":
+      "A conta cambiou desde que se abriu a xanela. Xa non se pode incluír o prato de balde na devolución dos pratos pagados que marcaches.",
   },
   not_listed: {
     en: "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
     es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
       "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has marcat ara inclou un plat de franc.",
+    "gl-ES":
+      "A conta cambiou desde que se abriu a xanela. A devolución dos pratos pagados que marcaches agora inclúe un prato de balde.",
   },
   served: {
     en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
@@ -2083,6 +2201,8 @@ const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalS
       "Ja s’ha servit un plat de franc del compte. Aquí no es poden retornar tots els plats pagats.",
     "ca-ES-valencia":
       "Ja s’ha servit un plat de franc del compte. Ací no es poden retornar tots els plats pagats.",
+    "gl-ES":
+      "Xa se serviu un prato de balde desta conta. Aquí non se poden devolver todos os pratos pagados.",
   },
 };
 
@@ -2099,6 +2219,8 @@ const TAKEN_OFF_NOT_FULLY_PAID = {
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
     "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
+  "gl-ES":
+    "O pagamento á conta descontouse da conta da mesa{invoiceNumber}, que aínda non está pagada de todo. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
 };
 
 /** `order.dining_fixed` by the way the order is sold. */
@@ -2159,6 +2281,7 @@ const PAID_BY_ADVANCES = {
   en: "The payments on account {invoiceNumbers} paid for this.",
   es: "Los pagos a cuenta {invoiceNumbers} pagaron esto.",
   "ca-ES": "El plat es va pagar amb els pagaments a compte {invoiceNumbers}.",
+  "gl-ES": "Este prato pagouse cos pagamentos á conta {invoiceNumbers}.",
 };
 
 function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknown }): string {
@@ -2176,7 +2299,7 @@ function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknow
     );
   const listed = conjunctionList(
     numbers,
-    pickLocale({ en: "en-GB", es: "es-ES", "ca-ES": "ca-ES" }, locale),
+    pickLocale({ en: "en-GB", es: "es-ES", "ca-ES": "ca-ES", "gl-ES": "gl-ES" }, locale),
   );
   return pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => listed);
 }
@@ -2367,12 +2490,16 @@ const GIVE_BACK_CHAIN_UNSOUND = {
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor, pero lo pagado de más sí se puede devolver.",
     "ca-ES":
       "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.",
+    "gl-ES":
+      "Agora non se poden devolver nin rexistrar cartos por pratos, por pratos cancelados ou por cortesía porque os rexistros de tíckets e facturas do servidor están pendentes de revisión. O importe pagado de máis pódese devolver.",
   },
   fullInvoiceNoExtra: {
     en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
       "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+    "gl-ES":
+      "Agora non se poden devolver nin rexistrar cartos por pratos, por pratos cancelados ou por cortesía porque os rexistros de tíckets e facturas do servidor están pendentes de revisión.",
   },
 };
 
@@ -2398,12 +2525,14 @@ const GIVE_BACK_NEVER_RECORDED: Record<string, { en: string; es: string } & Regi
     en: "This receipt was cancelled, so the refund cannot be recorded on it.",
     es: "Este ticket se anuló, así que el dinero devuelto no se puede registrar en él.",
     "ca-ES": "El tiquet s’ha anul·lat i no s’hi pot registrar la devolució.",
+    "gl-ES": "Anulouse este tícket e non se pode rexistrar nel a devolución.",
   },
   not_simplified: {
     en: "The refund cannot be recorded on this invoice here.",
     es: "Aquí no se puede registrar en esta factura el dinero devuelto.",
     "ca-ES": "Aquí no es pot registrar la devolució a la factura.",
     "ca-ES-valencia": "Ací no es pot registrar la devolució en la factura.",
+    "gl-ES": "Aquí non se pode rexistrar a devolución nesta factura.",
   },
 };
 
@@ -2414,6 +2543,7 @@ const FULL_INVOICE_NEVER_RECORDED: Record<string, { en: string; es: string } & R
       en: "This full invoice was cancelled, so the refund cannot be recorded on it.",
       es: "Esta factura completa se anuló, así que el dinero devuelto no se puede registrar en ella.",
       "ca-ES": "La factura completa s’ha anul·lat i no s’hi pot registrar la devolució.",
+      "gl-ES": "Anulouse esta factura completa e non se pode rexistrar nela a devolución.",
     },
   };
 
@@ -2430,6 +2560,8 @@ const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<
       "Falta el domicili fiscal del negoci. Encara no es pot registrar la devolució a la factura completa.",
     "ca-ES-valencia":
       "Falta el domicili fiscal del negoci. Encara no es pot registrar la devolució en la factura completa.",
+    "gl-ES":
+      "Falta o domicilio fiscal do negocio. Aínda non se pode rexistrar a devolución nesta factura completa.",
   },
 };
 
@@ -2443,6 +2575,8 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
       "Encara no es pot registrar la devolució al tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
     "ca-ES-valencia":
       "Encara no es pot registrar la devolució en el tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
+    "gl-ES":
+      "Aínda non se pode rexistrar a devolución neste tícket porque os rexistros de tíckets e facturas do servidor están pendentes de revisión.",
   },
   fullInvoice: {
     en: "No more can be refunded or recorded on this full invoice because the box's receipt and invoice records need checking.",
@@ -2451,6 +2585,8 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
       "No es pot retornar ni registrar res més en aquesta factura completa perquè cal revisar els registres de tiquets i factures del servidor.",
     "ca-ES-valencia":
       "No es pot retornar ni registrar res més en esta factura completa perquè cal revisar els registres de tiquets i factures del servidor.",
+    "gl-ES":
+      "Non se pode devolver nin rexistrar nada máis nesta factura completa porque os rexistros de tíckets e facturas do servidor están pendentes de revisión.",
   },
 };
 
@@ -2461,12 +2597,14 @@ const GIVE_BACK_NOT_RECORDED_NOW = {
     es: "El dinero devuelto no se puede registrar ahora en este ticket, así que no se ofrece Terminar.",
     "ca-ES": "Ara no es pot registrar la devolució al tiquet.",
     "ca-ES-valencia": "Ara no es pot registrar la devolució en el tiquet.",
+    "gl-ES": "Agora non se pode rexistrar a devolución neste tícket.",
   },
   fullInvoice: {
     en: "The refund cannot be recorded on this full invoice now, so Finish is not offered.",
     es: "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar.",
     "ca-ES": "Ara no es pot registrar la devolució a la factura completa.",
     "ca-ES-valencia": "Ara no es pot registrar la devolució en la factura completa.",
+    "gl-ES": "Agora non se pode rexistrar a devolución nesta factura completa.",
   },
 };
 

@@ -112,6 +112,20 @@ describe("the till invoice email dialog", () => {
     expect(sent).toEqual([{ recipient: "ana@example.com" }]);
   });
 
+  it("shows the invoice copy heading and delivery refusal in Galician", async () => {
+    setLocale("gl-ES");
+    const el = await mount({ copy: true });
+    await type(el, "ana@example.com");
+    el.refusal = { code: "invoice_delivery.email_unavailable" };
+    await el.updateComplete;
+    expect
+      .soft(el.form.shadowRoot!.querySelector("wt-dialog")!.heading)
+      .toBe("Envía unha copia por correo electrónico");
+    expect(bottom(el)).toBe(
+      "Non se pode enviar esta factura por correo electrónico desde este servidor.",
+    );
+  });
+
   it("holds Send while the request is out, still drawn primary", async () => {
     const el = await mount();
     await type(el, "ana@example.com");
