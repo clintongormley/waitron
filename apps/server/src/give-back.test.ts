@@ -4441,4 +4441,47 @@ describe("POST …/give-back on a bill reopened in place", () => {
     expectRefusedUnwritten(answer, "bill.reopened", before);
     expect(answer.status).toBe(409);
   });
+
+  it("is not reached while money already back on a separate terminal waits to be filed: Reopen refuses, writing nothing, until the resend files the corrective, then starts from it", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ card: "34.00" }]);
+    const way = await tenderOf(saleId, "card");
+    const body = {
+      ...(await giveBody(saleId, ask("goodwill", "10.00", { way }))),
+      manualConfirmed: true,
+      override: supervisor(),
+    };
+    automaticFiling.refuse = true;
+    onTestFinished(() => {
+      automaticFiling.refuse = false;
+    });
+    const first = await give(saleId, body);
+    expect(first.json).toMatchObject({ underWay: { state: "open", moneyBack: "10.00" } });
+    automaticFiling.refuse = false;
+    const billState = () =>
+      venue.db.all<{ status: string; revision: number; reopenings: number }>(sql`
+        select status, revision,
+          (select count(*) from bill_reopenings where working_order_id = ${b.billId}) as reopenings
+        from working_orders where id = ${b.billId}`)[0]!;
+    const closed = billState();
+
+    const refused = await reopenInPlace(venue, b.billId);
+
+    expect(refused).toMatchObject({
+      status: 409,
+      json: { code: "invoice_correction.already_open", params: { saleId } },
+    });
+    expect(billState()).toEqual(closed);
+
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed", correctiveSaleId: expect.any(String) });
+    const reopened = await reopenInPlace(venue, b.billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(
+      venue.db.all(sql`select reopened_version_id as version from bill_reopenings
+        where working_order_id = ${b.billId}`),
+    ).toEqual([{ version: correction!.correctiveSaleId }]);
+  });
 });

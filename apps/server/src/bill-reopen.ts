@@ -5,6 +5,7 @@ import type { Override, PinAttempts } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { approverOf } from "./approver-pin.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
+import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
@@ -50,6 +51,9 @@ export async function reopenBill(
   await refuseSplitMoney(tx, billId);
   await refuseLeftUnpaid(tx, billId);
   await refuseClosedAtZero(tx, billId, bill.sale);
+  // A correction opens only on a settled sale (`checkCorrectionOpenable`), never on the full invoice
+  // or replacement of the bill's own. Filed while reopened, it would postdate `reopenedVersionId`.
+  await refuseWhileCorrectionOpen(tx, bill.sale.id);
   const authorizedBy = (await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant))
     ? await approverOf(
         tx,
