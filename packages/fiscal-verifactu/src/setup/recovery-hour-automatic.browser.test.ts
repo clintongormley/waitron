@@ -159,6 +159,21 @@ describe("automatic restore", () => {
     expect(unticked).not.toHaveBeenCalled();
   });
 
+  it("Try again pressed while a tick is false sends nothing", async () => {
+    const unticked = box();
+    const el = await mount(unticked, { confirmed: { oldBoxGone: false, soleRecovery: true } });
+    const again = el.shadowRoot!.querySelector<LitElement>("[data-test=compare]")!;
+    await again.updateComplete;
+    await userEvent.click(again.shadowRoot!.querySelector("button")!);
+    const control = box();
+    await mount(control);
+    await vi.waitFor(() =>
+      expect(actions(control)).toEqual(["clock-challenge", "compare-clocks", "select"]),
+    );
+    await el.updateComplete;
+    expect(unticked).not.toHaveBeenCalled();
+  });
+
   it("counts the box's wait in the restore's own words", async () => {
     fakeClock();
     const el = await mount(box());

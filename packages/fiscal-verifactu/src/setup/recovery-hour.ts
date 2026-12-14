@@ -574,7 +574,7 @@ export class RecoveryHourEntry extends LitElement {
   }
   /** Sets the box's clock from this device, then compares the clocks again by itself. */
   async #setClock(): Promise<void> {
-    if (!this.#confirmed || this.busy || !ticked(this.context)) return;
+    if (!this.#confirmed || this.busy) return;
     const { call, current } = this.#begin();
     let again = false;
     try {
