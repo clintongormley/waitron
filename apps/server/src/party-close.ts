@@ -64,7 +64,6 @@ export async function finishTable(
     throw new AppError("party.bill_outstanding", { partyId });
   }
   const empty = bills.filter((bill) => bill.status === "open").map((bill) => bill.id);
-  await refuseReopenedBills(tx, empty);
   const closed = await closeParty(
     tx,
     partyId,
@@ -127,6 +126,7 @@ export async function closeParty(
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
 ): Promise<{ state: "closed" }> {
+  await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
   // An emptied bill can still hold a tip its refunded payment kept (design §2.3, §4.5).
   await refuseBillHoldingMoney(tx, emptyBillIds);
