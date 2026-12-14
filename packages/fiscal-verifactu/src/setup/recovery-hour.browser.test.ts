@@ -2822,7 +2822,7 @@ it("a restore on clocks that differ sets the box's clock from This device and ma
 it.each([
   [
     "later",
-    "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+    "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong.",
   ],
   ["unverified", "The box could not set its clock from this device."],
 ])("a restore clock refusal for %s keeps its cause and choices", async (reason, line) => {

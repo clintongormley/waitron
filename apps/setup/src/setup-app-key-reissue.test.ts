@@ -55,6 +55,7 @@ async function reachSeries(
   locale: "en-GB" | "es-ES",
   theme: "light" | "dark",
   nodeKey: () => Response,
+  clockLanguage?: "es-ES",
 ) {
   let retained: FirstSetupState = {
     ...structuredClone(initial),
@@ -171,7 +172,35 @@ async function reachSeries(
   await userEvent.click(
     hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
   );
-  await userEvent.click(control(hour, "compare"));
+  const dialog = () => hour.shadowRoot!.querySelector("wt-box-time-dialog")!;
+  const confirmTime = () =>
+    dialog()?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-box-time=yes]");
+  await expect.poll(() => confirmTime()?.disabled).toBe(false);
+  if (clockLanguage) {
+    const chooser = dialog().querySelector("wt-language-chooser")!;
+    await userEvent.click(control(chooser, "lang-trigger"));
+    await expect.poll(() => control(chooser, `lang-${clockLanguage}`)).not.toBeNull();
+    await userEvent.click(control(chooser, `lang-${clockLanguage}`));
+    await expect.poll(() => dialog().locale).toBe(clockLanguage);
+    expect(dialog().open).toBe(true);
+    expect(
+      app.shadowRoot!.querySelector("header")?.querySelector("wt-language-chooser")?.active,
+    ).toBe(clockLanguage);
+  }
+  await userEvent.click(confirmTime()!);
+  await expect.poll(() => control(shell, "owner-password")).not.toBeNull();
+  await expect
+    .poll(() => control(shell, "owner-password").shadowRoot?.activeElement?.getAttribute("type"))
+    .toBe("password");
+  if (clockLanguage) {
+    await userEvent.click(
+      shell.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="cancel"]')!,
+    );
+    await expect.poll(() => confirmTime()?.disabled).toBe(false);
+    expect(control(shell, "owner-password")).toBeNull();
+    expect(requests.some((request) => request.path.endsWith("/candidates"))).toBe(false);
+    await userEvent.click(confirmTime()!);
+  }
   await password();
   await expect.poll(() => control(hour, "selected-hour")).not.toBeNull();
   expect(control(hour, "replace-key")).toBeNull();
@@ -185,6 +214,11 @@ const heldKey = () =>
     masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
     masterKeyName: "2026-11-23 · QZJV",
   });
+
+it("changes language in the clock window and returns to it when the setup password is cancelled", async () => {
+  setLocale("en-GB");
+  await reachSeries("en-GB", "light", heldKey, "es-ES");
+});
 
 it("cancelling the password prompt leaves Show the master key in place and shows no lost-key sentence", async () => {
   setLocale("en-GB");

@@ -81,6 +81,7 @@ export class WtBoxTimeDialog extends LitElement {
   @property({ type: Boolean }) required = false;
   @property({ type: Boolean }) seconds = false;
   @property() locale = "en-GB";
+  @property() timeZone?: string;
   @property({ attribute: false }) view: BoxTimeView = { kind: "loading" };
 
   #t(key: BoxTimeWord): string {
@@ -154,11 +155,11 @@ export class WtBoxTimeDialog extends LitElement {
         <dl class="clocks">
           <div>
             <dt>${this.#t("box_time.server_says")}</dt>
-            <dd>${formatBoxTime(view.boxAt, this.locale, this.seconds)}</dd>
+            <dd>${formatBoxTime(view.boxAt, this.locale, this.seconds, this.timeZone)}</dd>
           </div>
           <div>
             <dt>${this.#t("box_time.device_says")}</dt>
-            <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds)}</dd>
+            <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds, this.timeZone)}</dd>
           </div>
         </dl>
         <p class="question">
