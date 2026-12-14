@@ -636,16 +636,21 @@ export const floorJobListStyles = css`
   }
   .floor-job-rows {
     display: grid;
+    /* The name column's track also holds the row's colour edge and the button's padding. */
     grid-template-columns:
-      minmax(calc(2.5 * var(--wt-menu-row-label-size)), max-content)
+      minmax(
+        calc(2.5 * var(--wt-menu-row-label-size) + 1.5 * var(--wt-space-1) + var(--wt-space-3)),
+        max-content
+      )
       minmax(0, 1fr) auto;
-    column-gap: var(--wt-space-2);
+    column-gap: calc(2.5 * var(--wt-space-1));
   }
   .floor-job-rows > .floor-job {
     grid-column: 1 / -1;
   }
   .floor-job:has(> .floor-job-table) {
     grid-template-columns: subgrid;
+    column-gap: inherit;
     padding-inline-end: 0;
   }
   .floor-job-table {

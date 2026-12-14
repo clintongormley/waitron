@@ -806,6 +806,39 @@ it("leaves the guest count and bill amount off a Spanish row with Snooze at phon
   }
 });
 
+it.each([[100, 16]] as const)(
+  "starts a row's words 50 px after its name, the name growing with the text size (%i, %s px)",
+  async (scale, nameSize) => {
+    try {
+      await pageAt(390, 844, scale);
+      const late = new Date(now - 12 * 60_000).toISOString();
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [seated({ timingBand: "overdue", waitingSince: late })],
+        zones: [zone],
+        handheld: true,
+        useFloorFooter: true,
+        now,
+      });
+      const row = el.shadowRoot!.querySelector<HTMLElement>('[data-job="overdue"]')!;
+      const name = row.querySelector<HTMLElement>(".floor-job-name")!;
+      const words = row.querySelector<HTMLElement>(".floor-job-words")!;
+      const edge = row.getBoundingClientRect().left;
+      expect(name.getBoundingClientRect().left - edge).toBeCloseTo(18, 0);
+      expect(words.getBoundingClientRect().left - name.getBoundingClientRect().left).toBeCloseTo(
+        scale === 100 ? 50 : 2.5 * nameSize + 10,
+        0,
+      );
+      expect(getComputedStyle(name).fontSize).toBe(`${nameSize}px`);
+      expect(parseFloat(getComputedStyle(name).fontSize)).toBeGreaterThan(
+        parseFloat(getComputedStyle(words).fontSize),
+      );
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
+
 it("keeps every row's words at their width and height beside a long party name at 390 px", async () => {
   const phoneFont = await loadPhoneFont();
   try {
