@@ -1757,9 +1757,9 @@ export const en = {
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
   "email.smtp": "Account email is sent to real inboxes through your configured mail server.",
-  "email.cloud": "Waitron Cloud sends invitations and password reset codes.",
+  "email.cloud": "Waitron Cloud sends invitations and password reset emails.",
   "email.unconfigured":
-    "Email is not configured. Invitations and password reset codes cannot be delivered.",
+    "Email is not configured. Invitations and password reset emails cannot be delivered.",
   "email.empty": "No captured messages yet.",
   "email.pause.notice":
     "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
@@ -1832,7 +1832,7 @@ export const en = {
   "email.settings.remove_question": "Remove the mail server?",
   "email.settings.remove_confirm": "Remove",
   "email.settings.prepare_save":
-    "Saving a mail server sends invitations and password reset codes to real inboxes.",
+    "Saving a mail server sends invitations and password reset emails to real inboxes.",
   "email.settings.remove_capture": "Email will be kept in this box's test inbox again.",
   "email.settings.remove_live":
     "Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues.",
@@ -2086,18 +2086,13 @@ export const en = {
   "login.passkey_forgotten":
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
   "login.reset_by_email": "I’ve forgotten my password",
-  "login.reset_by_email_hint": "Get a code by email to choose a new password.",
-  "login.check_email": "Check your email",
-  "login.have_code": "Have a code?",
-  "login.use_password_reset_code": "Use a password reset code",
-  "login.reset_sent": "If there is an account for {email}, you’ll receive an email with a code.",
-  "login.reset_code": "Code",
-  "login.reset_code_required": "Enter the six-digit code",
-  "login.reset_code_invalid": "This code is incorrect or no longer valid.",
+  "login.reset_by_email_hint": "Get a temporary password by email.",
+  "login.reset_sent":
+    "If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in Password.",
   "login.repeat_password": "Type it again",
   "login.save_password": "Save password",
-  "login.resend_code": "Send a new code",
-  "login.resend_countdown": "Send a new code in {seconds}s",
+  "login.resend_temporary_password": "Send a new temporary password",
+  "login.resend_countdown": "Send a new temporary password in {seconds}s",
   "account.setup_title": "Set up your account",
   "account.new_password": "New password",
   "account.confirm_password": "Confirm password",
@@ -3159,7 +3154,7 @@ export const en = {
   "person.reload_access_roles": "Reload",
   "person.pin": "PIN",
   "person.email": "Email",
-  "person.email_help": "This address receives the account invitation and password reset codes.",
+  "person.email_help": "This address receives the account invitation and password reset emails.",
   "person.email_help_label": "About the email address",
   "person.edit": "Edit user",
   "person.save_role": "Save role",
@@ -7180,9 +7175,9 @@ export const es: Record<StringKey, string> = {
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
   "email.smtp":
     "El correo de cuentas llega a buzones reales mediante el servidor de correo configurado.",
-  "email.cloud": "Waitron Cloud envía invitaciones y códigos para restablecer contraseñas.",
+  "email.cloud": "Waitron Cloud envía invitaciones y correos para restablecer contraseñas.",
   "email.unconfigured":
-    "El correo no está configurado. No se pueden enviar invitaciones ni códigos para restablecer contraseñas.",
+    "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
   "email.pause.notice":
     "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
@@ -7258,7 +7253,7 @@ export const es: Record<StringKey, string> = {
   "email.settings.remove_question": "¿Quitar el servidor de correo?",
   "email.settings.remove_confirm": "Quitar",
   "email.settings.prepare_save":
-    "Al guardar un servidor de correo, las invitaciones y los códigos para restablecer contraseñas llegan a buzones reales.",
+    "Al guardar un servidor de correo, las invitaciones y los correos para restablecer contraseñas llegan a buzones reales.",
   "email.settings.remove_capture":
     "El correo volverá a quedarse en el buzón de prueba de este servidor.",
   "email.settings.remove_live":
@@ -7522,18 +7517,13 @@ export const es: Record<StringKey, string> = {
   "login.passkey_forgotten":
     "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
   "login.reset_by_email": "¿Has olvidado tu contraseña?",
-  "login.reset_by_email_hint": "Recibe un código por correo para elegir una contraseña nueva.",
-  "login.check_email": "Revisa tu correo",
-  "login.have_code": "¿Tienes un código?",
-  "login.use_password_reset_code": "Usar un código de restablecimiento",
-  "login.reset_sent": "Si hay una cuenta para {email}, recibirás un correo con un código.",
-  "login.reset_code": "Código",
-  "login.reset_code_required": "Introduce el código de seis dígitos",
-  "login.reset_code_invalid": "Este código no es correcto o ya no es válido.",
+  "login.reset_by_email_hint": "Recibe una contraseña temporal por correo.",
+  "login.reset_sent":
+    "Si hay una cuenta de Waitron para {email}, recibirás una contraseña temporal. Introdúcela en el campo Contraseña.",
   "login.repeat_password": "Repítela",
   "login.save_password": "Guardar contraseña",
-  "login.resend_code": "Enviar un código nuevo",
-  "login.resend_countdown": "Enviar un código nuevo en {seconds} s",
+  "login.resend_temporary_password": "Enviar otra contraseña temporal",
+  "login.resend_countdown": "Enviar otra contraseña temporal en {seconds} s",
   "account.setup_title": "Configura tu cuenta",
   "account.new_password": "Nueva contraseña",
   "account.confirm_password": "Confirmar contraseña",
@@ -8631,7 +8621,7 @@ export const es: Record<StringKey, string> = {
   "person.pin": "PIN",
   "person.email": "Correo electrónico",
   "person.email_help":
-    "Esta dirección recibe la invitación de la cuenta y los códigos para restablecer la contraseña.",
+    "Esta dirección recibe la invitación de la cuenta y los correos para restablecer la contraseña.",
   "person.email_help_label": "Acerca de la dirección de correo",
   "person.edit": "Editar usuario",
   "person.save_role": "Guardar rol",

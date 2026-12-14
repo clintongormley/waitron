@@ -22,6 +22,7 @@ afterEach(() => {
 function stubApi(googleConfigured = false): DashboardApi {
   return {
     login: vi.fn().mockResolvedValue({ personId: "p1" }),
+    requestPasswordReset: vi.fn().mockResolvedValue(undefined),
     passkeyAuthOptions: vi
       .fn()
       .mockResolvedValue({ challengeHandle: "h1", options: { challenge: "abc" } }),
@@ -125,15 +126,15 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
-  it("renders invitation code setup accessibly", async () => {
-    const { el, host } = await mountWidget<LoginScreen>(
-      "dashboard-login-screen",
-      { api: stubApi() },
-      theme,
-    );
+  it("renders the required invitation setup accessibly", async () => {
+    const api = stubApi();
+    vi.mocked(api.login).mockResolvedValueOnce({ changeRequired: "invitation" });
+    const { el, host } = await mountWidget<LoginScreen>("dashboard-login-screen", { api }, theme);
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=have-code]")!.click();
+    Object.assign(el, { email: "owner@example.com", password: "012345", step: "password" });
     await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+    await flush(el);
     expect(el.shadowRoot!.querySelector("wt-input[name=new-pin]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
@@ -156,8 +157,9 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
     await el.updateComplete;
     await expectNoA11yViolations(host);
 
-    Object.assign(el as unknown as Record<string, string>, { step: "reset-sent" });
+    await el.startPasswordReset("owner@example.com");
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

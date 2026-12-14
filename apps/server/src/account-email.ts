@@ -55,8 +55,15 @@ export function composeAccountEmail(
       throw new Error(
         `Missing ${message.purpose === "pin_recovery" ? "PIN recovery" : "password reset"} code`,
       );
-    const code = message.purpose === "pin_recovery" ? copy.pinRecoveryCode : copy.code;
-    const lines = [subject, code(message.code), copy.codeExpiry(codeExpiry)];
+    const lines =
+      message.purpose === "pin_recovery"
+        ? [subject, copy.pinRecoveryCode(message.code), copy.codeExpiry(codeExpiry)]
+        : [
+            subject,
+            copy.temporaryPassword(message.code),
+            copy.codeExpiry(codeExpiry),
+            copy.temporaryPasswordEntry(message.actionUrl),
+          ];
     return {
       subject,
       text: [
@@ -84,10 +91,9 @@ export function composeAccountEmail(
     const lines = [
       copy.hello(message.displayName),
       ...(rolesLine === undefined ? [] : [rolesLine]),
-      copy.invitationCodeEntry,
-      message.actionUrl,
-      copy.code(message.code),
+      copy.temporaryPassword(message.code),
       copy.codeExpiry(codeExpiry),
+      copy.temporaryPasswordEntry(message.actionUrl),
       copy.ignore,
     ];
     return {

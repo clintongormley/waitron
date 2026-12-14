@@ -1,4 +1,5 @@
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
+import { checkManagerPassword } from "./manager-login.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import {
@@ -15,7 +16,9 @@ import {
   outgoingMail,
   refusalOn,
   UNIQUE_VIOLATION,
+  type Database,
   type Transaction,
+  withTransaction,
   accountActions,
   passwordResetAttempts,
   dashboardSessions,
@@ -432,7 +435,7 @@ type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";
 function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
   const folded = foldForUniqueness(email);
   return createHash("sha256")
-    .update(purpose === "password_reset" ? folded : `${purpose}\0${folded}`, "utf8")
+    .update(purpose === "pin_recovery" ? `${purpose}\0${folded}` : folded, "utf8")
     .digest("hex");
 }
 
@@ -494,12 +497,13 @@ type RecoveryCode = {
   personId?: string;
 };
 
-async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: RecoveryPurpose) {
+async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose?: RecoveryPurpose) {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
-  const emailDigest = recoveryEmailDigest(email, purpose);
-  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, purpose);
+  const attemptPurpose = purpose ?? "password_reset";
+  const emailDigest = recoveryEmailDigest(email, attemptPurpose);
+  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, attemptPurpose);
   const expiresAt = latestLiveExpiry(nowIso, "password_reset");
   await tx
     .delete(passwordResetAttempts)
@@ -515,6 +519,7 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       personId: accountActions.personId,
       codeHash: accountActions.codeHash,
       email: persons.email,
+      status: persons.status,
     })
     .from(accountActions)
     .innerJoin(persons, eq(persons.id, accountActions.personId))
@@ -522,8 +527,15 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
         input.personId === undefined ? undefined : eq(persons.id, input.personId),
-        eq(persons.status, purpose === "invitation" ? "pending" : "active"),
-        eq(accountActions.purpose, purpose),
+        purpose === undefined
+          ? or(
+              and(eq(persons.status, "pending"), eq(accountActions.purpose, "invitation")),
+              and(eq(persons.status, "active"), eq(accountActions.purpose, "password_reset")),
+            )
+          : and(
+              eq(persons.status, purpose === "invitation" ? "pending" : "active"),
+              eq(accountActions.purpose, purpose),
+            ),
         purpose === "pin_recovery" ? isNotNull(persons.pinHash) : undefined,
         isNull(accountActions.usedAt),
         lte(accountActions.createdAt, nowIso),
@@ -531,10 +543,11 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       ),
     )
     .limit(1);
+  const dashboardPurpose = action?.status === "pending" ? "invitation" : "password_reset";
   const valid = matchesCode(
     input.keyRing,
     action?.email ?? email,
-    purpose,
+    purpose ?? dashboardPurpose,
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
@@ -548,7 +561,7 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
     return null;
   }
-  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined };
+  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined, dashboardPurpose };
 }
 
 async function consumeRecoveryCode(
@@ -590,6 +603,20 @@ export function completePasswordResetByCode(
   input: RecoveryCode & { password: string },
 ): Promise<AccountActionCompletion | null> {
   return completeCredentialActionByCode(tx, { ...input, purpose: "password_reset" });
+}
+
+export async function checkTemporaryPassword(
+  db: Database,
+  input: RecoveryCode,
+): Promise<CredentialActionPurpose | null> {
+  await checkManagerPassword(db, { email: input.email }, input.code);
+  try {
+    const proof = await withTransaction(db, (tx) => findRecoveryCode(tx, input));
+    return proof?.dashboardPurpose ?? null;
+  } catch (error) {
+    if (isAppError(error) && error.code === "account_action.rate_limited") return null;
+    throw error;
+  }
 }
 
 export async function checkPinRecoveryCode(tx: Transaction, input: RecoveryCode): Promise<boolean> {

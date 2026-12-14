@@ -78,6 +78,9 @@ export type FreshSignInBody = (
   | { method: "passkey"; challengeHandle: string; response: unknown }
 ) & { totp?: string; recoveryCode?: string };
 
+type PasswordSignInResult =
+  { personId: string; offerPasskey: boolean } | { changeRequired: "invitation" | "password_reset" };
+
 export class AccountApi extends VenueApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -92,12 +95,8 @@ export class AccountApi extends VenueApi {
     password: string;
     totp?: string;
     recoveryCode?: string;
-  }): Promise<{ personId: string; offerPasskey: boolean }> {
-    return this.#request<{ personId: string; offerPasskey: boolean }>(
-      "/management-api/session",
-      "POST",
-      input,
-    );
+  }): Promise<PasswordSignInResult> {
+    return this.#request<PasswordSignInResult>("/management-api/session", "POST", input);
   }
   passkeyOfferSeen(): Promise<void> {
     return this.#request<void>("/management-api/session/me/passkey-offer", "POST");

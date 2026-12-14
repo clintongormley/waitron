@@ -349,7 +349,7 @@ describe("account mail owner", () => {
     time = new Date("2026-11-09T12:05:00.000Z");
     await runMailPass(deps);
     expect(connections).toEqual(["smtp://mail.test"]);
-    const code = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
+    const code = /^Temporary password: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
     expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
     expect(messages[0]).not.toContain("/account?");
     expect(
@@ -527,8 +527,11 @@ describe("account mail owner", () => {
       expect(messages).toHaveLength(1);
       expect(messages[0]).toContain("https://box.test/privacy");
       expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.es.hello("Recipient"));
-      const action = messages[0]!.split("\n").find((line) => line.startsWith("https://"));
-      expect(action).toBe("https://box.test/");
+      expect(messages[0]).toContain(
+        purpose === "invitation"
+          ? ACCOUNT_EMAIL_WORDS.es.temporaryPasswordEntry("https://box.test/")
+          : "\nhttps://box.test/\n",
+      );
       expect(
         suite.db.get<{ recipient: string }>(sql`select recipient from outgoing_mail`)?.recipient,
       ).toBe(purpose === "email_change" ? "changed@example.test" : "person@example.test");

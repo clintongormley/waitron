@@ -6,6 +6,8 @@ import {
   withPassiveManagementRead,
   listActiveStaff,
   checkManagerPassword,
+  checkTemporaryPassword,
+  foldedLoginEmail,
   loginManager,
   shouldOfferPasskey,
   queueAccountRecovery,
@@ -76,6 +78,23 @@ export function mountManagementAccountRoutes(
         throw new AppError("password.invalid", {}, { reason: "malformed" });
       }
       const { email, password, totp, recoveryCode } = body;
+      if (/^[0-9]{6}$/.test(password)) {
+        try {
+          completionRateLimiter.check(foldedLoginEmail(email));
+        } catch (error) {
+          if (isAppError(error) && error.code === "account_action.rate_limited")
+            throw new AppError("password.invalid", {}, { reason: "temporary_password_throttled" });
+          throw error;
+        }
+        const changeRequired = await checkTemporaryPassword(deps.db, {
+          email,
+          code: password,
+          keyRing: credentialKeyRing,
+        });
+        if (changeRequired === null)
+          throw new AppError("password.invalid", {}, { reason: "temporary_password_invalid" });
+        return c.json({ changeRequired });
+      }
       const finishAttempt = passwordThrottle.begin(email);
       let session;
       try {

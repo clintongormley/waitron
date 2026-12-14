@@ -147,6 +147,7 @@ export {
   completeInvitationByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
+  checkTemporaryPassword,
   assertRecoveryAttemptAvailable,
   assertPasswordResetAttemptAvailable,
   inspectAccountAction,

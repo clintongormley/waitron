@@ -111,7 +111,10 @@ describe("account email", () => {
       locale: "en-GB",
     });
     expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: "Reset your Waitron password" }),
+      expect.objectContaining({
+        subject: "Reset your Waitron password",
+        text: expect.stringContaining("Enter it in Password at https://dashboard.example.test/."),
+      }),
     );
   });
 
@@ -132,8 +135,8 @@ describe("account email", () => {
   });
 
   it.each([
-    ["en-GB", "Have a code?"],
-    ["es-ES", "¿Tienes un código?"],
+    ["en-GB", "Enter it in Password at https://dashboard.example.test/."],
+    ["es-ES", "Introdúcela en el campo Contraseña en https://dashboard.example.test/."],
   ])("tells a %s invitee where to enter their code", async (locale, control) => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
     const sender = messageSender(

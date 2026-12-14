@@ -41,7 +41,9 @@ export function accountActionMail(deps: {
     },
     async compose({ issued, origin, roles }) {
       const actionUrl =
-        issued.purpose === "invitation" ? (origin ?? deps.emailChangeUrl) : deps.emailChangeUrl;
+        issued.purpose === "invitation" || issued.purpose === "password_reset"
+          ? (origin ?? deps.emailChangeUrl)
+          : deps.emailChangeUrl;
       const timeZone = await deps.readTimeZone();
       const privacyNoticeUrl = await deps.readPrivacyNoticeUrl();
       const composed = composeAccountEmail(

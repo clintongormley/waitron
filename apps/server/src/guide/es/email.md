@@ -65,7 +65,7 @@ si puedes exportar informes.
 En un servidor de pruebas, abre **Preparación** e inicia sesión en Waitron Cloud. En el paso de correo,
 marca **Enviar el correo del personal a través de Waitron Cloud**. Deja el servidor de correo
 en blanco y continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
-al personal, códigos para restablecer contraseñas y códigos de cambio de correo.
+al personal, correos para restablecer contraseñas y códigos de cambio de correo.
 
 Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.
 Si te pide que vuelvas a iniciar sesión, pulsa **Iniciar sesión en Waitron Cloud** y continúa desde
@@ -88,10 +88,10 @@ no está disponible, pulsa **Configurar servidor de correo**. Si la página ofre
 
 ## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
 
-Tu servidor de correo guardado envía las invitaciones, los códigos para restablecer contraseñas y
+Tu servidor de correo guardado envía las invitaciones, los correos para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
 prueba, Cloud envía esos mensajes. Si **Sistema → Correo** indica que Waitron Cloud envía las
-invitaciones y los códigos para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
+invitaciones y los correos para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
 el servidor de correo.
 En Demostración fuera de desarrollo, activa el correo de Cloud para enviar al buzón real del
 destinatario. Si no lo activas, abre la **Bandeja de correo** de Demostración.
@@ -100,15 +100,15 @@ En un servidor configurado para enviar registros fiscales de prueba, los encarga
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba
 si activas el correo de Cloud y dejas en blanco el servidor de correo.
 
-Introduce el código de invitación en **¿Tienes un código?**. Abre el panel desde una red que
-pueda acceder al servidor. La
-invitación de Cloud no incluye tus roles ni el enlace opcional de privacidad del local. Si no
-llega un correo, solicita un código nuevo. Un mensaje anterior aún puede llegar después.
+Introduce la contraseña temporal de la invitación en **Contraseña** al iniciar sesión en el panel.
+Abre el panel desde una red que pueda acceder al servidor. La invitación de Cloud omite tus roles
+y el enlace opcional de privacidad del local. Si solicitas otra contraseña temporal, usa la del
+correo más reciente. Un mensaje anterior aún puede llegar después.
 Si dependes del correo de Cloud y deja de estar disponible, restablece Cloud. Fuera de
 Demostración, también puedes añadir un servidor de correo en **Sistema → Correo**. Si los ajustes
-de correo guardados no funcionan, las invitaciones, los códigos para restablecer contraseñas y
+de correo guardados no funcionan, las invitaciones, los correos para restablecer contraseñas y
 los códigos de cambio de correo que ya están en cola quedan pendientes. Corrige los ajustes y
-envía otra prueba antes de solicitar un código nuevo.
+envía otra prueba antes de solicitar otra contraseña temporal.
 
 ## Consulta los fallos de entrega {#delivery-failures}
 

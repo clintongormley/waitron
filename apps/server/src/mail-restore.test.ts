@@ -147,7 +147,7 @@ describe("queued account mail after a real backup and restore", () => {
         ]);
         const text = messages[0]!.text;
         expect(text).toContain("https://entry.test");
-        const code = /^Code: ([0-9]{6})$/m.exec(text)?.[1];
+        const code = /^Temporary password: ([0-9]{6})$/m.exec(text)?.[1];
         expect(code).toMatch(/^[0-9]{6}$/);
         expect(
           await withTransaction(restored.venue, (tx) =>

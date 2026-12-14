@@ -1,5 +1,7 @@
 # A2010 cut 5 · Invitation codes
 
+> Superseded for Dashboard 5a-1 on 14 December 2026 by the [temporary password plan](2026-12-14-d-a2010-temporary-password.md).
+
 **Reuse search.**
 `rg -n 'issueAccountAction|queueAccountRecovery|completePasswordResetByCode|completePinRecoveryByCode' packages/identity/src apps/server/src`
 found the issuer, request, lookup, completion and attempt store. Extend them for invitations.

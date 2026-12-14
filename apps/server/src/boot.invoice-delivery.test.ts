@@ -1340,7 +1340,7 @@ describe("queued account mail at a fresh server start", () => {
         const text = message.replace(/=\r?\n/g, "").replace(/=3D/g, "=");
         if (text.includes("To: reset-restart@example.test")) {
           expect(text).not.toContain("/account?");
-          const code = /^Code: ([0-9]{6})\r?$/m.exec(text)?.[1];
+          const code = /^Temporary password: ([0-9]{6})\r?$/m.exec(text)?.[1];
           expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
           expect(
             await withTransaction(suite.db, (tx) =>
@@ -1354,10 +1354,9 @@ describe("queued account mail at a fresh server start", () => {
           ).toMatchObject({ personId: admin!.id });
           continue;
         }
-        expect(text).toContain("https://entry.test");
-        expect(text).toContain("Have a code?");
+        expect(text).toContain("Enter it in Password at https://entry.test.");
         expect(text).not.toContain("/account?");
-        const code = /^Code: ([0-9]{6})\r?$/m.exec(text)?.[1];
+        const code = /^Temporary password: ([0-9]{6})\r?$/m.exec(text)?.[1];
         expect(code).toMatch(/^[0-9]{6}$/);
         expect(
           await withTransaction(suite.db, (tx) =>

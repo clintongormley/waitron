@@ -1,42 +1,36 @@
-import { html, nothing } from "lit";
+import { html } from "lit";
 import { live } from "lit/directives/live.js";
 import { autofillUsername, submitOnEnter } from "@waitron/ui";
-import { fill, passwordVisibility, t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 
-export const resetCodeFields = ["reset-code", "new-password", "repeat-password"] as const;
-type CodeField = (typeof resetCodeFields)[number] | "email" | "new-pin";
+type CredentialField = "new-password" | "repeat-password" | "new-pin";
 
 export function loginRecoveryForm(input: {
   email: string;
-  values: Record<CodeField, string>;
+  values: Record<CredentialField, string>;
   invitation: boolean;
-  canResend: boolean;
-  showSent: boolean;
   errors: Record<string, string>;
   error: string;
   busy: boolean;
   blocked: boolean;
-  resendSeconds: number;
-  change: (field: CodeField, value: string) => void;
+  change: (field: CredentialField, value: string) => void;
   submit: () => void;
-  resend: () => void;
-  changeAccount: () => void;
-  switchCodeForm: () => void;
+  back: () => void;
 }) {
   const field = (
-    name: CodeField,
+    name: CredentialField,
     label: string,
-    visibility?: ReturnType<typeof passwordVisibility>,
+    visibility: ReturnType<typeof passwordVisibility>,
   ) => html`
     <wt-input
       class="field"
       name=${name}
       label=${label}
       required
-      type=${visibility ? "password" : name === "email" ? "email" : "text"}
-      inputmode=${name === "reset-code" || name === "new-pin" ? "numeric" : name === "email" ? "email" : "text"}
-      autocomplete=${name === "email" ? "username" : name === "new-pin" ? "off" : visibility ? "new-password" : "one-time-code"}
-      ?disabled=${input.invitation && input.busy}
+      type="password"
+      inputmode=${name === "new-pin" ? "numeric" : "text"}
+      autocomplete=${name === "new-pin" ? "off" : "new-password"}
+      ?disabled=${input.busy}
       .passwordVisibility=${visibility}
       .value=${live(input.values[name])}
       error=${input.errors[name] ?? ""}
@@ -51,9 +45,7 @@ export function loginRecoveryForm(input: {
     ></wt-input>
   `;
   return html`
-    ${input.showSent ? html`<p data-test="reset-sent" role="status">${fill("login.reset_sent", { email: input.email })}</p>` : nothing}
-    ${input.invitation ? field("email", t("login.email")) : autofillUsername(input.email, "login")}
-    ${field("reset-code", t("login.reset_code"))}
+    ${autofillUsername(input.email, "login")}
     ${field("new-password", t("account.new_password"), {
       ...passwordVisibility(),
       show: t("account.show_new_password"),
@@ -82,35 +74,11 @@ export function loginRecoveryForm(input: {
       >
       <wt-button
         variant="link"
-        data-test="resend-reset"
-        ?disabled=${input.busy || !input.canResend || input.resendSeconds > 0}
-        @click=${input.resend}
-        >${input.resendSeconds > 0 ? fill("login.resend_countdown", { seconds: String(input.resendSeconds) }) : t("login.resend_code")}</wt-button
-      >
-      <wt-button
-        variant="link"
-        data-test="change-account"
+        data-test="back-to-password"
         ?disabled=${input.busy}
-        @click=${input.changeAccount}
-        >${t(input.invitation ? "action.cancel" : "login.change_email")}</wt-button
+        @click=${input.back}
+        >${t("action.back")}</wt-button
       >
-      ${
-        input.invitation
-          ? html`<wt-button
-              variant="link"
-              data-test="use-password-reset-code"
-              ?disabled=${input.busy || !input.canResend}
-              @click=${input.switchCodeForm}
-              >${t("login.use_password_reset_code")}</wt-button
-            >`
-          : haveInvitationCode(input.busy, input.switchCodeForm)
-      }
     </wt-form-actions>
   `;
-}
-
-export function haveInvitationCode(busy: boolean, open: () => void) {
-  return html`<wt-button variant="link" data-test="have-code" ?disabled=${busy} @click=${open}
-    >${t("login.have_code")}</wt-button
-  >`;
 }

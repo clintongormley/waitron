@@ -48,25 +48,25 @@ Waitron emails them that their password changed, and they keep the same PIN.
 Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
 to remove. Press **Save access roles**. Locked roles stay ticked. You can change a role only when
 you hold all its permissions. A person with **No access role** can still sign in and use their own
-pages. Role changes leave invitations and password reset codes usable. Save names and contact
+pages. Role changes leave invitations and temporary passwords usable. Save names and contact
 details separately.
 
-To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest code works. Waitron limits invitation resends to one per minute.
+To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest temporary password works. Waitron limits invitation resends to one per minute.
 
 To set up an invited account, open the Dashboard on a network that can reach your box.
-Choose **Have a code?** and enter your email and the six-digit invitation code. Choose a password
-for the Dashboard and a PIN for the till. The invitation code lasts 24 hours and works once.
+Enter your email and type the six digits from the invitation in **Password**. Then choose a
+password for the Dashboard and a PIN for the till. You have 24 hours to save them with that
+temporary password.
 
 To sign in with a different email address, choose **Change** beside the address on the sign-in screen.
 
 On the passkey screen, **Log in with passkey** starts passkey verification and **Use your password**
 opens the password screen.
-On the password screen, choose **I’ve forgotten my password**. Enter the six-digit code from your
-email, type your new password twice and choose **Save password**. The box checks the code, so you
-can do this on the local network. If you request another code, use the most recent one. After five
-wrong codes, saving a password and requesting another code are blocked for 30 minutes.
-The acknowledgement is the same for every address. Resetting a password does not enable a
-disabled account.
+On the password screen, choose **I’ve forgotten my password**. The acknowledgement is the same
+for every address. Enter the six digits from the email in **Password**. Type your new password
+twice and choose **Save password** within ten minutes. Then sign in with the new password and
+your authenticator code if you use one. Your old password works until you save the new one.
+After five wrong temporary passwords, the six-digit sign-in is blocked for 30 minutes.
 
 If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the
 six-digit code from your email, choose a new PIN, and enter it again to save it. After saving,

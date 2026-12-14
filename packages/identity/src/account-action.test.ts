@@ -23,6 +23,7 @@ import {
   completePasswordResetByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
+  checkTemporaryPassword,
   confirmEmailChangeByCode,
   inspectAccountAction,
   issueAccountAction,
@@ -223,7 +224,10 @@ describe("management account actions", () => {
         );
 
       const beforeExpiry = new Date("2026-12-15T08:29:59.999Z");
-      await expect(redeem(email, "123456", now)).resolves.toBeNull();
+      const check = (code: string, at: Date) =>
+        checkTemporaryPassword(suite.db, { email, code, keyRing, now: at });
+      await expect(check("123456", now)).resolves.toBeNull();
+      await expect(check("654321", beforeExpiry)).resolves.toBe("invitation");
       await expect(redeem(email, "654321", beforeExpiry)).resolves.toMatchObject({
         personId,
         session: { token: expect.any(String) },
@@ -232,7 +236,7 @@ describe("management account actions", () => {
         suite.db.get(sql`select used_at from account_actions
         where person_id=${personId} and purpose='invitation' and created_at=${now.toISOString()}`),
       ).toEqual({ used_at: beforeExpiry.toISOString() });
-      await expect(redeem(email, "654321", beforeExpiry)).resolves.toBeNull();
+      await expect(check("654321", beforeExpiry)).resolves.toBeNull();
     });
 
     it("refuses an unspent code at its deadline", async () => {
@@ -247,7 +251,7 @@ describe("management account actions", () => {
       ).resolves.toBeNull();
     });
 
-    it("keeps the invitation entry limit through resend without locking password reset", async () => {
+    it("shares the Dashboard attempt limit and preserves it when a manager resends an invitation", async () => {
       const email = "invite-limit@x.com";
       const personId = await seedManager(suite.db, { email });
       await makePending(personId);
@@ -273,11 +277,25 @@ describe("management account actions", () => {
       });
       await expect(
         run((tx) => assertPasswordResetAttemptAvailable(tx, email, now)),
-      ).resolves.toBeUndefined();
+      ).rejects.toMatchObject({ code: "account_action.rate_limited" });
       await expect(
         redeem(email, "654321", new Date("2026-12-14T09:00:00Z")),
       ).resolves.toMatchObject({ personId });
     });
+  });
+
+  it("does one password derivation for temporary password refusals", async () => {
+    const active = "temporary-active@x.com";
+    const pending = "temporary-pending@x.com";
+    await seedManager(suite.db, { email: active });
+    await makePending(await seedManager(suite.db, { email: pending }));
+    for (const email of [active, pending, "temporary-unknown@x.com"]) {
+      vi.mocked(scrypt).mockClear();
+      await expect(
+        checkTemporaryPassword(suite.db, { email, code: "012345", keyRing: TOTP_KEY_RING }),
+      ).resolves.toBeNull();
+      expect(scrypt).toHaveBeenCalledTimes(1);
+    }
   });
 
   describe("PIN recovery codes", () => {
