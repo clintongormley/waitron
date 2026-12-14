@@ -158,9 +158,9 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026 (desk 20261209-1731-p-a1984-expand-mark, option 1).
 
-## A code from an email
+## A code or temporary password from an email
 
-- **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` §6); as built on the Dashboard, 13 Dec 2026 13:43, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-2248-d-a2010-cut2-reset-code.md`, #5902).
+- **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` §6); the Dashboard's emailed temporary password in place of a code, 14 Dec 2026 15:58 (`~/waitron-campaign-shared/desk/done/20261214-1306-d-a2010-reset-code-link.md`; spec §6), built in #6040; the acknowledgement line, the resend link's place and the muted text, the watcher, 14 Dec 2026 17:09 and 19:54 (`~/waitron-campaign-d/questions.md`), inside that decision.
 
 ## Focus ring
 
@@ -178,6 +178,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## Lateness on the till's floor (till)
 
 - The rule lines of #5888 (A1974 PR 2), read by lane P in three rounds (`~/waitron-campaign-b/receipts/a1974-2/impeccable-finish-review-1.md` to `-3.md`; read 3 at 8d86b946d9, "ready for the owner"), on the drawings `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7`, approved 9 to 12 Dec 2026; "Grey", 9 Dec; "accept, but make the dots bigger", 9 Dec; "It goes", 9 Dec; "Yes, the line goes (Recommended)", 12 Dec 12:07 (desk `done/20261212-0150-b-a1974-pr2-drawings.md`). The owner landed #5888 on 13 Dec 2026.
+- **When:** grey from five minutes, the owner's 26 Nov 2026 till spec floor table; Late at each station's Late after and the Counter's order age from its oldest dish, the watcher, 14 Dec 2026 20:00 and 20:15 (`~/waitron-campaign-i/questions.md`; attribution confirmed 20:24), not an owner decision; lane P's read 1 of A2055 (`~/waitron-campaign-i/receipts/a2055/impeccable-finish-review-1.md`); built in #6068.
 
 ## The floor map's Key (till)
 
