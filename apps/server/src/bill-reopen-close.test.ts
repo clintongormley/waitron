@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { recordCorrection } from "@waitron/core";
+import { formatInvoiceNumber, recordCorrection } from "@waitron/core";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import {
   billReopenings,
   invoiceDeliveries,
@@ -168,6 +169,17 @@ async function correctivesOf(saleId: string) {
       .from(sales)
       .where(eq(sales.correctsSaleId, saleId)),
   );
+}
+
+async function invoiceNumberOf(saleId: string): Promise<string> {
+  const [row] = await inTx(venue, (tx) =>
+    tx
+      .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+      .from(sales)
+      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+      .where(eq(sales.id, saleId)),
+  );
+  return formatInvoiceNumber(row!.code, row!.number);
 }
 
 /** The bill's corrected total and what it still owes on it. */
@@ -457,6 +469,86 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await owing(party.tabId)).toEqual({ amountDue: "0.00", owed: "0.00" });
     expect(filed()).toEqual({ sales: was.sales + 1, records: was.records + 1 });
     await finishTable(venue, party);
+  });
+
+  it("files every dish cancelled off a placed bill whose earlier close filed a new version as one correction by differences to zero, and prints it", async () => {
+    const party = await closedWithOctopusAdded();
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    await cancelEveryDish(party.tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+
+    ok(await close(party.tabId, "print"));
+
+    const filedNow = (await correctivesOf(receiptId)).filter(({ id }) => id !== party.correctionId);
+    expect(filedNow).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
+    const [corrective] = await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.id, filedNow[0]!.id)),
+    );
+    expect(corrective).toEqual({ total: -4800 });
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect((await reopeningsOf(party.tabId)).at(-1)).toEqual(
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: filedNow[0]!.id }),
+    );
+    expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
+    expect(await owing(party.tabId)).toEqual({ amountDue: "0.00", owed: "0.00" });
+    const [ticket, ...more] = await ticketsSince(was.jobs);
+    expect(more).toEqual([]);
+    expect(ticket!.saleId).toBe(filedNow[0]!.id);
+    const labels = receiptLabelsFor(venue.cfg.locale);
+    expect(ticket!.lines).toEqual(
+      expect.arrayContaining([`${labels.restaurantService} -48,00`, "TOTAL -48,00 €"]),
+    );
+    const named = ticket!.lines[ticket!.lines.indexOf(labels.correctsInvoiceInFull) + 1];
+    expect(named?.startsWith(`${await invoiceNumberOf(party.correctionId)} `)).toBe(true);
+    await finishTable(venue, party);
+  });
+
+  it("settles a placed bill closed with a dish added once the rest is paid", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "18.00");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    ok(await close(party.tabId, "print"));
+
+    await payInCash(venue, party.tabId, "30.00");
+
+    expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
+    expect(await owing(party.tabId)).toEqual({ amountDue: "48.00", owed: "0.00" });
+  });
+
+  it("files every dish cancelled off a paid bill whose earlier close filed a new version as one correction by differences to zero, and emails it", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "28.00");
+    const before = await bill(party.tabId);
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    ok(await close(party.tabId, "print"));
+    const [version] = await correctivesOf(receiptId);
+    printedAll();
+    await reopen(party.tabId);
+    await cancelEveryDish(party.tabId);
+    const was = { filed: filed(), jobs: (await jobs()).length };
+
+    ok(await closeByEmail(party.tabId));
+
+    const filedNow = (await correctivesOf(receiptId)).filter(({ id }) => id !== version!.id);
+    expect(filedNow).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
+    const [corrective] = await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.id, filedNow[0]!.id)),
+    );
+    expect(corrective).toEqual({ total: -4800 });
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect((await jobs()).length).toBe(was.jobs);
+    expect(await emailsOf(filedNow[0]!.id)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
+    expect((await reopeningsOf(party.tabId)).at(-1)).toEqual(
+      expect.objectContaining({ closedHow: "emailed", correctiveSaleId: filedNow[0]!.id }),
+    );
+    expect(await bill(party.tabId)).toEqual(before);
+    expect((await owing(party.tabId)).amountDue).toBe("0.00");
   });
 
   it("files nothing more when a close that filed is sent again", async () => {

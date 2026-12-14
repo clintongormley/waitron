@@ -25,13 +25,19 @@ async function reopenedVersionOf(
   workingOrderId: string,
   saleId: string,
 ): Promise<SaleId | undefined> {
+  if (!(await wasReopened(tx, workingOrderId))) return undefined;
+  return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
+}
+
+/** Whether bill `workingOrderId` has ever been reopened, after which its lines no longer describe
+ * the sale it was issued. */
+export async function wasReopened(tx: Transaction, workingOrderId: string): Promise<boolean> {
   const [reopened] = await tx
     .select({ id: billReopenings.id })
     .from(billReopenings)
     .where(eq(billReopenings.workingOrderId, workingOrderId))
     .limit(1);
-  if (reopened === undefined) return undefined;
-  return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
+  return reopened !== undefined;
 }
 
 /**
