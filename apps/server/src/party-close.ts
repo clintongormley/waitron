@@ -14,6 +14,7 @@ import { inArray, eq, and, isNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyBillIds, requireBillEditors } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type BillEditExpected, discardPartyDrafts } from "./order-drafts.js";
@@ -59,7 +60,7 @@ export async function finishTable(
   const { partyId } = args;
   await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
 
-  const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
+  const bills = await readFinishingBills(tx, await partyFamily(tx, partyId));
   if (bills.some(billOwes)) {
     throw new AppError("party.bill_outstanding", { partyId });
   }
@@ -185,14 +186,28 @@ export async function readFamilyBills(
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);
 }
+/** {@link readFamilyBills}, with whether each settled bill not left unpaid still owes money, as a
+ * refund can leave it: what Finish table reads. */
+export async function readFinishingBills(tx: Transaction, family: readonly string[]) {
+  const bills = await readFamilyBills(tx, family);
+  const money = await closedBillMoney(
+    tx,
+    bills.filter((bill) => bill.status === "settled" && !bill.leftUnpaid).map((bill) => bill.id),
+  );
+  return bills.map((bill) => ({ ...bill, settledOwing: (money.get(bill.id)?.owed ?? 0) > 0 }));
+}
 /** A bill that still blocks finishing service; recorded debts are collected separately. */
 export function billOwes(bill: {
   status: PartyBill["status"];
   lines: number;
   leftUnpaid?: boolean;
+  settledOwing?: boolean;
 }): boolean {
   return (
-    !bill.leftUnpaid && (bill.status === "placed" || (bill.status === "open" && bill.lines > 0))
+    !bill.leftUnpaid &&
+    (bill.status === "placed" ||
+      (bill.status === "open" && bill.lines > 0) ||
+      (bill.status === "settled" && bill.settledOwing === true))
   );
 }
 /** The table is ready for the next party. Clearing a table that does not need it is not refused. */
