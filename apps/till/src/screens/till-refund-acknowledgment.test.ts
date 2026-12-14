@@ -91,7 +91,7 @@ describe.each(["light", "dark"] as const)("refund acknowledgment %s", (theme) =>
         language === "en-GB" ? "€13.75" : "13,75 €",
       );
       expect(el.shadowRoot!.querySelector("time")!.dateTime).toBe("2026-10-16T10:01:00Z");
-      expect(el.shadowRoot!.querySelector("time")!.textContent).toContain("UTC");
+      expect(el.shadowRoot!.querySelector("time")!.textContent).toContain("10:01\u00a0UTC");
       expect(
         el.shadowRoot!.querySelector(
           "till-ticket-view, svg, img, [data-give-back], [data-test=open-drawer], [data-test=original-delivery]",
@@ -136,6 +136,7 @@ it.each([
   ["failed", "en-GB", "failed"],
   ["pending", "ca-ES", t("tender_refund.pending", "ca-ES")],
   ["failed", "ca-ES-valencia", t("tender_refund.failed", "ca-ES-valencia")],
+  ["pending", "gl-ES", "A devolución está pendente de confirmación."],
 ] as const)(
   "never presents a %s refund as a completed acknowledgment in %s",
   async (state, language, expected) => {

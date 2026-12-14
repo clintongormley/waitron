@@ -90,6 +90,7 @@ function capitalise(value: string, locale: string): string {
 
 function shortCalendarDate(day: string, locale: string, withYear: boolean): string {
   const language = displayLocale(locale);
+  const baseLanguage = new Intl.Locale(language).language;
   return dateFormat(
     language,
     {
@@ -103,8 +104,8 @@ function shortCalendarDate(day: string, locale: string, withYear: boolean): stri
     .formatToParts(calendarDay(day))
     .map((part) =>
       part.type === "literal" &&
-      part.value === " del " &&
-      new Intl.Locale(language).language === "ca"
+      ((baseLanguage === "ca" && part.value === " del ") ||
+        (baseLanguage === "gl" && part.value === " de "))
         ? " "
         : shortMonthPart(part, language),
     )

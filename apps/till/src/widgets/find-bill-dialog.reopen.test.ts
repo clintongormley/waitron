@@ -71,7 +71,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("Find a bill's Reopen bill", () => {
-  it.each(["ca-ES", "ca-ES-valencia"])(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "draws the reopen action and closed-bill refusal in %s",
     async (locale) => {
       const previous = currentLocale();

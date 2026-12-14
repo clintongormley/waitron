@@ -23,7 +23,7 @@ import {
   transactionRow,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
-import type { BillRow, TransactionRow } from "../api/find-bill-types.js";
+import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
   api: TillApi;
@@ -159,6 +159,16 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
   },
 );
+
+it("shows the Galician bill list and keeps staff names in the filter", async () => {
+  const { el } = await mount(answering([transactionRow()]), "gl-ES");
+  await ready(el);
+
+  expect(topBar(el).heading).toBe("Busca unha conta");
+  const staff = await openSheet(el, "staff");
+  expect(rowLabel(staff.querySelector('[data-choice="any"]')!)).toBe("Calquera persoa");
+  expect(rowLabel(staff.querySelector('[data-choice="staff-2"]')!)).toBe("Former worker");
+});
 
 it("formats both lists in the venue time zone even when the browser uses another day", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -734,6 +744,7 @@ it.each([
   ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
   ["ca-ES", t("find_page.transaction_search", "ca-ES")],
   ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
+  ["gl-ES", "Número, mesa, nome, tarxeta ou importe"],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {
@@ -2433,13 +2444,14 @@ const departed = billRow({
   departedAt: "2026-10-15T21:30:00Z",
   collectionStatus: "left_without_paying",
 });
-const counterRow = (state: "held" | "unpaid" | "paid-not-handed-over") =>
+const counterRow = (state: BillState) =>
   billRow({
     workingOrderId: `counter-${state}`,
     tables: [],
     label: "Riley",
     state,
-    orderStatus: state === "held" ? "open" : state === "unpaid" ? "placed" : "settled",
+    orderStatus:
+      state === "held" ? "open" : state === "paid-not-handed-over" ? "settled" : "placed",
   });
 
 it("shows one list of finished sales with no tabs, and reads unpaid bills and counter orders once", async () => {
@@ -2556,6 +2568,19 @@ it.each([
   el.busy = false;
   await el.updateComplete;
   expect(getComputedStyle(button).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
+});
+
+it.each([
+  ["held", "Aparcado"],
+  ["part-paid", "Pagado en parte"],
+  ["paid-not-handed-over", "Pagado, sen entregar"],
+] as const)("shows the Galician status of a %s counter order", async (state, status) => {
+  const { el } = await mount(owedSource([counterRow(state)]), "gl-ES");
+  await ready(el);
+  const strip = await openSheet(el, "owed-strip");
+  expect(rowLabel(strip.querySelector("[data-counter-orders] [data-bill]")!)).toBe(
+    `#42 · Riley · ${status}`,
+  );
 });
 
 it("names the unpaid bills and counter orders in Spanish", async () => {
