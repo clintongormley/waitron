@@ -698,7 +698,7 @@ describe("till attendance at sign-in and Clock in", () => {
   });
 
   it("Answer later at Clock in on the floor clocks in once and reads the floor's tables", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor");
+    history.replaceState(null, "", "/app/tabs/floor");
     const f = await clockApp();
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await signIn(f.el);

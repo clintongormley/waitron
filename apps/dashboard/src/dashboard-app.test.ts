@@ -8183,7 +8183,7 @@ describe("the banner's email inbox link", () => {
     expect(bar!.shadowRoot!.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
       "Panel",
     );
-    expect(bar!.shadowRoot!.querySelector('a[href="/pos/"]')).not.toBeNull();
+    expect(bar!.shadowRoot!.querySelector('a[href="/app/"]')).not.toBeNull();
   });
 
   it("opens the till through the development redirect from the Demo bar's Device link", async () => {
@@ -8192,11 +8192,11 @@ describe("the banner's email inbox link", () => {
     });
     await flush(el);
     const bar = el.shadowRoot!.querySelector("wt-demo-bar")!;
-    const link = bar.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/pos/"]')!;
+    const link = bar.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/app/"]')!;
     expect(link).not.toBeNull();
     const result = await commands.followDevDeviceLink(link.getAttribute("href")!);
-    expect(result.url).toBe(`${result.tillOrigin}/pos/`);
-    expect(result.html).toContain("<title>Waitron Point of Sale</title>");
+    expect(result.url).toBe(`${result.tillOrigin}/app/`);
+    expect(result.html).toContain("<title>Waitron</title>");
   });
 
   it("keeps the Live label in the banner without a Demo bar", async () => {
@@ -8835,7 +8835,7 @@ describe("alerts in the shell", () => {
       await atViewport(host, 1280, async () => {
         const bar = el.shadowRoot!.querySelector("wt-demo-bar")!;
         const link = bar
-          .shadowRoot!.querySelector(intent === "demo" ? 'a[href="/email"]' : 'a[href="/pos/"]')!
+          .shadowRoot!.querySelector(intent === "demo" ? 'a[href="/email"]' : 'a[href="/app/"]')!
           .getBoundingClientRect();
         const current = bar
           .shadowRoot!.querySelector('[aria-current="page"]')!
@@ -8913,7 +8913,7 @@ describe("alerts in the shell", () => {
         const logo = items[1]!.box;
         const bar = el.shadowRoot!.querySelector("wt-demo-bar")!;
         const link = bar
-          .shadowRoot!.querySelector(intent === "demo" ? 'a[href="/email"]' : 'a[href="/pos/"]')!
+          .shadowRoot!.querySelector(intent === "demo" ? 'a[href="/email"]' : 'a[href="/app/"]')!
           .getBoundingClientRect();
         const current = bar
           .shadowRoot!.querySelector('[aria-current="page"]')!

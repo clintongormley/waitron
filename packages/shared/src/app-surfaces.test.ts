@@ -7,7 +7,7 @@ describe("dashboard page paths", () => {
     ["/account?token=recorded%2Ftoken", true],
     ["/floor/view/zone#today", true],
     ["/apiary", true],
-    ["/pos-other", true],
+    ["/app-other", true],
     ["", false],
     ["?view=all", false],
     ["#today", false],
@@ -42,6 +42,7 @@ describe("dashboard page paths", () => {
       "setup",
       "till",
       "pos",
+      "app",
       "assets",
     ].flatMap((prefix): [string, boolean][] => [
       [`/${prefix}`, false],
@@ -62,7 +63,7 @@ describe("dashboard asset paths", () => {
     ["/icon-512.png", true],
     ["/assets-other/app.js", false],
     ["/favicon.svg/other", false],
-    ["/pos/assets/app.js", false],
+    ["/app/assets/app.js", false],
     ["/sw-probe.js", false],
     ["/devices", false],
   ] as const)("classifies %s as dashboard asset=%s", (path, expected) => {

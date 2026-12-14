@@ -7357,7 +7357,7 @@ describe("line-edit unsaved station choice", () => {
     const oldConfirm = dialog.querySelector<HTMLElement>("[data-edit-dead-ends-retry]")!;
     el.remove();
     expect(unload()).toBe(false);
-    history.replaceState(null, "", "/pos/tabs/floor");
+    history.replaceState(null, "", "/app/tabs/floor");
     host.append(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-edit-dead-ends]")).toBeNull();

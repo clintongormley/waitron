@@ -691,7 +691,7 @@ export class SetupDoneScreen extends LitElement {
         href="/"
         >${t("done.description.dashboard")}</wt-choice-row
       >
-      <wt-choice-row data-test="link-till" heading=${t("done.link.till")} href="/pos/"
+      <wt-choice-row data-test="link-till" heading=${t("done.link.till")} href="/app/"
         >${t("done.description.till")}</wt-choice-row
       >
       ${

@@ -106,7 +106,7 @@ describe("till-device-chooser", () => {
     expect(el.shadowRoot!.textContent).toContain("No devices enrolled yet");
   });
 
-  it("Use this device stores the id in this tab's sessionStorage and navigates to /pos/", async () => {
+  it("Use this device stores the id in this tab's sessionStorage and navigates to /app/", async () => {
     const navigate = vi.fn();
     const list: DevDeviceList = {
       devices: [{ id: "d1", kind: "pos", label: "Phone", active: true }],
@@ -118,7 +118,7 @@ describe("till-device-chooser", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>('[data-use="d1"]')!.click();
     expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("d1");
-    expect(navigate).toHaveBeenCalledWith("/pos/");
+    expect(navigate).toHaveBeenCalledWith("/app/");
   });
 
   it("keeps the chooser on its existing error when tab storage is unavailable", async () => {
@@ -285,7 +285,7 @@ describe("till-device-chooser", () => {
       await vi.advanceTimersByTimeAsync(2_000);
       await el.updateComplete;
       expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("fresh-99");
-      expect(navigate).toHaveBeenCalledWith("/pos/");
+      expect(navigate).toHaveBeenCalledWith("/app/");
     } finally {
       vi.useRealTimers();
     }

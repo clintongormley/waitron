@@ -1,5 +1,5 @@
 export const OFFLINE_LOCALE_CACHE = "waitron-till-locale";
-export const OFFLINE_LOCALE_KEY = "/pos/offline-locale";
+export const OFFLINE_LOCALE_KEY = "/app/offline-locale";
 
 let pending = Promise.resolve();
 

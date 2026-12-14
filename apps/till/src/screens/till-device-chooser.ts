@@ -119,7 +119,7 @@ export class TillDeviceChooser extends LitElement {
   #use(id: string): void {
     try {
       setDevDeviceId(id);
-      this.navigate("/pos/");
+      this.navigate("/app/");
     } catch {
       this.loadFailed = true;
     }

@@ -3845,7 +3845,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     emit(floor(el), "open-table", { tableId: "t5", seated: true });
     await flush(el);
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t5/bill/wo-4");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/table/t5/bill/wo-4");
     expect(tableOrder(el).party?.id).toBe("v1");
     expect(text(banner(el))).toBe("");
     expect(vi.mocked(api.saveDraft).mock.calls.length).toBe(saves);
@@ -5152,7 +5152,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
       await flush(el);
       getBillBalance.mockRejectedValue(new TypeError("Failed to fetch"));
 
-      const orderPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+      const orderPath = "/app/tabs/floor/table/t4/bill/wo-4";
       const payPath = `${orderPath}/payment/pay`;
       const refusal = t("bill.received_exceeds_total_excess").replaceAll(
         "{amount}",
@@ -8792,7 +8792,7 @@ describe("till-app: giving back a bill payment", () => {
     await type(el, "amount", "3.50");
     await reviewAmount(el);
     const payPath = location.pathname;
-    expect(payPath).toMatch(/^\/pos\/.*\/payment\/amount-review$/);
+    expect(payPath).toMatch(/^\/app\/.*\/payment\/amount-review$/);
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     onTestFinished(() => {
@@ -9851,7 +9851,7 @@ describe("till-app: giving back a bill payment", () => {
       else approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
 
       await expect.poll(() => approval(el) === null).toBe(true);
-      expect(location.pathname).toMatch(/^\/pos\/.*\/payment\/refund$/);
+      expect(location.pathname).toMatch(/^\/app\/.*\/payment\/refund$/);
       expect(refundDialog(el)).toBe(refund);
       expect(inRefund(el, '[name="reason"]')).toHaveProperty("value", "Charged twice");
       await expect

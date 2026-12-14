@@ -30,7 +30,7 @@ export const probeOfflineNavigation: BrowserCommand<
     }
     const url = new URL(request.url!, "http://localhost");
     response.setHeader("Cache-Control", "no-cache");
-    if (url.pathname === "/pos/offline-worker.js") {
+    if (url.pathname === "/app/offline-worker.js") {
       response.writeHead(script ? 200 : 404, { "Content-Type": "text/javascript" });
       response.end(script);
       return;
@@ -40,7 +40,7 @@ export const probeOfflineNavigation: BrowserCommand<
       response.writeHead(302, { Location: `http://localhost:${port}/primary` }).end();
       return;
     }
-    if (url.pathname === "/pos/tabs/redirect") {
+    if (url.pathname === "/app/tabs/redirect") {
       response.writeHead(302, { Location: "/primary" }).end();
       return;
     }
@@ -75,7 +75,7 @@ export const probeOfflineNavigation: BrowserCommand<
     await subject.goto(entry);
     await subject.evaluate(async () => {
       try {
-        await navigator.serviceWorker.register("/pos/offline-worker.js");
+        await navigator.serviceWorker.register("/app/offline-worker.js");
         await navigator.serviceWorker.ready;
       } catch {
         // A missing worker should reach the same offline navigation check.
@@ -112,7 +112,7 @@ export const probeOfflineNavigation: BrowserCommand<
     if (displayedLocale !== undefined) {
       await subject.evaluate(async (locale) => {
         const cache = await window.caches.open("waitron-till-locale");
-        await cache.put("/pos/offline-locale", new Response(locale));
+        await cache.put("/app/offline-locale", new Response(locale));
       }, displayedLocale);
     }
     state = "offline";
@@ -164,7 +164,7 @@ export const probeOfflineNavigation: BrowserCommand<
     state = "upgrade";
     const refused = (await subject.reload())?.status();
     state = "updated";
-    await subject.goto(origin + "/pos/tabs/redirect");
+    await subject.goto(origin + "/app/tabs/redirect");
     return {
       heading,
       decorativeLogos,

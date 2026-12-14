@@ -353,7 +353,7 @@ describe("the POS presentation", () => {
     async (width, height, smallScreen) => {
       await pageAt(width, height);
       onTestFinished(resetPage);
-      if (smallScreen) history.replaceState(null, "", "/pos/tabs/floor");
+      if (smallScreen) history.replaceState(null, "", "/app/tabs/floor");
       const chosen = deviceZonesFixture([], ["look-zone"]);
       let answer!: (value: typeof chosen) => void;
       const getDeviceZones = vi.fn(
@@ -7241,7 +7241,7 @@ it.each([["till", "floor", "till-floor-screen"]] as const)(
     await flush(el);
     const screen = el.shadowRoot!.querySelector(tag);
     expect(screen).not.toBeNull();
-    expect(location.pathname).toBe(`/pos/tabs/${destination}/zone/look-zone`);
+    expect(location.pathname).toBe(`/app/tabs/${destination}/zone/look-zone`);
   },
 );
 
@@ -7275,7 +7275,7 @@ it.each(["phone-portrait"] as const)(
       };
       expect(screen).not.toBeNull();
       expect(screen.embedded).toBe(true);
-      expect(location.pathname).toBe("/pos/tabs/floor");
+      expect(location.pathname).toBe("/app/tabs/floor");
     } finally {
       await page.viewport(...priorViewport);
     }
@@ -7285,7 +7285,7 @@ it.each(["phone-portrait"] as const)(
 it.each(["phone-portrait"] as const)(
   "signs in on the Floor, not a table-less order page, after a reload on a %s's order",
   async (formFactor) => {
-    history.replaceState(null, "", "/pos/tabs/order");
+    history.replaceState(null, "", "/app/tabs/order");
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
@@ -7301,7 +7301,7 @@ it.each(["phone-portrait"] as const)(
       await toCounter(el);
       expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
       expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
-      expect(location.pathname).toBe("/pos/tabs/floor");
+      expect(location.pathname).toBe("/app/tabs/floor");
       expect(push).not.toHaveBeenCalled();
       expect(replace).toHaveBeenCalled();
     } finally {
@@ -7360,7 +7360,7 @@ it.each([
 ] as const)(
   "replaces an unavailable %s URL screen %s with %s",
   async (formFactor, stale, home, tag) => {
-    history.replaceState(null, "", `/pos/tabs/${stale}`);
+    history.replaceState(null, "", `/app/tabs/${stale}`);
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
@@ -7375,7 +7375,7 @@ it.each([
       );
       await toCounter(el);
       expect(el.shadowRoot!.querySelector(tag)).not.toBeNull();
-      expect(location.pathname).toBe(`/pos/tabs/${home}`);
+      expect(location.pathname).toBe(`/app/tabs/${home}`);
       expect(push).not.toHaveBeenCalled();
       expect(replace).toHaveBeenCalled();
     } finally {
@@ -7493,7 +7493,7 @@ it("opens the profile starting screen in the sign-in history entry", async () =>
     await toCounter(el);
     expect(counter(el)).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-schedule-screen")).not.toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/counter/view/schedule");
+    expect(location.pathname).toBe("/app/tabs/counter/view/schedule");
     expect(push).not.toHaveBeenCalled();
   } finally {
     push.mockRestore();
@@ -8042,7 +8042,7 @@ describe("Counter kitchen views", () => {
   it.each([true, false])(
     "gates direct and restored till Kitchen on the profile (%s)",
     async (allowed) => {
-      history.replaceState(null, "", "/pos/tabs/counter/view/station");
+      history.replaceState(null, "", "/app/tabs/counter/view/station");
       const { el } = await mountApp({
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",

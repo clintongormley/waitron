@@ -296,7 +296,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await flush(el, 6);
     await expect.poll(openDialogs).toEqual([]);
     const floorEntry = await settled();
-    expect(floorEntry).toEqual({ index: first.index + 2, pathname: "/pos/tabs/floor" });
+    expect(floorEntry).toEqual({ index: first.index + 2, pathname: "/app/tabs/floor" });
     emit(shell(el), "counter-zone-selected", { zoneId: "zone-bar", counterFloor: true });
     await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("zone-bar");
     await settled();
@@ -311,7 +311,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
   });
 
   it("a reload at a window's step shows the floor and replaces that entry", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/window/1");
+    history.replaceState(null, "", "/app/tabs/floor/window/1");
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp({}, undefined, "light", true);
@@ -320,7 +320,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await signIn(el);
     await expect.poll(() => floor(el)).not.toBeNull();
 
-    expect(await settled()).toEqual({ index: 0, pathname: "/pos/tabs/floor" });
+    expect(await settled()).toEqual({ index: 0, pathname: "/app/tabs/floor" });
     expect(openDialogs()).toEqual([]);
     expect(pushedPaths(push).filter((url) => url.includes("/window/"))).toEqual([]);
   });
@@ -357,15 +357,15 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
     await expect.poll(() => tableOrder(el)).not.toBeNull();
     await expect
       .poll(() => location.pathname)
-      .toMatch(/^\/pos\/tabs\/floor\/table\/t4\/bill\/wo-4/);
+      .toMatch(/^\/app\/tabs\/floor\/table\/t4\/bill\/wo-4/);
     expect(await settled()).toEqual({
       index: shown.index + 2,
-      pathname: "/pos/tabs/floor/table/t4/bill/wo-4/pane/menu",
+      pathname: "/app/tabs/floor/table/t4/bill/wo-4/pane/menu",
     });
     await pressBack(el);
     expect(await settled()).toEqual({
       index: shown.index + 1,
-      pathname: "/pos/tabs/floor/table/t4/bill/wo-4",
+      pathname: "/app/tabs/floor/table/t4/bill/wo-4",
     });
   });
 
@@ -427,10 +427,10 @@ describe("till-app: the room picker on a phone's floor", () => {
     await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
     await flush(el, 6);
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z2");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z2");
     expect(await settled()).toEqual({
       index: roomA.index + 1,
-      pathname: "/pos/tabs/floor/zone/z2",
+      pathname: "/app/tabs/floor/zone/z2",
     });
     expect(openPopovers()).toEqual([]);
     const checked = (zone: string) =>
@@ -465,7 +465,7 @@ describe("till-app: the room picker on a phone's floor", () => {
       }),
     });
     const room = await settled();
-    expect(room.pathname).toBe("/pos/tabs/floor");
+    expect(room.pathname).toBe("/app/tabs/floor");
     const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
     await expect.poll(() => location.pathname).toBe(`${room.pathname}/window/1`);
     hold = true;
@@ -485,7 +485,7 @@ describe("till-app: the room picker on a phone's floor", () => {
     reply();
 
     await expect.poll(() => counter(el)).not.toBeNull();
-    expect((await settled()).pathname).toBe("/pos/tabs/counter/zone/zone-bar");
+    expect((await settled()).pathname).toBe("/app/tabs/counter/zone/zone-bar");
     expect(floor(el)).toBeNull();
     expect(openPopovers()).toEqual([]);
   });
@@ -528,10 +528,10 @@ describe("till-app: the room picker on a phone's floor", () => {
     const el = await twoRooms();
     const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
     await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z2");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z2");
     const currentRoom = await settled();
     await openBarMenu(el, "[data-floor-zone-chooser]");
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z2/window/1");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z2/window/1");
 
     await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
 
@@ -715,7 +715,7 @@ it("Back from the floor to the Counter basket restores the order before the list
   const basket = list.pathname + "/pane/basket";
   await settledAt(list.index + 1, basket);
   await show(el, "floor");
-  await settledAt(list.index + 2, "/pos/tabs/floor");
+  await settledAt(list.index + 2, "/app/tabs/floor");
   await pressBack(el);
   await settledAt(list.index + 1, basket);
   await expect.poll(() => counter(el)?.shadowRoot?.querySelector("till-basket")).toBeTruthy();
@@ -730,10 +730,10 @@ it("Back to a basket in an unavailable Counter zone leaves the floor address cle
   const { el } = await onPhone("counter");
   await startCounterBasket(el);
   const basket = await settled();
-  history.replaceState(history.state, "", "/pos/tabs/counter/zone/removed/pane/basket");
+  history.replaceState(history.state, "", "/app/tabs/counter/zone/removed/pane/basket");
   await show(el, "floor");
-  await settledAt(basket.index + 1, "/pos/tabs/floor");
+  await settledAt(basket.index + 1, "/app/tabs/floor");
   await pressBack(el);
-  await settledAt(basket.index, "/pos/tabs/floor");
+  await settledAt(basket.index, "/app/tabs/floor");
   expect(floor(el)).toBeTruthy();
 });

@@ -3159,7 +3159,7 @@ async function bootServer(
     );
     mountJoinApi(
       app,
-      { db, cfg: tradingContext, pairingMode, deviceAddress: `${config.managementOrigin}/pos/` },
+      { db, cfg: tradingContext, pairingMode, deviceAddress: `${config.managementOrigin}/app/` },
       log,
     );
     mountPrintApi(

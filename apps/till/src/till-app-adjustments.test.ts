@@ -3018,7 +3018,7 @@ describe("till-app: service cancellation consent", () => {
     await chooseChargedReason(el);
     const parent = el.parentElement!;
     el.remove();
-    history.replaceState(null, "", "/pos/tabs/floor");
+    history.replaceState(null, "", "/app/tabs/floor");
     parent.append(el);
     await flush(el);
     expect(cancelDialog(el)).toBeNull();

@@ -20,7 +20,7 @@ export function trustInstructions({
       <h1 style="font-size:var(--wt-font-size-xl)">${t("trust.title", locale)}</h1>
       <p>${t("trust.explanation", locale)}</p>
       <p>
-        <a style="color:var(--wt-color-primary-text)" href="http://${hostname}/setup/trust?app=pos"
+        <a style="color:var(--wt-color-primary-text)" href="http://${hostname}/setup/trust?app=app"
           >${t("trust.open_setup", locale)}</a
         >
       </p>

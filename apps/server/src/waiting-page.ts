@@ -43,7 +43,7 @@ export function pageReturnPath(value: unknown): string {
   const url = new URL(value, "http://local");
   if (
     url.origin !== "http://local" ||
-    !(isDashboardPath(value) || /^\/pos(?:\/|$)/.test(url.pathname))
+    !(isDashboardPath(value) || /^\/app(?:\/|$)/.test(url.pathname))
   )
     return "/";
   return url.pathname + url.search;
@@ -133,7 +133,7 @@ export function waitingPageRoute(
       const path = c.req.path;
       if (
         path !== "/" &&
-        (!(isDashboardPath(path) || /^\/pos(?:\/|$)/.test(path)) ||
+        (!(isDashboardPath(path) || /^\/app(?:\/|$)/.test(path)) ||
           !(c.req.header("Accept") ?? "").includes("text/html"))
       )
         return next();

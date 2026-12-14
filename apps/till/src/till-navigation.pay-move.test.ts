@@ -19,11 +19,11 @@ async function openIn(parent: Node): Promise<WtDialog> {
   return dialog;
 }
 
-/** The Counter's Pay at `/pos/tabs/counter/payment/pay`, with one window open over it and its
+/** The Counter's Pay at `/app/tabs/counter/payment/pay`, with one window open over it and its
  * step shown, and a spy on history moves from then on. */
 async function windowOverCounterPay() {
   const start = location.href;
-  history.replaceState(null, "", "/pos/tabs/counter");
+  history.replaceState(null, "", "/app/tabs/counter");
   const screen = new Proxy({ inShell: () => true } as Partial<TillNavigationScreen>, {
     get: (own, key: keyof TillNavigationScreen) => own[key] ?? (() => undefined),
   }) as TillNavigationScreen;
@@ -38,7 +38,7 @@ async function windowOverCounterPay() {
     history.replaceState(null, "", start);
   });
   navigation.openPay("b1", "counter");
-  expect(location.pathname).toBe("/pos/tabs/counter/payment/pay");
+  expect(location.pathname).toBe("/app/tabs/counter/payment/pay");
   const pay = document.createElement("till-bill-pay-dialog");
   document.body.append(pay);
   onTestFinished(() => pay.remove());
@@ -46,7 +46,7 @@ async function windowOverCounterPay() {
   await openIn(document.body);
   await expect
     .poll(() => [navigationGuardFor(window)?.hasPendingNavigation, location.pathname])
-    .toEqual([false, "/pos/tabs/counter/payment/pay/window/1"]);
+    .toEqual([false, "/app/tabs/counter/payment/pay/window/1"]);
   const go = vi.spyOn(history, "go");
   onTestFinished(() => go.mockRestore());
   return { navigation, go };
@@ -82,6 +82,6 @@ it("a Pay move on a window's step over Pay, with nothing to go back to, first go
 
   await expect
     .poll(() => otherwise.mock.results)
-    .toEqual([{ type: "return", value: "/pos/tabs/counter/payment/pay" }]);
+    .toEqual([{ type: "return", value: "/app/tabs/counter/payment/pay" }]);
   expect(go.mock.calls).toEqual([[-1]]);
 });

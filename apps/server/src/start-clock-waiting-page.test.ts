@@ -133,7 +133,7 @@ async function open(
     await page.clock.pauseAt(installedTime);
     await page.clock.setSystemTime(NOON_MS);
   }
-  const response = await page.goto(options.destination ?? "http://waitron.local:8080/pos/", {
+  const response = await page.goto(options.destination ?? "http://waitron.local:8080/app/", {
     timeout: 2500 + (options.delaySetupMs ?? 0),
   });
   return { ...subject, sets, control, response };
@@ -196,7 +196,7 @@ it("shows both times and Yes or No before asking for the master key", () =>
 it("shows the waiting page in Spanish with the shared choices when the browser prefers English", () =>
   withPage("en-GB", async (page) => {
     await open(page, 45_000);
-    await page.goto("http://waitron.local:8080/pos/?box-language=es-ES");
+    await page.goto("http://waitron.local:8080/app/?box-language=es-ES");
     const dialog = page.getByRole("dialog", { name: boxTimeWord("es-ES", "box_time.title") });
     await dialog.waitFor({ timeout: 2_000 });
     for (const key of ["box_time.server", "box_time.device", "box_time.both_wrong"] as const) {
@@ -207,7 +207,7 @@ it("shows the waiting page in Spanish with the shared choices when the browser p
 
 it("keeps the approved waiting address and query when switching the page language and leaving", () =>
   withPage("es-ES", async (page) => {
-    const destination = "http://waitron.local:8080/pos/?table=4";
+    const destination = "http://waitron.local:8080/app/?table=4";
     const box = await open(page, 0, { paused: true, destination });
     expect(await button(page, boxTimeWord("es-ES", "box_time.yes")).isVisible()).toBe(true);
     await page.getByRole("link", { name: "English" }).click();
@@ -248,7 +248,7 @@ it.each(regionalLocales)("opens and uses the restore clock and key controls in %
     const copy = START_CLOCK_WAITING_WORDS[locale];
     const { response } = await open(page, DAY_MS, {
       setRefusal: "synchronised",
-      destination: `http://waitron.local:8080/pos/?box-language=${locale}`,
+      destination: `http://waitron.local:8080/app/?box-language=${locale}`,
     });
     expect(response?.status()).toBe(503);
     expect(await page.locator("html").getAttribute("lang")).toBe(locale);

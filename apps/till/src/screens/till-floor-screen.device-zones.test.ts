@@ -44,7 +44,7 @@ it("a zone without a plan starts in list view", async () => {
 
 it("starts on the selected table zone, rejects a counter URL, and follows an explicit new start", async () => {
   setLocale("en-GB");
-  history.replaceState(null, "", "/pos/tabs/floor/zone/Counter");
+  history.replaceState(null, "", "/app/tabs/floor/zone/Counter");
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone("Room"), zone("Terrace", { closed: true })],
     ...{ selectedZoneId: "Terrace" },

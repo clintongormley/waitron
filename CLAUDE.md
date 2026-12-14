@@ -209,14 +209,18 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   [Limits](docs/developers/conventions-ui.md#the-waitron-machine-is-box-and-servidor).
 - **A sentence never says "bucket" ("contenidor" in Catalan and Valencian) except in the field's
   own name ("Bucket name"): the continuous copy's place is "your backup location" ("la ubicación de
-  la copia de seguridad") and the scheduled backups' is "Off-box storage"; the till app is "Point of
-  Sale" ("Punto de venta", "Punt de venda") where it is named, and "till" in sentences** (owner,
-  2026-12-02, A1796; the Spanish and Catalan words are the A1796 plan's). Guards:
+  la copia de seguridad") and the scheduled backups' is "Off-box storage"** (owner, 2026-12-02,
+  A1796). Guards:
   `apps/setup/src/i18n/box-word.test.ts`, `apps/dashboard/src/i18n/box-word.test.ts`,
   `apps/server/src/i18n/box-word.test.ts`, `apps/server/src/guide-box-word.test.ts` and
-  `packages/recovery-pack/src/i18n/box-word.test.ts`, their bucket cases weaker than their names;
-  nothing guards the Point of Sale name.
+  `packages/recovery-pack/src/i18n/box-word.test.ts`, their bucket cases weaker than their names.
   [Limits](docs/developers/conventions-ui.md#backup-location-and-point-of-sale).
+- **The device app opens at `/app/` and uses "Waitron" as its installed name, page title, and name
+  on the offline page** (owner, 2026-12-12, A2024). Keep the existing "Point of Sale" ("Punto de
+  venta", "Punt de venda") labels in setup and guides, including links beside Dashboard. Guide
+  prose uses "till" (A1796). Name checks: `apps/till/src/manifest.test.ts` for installation,
+  `scripts/dev-cross-app-links.test.ts` for the title and `apps/till/src/offline-navigation.test.ts`
+  for the English and Spanish offline sentence.
 - **Each surface shows ONE of a product's three names — staff, customer-facing or kitchen — and a fixture gives the three DIFFERENT text**. Which surface reads which: [products.md](docs/developers/products.md).
 - **Every staff-notice code a source sends is worded by the till's `staffNoticeText`**; a code it
   does not name is drawn as "The box needs attention". Guard:

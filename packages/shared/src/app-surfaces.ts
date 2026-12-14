@@ -15,8 +15,10 @@ const RESERVED_PREFIXES = new Set([
   "carry-on",
   "restore-clock",
   "setup",
+  "app",
+  // Retired device addresses must stay out of the dashboard fallback.
   "pos",
-  "till", // Keep retired till addresses out of the dashboard fallback.
+  "till",
   "assets",
 ]);
 

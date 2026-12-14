@@ -2019,8 +2019,8 @@ describe("A768 the order screen shows at once", () => {
     await flush(el);
     expect(tableOrder(el)!.loading).toBe(false);
     expect(orderPushes().map(([, , url]) => new URL(String(url)).pathname)).toEqual([
-      "/pos/tabs/floor/table/t4/bill/wo-4",
-      "/pos/tabs/floor/table/t4/bill/wo-4/pane/menu",
+      "/app/tabs/floor/table/t4/bill/wo-4",
+      "/app/tabs/floor/table/t4/bill/wo-4/pane/menu",
     ]);
     expect(orderReplaces()).toEqual([]);
   });
@@ -2363,7 +2363,7 @@ describe("A803 opening bill", () => {
   });
 
   it("reopens a named bill from a joined party after sign-in without pushing another entry", async () => {
-    const path = "/pos/tabs/floor/zone/z1/table/t4/bill/wo-5";
+    const path = "/app/tabs/floor/zone/z1/table/t4/bill/wo-5";
     history.replaceState(null, "", path);
     const pushes = vi.spyOn(history, "pushState");
     const { el } = await mountApp({
@@ -2382,12 +2382,12 @@ describe("A803 opening bill", () => {
     expect(location.pathname).toBe(path);
     expect(pushes).not.toHaveBeenCalled();
     await userEvent.click(orderBackButton(tableOrder(el)!));
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
     expect(pushes).not.toHaveBeenCalled();
   });
 
   it("a reload comes back signed in on the same table and bill", async () => {
-    const path = "/pos/tabs/floor/table/t4/bill/wo-4";
+    const path = "/app/tabs/floor/table/t4/bill/wo-4";
     history.replaceState(null, "", path);
     const first = await mountApp();
     await signIn(first.el);
@@ -2409,7 +2409,7 @@ describe("A803 opening bill", () => {
   });
 
   it("opens the bill under a Split address after sign-in", async () => {
-    const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+    const billPath = "/app/tabs/floor/table/t4/bill/wo-4";
     history.replaceState(null, "", `${billPath}/payment/split`);
     const { el } = await mountApp();
     await signIn(el);
@@ -2420,14 +2420,14 @@ describe("A803 opening bill", () => {
   });
 
   it("replaces a stale bill link with Floor without reading that bill", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/zone/z1/table/t4/bill/wo-gone");
+    history.replaceState(null, "", "/app/tabs/floor/zone/z1/table/t4/bill/wo-gone");
     const pushes = vi.spyOn(history, "pushState");
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([bill("wo-4", 1), bill("wo-gone", 2, "abandoned")]),
     });
     await signIn(el);
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
     expect(api.getTabLines).not.toHaveBeenCalled();
@@ -2435,7 +2435,7 @@ describe("A803 opening bill", () => {
   });
 
   it("replaces a table link if its menu read is refused", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
     const { el } = await mountApp({
       listZoneOffers: vi
         .fn()
@@ -2443,16 +2443,16 @@ describe("A803 opening bill", () => {
     });
     await signIn(el);
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
     expect(tableOrder(el)).toBeNull();
   });
 
   it("refuses a link outside the device's zones before reading its party's bills", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/table/t9/bill/wo-9");
+    history.replaceState(null, "", "/app/tabs/floor/table/t9/bill/wo-9");
     const { el } = await mountApp();
     await signIn(el);
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
     expect(tableOrder(el)).toBeNull();
     expect(api.getPartyBills).not.toHaveBeenCalled();
     expect(api.getTabLines).not.toHaveBeenCalled();
@@ -2463,20 +2463,20 @@ describe("A803 opening bill", () => {
       getPartyBills: vi.fn().mockResolvedValue([bill("wo-4", 1), bill("wo-5", 2)]),
     });
     const first = await openTable(el);
-    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    expect(location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
     const push = vi.spyOn(history, "pushState");
     emit(first, "switch-bill", { workingOrderId: "wo-5" });
     await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
-    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-5");
+    expect(location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-5");
     expect(push).not.toHaveBeenCalled();
     await userEvent.click(orderBackButton(tableOrder(el)!));
     await expect.poll(() => floor(el)).not.toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/floor");
+    expect(location.pathname).toBe("/app/tabs/floor");
   });
 
   it("a linked bill read overtaken by Forward cannot load the earlier bill's lines", async () => {
-    const four = "/pos/tabs/floor/table/t4/bill/wo-4";
-    const seven = "/pos/tabs/floor/table/t7/bill/wo-7";
+    const four = "/app/tabs/floor/table/t4/bill/wo-4";
+    const seven = "/app/tabs/floor/table/t7/bill/wo-7";
     history.replaceState(null, "", four);
     history.pushState(null, "", seven);
     let answerFour!: (bills: PartyBill[]) => void;
@@ -2608,7 +2608,7 @@ describe("A797 the view a handheld opens a table on", () => {
     await resized(returned);
     expect(returned.draftStore?.lines).toHaveLength(1);
     expect.soft(shownView(returned)).toBe("order");
-    expect(location.pathname).toBe("/pos/tabs/floor/zone/z1/table/t4/bill/wo-4");
+    expect(location.pathname).toBe("/app/tabs/floor/zone/z1/table/t4/bill/wo-4");
   });
 
   const paidLines: TabLines = {
@@ -2640,7 +2640,7 @@ describe("A797 the view a handheld opens a table on", () => {
       expect(order.billLinesState).toBe(result);
       expect(order.lines).toEqual(result === "ready" ? [served] : []);
       expect.soft(shownView(order)).toBe("order");
-      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      expect(location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
     },
   );
 
@@ -2694,14 +2694,14 @@ describe("A797 the view a handheld opens a table on", () => {
       }
       expect.soft(shownView(order)).toBe(result === "empty" ? "menu" : "order");
       expect(location.pathname).toBe(
-        `/pos/tabs/floor/table/t4/bill/wo-5${result === "empty" ? "/pane/menu" : ""}`,
+        `/app/tabs/floor/table/t4/bill/wo-5${result === "empty" ? "/pane/menu" : ""}`,
       );
       if (result === "draft only") expect(order.draftStore?.lines).toHaveLength(1);
       if (result !== "empty") return;
       emit(order, "switch-bill", { workingOrderId: "wo-4" });
       await flush(el);
       expect(shownView(order)).toBe("order");
-      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      expect(location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
     },
   );
 
@@ -2715,7 +2715,7 @@ describe("A797 the view a handheld opens a table on", () => {
     await resized(order);
     await showView(order, "menu");
     const path = location.pathname;
-    expect(path).toBe("/pos/tabs/floor/table/t4/bill/wo-4/pane/menu");
+    expect(path).toBe("/app/tabs/floor/table/t4/bill/wo-4/pane/menu");
     first.host.remove();
 
     loadedAs("reload");
@@ -2774,7 +2774,7 @@ describe("A797 the view a handheld opens a table on", () => {
         expect(foot("finish")?.checkVisibility()).toBe(true);
       }
       const billId = which === "still owing" ? "wo-4" : "wo-5";
-      const path = `/pos/tabs/floor/table/t4/bill/${billId}`;
+      const path = `/app/tabs/floor/table/t4/bill/${billId}`;
       if (which === "existing") {
         try {
           await userEvent.click(foot("menu")!);
@@ -2906,13 +2906,13 @@ describe("A797 the view a handheld opens a table on", () => {
     const priorViewport = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
     try {
-      history.replaceState(null, "", "/pos/");
+      history.replaceState(null, "", "/app/");
       const push = vi.spyOn(history, "pushState");
       const replace = vi.spyOn(history, "replaceState");
       const { el } = await mountApp({ smallScreen: true });
       const order = await openTable(el);
       await resized(order);
-      const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+      const billPath = "/app/tabs/floor/table/t4/bill/wo-4";
       expect(shownView(order)).toBe("menu");
       expect(location.pathname).toBe(`${billPath}/pane/menu`);
       const paths = [push, replace]
@@ -2924,8 +2924,8 @@ describe("A797 the view a handheld opens a table on", () => {
         )
         .sort((a, b) => a.step - b.step)
         .map(({ path }) => path);
-      expect(paths).not.toContain("/pos/tabs");
-      expect(paths).not.toContain("/pos/tabs/");
+      expect(paths).not.toContain("/app/tabs");
+      expect(paths).not.toContain("/app/tabs/");
       const firstTable = paths.indexOf(billPath);
       expect(firstTable).toBeGreaterThanOrEqual(0);
       expect(paths.slice(firstTable).every((path) => path.startsWith(billPath))).toBe(true);
@@ -2944,7 +2944,7 @@ describe("A797 the view a handheld opens a table on", () => {
       expect(location.pathname).toBe(billPath);
       history.back();
       await expect.poll(() => floor(el)).not.toBeNull();
-      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+      expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
       history.forward();
       await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
       expect(location.pathname).toBe(billPath);
@@ -2956,7 +2956,7 @@ describe("A797 the view a handheld opens a table on", () => {
       expect(push).toHaveBeenCalledTimes(pushes + 2);
       await userEvent.click(orderBackButton(tableOrder(el)!));
       await expect.poll(() => floor(el)).not.toBeNull();
-      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+      expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
       history.forward();
       await expect.poll(() => location.pathname).toBe(billPath);
       await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
@@ -2973,7 +2973,7 @@ describe("A797 the view a handheld opens a table on", () => {
       const { el } = await mountApp({ smallScreen: true });
       const order = await openTable(el);
       await resized(order);
-      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4/pane/menu");
+      expect(location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4/pane/menu");
       await tapMenuDish(order, "Beer");
       const details = order
         .shadowRoot!.querySelector("till-last-added")!
@@ -2981,18 +2981,18 @@ describe("A797 the view a handheld opens a table on", () => {
       await userEvent.click(details);
       await expect
         .poll(() => location.pathname)
-        .toBe("/pos/tabs/floor/table/t4/bill/wo-4/window/1");
+        .toBe("/app/tabs/floor/table/t4/bill/wo-4/window/1");
       expect(shownView(order)).toBe("order");
       await expect.poll(() => openModalsInside(order)).toHaveLength(1);
 
       history.back();
       await expect.poll(() => openModalsInside(order)).toEqual([]);
       expect(shownView(order)).toBe("order");
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
 
       history.back();
       await expect.poll(() => floor(el)).not.toBeNull();
-      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+      expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
     } finally {
       await page.viewport(...priorViewport);
     }
@@ -3014,7 +3014,7 @@ describe("A797 the view a handheld opens a table on", () => {
       emit(order, "name-party", { name: "Ana" });
       await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
       const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-      const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+      const billPath = "/app/tabs/floor/table/t4/bill/wo-4";
 
       order
         .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
@@ -3064,7 +3064,7 @@ describe("A797 the view a handheld opens a table on", () => {
       details.click();
       await expect
         .poll(() => location.pathname)
-        .toBe("/pos/tabs/floor/table/t4/bill/wo-4/window/2");
+        .toBe("/app/tabs/floor/table/t4/bill/wo-4/window/2");
       expect(shownView(order)).toBe("order");
       expect(order.nameRefusal?.name).toBe("Ana");
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
