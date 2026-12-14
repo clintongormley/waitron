@@ -32,6 +32,7 @@ import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import {
+  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
@@ -107,6 +108,9 @@ export class AccessRolesScreen extends LitElement {
       }
       .error {
         color: var(--wt-color-danger);
+      }
+      .load-error {
+        margin-block-end: var(--wt-space-3);
       }
       .note {
         color: var(--wt-color-text-muted);
@@ -218,8 +222,11 @@ export class AccessRolesScreen extends LitElement {
     await this.#queries.settled("listAccessRoles");
     if (this.loadError) await this.#load();
   }
+  /** The list's Try again sits in the table's own shadow root. */
   #keepRetryFocus(): void {
-    if (!this.loadError && this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry"))
+    const active = this.shadowRoot?.activeElement;
+    const retry = active?.localName === "wt-data-table" ? active.shadowRoot?.activeElement : active;
+    if (!this.loadError && retry?.hasAttribute("data-first-read-retry"))
       this.renderRoot.querySelector("h1")?.focus();
   }
   #draft(): Draft {
@@ -610,6 +617,7 @@ export class AccessRolesScreen extends LitElement {
         }
       </div>
       <h1 tabindex="-1">${role ? accessRoleName(role) : t("access_roles.add")}</h1>
+      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -771,8 +779,7 @@ export class AccessRolesScreen extends LitElement {
     </wt-dialog>`;
   }
   override render() {
-    return html` ${this.loadError ? html`<div data-test="load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
-    ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
+    return html` ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
     ${
       this.editing
         ? this.#renderEditor()
@@ -819,6 +826,7 @@ export class AccessRolesScreen extends LitElement {
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}
               .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
               .loading=${!this.loaded && !this.loadError}
+              .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}
               >${this.#savedLinkRefusal.render(
                 this.linkUnavailable ? codeMessage("role.not_found") : null,
