@@ -216,7 +216,7 @@ for (const theme of ["light", "dark"] as const)
             if (import.meta.env["VITE_FIRST_HOUR_LOOK"] === "1" && state !== "review")
               await page.screenshot({
                 path: `__screenshots__/first-hour-look/${theme}-${locale}-${width}-${state}.png`,
-                ...(comparing ? {} : { element: host }),
+                element: comparing ? undefined : host,
               });
             host.remove();
           }

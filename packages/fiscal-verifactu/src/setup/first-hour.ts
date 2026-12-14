@@ -10,10 +10,10 @@ import type { createRecoveryDelivery } from "../recovery-delivery.js";
 import { WAITRON_ID_SISTEMA } from "../software.js";
 import { isMinuteIdentity } from "../hour-identity.js";
 import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
-import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
 import "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import {
   ClockWait,
@@ -227,7 +227,7 @@ export class FirstSetupHour extends LitElement {
   /** The button whose own request is being sent, which stays on screen while it is. */
   @state() private sending?:
     "proceed" | "compareAgain" | "tryAgain" | "yes" | "device" | "check-again";
-  @state() private clockClosed = false;
+  @state() private requestingPassword = false;
   @state() private error = false;
   @state() private pdfUrl?: string;
   @state() private keyUsed = false;
@@ -293,6 +293,7 @@ export class FirstSetupHour extends LitElement {
     this.busy = false;
     this.sending = undefined;
     this.#clockInFlight = undefined;
+    this.requestingPassword = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#confirmed = false;
@@ -318,7 +319,7 @@ export class FirstSetupHour extends LitElement {
     this.#clockInFlight = undefined;
     this.draft = empty();
     this.comparison = undefined;
-    this.clockClosed = false;
+    this.requestingPassword = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = false;
@@ -341,7 +342,7 @@ export class FirstSetupHour extends LitElement {
     this.sending = undefined;
     this.#clockInFlight = undefined;
     this.draft = { ...this.draft, ...change };
-    this.clockClosed = false;
+    this.requestingPassword = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = true;
@@ -394,11 +395,15 @@ export class FirstSetupHour extends LitElement {
       if (claimed && !select) return;
       let result: unknown;
       this.#askedOrEdited = true;
-      if (select) {
-        // The setup password prompt takes focus in the page behind the clock window.
-        this.clockClosed = true;
-        result = await api.candidates(select);
-      } else result = await api.request();
+      if (select)
+        result = await api.candidates(select, async () => {
+          if (!current()) throw new Error("stale setup");
+          // Release the native dialog's focus before the shell shows its password form.
+          this.requestingPassword = true;
+          await this.updateComplete;
+          await this.renderRoot.querySelector("wt-box-time-dialog")?.updateComplete;
+        });
+      else result = await api.request();
       if (!current()) return;
       if (!record(result)) throw new Error("invalid selection");
       if (result.status === "waiting") {
@@ -425,24 +430,29 @@ export class FirstSetupHour extends LitElement {
       } else throw new Error("invalid selection");
       this.#wait.show(undefined, result as unknown as Selected);
     } catch (error) {
-      // Before Proceed the clock step stays hidden; Proceed asks the box again.
+      if (!current()) return;
       if (
-        current() &&
-        !this.#confirmed &&
-        !recorded &&
-        clockProblem(error)?.kind === "disagreement"
-      )
+        this.requestingPassword &&
+        this.#clockInFlight &&
+        record(error) &&
+        error.passwordCancelled === true
+      ) {
+        this.#confirmed = false;
         this.#wait.show();
-      else if (current())
+        this.#wait.show({ kind: this.comparison?.clock.disagreement ? "disagreement" : "confirm" });
+      } else if (!this.#confirmed && !recorded && clockProblem(error)?.kind === "disagreement") {
+        this.#wait.show();
+      } else {
         this.#wait.settle(error, automatic, () => {
           this.error = true;
         });
+      }
     } finally {
       if (current()) {
         this.busy = false;
         this.sending = undefined;
         this.#clockInFlight = undefined;
-        this.clockClosed = false;
+        this.requestingPassword = false;
         if (!this.#wait.waiting) this.#recordedWait = false;
       }
     }
@@ -501,9 +511,6 @@ export class FirstSetupHour extends LitElement {
     if (this.busy) return;
     const { action } = event.detail;
     switch (action) {
-      case "close":
-        this.clockClosed = true;
-        break;
       case "correct":
         this.#wait.showDeviceCorrection();
         break;
@@ -683,7 +690,9 @@ export class FirstSetupHour extends LitElement {
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
     const clockOpen =
-      clockView !== undefined && !this.clockClosed && (this.draft.reviewed || clockView.differs);
+      clockView !== undefined &&
+      !this.requestingPassword &&
+      (this.draft.reviewed || clockView.differs);
     const action =
       sending === "yes" || sending === "device" || sending === "check-again" || clockOpen
         ? undefined
@@ -713,16 +722,12 @@ export class FirstSetupHour extends LitElement {
               ?loading=${Boolean(sending)}
               @click=${() => {
                 if (this.busy) return;
-                if (clockView && this.clockClosed) {
-                  this.clockClosed = false;
-                  return;
-                }
                 const press = action === "proceed" && this.#wait.problem?.kind === "confirm";
                 if (action === "proceed") this.#confirmed = true;
                 void this.#run(false, press);
                 this.sending = this.busy ? action : undefined;
               }}
-              >${clockView && this.clockClosed ? boxTimeWord(locale, "box_time.title") : t[action]}</wt-button
+              >${t[action]}</wt-button
             >`
           : nothing
       }${
@@ -813,12 +818,14 @@ export class FirstSetupHour extends LitElement {
       ${
         clockView
           ? html`<wt-box-time-dialog
+              required
+              seconds
               .locale=${locale}
               .timeZone=${venue.timeZone}
               .open=${clockOpen}
               .view=${clockView}
-              .seconds=${Math.floor(clockView.boxAt / 60_000) === Math.floor(clockView.deviceAt / 60_000)}
               @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => this.#clockAction(event, clockView)}
+              ><wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser
             ></wt-box-time-dialog>`
           : nothing
       }

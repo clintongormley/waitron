@@ -2452,11 +2452,8 @@ it("when only this device agrees, the window shows both times and Yes confirms t
   expect(
     el.shadowRoot!.querySelector("[data-test=clock-confirm], [data-test=confirm-time]"),
   ).toBeNull();
-  await pressClock(el, "close");
-  await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(false));
   expect(actionsOf(calls)).not.toContain("candidates");
-  expect(action(el)).toBe("Check the time");
-  await userEvent.click(button(el, "compare"));
+  expect(action(el)).toBeUndefined();
   await pressClock(el, "yes");
   await vi.waitFor(() =>
     expect(calls.filter((c) => c.action === "candidates").map((c) => c.value)).toEqual([
@@ -2469,6 +2466,33 @@ const deviceOnly = {
   usable: clock.usable.filter((r) => r.source !== "internet"),
   unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
 };
+it("keeps Yes busy while the box selects a series without asking for the password", async () => {
+  let release!: () => void;
+  const { el, calls } = await mount({
+    decision: deviceOnly,
+    select: () => new Promise((resolve) => (release = () => resolve(selected))),
+  });
+  await ready(el);
+  await pressClock(el, "yes");
+  await vi.waitFor(() =>
+    expect(calls.filter((call) => call.action === "candidates")).toHaveLength(1),
+  );
+  expect(clockButton(el, "yes")?.loading).toBe(true);
+  expect(clockButton(el, "no")?.disabled).toBe(true);
+  release();
+  await shows(el, "selected-hour");
+});
+
+it("keeps the required clock check open on Escape and gives the correction step only Check again", async () => {
+  const { el } = await mount({ decision: deviceOnly });
+  await ready(el);
+  await vi.waitFor(() => expect(clockButton(el, "yes")).toBeDefined());
+  await userEvent.keyboard("{Escape}");
+  expect(clockDialog(el)?.open).toBe(true);
+  await pressClock(el, "no");
+  expect(clockButton(el, "check-again")?.disabled).toBe(false);
+  expect(clockButton(el, "close")).toBeNull();
+});
 const boxOnly = {
   ...clock,
   usable: clock.usable.filter((r) => r.source === "box"),
@@ -2653,17 +2677,17 @@ it.each(["en", "es"] as const)(
       expect(detailRows(el, "clock-times")).toEqual(
         locale === "en"
           ? [
-              [BOX_READING, "18 Oct 2026 14:30"],
-              [DEVICE_READING, "18 Oct 2026 14:35"],
+              [BOX_READING, "18 Oct 2026 14:30:10"],
+              [DEVICE_READING, "18 Oct 2026 14:35:00"],
             ]
           : [
               [
                 "El reloj del servidor dice que la fecha y la hora actuales son:",
-                "18 oct 2026 14:30",
+                "18 oct 2026 14:30:10",
               ],
               [
                 "El reloj de este dispositivo dice que la fecha y la hora actuales son:",
-                "18 oct 2026 14:35",
+                "18 oct 2026 14:35:00",
               ],
             ],
       );
@@ -2848,11 +2872,7 @@ it("says the server's time was set while the next comparison waits", async () =>
 });
 it.each([
   ["en", "same_machine", "This screen is on the box itself, so it cannot set the box's time."],
-  [
-    "es",
-    "synchronised",
-    "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
-  ],
+  ["es", "synchronised", "El servidor se pone en hora por internet, así que su hora es correcta."],
 ] as const)(
   "in %s a clock-set refusal for %s explains the cause and keeps all three choices",
   async (locale, reason, line) => {

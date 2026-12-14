@@ -3022,6 +3022,7 @@ export class SetupApp extends LitElement {
     // Listening on the container lets each screen talk back without the shell knowing which is mounted.
     return html`${this.leaveConfirmation()}
       <main
+        @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => this.#onLocaleSelected(e)}
         @setup-patch=${(e: CustomEvent<{ patch: DeepPartial<ProvisionBody> }>) => this.#onPatch(e)}
         @setup-goto=${(e: CustomEvent<{ screen: Screen }>) => this.#onGoto(e)}
         @setup-advance=${(e: CustomEvent) => this.#onAdvance(e)}
@@ -3056,10 +3057,7 @@ export class SetupApp extends LitElement {
               .active=${this.#theme.choice}
               .labels=${this.#themeLabelsFor(currentLocale())}
             ></wt-theme-chooser>
-            <wt-language-chooser
-              .active=${currentLocale()}
-              @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => this.#onLocaleSelected(e)}
-            ></wt-language-chooser>
+            <wt-language-chooser .active=${currentLocale()}></wt-language-chooser>
           </div>
         </header>
         ${this.#renderScreen()}

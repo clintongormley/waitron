@@ -93,11 +93,10 @@ export const clockWaitStrings = {
       "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
     newCodeIn: "New invoice series in",
     deviceSet: "The box's time is now set from this device.",
-    deviceSynchronised:
-      "The box keeps its time over the internet, so its time is right. Correct the time on this device, then reconnect to the box.",
+    deviceSynchronised: "The box keeps its time over the internet, so its time is right.",
     deviceSameMachine: "This screen is on the box itself, so it cannot set the box's time.",
     deviceLater:
-      "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+      "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong.",
     deviceFailed: "The box could not set its clock from this device.",
     laterAfterSet:
       "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
@@ -126,11 +125,10 @@ export const clockWaitStrings = {
       "Este código de serie de facturas ya se ha usado. Waitron creará otro por sí solo cuando termine la cuenta atrás.",
     newCodeIn: "Nueva serie de facturas en",
     deviceSet: "La hora del servidor ya está puesta desde este dispositivo.",
-    deviceSynchronised:
-      "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
+    deviceSynchronised: "El servidor se pone en hora por internet, así que su hora es correcta.",
     deviceSameMachine: "Esta pantalla está en el propio servidor, así que no puede poner su hora.",
     deviceLater:
-      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
+      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal.",
     deviceFailed: "El servidor no ha podido ponerse en hora con este dispositivo.",
     laterAfterSet:
       "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
@@ -162,11 +160,10 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
     "Aquest codi de sèrie ja s’ha fet servir. Waitron en crearà un de nou quan s’acabi el compte enrere.",
   newCodeIn: "Sèrie de factures nova d’aquí a",
   deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’aquest dispositiu.",
-  deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i torna’t a connectar al servidor.",
+  deviceSynchronised: "El servidor ajusta el rellotge per internet i l’hora és correcta.",
   deviceSameMachine: "Aquesta pantalla és del mateix servidor i no pot ajustar-ne el rellotge.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que ja s’ha fet servir per crear sèries de factures del local i probablement és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que ja s’ha fet servir per crear sèries de factures del local i probablement és incorrecta.",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu.",
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per crear sèries del local. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
@@ -192,11 +189,10 @@ export const clockWaitValencia = {
     "Este codi de sèrie ja s’ha fet servir. Waitron en crearà un de nou quan s’acabe el compte arrere.",
   newCodeIn: "Sèrie de factures nova d’ací a",
   deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’este dispositiu.",
-  deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",
+  deviceSynchronised: "El servidor ajusta el rellotge per internet i l’hora és correcta.",
   deviceSameMachine: "Esta pantalla és del mateix servidor i no pot ajustar-ne el rellotge.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que ja s’ha fet servir per a crear sèries de factures del local i probablement és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que ja s’ha fet servir per a crear sèries de factures del local i probablement és incorrecta.",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu.",
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",

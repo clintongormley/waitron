@@ -159,9 +159,13 @@ export class InitialSetupScreen extends LitElement {
                 this.ready = new Set([...this.ready, module]);
               }),
             preparation: (proposal) => run(() => this.session.preparation(module, proposal)),
-            candidates: (proposal) =>
+            candidates: (proposal, beforePassword) =>
               run(async () => {
                 const pending = await this.session.candidates(module, proposal, async () => {
+                  if (beforePassword) {
+                    await beforePassword();
+                    current();
+                  }
                   const password = await this.#password("block-use");
                   current();
                   return password;
@@ -197,8 +201,8 @@ export class InitialSetupScreen extends LitElement {
     this.shadowRoot?.querySelector<HTMLElement>("[data-test=owner-password]")?.focus();
     return result;
   }
-  #cancelProof(): void {
-    this.#reject?.({ code: "setup.attempt_conflict" });
+  #cancelProof(passwordCancelled = false): void {
+    this.#reject?.({ code: "setup.attempt_conflict", passwordCancelled });
     this.#resolve = undefined;
     this.#reject = undefined;
     this.proof = undefined;
@@ -274,7 +278,7 @@ export class InitialSetupScreen extends LitElement {
                 }}
               ></wt-input>
               <wt-form-actions>
-                <wt-button slot="cancel" variant="ghost" @click=${() => this.#cancelProof()}
+                <wt-button slot="cancel" variant="ghost" @click=${() => this.#cancelProof(true)}
                   >${t.cancel}</wt-button
                 >
                 <wt-button

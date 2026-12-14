@@ -734,8 +734,8 @@ describe("This device sets the box's clock", () => {
   });
 
   const INTERNET = [
-    "The box keeps its time over the internet, so its time is right. Correct the time on this device, then reconnect to the box.",
-    "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
+    "The box keeps its time over the internet, so its time is right.",
+    "El servidor se pone en hora por internet, así que su hora es correcta.",
   ];
   const OTHER = [
     "The box could not set its clock from this device.",
@@ -751,8 +751,8 @@ describe("This device sets the box's clock", () => {
     ],
     [
       "later",
-      "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
-      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
+      "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong.",
+      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal.",
     ],
     ...[
       "host_unavailable",
@@ -767,21 +767,18 @@ describe("This device sets the box's clock", () => {
       "history_invalid",
       "something new",
     ].map((reason) => [reason, ...OTHER]),
-  ])(
-    "a refusal for %s says what happened and what to do, and keeps the choices",
-    async (reason, en, es) => {
-      const wait = disagreeing();
-      expect(await wait.setFromDevice(box({ status: "refused", reason }).send)).toBe(false);
-      const target = draw(wait, () => undefined);
-      expect(text(target.querySelector("[data-test=device-clock]"))).toBe(en);
-      expect(buttons(target)).toHaveLength(3);
-      expect(
-        text(draw(wait, undefined, differing, "es").querySelector("[data-test=device-clock]")),
-      ).toBe(es);
-      wait.show({ kind: "disagreement" });
-      expect(draw(wait).querySelector("[data-test=device-clock]")).toBeNull();
-    },
-  );
+  ])("a refusal for %s explains what happened and keeps the choices", async (reason, en, es) => {
+    const wait = disagreeing();
+    expect(await wait.setFromDevice(box({ status: "refused", reason }).send)).toBe(false);
+    const target = draw(wait, () => undefined);
+    expect(text(target.querySelector("[data-test=device-clock]"))).toBe(en);
+    expect(buttons(target)).toHaveLength(3);
+    expect(
+      text(draw(wait, undefined, differing, "es").querySelector("[data-test=device-clock]")),
+    ).toBe(es);
+    wait.show({ kind: "disagreement" });
+    expect(draw(wait).querySelector("[data-test=device-clock]")).toBeNull();
+  });
 
   it("an answer it cannot read is thrown to the page, leaving no line", async () => {
     const wait = disagreeing();
