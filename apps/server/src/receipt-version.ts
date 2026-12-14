@@ -80,9 +80,33 @@ async function correctionsByDifferencesAfter(
   return later.map(({ id }) => brandSaleId(id));
 }
 
+/** A document a copy of a bill prints, and how its ticket is read. */
+export type ReceiptCopy = { saleId: SaleId; readTicket: () => Promise<TillSaleResult> };
+
 /** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints, in order:
- * each document {@link receiptDocumentsOf} names and its ticket, as filed once the bill was
- * reopened. */
+ * each document {@link receiptDocumentsOf} names, its ticket as filed once the bill was reopened. */
+export async function receiptCopiesOf(
+  backend: FiscalBackend,
+  tx: Transaction,
+  cfg: TradingContext,
+  workingOrderId: string,
+  ownSaleId: string,
+): Promise<ReceiptCopy[]> {
+  if (!(await wasReopened(tx, workingOrderId)))
+    return [
+      {
+        saleId: brandSaleId(ownSaleId),
+        readTicket: () => readSettledTicket(backend, tx, cfg, workingOrderId),
+      },
+    ];
+  // A reopened bill's dishes are no longer those its receipts filed: print what was filed.
+  return (await receiptDocumentsOf(tx, workingOrderId, ownSaleId)).map((saleId) => ({
+    saleId,
+    readTicket: () => readTransactionReceipt(backend, tx, cfg, saleId),
+  }));
+}
+
+/** Each copy {@link receiptCopiesOf} names, with its ticket. */
 export async function readReceiptCopies(
   backend: FiscalBackend,
   tx: Transaction,
@@ -90,16 +114,14 @@ export async function readReceiptCopies(
   workingOrderId: string,
   ownSaleId: string,
 ): Promise<{ saleId: SaleId; ticket: TillSaleResult }[]> {
-  if ((await reopenedVersionOf(tx, workingOrderId, ownSaleId)) === undefined)
-    return [
-      {
-        saleId: brandSaleId(ownSaleId),
-        ticket: await readSettledTicket(backend, tx, cfg, workingOrderId),
-      },
-    ];
-  // A reopened bill's dishes are no longer those its receipts filed: print what was filed.
   const copies = [];
-  for (const saleId of await receiptDocumentsOf(tx, workingOrderId, ownSaleId))
-    copies.push({ saleId, ticket: await readTransactionReceipt(backend, tx, cfg, saleId) });
+  for (const { saleId, readTicket } of await receiptCopiesOf(
+    backend,
+    tx,
+    cfg,
+    workingOrderId,
+    ownSaleId,
+  ))
+    copies.push({ saleId, ticket: await readTicket() });
   return copies;
 }

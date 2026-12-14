@@ -32,7 +32,12 @@ import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
-import { receiptDocumentsOf, receiptVersionOf } from "./receipt-version.js";
+import {
+  receiptCopiesOf,
+  receiptDocumentsOf,
+  receiptVersionOf,
+  type ReceiptCopy,
+} from "./receipt-version.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
 import { requireSession, assertRequestDevice, mayDeliverInvoice } from "./till-session.js";
 import { checkZones, gateZones } from "./zone-access.js";
@@ -265,15 +270,27 @@ export function mountTillSaleReceiptRoutes(
       const request = { requestKey, personId: session.personId };
       if (body.medium === "print") {
         const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
-        const attempt = await withTransaction(deps.db, async (tx) =>
-          requestPrintDelivery(
+        const attempt = await withTransaction(deps.db, async (tx) => {
+          const cfg = requestCfg(deps.cfg, session);
+          const print = ({ saleId, readTicket }: ReceiptCopy) =>
+            requestPrintDelivery(
+              tx,
+              { backend: deps.backend, cfg },
+              { id: saleId, readTicket },
+              () => tillInvoicePrinters(tx, session),
+              { ...request, printerId, offerA4Retry: true },
+            );
+          const [version, ...corrections] = await receiptCopiesOf(
+            deps.backend,
             tx,
-            { backend: deps.backend, cfg: requestCfg(deps.cfg, session) },
-            { id: await zonedSale(tx, session, id), workingOrderId: id },
-            () => tillInvoicePrinters(tx, session),
-            { ...request, printerId, offerA4Retry: true },
-          ),
-        );
+            cfg,
+            id,
+            await zonedOwnSale(tx, session, id),
+          );
+          const attempt = await print(version!);
+          for (const copy of corrections) await print(copy);
+          return attempt;
+        });
         return c.json(attempt);
       }
       const recipient = requireRecipient(body.recipient);
