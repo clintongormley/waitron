@@ -297,6 +297,10 @@ export class BookingsScreen extends LitElement {
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#listRefusal.clear();
+    if (this.#editAddress?.pending) {
+      this.#editAddress = null;
+      void this.#url.write({ date: null, booking: null }, true);
+    }
     this.date = event.detail.value;
     void this.#load();
   }
@@ -620,7 +624,7 @@ export class BookingsScreen extends LitElement {
           variant="secondary"
           data-test=${`record-payment-${b.id}`}
           @click=${() => this.#openPayment(b)}
-          >${t("payment.record")}</wt-button
+          >${t("payment.record")}…</wt-button
         >
         <wt-button
           size="sm"
@@ -647,7 +651,7 @@ export class BookingsScreen extends LitElement {
             event.preventDefault();
             void this.#onEdit(b.id, event.currentTarget as HTMLElement);
           }}
-          >${t("action.edit")}</wt-button
+          >${t("action.edit")}…</wt-button
         >
       </div>`;
     }
@@ -896,8 +900,8 @@ export class BookingsScreen extends LitElement {
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
       ></wt-input>
 
+      ${this.#listRefusal.render(linkRefusal, t("action.close"))}
       <div class="list">
-        ${this.#listRefusal.render(linkRefusal, t("action.close"))}
         ${
           answered
             ? ordered.length > 0

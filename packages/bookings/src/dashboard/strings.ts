@@ -210,8 +210,8 @@ export const BOOKINGS_STRINGS = { en, es, "ca-ES": { "nav.bookings": "Reserves" 
 
 export const BOOKINGS_CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   "booking.not_found": {
-    en: "That booking could not be found",
-    es: "No se ha encontrado esa reserva",
+    en: "That booking could not be found.",
+    es: "No se ha encontrado esa reserva.",
   },
   "booking.invalid": {
     en: "Check the party size, from 1 to 999, and the contact name",

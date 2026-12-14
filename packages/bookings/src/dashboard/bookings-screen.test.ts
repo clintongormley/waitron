@@ -1,4 +1,5 @@
 import { page, userEvent } from "vitest/browser";
+import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -210,6 +211,7 @@ describe("bookings-screen", () => {
     const edit = el.shadowRoot!.querySelector("[data-test=edit-bk-late]")!;
     const link = edit.shadowRoot!.querySelector("a");
     expect(link?.getAttribute("href")).toBe("/bookings/date/2026-08-20/booking/bk-late");
+    expect(edit.textContent?.trim()).toBe(`${t("action.edit")}…`);
     link!.addEventListener(
       "click",
       (event) => {
@@ -278,7 +280,11 @@ describe("bookings-screen", () => {
     expect(listBookings).toHaveBeenCalledExactlyOnceWith(date);
     expect(form(el).open).toBe(false);
     await expect
-      .poll(() => el.shadowRoot!.querySelector(".list")?.querySelector("wt-banner")?.message)
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]')
+            ?.message,
+      )
       .toBe(message);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
@@ -289,10 +295,15 @@ describe("bookings-screen", () => {
       api: stubApi(),
     });
     const root = el.shadowRoot!;
-    await expect.poll(() => root.querySelector(".list wt-banner")).not.toBeNull();
+    await expect
+      .poll(() => root.querySelector('wt-banner[variant="floating-dismissible"]'))
+      .not.toBeNull();
+    const card = root.querySelector("[data-test=row]")!;
+    const rowTop = card.getBoundingClientRect().top;
     await click(el, "record-payment-bk-late");
     expect(root.querySelector("dashboard-booking-payment-dialog")?.open).toBe(true);
-    expect(root.querySelector(".list wt-banner")).toBeNull();
+    expect(root.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
+    expect(card.getBoundingClientRect().top).toBe(rowTop);
   });
 
   it("translates the open link refusal when the dashboard language changes", async () => {
@@ -300,10 +311,34 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi(),
     });
-    const notice = () => el.shadowRoot!.querySelector(".list")?.querySelector("wt-banner");
+    const notice = () =>
+      el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]');
     await expect.poll(() => notice()?.message).toBe(codeMessage("booking.not_found", "es-ES"));
     setLocale("en-GB");
     await expect.poll(() => notice()?.message).toBe(codeMessage("booking.not_found", "en-GB"));
+  });
+
+  it("leaves a failed link behind when staff pick another day and edit there", async () => {
+    startAt("/bookings/date/2026-08-20/booking/bk-late");
+    const next = booking({ id: "bk-next", bookingDate: "2026-08-21", contactName: "Riley" });
+    const listBookings = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockImplementation(async (date: string) => (date === "2026-08-21" ? [next] : BOOKINGS));
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listBookings }),
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector("[role=alert]")).not.toBeNull();
+    const picker = root.querySelector("wt-input")!;
+    picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }));
+    await expect.poll(() => root.querySelector("[data-test=edit-bk-next]")).not.toBeNull();
+    await click(el, "edit-bk-next");
+    await expect.poll(() => form(el).booking?.id).toBe("bk-next");
+    await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(form(el).open).toBe(false);
+    expect(picker.value).toBe("2026-08-21");
   });
 
   it("opens the linked booking once the failed day read recovers", async () => {
