@@ -22,7 +22,6 @@ export async function isCancelled(tx: Transaction, billId: string): Promise<bool
   return bill?.cancelled === true;
 }
 
-/** Refuses a dish, payment, Pay later or Print the bill on a cancelled bill. */
 export async function refuseCancelledBill(tx: Transaction, billId: string): Promise<void> {
   if (await isCancelled(tx, billId))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });

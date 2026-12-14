@@ -322,7 +322,7 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await expectEndedUnsold(bill, before);
   });
 
-  // Every route refuses to put a dish on a cancelled bill (`refuseCancelledBill`), so it is inserted.
+  // Every route refuses to put a dish on a cancelled bill, so it is inserted.
   it("issues nothing at a refund that leaves a dish on it exactly paid", async () => {
     const { bill, ids, before } = await unprinted({ amount: "5.00" }, { amount: "1.50" });
     const [{ productId }] = await venue.db
@@ -359,6 +359,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     code: "bill.nothing_outstanding",
     params: { workingOrderId: bill.tabId },
   });
+  const closed = (bill: Bill) => ({ code: "tab.not_open", params: { tabId: bill.tabId } });
   const linesOf = (billId: string) =>
     venue.db
       .select({ id: workingOrderLines.id })
@@ -376,7 +377,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
         { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "fire" },
       ],
     });
-    expect(await sending).toEqual({ status: 409, json: cancelled(bill) });
+    expect(await sending).toEqual({ status: 409, json: closed(bill) });
     expect(await linesOf(bill.tabId)).toEqual([]);
     expect(recordCount()).toBe(before);
   });
@@ -400,11 +401,37 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     const asked = await command();
     await expect(
       inTx(venue, (tx) => moveDishes(tx, venue.cfg, other, bill.tabId, moved, asked)),
-    ).rejects.toMatchObject(cancelled(bill));
+    ).rejects.toMatchObject(closed(bill));
     await expect(
       inTx(venue, (tx) => mergeBills(tx, venue.cfg, bill.tabId, other, asked)),
-    ).rejects.toMatchObject(cancelled(bill));
+    ).rejects.toMatchObject(closed(bill));
     expect(await linesOf(bill.tabId)).toEqual([]);
+    expect(recordCount()).toBe(before);
+  });
+
+  it("no payment, even with a dish on it owing more than it holds", async () => {
+    const { bill, before } = await unprinted({ amount: "0.50" });
+    const [{ productId }] = await venue.db
+      .select({ productId: workingOrderLines.productId })
+      .from(workingOrderLines)
+      .limit(1);
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId!]));
+    const paying = send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${bill.tabId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "0.50",
+        method: "cash",
+        tendered: "0.50",
+        applied: "0.50",
+        tip: "0.00",
+      },
+    );
+    expect(await paying).toEqual({ status: 409, json: cancelled(bill) });
     expect(recordCount()).toBe(before);
   });
 
@@ -428,22 +455,6 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       },
     );
     expect(await printing).toEqual({ status: 409, json: cancelled(bill) });
-    const paying = send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${bill.tabId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "2.00",
-        method: "cash",
-        tendered: "2.00",
-        applied: "2.00",
-        tip: "0.00",
-      },
-    );
-    expect(await paying).toEqual({ status: 409, json: cancelled(bill) });
     expect(recordCount()).toBe(before);
   });
 });

@@ -60,7 +60,7 @@ import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import "./errors.js";
-import { refuseCancelledBill } from "./cancelled-bill.js";
+import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
@@ -150,14 +150,15 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
       beforeRestore: workingOrders.beforeRestore,
+      cancelled: CANCELLED,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (row === undefined) throw new AppError("working_order.not_found", { workingOrderId });
-  const { beforeRestore, ...order } = row;
+  const { beforeRestore, cancelled, ...order } = row;
   if (isUnansweredCopy({ beforeRestore, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
-  await refuseCancelledBill(tx, workingOrderId);
+  if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") return { ...order, status: "open" };
   if (order.status === "placed") {
     if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
