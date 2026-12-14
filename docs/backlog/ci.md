@@ -256,11 +256,14 @@ failure log is `push-final-attempt.log` in Lane G's A668-5 receipts.
 
 ## Bundle A1398: Pack the other packages' test shards by measured time
 
-1 conditional entry. Add an inventory of run test files only if a same-count wrong-files case is
+2 entries: one conditional, one waiting on Waitron Cloud. Add an inventory of run test files only if a same-count wrong-files case is
 ever seen. For later packing comparisons, use qualified runs with one coverage mode; never mix
 runs from before and after A1427.
 Db, provisioning, venue-service and fiscal-verifactu keep the file-count split because their
 measured shards are inside the four-minute target; revisit a package when a job passes about four minutes.
+The Till's nine groups ran 220–367 s on the 10–14 December nightlies, so its test step's limit is
+450 s rather than 360 (A2047, [why](../developers/ci-and-gates.md#till-ci-group-count)). Add groups
+once Waitron Cloud's disposable runners admit `test-till-10` and above, until each Till job finishes in about four minutes, then bring the limit back to 360 s.
 The till duration table packs the parties file and its three moved closing groups on separate shards. The original 714 cases totalled 235 seconds of case time in the [24 November nightly](https://github.com/clintongormley/waitron/actions/runs/45311390022/job/138168403875).
 
 ## Bundle: Get ready for A1308's history rewrite (A1306 and CI's concurrency groups)

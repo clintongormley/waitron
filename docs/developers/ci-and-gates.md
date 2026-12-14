@@ -2111,12 +2111,13 @@ all browser test steps took 26–237 seconds, read from the jobs API's step time
 
 Browser package test commands run through
 `node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm …`; fiscal-verifactu
-uses 420 seconds and the Till 450 ([why](#till-ci-group-count)). A1041 retains that fiscal diagnostic limit while splitting its
+uses 420 seconds, workforce 421 (from the table below) and the Till 450 ([why](#till-ci-group-count)). A1041 retains that fiscal diagnostic limit while splitting its
 work across four runners; see [Fiscal coverage uses four file shards](#fiscal-coverage-uses-four-file-shards).
 
 These limits leave room under the ten-minute job limit for a two-second process
 snapshot, the five-second termination grace and artifact uploads on those measured
-runs. Setup still consumes the same job budget; the wrapper does not bound a hung install.
+runs; the Till's 450 seconds keeps less than the upload reserve the table below uses
+([why](#till-ci-group-count)). Setup still consumes the same job budget; the wrapper does not bound a hung install.
 
 The remaining package Vitest steps use the limits below. The source is the scheduled
 full-main run [43545365252](https://github.com/clintongormley/waitron/actions/runs/43545365252)
@@ -3193,24 +3194,31 @@ equipment and profile suites out of `src/till-app.test.ts` into
 `src/till-app-device-management.test.ts` so they can run in a different group. The two
 files share the original app fixture and divide the original file's weight in proportion
 to their local Chromium times. See the [6 December refresh](#package-duration-tables) for the
-other measured weights. The following measurements record the earlier move from two groups to seven.
+other measured weights.
 
 **14 December 2026, A2047: the Till's test step gets 450 seconds, not 360; still nine groups.**
 "Run the till shard" step times on coverage-on nightly runs: 48456007747 (10 Dec) 229–311 s;
 48697460350 (11 Dec) 250–353 s; 49055941166 (13 Dec) 291–366 s, group 5 hit the deadline;
 49197980658 (14 Dec) 282–367 s, groups 1, 3, 7 and 8 hit it (exit 124). PR run 49199030810
 (coverage off) took 247–367 s, group 8 hitting it. Summed `[file-progress] end` seconds over the
-757 files in both the 10 and 14 December nightlies rose from 5,703 to 7,422 (+30%); files under
-3 s rose 27% (569 to 725 s over 389 files), so part of the rise is runner load. A quiet night
+757 files in both the 10 and 14 December nightlies rose about 30%; the 389 files under 3 s on
+10 December rose 27%. The two runs differ in revision and runner, so how much of the rise is the
+suite and how much is runner load is not established. A quiet night
 already reached 353 of 360 s. More groups are not possible yet: Waitron Cloud's disposable runners
 accept only `test-till-1` to `test-till-9` (`scripts/disposable-tests/ci-identity.mjs:4` and
 `deploy/disposable-tests/session.py:85` in waitron-cloud at `0f1be3144`), and a new group needs
 that support published first ([server-routed jobs](#disposable-server-test-runners)).
-450 s fits the ten-minute job: in runs 49197980658 and 49199030810 and four PR runs from
-14 December (49201672211, 49198527200, 49196144305, 49194406218), every Till job ran on GitHub's
-runners and took at most 39 s before the test step and at most 8 s after it:
-39 + 450 + 5 s grace + 2 s snapshot + 8 = 504 s of 600. None of those runs had a cache miss or a
-Till job on a server runner, so the setup time of either is not measured here.
+In runs 49197980658 and 49199030810 and four PR runs from 14 December (49201672211, 49198527200,
+49196144305, 49194406218), every Till job ran on GitHub's runners and took at most 39 s before the
+test step and at most 8 s after it: 39 + 450 + 5 s grace + 2 s snapshot + 8 = 504 s of 600, plus the wide-file lookup (about 2 s on 10 December, bounded at 20 s). 450 s does not keep the reserve the
+[other packages' limits](#a-browser-shard-reports-before-its-job-limit) keep for two one-minute
+upload attempts and a 30-second margin, which would give 404 s for 39 s of setup: a Till run that
+ends near 450 s and whose first coverage upload attempt times out can reach the ten-minute job limit
+before the retry finishes. On the 12 December nightly (48918544741) Till groups 1 and 2 ran on
+server runners and took 47 and 43 s before the test step and 10 and 9 s after it:
+47 + 450 + 5 + 2 + 10 = 514 s of 600, and the reserve would give 396 s. No run here had a cache miss.
+
+The following measurements record the earlier move from two groups to seven.
 
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
