@@ -1,7 +1,11 @@
 import { render } from "lit";
 import { afterEach, expect, it, onTestFinished } from "vitest";
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { paymentTaken as takenAtReader } from "../state/items-paid.js";
 import { paymentTaken } from "./payment-taken.js";
+import "./bill-pay-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import {
   cleanupWidgets,
   drawnRange,
@@ -18,6 +22,33 @@ const originalLocale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
   setLocale(originalLocale);
+});
+
+it.each([
+  ["pay-1", "declined", "bill_pay.late_not_charged"],
+  ["pay-1", "failed", "bill_pay.late_not_charged"],
+  ["pay-2", "declined", "bill_pay.card_pending"],
+] as const)("shows the outcome for the pending card when %s is %s", async (id, state, key) => {
+  setLocale("en");
+  const card = cardPaymentOf({ state: "pending", applied: "38.00", tip: "2.00", receivedAt: null });
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    taken: takenAtReader(card, undefined, "Reader", false, []),
+    balance: balanceOf({ payments: [{ ...card, id, state }] }),
+  });
+  const root = el.shadowRoot!;
+  const row = root.querySelector("[data-payment]")!.textContent!;
+  expect(row).toContain("Amount €40.00");
+  expect(row).not.toContain(t("bill_pay.applied"));
+  const pending = root.querySelector("[data-pay-taken]");
+  const footer = root.querySelector("wt-form-actions")!;
+  const message = t(key).replace("{amount}", "€38.00");
+  if (key === "bill_pay.card_pending") {
+    expect(pending?.textContent?.trim()).toBe(message);
+    expect(footer).toHaveProperty("error", "");
+  } else {
+    expect(pending).toBeNull();
+    expect(footer).toHaveProperty("error", message);
+  }
 });
 
 it.each([

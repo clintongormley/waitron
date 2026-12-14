@@ -7678,16 +7678,51 @@ describe("till-app: a bill payment on the card reader", () => {
     await flush(el);
     expect(dialog(el)!.taken?.pending).toBe("40.00");
     expect(paidScreen(el)).toBeNull();
-    async function confirm(revision: number) {
-      getBillBalance.mockResolvedValue(
-        balanceOf({ revision, received: "40.00", outstanding: "80.00", payments: [payment] }),
-      );
+    async function update(balance: BillBalance) {
+      getBillBalance.mockResolvedValue(balance);
       stream.event("change", '[{"type":"bill_payments"}]');
-      await expect.poll(() => dialog(el)?.balance?.revision).toBe(revision);
+      await expect.poll(() => dialog(el)?.balance?.revision).toBe(balance.revision);
       await flush(el);
     }
-    return { el, confirm, printPaymentSlip, getBillBalance, payment };
+    const confirm = (revision: number) =>
+      update(balanceOf({ revision, received: "40.00", outstanding: "80.00", payments: [payment] }));
+    const decline = () =>
+      update(balanceOf({ revision: 1, payments: [{ ...pending, state: "declined" }] }));
+    return { el, confirm, decline, printPaymentSlip, getBillBalance, payment };
   }
+
+  it("keeps Pay open and shows the amount still owed after a late decline", async () => {
+    const { el, decline } = await lateContribution();
+    await decline();
+    expect(text(inDialog(el, '[data-payment="pay-1"]'))).toContain(t("bill_pay.state_declined"));
+    expect(paidScreen(el)).toBeNull();
+    expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
+    const payWindow = inDialog(el, "wt-dialog")!;
+    await expect
+      .poll(() => text(payWindow.shadowRoot!.querySelector('[data-error][role="alert"]')))
+      .toBe(t("bill_pay.late_not_charged").replace("{amount}", money("40.00")));
+    expect(inDialog(el, "[data-pay-taken]")).toBeNull();
+  });
+
+  it("keeps the next guest's amount focused after a late decline", async () => {
+    const { el, decline } = await lateContribution();
+    await type(el, "amount", "25");
+    const amount = inDialog(el, 'wt-price-input[name="amount"]')!;
+    const field = amount.shadowRoot!.querySelector("input")!;
+    field.focus();
+    await decline();
+    expect(paidScreen(el)).toBeNull();
+    expect(field.matches(":focus")).toBe(true);
+    expect(amount).toHaveProperty("value", "25");
+    const payWindow = inDialog(el, "wt-dialog")!;
+    const refusal = () => payWindow.shadowRoot!.querySelector('[data-error][role="alert"]');
+    await expect
+      .poll(() => text(refusal()))
+      .toBe(t("bill_pay.late_not_charged").replace("{amount}", money("40.00")));
+    await type(el, "amount", "26");
+    await expect.poll(refusal).toBeNull();
+    expect(inDialog(el, "[data-pay-taken]")).toBeNull();
+  });
 
   it("does not open Paid for an older reader contribution reply after settlement", async () => {
     const { el, getBillBalance, payment } = await lateContribution();

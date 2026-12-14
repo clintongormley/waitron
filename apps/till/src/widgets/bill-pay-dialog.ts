@@ -32,6 +32,7 @@ import {
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
+  lateCardRefusal,
   nextPaymentActions,
   paymentTaken,
   refundNotice,
@@ -191,7 +192,6 @@ export class TillBillPayDialog extends LitElement {
   @property() quoteContext = "";
   @property({ attribute: false }) checkedQuote: TablePayQuote | null = null;
   @property({ attribute: false }) refusal: PayRefusal | null = null;
-  /** Set after each payment taken: the dialog says so and starts its form again. */
   @property({ attribute: false }) taken: PayTaken | null = null;
   @property({ attribute: false }) guestBill: GuestBillView | null = null;
   /** What a guest's own share shows around it; null asks no guest on their share. */
@@ -221,13 +221,11 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) simplifiedLimit: string | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
   @property({ attribute: false }) printedCustomer: string | null = null;
-  /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
   // Null sends a newly needed receipt choice to cash confirmation or holds a separate-machine payment.
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;
-  /** Why Items is shown disabled, under the choices; null while it is offered. */
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
@@ -241,11 +239,8 @@ export class TillBillPayDialog extends LitElement {
   /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
    * a separate terminal, keyed by hand. */
   @property() cardReader: CardProvider = "none";
-  /** False on a device whose profile does not take cash: card is the only method. */
   @property({ type: Boolean }) takesCash = true;
-  /** The party's count, which Split equally starts from; null when there is none. */
   @property({ attribute: false }) receiptGuests: number | null = null;
-  /** A handheld offers Whole bill, and a card on a separate terminal as a method of its own. */
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) notice: PayNotice | null = null;
   /** On a handheld, whether the profile takes a card on a reader, whether or not one is held. */
@@ -515,6 +510,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #changedDraft(): void {
+    if (lateCardRefusal(this)) this.#feedback.dismiss("late");
     this.#retireSecondCard();
     this.#entry?.changed();
     this.#manual?.changed();
@@ -973,7 +969,7 @@ export class TillBillPayDialog extends LitElement {
     const onReader = this.#cardOnReader(this.method);
     if (this.#beforeManual && !this.#manualCard()) return;
     if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
-    this.#feedback.press("refusal");
+    this.#feedback.press("refusal", "late");
     if (this.#ownErrors().size > 0) {
       await this.#feedback.focus(this.shadowRoot!);
       return;
@@ -1171,6 +1167,7 @@ export class TillBillPayDialog extends LitElement {
             : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
+      ?footer-message-as-line=${!!lateCardRefusal(this)}
       .panelInset=${this.panelInset}
       ?data-pay-docked=${this.panelInset > 0}
       .open=${this.#active}
@@ -1974,7 +1971,7 @@ export class TillBillPayDialog extends LitElement {
   #body(): SheetView {
     const step = this.nextOffered ? this.#nextActions() : this.#step();
     const taken = paymentTaken(
-      this.taken,
+      lateCardRefusal(this) ? null : this.taken,
       this.handheld,
       this.showsTaken ? this.paymentSlip : undefined,
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
@@ -2119,6 +2116,7 @@ export class TillBillPayDialog extends LitElement {
   #form(): SheetView {
     const own = this.#entryErrors();
     const errors = this.#messages.fieldErrors(own);
+    const late = this.#feedback.shows("late") ? lateCardRefusal(this) : "";
     return billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
@@ -2136,7 +2134,7 @@ export class TillBillPayDialog extends LitElement {
         : nothing,
       notice: this.#methods().length === 0 ? this.#notice() : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.bottom(errors),
+      bottom: this.#messages.bottom(errors) || late,
       disabled:
         this.busy ||
         own.size > 0 ||

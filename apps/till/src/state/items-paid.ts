@@ -93,12 +93,14 @@ export async function readPendingTicket(api: TillApi, billId: string) {
   }
 }
 
-export function receivedContribution(balance: BillBalance | null, taken: PayTaken | null) {
+export function takenPayment(balance: BillBalance | null, taken: PayTaken | null) {
   if (taken?.paymentId === undefined || taken.slipBillId !== undefined) return undefined;
-  return balance?.payments.find(
-    ({ id, kind, state }) =>
-      id === taken.paymentId && kind === "contribution" && state === "received",
-  );
+  return balance?.payments.find(({ id }) => id === taken.paymentId);
+}
+
+export function receivedContribution(balance: BillBalance | null, taken: PayTaken | null) {
+  const payment = takenPayment(balance, taken);
+  return payment?.kind === "contribution" && payment.state === "received" ? payment : undefined;
 }
 
 export function settledTaken(payment: BillPaymentView, taken: PayTaken): PayTaken {
