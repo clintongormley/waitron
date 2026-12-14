@@ -349,6 +349,11 @@ it.each(Object.keys(besideField))(
     el.fieldErrors = { [key]: message };
     await el.updateComplete;
     expect(besideField[key]!(el)).toEqual([message, true]);
+    if (key === "image") {
+      const error = el.shadowRoot!.querySelector("#include-image-error")!;
+      expect(uploadOf(el)!.getAttribute("aria-describedby")).toBe(error.id);
+      expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
+    }
     expect(await bottomOf(el)).toBe("");
     const save =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;

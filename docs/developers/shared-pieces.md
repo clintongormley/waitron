@@ -77,6 +77,9 @@ see [Primitives](design-system.md#primitives).
 - `invoiceIdentifierFields` draws the customer number, identifier type and issuing country. Pass the screen's labels, errors and change handler. See **Invoice identifier**.
 - `wt-invoice-recipient-fields` draws a full invoice's company form: the identifier, legal name, country and address, and how the invoice is sent. Pass the screen's labels and locale. [Source](../../packages/ui/src/components/wt-invoice-recipient-fields.ts)
 - `alternativeDividerStyles` draws the translated “or” between horizontal lines. Dashboard sign-in and the till’s Hardware scanner use it. [Source](../../packages/ui/src/alternative-divider.ts)
+- `formMessage()` draws the same refusal for a screen that lays out its own buttons.
+  Include `formMessageStyles` in the screen's styles and put the message before its controls.
+  See **Print categories** on Sales. [Source](../../packages/ui-core/src/components/wt-form-actions.ts)
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors. Pass the count to `wt-form-actions` on a long form and show a factual request refusal there on either form. [Forms](design-system.md#forms)
 
 ## Layout and navigation

@@ -1,7 +1,13 @@
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  fieldFeedbackStyles,
+  draftScopeFor,
+  FormFeedback,
+  saveActionState,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -69,6 +75,7 @@ export class AddToMenus extends LitElement {
   static override styles = [
     FirstListRead.styles,
     baseStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         display: block;
@@ -122,11 +129,11 @@ export class AddToMenus extends LitElement {
       .notice {
         color: var(--wt-color-text-muted);
       }
-      .error {
+      .result-error {
         margin-block-end: var(--wt-space-3);
         color: var(--wt-color-danger);
       }
-      .error ul {
+      .result-error ul {
         margin-block-start: var(--wt-space-2);
         padding-inline-start: var(--wt-space-5);
         list-style: disc;
@@ -315,7 +322,7 @@ export class AddToMenus extends LitElement {
 
   #failures() {
     if (!this.failures.length) return nothing;
-    return html`<div class="error" role="alert" data-test="placement-error">
+    return html`<div class="result-error" role="alert" data-test="placement-error">
       <p>${fill("add_to_menus.failed", { name: this.productName })}</p>
       <ul>
         ${this.failures.map(
@@ -327,7 +334,7 @@ export class AddToMenus extends LitElement {
 
   #body() {
     if (this.loadError !== null)
-      return html`<p class="error" role="alert" data-test="load-error">
+      return html`<p class="result-error" role="alert" data-test="load-error">
         ${fill("add_to_menus.load_error", { name: this.productName })} ${this.loadError}
       </p>`;
     if (this.menus === null) return this.#firstRead.render();

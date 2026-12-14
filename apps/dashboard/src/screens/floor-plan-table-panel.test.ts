@@ -419,6 +419,7 @@ it("shows a refusal of the shape under the shape button", async () => {
   const note = el.shadowRoot!.querySelector("[data-error=shape]")!;
   expect(note.textContent!.trim()).toBe("Not allowed");
   expect(shapeGroup(el)!.parentElement!.contains(note)).toBe(true);
+  expect(getComputedStyle(note).overflowWrap).toBe("anywhere");
   expect(el.shadowRoot!.querySelector("[data-error=fixed]")).toBeNull();
 });
 

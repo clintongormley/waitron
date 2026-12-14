@@ -474,7 +474,7 @@ async function bottomOf(el: BackupScreen, test: string): Promise<string | null> 
   return actions.shadowRoot!.querySelector("[role=alert]")?.textContent ?? null;
 }
 
-const banner = (el: BackupScreen) => q(el, ".error[role=alert]");
+const banner = (el: BackupScreen) => q(el, ".page-error[role=alert]");
 
 async function openConfigure(overrides: Partial<DashboardApi> = {}) {
   const { el, api } = await mount(OFF_WITH_KEY, {

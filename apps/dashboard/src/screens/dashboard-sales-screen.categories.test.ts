@@ -888,8 +888,12 @@ describe("dashboard-sales-screen — printing the category report", () => {
     q(el, "print-categories")!.click();
     await flush(el);
     const error = q(el, "print-error")!;
-    expect(error.getAttribute("role")).toBe("alert");
-    expect(error.textContent!.trim()).toBe(codeMessage("printer.not_found", "en"));
+    expect(error.querySelector("[data-error][role=alert]")?.textContent?.trim()).toBe(
+      codeMessage("printer.not_found", "en"),
+    );
+    expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      q(el, "print-categories")!.getBoundingClientRect().top,
+    );
     expect(q(el, "print-status")).toBeNull();
     // The next attempt's success replaces the refusal.
     vi.mocked(api.printCategorySales).mockResolvedValue({ jobId: "job-2" });

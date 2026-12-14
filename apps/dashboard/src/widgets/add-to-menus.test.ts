@@ -262,6 +262,7 @@ describe("dashboard-add-to-menus", () => {
     await el.updateComplete;
     expect(submit).toHaveBeenCalledOnce();
     expect(button(el, "none-chosen")!.textContent!.trim()).toBe(t("add_to_menus.none_chosen"));
+    expect(getComputedStyle(button(el, "none-chosen")!).overflowWrap).toBe("anywhere");
     expect(await bottomOf(el)).toBe("");
     expect(root(el).querySelector("wt-form-error-summary")).toBeNull();
   });

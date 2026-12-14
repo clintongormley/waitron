@@ -835,8 +835,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms, Till,
-  Setup and other staff surfaces onto shared feedback. Check Split joined’s field styles after
+- **A1912. Shared refusal lines.** Move the remaining local lines in Dashboard feature-package
+  forms, painters, list rows, Till, Setup and other staff surfaces onto shared feedback. The
+  menu-preview Publish refusal belongs with the Menus page header actions. Check Split joined’s
+  field styles after
   [A1976 PR 2b](superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
   which covers the Allergies footer, Split joined’s request refusal and Department transfers’
   Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.

@@ -1017,7 +1017,7 @@ export class MenuPatchDialog extends LitElement {
 
   #renderBody(): TemplateResult | typeof nothing {
     if (this.notPublished)
-      return html`<p class="error" data-test="read-error">
+      return html`<p class="read-error" data-test="read-error">
         ${codeMessage("menu_patch.not_published")}
       </p>`;
     if (this.readError !== null)
@@ -1131,7 +1131,7 @@ export class MenuPatchDialog extends LitElement {
         </p>`
       : error === ""
         ? nothing
-        : html`<p class="field-error" id="declarations-note">${error}</p>`;
+        : html`<p class="error" id="declarations-note">${error}</p>`;
     return html`<div data-test="declarations">
       <label class="tick">
         <input

@@ -1,8 +1,9 @@
 import { css } from "lit";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, fieldFeedbackStyles, visuallyHiddenStyles } from "@waitron/ui";
 
 export const menuPatchDialogStyles = [
   baseStyles,
+  fieldFeedbackStyles,
   css`
     .layout {
       display: flex;
@@ -123,11 +124,6 @@ export const menuPatchDialogStyles = [
       margin: 0;
       accent-color: var(--wt-color-primary);
     }
-    .field-error {
-      margin: 0;
-      color: var(--wt-color-danger);
-      font-size: var(--wt-font-size-sm);
-    }
     fieldset {
       min-width: 0;
       margin: 0;
@@ -198,7 +194,7 @@ export const menuPatchDialogStyles = [
       padding-inline-start: var(--wt-space-5);
       list-style: disc;
     }
-    .error {
+    .read-error {
       display: grid;
       justify-items: start;
       gap: var(--wt-space-3);

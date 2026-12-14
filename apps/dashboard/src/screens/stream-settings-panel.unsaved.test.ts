@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -272,7 +273,9 @@ it("a refused settings write retains the values and warning", async () => {
   });
   await fill(panel);
   click(panel, "save");
-  await expect.poll(() => panel.shadowRoot!.querySelector("[data-test=refusal]")).toBeTruthy();
+  await expect
+    .poll(() => formMessageOf(panel.shadowRoot!.querySelector("wt-form-actions")!))
+    .toBeTruthy();
   expect(input(panel, "secret-access-key").value).toBe("synthetic secret");
   expect(unload()).toBe(true);
   const pending = leave(app);
@@ -372,7 +375,7 @@ it.each(["success", "refusal"] as const)(
     await new Promise((resolve) => setTimeout(resolve, 50));
     await panel.updateComplete;
     expect(input(panel, "name")?.value).toBe("new editor");
-    expect(panel.shadowRoot!.querySelector("[data-test=refusal]")).toBeNull();
+    expect(await formMessageOf(panel.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
     expect(unload()).toBe(true);
   },
 );
@@ -393,7 +396,7 @@ it.each(["success", "refusal"] as const)(
     await new Promise((resolve) => setTimeout(resolve, 50));
     await panel.updateComplete;
     expect(panel.shadowRoot!.querySelector("[data-test=test-passed]")).toBeNull();
-    expect(panel.shadowRoot!.querySelector("[data-test=refusal]")).toBeNull();
+    expect(await formMessageOf(panel.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
     expect(unload()).toBe(true);
   },
 );
@@ -453,7 +456,7 @@ it.each(["success", "refusal"] as const)(
     await new Promise((resolve) => setTimeout(resolve, 50));
     await panel.updateComplete;
     expect(panel.shadowRoot!.querySelector("[data-test=stream-status]")).not.toBeNull();
-    expect(panel.shadowRoot!.querySelector("[data-test=refusal]")).toBeNull();
+    expect(await formMessageOf(panel.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
     expect(input(panel, "prefix").value).toBe("new draft");
     expect(unload()).toBe(true);
   },

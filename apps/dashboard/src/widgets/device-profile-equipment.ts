@@ -303,7 +303,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
         ? html`<p
             tabindex="-1"
             role="alert"
-            class="field-error printer-job-error"
+            class="error printer-job-error"
             data-test="${list.test}-error"
           >
             ${t(list.columnLabel)} · ${error}

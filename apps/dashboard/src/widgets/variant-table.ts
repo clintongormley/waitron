@@ -1,4 +1,5 @@
 import {
+  fieldFeedbackStyles,
   itemEditLink,
   rowActionTail,
   rowActivate,
@@ -39,6 +40,7 @@ export class VariantTable extends LitElement {
   static override styles = [
     ReorderController.styles,
     rowActivateStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         /* Not the raised surface: that is the dialog panel's own colour, so the tint would not show. */
@@ -153,11 +155,6 @@ export class VariantTable extends LitElement {
          WHICH variant is wrong, and these rows have no field of their own to attach it to. */
       tr.invalid td:first-child {
         border-inline-start: 2px solid var(--wt-color-danger);
-      }
-      .error {
-        margin: var(--wt-space-1) 0 0;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
       .muted {
         color: var(--wt-color-text-muted);

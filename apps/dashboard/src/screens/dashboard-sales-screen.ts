@@ -10,6 +10,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   saveFile,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   pageTitleStyles,
   printerDetail,
   type DataTableColumn,
@@ -66,6 +68,7 @@ export class SalesScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
@@ -165,6 +168,9 @@ export class SalesScreen extends LitElement {
       }
       .export {
         margin-bottom: var(--wt-space-4);
+      }
+      .print-action {
+        margin-top: var(--wt-space-4);
       }
       .print wt-combobox {
         flex: 0 1 auto;
@@ -631,7 +637,14 @@ export class SalesScreen extends LitElement {
 
   #renderPrint(): TemplateResult {
     return html`
-      <div class="print">
+      <div class="print-action">
+        ${
+          this.printErrorKey
+            ? html`<div data-test="print-error">
+                ${formMessage(codeMessage(this.printErrorKey))}
+              </div>`
+            : nothing
+        }
         <wt-button
           variant="secondary"
           data-test="print-categories"
@@ -647,13 +660,6 @@ export class SalesScreen extends LitElement {
           : html`<p class="muted" role="status" data-test="print-status">
               ${fill("sales.print_sent", { printer: this.printSentTo })}
             </p>`
-      }
-      ${
-        this.printErrorKey
-          ? html`<p class="error" role="alert" data-test="print-error">
-              ${codeMessage(this.printErrorKey)}
-            </p>`
-          : nothing
       }
     `;
   }

@@ -3,6 +3,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   draftScopeFor,
   focusFirstInvalid,
   FormFeedback,
@@ -33,13 +34,11 @@ export class SectionDetailsForm extends LitElement {
 
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       .fields {
         display: grid;
         gap: var(--wt-space-4);
-      }
-      .field-error {
-        color: var(--wt-color-danger);
       }
       .names {
         display: grid;
@@ -48,10 +47,6 @@ export class SectionDetailsForm extends LitElement {
         margin: 0;
         padding: 0;
         border: 0;
-      }
-      .field-error {
-        margin: var(--wt-space-3) 0 0;
-        text-align: start;
       }
       legend {
         margin-bottom: var(--wt-space-2);
@@ -292,7 +287,7 @@ export class SectionDetailsForm extends LitElement {
             this.internalName,
             this.languages.defaultLanguage,
           )}
-          <span class="field-error">${errors.names ?? nothing}</span>
+          ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
         </fieldset>
         <wt-colour-chooser
           name="section-color"

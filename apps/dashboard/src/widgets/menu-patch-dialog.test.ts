@@ -4164,11 +4164,12 @@ it("puts a refused allergens change back under its checkbox, until it is unticke
   expect(box.getAttribute("aria-invalid")).toBe("true");
   const message = el.shadowRoot!.getElementById(box.getAttribute("aria-describedby")!)!;
   expect(message.textContent!.trim()).toBe("Check this value.");
+  expect(getComputedStyle(message).overflowWrap).toBe("anywhere");
   expect(el.shadowRoot!.activeElement).toBe(box);
   expect(bottomMessage(el)).toBe("Invalid fields in Soup.");
   await tick(el, box);
   expect(declarations(el).getAttribute("aria-invalid")).toBe("false");
-  expect(form(el).querySelector(".field-error")).toBeNull();
+  expect(el.shadowRoot!.getElementById("declarations-note")).toBeNull();
   expect(bottomMessage(el)).toBe("");
 });
 

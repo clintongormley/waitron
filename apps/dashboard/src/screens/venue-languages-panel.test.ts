@@ -566,6 +566,7 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
   await correction().updateComplete;
   expect.soft(el.shadowRoot!.activeElement).toBe(correction());
   const error = find(el, "[data-test=receipt-error]").textContent!.trim();
+  expect(getComputedStyle(find(el, "[data-test=receipt-error]")).overflowWrap).toBe("anywhere");
   expect
     .soft(error)
     .toBe(

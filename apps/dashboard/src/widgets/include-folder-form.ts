@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   CALENDAR_COLOUR_TOKENS,
   currentContentLanguages,
   type ColourUser,
@@ -59,6 +60,7 @@ export class IncludeFolderForm extends LitElement {
 
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       .fields {
         display: grid;
@@ -67,9 +69,6 @@ export class IncludeFolderForm extends LitElement {
       .appearance {
         display: grid;
         gap: var(--wt-space-2);
-      }
-      .appearance .field-error:empty {
-        display: none;
       }
       .appearance wt-button {
         justify-self: start;
@@ -86,11 +85,6 @@ export class IncludeFolderForm extends LitElement {
         margin: 0;
         padding: 0;
         border: 0;
-      }
-      .field-error {
-        margin: var(--wt-space-3) 0 0;
-        color: var(--wt-color-danger);
-        text-align: start;
       }
       legend {
         margin-bottom: var(--wt-space-2);
@@ -347,7 +341,7 @@ export class IncludeFolderForm extends LitElement {
           },
           this.#placeholderFor(overrides),
         )}
-        <span class="field-error">${errors.names ?? nothing}</span>
+        ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
       </fieldset>
       <wt-colour-chooser
         name="include-color"
@@ -383,7 +377,9 @@ export class IncludeFolderForm extends LitElement {
             this.#changeImage(event.detail.image);
           }}
         ></dashboard-image-upload>
-        <span class="field-error" id="include-image-error">${errors.image ?? nothing}</span>
+        <p class="error" id="include-image-error" ?hidden=${!errors.image}>
+          ${errors.image ?? nothing}
+        </p>
         ${this.#followImageButton(overrides)}
       </div>`;
   }

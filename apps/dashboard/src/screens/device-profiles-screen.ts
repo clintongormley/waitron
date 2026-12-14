@@ -9,6 +9,7 @@ import {
   submitOnEnter,
   parseDecimalInput,
   baseStyles,
+  fieldFeedbackStyles,
   pageTitleStyles,
   FormFeedback,
   ListRefusalActions,
@@ -636,6 +637,7 @@ export class DeviceProfilesScreen extends LitElement {
     parentLinkStyles,
     profilePurposeStyles,
     baseStyles,
+    fieldFeedbackStyles,
     profileEquipmentStyles,
     profileEditorSectionStyles,
     deviceProfilesListStyles,
@@ -722,13 +724,9 @@ export class DeviceProfilesScreen extends LitElement {
       wt-form-actions {
         margin-top: var(--wt-space-4);
       }
-      .error {
+      .page-error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
-      }
-      .field-error {
-        color: var(--wt-color-danger);
-        margin: var(--wt-space-2) 0 0;
       }
       .kitchen-screen-settings {
         display: flex;
@@ -2387,7 +2385,7 @@ export class DeviceProfilesScreen extends LitElement {
         onDelete: (profile, event) => this.#openDelete(profile, event),
       })}
       ${this.#renderDeleteDialog()}
-      ${error ? html`<p class="error" role="alert">${codeMessage(error)}</p>` : nothing}
+      ${error ? html`<p class="page-error" role="alert">${codeMessage(error)}</p>` : nothing}
     `;
   }
 

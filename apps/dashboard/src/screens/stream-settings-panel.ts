@@ -5,6 +5,8 @@ import { subscribeLocalDay, isPlainWebAddress, formatRecentMinute } from "@waitr
 import {
   ChangeObserver,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -104,6 +106,7 @@ export class StreamSettingsPanel extends LitElement {
 
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -474,18 +477,13 @@ export class StreamSettingsPanel extends LitElement {
 
   override render(): TemplateResult {
     const s = this.settings;
+    const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
       <section aria-labelledby="stream-title">
         <h2 id="stream-title">${t("stream.title")}</h2>
         <p class="hint">${t("stream.explanation")}</p>
-        ${s === undefined ? nothing : this.#renderBody(s)}
-        ${
-          this.failure === null
-            ? nothing
-            : html`<p class="error" role="alert" data-test="refusal">
-                ${this.#failureText(this.failure)}
-              </p>`
-        }
+        ${s === undefined ? nothing : this.#renderBody(s, refusal)}
+        ${refusal && !s?.isPrimary ? html`<p class="error" role="alert">${refusal}</p>` : nothing}
         ${
           this.readFailure === null
             ? nothing
@@ -497,7 +495,7 @@ export class StreamSettingsPanel extends LitElement {
     `;
   }
 
-  #renderBody(s: StreamSettingsView): TemplateResult {
+  #renderBody(s: StreamSettingsView, refusal: string): TemplateResult {
     if (!s.isPrimary) {
       return html`<p class="hint" data-test="not-primary">${t("stream.not_primary")}</p>`;
     }
@@ -512,31 +510,32 @@ export class StreamSettingsPanel extends LitElement {
       }
       ${
         !s.configured || this.editing
-          ? this.#renderForm(s.configured)
-          : html`<div class="actions">
-              ${
-                canRetryStream(s.status)
-                  ? html`<wt-button
-                      variant="primary"
-                      data-test="restart"
-                      ?disabled=${this.busy}
-                      @click=${() => void this.#restart()}
-                      >${t("stream.restart")}</wt-button
-                    >`
-                  : nothing
-              }
-              <wt-button variant="secondary" data-test="change" @click=${() => this.#startEdit()}
-                >${t("stream.change")}</wt-button
-              >
-              <wt-button
-                variant=${this.turnOffArmed ? "danger" : "secondary"}
-                data-armed=${this.turnOffArmed ? "true" : nothing}
-                data-test="turn-off"
-                ?disabled=${this.busy}
-                @click=${() => void this.#turnOff()}
-                >${t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off")}</wt-button
-              >
-            </div>`
+          ? this.#renderForm(s.configured, refusal)
+          : html`${formMessage(refusal)}
+              <div class="actions">
+                ${
+                  canRetryStream(s.status)
+                    ? html`<wt-button
+                        variant="primary"
+                        data-test="restart"
+                        ?disabled=${this.busy}
+                        @click=${() => void this.#restart()}
+                        >${t("stream.restart")}</wt-button
+                      >`
+                    : nothing
+                }
+                <wt-button variant="secondary" data-test="change" @click=${() => this.#startEdit()}
+                  >${t("stream.change")}</wt-button
+                >
+                <wt-button
+                  variant=${this.turnOffArmed ? "danger" : "secondary"}
+                  data-armed=${this.turnOffArmed ? "true" : nothing}
+                  data-test="turn-off"
+                  ?disabled=${this.busy}
+                  @click=${() => void this.#turnOff()}
+                  >${t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off")}</wt-button
+                >
+              </div>`
       }
     `;
   }
@@ -612,7 +611,7 @@ export class StreamSettingsPanel extends LitElement {
     return key === undefined ? alertMessage("backup.stream_bucket_unusable", {}) : t(key);
   }
 
-  #renderForm(canCancel: boolean): TemplateResult {
+  #renderForm(canCancel: boolean, refusal: string): TemplateResult {
     const save = () => this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]");
     const checked = this.#feedback.attempted ? this.#validate() : {};
     const errors = { ...this.#feedback.remaining(this.refused), ...checked };
@@ -629,7 +628,7 @@ export class StreamSettingsPanel extends LitElement {
             : nothing
         }
         <p class="hint" data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>
-        <wt-form-actions>
+        <wt-form-actions .error=${refusal}>
           ${
             canCancel
               ? html`<wt-button
