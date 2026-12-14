@@ -344,6 +344,14 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | «Ofereix» / «Oferix», «Introdueix» / «Introduïx» | The [Catalan employment service](https://serveiocupacio.gencat.cat/ca/soc/ambits-actuacio/intermediacio-laboral/serveis-dintermediacio-en-les-oficines-de-treball/) uses «empreses que ofereixen llocs de treball». Valencian public services use «oferix una resposta» in [IVASS](https://www.ivass.gva.es/Actualitat/Actualitat-detall.html?name=EstanciasVacacionales_Verano2026) and «Introduïx el teu DNI» in [PROJOVE](https://projove.gva.es/projove/carnet/va/registro). The till’s existing drawer form already uses «Introdueix» / «Introduïx». | Use the regional endings in shift offers and the reason field. |
 | «Traspàs», «compte» | The [IEC dictionary](https://dcvb.iec.cat/results.asp?word=traspas) gives «Acció i efecte de traspassar». The till’s transfer menu and notices already use «Traspàs entrant d’un compte». | Carry the existing till terms into the transfer forms and help. |
 
+### Galician schedule and department wording checked on 14 December 2026
+
+| Till wording | Source wording | Use in Waitron |
+| --- | --- | --- |
+| «Quenda», «cambio de quenda», «ausencia», «vacacións» | The [Dicionario de recursos humanos](https://publicacions.academia.gal/index.php/rag/catalog/download/236/232/123?inline=1#page=115) gives «quenda de traballo» for shift. [Oficina Económica de Galicia](https://oficinaeconomicagalicia.xunta.gal/menos-xestion-e-mais-autonomia-para-o-equipo-co-portal-do-empregado/) uses «solicite vacacións ou permisos» and «horarios, quendas e ausencias». | Use «quenda» for a work shift and «quenda de pratos» for a held course in order help. «Ausencia» covers all four time-off types. |
+| «Baixa médica», «Permiso», «Permiso sen soldo» | [Sergas](https://www.sergas.gal/Humanizacion/Documents/27/PREGUNTAS%20FRECUENTES_gal_V6_Febreiro%202024.pdf#page=151) uses «baixa médica». The [RAG dictionary](https://academia.gal/dicionario/-/termo/permiso) defines the third sense of «permiso» as «Autorización para deixar temporalmente o traballo». The [Diario Oficial de Galicia](https://www.edu.xunta.gal/centros/cifpmontecelo/system/files/AnuncioG0003-161219-0007_gl.pdf#page=36) uses «permiso sen soldo». | Use these labels for sick leave, leave and unpaid leave. |
+| «Traspaso», «conta», «mostrador» | The till already shows «Traspaso entrante dunha conta» and names the Counter «Mostrador». | Use the same words in the form, help and refusal for a department without a receiving desk. |
+
 ### Galician staff allergen wording checked on 12 December 2026
 
 | Staff label | Source wording | Use in Waitron |

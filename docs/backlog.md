@@ -907,9 +907,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.
-  The till’s Find a bill, payment deferral, refund, invoice delivery, Hours, attendance and drawer
-  wording is staged in Galician. Finish My schedule, Department transfers, Discounts and the other
-  remaining till wording. Complete the C125 release checks before offering Galician.
+  The till’s Find a bill, payment deferral, refund, invoice delivery, Hours, attendance, drawer,
+  My schedule and Department transfers wording is staged in Galician. Finish Discounts and the
+  other till wording, then complete the C125 release checks before offering Galician.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

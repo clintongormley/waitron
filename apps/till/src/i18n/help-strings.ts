@@ -197,8 +197,12 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_link": "Máis información na guía",
     "help.guide_title": "Guía",
     "help.guide_close": "Pecha",
+    "help.deferred_close":
+      "Para clientes que pagan máis tarde, fóra de Waitron. Ao confirmar, a conta queda pechada coa súa factura e non se rexistrará ningún outro pagamento. Os pagamentos xa feitos mantéñense. No panel, en «Sales & takings», «Download for accountant (XLSX)» inclúe unha folla coas contas con pagamento aprazado.",
     "help.payment":
       "Escolle un importe, unha parte igual, uns pratos ou todo o que queda por pagar. Nunha mesa, «Divide en partes iguais» axusta o número de comensais con − e +. No Mostrador, pregunta cantas persoas quedan por pagar. Despois dun pagamento parcial, pasa ao seguinte comensal.",
+    "help.give_money_back":
+      "Podes devolver diñeiro por un prato, por cortesía ou por un importe pagado de máis. Se pechas a xanela antes de completar a devolución, toca a franxa de devolucións en curso na parte superior de «Busca unha conta» e escolle o tícket. Se non aparece, volve abrir «Devolución» no tícket neste dispositivo.",
     "help.floor.tables_map":
       "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota» ou «Pasa pola mesa», toca «Adía 5 min» nos detalles para volver máis tarde. En «Pasa pola mesa», toca «Revisada» cando xa viches os comensais.",
     "help.floor.tables_map_view":
@@ -214,7 +218,9 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.menu.dishes":
       "Toca un prato para engadilo. Manteno premido ou preme Shift+F10 sobre el para ver antes os alérxenos e as indicacións de dieta. A busca tamén mostra pratos das outras cartas das que podes pedir.",
     "help.order.send":
-      "Con «Envía» envíanse todos os pratos novos que poden saír. Unha quenda en espera queda pendente de preparar. Con «Envía agora» pides que a preparen. Mantén premido un prato para seleccionalo e enviar, mover ou retirar só os pratos que selecciones.",
+      "Con «Envía» envíanse todos os pratos novos que poden saír. Unha quenda de pratos en espera queda pendente de preparar. Con «Envía agora» pides que a preparen. Mantén premido un prato para seleccionalo e enviar, mover ou retirar só os pratos que selecciones.",
+    "help.more.transfers":
+      "Solicita o traspaso da conta actual a outro departamento e mostra os traspasos entrantes para que os aceptes ou rexeites. O teu departamento segue sendo responsable da conta ata que o outro acepte o traspaso.",
     "help.kitchen.card":
       "Cada tarxeta é un pedido dunha mesa ou do mostrador. Toca un prato para avanzalo un paso ou a cabeceira para pasar a tarxeta enteira á seguinte columna. Toca «Desfai» para devolver un prato a En preparación. Na columna Listo, toca o propio prato. Nun Pedido enteiro, ao tocar un prato avanzan todos xuntos. O bordo descontinuo indica que o pedido está en espera, aínda sen enviar á cociña. Coa espera, o bordo pasa a ámbar e logo a vermello.",
     "help.kitchen.cards_part": "Tarxetas",

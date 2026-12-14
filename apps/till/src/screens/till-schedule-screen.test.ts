@@ -255,6 +255,7 @@ describe("till-schedule-screen", () => {
     ["es-ES", ["Solicitada", "Aprobada", "Rechazada"], "Mostrador", "Volver a la caja"],
     ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],
     ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],
+    ["gl-ES", ["Solicitada", "Aprobada", "Rexeitada"], "Mostrador", "Volve ao Mostrador"],
   ])("shows Back and time-off statuses in %s", async (locale, labels, back, spoken) => {
     const previous = currentLocale();
     const viewport = { width: innerWidth, height: innerHeight };

@@ -251,12 +251,16 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
 const transferDepartmentLabel = catalanScheduleAndTransfers["department_transfer.department"];
 const transferCodeMessages = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
 const missingReceivingDesk = transferCodeMessages["department_transfer.desk_unavailable"]!;
+const galicianDeskRefusal =
+  "Ese departamento non ten ningún mostrador dispoñible para recibir a conta.";
 
 it.each([
   ["en", "restaurant", "Destination department", "That department has no usable receiving desk."],
   ["en", "deli", "Destination department", "That department has no usable receiving desk."],
   ["ca-ES", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES"]],
   ["ca-ES-valencia", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES-valencia"]],
+  ["gl-ES", "restaurant", "Departamento de destino", galicianDeskRefusal],
+  ["gl-ES", "deli", "Departamento de destino", galicianDeskRefusal],
 ] as const)(
   "a department refusal names the chosen field in %s only when its carried id is %s",
   async (locale, departmentId, label, message) => {

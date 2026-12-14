@@ -27,6 +27,7 @@ import { galicianPay } from "./strings/pay-gl.js";
 import { catalanRecovery, galicianRecovery, valencianRecovery } from "./strings/recovery.js";
 import {
   catalanScheduleAndTransfers,
+  galicianScheduleAndTransfers,
   valencianScheduleAndTransfers,
 } from "./strings/schedule-and-transfers.js";
 import {
@@ -6253,6 +6254,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "gl-ES": {
     ...hoursViewGalician,
     ...galicianHoursAndDrawer,
+    ...galicianScheduleAndTransfers,
     ...galicianSignInAndShell,
     ...galicianRecovery,
     ...galicianFloor,

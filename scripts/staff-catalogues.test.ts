@@ -36,6 +36,7 @@ import {
   en as dashboardEnglish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
+import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
 import {
   catalanSignInAndShell,
   valencianSignInAndShell,
@@ -379,13 +380,19 @@ const tillScheduleAndTransferCodes = Object.fromEntries(
 );
 
 it.each([
-  ["ca-ES", "Canvis de torn que m’ofereixen", "Introdueix el motiu del rebuig."],
-  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Introduïx el motiu del rebuig."],
-])("uses regional shift offer and transfer reason wording in %s", (locale, offers, reason) => {
-  expect(tillText("schedule.swaps_title", locale)).toBe(offers);
-  expect(tillText("department_transfer.reason_required", locale)).toBe(reason);
-  expect(tillHelpText("help.more.transfers", locale)).toContain("traspàs");
-});
+  ["ca-ES", "Canvis de torn que m’ofereixen", "Introdueix el motiu del rebuig.", "traspàs"],
+  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Introduïx el motiu del rebuig.", "traspàs"],
+  ["gl-ES", "Cambios de quenda que me ofrecen", "Indica o motivo do rexeitamento.", "traspaso"],
+])(
+  "uses regional shift offer and transfer reason wording in %s",
+  (locale, offers, reason, transfer) => {
+    expect(tillText("schedule.swaps_title", locale)).toBe(offers);
+    expect(tillText("department_transfer.reason_required", locale)).toBe(reason);
+    const help = tillHelpText("help.more.transfers", locale);
+    expect(help).toContain(transfer);
+    checkWords(tillHelpEnglish, { "help.more.transfers": help });
+  },
+);
 
 const tillCorrectionCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
@@ -642,6 +649,7 @@ it("uses the Galician order-entry labels in help", () => {
     "«" + tillCatalogues["gl-ES"]["action.hold"] + "»",
   );
   expect(galician["help.order.send"]).toContain("«" + tillCatalogues["gl-ES"]["action.send"] + "»");
+  expect(galician["help.order.send"]).toContain("Unha quenda de pratos en espera");
   expect(galician["help.order.send"]).toContain(
     "«" + tillCatalogues["gl-ES"]["table.group_fire"] + "»",
   );
@@ -660,16 +668,21 @@ it.each([
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("uses the action names in %s correction help", (locale) => {
-  const dashboard = { ...dashboardEnglish, ...regionalDashboardCatalogues["ca-ES"] };
-  expect(tillHelpText("help.deferred_close", locale)).toContain(
-    `«${dashboard["sales.export_accountant"]}»`,
-  );
-  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
-  const refund = tillHelpText("help.give_money_back", locale);
-  expect(refund).toContain(`«${till["find_bill.title"]}»`);
-  expect(refund).toContain(`«${till["find_page.refund"]}»`);
-});
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "uses the action names in %s correction help",
+  (locale) => {
+    expect(tillHelpText("help.deferred_close", locale)).toContain(
+      `«${dashboardText("sales.export_accountant", locale)}»`,
+    );
+    checkWords(tillHelpEnglish, {
+      "help.deferred_close": tillHelpText("help.deferred_close", locale),
+      "help.give_money_back": tillHelpText("help.give_money_back", locale),
+    });
+    const refund = tillHelpText("help.give_money_back", locale);
+    expect(refund).toContain(`«${tillText("find_bill.title", locale)}»`);
+    expect(refund).toContain(`«${tillText("find_page.refund", locale)}»`);
+  },
+);
 
 it.each([
   ["ca-ES", "aquest"],
@@ -1054,6 +1067,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till schedule and department transfers",
+    english: tillScheduleAndTransfers(tillEnglish),
+    base: tillScheduleAndTransfers(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till schedule and department transfer refusals",
+    english: localizedCodeText(tillScheduleAndTransferCodes, "en"),
+    base: localizedCodeText(tillScheduleAndTransferCodes, "gl-ES"),
   },
   {
     name: "Galician till Hours and drawer",
