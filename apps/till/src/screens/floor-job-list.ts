@@ -303,16 +303,8 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
             }
             const { table, kind, name: label } = job;
             if (kind === "reserved" && table.nextReservation?.due) {
-              const guest = actions.moveBooking?.warnings.guest(table);
-              const text =
-                guest === undefined
-                  ? job.text
-                  : fill(t("floor.booking_guest_due"), {
-                      name: guest.name,
-                      n: String(guest.partySize),
-                    });
               return tableRow(
-                { ...job, text },
+                job,
                 actions,
                 actions.moveBooking === undefined
                   ? nothing

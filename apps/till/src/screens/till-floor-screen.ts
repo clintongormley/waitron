@@ -654,7 +654,7 @@ export class TillFloorScreen extends LitElement {
             clear: (table) => this.#tableDialogs.markCleared(table),
             move: this.canChangeToday ? (table) => this.#tableDialogs.markMoved(table) : undefined,
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
-            moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
+            moveBooking: this.canChangeToday ? this.#bookingMove : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             answer: this.canAnswerWarnings
               ? (table, reply) => this.#onWarningAnswer(table, reply)

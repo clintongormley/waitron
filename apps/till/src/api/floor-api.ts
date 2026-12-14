@@ -403,11 +403,6 @@ export interface FloorBookingMoveRead {
   destinationBookings?: FloorDestinationBooking[];
   authorizers: StaffMember[];
 }
-export interface FloorBookingSlot {
-  tableId: string;
-  time: string;
-}
-export type FloorBookingWarning = FloorBookingSlot & Pick<FloorMoveBooking, "name" | "partySize">;
 
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
@@ -441,12 +436,6 @@ export class FloorApi extends InvoiceDeliveryApi {
       query.set("bookingId", takeOffBookingId);
     }
     return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
-  }
-  getDueBookingWarnings(rows: readonly FloorBookingSlot[]): Promise<FloorBookingWarning[]> {
-    const query = new URLSearchParams(
-      rows.map(({ tableId, time }) => ["row", `${tableId}:${time}`]),
-    );
-    return this.#request(`/api/tables/booking-warnings?${query}`, "GET");
   }
   moveBooking(
     tableId: string,
