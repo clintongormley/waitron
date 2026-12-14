@@ -25,7 +25,7 @@ export const allergenGridStyles = css`
   }
   .allergen-grid,
   .allergen-measure {
-    --allergen-start-space: max(var(--wt-space-2), 0.625em);
+    --allergen-start-space: max(var(--wt-space-2), calc(0.625 * var(--wt-font-size-md)));
     --allergen-end-space: calc(2 * var(--wt-space-4));
   }
   .allergen-grid {

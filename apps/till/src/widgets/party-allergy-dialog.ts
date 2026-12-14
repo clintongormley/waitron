@@ -107,10 +107,14 @@ export class TillPartyAllergyDialog extends LitElement {
         max-width: 100%;
       }
       wt-dialog:not([full-screen]):has(.allergen-fieldset[data-phone]) {
-        --wt-dialog-max-width: min(calc(100vw - var(--wt-space-2)), 48rem);
+        --wt-dialog-max-width: calc(100vw - var(--wt-space-2));
       }
       wt-dialog:not([full-screen]):has(.allergen-fieldset[data-phone])::part(body) {
-        padding-inline: clamp(var(--wt-space-1), calc((100% - 23rem) / 2), var(--wt-space-5));
+        padding-inline: clamp(
+          var(--wt-space-1),
+          calc((100% - var(--wt-till-form-column-width)) / 2),
+          var(--wt-space-5)
+        );
       }
       wt-full-screen-panel .content {
         margin: var(--wt-space-4);
