@@ -28,11 +28,12 @@ import {
   requireUuidId,
 } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
-import { readHeldOrder } from "./working-order-held-read.js";
+import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-/** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it. */
+/** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it,
+ * except that a Counter order, once closed, is read sent or paid. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
@@ -115,7 +116,9 @@ export function mountBillReopenApi(
               personId: session.personId,
               transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
             });
-          return readBill(tx, cfg, id, bill.partyId);
+          return bill.partyId === null
+            ? readClosedCounterOrder(tx, id)
+            : readBill(tx, cfg, id, bill.partyId);
         },
         log,
       );

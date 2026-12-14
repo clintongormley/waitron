@@ -43,7 +43,12 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
-import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  collect,
+  placedIssuedBill,
+  provisionOrderVenue,
+  type OrderVenue,
+} from "./testing/order-venue.js";
 import {
   billRevisionOf,
   dishesOf,
@@ -600,6 +605,49 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
       sql`select state from parties where id = ${party.partyId}`,
     );
     expect(row!.state).toBe("closed");
+  });
+
+  for (const how of ["unchanged", "print"])
+    for (const [paid, status] of [
+      [null, "placed"],
+      ["18.00", "settled"],
+    ] as const)
+      it(`closes a reopened ${status} Counter bill with ${how}, filing nothing and answering the bill`, async () => {
+        const id = await placedIssuedBill(venue, "Tarta");
+        if (paid !== null) ok(await collect(venue, id, paid));
+        const before = await bill(id);
+        expect(before.status).toBe(status);
+        await reopen(id);
+        const was = filed();
+
+        const answer = await close(id, how);
+
+        ok(answer);
+        expect(answer.json).toMatchObject({ id, revision: await billRevisionOf(venue, id) });
+        expect(filed()).toEqual(was);
+        expect(await bill(id)).toEqual(before);
+        expect(await reopeningsOf(id)).toEqual([
+          expect.objectContaining({ closedAt: expect.any(String), correctiveSaleId: null }),
+        ]);
+      });
+
+  it("files a dish given away on a reopened Counter bill as one correction and prints it", async () => {
+    const id = await placedIssuedBill(venue, "Tarta", "Croquettes");
+    const receiptId = await ownSale(id);
+    await reopen(id);
+    await giveAway(id, "Croquettes");
+    const was = { filed: filed(), jobs: await jobs() };
+
+    const answer = await close(id, "print");
+
+    ok(answer);
+    expect(answer.json).toMatchObject({ id, total: "18.00" });
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    const [correction] = await correctivesOf(receiptId);
+    const [ticket, ...more] = await ticketsSince(was.jobs);
+    expect(more).toEqual([]);
+    expect(ticket!.saleId).toBe(correction!.id);
+    expect(await statusOf(venue, id)).toBe("placed");
   });
 
   it("refuses while the box waits for its time to be confirmed, filing nothing", async () => {

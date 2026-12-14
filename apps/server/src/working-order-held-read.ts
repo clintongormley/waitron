@@ -33,7 +33,7 @@ import {
   type PendingDiscountView,
   perDishExtraPicks,
 } from "@waitron/shared";
-import { eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
+import { eq, and, inArray, isNull, type SQL, exists, or, ne } from "drizzle-orm";
 import { type OrderEditAuthority, readBillEditState } from "./bill-editing.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
@@ -299,6 +299,15 @@ export function readHeldOrder(tx: Transaction, id: string): Promise<HeldOrder> {
 export function getPlacedCounterOrder(deps: WorkingOrderDeps, id: string): Promise<HeldOrder> {
   const which = and(eq(workingOrders.status, "placed"), isNull(workingOrders.partyId))!;
   return deps.db.withWriteLock(() => readBasketOrder(deps.db, id, which));
+}
+/** A counter order sent or paid, read inside the caller's transaction as {@link getHeldOrder} reads an
+ * open one. */
+export function readClosedCounterOrder(tx: Transaction, id: string): Promise<HeldOrder> {
+  const which = and(
+    inArray(workingOrders.status, ["placed", "settled"]),
+    isNull(workingOrders.partyId),
+  )!;
+  return readBasketOrder(tx, id, which);
 }
 
 async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise<HeldOrder> {
