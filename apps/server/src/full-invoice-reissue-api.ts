@@ -41,6 +41,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -77,6 +78,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     const current = await recheckFireSession(tx, session);
     const { workingOrderIds } = await resolveTransactionScope(tx, id);
     await refuseUnansweredCopiedBill(tx, workingOrderIds);
+    await refuseReopenedBills(tx, workingOrderIds);
     await checkZones(
       tx,
       current,
