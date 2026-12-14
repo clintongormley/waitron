@@ -1,16 +1,13 @@
 import { eq } from "drizzle-orm";
-import { Hono } from "hono";
+import type { Hono } from "hono";
 import { expect, it } from "vitest";
-import { persons, workingOrders } from "@waitron/db";
+import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { BillSetMenuState } from "@waitron/shared";
 import type { TabLine } from "./stored-order-lines.js";
-import { mountTillApi } from "./till-api.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { inTx } from "./testing/party-venue.js";
-import { sessionCookieForTest } from "./testing/session-device.js";
 import {
   serveSpecBill,
   setupSetMenuSpecVenue,
@@ -18,6 +15,7 @@ import {
   specDeps,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
+import { specTillApp } from "./testing/spec-till-app.js";
 
 let spec: SpecVenue;
 let app: Hono;
@@ -28,22 +26,7 @@ useVenueDb({
   resetPerTest: false,
   setup: async (db) => {
     spec = await setupSetMenuSpecVenue(db);
-    const { venue } = spec;
-    const token = await inTx(venue, async (tx) => {
-      const [admin] = await tx
-        .select({ id: persons.id })
-        .from(persons)
-        .where(eq(persons.email, "owner@example.test"));
-      const { deviceId } = venue.cfg.origin;
-      return (await loginWithPin(tx, { deviceId, personId: admin!.id, pin: "1234" })).token;
-    });
-    cookie = await sessionCookieForTest(db, token);
-    app = new Hono();
-    mountTillApi(
-      app,
-      { ...specDeps(spec), cfg: venue.cfg, venueLocale: "es-ES", secureCookies: false },
-      () => {},
-    );
+    ({ app, cookie } = await specTillApp(spec));
   },
 });
 

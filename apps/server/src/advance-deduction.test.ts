@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { seededRandom } from "@waitron/adjustments/testing/random.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import {
   refusalsForVatBreakdown,
@@ -284,17 +285,6 @@ const NOW = new Date("2026-11-19T22:00:00.000Z");
 const errorsOf = (rows: readonly { rate: Decimal; base: Decimal; tax: Decimal }[]) =>
   refusalsForVatBreakdown(rows, { now: NOW });
 
-// mulberry32: a seeded generator, so the sweep is the same on every run.
-function seeded(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const euros = (cents: number): string => {
   const sign = cents < 0 ? "-" : "";
   const abs = Math.abs(cents);
@@ -307,12 +297,11 @@ interface SweepCase {
 }
 
 function sweepCases(): SweepCase[] {
-  const random = seeded(20261119);
-  const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
+  const { int: between, chance } = seededRandom(20261119);
   const randomMeal = (mixed: boolean): [number, Rate][] =>
     Array.from({ length: between(1, 15) }, () => [
       between(105, 2200),
-      mixed && random() < 0.5 ? "21.00" : "10.00",
+      mixed && chance(0.5) ? "21.00" : "10.00",
     ]);
   const sum = (lines: [number, Rate][], only?: Rate) =>
     lines
