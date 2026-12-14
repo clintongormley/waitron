@@ -14,12 +14,13 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician for Point of Sale (A1998):** the till’s catalogue, refusal tables and in-app help
-  have Galician wording and a parity check.
-  Lane K owns the remaining [release checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md):
-  compare the till’s pairing instructions with Dashboard Devices, check same-name built-in and custom
-  access roles wherever their labels appear, and run setup, sign-in, reload and a sale in the release build.
-  Replace both fallback page and export action names in deferred-payment help when Dashboard Sales & takings gains Galician.
+- **Galician for Point of Sale (A1998 release checks):** compare the till’s pairing instructions
+  with Dashboard Devices once Dashboard has Galician device labels. Check same-name built-in and
+  custom access roles wherever their labels appear once Dashboard has the four Galician role names.
+  In the release build, check Counter wording for invoice limits, email-to-print fallback, payments
+  and refunds, and run the [sign-in, reload and sale checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  Replace both fallback page and export action names in deferred-payment help when Dashboard
+  Sales & takings gains Galician.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
   display name and check the picker before offering the Basque interface.

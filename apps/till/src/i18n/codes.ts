@@ -269,7 +269,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "time_zone.unreadable": {
     en: "The venue's clock cannot be read, so this cannot be changed now.",
     es: "No se puede leer la hora del local, así que ahora no se puede cambiar.",
-    "gl-ES": "Non se pode facer este cambio porque non se puido ler a hora do local.",
+    "gl-ES": "Agora non se pode facer este cambio porque non se puido ler a hora do local.",
   },
 
   "menu_period.not_running": {
@@ -316,7 +316,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
     "ca-ES": "La pregunta ja s’ha respost en una altra caixa o el compte s’ha tancat.",
     "gl-ES":
-      "Esta conta xa non precisa resposta. Respondeuse noutro punto de venda ou a conta está pechada.",
+      "Esta conta xa non precisa resposta. Respondeuse noutro dispositivo ou a conta está pechada.",
   },
   "working_order.out_of_date": {
     en: "Someone else changed this order.",
