@@ -175,6 +175,13 @@ describe("till-lock-screen", () => {
       await expect.element(page.getByText(t("visit.new_pin"))).toBeVisible();
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: "Next", exact: true }).click();
+    } else {
+      await userEvent.keyboard("1358");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("visit.pin_mismatch"));
+      expect(query(el, "[data-wrong]")).toBeNull();
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     await userEvent.keyboard("1357");
     const save = page.getByRole("button", { name: "Save", exact: true });

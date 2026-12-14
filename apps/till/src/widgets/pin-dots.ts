@@ -1,4 +1,4 @@
-import { css, html, nothing, unsafeCSS, type LitElement } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult, type LitElement } from "lit";
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
@@ -64,7 +64,7 @@ export const pinCirclesStyles = css`
 `;
 
 interface PinLine {
-  prompt?: string;
+  prompt?: string | TemplateResult;
   line?: string;
   countdown?: number;
 }

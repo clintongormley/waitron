@@ -138,7 +138,18 @@ export class TillPinRecoveryScreen {
         .locale=${currentLocale()}
       ></wt-initials>
       <h1 class="heading pin-heading">${person.displayName}</h1>
-      ${codeStep ? pinLine({ prompt: t(prompt), line: this.#error, countdown: wait.remaining }) : pinCircles({ typed: this.#draft.length, prompt: t(prompt), mismatch: this.#error && !this.#newPin.repeating ? formMessage(this.#error) : undefined })}
+      ${
+        codeStep
+          ? pinLine({ prompt: t(prompt), line: this.#error, countdown: wait.remaining })
+          : pinCircles({
+              typed: this.#draft.length,
+              prompt:
+                this.#error && !this.#newPin.repeating
+                  ? html`<span class="error">${this.#error}</span>`
+                  : t(prompt),
+              countdown: wait.remaining,
+            })
+      }
       ${codeStep ? emailCodeDots(this.#draft) : nothing}
       <div class="pad-wrap" ?inert=${wait.remaining > 0}>
         <till-numeric-pad

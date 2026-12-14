@@ -97,6 +97,10 @@ export const tillLockScreenStyles = css`
     min-block-size: calc(1lh + var(--wt-space-1));
   }
 
+  .pin-line .error {
+    color: var(--wt-color-danger);
+  }
+
   .pin-screen .pin-dots {
     padding-block: 0;
     margin-block-start: max(0px, calc(var(--wt-space-2) - var(--pin-space-reduction, 0px)));
