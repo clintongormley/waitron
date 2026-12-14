@@ -27,6 +27,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { discountRowsHeldOn, writtenAdjustments } from "./testing/bill-discounts.js";
+import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { send } from "./testing/bill-venue.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { discountItemsRequest, previewOf } from "./testing/discount-items.js";
@@ -124,7 +125,7 @@ async function state(kit: Kit, bill: Bill, known: Map<string, number>, earlier: 
     return normalised(
       {
         revisions: [order!.revision, party!.revision],
-        total: filed.length > 0 ? null : await storedOrderTotal(tx, bill.billId),
+        total: await storedOrderTotal(tx, bill.billId),
         lines,
         held: sorted(
           held.map((row) => ({ ...row, worked: takes.get(row.id) ?? null })),
@@ -254,6 +255,46 @@ interface Case {
   terms: Terms;
   /** Sets a simplified-invoice limit of 1.00 once the earlier discounts are held. */
   overLimit?: boolean;
+  /** Money taken before the request, against the total its preview leaves (`after`): an advance
+   * on its own receipt above it, equal to it, or half of it, or one of up to 10.00 and a plain
+   * payment for the rest of it. */
+  paid?: "above" | "equal" | "half" | "rest";
+}
+
+/** Takes `amount` in cash on the bill, as an advance on its own receipt or a plain payment. */
+async function pay(kit: Kit, billId: string, amount: number, ownReceipt: boolean) {
+  const path = `/api/working-orders/${billId}/payments`;
+  const money = amount.toFixed(2);
+  const body = await observedPaymentBody(kit.db, path, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    ...{ amount: money, method: "cash", tendered: money, applied: money, tip: "0.00" },
+    ...(ownReceipt ? { ownReceipt } : {}),
+  });
+  const paid = await send(kit.app, kit.cookie, "POST", path, body);
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+}
+
+/** Takes `spec.paid` on both bills, by the total the request's preview leaves on `together`. */
+async function payBoth(kit: Kit, spec: Case, bills: [Bill, Bill], named: Named[]) {
+  const { path, body } = previewOf(
+    await discountItemsRequest(kit.db, bills[0].billId, named, spec.terms),
+  );
+  const shown = await send(kit.app, kit.cookie, "POST", path, body);
+  if (shown.status !== 200) return;
+  const total = (shown.json as { billTotal: Record<string, string> }).billTotal;
+  const [was, after] = [Number(total.before), Number(total.after)];
+  const advance = {
+    above: Math.round((was + after) * 50) / 100,
+    equal: after,
+    half: Math.round(after * 50) / 100,
+    rest: Math.min(10, Math.round(after * 50) / 100),
+  }[spec.paid!];
+  for (const bill of bills) {
+    if (advance > 0) await pay(kit, bill.billId, advance, true);
+    if (spec.paid === "rest" && after > advance)
+      await pay(kit, bill.billId, after - advance, false);
+  }
 }
 
 const rowsOf = (kit: Kit, billId: string) => withTransaction(kit.db, (tx) => readRows(tx, billId));
@@ -270,8 +311,6 @@ async function bothWays(kit: Kit, spec: Case) {
       expect(held.status, JSON.stringify(held.json)).toBe(200);
     }
   }
-  // Restored by `runAll`.
-  if (spec.overLimit) kit.cfg!.simplifiedInvoiceLimit = decimal("1.00");
   const before = await rowsOf(kit, together.billId);
   const menuDiscounts = async () =>
     (await withTransaction(kit.db, (tx) => discountRowsHeldOn(tx, together.billId))).filter(
@@ -291,6 +330,9 @@ async function bothWays(kit: Kit, spec: Case) {
   const apartId = new Map(apartRows.map(({ id, lineNo }) => [lineNo, id]));
   const mirror = (id: string) => apartId.get(lineNoOf.get(id)!)!;
   const mirrored = named.map((one) => (typeof one === "string" ? mirror(one) : one.map(mirror)));
+  if (spec.paid !== undefined) await payBoth(kit, spec, [together, apart], named);
+  // Restored by `runAll`.
+  if (spec.overLimit) kit.cfg!.simplifiedInvoiceLimit = decimal("1.00");
   const earlier = async (bill: Bill) =>
     new Set((await activityOf(kit, bill.billId)).map(({ id }) => id));
   const [earlierTogether, earlierApart] = [await earlier(together), await earlier(apart)];
@@ -369,8 +411,10 @@ type Outcome = Awaited<ReturnType<typeof bothWays>>;
 function shapesOf(outcome: Outcome, terms: Terms, given: string[]): string[] {
   const { named, before, results, menuDiscounts } = outcome;
   if ("refused" in results.together) {
-    const over = results.together.refused?.json.code === "sale.total_exceeds_simplified_limit";
-    return ["refused", ...(over ? ["refused over the limit"] : [])];
+    const code = results.together.refused?.json.code;
+    const over = code === "sale.total_exceeds_simplified_limit";
+    const below = code === "bill.below_advances";
+    return ["refused", ...(over ? ["refused over the limit"] : []), ...(below ? [code] : [])];
   }
   const of = (rows: Row[], id: string) => rows.find((row) => row.id === id);
   const rows = named.filter((one): one is string[] => typeof one !== "string");
@@ -387,7 +431,9 @@ function shapesOf(outcome: Outcome, terms: Terms, given: string[]): string[] {
   // Not named by the request: it names dishes only.
   if (menuDiscounts.left > 0) met.push("a set menu's held discount dropped from its set menu");
   if (results.together.preview.needsApproval != null) met.push("an approval needed");
-  if (results.together.invoice !== undefined) met.push("the 0.00 invoice");
+  const { invoice } = results.together;
+  const zero = (invoice as { total?: string } | undefined)?.total === "0.00";
+  if (invoice !== undefined) met.push(zero ? "the 0.00 invoice" : "an invoice above 0.00");
   return met;
 }
 
@@ -471,7 +517,10 @@ describe("several dishes at once against one at a time, on the adjustment venue"
       reasonId: limited ? venue.reasonId.complaint : house,
       ...(limited ? { approver: { personId: venue.managerId, pin: PINS.manager } } : {}),
     };
+    // None where every dish is given Free, which leaves 0.00.
+    const paid = ([undefined, "above", "equal", "half", "rest"] as const)[seed % 5];
     const shapes = [
+      ...(paid === undefined ? [] : [`paid ${paid}`]),
       ...(lines.some(({ olives }) => olives !== undefined) ? ["Pizza with extras"] : []),
       ...(lines.some(({ quantity }) => quantity !== undefined)
         ? ["a line of several portions"]
@@ -492,7 +541,9 @@ describe("several dishes at once against one at a time, on the adjustment venue"
       },
       pick: (billId, rows, held) => choose(kit(), billId, random, rows, { all, held }),
       terms,
-      overLimit: seed % 2 === 0,
+      // A bill paid off issues above a 1.00 limit, which refuses.
+      overLimit: seed % 2 === 0 && paid !== "equal" && paid !== "rest",
+      ...(paid === undefined ? {} : { paid }),
     };
     return { spec, shapes };
   }
@@ -517,6 +568,11 @@ describe("several dishes at once against one at a time, on the adjustment venue"
         "a held dish discount_amount",
         "a reason with a limit, the manager's PIN",
         "an approval needed",
+        "bill.below_advances",
+        "paid equal",
+        "paid half",
+        "paid rest",
+        "an invoice above 0.00",
       ])
         expect(seen[shape] ?? 0, shape).toBeGreaterThanOrEqual(2);
     },
