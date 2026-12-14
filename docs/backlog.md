@@ -827,6 +827,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   The Hours picker and worked-days list link to the inline day on Hours.
   Details on Hours and Edit on To approve open correction requests from their cards.
   Edit inside the inline Hours day opens its editor in another tab.
+  Printer names in the wide Print queue link to printer details over the queue.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

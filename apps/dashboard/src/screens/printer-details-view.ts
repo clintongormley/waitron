@@ -24,6 +24,9 @@ import {
 } from "./printer-list-presentation.js";
 
 export const printerDetailsStyles = css`
+  .printer-details-window::part(dialog) {
+    height: fit-content;
+  }
   .status-grid {
     display: grid;
     gap: var(--wt-space-4);

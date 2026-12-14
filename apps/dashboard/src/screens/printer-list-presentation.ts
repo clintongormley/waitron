@@ -21,11 +21,6 @@ export const printerListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  wt-data-table::part(printer-name) {
-    --wt-action-text-align: start;
-    --wt-button-padding-inline: 0px;
-    --wt-color-text: var(--wt-color-primary-text);
-  }
   #printers-table::part(printer-list-status) {
     --wt-color-success: var(--wt-color-success-printer-dot);
     --wt-color-warning: var(--wt-color-warning-printer-dot);

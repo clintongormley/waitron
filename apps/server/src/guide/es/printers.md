@@ -63,7 +63,9 @@ Si falla una prueba de calibración, el motivo aparece encima de los botones al 
 
 ## Detalles de la impresora {#printer-details}
 
-Elige la fila de una impresora en **Impresoras** para abrir sus detalles. En la tabla ancha de la **Cola de impresión**, también puedes elegir su nombre. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila de **Impresoras** (Cmd-clic en Mac).
+Elige la fila de una impresora en **Impresoras** o su nombre en la tabla ancha de la **Cola de
+impresión** para abrir sus detalles. Haz Ctrl-clic en cualquiera de los dos enlaces (Cmd-clic en
+Mac) para abrir los detalles en otra pestaña.
 
 El estado indica cuándo imprimió por última vez y el fallo comunicado. Si hay trabajos
 en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de esa impresora.

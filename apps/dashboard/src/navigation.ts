@@ -19,6 +19,10 @@ export function deviceProfileAddress(id: string): string {
   return `/device-profiles/profile/${encodePathSegment(id)}`;
 }
 
+export function printerAddress(view: "printers" | "queue", id: string): string {
+  return `/printers/view/${view}/printer/${encodePathSegment(id)}`;
+}
+
 export function devicesAddress(profileId: string | null, deviceId?: string): string {
   const list = profileId === null ? "/devices" : `/devices/profile/${encodePathSegment(profileId)}`;
   return deviceId === undefined ? list : `${list}/device/${encodePathSegment(deviceId)}`;

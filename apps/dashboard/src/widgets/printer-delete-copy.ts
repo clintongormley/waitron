@@ -1,11 +1,8 @@
 import type { DeleteImpact, DeleteImpactRefusal, PrinterDeleteImpact } from "@waitron/shared";
-import {
-  encodePathSegment,
-  type DeleteDialogCopy,
-  type DeleteDialogSummaryCopy,
-} from "@waitron/ui";
+import type { DeleteDialogCopy, DeleteDialogSummaryCopy } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { printerAddress } from "../navigation.js";
 import { countedDeleteLine, deleteTargetNames } from "./delete-copy-lines.js";
 
 const TARGETS = [
@@ -104,7 +101,7 @@ export function printerDeleteCopy(name: string, bluetooth = false): DeleteDialog
         ...(drawer.needsDrawerSetting
           ? {
               link: {
-                href: `/printers/view/printers/printer/${encodePathSegment(impact.target.id)}/editor/edit`,
+                href: `${printerAddress("printers", impact.target.id)}/editor/edit`,
                 label: t("action.edit"),
               },
             }

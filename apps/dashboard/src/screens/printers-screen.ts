@@ -25,7 +25,6 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
-  encodePathSegment,
   TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -111,10 +110,11 @@ import "../widgets/print-job-reprint-dialog.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deleteAgentCopy, printerDeleteCopy } from "../widgets/printer-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, leftToBrowser, printerAddress } from "../navigation.js";
 import { PrintAgentAddress } from "./print-agent-address.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { jobStatusName, pagePrinterChoices } from "../i18n/domain.js";
@@ -298,6 +298,7 @@ export class PrintersScreen extends LitElement {
     printerCalibrationStyles,
     printAgentsStyles,
     printerListStyles,
+    tableTextLinkStyles,
     printerQueueStyles,
     printerPurposeStyles,
     discoveryStyles,
@@ -3211,6 +3212,7 @@ export class PrintersScreen extends LitElement {
         : undefined;
     return html`<wt-modal
       size=${editing ? "compact" : "standard"}
+      class=${editing || a4Errors ? nothing : "printer-details-window"}
       data-test="printer-details-modal"
       heading=${editing ? t("printers.edit_printer") : (p?.name ?? a4?.name ?? nothing)}
       aria-label=${p || a4 ? nothing : t("printers.list_title")}
@@ -3786,8 +3788,7 @@ export class PrintersScreen extends LitElement {
                 row.kind === "a4" ? this.#testPages.noteFor(row.row) : nothing,
               )}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
-            .rowHref=${(r: PrinterTableRow) =>
-              `/printers/view/printers/printer/${encodePathSegment(printerRowId(r))}`}
+            .rowHref=${(r: PrinterTableRow) => printerAddress("printers", printerRowId(r))}
             .rowCellParts=${() => "printer-list-cell"}
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
@@ -3940,13 +3941,17 @@ export class PrintersScreen extends LitElement {
     return html`<span data-test=${`job-row-${j.id}`}
       >${
         printer && link
-          ? html`<wt-button
-              variant="ghost"
-              part="printer-name"
+          ? html`<a
+              part="table-text-link"
               data-test=${`job-printer-${j.id}`}
-              @click=${(event: Event) =>
-                this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
-              >${printer.name}</wt-button
+              data-own-click
+              href=${printerAddress("queue", printer.id)}
+              @click=${(event: MouseEvent) => {
+                if (leftToBrowser(event)) return;
+                event.preventDefault();
+                this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement);
+              }}
+              >${printer.name}</a
             >`
           : html`<span data-test=${`job-printer-${j.id}`}>${printer?.name ?? j.printerName}</span>`
       }</span
