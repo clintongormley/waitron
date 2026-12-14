@@ -746,7 +746,9 @@ Set `tickAtEnd` to put the check after the label, as on the till's guest allerge
 unless the caller supplies an empty `icon`, as the text-only menu filter does. Use `renderKinds`
 for the group under a selected cereal or nut pill. Set `columns: 2` with `allergenGridStyles` and
 the `allergen-grid` class to put the kind group beneath the whole row. Use `allergen-fieldset` for
-the till's caps group label. The grid's off buttons use a pale fill and a transparent border.
+the till's caps group label. The grid's off buttons use a pale fill and a transparent border. The
+labels wrap at whole words. Set `data-compact` on the fieldset at narrow widths to give the grid
+more of the guest card's width and let both marks wrap inside the button.
 The Dashboard keeps the product picker's field label and wrapping group. `allergenKindChoices`
 takes `gluten` or `nuts` and a callback for the options of each kind. Callers own labels,
 selections and what a press does.

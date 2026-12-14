@@ -30,6 +30,13 @@ export const allergenGridStyles = css`
   }
   .allergen-grid > .toggle-pill {
     justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .allergen-grid .toggle-pill {
+    overflow-wrap: normal;
+  }
+  .allergen-grid > .toggle-pill > span {
+    flex: 1 1 min-content;
   }
   .allergen-grid > .toggle-pill > wt-icon {
     width: var(--wt-font-size-xl);
@@ -39,17 +46,28 @@ export const allergenGridStyles = css`
     margin-inline-start: auto;
   }
   .allergen-grid .toggle-pill[aria-pressed="false"] {
-    background: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
+    background: var(--wt-color-allergen-off);
     border-color: transparent;
   }
   .allergen-grid > .allergen-kinds {
     grid-column: 1 / -1;
     padding-inline-start: var(--wt-space-3);
   }
-  @media (max-width: 360px) {
-    .allergen-grid > .toggle-pill {
-      padding-inline: var(--wt-space-1);
-    }
+  .allergen-fieldset:not([data-compact]) .allergen-grid > .toggle-pill[aria-pressed="true"] {
+    position: relative;
+    padding-inline-end: calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+  .allergen-fieldset:not([data-compact]) .allergen-grid > .toggle-pill > .toggle-pill-tick {
+    position: absolute;
+    inset-inline-end: var(--wt-space-1);
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
+  .allergen-fieldset[data-compact] > .allergen-grid {
+    margin-inline: calc(-1 * var(--wt-space-2));
+  }
+  .allergen-fieldset[data-compact] > .allergen-grid > .toggle-pill {
+    padding-inline: calc(var(--wt-space-1) / 2);
   }
 `;
 

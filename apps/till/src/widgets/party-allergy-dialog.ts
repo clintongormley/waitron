@@ -94,6 +94,7 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #compactAllergens = new MediaQueryController(this, "(max-width: 360px)");
   static override styles = [
     baseStyles,
     fieldStyles,
@@ -719,6 +720,7 @@ export class TillPartyAllergyDialog extends LitElement {
               ></wt-input>
               <fieldset
                 class="allergen-fieldset"
+                ?data-compact=${this.#compactAllergens.matches}
                 tabindex="-1"
                 ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
                 aria-invalid=${errors.allergens ? "true" : "false"}
