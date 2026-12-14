@@ -269,8 +269,9 @@ The [October design](../superpowers/specs/2026-10-12-a10-clocking-in-and-out-des
 owner's clocking, correction and automatic-finish decisions. Parts 1–6 are built through their
 [plans](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-15-a10-6-record-export-plan.md).
 
-At your first till sign-in of the day, Clock in and Not now sit together. Not now lets you work and
-the next sign-in asks again. Later clock actions live in More. Choose your name there to open
+At your first till sign-in of the day, Clock in and I'm not working sit together; Not now replaces
+I'm not working while the till cannot read your clock state. Either lets you work, and the next
+sign-in asks again. Only Not now counts that sign-in as till use. Later clock actions live in More. Choose your name there to open
 My hours. Clock out logs you out. Log out alone leaves your time record open.
 
 A forgotten finish counts automatically at your last later qualifying activity. Without later
