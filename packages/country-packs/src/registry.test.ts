@@ -1,4 +1,4 @@
-import { contentLanguageChoices, languageDisplayName } from "@waitron/shared";
+import { contentLanguageChoices, contentLanguageCode, languageDisplayName } from "@waitron/shared";
 import { SPAIN_DOCUMENT_ISSUER_NAMES, SPAIN_RECEIPT_SAMPLE_ITEMS } from "@waitron/country-es";
 import { VALENCIA_DEMO_TEXT, GALICIA_DEMO_TEXT } from "@waitron/country-packs/demo/testing";
 import {
@@ -618,12 +618,10 @@ describe("country time-zone policy", () => {
 });
 
 it("supplies pack-owned short variant names to the language picker", () => {
-  expect(getCountryPack("ES")!.contentLanguageNames).toEqual({
-    es: { gl: "castelán" },
-    ca: { gl: "catalán" },
-    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià", gl: "valenciano" },
+  expect(getCountryPack("ES")!.contentLanguageNames).toMatchObject({
+    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" },
     gl: { gl: "galego" },
-    eu: { eu: "euskara", gl: "éuscaro" },
+    eu: { eu: "euskara" },
   });
   const presentation = registry.installedContentLanguagePresentation();
   expect(contentLanguageChoices("en-GB", presentation)).toContainEqual({
@@ -650,9 +648,11 @@ it("names each Spanish receipt language in its own language", () => {
 
 it("names every Spanish receipt language in Galician", () => {
   const presentation = registry.installedContentLanguagePresentation();
-  const choices = getCountryPack("ES")!.invoiceLocales.map((tag) =>
-    languageDisplayName(tag, "gl-ES", true, presentation),
-  );
+  const spain = getCountryPack("ES")!;
+  const choices = spain.invoiceLocales.map((tag) => {
+    expect(spain.contentLanguageNames?.[contentLanguageCode(tag)]?.gl, tag).toBeDefined();
+    return languageDisplayName(tag, "gl-ES", true, presentation);
+  });
   expect(choices).toEqual(["Castelán", "Catalán", "Valenciano", "Galego", "Éuscaro"]);
 });
 

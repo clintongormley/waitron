@@ -513,9 +513,9 @@ Alternate variant tags remain independent, so editing one leaves the others stor
 Country packs supply the picker’s tagged variants through `officialLocales`, and may supply short
 names through `contentLanguageNames`. Staff screens pass this installed pack data to the shared
 naming helpers; absent a pack name for the interface language, the runtime’s name is used.
-The shared helpers contain no named-language exceptions. Spain supplies “Valencian”,
-“valenciano” and “valencià” for English, Spanish and both Catalan staff locales, and names Galician
-and Basque in their own languages (“galego”, “euskara”).
+The shared helpers contain no named-language exceptions. Spain supplies a short Valencian name
+in English, Spanish, Catalan and Galician. It supplies Galician names for all five of Spain’s
+receipt languages and the names “galego” and “euskara” in their own languages.
 
 When you copy a Prepare configuration into a fresh Live venue, the imported content-language
 setting must keep the languages required by the bundle's country and province enabled. You can
