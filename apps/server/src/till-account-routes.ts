@@ -21,6 +21,7 @@ import type { Logger } from "./logger.js";
 import { inPinTurn, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { run } from "./till-api-errors.js";
+import { recordSignIn } from "./till-sign-in-use.js";
 import {
   assertRequestDevice,
   assertStillSignedIn,
@@ -103,6 +104,18 @@ export function mountTillAccountRoutes(
           .update(tillSessions)
           .set({ visitExpiresAt: visitDeadline() })
           .where(eq(tillSessions.id, session.sessionId));
+      });
+      return c.body(null, 204);
+    }),
+  );
+
+  app.post("/api/session/till-use", (c) =>
+    run(c, log, async () => {
+      const session = await ownSession(c);
+      await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        if (!session.visit && deps.attendance !== undefined)
+          await recordSignIn(deps.attendance, tx, session);
       });
       return c.body(null, 204);
     }),

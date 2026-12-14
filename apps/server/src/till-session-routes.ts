@@ -11,7 +11,6 @@ import {
   setPersonLocale,
   listActiveStaff,
   listStaffAdmittedTo,
-  tillSessions,
 } from "@waitron/identity";
 import { type FormFactor, isSharedDisplay } from "@waitron/layouts";
 import { routableServers } from "@waitron/membership";
@@ -26,6 +25,7 @@ import {
   tryReadDevice,
 } from "./device-session.js";
 import { resolveLoginLocale } from "./login-locale.js";
+import { recordLoginSignIn } from "./till-sign-in-use.js";
 import { inPinTurn, withPinCheckAhead } from "./pin-check-ahead.js";
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -95,21 +95,11 @@ export function mountTillSessionRoutes(
                 checked,
                 visitExpiresAt: visit ? visitDeadline() : undefined,
               });
-              if (!visit && deps.attendance !== undefined) {
-                const [stored] = await tx
-                  .select({ openedAt: tillSessions.openedAt })
-                  .from(tillSessions)
-                  .where(eq(tillSessions.id, opened.id));
-                await deps.attendance(tx, {
-                  source: "session",
-                  key: opened.id,
+              if (!visit && deps.attendance !== undefined)
+                await recordLoginSignIn(deps.attendance, tx, current, {
+                  sessionId: opened.id,
                   personId: opened.personId,
-                  kind: "sign-in",
-                  at: stored!.openedAt,
-                  offsetMinutes: 0,
-                  outcome: "qualified",
                 });
-              }
               const dashboardEnrolled =
                 !visit && (await hasDashboardEnrollment(tx, opened.personId));
               return { ...opened, dashboardEnrolled };

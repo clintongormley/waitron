@@ -15,7 +15,8 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import type { PaymentProvider } from "@waitron/payments";
-import { staffActivity } from "@waitron/workforce";
+import { WorkforceBackend, staffActivity } from "@waitron/workforce";
+import { jobOrigin } from "@waitron/shared";
 
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { mountTillApi } from "./till-api.js";
@@ -276,6 +277,18 @@ describe("till attendance recorder admission", () => {
     ).toEqual([[OPERATOR, "2026-10-14T13:00:00.000Z"]]);
   });
   it("captures only the admitted successful PIN session at its stored opening time", async () => {
+    const backend = new WorkforceBackend();
+    const clockEvent = (at: string) => ({
+      personId: OPERATOR,
+      nodeId: v.cfg.nodeId,
+      at,
+      offsetMinutes: 120,
+      origin: jobOrigin("dashboard"),
+    });
+    await withTransaction(suite.db, async (tx) => {
+      await backend.clockIn(tx, clockEvent("2026-10-14T08:00:00.000Z"));
+      await backend.clockOut(tx, clockEvent("2026-10-14T10:00:00.000Z"));
+    });
     const api = app();
     const denied = await login(api, "0000");
     expect(denied.status).toBe(401);
