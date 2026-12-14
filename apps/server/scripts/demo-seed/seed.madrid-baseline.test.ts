@@ -1243,7 +1243,12 @@ for (const locale of ["en", "es"] as const) {
           module: "payments",
           version: 1,
           revision: 1,
-          doc: { providers: {}, tipsEnabled: true, otherCardMachines: [] },
+          doc: {
+            providers: {},
+            tipsEnabled: true,
+            tipRates: ["5", "10", "15"],
+            otherCardMachines: [],
+          },
           updated_at: at,
           updated_by: null,
         };
