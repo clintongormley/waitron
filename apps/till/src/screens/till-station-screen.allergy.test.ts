@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { allergenLabel } from "@waitron/shared";
 import type { StationQueue, TillApi } from "../api/client.js";
 import type { DeviceStationScreen } from "../api/kitchen-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { catalanKitchen } from "../i18n/strings/kitchen.js";
+import { catalanKitchen, galicianKitchen } from "../i18n/strings/kitchen.js";
 import { cleanupWidgets, mountWidget, resetPage } from "../widgets/test-helpers.js";
 import type { TillStationQueue } from "../widgets/station-queue.js";
 import { TillStationScreen } from "./till-station-screen.js";
@@ -88,6 +89,30 @@ async function mount(
 }
 
 describe("A669 boards acknowledgement", () => {
+  it("joins the recorded Galician allergen kinds and marks the clash on Station", async () => {
+    const reading = snapshot();
+    reading.items[0]!.items[0]!.allergy = {
+      ...allergyBlock,
+      allergens: { nuts: { kinds: ["almonds"] }, gluten: { kinds: ["wheat"] } },
+      clashes: { nuts: { kinds: ["almonds"] } },
+    };
+    const { el } = await mount(false, { getStationQueue: async () => reading }, "gl-ES");
+    const warning = queue(el).shadowRoot!.querySelector(
+      '[data-item="ticked"] [data-kitchen-allergy]',
+    )!;
+    const nuts = allergenLabel("nuts", { kinds: ["almonds"] }, "gl-ES");
+    const cereal = allergenLabel("gluten", { kinds: ["wheat"] }, "gl-ES");
+    expect(warning.firstElementChild!.textContent).toBe(
+      fill(galicianKitchen["kitchen_allergy.line"], {
+        who: allergyBlock.who,
+        allergens: `${nuts} e ${cereal}`,
+      }),
+    );
+    expect(warning.querySelector(".kitchen-allergy-clash")!.textContent).toBe(
+      fill(galicianKitchen["kitchen_allergy.clash"], { allergens: nuts }),
+    );
+  });
+
   it.each([
     ["ca-ES", "Fruita seca de clofolla (Ametlles)"],
     ["ca-ES-valencia", "Fruits de corfa (Ametles)"],

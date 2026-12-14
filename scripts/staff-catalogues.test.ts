@@ -535,12 +535,15 @@ it("covers the Galician till shell help with translated labels and valid text", 
   checkWords(tillHelpEnglish, galician);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in %s", (locale) => {
-  for (const key of Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[]) {
-    if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
-    expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
-  }
-});
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "translates order-entry and kitchen help in %s",
+  (locale) => {
+    for (const key of Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[]) {
+      if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
+      expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
+    }
+  },
+);
 
 it("uses the Galician order-entry labels in help", () => {
   const keys = ["help.counter.park", "help.menu.dishes", "help.order.send"] as const;
@@ -901,6 +904,26 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till Counter and kitchen",
+    english: tillKitchen(tillEnglish),
+    base: tillKitchen(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till kitchen refusals",
+    english: localizedCodeText(tillKitchenCodes, "en"),
+    base: localizedCodeText(tillKitchenCodes, "gl-ES"),
+  },
+  {
+    name: "Galician till Counter refresh, Send and excess",
+    english: tillCounterChanges(tillEnglish),
+    base: tillCounterChanges(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till Counter refusals",
+    english: localizedCodeText(tillCounterChangeCodes, "en"),
+    base: localizedCodeText(tillCounterChangeCodes, "gl-ES"),
   },
   {
     name: "Galician till Tables",

@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import { galicianKitchen } from "../i18n/strings/kitchen.js";
 import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
@@ -65,6 +66,19 @@ const movedReady: HeldOrderSummary = {
   outstanding: "3.90",
   hasPayments: true,
 };
+
+it("labels the Counter handover action in Galician", async () => {
+  setLocale("gl-ES");
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [ready],
+  });
+  const list = el.shadowRoot!.querySelector<TillCounterWaiting>("till-counter-waiting[ready]")!;
+  await list.updateComplete;
+  expect(list.shadowRoot!.querySelector("[data-waiting-hand-over]")!.textContent!.trim()).toBe(
+    galicianKitchen["waiting.hand_over"],
+  );
+});
 
 it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", async (locale) => {
   setLocale(locale);

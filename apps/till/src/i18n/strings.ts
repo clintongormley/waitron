@@ -12,7 +12,7 @@ import { catalanDiscounts, valencianDiscounts } from "./strings/discounts.js";
 import { catalanFindBill, valencianFindBill } from "./strings/find-bill.js";
 import { catalanFloor, galicianFloor, valencianFloor } from "./strings/floor.js";
 import { catalanHoursAndDrawer, valencianHoursAndDrawer } from "./strings/hours-and-drawer.js";
-import { catalanKitchen, valencianKitchen } from "./strings/kitchen.js";
+import { catalanKitchen, galicianKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
@@ -6221,6 +6221,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...galicianRecovery,
     ...galicianFloor,
     ...galicianOrderEntry,
+    ...galicianKitchen,
     ...galicianTableAllergies,
   },
 };

@@ -241,12 +241,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esa estación no puede recibir el trabajo ahora.",
     "ca-ES": "Aquesta estació no pot assumir els plats ara.",
     "ca-ES-valencia": "Esta estació no pot assumir els plats ara.",
+    "gl-ES": "Esa estación non pode recibir os pratos agora.",
   },
   "station.always_open": {
     en: "The default station is always open.",
     es: "La estación predeterminada siempre está abierta.",
     "ca-ES": "L’estació predeterminada sempre és oberta.",
     "ca-ES-valencia": "L’estació predeterminada sempre està oberta.",
+    "gl-ES": "A estación predeterminada sempre está aberta.",
   },
   "time_zone.unreadable": {
     en: "The venue's clock cannot be read, so this cannot be changed now.",
@@ -949,6 +951,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This order can no longer be handed over",
     es: "Este pedido ya no se puede entregar",
     "ca-ES": "La comanda ja no es pot lliurar",
+    "gl-ES": "Este pedido xa non se pode entregar",
   },
   "ticket.not_fired": {
     en: "Nothing on this order has gone to the station, so there is nothing to hand over",
@@ -977,6 +980,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La cuenta quedaría por debajo de lo que ya se ha pagado.",
     "ca-ES": "El compte quedaria per sota de l’import que ja s’ha pagat.",
     "ca-ES-valencia": "El compte quedaria per davall de l’import que ja s’ha pagat.",
+    "gl-ES": "O total da conta quedaría por debaixo do xa pagado.",
   },
   "bill.below_advances": {
     en: "Part of this bill was paid with its own receipt or invoice ({advances}), so it cannot come to less than that.",
@@ -1340,6 +1344,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "No prep station can make one of these dishes.",
     es: "Ninguna estación de preparación puede preparar uno de estos platos.",
     "ca-ES": "Cap estació de preparació no pot fer un d’aquests plats.",
+    "gl-ES": "Hai un prato que ningunha estación de preparación pode facer.",
   },
   "ticket.already_started": {
     en: "This item has already been started, so it can no longer be changed.",
@@ -1364,12 +1369,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esa estación se ha deshabilitado.",
     "ca-ES": "Aquesta estació s’ha desactivat.",
     "ca-ES-valencia": "Esta estació s’ha desactivat.",
+    "gl-ES": "Desactivouse esa estación.",
   },
   "station.not_found": {
     en: "That station no longer exists.",
     es: "Esa estación ya no existe.",
     "ca-ES": "Aquesta estació ja no existeix.",
     "ca-ES-valencia": "Esta estació ja no existix.",
+    "gl-ES": "Esa estación xa non existe.",
   },
   "line_recall.discounted": {
     en: "This dish has a discount, so it can't go back to New order.",
@@ -1568,6 +1575,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Aquest dispositiu no pot fer servir aquesta estació: pot ser que el plat s’hagi traslladat o que hagin canviat les estacions del dispositiu.",
     "ca-ES-valencia":
       "Este dispositiu no pot fer servir esta estació: pot ser que el plat s’haja traslladat o que hagen canviat les estacions del dispositiu.",
+    "gl-ES":
+      "Este dispositivo non pode usar esa estación. Pode que se movese o prato ou que cambiasen as estacións do dispositivo.",
   },
   "device.forbidden_action": {
     en: "This device's profile doesn't allow that.",
@@ -1581,12 +1590,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este pedido es de una zona que esta vista de pase no muestra.",
     "ca-ES": "Aquesta comanda és d’una zona que no es mostra en aquest passe.",
     "ca-ES-valencia": "Esta comanda és d’una zona que no es mostra en este passe.",
+    "gl-ES": "Este pedido é dunha zona que non se mostra neste pase.",
   },
   "kitchen_screen.not_allowed": {
     en: "This device no longer shows that screen.",
     es: "Este dispositivo ya no muestra esa pantalla.",
     "ca-ES": "Aquest dispositiu ja no mostra aquesta pantalla.",
     "ca-ES-valencia": "Este dispositiu ja no mostra esta pantalla.",
+    "gl-ES": "Este dispositivo xa non mostra esa pantalla.",
   },
   "device.pairing_closed": {
     en: "New devices aren't being accepted right now.",
