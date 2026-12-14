@@ -1341,6 +1341,13 @@ describe("every form of the prompt draws alike", () => {
         const shakes = () => dotsRow(el).getAnimations();
         expect(shakes()).toHaveLength(1);
         expect(shakes()[0]!.effect!.getTiming().duration).toBe(300);
+        const offsetAt = (ms: number) => {
+          shakes()[0]!.pause();
+          shakes()[0]!.currentTime = ms;
+          return new DOMMatrix(getComputedStyle(dotsRow(el)).transform).m41;
+        };
+        expect(offsetAt(50)).toBeCloseTo(-8, 1);
+        expect(offsetAt(100)).toBeCloseTo(8, 1);
         shakes()[0]!.finish();
         el.error = { ...wrongPin };
         await el.updateComplete;

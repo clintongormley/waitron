@@ -76,7 +76,10 @@ export function shakePinCircles(root: ParentNode, reducedMotion?: boolean): Anim
   const reduce = reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) return undefined;
   return root.querySelector(".pin-dots")?.animate(
-    [0, -8, 8, -6, 6, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
-    { duration: 300, easing: "ease-in-out" },
+    [0, -8, 8, -6, 6, -3, 0].map((x) => ({
+      transform: `translateX(${x}px)`,
+      easing: "ease-in-out",
+    })),
+    { duration: 300 },
   );
 }
