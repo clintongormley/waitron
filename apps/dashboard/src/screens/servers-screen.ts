@@ -178,14 +178,12 @@ export class ServersScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         white-space: normal;
       }
-      wt-data-table::part(server-self) {
-        display: inline-block;
-        padding: 0 var(--wt-space-2);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        white-space: nowrap;
+      wt-data-table:not([phone-rows])::part(server-self) {
+        margin-block: calc(-1 * var(--wt-space-1)) calc(1px - var(--wt-space-1));
+      }
+      wt-data-table::part(phone-row-end) {
+        text-align: end;
+        text-wrap: wrap;
       }
       .target {
         margin: 0 0 var(--wt-space-3);

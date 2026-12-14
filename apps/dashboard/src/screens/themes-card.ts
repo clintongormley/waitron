@@ -82,11 +82,20 @@ function warningTag(row: Row) {
     : nothing;
 }
 
+function themeChips(row: Row) {
+  return row.colours.map(
+    (colour) => html`<span part="chip" aria-hidden="true" style="background:${colour}"></span>`,
+  );
+}
+
 function themePhoneRow(row: Row) {
   return {
     title: themeName(row),
     end: row.inUse ? inUseTag(row) : undefined,
-    detail: phoneRowJoined([builtInTag(row), warningTag(row)], " · "),
+    detail: phoneRowJoined(
+      [html`<span part="phone-chips">${themeChips(row)}</span>`, builtInTag(row), warningTag(row)],
+      " · ",
+    ),
   };
 }
 
@@ -157,6 +166,9 @@ export class ThemesCard extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-full);
       }
+      wt-data-table::part(phone-chips) {
+        white-space: nowrap;
+      }
       wt-data-table::part(name-cell) {
         display: inline-flex;
         flex-wrap: wrap;
@@ -218,11 +230,7 @@ export class ThemesCard extends LitElement {
         key: "colours",
         choosable: "shown",
         label: t("appearance.themes_colours"),
-        cell: (row) =>
-          row.colours.map(
-            (colour) =>
-              html`<span part="chip" aria-hidden="true" style="background:${colour}"></span>`,
-          ),
+        cell: themeChips,
       },
       {
         key: "status",

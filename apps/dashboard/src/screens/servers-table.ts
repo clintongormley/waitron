@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import type { ServerRow, SpareFollowView } from "../api/servers-api.js";
 import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -40,8 +41,8 @@ function addressCell(row: ServerRow) {
 
 function selfLabel(row: ServerRow) {
   return row.isSelf
-    ? html`<span part="server-self" data-test=${`self-${row.nodeId}`}
-        >${t("servers.this_server")}</span
+    ? html`<wt-lozenge part="server-self" tone="neutral" data-test=${`self-${row.nodeId}`}
+        >${t("servers.this_server")}</wt-lozenge
       >`
     : nothing;
 }

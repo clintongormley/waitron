@@ -361,27 +361,15 @@ describe("servers screen list", () => {
     expect(es["servers.remove"]).not.toBe(es["action.remove"]);
   });
 
-  it("paints the this-box tag from the muted text token, inside the table's shadow root", async () => {
+  it("marks this box with the shared neutral badge on the wide table", async () => {
     const el = await mount();
     const tag = inTable(el, `self-${SELF}`)!;
-    const address = inTable(el, `address-${SELF}`)!;
-    // Resolve the token through a probe in the same tree, so the comparison is colour to colour.
-    const probe = document.createElement("span");
-    probe.style.color = "var(--wt-color-text-muted)";
-    el.shadowRoot!.append(probe);
-    const muted = getComputedStyle(probe).color;
-    probe.remove();
-    probe.style.fontSize = "var(--wt-font-size-sm)";
-    el.shadowRoot!.append(probe);
-    const small = getComputedStyle(probe).fontSize;
-    probe.remove();
-    expect(getComputedStyle(tag).color).toBe(muted);
-    expect(getComputedStyle(tag).borderTopStyle).toBe("solid");
-    expect(getComputedStyle(tag).fontSize).toBe(small);
-    // The control: the address is at the body size, so the tag's size is the part rule's doing.
-    expect(getComputedStyle(address).fontSize).not.toBe(small);
-    // The control: the address beside it is NOT muted, so the tag's colour is the part rule's doing.
-    expect(getComputedStyle(address).color).not.toBe(muted);
+    expect(tag.matches('wt-lozenge[tone="neutral"]')).toBe(true);
+    expect(tag.textContent?.trim()).toBe("This box");
+    const spare = inTable(el, `address-${STANDBY}`)!;
+    const ownHeight = tag.closest("tr")!.getBoundingClientRect().height;
+    const spareHeight = spare.closest("tr")!.getBoundingClientRect().height;
+    expect(Math.abs(ownHeight - spareHeight)).toBeLessThanOrEqual(1);
   });
 
   it("shows the empty message when this box holds no list", async () => {
@@ -1158,6 +1146,31 @@ describe("servers screen at phone width", () => {
       },
     ],
   };
+  it("keeps the Spanish spare box port together at 390 px", async () => {
+    await page.viewport(390, 844);
+    setLocale("es-ES");
+    const contactUrl = "https://back-office.waitron.local:8443";
+    const { el, host } = await mountWidget<ServersScreen>("dashboard-servers-screen", {
+      api: stubApi({
+        listServers: vi.fn().mockResolvedValue({
+          ...phoneListing,
+          nodes: [phoneListing.nodes[0]!, { ...phoneListing.nodes[1]!, contactUrl }],
+        }),
+      }),
+    });
+    host.style.width = "356px";
+    await flush(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    const address = inTable(el, `address-${STANDBY}`)!;
+    const portText = [...address.childNodes].find((node) => node.textContent?.endsWith("8443"))!;
+    const port = document.createRange();
+    port.selectNodeContents(portText);
+    port.setStart(portText, port.endOffset - 4);
+    expect(port.getClientRects()).toHaveLength(1);
+    expect(inTable(el, `self-${SELF}`)?.matches('wt-lozenge[tone="neutral"]')).toBe(true);
+  });
+
   it.each(["en-GB", "es-ES"])(
     "keeps addresses, standing and menus on screen at 300 px with larger text (%s)",
     async (locale) => {

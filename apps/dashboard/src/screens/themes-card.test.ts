@@ -286,10 +286,12 @@ describe("the Themes card fits its own width", () => {
       const used = inTable(el, '[part="phone-row-end"] [data-test=tag-in-use]')!;
       const warning = inTable(el, '[part="phone-row-detail"] [data-test=tag-hard-to-read]')!;
       const edge = box.getBoundingClientRect();
-      expect(warning.getBoundingClientRect().left).toBeCloseTo(
+      const colours = inTable(el, '[part="phone-row-detail"] [part="phone-chips"]')!;
+      expect(colours.getBoundingClientRect().left).toBeCloseTo(
         name.getBoundingClientRect().left,
         0,
       );
+      expect(colours.getBoundingClientRect().right).toBeLessThanOrEqual(edge.right);
       for (const tag of [used, warning]) {
         expect(tag.getBoundingClientRect().right).toBeLessThanOrEqual(edge.right);
         const words = tag.shadowRoot!.querySelector("span")!;
@@ -303,6 +305,9 @@ describe("the Themes card fits its own width", () => {
     expect(table(el).hasAttribute("phone-rows")).toBe(false);
     el.parentElement!.style.width = "644px";
     await expect.poll(() => table(el).hasAttribute("phone-rows")).toBe(true);
+    expect(chips(el, "t-summer")).toEqual(
+      ["#2a6fb0", summer.light![BG]!, summer.dark![BG]!].map(rgb),
+    );
     expect(text(inTable(el, '[part="phone-row-end"] [data-test=tag-in-use]'))).toBe("In use");
     expect(text(inTable(el, '[part="phone-row-detail"] [data-test=tag-built-in]'))).toBe(
       "Built in",

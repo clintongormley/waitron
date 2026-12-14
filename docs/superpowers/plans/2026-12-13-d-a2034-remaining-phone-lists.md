@@ -31,4 +31,6 @@ Extract local presentation where the file caps require it. Estimate +230–340 a
 
 Refresh against #5898 once landed. Capture before/after in en/es, light/dark, 390/1440, with phone menus open or chevrons visible. Check P1–P4 for fit, the 34 px text inset, controls in view and matching wide pictures. Send to Lane P before READY.
 
-**Design rule change:** Add these five lists to the List rows rollout. Record the superseded phone layouts.
+**Watcher clearance (14 Dec, 01:21).** The Servers role may wrap to give its address room. Use the existing neutral badge for This box at both widths. Reuse the wide Themes colour dots on the phone row. Retake the pictures for Lane P.
+
+**Design rule change:** Add these five lists to List rows under the existing table-width rule. On a phone, Servers shows the role at the end and This box and copy details under the address. Translations puts Main language and Required in … before the missing count. Themes shows its three colours before the detail badges and puts In use at the end.
