@@ -28,8 +28,8 @@ const month = "2026-12";
 const locale = "gl-ES";
 
 test.each([
-  ["absolute date", () => formatAbsoluteDate(day, locale), "11 de dec. de 2026"],
-  ["short date", () => formatDayAndMonth(day, "gl"), "11 de dec."],
+  ["absolute date", () => formatAbsoluteDate(day, locale), "11 dec. 2026"],
+  ["short date", () => formatDayAndMonth(day, "gl"), "11 dec."],
   ["business date", () => formatBusinessDate(day, locale), "ven. 11 dec."],
   ["spoken date", () => formatSpokenDate(day, locale), "venres, 11 de decembro de 2026"],
   ["short month", () => formatMonthName(12, locale, "short"), "dec."],
@@ -48,7 +48,7 @@ test.each([
   [
     "Madrid after midnight",
     () => formatAbsoluteDate(new Date("2026-12-10T23:05:00Z"), locale, "Europe/Madrid"),
-    "11 de dec. de 2026",
+    "11 dec. 2026",
   ],
   ["yesterday", () => formatRelativeDay(1, locale), "Onte"],
   ["hours ago", () => formatElapsedAgo(0, 3 * 3_600_000, locale), "hai 3 h"],

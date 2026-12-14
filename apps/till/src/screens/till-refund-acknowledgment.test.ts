@@ -91,7 +91,7 @@ describe.each(["light", "dark"] as const)("refund acknowledgment %s", (theme) =>
         language === "en-GB" ? "€13.75" : "13,75 €",
       );
       expect(el.shadowRoot!.querySelector("time")!.dateTime).toBe("2026-10-16T10:01:00Z");
-      expect(el.shadowRoot!.querySelector("time")!.textContent).toContain("UTC");
+      expect(el.shadowRoot!.querySelector("time")!.textContent).toContain("10:01\u00a0UTC");
       expect(
         el.shadowRoot!.querySelector(
           "till-ticket-view, svg, img, [data-give-back], [data-test=open-drawer], [data-test=original-delivery]",
