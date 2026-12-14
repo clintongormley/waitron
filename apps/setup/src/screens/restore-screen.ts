@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
@@ -7,6 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
+  tickListRows,
   tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
@@ -63,9 +64,6 @@ export class SetupRestoreScreen extends LitElement {
     css`
       :host {
         display: block;
-      }
-      .acknowledgement-end {
-        text-wrap: nowrap;
       }
     `,
   ];
@@ -299,8 +297,6 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
-    const acknowledgement = t("restore.acknowledge");
-    const lastWord = acknowledgement.lastIndexOf(" ") + 1;
     const bottom = this.#oldBoxLine.line(
       oldBoxSentence({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
@@ -393,27 +389,29 @@ export class SetupRestoreScreen extends LitElement {
           this.previewKeyName = refusedKeyName(event.detail.cause);
         }}
       ></setup-recovery-copy>
-      <label class="field">
-        <input
-          name="no-running-server"
-          type="checkbox"
-          required
-          aria-invalid=${this.feedback.attempted && !this.acknowledged ? "true" : "false"}
-          aria-describedby="acknowledge-error"
-          data-test="acknowledge"
-          .checked=${this.acknowledged}
-          @change=${(event: Event) => {
-            this.acknowledged = (event.currentTarget as HTMLInputElement).checked;
-          }}
-        />
-        ${acknowledgement.slice(0, lastWord)}<span class="acknowledgement-end"
-          >${acknowledgement.slice(lastWord)}<wt-help-tooltip
-            aria-label=${t("restore.acknowledge_help_label")}
-            >${t("restore.acknowledge_help")}</wt-help-tooltip
-          ></span
-        >
-      </label>
-      ${this.feedback.attempted && !this.acknowledged ? html`<p class="error" id="acknowledge-error">${t("restore.acknowledge_missing")}</p>` : nothing}
+      <fieldset class="tick-list tick-list-full-size">
+        <legend>${t("restore.acknowledge")}</legend>
+        ${tickListRows({
+          name: "no-running-server",
+          inputIdPrefix: "",
+          rows: [
+            {
+              id: "acknowledge",
+              label: t("restore.acknowledge"),
+              description: t("restore.acknowledge_help"),
+              required: true,
+              error:
+                this.feedback.attempted && !this.acknowledged
+                  ? t("restore.acknowledge_missing")
+                  : undefined,
+            },
+          ],
+          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+          change: (selected) => {
+            this.acknowledged = selected.has("acknowledge");
+          },
+        })}
+      </fieldset>
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,

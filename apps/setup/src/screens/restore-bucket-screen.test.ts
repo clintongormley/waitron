@@ -129,6 +129,23 @@ describe("SetupRestoreBucketScreen", () => {
     );
   });
 
+  it("draws the I confirm tick as a required tick-list row", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    expect(ack.closest("fieldset.tick-list.tick-list-full-size")).not.toBeNull();
+    const star = ack.closest("label")!.querySelector(".required")!;
+    expect(star.textContent).toBe("*");
+    expect(star.getAttribute("aria-hidden")).toBe("true");
+    expect(ack.hasAttribute("aria-describedby")).toBe(false);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(ack.getAttribute("aria-invalid")).toBe("true");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-error");
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+  });
+
   it("sends nothing and reports an incomplete backup review", async () => {
     const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
       "setup-restore-bucket-screen",

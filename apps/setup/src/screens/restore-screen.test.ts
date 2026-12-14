@@ -125,6 +125,27 @@ describe("SetupRestoreScreen", () => {
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(3);
   });
 
+  it("draws the I confirm tick as a required tick-list row with its reason under it", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    expect(ack.closest("fieldset.tick-list.tick-list-full-size")).not.toBeNull();
+    const star = ack.closest("label")!.querySelector(".required")!;
+    expect(star.textContent).toBe("*");
+    expect(star.getAttribute("aria-hidden")).toBe("true");
+    expect(ack.closest("fieldset")!.querySelector("wt-help-tooltip")).toBeNull();
+    expect(q(el, "#acknowledge-description")!.textContent).toBe(
+      "A backup may be older than a box that is still running.",
+    );
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description");
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(ack.getAttribute("aria-invalid")).toBe("true");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+  });
+
   it.each([
     ["en-GB", "The backup review is incomplete."],
     ["es-ES", "La revisión de la copia de seguridad está incompleta."],

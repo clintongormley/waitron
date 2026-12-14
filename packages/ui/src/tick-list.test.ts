@@ -317,3 +317,27 @@ it("leaves a caller's own error line outside the rows alone", () => {
     getComputedStyle(host.querySelector("small.error")!).marginTop,
   );
 });
+
+it("an empty id prefix names the box by its row id alone", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    html`<fieldset class="tick-list">
+      <legend>Confirm</legend>
+      ${tickListRows({
+        name: "acknowledge",
+        inputIdPrefix: "",
+        rows: [{ id: "acknowledge", label: "I confirm", description: "Why", error: "Tick it." }],
+        getSelected: () => new Set(),
+        change: () => {},
+      })}
+    </fieldset>`,
+    host,
+  );
+  const box = host.querySelector<HTMLInputElement>("input")!;
+  expect(box.id).toBe("acknowledge");
+  expect(box.dataset.test).toBe("acknowledge");
+  expect(box.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
+  expect(host.querySelector("small.error")!.id).toBe("acknowledge-error");
+  expect(host.querySelector("small:not(.error)")!.id).toBe("acknowledge-description");
+});

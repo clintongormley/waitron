@@ -191,7 +191,8 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
       options.rows,
       (row) => row.id,
       (row) => {
-        const id = options.inputIdPrefix ? `${options.inputIdPrefix}${row.id}` : nothing;
+        const id =
+          options.inputIdPrefix !== undefined ? `${options.inputIdPrefix}${row.id}` : nothing;
         const rowId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}`;
         const descriptionId = `${rowId}-description`;
         const errorId = `${rowId}-error`;

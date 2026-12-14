@@ -7,6 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
+  tickListRows,
   tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
@@ -464,22 +465,25 @@ export class SetupRestoreBucketScreen extends LitElement {
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      <label class="field">
-        <input
-          name="no-running-server"
-          type="checkbox"
-          required
-          data-test="acknowledge"
-          aria-invalid=${acknowledgeInvalid ? "true" : "false"}
-          aria-describedby=${acknowledgeInvalid ? "acknowledge-error" : nothing}
-          .checked=${this.acknowledged}
-          @change=${(e: Event) => {
-            this.acknowledged = (e.currentTarget as HTMLInputElement).checked;
-          }}
-        />
-        ${t("restore_bucket.acknowledge")}
-      </label>
-      ${acknowledgeInvalid ? html`<p class="error" id="acknowledge-error">${t("restore_bucket.acknowledge_missing")}</p>` : nothing}
+      <fieldset class="tick-list tick-list-full-size">
+        <legend>${t("restore_bucket.acknowledge")}</legend>
+        ${tickListRows({
+          name: "no-running-server",
+          inputIdPrefix: "",
+          rows: [
+            {
+              id: "acknowledge",
+              label: t("restore_bucket.acknowledge"),
+              required: true,
+              error: acknowledgeInvalid ? t("restore_bucket.acknowledge_missing") : undefined,
+            },
+          ],
+          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+          change: (selected) => {
+            this.acknowledged = selected.has("acknowledge");
+          },
+        })}
+      </fieldset>
       ${oldBoxQuestion({
         ...oldBox,
         checked: this.oldBoxGone,

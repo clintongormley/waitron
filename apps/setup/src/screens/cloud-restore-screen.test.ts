@@ -602,7 +602,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     const acknowledge = q(el, "[data-test=acknowledge]") as HTMLInputElement;
     expect(acknowledge.required).toBe(true);
     expect(acknowledge.name).toBe("no-running-server");
-    expect(acknowledge.getAttribute("aria-invalid")).toBe("false");
+    expect(acknowledge.hasAttribute("aria-invalid")).toBe(false);
     expect(acknowledge.hasAttribute("aria-describedby")).toBe(false);
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -610,6 +610,22 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(acknowledge.getAttribute("aria-invalid")).toBe("true");
     expect(acknowledge.getAttribute("aria-describedby")).toBe("acknowledge-error");
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
+  });
+
+  it("draws the I confirm tick as a required tick-list row", async () => {
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+    });
+    const ack = q(el, "[data-test=acknowledge]") as HTMLInputElement;
+    expect(ack.closest("fieldset.tick-list.tick-list-full-size")).not.toBeNull();
+    const star = ack.closest("label")!.querySelector(".required")!;
+    expect(star.textContent).toBe("*");
+    expect(star.getAttribute("aria-hidden")).toBe("true");
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(ack.getAttribute("aria-invalid")).toBe("true");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-error");
     expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
   });
 
@@ -629,7 +645,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(fieldMessages(el)).toEqual([oldBoxProblem()]);
     expect(q(el, "#acknowledge-error")).toBeNull();
     const acknowledge = q(el, "[data-test=acknowledge]")!;
-    expect(acknowledge.getAttribute("aria-invalid")).toBe("false");
+    expect(acknowledge.hasAttribute("aria-invalid")).toBe(false);
     expect(acknowledge.hasAttribute("aria-describedby")).toBe(false);
     await tick(el, "[data-test=acknowledge]", false);
     await tick(el, "[data-test=old-box-gone]");

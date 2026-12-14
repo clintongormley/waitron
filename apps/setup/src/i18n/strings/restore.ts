@@ -64,9 +64,7 @@ export const restoreEn = {
   "restore.drive.list_failed": "Request unsuccessful, please try again.",
   "restore.master_key_missing": "Enter the master key.",
   "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
-  "restore.acknowledge_help_label": "Help with recovery confirmation",
-  "restore.acknowledge_help":
-    "Check every other box this restaurant still has before restoring. A backup may be older than a box that is still running.",
+  "restore.acknowledge_help": "A backup may be older than a box that is still running.",
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore.review_first": "The backup review is incomplete.",
   "restore.check.backup_file": "The backup file was not accepted.",
@@ -255,9 +253,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
-  "restore.acknowledge_help_label": "Ayuda sobre la confirmación de la recuperación",
   "restore.acknowledge_help":
-    "Antes de restaurar, revisa todos los demás servidores que siga teniendo este restaurante. Una copia puede ser más antigua que un servidor que sigue funcionando.",
+    "Una copia puede ser más antigua que un servidor que sigue funcionando.",
   "restore.acknowledge_missing":
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
   "restore.review_first": "La revisión de la copia de seguridad está incompleta.",
@@ -452,9 +449,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.master_key_missing": "Introdueix la clau mestra.",
   "restore.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
-  "restore.acknowledge_help_label": "Ajuda sobre la confirmació de la recuperació",
   "restore.acknowledge_help":
-    "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
+    "Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
   "restore.acknowledge_missing":
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
   "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
@@ -607,7 +603,7 @@ export const restoreValencia = {
   "restore.acknowledge":
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
-    "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
+    "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
   "restore_bucket.intro":
     "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",

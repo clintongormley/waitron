@@ -7,6 +7,7 @@ import {
   baseStyles,
   pageTitleStyles,
   bottomMessage,
+  tickListRows,
   tickListStyles,
   focusFirstInvalid,
 } from "@waitron/ui";
@@ -460,22 +461,27 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .reviewDisabled=${this.busy}
                         ></setup-recovery-copy>
                         <p class="warning">${t("cloud_restore.later_changes")}</p>
-                        <label class="field"
-                          ><input
-                            name="no-running-server"
-                            type="checkbox"
-                            required
-                            data-test="acknowledge"
-                            aria-invalid=${acknowledgeInvalid ? "true" : "false"}
-                            aria-describedby=${acknowledgeInvalid ? "acknowledge-error" : nothing}
-                            .checked=${this.acknowledged}
-                            @change=${(event: Event) => {
-                              this.acknowledged = (event.currentTarget as HTMLInputElement).checked;
-                            }}
-                          />
-                          ${t("cloud_restore.acknowledge")}</label
-                        >
-                        ${acknowledgeInvalid ? html`<p class="error" id="acknowledge-error">${t("cloud_restore.acknowledge_missing")}</p>` : nothing}
+                        <fieldset class="tick-list tick-list-full-size">
+                          <legend>${t("cloud_restore.acknowledge")}</legend>
+                          ${tickListRows({
+                            name: "no-running-server",
+                            inputIdPrefix: "",
+                            rows: [
+                              {
+                                id: "acknowledge",
+                                label: t("cloud_restore.acknowledge"),
+                                required: true,
+                                error: acknowledgeInvalid
+                                  ? t("cloud_restore.acknowledge_missing")
+                                  : undefined,
+                              },
+                            ],
+                            getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+                            change: (selected) => {
+                              this.acknowledged = selected.has("acknowledge");
+                            },
+                          })}
+                        </fieldset>
                         ${oldBoxQuestion({
                           liveSince: this.liveSince,
                           liveUnknown: this.liveUnknown,
