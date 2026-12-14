@@ -1401,6 +1401,59 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(rows(el)).toEqual(["Beer ×1"]);
   });
 
+  it("reopens the person's unsent dishes on a second bill from a Map tap on a 1024 px till", async () => {
+    await page.viewport(1024, 768);
+    try {
+      const { el } = await mountApp({
+        ...lateSaveLiveFloor({
+          today: {
+            placement: { x: 1, y: 1, width: 2, height: 2, shape: "round", rotation: 0 },
+            seats: 4,
+            fixed: false,
+            takenOff: false,
+            joinId: null,
+            joinSeats: null,
+            zoneRevision: 0,
+          },
+        }),
+        listZones: vi.fn().mockResolvedValue([
+          {
+            id: "z1",
+            name: "Comedor",
+            displayOrder: 0,
+            active: true,
+            serviceMode: "table_tab",
+            hasPlan: true,
+          },
+        ]),
+        getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+      });
+      const order = await openTable(el);
+      emit(order, "take-payment", { workingOrderId: "wo-check" });
+      await flush(el);
+      await tap(el, "Beer");
+      await back(el);
+      await settle(el);
+      expect(floor(el)!.wideFloor).toBe(true);
+
+      floor(el)!
+        .shadowRoot!.querySelector("wt-floor-map")!
+        .dispatchEvent(
+          new CustomEvent("wt-table-tap", {
+            detail: { tableId: "t4" },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      await flush(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
   it("restores the draft from the server on coming back to the table", async () => {
     const { el } = await mountApp();
     await openTable(el);

@@ -869,7 +869,7 @@ los platos sin enviar antes de cobrar de nuevo.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
-En una pantalla estrecha, toca una mesa en **Mapa** o, en **Lista**, su fila con **Sin enviar**,
+Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la
 vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
 Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.

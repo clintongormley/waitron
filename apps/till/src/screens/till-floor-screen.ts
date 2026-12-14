@@ -520,7 +520,7 @@ export class TillFloorScreen extends LitElement {
         found,
         null,
         undefined,
-        this.#compactFloor ? { draft: true } : undefined,
+        this.useFloorFooter ? { draft: true } : undefined,
       );
   }
 
@@ -858,7 +858,7 @@ export class TillFloorScreen extends LitElement {
               table,
               null,
               undefined,
-              this.#compactFloor ? { draft: true } : undefined,
+              this.useFloorFooter ? { draft: true } : undefined,
             ),
         ),
       onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => {
