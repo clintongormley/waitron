@@ -3,6 +3,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import type {
+  CopiedBillRow,
   ReturnedInvoicesQuery,
   ReturnedInvoices,
   ReturnedInvoiceRecord,
@@ -599,19 +600,22 @@ it("lists the bills from before a switch or restore after Returned invoices, pas
   expect(list.canExport).toBe(false);
 });
 
+/** The intervals, returned invoices and copied bills tables; `null` where a list draws none. */
+type Table = HTMLElementTagNameMap["wt-data-table"];
 const pageTables = (el: HandoverIntervalsScreen) => [
-  ...el.shadowRoot!.querySelectorAll("wt-data-table"),
+  el.shadowRoot!.querySelector<Table>(`wt-data-table[viewKey="waitron.handover-intervals.table"]`),
+  el.shadowRoot!.querySelector<Table>(".returned-invoices wt-data-table"),
   el
     .shadowRoot!.querySelector("dashboard-copied-bills-list")!
-    .shadowRoot!.querySelector("wt-data-table")!,
+    .shadowRoot!.querySelector<Table>("wt-data-table"),
 ];
 const panelsOn = (el: HandoverIntervalsScreen) =>
   pageTables(el).map(
-    (table) => table.shadowRoot!.querySelectorAll("[data-first-read-failed]").length,
+    (table) => table?.shadowRoot!.querySelectorAll("[data-first-read-failed]").length ?? 0,
   );
 const drawn = async (el: HandoverIntervalsScreen) => {
   await el.updateComplete;
-  for (const table of pageTables(el)) await table.updateComplete;
+  for (const table of pageTables(el)) await table?.updateComplete;
 };
 const noInvoices = { ...invoicePage, rows: [], total: 0 };
 
@@ -646,7 +650,7 @@ it("shows one panel when every read on the page cannot reach the box, and its Tr
     await drawn(el);
     expect(panelsOn(el)).toEqual([1, 0, 0]);
   });
-  const [intervals, invoices] = pageTables(el);
+  const [intervals] = pageTables(el);
   expect(intervals!.shadowRoot!.querySelector('[data-stage="unreachable"]')).not.toBeNull();
   await userEvent.click(
     intervals!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!,
@@ -656,7 +660,7 @@ it("shows one panel when every read on the page cannot reach the box, and its Tr
   expect(panelsOn(el)).toEqual([0, 0, 0]);
   for (const resolve of pending) resolve();
   await vi.waitFor(() => expect(intervals!.rows).toEqual([row]));
-  await vi.waitFor(() => expect(invoices!.rows).toEqual([invoice]));
+  await vi.waitFor(() => expect(pageTables(el)[1]?.rows).toEqual([invoice]));
   expect(listHandoverIntervals).toHaveBeenCalledTimes(2);
   expect(listReturnedInvoices).toHaveBeenCalledTimes(2);
   expect(listCopiedBills).toHaveBeenCalledTimes(2);
@@ -771,21 +775,36 @@ it("moves keyboard focus from Try again to the page's heading once the intervals
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
 });
 
-it("does not say a list is empty when its read failed and the page's one panel stands for it", async () => {
+it("draws no table for a list whose failed read the page's one panel stands for, and brings it back with its rows", async () => {
   setLocale("en-GB");
   const unreachable = { code: "connection.failed" };
+  const bill: CopiedBillRow = {
+    billId: "b1",
+    openedAt: "2026-11-30T19:00:00Z",
+    markedBy: "emergency_switch",
+    orderNumber: 41,
+    label: null,
+    tables: ["7"],
+    counter: false,
+    total: "48.50",
+    ending: "not_answered",
+    answer: null,
+    invoices: [],
+    oldInvoice: null,
+    twoInvoices: null,
+  };
   const listHandoverIntervals = vi
     .fn()
     .mockRejectedValueOnce(unreachable)
-    .mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" });
+    .mockResolvedValue({ intervals: [row], timeZone: "Europe/Madrid" });
   const listReturnedInvoices = vi
     .fn()
     .mockRejectedValueOnce(unreachable)
-    .mockResolvedValue(noInvoices);
+    .mockResolvedValue(invoicePage);
   const listCopiedBills = vi
     .fn()
     .mockRejectedValueOnce(unreachable)
-    .mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" });
+    .mockResolvedValue({ rows: [bill], timeZone: "Europe/Madrid" });
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
       listHandoverIntervals,
@@ -793,24 +812,23 @@ it("does not say a list is empty when its read failed and the page's one panel s
       listCopiedBills,
     } as unknown as DashboardApi,
   });
+  const bills = el.shadowRoot!.querySelector("dashboard-copied-bills-list")!;
   await vi.waitFor(async () => {
     await drawn(el);
+    await bills.updateComplete;
     expect(panelsOn(el)).toEqual([1, 0, 0]);
+    expect(pageTables(el).map((table) => table !== null)).toEqual([true, false, false]);
   });
-  const sentences = () => pageTables(el).map((table) => table.shadowRoot!.textContent ?? "");
-  const [intervalsText, invoicesText, billsText] = sentences();
-  expect(intervalsText).not.toContain(en["handover_intervals.empty"]);
-  expect(invoicesText).not.toContain(en["returned_invoices.empty"]);
-  expect(billsText).not.toContain(en["copied_bills.empty"]);
+  expect(el.shadowRoot!.querySelector("#returned-invoices-title")?.textContent).toBe(
+    en["returned_invoices.title"],
+  );
+  expect(bills.shadowRoot!.querySelector("h2")?.textContent).toBe(en["copied_bills.title"]);
 
   await userEvent.click(
     pageTables(el)[0]!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!,
   );
-  await vi.waitFor(async () => {
-    await drawn(el);
-    const [intervals, invoices, bills] = sentences();
-    expect(intervals).toContain(en["handover_intervals.empty"]);
-    expect(invoices).toContain(en["returned_invoices.empty"]);
-    expect(bills).toContain(en["copied_bills.empty"]);
-  });
+  await vi.waitFor(() => expect(pageTables(el)[1]?.rows).toEqual([invoice]));
+  await vi.waitFor(() => expect(pageTables(el)[2]?.rows).toEqual([bill]));
+  await drawn(el);
+  expect(panelsOn(el)).toEqual([0, 0, 0]);
 });

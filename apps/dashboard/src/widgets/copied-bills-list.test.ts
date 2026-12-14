@@ -336,10 +336,7 @@ it("hides its unreachable panel while the page shows one, not a failure of its o
     connectionShown: true,
   });
   await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledTimes(1));
-  await vi.waitFor(() => expect(table(el).loading).toBe(false));
-  await table(el).updateComplete;
-  expect(table(el).readError).toBeUndefined();
-  expect(table(el).shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
   await el.retryConnectionRead();
   expect(listCopiedBills).toHaveBeenCalledTimes(2);
   listCopiedBills.mockRejectedValue({ code: "report.failed" });
@@ -353,23 +350,20 @@ it("hides its unreachable panel while the page shows one, not a failure of its o
   expect(listCopiedBills).toHaveBeenCalledTimes(3);
 });
 
-it("does not say there are no bills while the page's panel stands for its failed read", async () => {
+it("draws no table while the page's panel stands for its failed read, and brings it back with its rows", async () => {
   setLocale("en-GB");
   const listCopiedBills = vi
     .fn()
     .mockRejectedValueOnce({ code: "connection.failed" })
-    .mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" });
+    .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" });
   const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
     api: stubApi({ listCopiedBills }),
     connectionShown: true,
   });
-  await vi.waitFor(() => expect(table(el).loading).toBe(false));
-  await el.updateComplete;
-  await table(el).updateComplete;
-  expect(table(el).readError).toBeUndefined();
-  expect(table(el).shadowRoot!.textContent).not.toContain(en["copied_bills.empty"]);
+  await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
+  expect(el.shadowRoot!.querySelector("h2")?.textContent).toBe(en["copied_bills.title"]);
   await el.retryConnectionRead();
   await el.updateComplete;
-  await table(el).updateComplete;
-  expect(table(el).shadowRoot!.textContent).toContain(en["copied_bills.empty"]);
+  expect(rowOf(el, "asking")).not.toBeNull();
 });

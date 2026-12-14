@@ -4,7 +4,7 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -327,59 +327,65 @@ export class HandoverIntervalsScreen extends LitElement {
             >${t("returned_invoices.refresh")}</wt-button
           >
         </div>
-        <wt-data-table
-          aria-label=${t("returned_invoices.title")}
-          customiseColumnsLabel=${t("table.customise_columns")}
-          customiseLabel=${t("table.customise")}
-          restoreColumnsLabel=${t("table.restore_columns")}
-          doneLabel=${t("table.done")}
-          moveColumnLabel=${t("table.move_column")}
-          showColumnLabel=${t("table.show_column")}
-          hideColumnLabel=${t("table.hide_column")}
-          alwaysShownColumnLabel=${t("table.column_always_shown")}
-          lastShownColumnLabel=${t("table.column_last_shown")}
-          columnPositionLabel=${t("table.column_position")}
-          viewKey="waitron.returned-invoices.table"
-          searchable
-          searchLabel=${t("returned_invoices.search")}
-          .searchTerm=${this.invoiceSearch}
-          .serverPaging=${this.invoicePaging}
-          .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
-          previousPageLabel=${t("table.previous_page")}
-          nextPageLabel=${t("table.next_page")}
-          noMatchesMessage=${tableNoMatches()}
-          @wt-query-change=${this.#invoiceQuery}
-          @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
-            event.stopPropagation();
-            if (this.#pages.query !== this.#shownInvoiceQuery) void this.#pages.reload();
-            else this.#pages.move(event.detail.page);
-          }}
-          @keydown=${(event: KeyboardEvent) => {
-            if (
-              event.key === "Enter" &&
-              !belongsToComposition(event) &&
-              event.composedPath()[0] instanceof HTMLInputElement
-            )
-              void this.#pages.reload();
-          }}
-          .rows=${this.invoiceRows}
-          .columns=${this.#invoiceColumns()}
-          .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
-          .loading=${this.invoiceLoading}
-          .loadingMessage=${t("returned_invoices.loading")}
-          .emptyMessage=${this.invoiceError === null ? t("returned_invoices.empty") : ""}
-          .readError=${
-            this.invoiceError && !(intervalsUnreachable && invoicesUnreachable)
-              ? {
-                  ...dashboardReadError(
-                    this.invoiceError.error,
-                    t("returned_invoices.load_failed"),
-                  ),
-                  retry: invoicesUnreachable ? this.#retryConnection : () => this.#pages.reload(),
+        ${
+          intervalsUnreachable && invoicesUnreachable
+            ? nothing
+            : html`<wt-data-table
+                aria-label=${t("returned_invoices.title")}
+                customiseColumnsLabel=${t("table.customise_columns")}
+                customiseLabel=${t("table.customise")}
+                restoreColumnsLabel=${t("table.restore_columns")}
+                doneLabel=${t("table.done")}
+                moveColumnLabel=${t("table.move_column")}
+                showColumnLabel=${t("table.show_column")}
+                hideColumnLabel=${t("table.hide_column")}
+                alwaysShownColumnLabel=${t("table.column_always_shown")}
+                lastShownColumnLabel=${t("table.column_last_shown")}
+                columnPositionLabel=${t("table.column_position")}
+                viewKey="waitron.returned-invoices.table"
+                searchable
+                searchLabel=${t("returned_invoices.search")}
+                .searchTerm=${this.invoiceSearch}
+                .serverPaging=${this.invoicePaging}
+                .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+                previousPageLabel=${t("table.previous_page")}
+                nextPageLabel=${t("table.next_page")}
+                noMatchesMessage=${tableNoMatches()}
+                @wt-query-change=${this.#invoiceQuery}
+                @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
+                  event.stopPropagation();
+                  if (this.#pages.query !== this.#shownInvoiceQuery) void this.#pages.reload();
+                  else this.#pages.move(event.detail.page);
+                }}
+                @keydown=${(event: KeyboardEvent) => {
+                  if (
+                    event.key === "Enter" &&
+                    !belongsToComposition(event) &&
+                    event.composedPath()[0] instanceof HTMLInputElement
+                  )
+                    void this.#pages.reload();
+                }}
+                .rows=${this.invoiceRows}
+                .columns=${this.#invoiceColumns()}
+                .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
+                .loading=${this.invoiceLoading}
+                .loadingMessage=${t("returned_invoices.loading")}
+                .emptyMessage=${t("returned_invoices.empty")}
+                .readError=${
+                  this.invoiceError
+                    ? {
+                        ...dashboardReadError(
+                          this.invoiceError.error,
+                          t("returned_invoices.load_failed"),
+                        ),
+                        retry: invoicesUnreachable
+                          ? this.#retryConnection
+                          : () => this.#pages.reload(),
+                      }
+                    : undefined
                 }
-              : undefined
-          }
-        ></wt-data-table>
+              ></wt-data-table>`
+        }
       </section>
       <dashboard-copied-bills-list
         .api=${this.api}
