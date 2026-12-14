@@ -582,44 +582,69 @@ it("keeps the List order row's outline for keyboard focus only", async () => {
   expect(getComputedStyle(row).outlineStyle).toBe("none");
 });
 
-it.each([true, false])("opens a List order with its row's draft choice (%s)", async (draft) => {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    tables: [
-      seated(
-        draft ? {} : { signals: [ready] },
-        draft
-          ? {
-              unsentDrafts: [
-                {
-                  billId: "wo-4",
-                  billNumber: 1,
-                  ownerId: "p1",
-                  ownerName: "Ana",
-                  lineCount: 2,
-                  savedAt: new Date(now).toISOString(),
-                },
-              ],
-            }
-          : {},
-      ),
-    ],
-    zones: [zone],
-    useFloorFooter: true,
-    now,
-  });
-  const opened = vi.fn();
-  el.addEventListener("open-table", opened);
-  const row = el.shadowRoot!.querySelector(".floor-job-open")!;
-  row.dispatchEvent(
-    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
-  );
-  const action = page.getByRole("button", { name: "Open the order", exact: true });
-  await expect.element(action, { timeout: 2000 }).toBeVisible();
-  await action.click();
-  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
-    draft ? { tableId: "t4", seated: true, draft: true } : { tableId: "t4", seated: true },
-  ]);
-});
+const unsentDraft = {
+  billId: "wo-4",
+  billNumber: 1,
+  ownerId: "p1",
+  ownerName: "Ana",
+  lineCount: 2,
+  savedAt: new Date(now).toISOString(),
+};
+
+it.each([
+  {
+    label: "a Not sent row",
+    over: {},
+    venue: { unsentDrafts: [unsentDraft] },
+    job: "not-sent",
+    unsentIcon: false,
+    detail: { tableId: "t4", seated: true, draft: true },
+  },
+  {
+    label: "a ready row with no unsent dishes",
+    over: { signals: [ready] },
+    venue: {},
+    job: "ready",
+    unsentIcon: false,
+    detail: { tableId: "t4", seated: true },
+  },
+  {
+    label: "a late row that also shows Not sent",
+    over: {
+      timingBand: "overdue" as const,
+      waitingSince: new Date(now - 12 * 60_000).toISOString(),
+    },
+    venue: { unsentDrafts: [unsentDraft] },
+    job: "overdue",
+    unsentIcon: true,
+    detail: { tableId: "t4", seated: true, draft: true },
+  },
+])(
+  "opens a List order with its row's draft choice: $label",
+  async ({ over, venue, job, unsentIcon, detail }) => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [seated(over, venue)],
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+    });
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")];
+    expect(rows.map((row) => row.dataset.job)).toEqual([job]);
+    expect(rows[0]!.querySelector('.floor-job-marks wt-icon[name="floor-unsent"]') !== null).toBe(
+      unsentIcon,
+    );
+    const row = el.shadowRoot!.querySelector(".floor-job-open")!;
+    row.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+    );
+    const action = page.getByRole("button", { name: "Open the order", exact: true });
+    await expect.element(action, { timeout: 2000 }).toBeVisible();
+    await action.click();
+    expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([detail]);
+  },
+);
 
 it("ticks the minutes of a second job even when collection leads the same table", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
