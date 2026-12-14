@@ -167,6 +167,8 @@ export interface StationQueueItem {
 /** One item of the order at another station, shown in this station's card. */
 export interface ElsewhereItem {
   id: string;
+  stationId?: string;
+  courseId?: string | null;
   name: string;
   quantity: string;
   unitName: Record<string, string> | null;
@@ -433,6 +435,7 @@ function stationQueueGroup(
 export async function listStationQueues(
   tx: Transaction,
   stationIds: readonly string[],
+  relatedStations?: readonly string[],
 ): Promise<Map<string, StationQueueGroup[]>> {
   const queues = new Map(stationIds.map((id) => [id, [] as StationQueueGroup[]]));
   if (stationIds.length === 0) return queues;
@@ -514,10 +517,17 @@ export async function listStationQueues(
 
   const orderIds = [...new Set(rows.map((row) => row.orderId))];
   const kitchenNotes = await readOrderKitchenNotes(tx, orderIds);
-  const restOrderIds = [
-    ...new Set(rows.filter((row) => row.showsRestOfOrder).map((row) => row.orderId)),
-  ];
-  const rest: Map<string, RestOfOrderItem[]> = await readRestOfOrder(tx, restOrderIds);
+  const restOrderIds =
+    relatedStations === undefined
+      ? [...new Set(rows.filter((row) => row.showsRestOfOrder).map((row) => row.orderId))]
+      : relatedStations.length === 0
+        ? []
+        : orderIds;
+  const rest: Map<string, RestOfOrderItem[]> = await readRestOfOrder(
+    tx,
+    restOrderIds,
+    relatedStations,
+  );
   const restSoldInEach =
     restOrderIds.length > 0
       ? await VENUE_SERVICE.readLinesSoldInEach(
@@ -570,11 +580,14 @@ export async function listStationQueues(
         items: [],
         ...optional(
           "elsewhere",
-          showsRestOfOrder
+          (relatedStations === undefined ? showsRestOfOrder : relatedStations.length > 0)
             ? (rest.get(row.orderId) ?? [])
                 .filter((item) => item.stationId !== stationId)
                 .map((item) => ({
                   id: item.ticketItemId,
+                  ...(relatedStations === undefined
+                    ? {}
+                    : { stationId: item.stationId, courseId: item.courseId }),
                   name: item.name,
                   quantity: item.quantity,
                   unitName: unitNames.get(item.workingOrderLineId) ?? item.unitName,

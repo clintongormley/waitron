@@ -9,8 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { hashDeviceToken } from "@waitron/identity";
-import { requireDevice, requireDeviceProof } from "./device-session.js";
+import { DEVICE_COOKIE, requireDevice, requireDeviceProof } from "./device-session.js";
+import { mountDeviceApi } from "./device-api.js";
+import { createPairingMode } from "./pairing-mode.js";
 import {
+  deviceProfiles,
   devices,
   kitchenStations,
   kitchenPrintJobs,
@@ -77,6 +80,15 @@ async function stationScreenDevice(values: typeof devices.$inferInsert & { stati
     stationIds: [stationId],
     zoneIds: null,
   });
+}
+
+async function controllingProfile(): Promise<string> {
+  const [row] = await seedDeviceProfiles(suite.db, {
+    name: randomUUID(),
+    formFactor: "kds",
+    capabilities: ["prepare-orders"],
+  });
+  return row!.id;
 }
 
 /** The dark-screen alerts' keys, every station open and the grill the default. */
@@ -201,7 +213,7 @@ describe("station output status", () => {
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "KDS test",
       formFactor: "kds",
-      capabilities: [],
+      capabilities: ["prepare-orders"],
     });
     await stationScreenDevice({
       stationId: f.bar,
@@ -398,7 +410,7 @@ describe("station output status", () => {
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "KDS test",
       formFactor: "kds",
-      capabilities: [],
+      capabilities: ["prepare-orders"],
     });
     await stationScreenDevice({
       stationId: f.grill,
@@ -441,7 +453,7 @@ describe("station output status", () => {
     const [stationProfile] = await seedDeviceProfiles(suite.db, {
       name: "Station screen",
       formFactor: "kds",
-      capabilities: [],
+      capabilities: ["prepare-orders"],
     });
     await stationScreenDevice({
       stationId: f.grill,
@@ -486,7 +498,7 @@ describe("station output status", () => {
     const orderId = await waitingItem(f.venue, f.grill, "2026-10-02T17:50:00.000Z");
     await stationScreenDevice({
       stationId: f.grill,
-      deviceProfileId: await profile(suite.db, "kds"),
+      deviceProfileId: await controllingProfile(),
       label: "Dark",
       tokenHash: "hash",
       lastSeenAt: "2026-10-02T18:00:00.000Z",
@@ -522,7 +534,7 @@ describe("station output status", () => {
     const orderId = await waitingItem(f.venue, f.grill, "2026-10-02T17:50:00.000Z");
     await stationScreenDevice({
       stationId: f.grill,
-      deviceProfileId: await profile(suite.db, "kds"),
+      deviceProfileId: await controllingProfile(),
       label: "Dark",
       tokenHash: "hash",
       lastSeenAt: "2026-10-02T18:00:00.000Z",
@@ -627,6 +639,50 @@ describe("station output status", () => {
     expect((await darkScreenAlertKeys(f)).sort()).toEqual(
       [`station.screens_dark:${f.grill}`, `station.screens_dark:${f.bar}`].sort(),
     );
+  });
+
+  it("Station settings alerts while the only screen is watching, then clears on Control", async () => {
+    const f = await setup();
+    await waitingItem(f.venue, f.grill, "2026-10-02T18:00:00.000Z");
+    const [profile] = await seedDeviceProfiles(suite.db, {
+      name: "Kitchen display",
+      formFactor: "kds",
+      capabilities: ["prepare-orders"],
+    });
+    const token = randomUUID();
+    const id = await stationScreenDevice({
+      stationId: f.grill,
+      deviceProfileId: profile!.id,
+      label: "Kitchen screen",
+      tokenHash: hashDeviceToken(token),
+    });
+    const app = new Hono();
+    mountDeviceApi(
+      app,
+      {
+        db: suite.db,
+        cfg: f.venue.cfg,
+        secureCookies: false,
+        pairingMode: createPairingMode(),
+      },
+      () => {},
+    );
+    const report = async (choice: string) => {
+      const read = await app.request(`/api/device/station-screen?${choice}`, {
+        headers: { cookie: `${DEVICE_COOKIE}=${id}.${token}` },
+      });
+      expect(read.status).toBe(200);
+      return darkScreenAlertKeys(f);
+    };
+
+    expect(await report(`control=${f.grill}`)).toEqual([]);
+    expect(await report(`control=&watch=${f.grill}`)).toEqual([`station.screens_dark:${f.grill}`]);
+    expect(await report(`control=${f.grill}`)).toEqual([]);
+    await suite.db
+      .update(deviceProfiles)
+      .set({ capabilities: [] })
+      .where(eq(deviceProfiles.id, profile!.id));
+    expect(await darkScreenAlertKeys(f)).toEqual([`station.screens_dark:${f.grill}`]);
   });
 
   describe("no screen is normal", () => {
@@ -972,7 +1028,7 @@ it.each(["station", "pass", "pass_monitor"] as const)(
     const id = await kitchenScreenDevice(
       suite.db,
       {
-        deviceProfileId: await profile(suite.db, "kds"),
+        deviceProfileId: await controllingProfile(),
         label: "Kitchen display",
         tokenHash: hashDeviceToken(token),
         lastSeenAt: "2026-10-02T18:00:00.000Z",

@@ -91,20 +91,18 @@ export const ALERT_MESSAGES: Readonly<
       "La impressora {printer} de l’estació predeterminada {station} no ha tornat a imprimir des que s’hi va encallar una faena. L’estació predeterminada no es pot tancar. Repara la impressora i, mentrestant, consulta les comandes de {station} a la pantalla de l’estació o a la vista d’estació de la caixa.",
   },
   "station.screens_dark": {
-    en: "{station} has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view. Closing {station} on the Prep stations page sends new work elsewhere, but does not move the dishes already waiting.",
-    es: "{station} tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV. Cerrar {station} en la página de Estaciones de preparación envía el trabajo nuevo a otro sitio, pero no mueve los platos que ya esperan.",
-    "ca-ES":
-      "{station} té plats pendents i fa més de tres minuts que no es connecta cap de les seves pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
-    "ca-ES-valencia":
-      "{station} té plats pendents i fa més de tres minuts que no es connecta cap de les seues pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa. Si tanques {station} a Estacions de preparació, les comandes noves aniran a un altre lloc. Els plats que ja hi esperen s’hi quedaran.",
+    en: "{station} has dishes waiting and no active kitchen display is controlling it.",
+    es: "{station} tiene platos pendientes y ninguna pantalla de cocina activa la controla.",
+    "ca-ES": "{station} té plats pendents i cap pantalla de cuina activa la controla.",
+    "ca-ES-valencia": "{station} té plats pendents i cap pantalla de cuina activa la controla.",
   },
   "station.default_screens_dark": {
-    en: "{station}, the default station, has dishes waiting, and none of its station screens has checked in for over three minutes. Check the screen; until then, read its tickets on the till's station view.",
-    es: "{station}, la estación predeterminada, tiene platos pendientes y ninguna de sus pantallas de estación se ha conectado en más de tres minutos. Revisa la pantalla; mientras tanto, consulta sus comandas en la vista de estación del TPV.",
+    en: "{station}, the default station, has dishes waiting and no active kitchen display is controlling it.",
+    es: "{station}, la estación predeterminada, tiene platos pendientes y ninguna pantalla de cocina activa la controla.",
     "ca-ES":
-      "{station}, l’estació predeterminada, té plats pendents i fa més de tres minuts que no es connecta cap de les seves pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
+      "{station}, l’estació predeterminada, té plats pendents i cap pantalla de cuina activa la controla.",
     "ca-ES-valencia":
-      "{station}, l’estació predeterminada, té plats pendents i fa més de tres minuts que no es connecta cap de les seues pantalles d’estació. Revisa la pantalla. Mentrestant, consulta les comandes a la vista d’estació de la caixa.",
+      "{station}, l’estació predeterminada, té plats pendents i cap pantalla de cuina activa la controla.",
   },
   "kitchen_screen.pass_dark": {
     en: "Pass {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",

@@ -37,9 +37,12 @@ export const PASS_COLUMNS: ColumnState = {
 const VERSION = 1;
 
 /** No key without a venue and a device, so layouts never share storage across absent identity. */
-function keyOf({ venueId, deviceId, screen, stationId }: ColumnScope): string | null {
+export function kitchenDeviceStorageKey(
+  namespace: string,
+  { venueId, deviceId, screen, stationId }: ColumnScope,
+): string | null {
   if (venueId === "" || deviceId === "") return null;
-  return `waitron.kitchenColumns.v1.${JSON.stringify([venueId, deviceId, screen, stationId ?? ""])}`;
+  return `waitron.${namespace}.v1.${JSON.stringify([venueId, deviceId, screen, stationId ?? ""])}`;
 }
 
 function copy(state: ColumnState): ColumnState {
@@ -96,7 +99,7 @@ export function readColumnState(
   scope: ColumnScope,
   defaults: ColumnState,
 ): ColumnState {
-  const key = keyOf(scope);
+  const key = kitchenDeviceStorageKey("kitchenColumns", scope);
   if (key === null) return copy(defaults);
   let raw: string | null;
   try {
@@ -113,7 +116,7 @@ export function saveColumnState(
   scope: ColumnScope,
   state: ColumnState,
 ): void {
-  const key = keyOf(scope);
+  const key = kitchenDeviceStorageKey("kitchenColumns", scope);
   if (key === null) return;
   const { order, hidden, collapsed } = state;
   try {

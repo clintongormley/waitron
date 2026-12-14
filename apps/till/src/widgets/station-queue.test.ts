@@ -154,6 +154,75 @@ afterEach(resetPage);
 afterEach(cleanupWidgets);
 
 describe("till-station-queue", () => {
+  it("puts the card's course first in Also on this order on the dedicated Station board", async () => {
+    const course = { id: "main", name: "Main", displayOrder: 1 };
+    const starter = { id: "starter", name: "Starter", displayOrder: 0 };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        {
+          ...withElsewhere,
+          items: [
+            ...withElsewhere.items.map((item) => ({ ...item, course })),
+            {
+              ...withElsewhere.items[0]!,
+              id: "starter-dish",
+              workingOrderLineId: "starter-line",
+              course: starter,
+            },
+          ],
+          elsewhere: withElsewhere.elsewhere!.map((item) => ({
+            ...item,
+            stationId: "st-grill",
+            courseId:
+              item.id === "other-steak" ? "main" : item.id === "other-burger" ? "starter" : null,
+          })),
+        },
+      ],
+      stationId: "st-1",
+    });
+    Object.assign(el, { relatedStationColours: new Map([["st-grill", "teal"]]) });
+    el.requestUpdate();
+    await el.updateComplete;
+    const related = [...el.shadowRoot!.querySelectorAll("[data-elsewhere-item]")];
+    expect(related.map((item) => item.getAttribute("data-elsewhere-item"))).toEqual([
+      "other-burger",
+      "other-steak",
+      "other-fries",
+    ]);
+    expect(
+      related[0]!.querySelector("[data-station-colour]")?.getAttribute("data-station-colour"),
+    ).toBe("teal");
+    expect(related[0]!.querySelector("button, wt-button")).toBeNull();
+  });
+
+  it("keeps related dishes inside the rounded card and aligns their state at the right", async () => {
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [withElsewhere],
+      stationId: "st-1",
+      advanceOnly: true,
+      columns: { ...STATION_COLUMNS, hidden: [...STATION_COLUMNS.hidden, "overview"] },
+      relatedStationColours: new Map(),
+    });
+    const dish = el.shadowRoot!.querySelector('[data-elsewhere-item="other-steak"]')!;
+    const section = dish.closest("section")!;
+    const card = section.closest("article")!;
+    const name = dish.querySelector(".elsewhere-name")!;
+    const station = dish.querySelector(".elsewhere-station")!;
+    const state = dish.querySelector(".elsewhere-state")!;
+    const row = dish.getBoundingClientRect();
+    const stateBox = state.getBoundingClientRect();
+    expect.soft(stateBox.right).toBeCloseTo(row.right, 0);
+    expect
+      .soft(getComputedStyle(section).borderBottomLeftRadius)
+      .toBe(getComputedStyle(card).borderBottomLeftRadius);
+    expect
+      .soft(getComputedStyle(name).color)
+      .toBe(getComputedStyle(card.querySelector(".ticket-head")!).color);
+    expect.soft(getComputedStyle(station).fontWeight).toBe("400");
+    expect(getComputedStyle(name).fontSize).toBe("17px");
+  });
+
   it("rail shows other stations' dishes and their progress without bump controls", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [withElsewhere],

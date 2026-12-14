@@ -33,6 +33,7 @@ import { themeLabels } from "./theme-chooser.js";
 export interface KitchenHeaderControls {
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
+  stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
 export interface KitchenHeaderBoard {
@@ -282,6 +283,19 @@ export class TillKitchenDeviceHeader extends LitElement {
                 },
               })}
             </div>`
+          : nothing
+      }
+      ${
+        this.board.controls.stations
+          ? html`<wt-menu-row
+              action
+              chevron
+              data-kitchen-stations
+              data-keep-open
+              .label=${t("station.title")}
+              .value=${this.board.controls.stations.summary}
+              @click=${() => this.board.controls.stations!.open(this.menu)}
+            ></wt-menu-row>`
           : nothing
       }
       <hr />

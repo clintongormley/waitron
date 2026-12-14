@@ -270,6 +270,7 @@ export interface QueueGroup {
 export interface DeviceWorkedStation {
   id: string;
   name: string;
+  colour?: import("@waitron/shared").StationColour;
   available: boolean;
   switchedOff?: boolean;
   today: {
@@ -285,6 +286,7 @@ export interface DeviceWorkedStation {
 }
 /** `GET /api/device/station-screen` success: the display's station slots and queues. */
 export interface DeviceStationScreen {
+  canControl?: boolean;
   stations: (
     | (DeviceWorkedStation & { available: true })
     | (DeviceWorkedStation & { available: false; switchedOff: true })
@@ -639,9 +641,29 @@ export class KitchenApi extends DeviceSessionApi {
   ): Promise<void> {
     await this.#request<void>(`/api/ticket-items/${itemId}/advance`, "POST", { to, stationId });
   }
-  getDeviceStationScreen(options: ReadOptions = {}): Promise<DeviceStationScreen> {
+  getDeviceStationScreen(
+    options: ReadOptions & { control?: readonly string[]; watch?: readonly string[] } = {},
+  ): Promise<DeviceStationScreen> {
+    const params = new URLSearchParams();
+    for (const key of ["control", "watch"] as const) {
+      const ids = options[key];
+      if (ids === undefined) continue;
+      for (const id of ids.length > 0 ? ids : [""]) params.append(key, id);
+    }
     return this.#request<DeviceStationScreen>(
-      "/api/device/station-screen",
+      `/api/device/station-screen${params.size === 0 ? "" : `?${params}`}`,
+      "GET",
+      undefined,
+      options.signal,
+    );
+  }
+  getDeviceStationWatchBoard(
+    stationIds: readonly string[],
+    options: ReadOptions = {},
+  ): Promise<DevicePassBoard> {
+    const params = new URLSearchParams(stationIds.map((id) => ["stationId", id]));
+    return this.#request(
+      `/api/device/station-watch-board?${params}`,
       "GET",
       undefined,
       options.signal,

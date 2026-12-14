@@ -19,6 +19,7 @@
     "./dashboard/season-tint": "./src/dashboard/season-tint.ts",
     "./dashboard/calendar-colours": "./src/dashboard/calendar-colours.ts",
     "./dashboard/period-colour-styles": "./src/dashboard/period-colour-styles.ts",
+    "./dashboard/station-colour-styles": "./src/dashboard/station-colour-styles.ts",
     "./dashboard/calendar-day-box": "./src/dashboard/calendar-day-box.ts",
     "./dashboard/live-queries": "./src/dashboard/live-queries.ts",
     "./painter": "./src/dashboard/painter.ts",

@@ -13,6 +13,32 @@ import "./errors.js";
 // The transaction handle is the database handle (withTransaction); sightings stay with that
 // open venue and remain useful when the full disk refuses the persisted stamp.
 const liveSightings = new WeakMap<Transaction, Map<string, string>>();
+const stationSightings = new WeakMap<
+  Transaction,
+  Map<string, { profileId: string; stations: ReadonlySet<string>; at: string }>
+>();
+
+export function reportStationControl(
+  tx: Transaction,
+  device: DeviceBinding,
+  stationIds: readonly string[],
+): void {
+  let sightings = stationSightings.get(tx);
+  if (sightings === undefined) {
+    sightings = new Map();
+    stationSightings.set(tx, sightings);
+  }
+  sightings.set(device.deviceId, {
+    profileId: device.deviceProfileId,
+    stations: new Set(stationIds),
+    at: nowIso(),
+  });
+}
+
+export function stationControlSighting(tx: Transaction, deviceId: string, profileId: string) {
+  const report = stationSightings.get(tx)?.get(deviceId);
+  return report?.profileId === profileId ? report : undefined;
+}
 
 export function lastDeviceSighting(
   tx: Transaction,

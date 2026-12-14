@@ -6,7 +6,12 @@ import { ContentLanguageController, type WtSegmentedControl } from "@waitron/ui"
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
-import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/shared";
+import {
+  classifyBand,
+  conjunctionList,
+  thousandthsToDecimal,
+  type StationColour,
+} from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
@@ -49,6 +54,7 @@ import type {
   StationQueueItem,
 } from "../api/client.js";
 import { stationQueueStyles } from "./station-queue-styles.js";
+import { alsoOnThisOrder, alsoOnThisOrderStyles } from "./also-on-this-order.js";
 import type { TicketState } from "../api/kitchen-api.js";
 
 const NOTICE_ICONS: Record<`notice-${KitchenNoticeKind}`, string> = {
@@ -191,6 +197,7 @@ export class TillStationQueue extends LitElement {
     kitchenHelpStyles,
     kitchenBoardStyles,
     stationQueueStyles,
+    alsoOnThisOrderStyles,
   ];
 
   @property({ attribute: false }) groups: MergedQueueGroup[] = [];
@@ -210,6 +217,10 @@ export class TillStationQueue extends LitElement {
   /** The device's layout, owned by the screen: a heading tap only asks, through `toggle-column`. */
   @property({ attribute: false }) columns: ColumnState = STATION_COLUMNS;
   @property({ attribute: false }) deviceHeader?: KitchenHeaderBoard;
+  @property({ attribute: false }) relatedStationColours?: ReadonlyMap<
+    string,
+    StationColour | undefined
+  >;
 
   /** Re-renders while the display sits idle, so a ticket can climb fresh → warm → overdue → forgotten
    *  between the container's own refreshes. */
@@ -541,25 +552,6 @@ export class TillStationQueue extends LitElement {
     );
   }
 
-  #elsewhere(group: StationQueueGroup, tag: string): TemplateResult | typeof nothing {
-    if (!group.elsewhere?.length) return nothing;
-    return html`<section class="elsewhere" data-elsewhere=${group.orderId}>
-      <h3 class="elsewhere-head">${t("station.elsewhere")}${tag}</h3>
-      <ul class="elsewhere-lines">
-        ${group.elsewhere.map(
-          (item) =>
-            html`<li data-elsewhere-item=${item.id}>
-              <span class="elsewhere-name">${dishLine(item, item.name)}</span>
-              <span class="elsewhere-station">${item.stationName}</span>
-              <span class="elsewhere-state"
-                >${item.held ? t("station.elsewhere_held") : t(`station.state.${item.state}` as const)}</span
-              >
-            </li>`,
-        )}
-      </ul>
-    </section>`;
-  }
-
   #courseSection(
     section: CourseSection,
     row: (members: StationQueueItem[]) => TemplateResult,
@@ -750,6 +742,7 @@ export class TillStationQueue extends LitElement {
         this.#dishParts(members[0]!, members.length),
       );
     const { sections } = card;
+    const courses = new Set(sections.map(({ course }) => course?.id ?? null));
     // One shared course is named in the heading; its dishes keep their `.course` wrapper (D5).
     const sharedCourse = sections.length === 1 ? sections[0]!.course : null;
     // On a card merging bills, each bill's facts and actions name their bill (D11).
@@ -801,7 +794,8 @@ export class TillStationQueue extends LitElement {
         ${stage === undefined ? nothing : this.#wholeTicket(first)}
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
         ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
-        ${goesWith(card)} ${card.orders.map((order) => this.#elsewhere(order, tag(order)))}
+        ${this.relatedStationColours === undefined ? goesWith(card) : nothing}
+        ${card.orders.map((order) => alsoOnThisOrder(order, tag(order), this.relatedStationColours, courses))}
       `,
       actions: card.orders.flatMap((order) => [
         this.#collectAction(order, tag(order)),

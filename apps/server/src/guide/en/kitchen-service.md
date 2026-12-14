@@ -252,10 +252,17 @@ and choose **Reprint** on the failed slip to get the updated instructions on pap
 A dish leaves the station screens as soon as the waiter marks it served; one served in part stays,
 showing only what is left.
 
-When a card has a dish that started without waiting for the pass, and its group has dishes for the
-pass, the card shows, under its dishes, **Goes with** and the names of those dishes' stations, such
-as **Goes with Grill and Pastry**
-([Make a station wait for the pass](kitchen-service.md#station-waits)).
+On a kitchen display, open **☰ → Stations** to decide what you work on here. Choose **Control** for
+stations whose dishes you prepare, **Watch** to see related dishes under **Also on this order**, or
+**Off** to hide a station here. For example, control Kitchen and watch Deli prep to see how its part
+of the same order is coming along. If you only watch stations, you see their orders on the
+**View only** Pass display. The choices are saved on this device. A profile without **Marks dishes
+ready** offers **Watch** and **Off**.
+
+On the till’s Station screen, **Goes with Grill and Pastry** means those stations have dishes for
+the pass in the same group. The station editor’s **Also list the order’s dishes from other stations**
+switch applies to tickets and the till’s Station screen.
+[Make a station wait for the pass](kitchen-service.md#station-waits)
 
 ## Work the pass {#pass-screen}
 
@@ -457,8 +464,8 @@ closes for today, starts there at once, and its ticket says **From Grill**. Move
 that waits, it keeps waiting.
 
 A dish that does not wait for the pass starts at once. When its group also has dishes for the pass,
-waiting for it or fired by it and not yet served, the dish's ticket and its card on the station's
-screen say **Goes with** and the names of those dishes' stations, such as **Goes with Grill and
+waiting for it or fired by it and not yet served, the dish’s ticket and its card on the till’s
+Station screen say **Goes with** and the names of those dishes' stations, such as **Goes with Grill and
 Pastry**: send it out with those dishes, not on its own. An advance HOLD
 ticket never says it. A ticket says it as things stand when it prints; a reprint checks again.
 

@@ -1317,7 +1317,7 @@ it.each([390, 1280])(
       expect(fields.map((field) => field.hint)).toEqual(["", "", "", ""]);
       expect(restSwitch(el).label).toBe("Also list the order's dishes from other stations");
       expect($(el, "[data-test=rest-of-order-hint]")!.textContent).toBe(
-        "On this station's tickets and station screen",
+        "On tickets and the till’s Station screen",
       );
       expect(movedField(el).label).toBe("Print a slip when sent dishes move table");
     } finally {

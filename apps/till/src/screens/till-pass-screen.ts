@@ -189,6 +189,7 @@ export class TillPassScreen extends LitElement {
   @property({ attribute: false }) serverOrigin?: string;
   @property({ attribute: false }) initialBoard?: DevicePassBoard;
   @property({ attribute: false }) deviceHeader?: KitchenHeaderControls;
+  @property({ attribute: false }) watchedStationIds?: readonly string[];
 
   @state() private board: PassBoard = emptyBoard();
   @state() private selected: BoardId | null = null;
@@ -324,9 +325,13 @@ export class TillPassScreen extends LitElement {
     const request = ++this.#request;
     try {
       const result: DevicePassBoard =
-        boardId === "pass"
-          ? await this.api.getDevicePassBoard({ signal })
-          : await this.api.getDevicePassMonitorBoard({ signal });
+        this.watchedStationIds !== undefined
+          ? await this.api.getDeviceStationWatchBoard(this.watchedStationIds, {
+              signal: signal ?? this.#refreshLifetime.signal,
+            })
+          : boardId === "pass"
+            ? await this.api.getDevicePassBoard({ signal })
+            : await this.api.getDevicePassMonitorBoard({ signal });
       if (request < this.#appliedRequest || !this.#isCurrent(boardId)) return;
       this.#appliedRequest = request;
       this.#adoptBoard(result);
@@ -338,11 +343,11 @@ export class TillPassScreen extends LitElement {
         this.#tableChangedNext = null;
       }
     } catch (error) {
-      if (
-        probe &&
-        this.#onDevice() &&
-        (error as { code?: string } | null)?.code === "device.unauthorized"
-      ) {
+      const checkDevice =
+        this.watchedStationIds === undefined
+          ? probe && this.#onDevice()
+          : request >= this.#appliedRequest && this.#isCurrent(boardId);
+      if (checkDevice && (error as { code?: string } | null)?.code === "device.unauthorized") {
         this.dispatchEvent(
           new CustomEvent("device-unauthorized", { bubbles: true, composed: true }),
         );
@@ -593,6 +598,7 @@ export class TillPassScreen extends LitElement {
   }
 
   #title(): string {
+    if (this.watchedStationIds !== undefined) return this.deviceName ?? "";
     return this.#onDevice() && !this.deviceHeader ? (this.deviceName ?? "") : t("expo.title");
   }
 

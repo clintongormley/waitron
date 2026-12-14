@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "../test-helpers.js";
+import { cleanup, host, mount, textRects } from "../test-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtButton } from "./wt-button.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -46,6 +46,11 @@ test("paints a full menu action from the row tokens and puts the value before it
   expect(getComputedStyle(button).fontWeight).toBe("400");
   expect(icon.getBoundingClientRect().left - value.getBoundingClientRect().right).toBeCloseTo(6);
   expect(icon.shadowRoot!.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  host.style.width = "220px";
+  row.setAttribute("value", "Soon · A\u00a0longer\u00a0value");
+  await (row as WtMenuRow).updateComplete;
+  const [first, second] = textRects(value);
+  expect(second?.right).toBeCloseTo(first!.right, 0);
 });
 
 test("keeps 8 px above and below a label that wraps, and a one-line row at its minimum height", async () => {

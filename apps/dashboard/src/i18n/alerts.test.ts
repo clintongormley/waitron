@@ -74,13 +74,8 @@ it.each(["ca-ES", "ca-ES-valencia"])("names the disconnected print agent in %s",
   );
 });
 
-it("explains station output failures in English and Spanish without promising rerouting", () => {
-  for (const code of [
-    "station.printer_down",
-    "station.default_printer_down",
-    "station.screens_dark",
-    "station.default_screens_dark",
-  ]) {
+it("explains station printer failures in English and Spanish without promising rerouting", () => {
+  for (const code of ["station.printer_down", "station.default_printer_down"]) {
     const en = alertMessage(code, { station: "Grill", printer: "Epson" }, "en");
     const es = alertMessage(code, { station: "Grill", printer: "Epson" }, "es");
     expect(en, code).toContain("Grill");
@@ -101,11 +96,18 @@ it("describes an open or closed station in the Catalan kitchen alerts", () => {
   ).toContain("si una estació està tancada");
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("words the station screen delay naturally in %s", (locale) => {
-  for (const code of ["station.screens_dark", "station.default_screens_dark"])
-    expect(alertMessage(code, { station: "Grill" }, locale), code).toContain(
-      "fa més de tres minuts que no es connecta cap de les",
-    );
+it.each([
+  ["en-GB", "Grill has dishes waiting", "no active kitchen display is controlling it"],
+  ["es-ES", "Grill tiene platos pendientes", "ninguna pantalla de cocina activa la controla"],
+  ["ca-ES", "Grill té plats pendents", "cap pantalla de cuina activa la controla"],
+  ["ca-ES-valencia", "Grill té plats pendents", "cap pantalla de cuina activa la controla"],
+])("names the station with work and no controlling display in %s", (locale, waiting, control) => {
+  const normal = alertMessage("station.screens_dark", { station: "Grill" }, locale);
+  const fallback = alertMessage("station.default_screens_dark", { station: "Grill" }, locale);
+  expect(normal).toContain(waiting);
+  expect(normal).toContain(control);
+  expect(fallback).toContain(control);
+  expect(fallback).toContain("Grill");
 });
 
 it("names a dark pass screen or monitor and points to the till's Pass view", () => {
