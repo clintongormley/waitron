@@ -3007,4 +3007,42 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(retryOf(panel(el))).toBe(retry);
     expect(el.shadowRoot!.activeElement).toBe(retry);
   });
+
+  it.each([
+    ["floats over the kept rows when a later read of the box fails", true],
+    ["returns to the page when its Try again brings the box's read back", false],
+  ])(
+    "keeps focus on the page's Try again while the alerts and the network cannot reach the box and the panel %s",
+    async (_case, floats) => {
+      const getBoxHealth = vi.fn().mockResolvedValue(health());
+      const api = stubApi({
+        getBoxHealth,
+        listAlerts: vi.fn().mockRejectedValue(unreachable),
+        getBoxNetwork: vi.fn().mockRejectedValue(unreachable),
+      });
+      const { el } = await mount(api);
+      const floating = () =>
+        notice(el) ? getComputedStyle(notice(el)!).position === "absolute" : null;
+      await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+      if (!floats) {
+        getBoxHealth.mockRejectedValueOnce(unreachable);
+        api.liveData.refresh();
+        await expect.poll(floating).toBe(true);
+      }
+      expect(floating()).toBe(!floats);
+      retryOf(panel(el))!.focus();
+      if (floats) {
+        getBoxHealth.mockRejectedValue(unreachable);
+        api.liveData.refresh();
+      } else {
+        await userEvent.keyboard("{Enter}");
+      }
+      await expect.poll(floating).toBe(floats);
+      await expect.poll(() => retryOf(panel(el))?.hasAttribute("loading")).toBe(false);
+      await flush(el);
+      expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(el.shadowRoot!.activeElement).toBe(retryOf(panel(el)));
+    },
+  );
 });
