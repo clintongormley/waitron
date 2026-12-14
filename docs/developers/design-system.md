@@ -1505,7 +1505,8 @@ scroller. Both options default off. A component that sticks its own row at the t
 scrolling body sets `--wt-tabs-sticky-height` on its host to that row's height plus 1 px, as
 `TillUseHeight` does, so a focused field stops below it.
 
-`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot.
+`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot
+and, with `back-label`, the back arrow.
 The restore time check uses that part to place the language links at the trailing edge.
 
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
