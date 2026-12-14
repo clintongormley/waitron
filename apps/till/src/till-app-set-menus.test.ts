@@ -10,6 +10,7 @@ import {
   resetAllergyFixture,
   till as tillOf,
 } from "../test/allergy-app-fixture.js";
+import type { WtMenuRow } from "@waitron/ui";
 import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { setMenuCopyOf } from "@waitron/shared";
@@ -1168,10 +1169,14 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
   await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
   const picker = screen.shadowRoot!.querySelector("[data-set-menu-discount-picker]")!;
-  const choices = [...picker.querySelectorAll("[data-discount-menu-key] wt-menu-row")];
+  const choices = [...picker.querySelectorAll<WtMenuRow>("[data-discount-menu-key] wt-menu-row")];
   expect(choices.map(({ label }) => label)).toEqual(["Daily menu 1", "Daily menu 2"]);
-  const firstMenu = picker.querySelector('[data-discount-menu-key="daily-1"] wt-menu-row');
-  const secondMenu = picker.querySelector('[data-discount-menu-key="daily-2"] wt-menu-row');
+  const firstMenu = picker.querySelector<WtMenuRow>(
+    '[data-discount-menu-key="daily-1"] wt-menu-row',
+  );
+  const secondMenu = picker.querySelector<WtMenuRow>(
+    '[data-discount-menu-key="daily-2"] wt-menu-row',
+  );
   expect(firstMenu?.description).toBe("Sirloin");
   expect(secondMenu?.description).toBe("");
 });
