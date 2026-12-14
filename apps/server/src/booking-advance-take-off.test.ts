@@ -13,10 +13,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
-import { AppError, businessDayAt } from "@waitron/shared";
+import { AppError, businessDayAt, saleId as brandSaleId } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
 import { closedBillMoney } from "./closed-bill-money.js";
+import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -164,6 +165,18 @@ describe("Take off a booking's payment", () => {
     const card = balance.payments.find((payment) => payment.method === "card");
     expect(booking).toMatchObject({ refundableWithoutOwing: "0.00" });
     expect(card).toMatchObject({ refundableWithoutOwing: "0.00" });
+  });
+
+  it("E2 closed: its receipt lists the €400 card and not the booking's payment, which is on its own ticket", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pay(billId, "card", "400.00")).status).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
+    const rest = await restOf(billId);
+
+    expect(
+      await inTx(venue, (tx) => readReceiptPayments(tx, brandSaleId(rest!.id), billId, true)),
+    ).toEqual({ payments: [expect.objectContaining({ method: "card", amount: "400.00" })] });
   });
 
   it("after Take off, readPaymentsByBill counts the payment and the bill owes 400.00", async () => {

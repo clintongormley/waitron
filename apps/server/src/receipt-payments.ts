@@ -1,6 +1,12 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { billPayments, tenders, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  invoiceCorrectionRefunds,
+  refunds as refundRows,
+  tenders,
+  type Transaction,
+} from "@waitron/db";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
 import { payments } from "@waitron/payments";
 import { centsToDecimal, compareDecimal, type Decimal, type SaleId } from "@waitron/shared";
@@ -92,16 +98,50 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
+/** The completed refunds of the sales `ids`' tenders that no correction names, oldest first, the
+ * refunds `keptCentsSql` takes off a sale's tenders for no correction. A correction's refund is
+ * listed only where a caller passes it as `settledRefunds`. */
+async function uncorrectedTenderRefunds(
+  tx: Transaction,
+  ids: readonly SaleId[],
+): Promise<TenderRefund[]> {
+  return tx
+    .select({
+      tenderId: refundRows.tenderId,
+      method: refundRows.method,
+      appliedAmount: refundRows.appliedAmount,
+      tipAmount: refundRows.tipAmount,
+    })
+    .from(refundRows)
+    .where(
+      and(
+        inArray(refundRows.saleId, [...ids]),
+        isNotNull(refundRows.tenderId),
+        // The unary `+`, as in `keptCentsSql`.
+        sql`+${refundRows.state} = 'completed'`,
+        notExists(
+          tx
+            .select({ id: invoiceCorrectionRefunds.tenderRefundId })
+            .from(invoiceCorrectionRefunds)
+            .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
+        ),
+      ),
+    )
+    .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);
+}
+
 /** The payments of the sales `saleIds`, whose tenders were taken as bill payments, in the order
- * they were taken. Each `settledRefunds` refund is listed on its tender's payment, and taken off its
- * amount; a payment they give back whole is left off, as settling leaves off a bill payment given
- * back whole (`receivedHoldsMoney`). */
+ * they were taken. Each completed refund of a tender that no correction names, then each
+ * `settledRefunds` refund, is listed on its tender's payment, and taken off its amount; a payment
+ * they give back whole is left off, as settling leaves off a bill payment given back whole
+ * (`receivedHoldsMoney`). */
 export async function readBillTenderLines(
   tx: Transaction,
   saleIds: SaleId | readonly SaleId[],
   settledRefunds: readonly TenderRefund[] = [],
 ): Promise<BillTenderLine[]> {
   const ids = typeof saleIds === "string" ? [saleIds] : saleIds;
+  const givenBack = [...(await uncorrectedTenderRefunds(tx, ids)), ...settledRefunds];
   const rows = await tx
     .select({
       ...BILL_TENDER_COLUMNS,
@@ -123,7 +163,7 @@ export async function readBillTenderLines(
     rows.map((row) => ({ id: row.billPaymentId })),
   );
   return rows.flatMap((row) => {
-    const later = settledRefunds.filter((refund) => refund.tenderId === row.tenderId);
+    const later = givenBack.filter((refund) => refund.tenderId === row.tenderId);
     const sum = (pick: (refund: GivenRefund) => number) =>
       later.reduce((total, refund) => total + pick(refund), 0);
     const amount = row.amount - sum((refund) => refund.appliedAmount + refund.tipAmount);
@@ -139,11 +179,13 @@ export async function readBillTenderLines(
 }
 
 /** The bill's received payments, oldest first, net of completed refunds (one given back whole is
- * left off), and what each received payment has kept of its applied money. A payment that paid an
+ * left off), and what each received payment has kept of its applied money; with `untendered`, only
+ * those no tender names, which a settled sale's tenders do not hold. A payment that paid an
  * advance is left out: its money is on its own ticket, and the amount due has it taken off. */
-async function readUnsettledBill(
+async function readReceivedPayments(
   tx: Transaction,
   workingOrderId: string,
+  untendered: boolean,
 ): Promise<{ lines: BillTenderLine[]; keptApplied: Decimal[] }> {
   const rows = await tx
     .select(BILL_TENDER_COLUMNS)
@@ -155,6 +197,14 @@ async function readUnsettledBill(
         eq(billPayments.workingOrderId, workingOrderId),
         eq(billPayments.state, "received"),
         paidNoAdvance,
+        untendered
+          ? notExists(
+              tx
+                .select({ id: tenders.id })
+                .from(tenders)
+                .where(eq(tenders.billPaymentId, billPayments.id)),
+            )
+          : undefined,
       ),
     )
     .orderBy(billPayments.receivedAt, sql`${billPayments}.rowid`);
@@ -189,10 +239,11 @@ export function owing(owed: Decimal): { owed?: string } {
 
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
- * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them, and owes what
- * its bill's {@link closedBillMoney} says; an issued,
- * unsettled sale of an order lists its bill's received payments that still hold money, net of
- * completed refunds, and owes its amount due less their applied money.
+ * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them, then its bill's
+ * received payments no tender names that still hold money, net of completed refunds, and owes
+ * what its bill's {@link closedBillMoney} says; an issued, unsettled sale of an order lists its
+ * bill's received payments that still hold money, net of completed refunds, and owes its amount
+ * due less their applied money.
  */
 export async function readReceiptPayments(
   tx: Transaction,
@@ -205,11 +256,14 @@ export async function readReceiptPayments(
   if (settled) {
     const closed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId);
     return {
-      ...listed(await readBillTenderLines(tx, saleId, settledRefunds)),
+      ...listed([
+        ...(await readBillTenderLines(tx, saleId, settledRefunds)),
+        ...(await readReceivedPayments(tx, workingOrderId, true)).lines,
+      ]),
       ...(closed === undefined ? {} : owing(centsToDecimal(closed.owed))),
     };
   }
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;
-  const { lines, keptApplied } = await readUnsettledBill(tx, workingOrderId);
+  const { lines, keptApplied } = await readReceivedPayments(tx, workingOrderId, false);
   return { ...listed(lines), ...owing(owedOf(amountDue, keptApplied)) };
 }

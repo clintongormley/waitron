@@ -305,11 +305,16 @@ describe("a full invoice made from the table's ticket after Give money back", ()
         .map(({ detail }) => detail)
         .join("\n"),
     );
-    expect(plans).toHaveLength(1);
-    expect(plans[0]).toMatch(
-      /SEARCH invoice_corrections USING INDEX invoice_corrections_submission_key \(original_sale_id=\?\)/,
-    );
-    expect(plans[0]).not.toMatch(/refunds_recovery_idx|SCAN refunds\b/);
+    expect(
+      plans.filter((plan) =>
+        /SEARCH invoice_corrections USING INDEX invoice_corrections_submission_key \(original_sale_id=\?\)/.test(
+          plan,
+        ),
+      ),
+    ).toHaveLength(1);
+    for (const plan of plans) {
+      expect(plan).not.toMatch(/refunds_recovery_idx|SCAN (refunds|invoice_correction_refunds)\b/);
+    }
   });
 
   it("two deposits, €10.00 and €12.00, both backed out by €55.00 back: it lists each deposit's payment, the €5.50 given back from the first, adding up to its €16.50", async () => {

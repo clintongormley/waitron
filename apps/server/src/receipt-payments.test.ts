@@ -2,7 +2,7 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   refunds as refundTable,
   billPayments,
@@ -26,7 +26,10 @@ import { readBillEditState } from "./bill-editing.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { endMeal } from "./meal-end.js";
 import { readReceiptPayments } from "./receipt-payments.js";
+import { formatReceipt } from "./receipt-ticket.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   inTx,
@@ -43,6 +46,7 @@ import { markServed } from "./working-order-serving.js";
 import "./errors.js";
 
 let venue: BillVenue;
+const { pay, refund, settledCardBill } = settledBillSteps(() => venue);
 
 useVenueDb({
   resetPerTest: false,
@@ -519,4 +523,101 @@ it("a replacement of a paid ticket owes nothing", async () => {
   expect(receipt.invoiceType).toMatch(/^R[45]$/);
   expect(receipt.owed).toBeUndefined();
   expect(await read(replacement, null)).toEqual({});
+});
+
+describe("a settled bill's receipt lists its payments as they stand", () => {
+  /** The rows of `billId`'s receipt, printed on 80 mm, below its last rule: its payments. */
+  async function printedPayments(billId: string): Promise<string[]> {
+    const saleId = await saleOf(billId);
+    const result = await inTx(venue, (tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+    );
+    const paper = printedLines(
+      formatReceipt({
+        result,
+        issuer: { venueName: "Deli Test SL", nif: "B12345678" },
+        receipt: {},
+        invoiceLocale: "es-ES",
+        printer: { paperWidth: "80mm", resolution: "203dpi" },
+      }),
+    ).map((line) => line.trim().replace(/\s+/g, " "));
+    const lastRule = paper.map((line) => /^-+$/.test(line)).lastIndexOf(true);
+    return paper.slice(lastRule + 1).filter(Boolean);
+  }
+
+  it("lists €10 refunded to a €30 card after closing under that card, and what the bill then owes", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [
+        expect.objectContaining({
+          method: "card",
+          amount: "20.00",
+          tip: "0.00",
+          refunds: [{ method: "card", amount: "10.00", tip: "0.00" }],
+        }),
+      ],
+      owed: "10.00",
+    });
+    expect(await printedPayments(tabId)).toEqual([
+      "Tarjeta 30,00 €",
+      "Devolución -10,00 €",
+      "Pendiente 10,00 €",
+    ]);
+  });
+
+  it("lists €10 taken in cash on the settled bill as its own payment, after the refunded card", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    await pay(tabId, "cash", "10.00");
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [
+        expect.objectContaining({
+          method: "card",
+          amount: "20.00",
+          refunds: [{ method: "card", amount: "10.00", tip: "0.00" }],
+        }),
+        {
+          method: "cash",
+          amount: "10.00",
+          tip: "0.00",
+          tendered: "10.00",
+          change: "0.00",
+          refunds: [],
+        },
+      ],
+    });
+    expect(await printedPayments(tabId)).toEqual([
+      "Tarjeta 30,00 €",
+      "Devolución -10,00 €",
+      "Efectivo 10,00 €",
+    ]);
+  });
+
+  it("lists €4 given back from that cash under it, and what the bill then owes", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    const cashId = await pay(tabId, "cash", "10.00");
+    expect((await refund(tabId, cashId, "4.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toMatchObject({
+      payments: [
+        { method: "card", amount: "20.00" },
+        { method: "cash", amount: "6.00", refunds: [{ method: "cash", amount: "4.00" }] },
+      ],
+      owed: "4.00",
+    });
+  });
+
+  it("leaves off a refund the card provider failed", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [expect.objectContaining({ method: "card", amount: "30.00", refunds: [] })],
+    });
+  });
 });
