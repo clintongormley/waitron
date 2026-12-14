@@ -2,8 +2,8 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { tickGroup } from "@waitron/ui";
-import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { format, localTime, t } from "../i18n/t.js";
+import { redLine, redLineStyles } from "./red-line.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
 export function oldBoxProblem(): string {
@@ -16,6 +16,7 @@ export function oldBoxProblem(): string {
  * a control, so it shows no ring however focus reached it.
  */
 export const oldBoxStyles = css`
+  ${redLineStyles}
   .confirm-heading {
     margin: var(--wt-space-5) 0 var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
@@ -33,27 +34,6 @@ export const oldBoxStyles = css`
   }
   .old-box-question p {
     margin: 0 0 var(--wt-space-2);
-  }
-  /* Not formMessage: that marks a form refusal (role="alert"); this is the heading's description. */
-  .old-box-reason {
-    display: flex;
-    gap: var(--wt-space-2);
-    align-items: flex-start;
-    font-size: var(--wt-space-4);
-    font-weight: var(--wt-font-weight-bold);
-    line-height: 1.35;
-    text-wrap: pretty;
-    color: var(--wt-color-danger);
-  }
-  .old-box-reason-icon {
-    flex: none;
-    display: inline-flex;
-    inline-size: calc(var(--wt-space-5) - var(--wt-space-1));
-    block-size: calc(var(--wt-space-5) - var(--wt-space-1));
-  }
-  .old-box-reason-icon svg {
-    inline-size: 100%;
-    block-size: 100%;
   }
 `;
 
@@ -104,10 +84,10 @@ export function oldBoxQuestion(opts: {
     >
       ${heading}
     </h2>
-    <p id=${prefix + "-reason"} class="old-box-reason" data-test=${prefix + "-reason"}>
-      <span class="old-box-reason-icon">${dangerIcon("warning")}</span
-      ><span>${successor ? t("successor.reason") : oldBoxSentence(opts)}</span>
-    </p>
+    ${redLine(successor ? t("successor.reason") : oldBoxSentence(opts), {
+      id: prefix + "-reason",
+      test: prefix + "-reason",
+    })}
     ${tickGroup({
       name: successor ? "successor-gone" : "old-server-gone",
       inputIdPrefix: prefix + "-",

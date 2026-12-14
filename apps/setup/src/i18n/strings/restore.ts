@@ -37,6 +37,24 @@ export const restoreEn = {
     "The restored venue uses this master key. Keep it with its recovery pack.",
   "restore.facts.country": "Country",
   "restore.facts.time_zone": "Time zone",
+  "restore.review.heading": "Restore this backup?",
+  "restore.review.replaces":
+    "This box gets the menu, staff, settings and sales in this backup. Anything already on it is replaced.",
+  "restore.review.before": "Before you restore",
+  "restore.review.newer": "No other working box has newer sales.",
+  "restore.review.newer_why": "A spare box may have them. They would be lost.",
+  "restore.review.newer_missing": "Confirm that no other working box has newer sales.",
+  "restore.review.off": "The old box and any spare box are switched off.",
+  "restore.review.off_why": "Keep them off. If two boxes sell, it cannot be undone.",
+  "restore.review.off_missing": "Confirm that the old box and any spare are switched off.",
+  "restore.review.alone": "Nobody else is setting up or restoring a box for this business.",
+  "restore.review.alone_why": "Two invoices could get the same number.",
+  "restore.review.alone_missing":
+    "Confirm that nobody else is setting up or restoring a box for this business.",
+  "restore.review.other_key": "This backup needs another master key",
+  "restore.cannot.heading": "This box cannot restore this backup",
+  "restore.cannot.reason": "It cannot use the backup's invoicing settings.",
+  "restore.cannot.another": "Choose another backup",
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
@@ -223,6 +241,27 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "El local restaurado usa esta clave maestra. Guárdala con su paquete de recuperación.",
   "restore.facts.country": "País",
   "restore.facts.time_zone": "Zona horaria",
+  "restore.review.heading": "¿Restaurar esta copia de seguridad?",
+  "restore.review.replaces":
+    "Este servidor recibe la carta, el personal, la configuración y las ventas de esta copia. Lo que ya tenga se sustituye.",
+  "restore.review.before": "Antes de restaurar",
+  "restore.review.newer": "Ningún otro servidor que funcione tiene ventas más recientes.",
+  "restore.review.newer_why": "Un servidor de reserva puede tenerlas. Se perderían.",
+  "restore.review.newer_missing":
+    "Confirma que ningún otro servidor que funcione tiene ventas más recientes.",
+  "restore.review.off": "El servidor anterior y los de reserva están apagados.",
+  "restore.review.off_why":
+    "No los vuelvas a encender. Si venden dos servidores, no se puede deshacer.",
+  "restore.review.off_missing":
+    "Confirma que el servidor anterior y los de reserva están apagados.",
+  "restore.review.alone": "Nadie más está configurando ni restaurando un servidor de esta empresa.",
+  "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
+  "restore.review.alone_missing":
+    "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
+  "restore.review.other_key": "Esta copia necesita otra clave maestra",
+  "restore.cannot.heading": "Este servidor no puede restaurar esta copia",
+  "restore.cannot.reason": "No puede usar la configuración de facturación de la copia.",
+  "restore.cannot.another": "Elegir otra copia",
   "restore.preview_no_master_key":
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
@@ -420,6 +459,25 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "El local restaurat fa servir aquesta clau mestra. Guarda-la amb el seu paquet de recuperació.",
   "restore.facts.country": "País",
   "restore.facts.time_zone": "Fus horari",
+  "restore.review.heading": "Vols restaurar aquesta còpia de seguretat?",
+  "restore.review.replaces":
+    "Aquest servidor rep la carta, el personal, la configuració i les vendes d’aquesta còpia. El que ja tingui se substitueix.",
+  "restore.review.before": "Abans de restaurar",
+  "restore.review.newer": "Cap altre servidor en funcionament té vendes més recents.",
+  "restore.review.newer_why": "Un servidor de reserva les pot tenir. Es perdrien.",
+  "restore.review.newer_missing":
+    "Confirma que cap altre servidor en funcionament té vendes més recents.",
+  "restore.review.off": "El servidor anterior i els de reserva estan apagats.",
+  "restore.review.off_why": "No els tornis a engegar. Si venen dos servidors, no es pot desfer.",
+  "restore.review.off_missing": "Confirma que el servidor anterior i els de reserva estan apagats.",
+  "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
+  "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
+  "restore.review.alone_missing":
+    "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
+  "restore.review.other_key": "Aquesta còpia necessita una altra clau mestra",
+  "restore.cannot.heading": "Aquest servidor no pot restaurar aquesta còpia",
+  "restore.cannot.reason": "No pot fer servir la configuració de facturació de la còpia.",
+  "restore.cannot.another": "Tria una altra còpia",
   "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
   "restore.preview_older_key":
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
@@ -640,4 +698,13 @@ export const restoreValencia = {
   "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
   "fiscal_test.name_limit":
     "Que s’accepte l’enviament de prova no demostra que el nom coincidisca. Comprova que el nom legal i el NIF coincidixen amb els del registre fiscal.",
+  "restore.review.heading": "Vols restaurar esta còpia de seguretat?",
+  "restore.review.replaces":
+    "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",
+  "restore.review.off_why": "No els tornes a engegar. Si venen dos servidors, no es pot desfer.",
+  "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
+  "restore.review.alone_missing":
+    "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
+  "restore.review.other_key": "Esta còpia necessita una altra clau mestra",
+  "restore.cannot.heading": "Este servidor no pot restaurar esta còpia",
 } satisfies Partial<typeof restoreCa>;

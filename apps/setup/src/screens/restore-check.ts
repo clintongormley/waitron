@@ -1,0 +1,315 @@
+import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import {
+  FormFeedback,
+  baseStyles,
+  bottomMessage,
+  draftScopeFor,
+  pageTitleStyles,
+  tickListRows,
+  tickListStyles,
+  type DraftScope,
+  type MasterKeyChangeDetail,
+} from "@waitron/ui";
+import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
+import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-master-key-input.js";
+import type { RecoveryBackupPreview } from "../api/client.js";
+import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
+import { LocaleChangeController } from "../i18n/locale-controller.js";
+import { masterKeyFieldWords } from "../i18n/master-key-words.js";
+import { invalidFieldsMessage, t } from "../i18n/t.js";
+import {
+  OldBoxPrompt,
+  oldBoxQuestion,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
+import { recoveryEvidence } from "./recovery-allocation.js";
+import { redLine } from "./red-line.js";
+import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
+
+export type RestoreCheckSource = "file" | "location" | "cloud";
+
+/**
+ * The page's three ticks. The module's entry takes two of them as the request's
+ * `recoveryContext`: `off` is `oldBoxGone` and `alone` is `soleRecovery`. `newer` is the person's
+ * word alone; the box has no way to check a spare.
+ */
+const TICKS = ["newer", "off", "alone"] as const;
+type Tick = (typeof TICKS)[number];
+
+interface Draft {
+  ticks: ReadonlySet<Tick>;
+  oldBoxGone: boolean;
+  otherKey: string;
+}
+const empty = (): Draft => ({ ticks: new Set(), oldBoxGone: false, otherKey: "" });
+const sameDraft = (a: Draft, b: Draft) =>
+  a.oldBoxGone === b.oldBoxGone &&
+  a.otherKey === b.otherKey &&
+  a.ticks.size === b.ticks.size &&
+  [...a.ticks].every((tick) => b.ticks.has(tick));
+
+@customElement("setup-restore-check")
+export class SetupRestoreCheck extends LitElement {
+  static override styles = [
+    baseStyles,
+    pageTitleStyles,
+    fieldStyles,
+    errorStyles,
+    tickListStyles,
+    oldBoxStyles,
+    restoreFactsStyles,
+    actionsStyles,
+    css`
+      :host {
+        display: block;
+      }
+      h1:focus {
+        outline: none;
+      }
+      .tick-list {
+        margin-block-end: var(--wt-space-5);
+      }
+      .cannot-reason {
+        margin-block: var(--wt-space-5) var(--wt-space-3);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) preview?: RecoveryBackupPreview;
+  @property() source: RestoreCheckSource = "file";
+  /** The master key the backup was opened with on the page before. */
+  @property({ attribute: false }) masterKey = "";
+  @property({ attribute: false }) prepare?: (
+    request: ModuleRecoveryPreparationRequest,
+  ) => Promise<unknown>;
+  /** Asks the box whether the old box still writes to the backup's location, for this event. */
+  @property({ attribute: false }) checkSource?: (eventId: string) => Promise<void>;
+  /** When the old box last wrote to its backup location, from the box's refusal. */
+  @property() liveSince?: string;
+  /** Whether the old box still writes could not be checked. */
+  @property({ type: Boolean }) liveUnknown = false;
+  /** A backup location's answer to the old-box question, given before this page. */
+  @property({ type: Boolean }) carriedOldBoxGone = false;
+  /** A refused request came back: the person had ticked all three. */
+  @property({ type: Boolean }) kept = false;
+  @property() errorMessage?: string;
+  /** A new value means a new refusal: it shows `errorMessage` again after a press dismissed it. */
+  @property({ attribute: false }) refusal?: unknown;
+  @property({ attribute: false }) boxAddress?: string;
+  /** The box refused the page's master key for this backup, naming the one it expects if it can. */
+  @property({ attribute: false }) otherKey?: { keyName?: string };
+
+  @state() private draft = empty();
+
+  private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxPrompt = new OldBoxPrompt();
+  #scope?: DraftScope<Draft>;
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#registerScope();
+  }
+
+  override disconnectedCallback(): void {
+    this.#scope?.dispose();
+    this.#scope = undefined;
+    super.disconnectedCallback();
+  }
+
+  #registerScope(): void {
+    if (!this.isConnected || this.#scope) return;
+    this.#scope = draftScopeFor(this, {
+      id: this,
+      current: () => this.draft,
+      snapshot: (draft) => ({ ...draft, ticks: new Set(draft.ticks) }),
+      equal: sameDraft,
+      restore: (draft) => {
+        this.draft = { ...draft, ticks: new Set(draft.ticks) };
+        this.shadowRoot?.querySelector("wt-master-key-input")?.clear();
+        this.feedback.reset();
+      },
+    }).scope;
+    this.#scope.commit(empty());
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("refusal") || changed.has("errorMessage")) this.feedback.newRefusal("refusal");
+    if (changed.has("kept") && this.kept) {
+      this.draft = { ...this.draft, ticks: new Set(TICKS) };
+      this.#scope?.changed();
+    }
+    this.#oldBoxPrompt.sync(
+      this.#askingOldBox,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
+  }
+
+  override updated(): void {
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
+  }
+
+  get #restorable(): boolean {
+    return Boolean(this.preview?.fiscalSelection && this.preview.nodeRecoveryKeyName);
+  }
+
+  /** A backup location's question was asked before this page; Task 6.1b asks it here after a refused send. */
+  get #askingOldBox(): boolean {
+    return this.source !== "location" && (this.liveSince !== undefined || this.liveUnknown);
+  }
+
+  /** Waitron Cloud's key refusal goes back to the Cloud page, whose master key field it marks. */
+  get #askingKey(): boolean {
+    return this.source !== "cloud" && this.otherKey !== undefined;
+  }
+
+  #edit(next: Partial<Draft>): void {
+    this.draft = { ...this.draft, ...next };
+    this.#scope?.changed();
+  }
+
+  get #missingTicks(): Tick[] {
+    return TICKS.filter((tick) => !this.draft.ticks.has(tick));
+  }
+
+  get #oldBoxMarked(): boolean {
+    return (
+      this.feedback.attempted &&
+      this.#oldBoxPrompt.pressed &&
+      this.#askingOldBox &&
+      !this.draft.oldBoxGone
+    );
+  }
+
+  get #keyMissing(): boolean {
+    return this.#askingKey && this.draft.otherKey === "";
+  }
+
+  #invalidCount(): number {
+    if (!this.feedback.attempted) return 0;
+    return this.#missingTicks.length + Number(this.#oldBoxMarked) + Number(this.#keyMissing);
+  }
+
+  #press(): void {
+    this.feedback.press("refusal");
+    this.#oldBoxPrompt.press();
+    if (this.#invalidCount() > 0) {
+      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
+      return;
+    }
+    // Task 5.2: a valid press starts the restore's countdown here.
+  }
+
+  #back(): void {
+    this.dispatchEvent(new CustomEvent("restore-check-back", { bubbles: true, composed: true }));
+  }
+
+  #otherKeyField(): TemplateResult | typeof nothing {
+    if (!this.#askingKey) return nothing;
+    const keyName = this.otherKey?.keyName;
+    const error =
+      this.draft.otherKey !== ""
+        ? ""
+        : keyName !== undefined
+          ? masterKeyFieldWords().wrongKey(keyName)
+          : t("restore.check.master_key");
+    return html`<h2 class="confirm-heading" data-test="other-key-heading">
+        ${t("restore.review.other_key")}
+      </h2>
+      <wt-master-key-input
+        class="field"
+        data-test="other-key"
+        required
+        .draftParent=${this}
+        .keyName=${keyName}
+        .copy=${masterKeyFieldWords()}
+        .readPack=${loadRecoveryPackReader}
+        .maxPdfBytes=${MAX_PACK_PDF}
+        .attempted=${this.feedback.attempted}
+        .error=${error}
+        @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
+          event.stopPropagation();
+          this.#edit({ otherKey: event.detail.masterKey ?? "" });
+        }}
+      ></wt-master-key-input>`;
+  }
+
+  #ticks(): TemplateResult {
+    const marked = new Set(this.feedback.attempted ? this.#missingTicks : []);
+    return html`<h2 class="confirm-heading before-restore">${t("restore.review.before")}</h2>
+      <fieldset class="tick-list tick-list-full-size">
+        <legend>${t("restore.review.before")}</legend>
+        ${tickListRows({
+          name: "restore-before",
+          inputIdPrefix: "restore-before-",
+          rows: TICKS.map((id) => ({
+            id,
+            label: t(`restore.review.${id}`),
+            description: t(`restore.review.${id}_why`),
+            required: true,
+            error: marked.has(id) ? t(`restore.review.${id}_missing`) : undefined,
+          })),
+          getSelected: () => this.draft.ticks,
+          change: (selected) => this.#edit({ ticks: selected as ReadonlySet<Tick> }),
+        })}
+      </fieldset>`;
+  }
+
+  #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
+    return html`<h1 tabindex="-1">${t("restore.cannot.heading")}</h1>
+      ${restoreFacts(preview, { lossLine: false })}
+      <div class="cannot-reason">
+        ${redLine(t("restore.cannot.reason"), { test: "cannot-reason" })}
+      </div>
+      <wt-form-actions>
+        <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
+          >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
+        >
+      </wt-form-actions>`;
+  }
+
+  override render(): TemplateResult | typeof nothing {
+    const preview = this.preview;
+    if (preview === undefined) return nothing;
+    if (!this.#restorable) return this.#cannotRestore(preview);
+    const bottom = bottomMessage(
+      this.feedback.shows("refusal") ? (this.errorMessage ?? null) : null,
+      invalidFieldsMessage(this.#invalidCount()),
+    );
+    return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
+      <p>${t("restore.review.replaces")}</p>
+      ${restoreFacts(preview, { lossLine: true })}
+      ${restoreMore(preview, recoveryEvidence(preview))} ${this.#otherKeyField()} ${this.#ticks()}
+      ${oldBoxQuestion({
+        liveSince: this.#askingOldBox ? this.liveSince : undefined,
+        liveUnknown: this.#askingOldBox && this.liveUnknown,
+        checked: this.draft.oldBoxGone,
+        invalid: this.#oldBoxMarked,
+        onChange: (checked) => this.#edit({ oldBoxGone: checked }),
+      })}
+      <wt-form-actions .error=${bottom}>
+        <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
+          >${t("restore.back")}</wt-button
+        >
+        <wt-button variant="primary" data-test="restore" @click=${() => this.#press()}
+          >${t("restore.submit")}</wt-button
+        >
+      </wt-form-actions>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "setup-restore-check": SetupRestoreCheck;
+  }
+}

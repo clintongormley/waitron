@@ -2,6 +2,7 @@ import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type {
   ModuleRecoveryEntry,
   ModuleRecoveryPreparationRequest,
+  RecoveryOperationBinding,
 } from "@waitron/module/src/setup-contract.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -50,6 +51,63 @@ function text(value: unknown): value is string {
     value.length <= 256 &&
     value.trim() === value &&
     !/\p{Cc}/u.test(value)
+  );
+}
+
+type RecoveryEntryOptions = {
+  binding: RecoveryOperationBinding;
+  prepare: (request: ModuleRecoveryPreparationRequest) => Promise<unknown>;
+  boxAddress?: string;
+} & (
+  | { masterKey?: string; confirmed?: undefined }
+  | { masterKey: string; confirmed: { oldBoxGone: boolean; soleRecovery: boolean } }
+);
+
+function contributionFor(preview: RecoveryBackupPreview) {
+  const module = preview.fiscalSelection?.module;
+  return module === undefined ? undefined : SETUP_MODULES.find((entry) => entry.module === module);
+}
+
+/** A restore of this backup under a new event: the box treats a repeated event as the same restore. */
+export function recoveryBinding(preview: RecoveryBackupPreview): RecoveryOperationBinding {
+  return {
+    module: preview.fiscalSelection?.module ?? "",
+    action: "restore",
+    eventId: crypto.randomUUID(),
+    sourceId: preview.activationSourceId ?? preview.sourceId,
+    targetNodeId: preview.nodeId,
+  };
+}
+
+/** The fiscal module's entry for this backup; undefined when the box cannot restore it. */
+export function createRecoveryEntry(
+  preview: RecoveryBackupPreview,
+  options: RecoveryEntryOptions,
+): ModuleRecoveryEntry | undefined {
+  const selection = preview.fiscalSelection;
+  if (!selection || !preview.nodeRecoveryKeyName) return undefined;
+  return contributionFor(preview)?.createRecovery?.({
+    locale: currentLocale(),
+    selection: {
+      ...selection,
+      sourceId: preview.sourceId,
+      taxId: preview.taxpayer.taxId,
+      environment: preview.environment,
+      nodeId: preview.nodeId,
+      keyName: preview.nodeRecoveryKeyName,
+    },
+    ...options,
+  });
+}
+
+/** The invoices this browser kept for the backup's business, or null when it kept none. */
+export function recoveryEvidence(preview: RecoveryBackupPreview): HTMLElement | null {
+  return (
+    contributionFor(preview)?.createRecoveryEvidence?.({
+      locale: currentLocale(),
+      taxId: preview.taxpayer.taxId,
+      environment: preview.environment,
+    }) ?? null
   );
 }
 
@@ -121,28 +179,10 @@ export class SetupRecoveryAllocation extends LitElement {
     ) {
       this.#clear();
       const preview = this.preview;
-      const contribution = SETUP_MODULES.find(
-        (module) => module.module === preview?.fiscalSelection?.module,
-      );
       this.#recoveryEntry =
-        preview?.fiscalSelection && preview.nodeRecoveryKeyName && this.prepare
-          ? contribution?.createRecovery?.({
-              locale: currentLocale(),
-              selection: {
-                ...preview.fiscalSelection,
-                sourceId: preview.sourceId,
-                taxId: preview.taxpayer.taxId,
-                environment: preview.environment,
-                nodeId: preview.nodeId,
-                keyName: preview.nodeRecoveryKeyName,
-              },
-              binding: this.binding ?? {
-                module: preview.fiscalSelection.module,
-                action: "restore",
-                eventId: crypto.randomUUID(),
-                sourceId: preview.activationSourceId ?? preview.sourceId,
-                targetNodeId: preview.nodeId,
-              },
+        preview && this.prepare
+          ? createRecoveryEntry(preview, {
+              binding: this.binding ?? recoveryBinding(preview),
               prepare: this.prepare,
               boxAddress: this.boxAddress,
               masterKey: this.masterKey,
