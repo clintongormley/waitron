@@ -83,10 +83,12 @@ it("marks the offending box and shows its refusal below the three boxes", async 
     tipsEnabled: true,
   }));
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
-  await third.fill("5");
+  await third.fill("12.345");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.element(third).toHaveAttribute("aria-invalid", "true");
-  await expect.element(page.getByText("Each suggested tip must be different.")).toBeVisible();
+  await expect
+    .element(page.getByText("A suggested tip must be a number with at most two decimal places."))
+    .toBeVisible();
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(savePaymentSettings).not.toHaveBeenCalled();
 });

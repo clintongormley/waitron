@@ -158,6 +158,8 @@ export const catalanVenueSettings = {
   "venue_settings.tips_hint": "El personal pot afegir una propina en cobrar a la caixa.",
   "venue_settings.tip_rates_label": "Propines suggerides",
   "venue_settings.tip_rate": "Propina suggerida {number}",
+  "venue_settings.tip_rate_invalid":
+    "Una propina suggerida ha de ser un nombre amb dos decimals com a màxim.",
   "venue_settings.tip_rates_hint":
     "Fins a tres. Deixa una casella buida per oferir-ne menys. Els clients sempre poden triar Un altre import.",
   "venue_settings.payments_refreshed": "Els ajustos de pagament han canviat mentre els editaves.",

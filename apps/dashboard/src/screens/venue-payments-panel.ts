@@ -305,7 +305,17 @@ export class VenuePaymentsPanel extends LitElement {
             ></wt-price-input>`,
         )}
       </div>
-      ${error && this.#feedback.shows(error.field) ? html`<p id="tips-error" class="error" role="alert">${codeMessage(error.code)}</p>` : nothing}
+      ${
+        error && this.#feedback.shows(error.field)
+          ? html`<p id="tips-error" class="error" role="alert">
+              ${
+                error.code === "management.request_invalid"
+                  ? t("venue_settings.tip_rate_invalid")
+                  : codeMessage(error.code)
+              }
+            </p>`
+          : nothing
+      }
       <p class="tips-hint" id="tips-hint">${t("venue_settings.tip_rates_hint")}</p>
     </div>`;
   }
