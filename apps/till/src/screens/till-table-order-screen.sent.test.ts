@@ -142,7 +142,7 @@ it("fits the Spanish held course and its actions on one line at 390 px", async (
   const words = text.getBoundingClientRect();
   const marker = title
     .closest("wt-course-heading")!
-    .shadowRoot!.querySelector(".course-toggle > span")!
+    .shadowRoot!.querySelector('.course-toggle > [aria-hidden="true"]')!
     .getBoundingClientRect();
   const fireBox = fire.getBoundingClientRect();
   expect(Math.min(fireBox.width, fireBox.height)).toBeGreaterThanOrEqual(44);
