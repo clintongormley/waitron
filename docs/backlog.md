@@ -1272,8 +1272,6 @@ the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
-The [A1843 follow-up](superpowers/plans/2026-12-07-e-a1843-ui-timing.md) still needs a scheduled
-timing check of the 58-job UI layout after two UI jobs exceeded 40 minutes on 7 December.
 A1892 owns the UI mutation score gap.
 
 

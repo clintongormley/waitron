@@ -179,6 +179,22 @@ describe("splitRanges", () => {
   it("returns the whole file as one range when parts is 1", () => {
     expect(splitRanges("x.ts", 42, 1)).toEqual(["x.ts:1-42"]);
   });
+
+  it("cuts one even part at each of several start lines, in order", () => {
+    expect(splitRanges("x.ts", 100, 5, new Map([[1, [60, 70, 90]]]))).toEqual([
+      "x.ts:1-50",
+      "x.ts:51-59",
+      "x.ts:60-69",
+      "x.ts:70-89",
+      "x.ts:90-100",
+    ]);
+  });
+
+  it("refuses start lines given out of order", () => {
+    expect(() => splitRanges("x.ts", 100, 3, new Map([[0, [70, 60]]]))).toThrow(
+      "x.ts: expected line 60 to split range 70-100",
+    );
+  });
 });
 
 describe("mutateFiles", () => {
@@ -290,13 +306,16 @@ describe("HEAVY_FILES", () => {
     expect(HEAVY_FILES).toEqual({
       db: {},
       ui: {
-        "src/components/wt-combobox.ts": 6,
-        "src/components/wt-data-table.ts": 15,
+        "src/components/wt-combobox.ts": 7,
+        "src/components/wt-data-table.ts": 16,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-map.ts": 2,
         "src/components/wt-floor-plan-canvas.ts": 2,
-        "src/components/wt-icon.ts": 5,
+        "src/components/wt-icon.ts": 7,
         "src/components/wt-row-actions.ts": 2,
+        "src/components/wt-step-sheet.ts": 2,
+        "src/floor-map-caption.ts": 2,
+        "src/icon-button.ts": 2,
         "src/popup-helpers.ts": 2,
       },
       "ui-core": {},
@@ -382,6 +401,9 @@ describe("shardFiles", () => {
   const icon = "src/components/wt-icon.ts";
   const floorMap = "src/components/wt-floor-map.ts";
   const rowActions = "src/components/wt-row-actions.ts";
+  const stepSheet = "src/components/wt-step-sheet.ts";
+  const floorMapCaption = "src/floor-map-caption.ts";
+  const iconButton = "src/icon-button.ts";
   const popupHelpers = "src/popup-helpers.ts";
 
   function uiFixture(others) {
@@ -400,25 +422,42 @@ describe("shardFiles", () => {
       join(dir, "packages", "ui", combobox),
       "line\n".repeat(45) +
         "  private get filteredOptions(\n" +
-        "line\n".repeat(63) +
+        "line\n".repeat(53) +
+        "  private renderRows(\n" +
+        "line\n".repeat(9) +
         "  private triggerLabelledBy(\n" +
         "line\n".repeat(9),
     );
     writeFileSync(
       join(dir, "packages", "ui", dataTable),
-      "line\n".repeat(49) + "  protected override willUpdate(\n" + "line\n".repeat(69),
+      "line\n".repeat(40) +
+        "  #refreshPhoneRows(\n" +
+        "line\n".repeat(8) +
+        "  protected override willUpdate(\n" +
+        "line\n".repeat(69),
     );
     writeFileSync(
       join(dir, "packages", "ui", icon),
-      "line\n".repeat(77) +
-        '  "menu-pair":\n' +
-        "line\n".repeat(42) +
-        "registerIcons({\n" +
-        "line\n".repeat(33),
+      "line\n".repeat(19) +
+        '  "menu-translations":\n' +
+        "line\n".repeat(19) +
+        '  "menu-remove":\n' +
+        "line\n".repeat(19) +
+        '  "menu-cancel-publication":\n' +
+        "line\n".repeat(19) +
+        '  "menu-clock-in":\n' +
+        "line\n".repeat(19) +
+        "registerIcons({\n  ...MENU_ICONS,\n" +
+        "line\n".repeat(8) +
+        'registerIcons({\n  "column-grip":\n' +
+        "line\n".repeat(8),
     );
     for (const [path, marker] of [
       [floorMap, "  protected override willUpdate("],
       [rowActions, "  override updated("],
+      [stepSheet, "  #takeOver("],
+      [floorMapCaption, "export type NameBeside ="],
+      [iconButton, "function forget("],
       [popupHelpers, "export function setPopupPosition("],
     ])
       writeFileSync(
@@ -431,7 +470,7 @@ describe("shardFiles", () => {
   it("gives every range of every heavy file a shard of its own, files by path, ranges by line", () => {
     const dir = uiFixture(["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"]);
     const ranges = [
-      ...["1-30", "31-45", "46-60", "61-90", "91-109", "110-120"].map(
+      ...["1-30", "31-45", "46-60", "61-90", "91-99", "100-109", "110-120"].map(
         (range) => `${combobox}:${range}`,
       ),
       ...[
@@ -439,7 +478,8 @@ describe("shardFiles", () => {
         "10-18",
         "19-27",
         "28-36",
-        "37-45",
+        "37-40",
+        "41-45",
         "46-49",
         "50-54",
         "55-63",
@@ -458,9 +498,17 @@ describe("shardFiles", () => {
       `${floorMap}:50-120`,
       `${floorCanvas}:1-60`,
       `${floorCanvas}:61-120`,
-      ...["1-52", "53-77", "78-104", "105-120", "121-155"].map((range) => `${icon}:${range}`),
+      ...["1-19", "20-39", "40-59", "60-79", "80-99", "100-109", "110-120"].map(
+        (range) => `${icon}:${range}`,
+      ),
       `${rowActions}:1-49`,
       `${rowActions}:50-120`,
+      `${stepSheet}:1-49`,
+      `${stepSheet}:50-120`,
+      `${floorMapCaption}:1-49`,
+      `${floorMapCaption}:50-120`,
+      `${iconButton}:1-49`,
+      `${iconButton}:50-120`,
       `${popupHelpers}:1-49`,
       `${popupHelpers}:50-120`,
     ];
@@ -472,6 +520,46 @@ describe("shardFiles", () => {
       ["src/b.ts", "src/e.ts"],
       ["src/c.ts"],
     ]);
+  });
+
+  it("cuts at the one line a range marker matches, not at a line that only shares its prefix", () => {
+    const dir = uiFixture([]);
+    writeFileSync(
+      join(dir, "packages", "ui", floorMapCaption),
+      "export type NameBesideOptions = never;\n" +
+        "line\n".repeat(48) +
+        'export type NameBeside = "cue";\n' +
+        "line\n".repeat(69),
+    );
+    const total = Object.values(HEAVY_FILES.ui).reduce((sum, parts) => sum + parts, 0);
+    const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
+    expect(shards.flat().filter((range) => range.startsWith(`${floorMapCaption}:`))).toEqual([
+      `${floorMapCaption}:1-49`,
+      `${floorMapCaption}:50-120`,
+    ]);
+  });
+
+  it("refuses a range marker that matches more than one line, naming the file and the marker", () => {
+    const dir = uiFixture([]);
+    writeFileSync(
+      join(dir, "packages", "ui", floorMapCaption),
+      "line\n" +
+        "export type NameBeside = never;\n" +
+        "line\n".repeat(47) +
+        'export type NameBeside = "cue";\n' +
+        "line\n".repeat(69),
+    );
+    expect(() => shardFilesOf("ui", 1, 100, dir)).toThrow(
+      'src/floor-map-caption.ts: range marker "export type NameBeside =" matches lines 2, 50; it must match exactly one line',
+    );
+  });
+
+  it("refuses a range marker that matches no line, naming the file and the marker", () => {
+    const dir = uiFixture([]);
+    writeFileSync(join(dir, "packages", "ui", iconButton), "line\n".repeat(119));
+    expect(() => shardFilesOf("ui", 1, 100, dir)).toThrow(
+      'src/icon-button.ts: range marker "function forget(" matches no line; it must match exactly one line',
+    );
   });
 
   it("packs by the package's cost table, so a small costly file gets a shard to itself", () => {
@@ -507,13 +595,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
-    expect(() => shardFilesOf("ui", 1, 40, dir)).toThrow(
-      /40 shards cannot hold the 40 heavy ranges plus the other files/,
+    expect(() => shardFilesOf("ui", 1, 50, dir)).toThrow(
+      /50 shards cannot hold the 50 heavy ranges plus the other files/,
     );
-    expect(() => shardFilesOf("ui", 1, 39, dir)).toThrow(
-      /39 shards cannot hold the 40 heavy ranges/,
+    expect(() => shardFilesOf("ui", 1, 49, dir)).toThrow(
+      /49 shards cannot hold the 50 heavy ranges/,
     );
-    expect(shardFilesOf("ui", 41, 41, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 51, 51, dir)).toEqual(["src/a.ts"]);
   });
 });
 

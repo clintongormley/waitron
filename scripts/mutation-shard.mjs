@@ -38,13 +38,16 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEAVY_FILES = {
   db: {},
   ui: {
-    "src/components/wt-combobox.ts": 6,
-    "src/components/wt-data-table.ts": 15,
+    "src/components/wt-combobox.ts": 7,
+    "src/components/wt-data-table.ts": 16,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-map.ts": 2,
     "src/components/wt-floor-plan-canvas.ts": 2,
-    "src/components/wt-icon.ts": 5,
+    "src/components/wt-icon.ts": 7,
     "src/components/wt-row-actions.ts": 2,
+    "src/components/wt-step-sheet.ts": 2,
+    "src/floor-map-caption.ts": 2,
+    "src/icon-button.ts": 2,
     "src/popup-helpers.ts": 2,
   },
   "ui-core": {},
@@ -55,15 +58,26 @@ export const HEAVY_FILES = {
 const UI_RANGE_START_MARKERS = {
   "src/components/wt-combobox.ts": [
     [1, "  private get filteredOptions("],
+    [3, "  private renderRows("],
     [3, "  private triggerLabelledBy("],
   ],
-  "src/components/wt-data-table.ts": [[5, "  protected override willUpdate("]],
+  "src/components/wt-data-table.ts": [
+    [4, "  #refreshPhoneRows("],
+    [5, "  protected override willUpdate("],
+  ],
   "src/components/wt-floor-map.ts": [[0, "  protected override willUpdate("]],
   "src/components/wt-icon.ts": [
-    [1, '  "menu-pair":'],
-    [2, "registerIcons({"],
+    [0, '  "menu-translations":'],
+    [0, '  "menu-remove":'],
+    [0, '  "menu-cancel-publication":'],
+    [0, '  "menu-clock-in":'],
+    [0, "registerIcons({\n  ...MENU_ICONS,"],
+    [0, 'registerIcons({\n  "column-grip":'],
   ],
   "src/components/wt-row-actions.ts": [[0, "  override updated("]],
+  "src/components/wt-step-sheet.ts": [[0, "  #takeOver("]],
+  "src/floor-map-caption.ts": [[0, "export type NameBeside ="]],
+  "src/icon-button.ts": [[0, "function forget("]],
   "src/popup-helpers.ts": [[0, "export function setPopupPosition("]],
 };
 
@@ -136,12 +150,12 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
       const markers = pkg === "ui" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
-      const rangeStarts = new Map(
-        markers.map(([range, marker]) => [
-          range,
-          lines.findIndex((line) => line.startsWith(marker)) + 1,
-        ]),
-      );
+      const rangeStarts = new Map();
+      for (const [range, marker] of markers)
+        rangeStarts.set(range, [
+          ...(rangeStarts.get(range) ?? []),
+          markerLine(path, lines, marker),
+        ]);
       return splitRanges(path, lines.length, heavy[path], rangeStarts);
     });
   const costsPath = join(packageDir, "mutation-costs.json");
@@ -170,23 +184,41 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
   return selected;
 }
 
-/** Contiguous ranges covering lines 1..`lineCount` with no gaps or overlaps. */
+/**
+ * The 1-based line `marker` starts. A marker may hold newlines, naming one of several identical
+ * lines by the lines after it. Throws unless exactly one line matches.
+ */
+function markerLine(path, lines, marker) {
+  const span = marker.split("\n").length;
+  const textFrom = (i) => lines.slice(i, i + span).join("\n");
+  const found = lines.flatMap((_, i) => (textFrom(i).startsWith(marker) ? [i + 1] : []));
+  if (found.length !== 1)
+    throw new Error(
+      `${path}: range marker ${JSON.stringify(marker)} matches ${found.length === 0 ? "no line" : `lines ${found.join(", ")}`}; it must match exactly one line`,
+    );
+  return found[0];
+}
+
+/**
+ * Contiguous ranges covering lines 1..`lineCount` with no gaps or overlaps. `rangeStarts` maps an
+ * even part's index to the lines, ascending, that start a further range inside it.
+ */
 export function splitRanges(path, lineCount, parts, rangeStarts = new Map()) {
-  const evenParts = parts - rangeStarts.size;
+  const evenParts = parts - [...rangeStarts.values()].reduce((sum, cuts) => sum + cuts.length, 0);
   const base = Math.floor(lineCount / evenParts);
   const extra = lineCount % evenParts;
   const ranges = [];
   let start = 1;
   for (let i = 0; i < evenParts; i++) {
     const end = start + base + (i < extra ? 1 : 0) - 1;
-    const cut = rangeStarts.get(i);
-    if (cut !== undefined) {
-      if (cut <= start || cut > end)
-        throw new Error(`${path}: expected line ${cut} to split range ${start}-${end}`);
-      ranges.push(`${path}:${start}-${cut - 1}`, `${path}:${cut}-${end}`);
-    } else {
-      ranges.push(`${path}:${start}-${end}`);
+    let from = start;
+    for (const cut of rangeStarts.get(i) ?? []) {
+      if (cut <= from || cut > end)
+        throw new Error(`${path}: expected line ${cut} to split range ${from}-${end}`);
+      ranges.push(`${path}:${from}-${cut - 1}`);
+      from = cut;
     }
+    ranges.push(`${path}:${from}-${end}`);
     start = end + 1;
   }
   return ranges;

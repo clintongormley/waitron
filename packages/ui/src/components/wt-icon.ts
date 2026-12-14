@@ -125,6 +125,7 @@ export const MENU_ICONS: Record<string, string> = {
     "M4.67 11.33h6.66v-6.66H8.67q-0.55 0-0.94 0.39T7.33 6v0.87q-0.33 0.18-0.5 0.46t-0.16 0.67q0 0.55 0.39 0.94T8 9.33q0.55 0 0.94-0.39T9.33 8q0-0.38-0.18-0.67t-0.48-0.46v-0.87h1.33v4H6v-4h0.67v-1.33H4.67v6.66Zm-1.34 2.67q-0.55 0-0.94-0.39T2 12.67v-9.34q0-0.55 0.39-0.94T3.33 2h9.34q0.55 0 0.94 0.39T14 3.33v9.34q0 0.55-0.39 0.94T12.67 14H3.33Zm0-1.33h9.34v-9.34H3.33v9.34Zm0-9.34v9.34-9.34Z",
 };
 
+// Two calls, so that each call's object lies whole inside one of scripts/mutation-shard.mjs's ranges.
 registerIcons({
   ...MENU_ICONS,
   check: CHECK_ICON_PATH,
@@ -149,6 +150,9 @@ registerIcons({
     "M5.33 11.33H3.33A2 2 0 0 1 1.33 9.33V4A2 2 0 0 1 3.33 2H12.67A2 2 0 0 1 14.67 4V5.33A0.67 0.67 0 0 1 13.33 5.33V4A0.67 0.67 0 0 0 12.67 3.33H3.33A0.67 0.67 0 0 0 2.67 4V9.33A0.67 0.67 0 0 0 3.33 10H5.33A0.67 0.67 0 0 1 5.33 11.33ZM2 4.67H14A0.67 0.67 0 0 1 14 6H2A0.67 0.67 0 0 1 2 4.67ZM6.67 10.67A4 4 0 1 1 14.67 10.67A4 4 0 1 1 6.67 10.67ZM8 10.67A2.67 2.67 0 1 0 13.33 10.67A2.67 2.67 0 1 0 8 10.67ZM11.33 9V10H12A0.67 0.67 0 0 1 12 11.33H10.67A0.67 0.67 0 0 1 10 10.67V9A0.67 0.67 0 0 1 11.33 9Z",
   // Material Symbols Outlined "edit", Copyright Google, Apache-2.0: the menus' menu-edit path.
   pencil: MENU_ICONS["menu-edit"]!,
+});
+
+registerIcons({
   "column-grip": "M5 2h2v2H5z M9 2h2v2H9z M5 7h2v2H5z M9 7h2v2H9z M5 12h2v2H5z M9 12h2v2H9z",
   // Material Symbols Outlined "backspace", Copyright Google, Apache-2.0, moved from its 960 grid to the 16 grid.
   backspace:
