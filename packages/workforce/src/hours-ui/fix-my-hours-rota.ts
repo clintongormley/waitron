@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import type { AttendanceDayView } from "../attendance-contract.js";
+import type { AttendanceDayView, RotaShift } from "../attendance-contract.js";
 import { openedRows, type FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
 import { rotaRangeLabel, storedAttendanceTime } from "./time.js";
@@ -40,6 +40,15 @@ const closest = <T>(items: T[], away: (item: T) => number) =>
     undefined,
   );
 
+/** A rota shift's label and its start and end as the window's times. */
+export function rotaTimes(shift: RotaShift, date: string): Omit<RotaButton, "in" | "out"> {
+  return {
+    range: rotaRangeLabel(shift, date),
+    starts: wall(shift.startsAt, shift.startsOffsetMinutes),
+    ends: wall(shift.endsAt, shift.endsOffsetMinutes),
+  };
+}
+
 /**
  * A button per rota shift, filling the clocked-in pair whose opened times are nearest it. A pair
  * with a time in it belongs to its closest rota shift, so any other rota shift nearest it has no
@@ -54,11 +63,7 @@ export function rotaButtons(
     const out = opened.findIndex(({ kind, shift }) => kind === "out" && shift === row.shift);
     return out < 0 ? [] : [{ in: index, out }];
   });
-  const rotas = (day.rotaShifts ?? []).map((shift) => ({
-    range: rotaRangeLabel(shift, day.date),
-    starts: wall(shift.startsAt, shift.startsOffsetMinutes),
-    ends: wall(shift.endsAt, shift.endsOffsetMinutes),
-  }));
+  const rotas = (day.rotaShifts ?? []).map((shift) => rotaTimes(shift, day.date));
   const away = (pair: (typeof pairs)[number], rota: (typeof rotas)[number]) =>
     distance(opened[pair.in]!, rota.starts) + distance(opened[pair.out]!, rota.ends);
   return rotas.flatMap((rota) => {

@@ -2,10 +2,10 @@ import { css, html, nothing, type LitElement, type ReactiveController } from "li
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import type { AttendanceDayView } from "../attendance-contract.js";
-import { nextDate } from "../record-dates.js";
 import { tillUseChoices, type TillUseChoice } from "./fix-from-till-use.js";
 import { fixMyHoursFields, type FixFieldsContext } from "./fix-my-hours-fields.js";
 import {
+  clockInDateByDayStart,
   emptyRow,
   fixMyHoursRows,
   withShiftDates,
@@ -15,12 +15,6 @@ import {
 import { hoursText } from "./strings.js";
 import { tillUsedRow, timeRowStylesWithin } from "./till-used-row.js";
 import { validTime } from "./time.js";
-
-/** The date of a new clock-in typed for a till use, by the venue's business day: a time before the
- * day's start belongs to the morning after the work date, any other time to the work date. */
-export function tillUseClockInDate(workDate: string, tillUse: TillUse): (time: string) => string {
-  return (time) => (validTime(time) && time < tillUse.dayStarts ? nextDate(workDate) : workDate);
-}
 
 /** The rows of the day for a choice: the day's own rows, with an empty clock-in and clock-out
  * added for a separate shift. A day with no recorded shift already holds that empty pair. */
@@ -36,7 +30,7 @@ export function tillUseRows(
     choice.kind === "separate-shift"
       ? (["in", "out"] as const).map((kind) => emptyRow(kind, shift))
       : [];
-  return withShiftDates([...rows, ...added], day.date, tillUseClockInDate(day.date, tillUse));
+  return withShiftDates([...rows, ...added], day.date, clockInDateByDayStart(day.date, tillUse));
 }
 
 /** The indices of the rows the time step shows; every other row is hidden but still counted. */

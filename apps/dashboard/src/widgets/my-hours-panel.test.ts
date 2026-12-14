@@ -533,6 +533,73 @@ it("opens a till-use question's Fix my hours on its day with the till use, and s
       reason: "Opened up early",
     });
 });
+it("opens a rota-shift question's Fix my hours on its day with that shift's Rota pill, and sends both times with the question", async () => {
+  const shift = {
+    startsAt: "2026-01-05T18:00:00.000Z",
+    startsOffsetMinutes: 60,
+    endsAt: "2026-01-05T22:30:00.000Z",
+    endsOffsetMinutes: 60,
+  };
+  const rota = attendancePrompt({
+    id: "rota",
+    questionId: "rota",
+    personId: "p1",
+    businessDay: "2026-01-05",
+    day: {
+      businessDay: "2026-01-05",
+      startAt: "2026-01-05T04:00:00.000Z",
+      endAt: "2026-01-06T04:00:00.000Z",
+    },
+    timeZone: "Europe/Madrid",
+    kind: "missing-times",
+    automaticEntryId: null,
+    missingKinds: ["in", "out"],
+    history: [],
+    subject: { kind: "rota-shift", ...shift },
+  });
+  const { el, sent } = await mount({
+    fetch: async (url, method, body) => {
+      if (method === "POST")
+        return {
+          commandId: (body as OwnAttendanceCommand).commandId,
+          entryIds: ["requested-in", "requested-out"],
+          replayed: false,
+        };
+      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [rota] };
+      if (url.includes("/day?")) return day();
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  expect([editor.workerDay?.date, editor.missingKinds, editor.rotaShift]).toEqual([
+    "2026-01-05",
+    [],
+    { ...shift, dayStarts: "05:00" },
+  ]);
+  await editor.updateComplete;
+  await page.elementLocator(editor).getByRole("button", { name: "Rota 19:00–23:30" }).click();
+  const reason = editor
+    .shadowRoot!.querySelector('[name="attendanceReason"]')!
+    .shadowRoot!.querySelector<HTMLElement>("textarea")!;
+  await page.elementLocator(reason).fill("Forgot to clock in");
+  await page.elementLocator(editor).getByRole("button", { name: "Send for approval" }).click();
+  await expect
+    .poll(() => sent[0])
+    .toMatchObject({
+      action: "request",
+      questionId: "rota",
+      date: "2026-01-05",
+      expectedRevision: "inbox-current",
+      changes: [
+        { target: { missingKind: "in" }, at: shift.startsAt, offsetMinutes: 60 },
+        { target: { missingKind: "out" }, at: shift.endsAt, offsetMinutes: 60 },
+      ],
+      reason: "Forgot to clock in",
+    });
+});
 it.each([
   {
     kind: "automatic-out" as const,

@@ -906,9 +906,8 @@ _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/a
 
 _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md).
 
-- **A1979. Check your times and Fix my hours (owner, 2026-12-09).** Still to build:
-  the rota-shift card's Fix my hours opening the whole-day window. [Detail](backlog/workforce.md#a1979-check-your-times-and-fix-my-hours).
-
+- **After-midnight rota shifts keep the old Fix my hours window.**
+  [Detail](backlog/workforce.md#after-midnight-rota-shifts-keep-the-old-fix-my-hours-window).
 
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.
   [Detail](backlog/workforce.md#wages--labour-cost-sp16).

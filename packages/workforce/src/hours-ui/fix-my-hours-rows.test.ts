@@ -394,6 +394,79 @@ describe("Fix my hours rows", () => {
       expect(fixMyHoursOpening(tillUse, { ...evening, date: "2026-11-27" })?.day).toBeUndefined();
     });
 
+    it("opens the whole day read for a rota-shift card, keeping the shift and the venue's start of the day, and asking for nothing", () => {
+      const shift = {
+        startsAt: "2026-11-26T16:00:00.000Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2026-11-26T22:30:00.000Z",
+        endsOffsetMinutes: 60,
+      };
+      const rota = {
+        ...card("missing-times", ["in", "out"], null, []),
+        subject: { kind: "rota-shift" as const, ...shift },
+      };
+      expect(fixMyHoursDayToRead(rota)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(rota, evening)).toEqual({
+        day: evening,
+        missingKinds: [],
+        initialChanges: [],
+        rotaShift: { ...shift, dayStarts: "05:00" },
+      });
+      const unread = {
+        missingKinds: [],
+        initialChanges: [
+          { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
+        ],
+      };
+      expect(fixMyHoursOpening(rota, undefined)).toEqual(unread);
+      expect(fixMyHoursOpening(rota, { ...evening, date: "2026-11-27" })).toEqual(unread);
+    });
+
+    const rotaCard = (missingKinds: ("in" | "out")[], startsAt: string, entries = history) => ({
+      ...card("missing-times", missingKinds, null, entries),
+      subject: {
+        kind: "rota-shift" as const,
+        startsAt,
+        startsOffsetMinutes: 60,
+        endsAt: "2026-11-27T02:00:00.000Z",
+        endsOffsetMinutes: 60,
+      },
+    });
+
+    it("keeps the single-time window, reading no day, for a rota shift starting after midnight, before the venue's day starts", () => {
+      const night = rotaCard(["in", "out"], "2026-11-26T23:30:00.000Z", []);
+      expect(fixMyHoursDayToRead(night)).toBeNull();
+      expect(fixMyHoursOpening(night, evening)).toEqual({
+        missingKinds: [],
+        initialChanges: [
+          { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
+        ],
+      });
+      const atDayStart = rotaCard(["in", "out"], "2026-11-26T04:00:00.000Z", []);
+      expect(fixMyHoursDayToRead(atDayStart)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(atDayStart, evening)?.rotaShift?.startsAt).toBe(
+        "2026-11-26T04:00:00.000Z",
+      );
+    });
+
+    it("asks only for the clock-out on a rota card whose clock-in is already asked for, as for any missing clock-out", () => {
+      const partial = rotaCard(["out"], "2026-11-26T16:00:00.000Z", history.slice(0, 1));
+      expect(fixMyHoursDayToRead(partial)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(partial, evening)).toEqual({
+        day: evening,
+        missingKinds: ["out"],
+        initialChanges: [],
+      });
+      expect(fixMyHoursOpening(rotaCard(["out"], "2026-11-26T16:00:00.000Z", []), evening)).toEqual(
+        {
+          missingKinds: [],
+          initialChanges: [{ target: { missingKind: "out" }, at: "", offsetMinutes: 0 }],
+        },
+      );
+    });
+
     it("opens nothing for a proposal or a clock-out card without its clock-out", () => {
       expect(fixMyHoursDayToRead(card("proposal", [], null))).toBeNull();
       expect(fixMyHoursOpening(card("proposal", [], null), evening)).toBeNull();

@@ -46,6 +46,7 @@ import {
 import {
   canSendFix,
   changedTimes,
+  clockInDateByDayStart,
   clockOutsPastNextShift,
   countedRows,
   emptyRow,
@@ -53,21 +54,16 @@ import {
   isSkipped,
   openedRows,
   withShiftDates,
+  type AskedRotaShift,
   type FixRow,
   type TillUse,
 } from "./fix-my-hours-rows.js";
-import {
-  rotaButtons,
-  rotaPillStyles,
-  rotaPills,
-  rotaPressed,
-  type RotaButton,
-} from "./fix-my-hours-rota.js";
+import { rotaShiftFilled, rotaShiftRows, windowRotaButtons } from "./fix-from-rota-shift.js";
+import { rotaPillStyles, rotaPills, rotaPressed, type RotaButton } from "./fix-my-hours-rota.js";
 import { nextDate } from "../record-dates.js";
 import type { TillUseChoice } from "./fix-from-till-use.js";
 import {
   showHiddenRefusal,
-  tillUseClockInDate,
   tillUseFields,
   tillUseFilled,
   tillUseRows,
@@ -84,6 +80,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 export type { ManagerDay } from "./hours-day-editor.js";
 export {
   fixMyHoursDayToRead,
+  type AskedRotaShift,
   fixMyHoursOpening,
   type FixMyHoursOpening,
   type TillUse,
@@ -119,6 +116,8 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ attribute: false }) missingKinds: ClockKind[] = [];
   /** The till use a question asks about: the window offers the choices that fit it first. */
   @property({ attribute: false }) tillUse?: TillUse;
+  /** The rota shift a question asks about: the window adds its empty times and offers its pill. */
+  @property({ attribute: false }) rotaShift?: AskedRotaShift;
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -191,7 +190,9 @@ export class AttendanceCorrectionDialog extends LitElement {
             : day
               ? this.tillUse
                 ? tillUseRows(day, this.tillUse)
-                : fixMyHoursRows(day, this.missingKinds)
+                : this.rotaShift
+                  ? rotaShiftRows(day, this.rotaShift)
+                  : fixMyHoursRows(day, this.missingKinds)
               : this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
       };
@@ -501,11 +502,9 @@ export class AttendanceCorrectionDialog extends LitElement {
         }
         const fixDay = this.#fixDay();
         if (fixDay) {
-          rows = withShiftDates(
-            rows,
-            fixDay.date,
-            this.tillUse && tillUseClockInDate(fixDay.date, this.tillUse),
-          );
+          const asked = this.tillUse ?? this.rotaShift;
+          const newClockInDate = asked && clockInDateByDayStart(fixDay.date, asked);
+          rows = withShiftDates(rows, fixDay.date, newClockInDate);
           rows.forEach((candidate, i) => {
             const before = this.draft.rows[i]!;
             if (candidate.date !== before.date || candidate.time !== before.time)
@@ -694,6 +693,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         invalid ||
         (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
         (!!this.tillUseStep && !tillUseFilled(this.draft.rows, this.tillUseStep)) ||
+        (!!worker && !!this.rotaShift && !rotaShiftFilled(this.draft.rows)) ||
         (!!manager && all !== null && !managerDayEdits(manager, all).length));
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||
@@ -816,11 +816,15 @@ export class AttendanceCorrectionDialog extends LitElement {
             fixFields!,
             (choice) => void this.#tillUseGo(choice),
           )
-        : html`${rotaPills(rotaButtons(worker, this.#baseline?.rows ?? []), this.draft.rows, {
-            locale: this.locale,
-            disabled: this.busy || this.blocked,
-            press: (button) => this.#rota(button),
-          })}${fixMyHoursFields(fixFields!)}`
+        : html`${rotaPills(
+            windowRotaButtons(worker, this.#baseline?.rows ?? [], this.rotaShift),
+            this.draft.rows,
+            {
+              locale: this.locale,
+              disabled: this.busy || this.blocked,
+              press: (button) => this.#rota(button),
+            },
+          )}${fixMyHoursFields(fixFields!)}`
       : html` ${
             manager
               ? html`

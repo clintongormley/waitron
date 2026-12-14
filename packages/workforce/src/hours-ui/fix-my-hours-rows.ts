@@ -2,6 +2,7 @@ import type {
   AttendanceChange,
   AttendanceDayView,
   AttendancePrompt,
+  RotaShift,
 } from "../attendance-contract.js";
 import { timeZoneOffsetMinutes } from "@waitron/shared";
 import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
@@ -54,13 +55,19 @@ export function fixMyHoursRows(
   }
   close();
   const blank = rows.length === 0;
-  if (blank || (missingKinds.includes("in") && !rows.some(({ kind }) => kind === "in"))) {
-    if (!blank) shift++;
-    rows.push(emptyRow("in", shift));
-  }
+  if (blank) rows.push(emptyRow("in", shift));
   const emptyOut = rows.some(({ kind, target }) => kind === "out" && "missingKind" in target);
   if (blank || (missingKinds.includes("out") && !emptyOut)) rows.push(emptyRow("out", shift));
   return withShiftDates(rows, day.date);
+}
+
+/** The date a new clock-in's time falls on by the venue's business day: a time before the day's
+ * start belongs to the morning after the work date, any other time to the work date. */
+export function clockInDateByDayStart(
+  workDate: string,
+  { dayStarts }: { dayStarts: string },
+): (time: string) => string {
+  return (time) => (validTime(time) && time < dayStarts ? nextDate(workDate) : workDate);
 }
 
 /** A clock-in, and any recorded time still as recorded, keeps its recorded date, and a new clock-in
@@ -175,14 +182,39 @@ export function dayHoldsQuestion(
   );
 }
 
+type AskedPrompt = Pick<
+  AttendancePrompt,
+  "kind" | "businessDay" | "day" | "timeZone" | "missingKinds" | "subject"
+>;
+
+/** The venue's wall-clock time, "HH:MM", at which the question's business day starts. */
+function questionDayStarts({ startAt }: { startAt: string }, timeZone: string) {
+  const offset = timeZoneOffsetMinutes(timeZone, new Date(startAt));
+  return storedAttendanceTime(startAt, offset).slice(11, 16);
+}
+
+/** The rota shift a question missing both of its times asks about, for the whole-day window. A
+ * shift starting before the business day's start keeps the single-time window, whose date fields
+ * can hold its next-date times: the whole-day window refuses a new shift starting after midnight. */
+function wholeDayRotaShift(prompt: AskedPrompt): AskedRotaShift | undefined {
+  const { subject, day, missingKinds } = prompt;
+  if (subject?.kind !== "rota-shift" || !day) return undefined;
+  if (!missingKinds.includes("in") || !missingKinds.includes("out")) return undefined;
+  const dayStarts = questionDayStarts(day, prompt.timeZone);
+  const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = subject;
+  const starts = storedAttendanceTime(startsAt, startsOffsetMinutes).slice(11, 16);
+  if (clockInDateByDayStart(day.businessDay, { dayStarts })(starts) !== day.businessDay)
+    return undefined;
+  return { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes, dayStarts };
+}
+
 /** The day a question's Fix my hours reads to open the whole-day window, or null when the question
  * opens a single time: a question missing a clock-in keeps the single-time window, unless it asks
- * about a till use. */
-export function fixMyHoursDayToRead(
-  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds" | "subject">,
-): string | null {
+ * about a till use or a rota shift the whole day can hold. */
+export function fixMyHoursDayToRead(prompt: AskedPrompt): string | null {
   const wholeDay =
     prompt.subject?.kind === "till-use" ||
+    wholeDayRotaShift(prompt) !== undefined ||
     prompt.kind === "automatic-out" ||
     (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
   return wholeDay ? prompt.businessDay : null;
@@ -194,6 +226,13 @@ export interface FixMyHoursOpening {
   initialChanges: AttendanceChange[];
   /** The till use the question asks about, for the window to offer the choices that fit it. */
   tillUse?: TillUse;
+  /** The rota shift the question asks about, for the window to offer its times to fill. */
+  rotaShift?: AskedRotaShift;
+}
+
+export interface AskedRotaShift extends RotaShift {
+  /** The venue's wall-clock time, "HH:MM", at which the question's business day starts. */
+  dayStarts: string;
 }
 
 export interface TillUse {
@@ -203,29 +242,21 @@ export interface TillUse {
   dayStarts: string;
 }
 
-/** How Fix my hours opens on a card, given the day read for it: a till-use question on its day
- * opens the whole day with the till use; any other question opens the whole day when the read holds
- * the question's time, otherwise the card's own times alone; null when it has none. */
+/** How Fix my hours opens on a card, given the day read for it: a till-use question, or a rota-shift
+ * question the whole day can hold, on its day opens the whole day with what it asks about; any other
+ * question opens the whole day when the read holds the question's time, otherwise the card's own
+ * times alone; null when it has none. */
 export function fixMyHoursOpening(
-  prompt: Pick<
-    AttendancePrompt,
-    | "kind"
-    | "businessDay"
-    | "day"
-    | "timeZone"
-    | "missingKinds"
-    | "automaticEntryId"
-    | "history"
-    | "subject"
-  >,
+  prompt: AskedPrompt & Pick<AttendancePrompt, "automaticEntryId" | "history">,
   day: AttendanceDayView | null | undefined,
 ): FixMyHoursOpening | null {
   const date = fixMyHoursDayToRead(prompt);
   const { subject } = prompt;
+  const rotaShift = wholeDayRotaShift(prompt);
+  if (day && day.date === date && rotaShift)
+    return { day, missingKinds: [], initialChanges: [], rotaShift };
   if (day && subject?.kind === "till-use" && prompt.day && day.date === date) {
-    const { startAt } = prompt.day;
-    const startOffset = timeZoneOffsetMinutes(prompt.timeZone, new Date(startAt));
-    const dayStarts = storedAttendanceTime(startAt, startOffset).slice(11, 16);
+    const dayStarts = questionDayStarts(prompt.day, prompt.timeZone);
     const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes, dayStarts };
     return { day, missingKinds: [], initialChanges: [], tillUse };
   }

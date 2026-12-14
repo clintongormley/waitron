@@ -138,14 +138,11 @@ mornings, Monday to Thursday" (owner, 2026-10-22). A preference warns as a broke
 words that say it is the person's preference, not their contract. The `availability` table
 exists unused. Shown in A585's picker and warnings. After A586.
 
-## A1979. Check your times and Fix my hours
+## After-midnight rota shifts keep the old Fix my hours window
 
-The owner, 9 December 2026, on the screens approved on 27 November (`till/ca`–`ce`); the redrawn
-screens were approved on 11 December. Check your times now shows one plain line per question, Fix my
-hours is one window holding the whole day, or, from a till use, the choices that fit it, and Answer later is counted on the person's name and
-My hours. Still to build:
-
-- **The rota-shift card's Fix my hours** opens the whole-day window.
+A rota shift that starts after midnight but before the business day starts, and a card already
+waiting on one of its times, still open the old window with date fields; the whole-day window
+refuses a new shift after midnight. Night-shift staff would notice it (watcher, 2026-12-14, on #6041).
 
 ## Decisions and deliberate limits
 

@@ -56,6 +56,7 @@ interface AttendanceEditor {
   day?: AttendanceDayView;
   missingKinds?: AttendancePrompt["missingKinds"];
   tillUse?: FixMyHoursOpening["tillUse"];
+  rotaShift?: FixMyHoursOpening["rotaShift"];
   questionId: string | null;
   itemId: string | null;
   timeZone: string;
@@ -597,6 +598,7 @@ export class TillOwnTime {
       day: opening.day,
       missingKinds: opening.missingKinds,
       tillUse: opening.tillUse,
+      rotaShift: opening.rotaShift,
       questionId: prompt.questionId,
       itemId: prompt.itemId,
       timeZone: prompt.timeZone,
@@ -701,6 +703,7 @@ export class TillOwnTime {
               .workerDay=${this.attendanceEditor.day}
               .missingKinds=${this.attendanceEditor.missingKinds ?? []}
               .tillUse=${this.attendanceEditor.tillUse}
+              .rotaShift=${this.attendanceEditor.rotaShift}
               .timeZone=${this.attendanceEditor.timeZone}
               .reasonOnly=${this.attendanceEditor.kind === "disagree"}
               .busy=${snapshot?.busy ?? false}
