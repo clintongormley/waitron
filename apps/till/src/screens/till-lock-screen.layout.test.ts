@@ -35,9 +35,11 @@ const PHONE = 390;
 const SIDE = 16;
 
 it.each([
-  ["the venue logo", true],
-  ["Choose another device", false],
-] as const)("keeps Sign in in view with %s when the browser bar appears", async (_, withLogo) => {
+  ["the venue logo", true, "en-GB", "Alex"],
+  ["Choose another device", false, "en-GB", "Alex"],
+  ["a longer name", false, "es-ES", "Javier Torres"],
+] as const)("keeps Sign in visible with %s", async (_, withLogo, locale, name) => {
+  setLocale(locale);
   await pageAt(PHONE, 844);
   const resize = resizeVisibleArea();
   const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -54,9 +56,10 @@ it.each([
     startVenueTheme(document.documentElement, { fetchImpl });
   });
   const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", {
+    deviceId: "paired-till",
     canChooseDevice: !withLogo,
     api: {
-      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Alex" }]),
+      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: name }]),
       getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
     } as unknown as TillApi,
   });
@@ -93,6 +96,9 @@ it.each([
   expect(key()).toBeGreaterThanOrEqual(48);
   expect(
     el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(620);
+  expect(
+    el.shadowRoot!.querySelector(".recovery-link")!.getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(620);
   if (!withLogo)
     expect(

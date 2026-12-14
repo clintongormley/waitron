@@ -1,12 +1,4 @@
-import {
-  LitElement,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-  type PropertyValues,
-  type TemplateResult,
-} from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import {
@@ -35,7 +27,8 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
 import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
-import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { chooserStyles } from "../widgets/chooser-styles.js";
+import { emailCodeDotsStyles } from "../widgets/till-email-code-dots.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
@@ -61,7 +54,8 @@ import {
   visitPickerStyles,
 } from "./till-account-visit-picker.js";
 import { visitPanelStyles, type AccountVisitor } from "./till-account-visit-screen.js";
-import { tillLockPhoneStyles } from "./till-lock-phone-styles.js";
+import { tillLockActionStyles, tillLockPhoneStyles } from "./till-lock-phone-styles.js";
+import { TillPinRecoveryScreen, pinWaitLine } from "./till-pin-recovery-screen.js";
 import * as pageSignIn from "../state/page-sign-in.js";
 
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
@@ -99,6 +93,8 @@ export class TillLockScreen extends LitElement {
     visitPickerStyles,
     visitPanelStyles,
     pinDotsStyles,
+    emailCodeDotsStyles,
+    tillLockActionStyles,
     css`
       :host {
         display: flex;
@@ -284,10 +280,6 @@ export class TillLockScreen extends LitElement {
         grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
       }
 
-      .actions .cancel::part(button) {
-        overflow-wrap: anywhere;
-      }
-
       .status.error {
         margin: 0 0 var(--wt-space-3);
         padding: var(--wt-space-2) var(--wt-space-3);
@@ -295,28 +287,6 @@ export class TillLockScreen extends LitElement {
         background: var(--wt-color-danger);
         color: var(--wt-color-on-danger);
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      .actions {
-        display: flex;
-        gap: var(--wt-space-2);
-        margin-top: var(--wt-space-3);
-      }
-
-      .actions wt-button {
-        flex: 1;
-        min-inline-size: 0;
-      }
-
-      /* Half a phone row wraps a long "Not {name}?" onto lines that push Log in off the screen. */
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .actions .submit {
-          flex: none;
-        }
-      }
-
-      .pin-screen .actions wt-button::part(button) {
-        block-size: 100%;
       }
     `,
   ];
@@ -380,11 +350,13 @@ export class TillLockScreen extends LitElement {
   @state() private staffRead: FirstReadView = "quiet";
   @state() private visitStaffRead: FirstReadView = "quiet";
   @state() private visit?: AccountVisitor;
+  @state() private recovery?: TillPinRecoveryScreen;
   #visitApi?: TillApi;
 
   readonly #venueLogo = new VenueLogoController(this);
   /** A `pin.throttled` back-off. */
   readonly #throttle = new CountdownController(this);
+  readonly #recoveryWait = new CountdownController(this);
   readonly #boxCheck = new CountdownController(this);
   #connection = 0;
   /** Advanced by Cancel and by leaving the page, so a sign-in still waiting to be sent is dropped. */
@@ -469,6 +441,8 @@ export class TillLockScreen extends LitElement {
     this.finding = false;
     this.#visitIdle?.stop();
     this.visit = undefined;
+    this.recovery?.dispose();
+    this.recovery = undefined;
   }
 
   async #loadStaff(): Promise<void> {
@@ -684,6 +658,25 @@ export class TillLockScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("switch-device", { bubbles: true, composed: true }));
   }
 
+  #recoverPin(person: StaffMember): void {
+    this.pin = "";
+    this.errorKey = undefined;
+    this.recovery = new TillPinRecoveryScreen({
+      person,
+      api: this.api,
+      wait: this.#recoveryWait,
+      redraw: () => this.requestUpdate(),
+      done: (saved) => {
+        this.recovery?.dispose();
+        this.recovery = undefined;
+        if (saved) {
+          this.#throttle.stop();
+          this.changedOwnPinFor = person.personId;
+        }
+      },
+    });
+  }
+
   override render() {
     if (this.visit)
       return html`<till-account-visit
@@ -741,7 +734,7 @@ export class TillLockScreen extends LitElement {
             : this.kitchenLoading
               ? html`<div class="first-content-read">${firstReadNotice(this.kitchenRead)}</div>`
               : this.selected
-                ? this.#renderPin(this.selected)
+                ? (this.recovery?.render() ?? this.#renderPin(this.selected))
                 : this.#renderList(noBox)
         }
         ${pinScreen ? nothing : this.#renderNotices()}
@@ -939,8 +932,7 @@ export class TillLockScreen extends LitElement {
       <h1 class="heading pin-heading">${person.displayName}</h1>
       <div class="pin-status">
         <span role="status" class=${error || throttled ? "error" : nothing}>${status}</span>
-        ${pinDots(this.pin, status !== "")}
-        ${throttled ? html`<span class="pin-countdown" aria-hidden="true">${t("login.throttled").replace("{n}", String(this.#throttle.remaining))}</span>` : nothing}
+        ${pinDots(this.pin, status !== "")} ${pinWaitLine(this.#throttle.remaining)}
       </div>
       <div
         class="pin-notices"
@@ -970,6 +962,17 @@ export class TillLockScreen extends LitElement {
         >
           ${t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
+        ${
+          this.deviceId === undefined
+            ? nothing
+            : html`<wt-button
+                class="recovery-link"
+                variant="ghost"
+                .disabled=${this.signingIn}
+                @click=${() => this.#recoverPin(person)}
+                >${t("pin_recovery.forgot")}</wt-button
+              >`
+        }
         <wt-button
           class="submit"
           data-buzz-on-click

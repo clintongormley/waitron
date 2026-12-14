@@ -37,3 +37,53 @@ export const tillLockPhoneStyles = css`
     }
   }
 `;
+
+export const tillLockActionStyles = css`
+  .actions {
+    display: flex;
+    gap: var(--wt-space-2);
+    margin-top: var(--wt-space-3);
+  }
+
+  .actions wt-button {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .actions .cancel::part(button),
+  .actions .recovery-link::part(button) {
+    overflow-wrap: anywhere;
+  }
+
+  .actions:has(.recovery-link) .cancel::part(button),
+  .actions .recovery-link::part(button) {
+    padding-inline: var(--wt-space-1);
+  }
+
+  .pin-screen .actions wt-button::part(button) {
+    block-size: 100%;
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .actions .submit {
+      flex: none;
+    }
+
+    .actions:has(.recovery-link) .cancel {
+      flex-grow: 1.3;
+    }
+  }
+
+  .recovery-link,
+  .recovery-initials {
+    align-self: center;
+  }
+
+  .recovery-link {
+    --wt-action-text: var(--wt-color-primary-text);
+  }
+
+  .recovery-initials {
+    margin-block-end: var(--wt-space-3);
+  }
+`;

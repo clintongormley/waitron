@@ -22,6 +22,7 @@ import {
 } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { pinDots, pinDotsStyles } from "./pin-dots.js";
+import { NewPinStep } from "./till-new-pin-step.js";
 import "./numeric-pad.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -205,10 +206,11 @@ export class TillManagerPin extends LitElement {
   @property({ attribute: false }) person!: ManagerPinStaff;
   @property() manager = "";
   @property({ attribute: false }) finish?: ManagerPinOptions["finish"];
-  @state() private first = "";
   @state() private draft = "";
   @state() private error = "";
   @state() private busy = false;
+  readonly #pinStep = new NewPinStep(() => this.requestUpdate());
+
   #done(saved: boolean) {
     if (!this.isConnected || (!saved && this.busy)) return;
     this.finish?.(saved);
@@ -216,20 +218,19 @@ export class TillManagerPin extends LitElement {
 
   async #next() {
     if (this.busy || this.draft.length < MIN_PIN_LENGTH) return;
-    const person = this.person;
-    if (this.first === "") {
-      this.first = this.draft;
+    const result = this.#pinStep.advance(this.draft);
+    if (result === undefined) {
       this.draft = "";
       return;
     }
-    if (this.draft !== this.first) {
-      this.first = this.draft = "";
+    if ("mismatch" in result) {
+      this.draft = "";
       this.error = t("visit.pin_mismatch");
       return;
     }
     this.busy = true;
     try {
-      await this.api.putManagerPin(person.personId, this.first);
+      await this.api.putManagerPin(this.person.personId, result.pin);
       this.#done(true);
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
@@ -239,7 +240,8 @@ export class TillManagerPin extends LitElement {
           : code === "person.holds_more" || code === "authorization.not_permitted"
             ? t("manager_pin.refused")
             : codeMessage(code ?? "server.internal");
-      this.first = this.draft = "";
+      this.#pinStep.reset();
+      this.draft = "";
     } finally {
       this.busy = false;
     }
@@ -247,7 +249,7 @@ export class TillManagerPin extends LitElement {
 
   override render() {
     const person = this.person;
-    const title = this.first
+    const title = this.#pinStep.repeating
       ? t("visit.repeat_pin")
       : fill(t("manager_pin.choose"), { name: person.firstNames || person.displayName });
     return html`<wt-dialog
@@ -291,7 +293,7 @@ export class TillManagerPin extends LitElement {
             .loading=${this.busy}
             .disabled=${this.draft.length < MIN_PIN_LENGTH}
             @click=${() => void this.#next()}
-            >${t(this.first ? "visit.save" : "visit.next")}</wt-button
+            >${t(this.#pinStep.repeating ? "visit.save" : "visit.next")}</wt-button
           >
         </section>
       </wt-full-screen-panel>

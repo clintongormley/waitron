@@ -342,6 +342,15 @@ export class DeviceSessionApi extends MenuApi {
       namesPerson: false,
     });
   }
+  recoverPin(
+    step: "request" | "check" | "complete",
+    body: { personId: string; code?: string; pin?: string },
+    signal: AbortSignal,
+  ): Promise<void> {
+    return this.#request(`/api/session/pin-recovery/${step}`, "POST", body, signal, {
+      namesPerson: false,
+    });
+  }
   async noteVisitActivity(person: SessionPerson): Promise<void> {
     await this.#request("/api/session/visit/activity", "POST", undefined, undefined, {
       headers: { [PERSON_HEADER]: person.personId },

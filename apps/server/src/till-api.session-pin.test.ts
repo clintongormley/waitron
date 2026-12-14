@@ -120,7 +120,7 @@ it.each(["request", "check", "complete"])(
   "requires device proof for PIN recovery %s",
   async (step) => {
     const response = await recover(mountApp(undefined, pinRecovery), step, "", {
-      email: "unpaired@example.test",
+      personId: randomUUID(),
       code: "123456",
       pin: "2468",
     });
@@ -132,7 +132,7 @@ it.each(["request", "check", "complete"])(
 it("refuses recovery from a kitchen display", async () => {
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie("kds");
-  const response = await recover(app, "request", cookie, { email: "kitchen@example.test" });
+  const response = await recover(app, "request", cookie, { personId: randomUUID() });
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ error: { code: "device.forbidden_action" } });
 });
@@ -154,8 +154,12 @@ it("clears the PIN lockout during recovery without signing the person in", async
     expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(401);
   }
   expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(429);
-  expect((await recover(app, "check", cookie, { email, code })).status).toBe(204);
-  const nonNumeric = await recover(app, "complete", cookie, { email, code, pin: "abcd" });
+  expect((await recover(app, "check", cookie, { personId: staff!.id, code })).status).toBe(204);
+  const nonNumeric = await recover(app, "complete", cookie, {
+    personId: staff!.id,
+    code,
+    pin: "abcd",
+  });
   expect(nonNumeric.status).toBe(400);
   expect(await nonNumeric.json()).toMatchObject({ error: { code: "profile.invalid" } });
   watchDerivations("2468", () =>
@@ -163,7 +167,11 @@ it("clears the PIN lockout during recovery without signing the person in", async
       await tx.select({ id: outgoingMail.id }).from(outgoingMail).limit(1);
     }),
   );
-  const completed = await recover(app, "complete", cookie, { email, code, pin: "2468" });
+  const completed = await recover(app, "complete", cookie, {
+    personId: staff!.id,
+    code,
+    pin: "2468",
+  });
   expect(await watchedOrder()).toEqual(["writer", "derived"]);
   expect(completed.status).toBe(204);
   expect(completed.headers.getSetCookie()).toEqual([]);
@@ -176,7 +184,7 @@ it("refuses a malformed recovery code before deriving the new PIN", async () => 
   const cookie = await tillCookie();
   watchDerivations("2468");
   const response = await recover(app, "complete", cookie, {
-    email: "malformed-code@example.test",
+    personId: randomUUID(),
     code: "bad",
     pin: "2468",
   });
@@ -185,28 +193,58 @@ it("refuses a malformed recovery code before deriving the new PIN", async () => 
   expect(watchedDerivationCount()).toBe(0);
 });
 
-it("gives an unknown recovery address the same acknowledgement and queues no mail", async () => {
+it("acknowledges missing and ineligible people and limits sends for a person across tills", async () => {
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie();
+  const [active, suspended, withoutPin] = await seedPersons(suite.db, [
+    {
+      displayName: "Active colleague",
+      email: "active-recovery@example.test",
+      pinHash: hashPin("1234"),
+      role: "staff",
+    },
+    {
+      displayName: "Suspended colleague",
+      email: "suspended-recovery@example.test",
+      pinHash: hashPin("1234"),
+      role: "staff",
+      status: "suspended",
+    },
+    {
+      displayName: "Colleague without PIN",
+      email: "without-pin-recovery@example.test",
+      role: "staff",
+    },
+  ]);
   const before = await suite.db.select({ id: outgoingMail.id }).from(outgoingMail);
-  const started = performance.now();
-  const response = await recover(app, "request", cookie, { email: "unknown-pin@example.test" });
-  expect(performance.now() - started).toBeGreaterThanOrEqual(15);
-  expect(response.status).toBe(202);
-  expect(await response.text()).toBe("");
-  expect(await suite.db.select({ id: outgoingMail.id }).from(outgoingMail)).toEqual(before);
+  for (const personId of [randomUUID(), suspended!.id, withoutPin!.id, active!.id]) {
+    const started = performance.now();
+    const response = await recover(app, "request", cookie, { personId });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(15);
+    expect(response.status).toBe(202);
+    expect(await response.text()).toBe("");
+  }
+  expect((await recover(app, "request", await tillCookie(), { personId: active!.id })).status).toBe(
+    202,
+  );
+  const after = await suite.db
+    .select({ id: outgoingMail.id, personId: outgoingMail.personId })
+    .from(outgoingMail);
+  expect(
+    after.filter(({ id }) => !before.some((row) => row.id === id)).map(({ personId }) => personId),
+  ).toEqual([active!.id]);
 });
 
 it("limits recovery calls across steps on one till without blocking another till", async () => {
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie();
   for (let attempt = 0; attempt < ACCOUNT_ACTION_RATE_MAX; attempt++) {
-    expect((await recover(app, "check", cookie, { email: "" })).status).toBe(400);
+    expect((await recover(app, "check", cookie, { personId: "" })).status).toBe(400);
   }
-  const blocked = await recover(app, "request", cookie, { email: "" });
+  const blocked = await recover(app, "request", cookie, { personId: "" });
   expect(blocked.status).toBe(429);
   expect(await blocked.json()).toMatchObject({ error: { code: "account_action.rate_limited" } });
-  expect((await recover(app, "request", await tillCookie(), { email: "" })).status).toBe(400);
+  expect((await recover(app, "request", await tillCookie(), { personId: "" })).status).toBe(400);
 });
 
 const THROTTLED = { error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } } };

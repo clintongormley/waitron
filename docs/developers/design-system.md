@@ -717,6 +717,15 @@ trigger's spoken name is `label`, not its text.
 
 On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
 
+For two entries of a new PIN, use `NewPinStep` from `apps/till/src/widgets/till-new-pin-step.ts`.
+Pass the host's redraw callback and call `advance(draft)` on Next or Save. Use `repeating` to choose
+the prompt. A mismatch starts a fresh pair. Call `reset()` when the person goes back or the box
+refuses the save. The host owns the keypad, the refusal message and the write.
+
+For an emailed code on the till, adopt `emailCodeDotsStyles` and pass the digits typed to
+`emailCodeDots(code)`. The display holds six boxes from the first render. Give the entry prompt
+and any refusal on the line above it.
+
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
 `wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
