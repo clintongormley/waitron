@@ -1889,6 +1889,28 @@ it("words bill.below_advances with the advances' amount, and without it when non
   );
 });
 
+it("names the unnamed set-menu dish in Galician", () => {
+  expect(codeMessage("set_menu.moves_with_set_menu", "gl-ES")).toBe(
+    "Este prato só se pode mover xunto co seu menú.",
+  );
+});
+
+it("explains the seating refusal in Galician with and without both amounts", () => {
+  const locale = "gl-ES";
+  expect(
+    codeMessage("bill.below_advances", locale, {
+      reason: "seating",
+      advances: "20.00",
+      excess: "6.00",
+    }),
+  ).toBe(
+    `Cos menús da mesa, o pedido custaría ${formatMoney("6.00", locale)} menos que os ${formatMoney("20.00", locale)} xa pagados co seu propio tícket ou factura.`,
+  );
+  expect(codeMessage("bill.below_advances", locale, { reason: "seating", advances: "20.00" })).toBe(
+    "Parte deste pedido pagouse co seu propio tícket ou factura. Cos menús da mesa, o total quedaría por debaixo dese importe.",
+  );
+});
+
 it("explains why set-menu prices prevent seating a Counter order, with or without amounts", () => {
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
   expect(codeMessage("bill.below_advances", "en", seating)).toBe(

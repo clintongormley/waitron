@@ -210,6 +210,17 @@ describe("the pay paths ask Check the discount when the box refuses because one 
     expect(api.takeBillPayment).not.toHaveBeenCalled();
   });
 
+  it("explains in Galician why the set-menu discount no longer applies", async () => {
+    const api = tableApi({ previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)) });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    setLocale("gl-ES");
+
+    await payCash(el);
+
+    expect(sentences(el)[0]).toContain("para Set lunch xa non se aplica");
+  });
+
   it("a hand-keyed card completing the bill: the preview's refusal opens the sheet before staff are sent to the outside machine", async () => {
     const api = tableApi({
       previewBillPayment: vi.fn(

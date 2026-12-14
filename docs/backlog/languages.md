@@ -16,9 +16,9 @@ their full text.
 
 - **Galician for Point of Sale (A1998):** held orders, order entry, Counter order handling, Station,
   Pass, Pay, Find a bill, payment deferral, refunds, invoice corrections and delivery, Hours,
-  attendance, the cash drawer, My schedule and Department transfers have staged wording. The till
-  also has Galician help for transfers, deferred payment and refunds. Discounts and the other
-  remaining topics are listed in the [schedule and transfers plan](../superpowers/plans/2026-12-14-e-a1998-schedule-transfers.md#remaining-work-for-watcher-placement).
+  attendance, the cash drawer, My schedule, Department transfers, discounts, cancellation, unpaid
+  departure and receipt reprints have staged wording. The till also has Galician help for transfers,
+  deferred payment and refunds. Equipment, service and staff wording remains under [PR 2 of the final till plan](../superpowers/plans/2026-12-14-e-a1998-galician-final.md#pr-2--equipment-service-and-staff).
   Replace both fallback page and export action names in deferred-payment help when Dashboard Sales & takings gains Galician.
   Include «rolda» for a sent Counter round and the three shared read labels in the Galician wording review.
   Check Counter-specific invoice limits, email-to-print fallback, bill payment and refund wording

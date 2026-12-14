@@ -415,6 +415,7 @@ export const valencianFloor = {
 } satisfies Partial<Record<keyof typeof catalanFloor, string>>;
 
 export const galicianFloor = {
+  "departure.left_unpaid": "Quedou sen pagar",
   "action.back_to_floor": "Volve a Mesas",
   "action.pay": "Cobra",
   "counter.floor_ready": "Listos para entregar",
