@@ -306,7 +306,7 @@ describe("HEAVY_FILES", () => {
     expect(HEAVY_FILES).toEqual({
       db: {},
       ui: {
-        "src/components/wt-combobox.ts": 6,
+        "src/components/wt-combobox.ts": 7,
         "src/components/wt-data-table.ts": 16,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-map.ts": 2,
@@ -422,7 +422,9 @@ describe("shardFiles", () => {
       join(dir, "packages", "ui", combobox),
       "line\n".repeat(45) +
         "  private get filteredOptions(\n" +
-        "line\n".repeat(63) +
+        "line\n".repeat(53) +
+        "  private renderRows(\n" +
+        "line\n".repeat(9) +
         "  private triggerLabelledBy(\n" +
         "line\n".repeat(9),
     );
@@ -468,7 +470,7 @@ describe("shardFiles", () => {
   it("gives every range of every heavy file a shard of its own, files by path, ranges by line", () => {
     const dir = uiFixture(["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"]);
     const ranges = [
-      ...["1-30", "31-45", "46-60", "61-90", "91-109", "110-120"].map(
+      ...["1-30", "31-45", "46-60", "61-90", "91-99", "100-109", "110-120"].map(
         (range) => `${combobox}:${range}`,
       ),
       ...[
@@ -593,13 +595,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
+    expect(() => shardFilesOf("ui", 1, 50, dir)).toThrow(
+      /50 shards cannot hold the 50 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 49, dir)).toThrow(
-      /49 shards cannot hold the 49 heavy ranges plus the other files/,
+      /49 shards cannot hold the 50 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 48, dir)).toThrow(
-      /48 shards cannot hold the 49 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 50, 50, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 51, 51, dir)).toEqual(["src/a.ts"]);
   });
 });
 

@@ -1341,7 +1341,7 @@ The expected length with the cap: replaying each run's ui shard times seven at a
 order, gives 228 to 258 minutes (258 for 13 December); db 301 / 2 is about 150; ui-core 64. So the
 run takes about 3.8 to 4.3 hours, ending about 08:55 to 09:25 UTC (these runs were created at about
 05:06), later by any wait for a runner between shards. This is an estimate, not a measured run.
-The 73-job layout of 14 December (A2050, below) changes the ui part's estimate. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
+The 75-job layout of 14 December (A2050, below) changes the ui part's estimate. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
 The shard step's `TOTAL` reads `strategy.job-total`, "The total number of jobs in the matrix"
 (github/docs, `contexts.md`), not the cap, which is `strategy.max-parallel`. Guard: the "runs the nightly mutation packages through one bounded
 shard and score workflow" case in `scripts/ci-workflow.test.mjs`, weaker than its name: it reads
@@ -1645,22 +1645,35 @@ range is the `MENU_ICONS` record's own, as in the earlier layout. On 14 December
 101 to 117 seconds per mutation (jobs 33 and 34 measured, 32 and 36 by elapsed plus remaining time;
 job 35's two took 163 each), so 14 mutations is about 24 to 27 minutes, and about 38 at job 35's rate.
 
-The matrix has 73 jobs: 49 ranges and 24 whole-file jobs. Twenty-four is the fewest whole-file
-jobs at which every one except `navigation-guard.ts`'s weighs at most 3,790 seconds: the heaviest
-weighs 3,736, about 29.6 minutes at the slowest speed, and 23 jobs would give 3,906.
-`navigation-guard.ts` (5,948) runs alone in job 50 and `page-language.ts` in job 58. Data-table
+The matrix has 75 jobs: 50 ranges and 25 whole-file jobs. Twenty-five is the fewest whole-file
+jobs at which every one except `navigation-guard.ts`'s weighs at most 4,200 seconds: the heaviest
+weighs 4,199, and 24 jobs would give 4,381. In run 49284598011 the whole-file jobs that held 3,971
+to 4,503 recorded seconds took 29.5 to 36.1 minutes from start to finish.
+`navigation-guard.ts` (6,127) runs alone in job 51 and `page-language.ts` in job 63. Data-table
 lines 1001 to 1250 took 43.9 minutes as job 11 on 14 December, close to the manual run's 45-minute
 pass line, so the data table now has 16 ranges, with that one cut before `#refreshPhoneRows`. That
 night's report put 3,854 of the range's 7,819 recorded seconds before the cut and 3,965 after, and
 instrumented locally the two new ranges hold all 399 of the old range's mutations. No other range
 job took 40 minutes or more that night except the icon jobs above. At seven jobs at once, the
-UI part should take about 4.2 hours or more: 1,375 job-minutes of mutation at the median speed, plus
+UI part should take about 4.6 hours or more: 1,538 job-minutes of mutation at the median speed, plus
 5.5 minutes a job for setup and the coverage pass (the median across the 14 December logs from a
 job's first line to "Initial test run succeeded"), spread evenly across seven runners; jobs start in
 matrix order and can wait for a runner, which adds to that. This is an estimate. Manual UI-only run
 [49270729226](https://github.com/clintongormley/waitron/actions/runs/49270729226), on 2cecc9eb,
 before the icon file's split into two calls, checks the elapsed times of every job except the seven
 icon ranges (jobs 33 to 39).
+
+Manual UI-only run [49284598011](https://github.com/clintongormley/waitron/actions/runs/49284598011),
+on the then 73-job layout, finished all 73 jobs, but two kinds of job ran too long. Combobox lines
+1117 to 1325 took 49.3 minutes, over the 45-minute line, so that range is now two, cut before
+`renderRows`: that run's report put 3,569 of its 7,670 recorded seconds before the cut and 4,100
+after. Three whole-file jobs took 35 to 43 minutes because five files cost far more than the table
+said: `menu-panel-placement.ts` (903 seconds in the table, 3,298 measured), `menu-sheet-last-line.ts`
+(602, 2,861), `wt-data-table-heading.ts` (1,555, 2,906), `menu-sheet-styles.ts` (1,579, 2,626) and
+`i18n/read-state-strings.ts` (953, 1,667). Every file that run measured now weighs the higher of its
+table weight and its seconds in that run, because the table's older nights predate these files'
+growth. That run printed ui's score as 89.31%, below 90; that is A1892's score gap, not this
+layout's.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
@@ -3829,7 +3842,7 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | mutation.yml       | select                            | not yet measured               | 5     |
 | mutation.yml       | mutation-ui-core (matrix shards)  | 23.8 (run 43559793352, 4 shards) | 25    |
 | mutation.yml       | mutation-ui-core-aggregate        | not yet measured               | 5     |
-| mutation.yml       | mutation-ui (matrix shards)       | 47.2 (run 49217077609, 58 shards; 8 cancelled) | 50    |
+| mutation.yml       | mutation-ui (matrix shards)       | 49.3 (run 49284598011, 73 shards) | 50    |
 | mutation.yml       | mutation-ui-aggregate             | under 1 (run 38256003987)      | 5     |
 | mutation.yml       | mutation-db (matrix shards)       | 24.6 (run 44869195665, 13 shards) | 25    |
 | mutation.yml       | mutation-db-aggregate             | 0.3                            | 5     |

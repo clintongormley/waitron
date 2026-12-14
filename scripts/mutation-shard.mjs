@@ -38,7 +38,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEAVY_FILES = {
   db: {},
   ui: {
-    "src/components/wt-combobox.ts": 6,
+    "src/components/wt-combobox.ts": 7,
     "src/components/wt-data-table.ts": 16,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-map.ts": 2,
@@ -58,6 +58,7 @@ export const HEAVY_FILES = {
 const UI_RANGE_START_MARKERS = {
   "src/components/wt-combobox.ts": [
     [1, "  private get filteredOptions("],
+    [3, "  private renderRows("],
     [3, "  private triggerLabelledBy("],
   ],
   "src/components/wt-data-table.ts": [
