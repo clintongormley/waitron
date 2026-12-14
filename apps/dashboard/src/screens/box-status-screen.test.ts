@@ -16,6 +16,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
 import { goToLabel } from "../widgets/alert-format.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { guideHref } from "../help-guide.js";
 import "./box-status-screen.js";
 import type { BoxStatusScreen } from "./box-status-screen.js";
@@ -219,7 +220,9 @@ it.each([
     expect(status()).toBe(message);
     getBoxHealth.mockRejectedValue(new TypeError("Connection lost"));
     api.liveData.refresh();
-    await expect.poll(() => text(q(el, 'p.error[role="alert"]'))).toBe(t("box_status.read_error"));
+    await expect
+      .poll(() => text(q(el, "[data-test=load-error] [role=alert]")))
+      .toBe(t("box_status.read_error"));
     expect(status()).toBe(message);
   },
 );
@@ -1110,7 +1113,7 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(api);
     await userEvent.click(freeButton(el)!);
     await flush(el);
-    expect(text(q(el, "[role=status]"))).toBe("Freed 45 MB.");
+    expect(text(q(el, "p[role=status]"))).toBe("Freed 45 MB.");
     expect(text(q(el, "[role=alert]"))).toBe(t("box_status.read_error"));
   });
 
@@ -2511,7 +2514,7 @@ describe("dashboard-box-status-screen's restart of the box", () => {
     await read();
     expect(q(el, "[data-test=box-restart-done]")).not.toBeNull();
     await read();
-    expect(text(q(el, "[role=alert]"))).toBe(t("box_status.read_error"));
+    expect(text(q(el, "[role=alert]"))).toBe(readStateCopy(currentLocale()).unreachable);
     expect(q(el, "[data-test=box-restart-done]")).not.toBeNull();
     await read();
     expect(q(el, "[role=alert]")).toBeNull();
@@ -2668,4 +2671,57 @@ describe("backup preparation space choices", () => {
       );
     },
   );
+});
+
+describe("couldn't-load panel", () => {
+  const panel = (el: BoxStatusScreen) => q(el, "[data-test=load-error]");
+  const retryOf = (node: Element | null) =>
+    node?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
+
+  it("shows the panel when the box's read fails, and Try again shows the rows with focus on the heading", async () => {
+    const getBoxHealth = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(health());
+    const { el } = await mount(stubApi({ getBoxHealth }));
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    expect(text(panel(el)!.querySelector("[role=alert]"))).toBe(t("box_status.read_error"));
+    retryOf(panel(el))!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => qa(el, "ul.rows > li")).toHaveLength(7);
+    expect(panel(el)).toBeNull();
+    expect(getBoxHealth).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+  });
+
+  it("shows one panel when the box cannot be reached, and its Try again reads the network too", async () => {
+    const unreachable = { code: "connection.failed" };
+    const getBoxHealth = vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValue(health());
+    const getBoxNetwork = vi
+      .fn()
+      .mockRejectedValueOnce(unreachable)
+      .mockResolvedValue({
+        wired: { connected: true, address: "192.0.2.8" },
+        wifi: { connectedSsidHex: null, savedSsidHex: null },
+        change: null,
+        bootCopy: { state: "absent", reason: "cable-only", failure: null },
+      });
+    const listAlerts = vi
+      .fn()
+      .mockRejectedValueOnce(unreachable)
+      .mockResolvedValue({ visible: true, alerts: [] });
+    const { el } = await mount(stubApi({ getBoxHealth, getBoxNetwork, listAlerts }));
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(q(el, "[data-test=box-network]")).not.toBeNull();
+    retryOf(panel(el))!.click();
+    await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
+    expect(qa(el, "ul.rows > li")).toHaveLength(7);
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(0);
+    expect(q(el, "[data-test=alerts-unavailable]")).toBeNull();
+    expect([getBoxHealth, getBoxNetwork, listAlerts].map((read) => read.mock.calls.length)).toEqual(
+      [2, 2, 2],
+    );
+  });
 });

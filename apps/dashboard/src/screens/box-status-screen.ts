@@ -1,7 +1,7 @@
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatBytes } from "@waitron/dashboard-kit";
+import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, pageTitleStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -28,6 +28,17 @@ import {
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { streamFailureAlert } from "./stream-status-guidance.js";
+import {
+  clockDoneWords,
+  clockUnusable,
+  offersConfirm,
+  setRefusal,
+  setRefusalReason,
+} from "./box-status-clock.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
@@ -38,7 +49,6 @@ import {
   boxStatusAbsoluteTime,
   boxStatusRecentTime,
   boxStatusRows,
-  identityChangeBlocked,
   ssidName,
   networkOutcome,
   type PartRow,
@@ -58,23 +68,6 @@ const AGREE_WITHIN_MS = 60_000;
 /** How far the box's time may be from the Clock row's, carried forward, when "The date and time
  * are right" is pressed: the row shows the box's time to the minute. */
 const STILL_SHOWN_WITHIN_MS = 60_000;
-
-/** The reasons a refused set names that have their own sentence. */
-const SET_REFUSALS = {
-  same_machine: "box_status.clock.admin.set.refused.same_machine",
-  not_stopped: "box_status.clock.admin.set.refused.not_stopped",
-  synchronised: "box_status.clock.admin.set.refused.synchronised",
-  stopped: "box_status.clock.admin.set.refused.stopped",
-  stale: "box_status.clock.admin.set.refused.stale",
-  host_unavailable: "box_status.clock.admin.set.refused.host_unavailable",
-  target_invalid: "box_status.clock.admin.set.refused.target_invalid",
-  pending_step: "box_status.clock.admin.set.refused.pending_step",
-} as const satisfies Record<string, StringKey>;
-
-const SET_FAILURES = {
-  refused: "box_status.clock.admin.set.failed.refused",
-  unverified: "box_status.clock.admin.set.failed.unverified",
-} as const satisfies Record<string, StringKey>;
 
 /** Refused sets a second press could only meet again, so the question goes. */
 const SET_ENDS_THE_QUESTION: ReadonlySet<string> = new Set([
@@ -100,6 +93,7 @@ export class BoxStatusScreen extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     wholeTimesStyles,
     css`
@@ -233,6 +227,9 @@ export class BoxStatusScreen extends LitElement {
         color: var(--wt-color-danger);
         margin: 0 0 var(--wt-space-4);
       }
+      .load-error {
+        margin: 0 0 var(--wt-space-4);
+      }
       .box-network,
       .box-upgrades,
       .box-restart {
@@ -340,13 +337,16 @@ export class BoxStatusScreen extends LitElement {
   #clockCheckRun = 0;
   /** When the health read now shown arrived, on this device's steady clock. */
   #healthReadAt = 0;
+  #healthError: unknown;
+  #networkError: unknown;
 
   // One controller per read: a controller's error callback does not say which query failed.
   readonly #healthQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
+    (error) => {
       if (this.#restartAccepted !== null) this.#restartAccepted.outageSeen = true;
+      this.#healthError = error;
       this.#readFailed("getBoxHealth");
     },
   );
@@ -354,6 +354,7 @@ export class BoxStatusScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
+      this.#networkError = error;
       this.network = null;
       this.networkState = codeOf(error) === "box_host.unavailable" ? "unavailable" : "failed";
       if (this.networkState === "unavailable") this.#networkQueries.release("getBoxNetwork");
@@ -371,7 +372,37 @@ export class BoxStatusScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#networkQueries
+    void this.#watchNetwork();
+    void this.#watchHealth();
+    void this.#watchAlerts();
+  }
+
+  override willUpdate(): void {
+    const retry = this.shadowRoot?.activeElement;
+    if (!retry?.hasAttribute("data-first-read-retry")) return;
+    const inNetwork = retry.closest(".box-network") !== null;
+    if (inNetwork ? this.networkState !== "failed" : !this.failingReads.has("getBoxHealth"))
+      this.renderRoot.querySelector<HTMLElement>(inNetwork ? "#network-title" : "h1")?.focus();
+  }
+
+  /** Each named read waits for one already in flight, and asks again only if it is still failing. */
+  #retryReads(names: readonly (ReadName | "getBoxNetwork")[]): Promise<unknown> {
+    return Promise.all(
+      names.map(async (name) => {
+        const [queries, watch] =
+          name === "getBoxHealth"
+            ? [this.#healthQueries, () => this.#watchHealth()]
+            : name === "listAlerts"
+              ? [this.#alertQueries, () => this.#watchAlerts()]
+              : [this.#networkQueries, () => this.#watchNetwork()];
+        await queries.settled(name);
+        if (queries.failing(name)) await watch();
+      }),
+    );
+  }
+
+  #watchNetwork(): Promise<void> {
+    return this.#networkQueries
       .watchSent(
         "getBoxNetwork",
         [],
@@ -386,7 +417,10 @@ export class BoxStatusScreen extends LitElement {
         },
       )
       .catch(() => undefined);
-    void this.#healthQueries
+  }
+
+  #watchHealth(): Promise<void> {
+    return this.#healthQueries
       .watch("getBoxHealth", [], (health) => {
         this.health = health;
         this.#healthReadAt = performance.now();
@@ -400,7 +434,10 @@ export class BoxStatusScreen extends LitElement {
         this.#readSucceeded("getBoxHealth");
       })
       .catch(() => undefined);
-    void this.#alertQueries
+  }
+
+  #watchAlerts(): Promise<void> {
+    return this.#alertQueries
       .watch("listAlerts", [], (response) => {
         // The bell shows nothing when the list is not visible.
         this.alerts = response.visible ? response.alerts : [];
@@ -983,7 +1020,9 @@ export class BoxStatusScreen extends LitElement {
         }
       </p>`;
     if (this.failingReads.has("getBoxHealth"))
-      return html`<p class="error" role="alert">${t("box_status.read_error")}</p>`;
+      return html`<div class="load-error" data-test="load-error">
+        ${dashboardReadNotice(this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"))}
+      </div>`;
     return nothing;
   }
 
@@ -1338,6 +1377,15 @@ export class BoxStatusScreen extends LitElement {
       </wt-form-actions>
     </wt-dialog>`;
   }
+  /** Both reads failed because the box cannot be reached: the page's one panel speaks for both. */
+  #boxUnreachable(): boolean {
+    return (
+      this.failingReads.has("getBoxHealth") &&
+      isUnreachableReadError(this.#healthError) &&
+      isUnreachableReadError(this.#networkError)
+    );
+  }
+
   #renderNetwork(): TemplateResult | typeof nothing {
     if (this.networkState === "unavailable") return nothing;
     const network = this.network;
@@ -1346,11 +1394,15 @@ export class BoxStatusScreen extends LitElement {
       data-test="box-network"
       aria-labelledby="network-title"
     >
-      <h2 id="network-title">${t("box_status.network.title")}</h2>
+      <h2 id="network-title" tabindex="-1">${t("box_status.network.title")}</h2>
       ${
         network === null
           ? this.networkState === "failed"
-            ? html`<p role="status">${t("box_status.network.failed")}</p>`
+            ? this.#boxUnreachable()
+              ? nothing
+              : html`<div data-test="network-load-error">
+                  ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
+                </div>`
             : this.#networkRead.render("box-network-loading", !this.#healthPending)
           : html`<dl>
                 <dt>${t("box_status.network.wired")}</dt>
@@ -1403,7 +1455,7 @@ export class BoxStatusScreen extends LitElement {
 
   override render(): TemplateResult {
     return html`
-      <h1 class="title">${t("box_status.title")}</h1>
+      <h1 class="title" tabindex="-1">${t("box_status.title")}</h1>
       ${this.#renderError()} ${this.#renderBody()}
       ${
         this.canManageUpgrades
@@ -1435,52 +1487,6 @@ export class BoxStatusScreen extends LitElement {
       ></dashboard-box-wifi-dialog>
     `;
   }
-}
-
-function clockDoneWords(done: "set" | "set-sign-in" | "confirmed"): string {
-  if (done === "confirmed") return t("box_status.clock.admin.confirmed");
-  const set = t("box_status.clock.admin.set.done");
-  return done === "set" ? set : `${set} ${t("box_status.clock.admin.set.sign_in_again")}`;
-}
-
-/** A waiting start's time as it stands, which the box refuses before 28-10-2024; a blocked row
- * does not show it. */
-function offersConfirm(health: BoxHealth, row: PartRow): boolean {
-  return (
-    health.clock.waiting !== undefined &&
-    !clockUnusable(health) &&
-    identityChangeBlocked(row.alerts) === undefined
-  );
-}
-
-/** A clock before 28-10-2024. */
-function clockUnusable(health: BoxHealth): boolean {
-  return health.notices.some((notice) => notice.code === "clock.unusable");
-}
-
-function reasonOf(error: unknown, code: string): string | null {
-  if (codeOf(error) !== code) return null;
-  const reason = (error as { params?: { reason?: unknown } } | null)?.params?.reason;
-  return typeof reason === "string" ? reason : null;
-}
-
-function setRefusalReason(error: unknown): string | null {
-  return reasonOf(error, "clock.set_refused");
-}
-
-function setRefusal(error: unknown): string {
-  const code = codeOf(error);
-  if (code === "clock.set_failed") {
-    const failure = reasonOf(error, code);
-    return failure !== null && Object.hasOwn(SET_FAILURES, failure)
-      ? t(SET_FAILURES[failure as keyof typeof SET_FAILURES])
-      : codeMessage(code);
-  }
-  if (code !== "clock.set_refused") return codeMessage(code);
-  const reason = setRefusalReason(error);
-  return reason !== null && Object.hasOwn(SET_REFUSALS, reason)
-    ? t(SET_REFUSALS[reason as keyof typeof SET_REFUSALS])
-    : codeMessage(code);
 }
 
 declare global {

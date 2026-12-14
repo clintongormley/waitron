@@ -418,12 +418,12 @@ describe("box-status-screen Retry now", () => {
         vi.mocked(api.getBoxHealth).mockRejectedValueOnce({ code: "server.internal" });
         api.liveData.refresh();
         await flush(el);
-        expect(text(q(el, "p.error[role=alert]"))).toBe(t("box_status.read_error"));
+        expect(text(q(el, "[data-test=load-error] [role=alert]"))).toBe(t("box_status.read_error"));
         expect(text(refusalOf(el))).toBe(codeMessage(code));
 
         api.liveData.refresh();
         await flush(el);
-        expect(q(el, "p.error[role=alert]")).toBeNull();
+        expect(q(el, "[data-test=load-error]")).toBeNull();
         expect(text(refusalOf(el))).toBe(codeMessage(code));
 
         await userEvent.click(q(el, "[data-test=free]") as HTMLElement);
