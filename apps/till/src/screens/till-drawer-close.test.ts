@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -115,7 +116,10 @@ it.each([
 
 it.each([
   ["en-GB", "Bar drawer · step 1 of 2"],
-  ["es-ES", "Cajón de Bar · paso 1 de 2"],
+  [
+    "es-ES",
+    `${es["drawer_entry.printer"].replace("{printer}", "Bar")} · ${es["drawer_close.step_one"]}`,
+  ],
 ])("names the drawer and the step under the heading in %s", async (locale, subtitle) => {
   setLocale(locale);
   const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
