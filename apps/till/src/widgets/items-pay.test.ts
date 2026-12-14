@@ -238,6 +238,30 @@ it("A1913: draws a set menu and its dishes without a count of one, and a supplem
   expect([row(7).quantity, row(7).amount]).toEqual(["", "+" + money("1.50")]);
   expect(row(8).quantity).toBe("2");
   expect([row(1).quantity, row(1).amount]).toEqual(["1", money("40.00")]);
+  const field = menuRow.closest("fieldset")!;
+  applyTokens(field);
+  field.style.inlineSize = "390px";
+  await Promise.all([menuRow, row(6), row(7), row(1)].map((row) => row.updateComplete));
+  const left = (row: HTMLElement) =>
+    row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
+  expect(left(menuRow)).toBeCloseTo(left(row(1)), 1);
+  expect(left(row(6))).toBeCloseTo(left(row(1)), 1);
+  expect(left(row(7))).toBeCloseTo(left(row(1)), 1);
+});
+
+it("A1913: a list of only set menus with no count draws no empty count column", async () => {
+  const menu = { lineId: "menu-1", name: "Daily menu", total: "20.00", quantity: "1" };
+  const { host, row } = picker([
+    { ...ham, lineNo: 6, lineId: "line-6", name: "Soup", quantity: "1", setMenu: menu },
+  ]);
+  const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+    "wt-dish-pick-row[data-items-menu]",
+  )!;
+  await Promise.all([menuRow.updateComplete, row(6).updateComplete]);
+  for (const shown of [menuRow, row(6)]) {
+    expect(shown.keepQuantityColumn).toBe(false);
+    expect(shown.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(true);
+  }
 });
 
 it("A1913: keeps the count on a set menu folded above one", async () => {

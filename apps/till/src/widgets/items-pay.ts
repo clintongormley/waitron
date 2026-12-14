@@ -223,28 +223,28 @@ export function itemsField(field: ItemsField): TemplateResult {
       menuDishes.set(menu.lineId, dishes);
     }
   }
+  const counts = groups.flatMap((group) => {
+    const line = group[0]!;
+    if (!review) {
+      const quantity = shownGroupQuantity(
+        group,
+        group.length > 1 ? group.length : pickableUnits(line),
+      );
+      const menu = line.setMenu;
+      return menu === undefined
+        ? [quantity]
+        : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
+    }
+    const units =
+      group.length > 1
+        ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
+        : (rows.picks.get(line.lineNo) ?? 0);
+    return units === 0 ? [] : [shownGroupQuantity(group, units)];
+  });
   const quantities = lines.some(({ unitName }) => unitName !== undefined)
-    ? rowQuantitiesText(
-        groups.flatMap((group) => {
-          const line = group[0]!;
-          if (!review) {
-            const quantity = shownGroupQuantity(
-              group,
-              group.length > 1 ? group.length : pickableUnits(line),
-            );
-            const menu = line.setMenu;
-            return menu === undefined
-              ? [quantity]
-              : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
-          }
-          const units =
-            group.length > 1
-              ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
-              : (rows.picks.get(line.lineNo) ?? 0);
-          return units === 0 ? [] : [shownGroupQuantity(group, units)];
-        }),
-      )
+    ? rowQuantitiesText(counts)
     : undefined;
+  const keepCounts = counts.some((count) => count !== "");
   const choices = html`<fieldset
     class="choice"
     data-pay-lines
@@ -271,11 +271,12 @@ export function itemsField(field: ItemsField): TemplateResult {
             return html`<wt-dish-pick-row
                 data-items-menu
                 .displayOnly=${true}
+                .keepQuantityColumn=${keepCounts}
                 .label=${menu.name}
                 .quantity=${setMenuCount(quantityText(menu.quantity))}
                 .amount=${money(menu.total)}
               ></wt-dish-pick-row>
-              ${dishes.map((dish) => lineRow(dish, field))}`;
+              ${dishes.map((dish) => lineRow(dish, field, keepCounts))}`;
           })
         : html`<till-set-menu-bill-view
             .courseNames=${field.courseNames ?? {}}
@@ -309,7 +310,11 @@ function shownGroupQuantity(group: PayLine[], units: number): string {
   return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);
 }
 
-function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {
+function lineRow(
+  group: PayLine[],
+  field: ItemsField,
+  keepCount = false,
+): TemplateResult | typeof nothing {
   const { picks, busy, review } = field;
   const line = group[0]!;
   const grouped = group.length > 1;
@@ -365,6 +370,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     name="line"
     data-pay-line=${line.lineNo}
     .displayOnly=${(review ?? false) || free}
+    .keepQuantityColumn=${keepCount}
     .label=${line.name}
     .quantity=${review || line.setMenu === undefined ? quantity : setMenuCount(quantity)}
     .amount=${
