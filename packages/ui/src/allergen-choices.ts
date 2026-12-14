@@ -66,8 +66,19 @@ export const allergenGridStyles = css`
   .allergen-fieldset[data-compact] > .allergen-grid {
     margin-inline: calc(-1 * var(--wt-space-2));
   }
+  /* A word on its own row can use the full pill width while the marks keep their inset. */
   .allergen-fieldset[data-compact] > .allergen-grid > .toggle-pill {
-    padding-inline: calc(var(--wt-space-1) / 2);
+    padding-block: var(--wt-space-2);
+    padding-inline: 0;
+  }
+  .allergen-fieldset[data-compact] > .allergen-grid > .toggle-pill > wt-icon {
+    margin-inline-start: var(--wt-space-2);
+  }
+  .allergen-fieldset[data-compact] > .allergen-grid > .toggle-pill > .toggle-pill-tick {
+    margin-inline-end: var(--wt-space-2);
+  }
+  .allergen-fieldset[data-compact] > .allergen-grid > .toggle-pill > span {
+    text-align: center;
   }
 `;
 
