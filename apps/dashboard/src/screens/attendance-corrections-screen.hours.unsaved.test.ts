@@ -30,8 +30,10 @@ async function mount() {
   const { el: app } = await mountWidget<ManagerHoursLeaveApp>("manager-hours-leave-app", {});
   app.append(m.host);
   await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
+  const edit = page.elementLocator(m.root.querySelector("[data-edit-day]")!).getByRole("button");
+  await edit.click({ modifiers: ["Shift"] });
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
   await editor.updateComplete;
   const field = editor.shadowRoot!.querySelector("wt-textarea")!;
   await field.updateComplete;

@@ -6,8 +6,8 @@ import { attendanceItem } from "../../test/attendance-fixtures.js";
 import {
   dayAddressRefusal,
   dayAddressRequest,
-  dayEditRefusal,
   dayReadRefusal,
+  ownDayRefusal,
 } from "./manager-day-address.js";
 
 it("distinguishes an impossible day from a worker missing from the list", () => {
@@ -40,8 +40,8 @@ it("selects a saved request by ID and checks edit eligibility when needed", () =
 });
 
 it("refuses a saved edit for the viewer's own day", () => {
-  expect(dayEditRefusal("worker", "worker")).toBe(
+  expect(ownDayRefusal("worker", "worker")).toBe(
     hoursText(currentLocale(), "hours.cannot_approve_own"),
   );
-  expect(dayEditRefusal("worker", "manager")).toBeUndefined();
+  expect(ownDayRefusal("worker", "manager")).toBeUndefined();
 });

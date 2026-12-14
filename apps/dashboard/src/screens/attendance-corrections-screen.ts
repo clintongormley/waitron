@@ -52,8 +52,8 @@ import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import {
   dayAddressRefusal,
   dayAddressRequest,
-  dayEditRefusal,
   dayReadRefusal,
+  ownDayRefusal,
 } from "../state/manager-day-address.js";
 import {
   clearedDayAddress,
@@ -728,8 +728,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #restoreEdit(): void {
     const day = this.#openedDay;
     if (!day?.editing || !this.view || !this.lookups) return;
+    if (this.#blocked) {
+      this.#clearEditAddress(day);
+      return;
+    }
     const viewerId = this.lookups.viewer.personId;
-    const ownDay = dayEditRefusal(day.personId, viewerId);
+    const ownDay = ownDayRefusal(day.personId, viewerId);
     const request = day.requestId
       ? dayAddressRequest(this.view.items, day.requestId, viewerId)
       : undefined;
@@ -759,7 +763,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     }
   }
   #editClick(event: MouseEvent, item?: CorrectionItem): void {
-    if (leftToBrowser(event)) return;
+    if (this.#openedDay?.linked && leftToBrowser(event)) return;
     event.preventDefault();
     if (!this.#editor.idle) return;
     if (this.#openedDay?.linked)

@@ -26,7 +26,7 @@ export function dayAddressRequest(
     : { refusal: "correction.not_pending" };
 }
 
-export function dayEditRefusal(personId: string | null, viewerId: string): string | undefined {
+export function ownDayRefusal(personId: string | null, viewerId: string): string | undefined {
   if (personId === viewerId) return hoursText(currentLocale(), "hours.cannot_approve_own");
   return undefined;
 }

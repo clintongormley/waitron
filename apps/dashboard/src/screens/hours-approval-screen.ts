@@ -26,8 +26,8 @@ import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import {
   dayAddressRefusal,
   dayAddressRequest,
-  dayEditRefusal,
   dayReadRefusal,
+  ownDayRefusal,
 } from "../state/manager-day-address.js";
 import {
   clearedDayAddress,
@@ -270,7 +270,7 @@ export class HoursApprovalScreen extends LitElement {
       if (!this.#atDay(day) || !this.lookups) return;
     }
     if (personId === null && date === null && requestId === null) return;
-    const ownDay = dayEditRefusal(personId, this.lookups.viewer.personId);
+    const ownDay = ownDayRefusal(personId, this.lookups.viewer.personId);
     if (this.#blocked || this.#editor.open) {
       this.#clearDay(day);
     } else if (ownDay) {

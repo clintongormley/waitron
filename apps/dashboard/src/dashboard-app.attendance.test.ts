@@ -48,12 +48,13 @@ async function mount(
   finishedDays: (typeof finishedDay)[] = [],
   dayRead?: Promise<void> | (() => Response | undefined),
   queueItem?: CorrectionItem,
+  { viewerId = "boss", commandReply }: { viewerId?: string; commandReply?: Promise<void> } = {},
 ) {
   await page.viewport(1280, 900);
   history.replaceState(null, "", initialPath);
   const api = {
     getMe: vi.fn().mockResolvedValue({
-      personId: "boss",
+      personId: viewerId,
       role,
       email: "boss@example.com",
       locale: "en-GB",
@@ -82,6 +83,7 @@ async function mount(
     fetchImpl: async (path, init) => {
       requests.push(path);
       if (path.endsWith("/attendance/commands") && init.method === "POST") {
+        await commandReply;
         const { commandId } = JSON.parse(String(init.body)) as { commandId: string };
         return Response.json({ commandId, entryIds: ["saved"], replayed: false });
       }
@@ -102,7 +104,7 @@ async function mount(
         return Response.json(hoursView({ personId: "boss", selection: { kind: "week" } }));
       if (path.endsWith("/lookups"))
         return Response.json({
-          viewer: { personId: "boss", canSelfApprove: false },
+          viewer: { personId: viewerId, canSelfApprove: false },
           people: [{ personId: "worker", displayName: "Ana" }],
         });
       if (path.includes("/me/attendance/day?"))
@@ -514,29 +516,86 @@ it.each([
   await expect.poll(() => location.pathname).toBe(remaining);
   expect(editor.open).toBe(false);
   expect(root.querySelector("[data-day]")).not.toBeNull();
-  if (itemId) expect(root.querySelector("[data-approve]")).not.toBeNull();
+  if (itemId) {
+    expect(root.querySelector("[data-approve]")).not.toBeNull();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("[data-edit-day]"));
+  }
 });
 
-it("keeps the day and request Details when a saved Hours Edit is stale", async () => {
-  const { el } = await mount(
+it.each([
+  {
+    reason: "a changed request",
+    address: hoursRequestEditAddress,
+    remaining: hoursRequestAddress,
+    message: "This request has changed.",
+    viewerId: "boss",
+  },
+  {
+    reason: "the viewer's own day",
+    address: hoursEditAddress,
+    remaining: hoursDayAddress,
+    message: "You don’t have permission to approve your own hours.",
+    viewerId: "worker",
+  },
+])(
+  "keeps the Hours day when saved Edit refuses $reason",
+  async ({ address, remaining, message, viewerId }) => {
+    const { el } = await mount(
+      ["workforce"],
+      ["workforce.correct"],
+      "supervisor",
+      address,
+      [],
+      undefined,
+      { ...requestItem, status: "waiting-worker" },
+      { viewerId },
+    );
+    const root = hoursScreen(el);
+    await expect.poll(() => location.pathname).toBe(remaining);
+    await expect
+      .element(page.elementLocator(el).getByRole("alert").filter({ hasText: message }), {
+        timeout: 2000,
+      })
+      .toBeVisible();
+    expect(root.querySelector("[data-day]")).not.toBeNull();
+    expect(approvalEditor(root).open).toBe(false);
+  },
+);
+
+it("keeps Edit available after Forward while an approval is sending", async () => {
+  const approval = deferred<void>();
+  onTestFinished(() => approval.resolve());
+  const { el, requests } = await mount(
     ["workforce"],
     ["workforce.correct"],
     "supervisor",
-    hoursRequestEditAddress,
+    hoursRequestAddress,
     [],
     undefined,
-    { ...requestItem, status: "waiting-worker" },
+    requestItem,
+    { commandReply: approval.promise },
   );
   const root = hoursScreen(el);
+  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+  await userEvent.click(root.querySelector("[data-edit-day]")!);
+  const editor = approvalEditor(root);
+  await expect.poll(() => editor.open).toBe(true);
+  await page.elementLocator(editor).getByRole("button", { name: "Hours", exact: true }).click();
   await expect.poll(() => location.pathname).toBe(hoursRequestAddress);
-  await expect
-    .element(
-      page.elementLocator(el).getByRole("alert").filter({ hasText: "This request has changed." }),
-      { timeout: 2000 },
-    )
-    .toBeVisible();
-  expect(root.querySelector("[data-day]")).not.toBeNull();
-  expect(approvalEditor(root).open).toBe(false);
+  await userEvent.click(root.querySelector("[data-approve]")!);
+  await expect.poll(() => requests).toContain("/management-api/attendance/commands");
+  const popped = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  history.forward();
+  await popped;
+  expect(location.pathname).toBe(hoursRequestAddress);
+  approval.resolve();
+  await page
+    .elementLocator(root.querySelector("[data-edit-day]")!)
+    .getByRole("link")
+    .click({ timeout: 2000 });
+  await expect.poll(() => editor.open).toBe(true);
 });
 
 it("reopens the general Hours editor after reloading an Edit opened from non-editable Details", async () => {
