@@ -36,7 +36,7 @@ import {
 } from "./staged-invoice-printer.js";
 import {
   isAdmittedInClosedParty,
-  isReopenedIn,
+  refuseReopenedBills,
   requireReopenedBillParty,
 } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -126,8 +126,7 @@ export async function endMeal(
         parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
       );
       await assertBillHasNoUnsent(tx, req.billId);
-      if (await isReopenedIn(tx, null, req.billId))
-        throw new AppError("bill.reopened", { workingOrderId: req.billId });
+      await refuseReopenedBills(tx, [req.billId]);
       if ((await readIssuedSales(tx, [req.billId])).has(req.billId))
         throw new AppError("meal_end.already_issued", { workingOrderId: req.billId });
       if (!billOwes(bill))

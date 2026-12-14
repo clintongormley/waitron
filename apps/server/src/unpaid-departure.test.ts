@@ -58,6 +58,8 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { dishesOf, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { markServed } from "./working-order-serving.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
@@ -720,6 +722,85 @@ describe("the reason", () => {
     });
 
     expect(answer.status).toBe(200);
+  });
+});
+
+describe("a bill reopened in place", () => {
+  it("is refused, writing nothing", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    const reopened = await reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const sold = await salesOf(party.tabId);
+    const revision = revisionOf(party.partyId);
+
+    const answer = await depart(party.partyId, {
+      billId: party.tabId,
+      expectedPartyRevision: revision,
+      reason: REASON,
+    });
+
+    expect({ status: answer.status, code: answer.json.code }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+    });
+    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
+    expect(await salesOf(party.tabId)).toEqual(sold);
+    expect(await departuresOf(party.tabId)).toEqual([]);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(revisionOf(party.partyId)).toBe(revision);
+    expect((await partyState(party.partyId)).state).toBe("open");
+  });
+
+  it("is refused when another bill leaves unpaid and the reopened bill has no dishes left", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    const reopened = await reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const path = `/api/bills/${party.tabId}/move-dishes`;
+    const lineIds = (await dishesOf(venue, party.tabId)).map((line) => line.id);
+    const moved = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      path,
+      await observedBillActionBody(venue.db, path, {
+        lineIds,
+        toBillId: null,
+        expectedPartyRevision: revisionOf(party.partyId),
+      }),
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const billId = moved.json.billId as string;
+    const served = await serve(venue, party, billId);
+    expect(served.status, JSON.stringify(served.json)).toBe(200);
+    const revision = revisionOf(party.partyId);
+
+    const answer = await depart(party.partyId, {
+      billId,
+      expectedPartyRevision: revision,
+      reason: REASON,
+    });
+
+    expect({ status: answer.status, json: answer.json }).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: party.tabId } },
+    });
+    expect(await departuresOf(billId)).toEqual([]);
+    expect(fiscalRecordCount(venue, billId)).toBe(0);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(revisionOf(party.partyId)).toBe(revision);
+    expect((await partyState(party.partyId)).state).toBe("open");
   });
 });
 

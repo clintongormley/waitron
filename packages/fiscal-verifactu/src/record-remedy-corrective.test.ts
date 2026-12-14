@@ -1,5 +1,6 @@
 import { deliveryColumns } from "../test/drain-fixtures.js";
 import { refusedReceiptCredit } from "../test/refused-credit-fixture.js";
+import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -23,6 +24,7 @@ import {
   deviceOrigin,
   nodeId as brandNodeId,
   seriesId as brandSeriesId,
+  workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -213,6 +215,7 @@ async function anotherInvoice(
   estado = "aceptado_con_errores",
   cause?: FilingCaseCause,
   evidenceCode?: number | null,
+  billId?: string,
 ) {
   return withTransaction(suite.db, async (tx) => {
     const original = await recordSale(
@@ -221,6 +224,7 @@ async function anotherInvoice(
       saleInput({
         nodeId: node.nodeId,
         seriesId: brandSeriesId(node.seriesId),
+        ...(billId !== undefined && { workingOrderId: brandWorkingOrderId(billId) }),
         origin: deviceOrigin(node.deviceId),
         operationDescription: "Food and drink",
         locale: "en",
@@ -265,7 +269,11 @@ async function anotherInvoice(
             },
             now: NOW,
           });
-    return { registroId: original.fiscal.recordId, caseRegistroId: filingCase?.registroId };
+    return {
+      saleId: original.saleId,
+      registroId: original.fiscal.recordId,
+      caseRegistroId: filingCase?.registroId,
+    };
   });
 }
 
@@ -413,6 +421,21 @@ it.each([
   input.request.registroId = other.registroId;
   input.request.caseRegistroId = other.caseRegistroId!;
   await refuses("fiscal.remedy_invalid");
+});
+it("refuses, writing nothing and leaving the case open, while the invoice's bill is reopened", async () => {
+  const billId = await placedBill(suite.db, node);
+  const other = await anotherInvoice("rechazado", "fiscal.registro_rechazado", undefined, billId);
+  await reopenBill(suite.db, { billId, versionId: other.saleId, staffId: personId });
+  input.request.registroId = other.registroId;
+  input.request.caseRegistroId = other.caseRegistroId!;
+  const before = await snapshot();
+  await expect(apply()).rejects.toMatchObject({
+    code: "bill.reopened",
+    params: { workingOrderId: billId },
+  });
+  expect(await snapshot()).toEqual(before);
+  const cases = await withTransaction(suite.db, (tx) => listFilingCases(tx));
+  expect(cases.find((each) => each.registroId === other.registroId)?.status).toBe("open");
 });
 it("refuses another record's case even with the same totals", async () => {
   const other = await anotherInvoice();

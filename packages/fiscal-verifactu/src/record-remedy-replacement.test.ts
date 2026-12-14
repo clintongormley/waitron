@@ -28,6 +28,7 @@ import {
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js";
 import { refusedReceiptCredit } from "../test/refused-credit-fixture.js";
+import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
@@ -989,7 +990,10 @@ describe("a receipt's credit refused 1112", () => {
    * and its full invoice and the receipt left as `invoiceEstado` and `receiptEstado` say. */
   async function refusedCredit(
     invoiceEstado: "pendiente" | "rechazado" | "aceptado" | "aceptado_con_errores",
-    { receiptEstado = "aceptado" as "rechazado" | "aceptado" } = {},
+    {
+      receiptEstado = "aceptado" as "rechazado" | "aceptado",
+      workingOrderId = undefined as string | undefined,
+    } = {},
   ) {
     const found = await withTransaction(suite.db, (tx) =>
       refusedReceiptCredit(tx, {
@@ -1001,6 +1005,7 @@ describe("a receipt's credit refused 1112", () => {
         caseOpenedAt: TODAY,
         invoiceEstado,
         receiptEstado,
+        workingOrderId,
       }),
     );
     return { ...found, receiptNumber: found.receiptRecord.numSerieFactura };
@@ -1146,6 +1151,47 @@ describe("a receipt's credit refused 1112", () => {
     expect(found.receiptAndInvoiceHeld).toBe(true);
     expect(putRightFor(found)).toEqual({ kind: "replacement-invoice" });
     expect((await replaceCredit(credit.id)).status).toBe(200);
+  });
+
+  it("refuses replacing the credit while the bill of the receipt it was made from is reopened, writing nothing", async () => {
+    const billId = await placedBill(suite.db, node);
+    const { credit, invoiceSaleId } = await refusedCredit("aceptado", { workingOrderId: billId });
+    await reopenBill(suite.db, { billId, versionId: invoiceSaleId, staffId: personId });
+    const before = await snapshot();
+    const res = await replaceCredit(credit.id);
+    expect({ status: res.status, json: await res.json() }).toMatchObject({
+      status: 409,
+      json: { error: { code: "bill.reopened", params: { workingOrderId: billId } } },
+    });
+    expect(await snapshot()).toEqual(before);
+    const cases = await withTransaction(suite.db, (tx) => listFilingCases(tx));
+    expect(cases.find((each) => each.registroId === credit.id)?.status).toBe("open");
+  });
+
+  it("refuses replacing the full invoice while the bill of the receipt it was made from is reopened, writing nothing", async () => {
+    const billId = await placedBill(suite.db, node);
+    const { invoice, invoiceSaleId } = await refusedCredit("rechazado", { workingOrderId: billId });
+    await reopenBill(suite.db, { billId, versionId: invoiceSaleId, staffId: personId });
+    await withTransaction(suite.db, (tx) =>
+      openFilingCase(tx, {
+        registroId: invoice.id,
+        cause: "fiscal.registro_rechazado",
+        evidence: { codigo: 1112, mensaje: null, csv: null },
+        now: TODAY,
+      }),
+    );
+    const before = await snapshot();
+    const res = await send({
+      ...body,
+      caseRegistroId: invoice.id,
+      registroId: invoice.id,
+      actionKey: "replace-invoice",
+    });
+    expect({ status: res.status, json: await res.json() }).toMatchObject({
+      status: 409,
+      json: { error: { code: "bill.reopened", params: { workingOrderId: billId } } },
+    });
+    expect(await snapshot()).toEqual(before);
   });
 
   it("offers no fix and refuses the replacement while the receipt is refused, though the full invoice is accepted", async () => {

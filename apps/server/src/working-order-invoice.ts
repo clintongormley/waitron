@@ -55,6 +55,7 @@ import {
 import { refusePlacedPaymentInFlight } from "./till-sale.js";
 import { type TradingAdmission, requireEconomicWrite } from "./trading-admission.js";
 import type { OriginConfig, TradingContext, SaleOriginConfig } from "./trading-context.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { readOfferedReceiptLanguages, saleLanguageFor } from "./venue-locale.js";
 import { type OrderAttendance, captureOrderEdit } from "./working-order-context.js";
 import {
@@ -214,6 +215,7 @@ async function readChoiceChangeableOrder(
   if (order === undefined || (order.status !== "open" && order.status !== "placed")) {
     throw new AppError("working_order.not_open", { workingOrderId: orderId });
   }
+  if (order.status === "open") await refuseReopenedBills(tx, [orderId]);
   if (order.status === "placed") {
     const [issued] = await tx
       .select({ id: sales.id })
@@ -458,6 +460,7 @@ export async function issueUnpaidInvoice(
 ): Promise<IssuedInvoice> {
   await requireEconomicWrite(tx, cfg, admission);
   const { id, priced, meal, clock, operationDate, language } = invoice;
+  await refuseReopenedBills(tx, [id]);
   await refuseUnansweredCopiedBill(tx, [id]);
   await backend.refuseNewIssuance(tx, cfg.nodeId);
   const selected = await selectOrderInvoice(tx, backend, cfg, id, meal.total, invoice.choice);

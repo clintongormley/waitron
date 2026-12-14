@@ -18,6 +18,9 @@ import { placeGroups, type PlaceGroupsInput } from "./order-group-submission.js"
 import { abandonHeldOrder } from "./working-order-held-write.js";
 import { parkOrder } from "./working-order-open.js";
 import { inTx, provisionBillVenue, tabWith, send, type BillVenue } from "./testing/bill-venue.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 
 let venue: BillVenue;
 useVenueDb({
@@ -356,6 +359,49 @@ describe("DELETE held order checks the session's editor", () => {
     });
     expect(answer.status).toBe(409);
     expect(answer.json).toMatchObject({ code: "bill.unsent_dishes", params: { billId: p.id } });
+    expect(frozen(true)).toEqual(before);
+  });
+});
+
+describe("abandoning a bill reopened in place", () => {
+  async function reopened(): Promise<Fixture> {
+    const p = await fixture();
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      p.id,
+      venue.operatorId,
+    );
+    const answer = await reopenInPlace(venue, p.id);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return p;
+  }
+
+  it.each([
+    [
+      "Delete order",
+      async (p: Fixture) =>
+        send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
+          expectedEdit: await edit(p.id),
+        }),
+    ],
+    [
+      "Cancel order",
+      async (p: Fixture) =>
+        send(venue.app, venue.cookie, "POST", `/api/working-orders/${p.id}/cancel`, {
+          reason: "Left",
+        }),
+    ],
+  ])("%s is refused bill.reopened, writing nothing", async (_, abandon) => {
+    const p = await reopened();
+    const before = frozen(true);
+
+    const answer = await abandon(p);
+
+    expect({ status: answer.status, json: answer.json }).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: p.id } },
+    });
     expect(frozen(true)).toEqual(before);
   });
 });

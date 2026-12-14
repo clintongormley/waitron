@@ -339,6 +339,8 @@ const en = {
     "The box refused this day: it cannot be after today, after the invoice's date, or more than twenty years ago.",
   "fiscal_filing.refused.replacement_not_first":
     "This invoice has already been replaced, so nothing was sent. The case stays open.",
+  "fiscal_filing.refused.bill_reopened":
+    "This invoice's bill is reopened, so nothing was sent. The case stays open.",
   "fiscal_filing.refused.correction_unsupported":
     "AEAT holds, or may still receive, another record of this invoice, so a replacement could count the sale twice. Nothing was sent, and nothing can be done here; the case stays open.",
   "fiscal_filing.refused.corrects_a_correction":
@@ -756,6 +758,8 @@ const es: Record<AeatCertificateKey, string> = {
     "El servidor ha rechazado este día: no puede ser posterior a hoy ni a la fecha de la factura, ni de hace más de veinte años.",
   "fiscal_filing.refused.replacement_not_first":
     "Esta factura ya se ha sustituido, así que no se ha enviado nada. El caso sigue abierto.",
+  "fiscal_filing.refused.bill_reopened":
+    "La cuenta de esta factura está reabierta, así que no se ha enviado nada. El caso sigue abierto.",
   "fiscal_filing.refused.correction_unsupported":
     "La AEAT tiene, o aún puede recibir, otro registro de esta factura, así que un rectificativo podría contar la venta dos veces. No se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.corrects_a_correction":

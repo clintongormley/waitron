@@ -19,6 +19,8 @@ import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared"
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
+import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
@@ -455,6 +457,7 @@ export async function giveBack(
     };
   }
 
+  await refuseReopenedBills(tx, (await resolveTransactionScope(tx, saleId)).workingOrderIds);
   const { plan, rights, refundOf, paidOn } = await planWithRights(
     tx,
     deps,

@@ -1,15 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billReopenings, printJobs, sales, taxpayer } from "@waitron/db";
+import { billReopenings, printJobs, sales, taxpayer, workingOrders } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { statusOf, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { replaceRefused } from "./testing/customer-fix.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
-import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
+import {
+  adminSessionOf,
+  openedCorrection,
+  previewedSplit,
+  seedFullInvoiceCorrection,
+} from "./testing/invoice-correction.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -159,6 +165,24 @@ describe("what still refuses reopening a receipt made a full invoice", () => {
     await expectRefused(billId, { status: 403, code: "authorization.not_permitted" }, app);
   });
 
+  it("a give-back on its full invoice still open, kept on the receipt that holds the payments", async () => {
+    const { billId, receiptId } = await madeFullInvoice();
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    await openedCorrection(
+      venue,
+      receiptId,
+      {
+        submissionId: randomUUID(),
+        gross: "5.00",
+        reasonId: reason!.id,
+        note: "Cold",
+        expectedSplit: await previewedSplit(venue, receiptId, { gross: "5.00" }),
+      },
+      adminCookie,
+    );
+    await expectRefused(billId, { status: 409, code: "invoice_correction.already_open" });
+  });
+
   it("a bill left unpaid", async () => {
     const { tabId: billId } = await departed(venue, "Tarta");
     const receiptId = await fixture.saleOf(venue, billId);
@@ -183,6 +207,24 @@ describe("the change since a full invoice was last closed", () => {
     await expect(change(billId)).rejects.toThrow(
       `bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
     );
+  });
+
+  it("reads as reopened on the till's bill read of a bill whose receipt was made into one", async () => {
+    const { billId, invoiceId } = await madeFullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+    const [bill] = await venue.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+
+    const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${bill!.partyId}/bills`);
+
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(
+      (read.json as unknown as Record<string, unknown>[]).find(
+        (row) => row.workingOrderId === billId,
+      ),
+    ).toMatchObject({ reopened: true });
   });
 });
 

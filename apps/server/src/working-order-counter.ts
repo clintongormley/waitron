@@ -1,5 +1,6 @@
-import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
   withTransaction,
@@ -194,6 +195,7 @@ export function sendCounterRound(
           partyId: workingOrders.partyId,
           serviceMode: workingOrders.serviceMode,
           beforeRestore: workingOrders.beforeRestore,
+          reopened: reopenedColumn,
           collectedAt: workingOrders.collectedAt,
         })
         .from(workingOrders)
@@ -390,10 +392,12 @@ export async function lockPlacedOrder(
           .from(workingOrders)
           .where(eq(workingOrders.id, id))
       : [read];
+  if (locked?.status === "open") await refuseReopenedBills(tx, [id]);
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
-  if (isUnansweredCopy(locked))
+  // A placed bill holds no open reopening: reopening a bill sets it open.
+  if (isUnansweredCopy({ ...locked, reopened: false }))
     throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
 }
@@ -710,7 +714,8 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
+        // A placed or settled bill holds no open reopening: reopening a bill sets it open.
+        ...(isUnansweredCopy({ ...row, reopened: false }) ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;

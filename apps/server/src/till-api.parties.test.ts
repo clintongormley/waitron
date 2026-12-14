@@ -819,6 +819,8 @@ describe("GET /api/parties/:id/bills", () => {
         receiptAvailable: false,
         dining: "eat_in",
         diningChoice: "none",
+        reopened: false,
+        reopenNeedsRectify: false,
       },
     ]);
   });

@@ -66,6 +66,7 @@ import { closePartyTables, leaveForClearing } from "./party-close.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import "./errors.js";
 
 /**
@@ -133,6 +134,8 @@ export async function moveGuests(
     throw new AppError("table.already_in_party", { tableId: toTableId });
   }
   if (table.holding === null) await refuseUnseatable(tx, table);
+  if (table.zoneId !== zoneBefore)
+    await refuseReopenedBills(tx, await billsTaking(tx, partyId, ["open"]));
 
   await requireRelocatableBillEditors(
     tx,
@@ -266,6 +269,7 @@ export async function combineParties(
   },
 ): Promise<void> {
   const { from, into } = args;
+  await refuseReopenedBills(tx, await billsTaking(tx, from, ["open"]));
   const guests = await tx
     .select({
       id: parties.id,
@@ -405,6 +409,7 @@ export async function splitTable(
   const looseMoves: { billId: string; transfers: { lineNo: number }[]; empties: boolean }[] = [];
   for (const billId of looseSourceIds) {
     await requireBillOfParty(tx, partyId, billId);
+    await refuseReopenedBills(tx, [billId]);
     const { lineIds } = loose.find((entry) => entry.billId === billId)!;
     const { transfers } = await resolveMoveLines(tx, billId, lineIds);
     looseMoves.push({ billId, transfers, empties: await takesEveryDish(tx, billId, transfers) });
@@ -548,6 +553,7 @@ async function refuseUnsplittableBill(
   if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId: billId });
   if (bill.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
   if (bill.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
+  await refuseReopenedBills(tx, [billId]);
 }
 
 /**

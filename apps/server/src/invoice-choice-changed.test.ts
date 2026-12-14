@@ -20,7 +20,10 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
-import { setOrderInvoiceChoice } from "./working-order-invoice.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { setOrderInvoiceChoice, setOrderReceiptLanguage } from "./working-order-invoice.js";
 import "./errors.js";
 
 // A payment, Print the bill or an unpaid departure names the invoice the till showed for the bill
@@ -479,5 +482,67 @@ describe("a source bill while Pay for items' reader card is out", () => {
         .where(eq(workingOrders.id, sourceId)),
     );
     expect(source!.invoiceType).toBe("F2");
+  });
+});
+
+describe("a bill reopened in place", () => {
+  async function reopened(): Promise<{ billId: string; revision: number }> {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      tabId,
+      venue.operatorId,
+    );
+    const answer = await reopenInPlace(venue, tabId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [row] = await inTx(venue, (tx) =>
+      tx
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, tabId)),
+    );
+    return { billId: tabId, revision: row!.revision };
+  }
+
+  it.each([
+    [
+      "the invoice choice",
+      (billId: string, authority: { revision: number; expectedEdit: unknown }) =>
+        setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, billId, {
+          ...authority,
+          invoiceType: "F1",
+          recipient: CUSTOMER,
+          operatorId: venue.operatorId,
+        } as Parameters<typeof setOrderInvoiceChoice>[4]),
+    ],
+    [
+      "the receipt language",
+      (billId: string, authority: { revision: number; expectedEdit: unknown }) =>
+        setOrderReceiptLanguage(venue.db, billId, {
+          ...authority,
+          language: null,
+          operatorId: venue.operatorId,
+        } as Parameters<typeof setOrderReceiptLanguage>[2]),
+    ],
+  ])("refuses %s bill.reopened, writing nothing", async (_, change) => {
+    const { billId, revision } = await reopened();
+    const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, billId));
+    const before = written();
+    const [bill] = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    );
+
+    await expect(change(billId, { revision, expectedEdit })).rejects.toMatchObject({
+      code: "bill.reopened",
+      params: { workingOrderId: billId },
+    });
+
+    expect(written()).toEqual(before);
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+      ),
+    ).toEqual([bill]);
   });
 });

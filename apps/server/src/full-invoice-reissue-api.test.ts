@@ -59,6 +59,7 @@ import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
 let venue: BillVenue;
 /** The administrator, holding every right, signed in on the first till. */
@@ -948,5 +949,22 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       "receipt.optional_document_failed",
       expect.objectContaining({ saleId: invoiceSaleId }),
     );
+  });
+});
+
+describe("Make it a full invoice on a receipt whose bill is reopened in place", () => {
+  it("refuses bill.reopened in the preview and the write, writing nothing", async () => {
+    const { saleId, billId } = await receipt();
+    const reopened = await reopenInPlace(venue, billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const before = written();
+    const refusal = {
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: billId } },
+    };
+
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    expect(written()).toEqual(before);
   });
 });

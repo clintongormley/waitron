@@ -35,6 +35,7 @@ import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -100,11 +101,14 @@ const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.c
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
- * have credited it; then an open give-back, then a pending card refund; null when none. */
+ * have credited it; then a bill reopened in place; then an open give-back, then a pending card refund; null when none. */
 async function standingRefusal(tx: Transaction, ids: CustomerChangeIds): Promise<AppError | null> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
   const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
   if (copied !== null) return copied;
+  for (const workingOrderId of workingOrderIds)
+    if (await isReopenedIn(tx, null, workingOrderId))
+      return new AppError("bill.reopened", { workingOrderId });
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });

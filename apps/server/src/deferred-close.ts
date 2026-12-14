@@ -1,4 +1,5 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
@@ -275,6 +276,7 @@ async function refuseUndeferrableBill(
   const billId = order.id;
   const ineligible = (reason: IneligibleReason) => ineligibleBill(billId, reason);
   if (await isCancelled(tx, billId)) throw ineligible("void");
+  if (order.status === "open") await refuseReopenedBills(tx, [billId]);
   await assertBillHasNoUnsent(tx, billId);
   if (
     (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true &&
@@ -289,7 +291,8 @@ async function refuseUndeferrableBill(
       reason: "sold_by_old_box",
       ...sold,
     });
-  if (isUnansweredCopy(order))
+  // Refused above when open; a bill of any other status holds no open reopening.
+  if (isUnansweredCopy({ ...order, reopened: false }))
     throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);

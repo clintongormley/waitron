@@ -28,7 +28,7 @@ import {
 import { moveDraftsToBill } from "./order-drafts.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
-import { guardReopenedBillParty } from "./reopened-party-guard.js";
+import { guardReopenedBillParty, refuseReopenedBills } from "./reopened-party-guard.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -136,6 +136,7 @@ export async function mergeBills(
   const path = await guardPathParty(tx, intoBillId, command);
   if (path.partyId === null) throw new AppError("bill.other_party", { workingOrderId: fromBillId });
   await requireBillOfParty(tx, path.partyId, fromBillId);
+  await refuseReopenedBills(tx, [fromBillId, intoBillId]);
   await refusePendingPartPayment(tx, [fromBillId], "any");
   await refuseBillWithPayments(tx, fromBillId);
   refuseClosedBill(intoBillId, path.status);

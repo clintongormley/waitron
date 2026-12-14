@@ -1,6 +1,17 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
-import { billReopenings, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
+import {
+  correctionTargetFor,
+  correctionTargetsFor,
+  earlierCorrectionTotalsOf,
+  latestVersionOf,
+} from "@waitron/core";
+import {
+  billReopenings,
+  correctivesOf,
+  invoiceDeliveries,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
@@ -17,15 +28,7 @@ export async function receiptVersionOf(
   workingOrderId: string,
   saleId: string,
 ): Promise<SaleId> {
-  return (await reopenedVersionOf(tx, workingOrderId, saleId)) ?? brandSaleId(saleId);
-}
-
-async function reopenedVersionOf(
-  tx: Transaction,
-  workingOrderId: string,
-  saleId: string,
-): Promise<SaleId | undefined> {
-  if (!(await wasReopened(tx, workingOrderId))) return undefined;
+  if (!(await wasReopened(tx, workingOrderId))) return brandSaleId(saleId);
   return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
 }
 
@@ -54,12 +57,50 @@ export async function receiptDocumentsOf(
   saleId: string,
   requestKey?: string,
 ): Promise<SaleId[]> {
-  const version = await reopenedVersionOf(tx, workingOrderId, saleId);
-  if (version === undefined) return [brandSaleId(saleId)];
+  if (!(await wasReopened(tx, workingOrderId))) return [brandSaleId(saleId)];
   const delivered =
     requestKey === undefined ? undefined : await firstDeliveredUnder(tx, saleId, requestKey);
   if (delivered !== undefined) return [delivered];
-  return [version, ...(await correctionsByDifferencesAfter(tx, saleId, version))];
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const version = await latestVersionOf(tx, target);
+  return [version, ...(await correctionsByDifferencesAfter(tx, target, version))];
+}
+
+/**
+ * For each of `saleIds`, the invoice its corrections are filed against and the newest document filed
+ * for it: the last of that invoice's latest version and each correction filed after that version,
+ * in the order this box filed them, as {@link receiptDocumentsOf} lists them. Every version is
+ * itself a correction of that invoice, so the last is the one of the invoice and its corrections
+ * this box wrote last (`rowid`), never chosen by `issued_at`, which a clock stepped back reorders.
+ * Three statements whatever the number of sales.
+ */
+export async function newestDocumentsOf(
+  tx: Transaction,
+  saleIds: readonly SaleId[],
+): Promise<Map<SaleId, { target: SaleId; newest: SaleId }>> {
+  const targets = await correctionTargetsFor(tx, saleIds);
+  if (targets.size === 0) return new Map();
+  const rows = await newestOfTargetsQuery(tx, [...new Set(targets.values())]);
+  const newestOf = new Map(rows.map((row) => [row.target, brandSaleId(row.newest)]));
+  return new Map(
+    [...targets].map(([saleId, target]) => [saleId, { target, newest: newestOf.get(target)! }]),
+  );
+}
+
+/** The statement {@link newestDocumentsOf} reads: each of `targetIds` and the id of the one of it and
+ * its corrections this box wrote last. */
+export function newestOfTargetsQuery(tx: Transaction, targetIds: readonly string[]) {
+  // A replacement's corrections are read through the invoice it replaced, as core reads them.
+  const read = sql`case when t.replaces_original = 1 and t.corrects_sale_id is not null
+    then t.corrects_sale_id else t.id end`;
+  return tx
+    .select({
+      target: sql<string>`t.id`,
+      newest: sql<string>`(select s.id from ${sales} s where s.rowid = max(t.rowid,
+        coalesce((select max(c.rowid) from ${sales} c where ${correctivesOf(sql`c`, read)}), 0)))`,
+    })
+    .from(sql`${sales} t`)
+    .where(inArray(sql`t.id`, [...targetIds]));
 }
 
 /** The first of the sale `saleId`, the invoice its corrections are filed against and each of
@@ -87,10 +128,9 @@ async function firstDeliveredUnder(
 
 async function correctionsByDifferencesAfter(
   tx: Transaction,
-  saleId: string,
+  target: SaleId,
   version: SaleId,
 ): Promise<SaleId[]> {
-  const target = await correctionTargetFor(tx, brandSaleId(saleId));
   const corrections = await earlierCorrectionTotalsOf(tx, target);
   if (corrections.length === 0) return [];
   const later = await tx

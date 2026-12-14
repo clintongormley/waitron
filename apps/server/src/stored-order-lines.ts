@@ -51,6 +51,7 @@ import type { TradingContext } from "./trading-context.js";
 import { dishesWithHeldExtra, dishWaitsInHeldGroup } from "./working-order-serving.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import { readStaffUnitNames } from "./staff-unit-names.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 
 export const productActive = sql<number>`(${products.active} and (${parentProducts.id} is null or ${parentProducts.active}))`;
 /** A line's product can be sold now: Active and Available, and so is its parent for a variant. */
@@ -266,7 +267,7 @@ export async function priceStoredOrder(
   return (await readStoredOrder(tx, workingOrderId)).gross;
 }
 /** What a persisted order owes: its stored lines' total less what the discounts it holds take
- * off, on an open or placed order with no sale (plan A1621 D23), the figure its invoice is issued
+ * off, on an open or placed order with no sale (plan A1621 D23) or a reopened one, the figure its invoice is issued
  * at once they are written; a lineless order totals nothing. */
 export async function storedOrderTotal(tx: Transaction, workingOrderId: string): Promise<Decimal> {
   return (await storedOrderFigures(tx, workingOrderId)).total;
@@ -291,10 +292,8 @@ export async function storedOrderFigures(
     .from(sales)
     .where(eq(sales.workingOrderId, workingOrderId))
     .limit(1);
-  return {
-    total: sale === undefined ? centsToDecimal(decimalToCents(lines) - takes) : lines,
-    discounts,
-  };
+  const takesOff = sale === undefined || (await isReopenedIn(tx, null, workingOrderId));
+  return { total: takesOff ? centsToDecimal(decimalToCents(lines) - takes) : lines, discounts };
 }
 /** Whether the order holds any line, so {@link readStoredOrder} can read it without refusing. */
 export async function hasStoredLines(tx: Transaction, workingOrderId: string): Promise<boolean> {

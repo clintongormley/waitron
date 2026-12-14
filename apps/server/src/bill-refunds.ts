@@ -16,6 +16,7 @@ import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
@@ -315,6 +316,7 @@ export async function refundBillPayment(
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
+        await refuseReopenedBills(tx, [workingOrderId]);
         if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
           throw invalid("cashInstead");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);

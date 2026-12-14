@@ -11,6 +11,8 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
 import { answerCopiedBill, type CopiedBillAnswer } from "./copied-bill-answer.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { readCopiedBills } from "./copied-bills-report.js";
 import { saveDraft } from "./order-drafts.js";
 import {
   cashPayment,
@@ -24,6 +26,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -475,5 +478,50 @@ describe("answerCopiedBill", () => {
 
       expect(error.code).toBe("bill.unsent_dishes");
     });
+  });
+
+  describe("a copied bill settled while its table's payment was unanswered, then reopened", () => {
+    async function reopenedCopy() {
+      const billId = await copiedBill();
+      const paymentId = await strandedPending(venue, billId, 3500);
+      await inTx(venue, (tx) =>
+        completeBillPayment(tx, deps(), venue.cfg, paymentId, new Date(), {
+          attestation: { attestedBy: venue.adminId, note: "Charged" },
+        }),
+      );
+      expect((await reopenInPlace(venue, billId)).status).toBe(200);
+      expect(await bill(billId)).toMatchObject({ status: "open", beforeRestore: true });
+      return billId;
+    }
+
+    it("no longer asks whether its table paid", async () => {
+      const billId = await reopenedCopy();
+      const { partyId } = await bill(billId);
+
+      const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+
+      expect(read.status).toBe(200);
+      const found = (read.json as unknown as Record<string, unknown>[]).find(
+        (row) => row.workingOrderId === billId,
+      )!;
+      expect(found.status).toBe("open");
+      expect(found).not.toHaveProperty("fromCopy");
+      expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toBeNull();
+      const listed = await inTx(venue, (tx) => readCopiedBills(tx, venue.cfg.nodeId));
+      expect(listed.find((row) => row.billId === billId)?.ending).toBe("open");
+    });
+
+    it.each([{ answer: "normal" }, { answer: "paid_on_old_box", oldInvoiceNumber: null }] as const)(
+      "refuses the answer $answer as reopened, writing nothing",
+      async (choice) => {
+        const billId = await reopenedCopy();
+        const request = await requestFor(billId, choice);
+
+        const error = await refusedWithNothingWritten(() => answer(billId, request));
+
+        expect(error.code).toBe("bill.reopened");
+        expect(error.params).toEqual({ workingOrderId: billId });
+      },
+    );
   });
 });

@@ -25,6 +25,7 @@ import {
   memberTables,
   type PartyBill,
 } from "./parties.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import "./errors.js";
 
 /**
@@ -125,6 +126,7 @@ export async function closeParty(
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
 ): Promise<{ state: "closed" }> {
+  await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
   // An emptied bill can still hold a tip its refunded payment kept (design §2.3, §4.5).
   await refuseBillHoldingMoney(tx, emptyBillIds);

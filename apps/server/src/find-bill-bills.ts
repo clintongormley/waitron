@@ -74,6 +74,8 @@ function findBillsRelation(
   const takenOffBy = (sale: SQL) => sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
        where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
   const takenOff = takenOffBy(sql`s.id`);
+  const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
+  const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
   // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
   // (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
   const paymentHolds = sql`case when a.id is null
@@ -112,8 +114,8 @@ function findBillsRelation(
        from working_order_lines l
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
-      coalesce(s.total + ${takenOff}, (select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}) as total_cents,
-      coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) as corrections,
+      case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
+      case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         (select coalesce(sum(t.amount - t.tip_amount),0) from tenders t where t.sale_id = s.id)
         + ${takenOff}

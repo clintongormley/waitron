@@ -33,6 +33,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
 import { isCancelled } from "./cancelled-bill.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -96,6 +97,8 @@ export async function recordUnpaidDeparture(
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
+  if (await isReopenedIn(tx, partyId, req.billId))
+    throw new AppError("bill.reopened", { workingOrderId: req.billId });
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   if (bill === undefined || !billOwes(bill))

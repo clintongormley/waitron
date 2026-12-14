@@ -3,18 +3,19 @@ import { withUnsentAmounts } from "./bill-unsent-amounts.js";
 import { bookingPaymentWaitsAtParty } from "./booking-advance-waiting.js";
 import type { Logger } from "./logger.js";
 import { readPartyBills, type PartyBill } from "./parties.js";
+import { readPartyBillReopen, type PartyBillReopen } from "./party-bill-reopen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
 
 /** {@link readPartyBills} as `GET /api/parties/:id/bills` answers it: with each bill's unsent
- * amount, and whether a booking's payment waits at the party. */
+ * amount, whether a booking's payment waits at the party, and each bill's reopening. */
 export async function readTillPartyBills(
   tx: Transaction,
   deps: Pick<TillApiDeps, "bookingPayments" | "clock">,
   cfg: TradingContext,
   log: Logger,
   partyId: string,
-): Promise<PartyBill[]> {
+): Promise<(PartyBill & PartyBillReopen)[]> {
   const read = await readPartyBills(tx, partyId, log);
   const offered = (bill: { status: string }) => bill.status === "open" || bill.status === "placed";
   const waits =
@@ -25,7 +26,13 @@ export async function readTillPartyBills(
       partyId,
       deps.clock.now().instant,
     ));
-  return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) =>
-    waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill,
+  const reopen = await readPartyBillReopen(
+    tx,
+    deps.clock,
+    read.map((bill) => bill.workingOrderId),
   );
+  return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) => ({
+    ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
+    ...reopen.get(bill.workingOrderId)!,
+  }));
 }

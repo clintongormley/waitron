@@ -677,6 +677,35 @@ describe("Pay for items on a printed bill", () => {
     expect(await statusOf(venue, other.tabId)).toBe("placed");
   });
 
+  it("a bill reopened in place is refused before anything is written: no bill created, no payment taken", async () => {
+    const party = await printed(await seated("soup", "hake"));
+    const reopened = await fixture.reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const counts = () =>
+      venue.db.all(
+        sql`select (select count(*) from working_orders) as bills,
+          (select count(*) from bill_payments) as payments, (select count(*) from sales) as sales`,
+      );
+    const before = counts();
+    const body = await itemsBody(
+      party,
+      [{ lineId: await lineOf(party.tabId, "hake") }],
+      cashFor("15.00"),
+    );
+
+    const answer = await payItems(party.tabId, body);
+
+    expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+      params: { workingOrderId: party.tabId },
+    });
+    expect(counts()).toEqual(before);
+    expect(await itemsBillsOf([party.tabId])).toEqual([]);
+    expect(await paymentRows(venue, party.tabId)).toEqual([]);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
   it("part of a line on a printed bill", async () => {
     const party = await printed(await threeBeersOnOneLine());
 

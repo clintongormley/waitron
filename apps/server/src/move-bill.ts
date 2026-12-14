@@ -63,6 +63,7 @@ import {
 } from "./working-order-kitchen-fire.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import "./errors.js";
 
 export type MoveTarget = { tableId: string } | { counter: { zoneId: string | null } };
@@ -222,6 +223,7 @@ async function moveBillOnce(
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
   if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
+  await refuseReopenedBills(tx, [billId]);
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const affected = [
     billId,

@@ -2122,6 +2122,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
       "fiscal.correction_unsupported",
       "AEAT holds, or may still receive, another record of this invoice, so a replacement could count the sale twice. Nothing was sent, and nothing can be done here; the case stays open.",
     ],
+    ["bill.reopened", "This invoice's bill is reopened, so nothing was sent. The case stays open."],
     ["series.no_corrective_for_node", "This box has no series for corrective receipts"],
     ["series.no_full_corrective_for_node", "This box has no series for corrective invoices"],
   ] as const)("says what %s means under the actions, keeping Send", async (code, words) => {

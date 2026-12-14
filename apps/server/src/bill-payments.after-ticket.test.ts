@@ -21,6 +21,7 @@ import {
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // A bill whose ticket was issued before it was paid (printed, or left unpaid) takes part payments;
@@ -76,6 +77,22 @@ async function printed(...names: string[]) {
 }
 
 describe("a printed bill", () => {
+  it("a bill reopened in place takes no payment", async () => {
+    const bill = await printed("Red wine bottle");
+    const reopened = await reopenInPlace(venue, bill.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+
+    const paid = await payInCash(bill.tabId, "5.00");
+
+    expect({ status: paid.status, code: paid.json.code }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+    });
+    expect(await paymentRows(venue, bill.tabId)).toEqual([]);
+    expect(await salesOf(bill.tabId)).toEqual([{ id: bill.saleId, total: 3000, settledAt: null }]);
+    expect(fiscalRecordCount(venue, bill.tabId)).toBe(1);
+  });
+
   it("a printed bill takes a cash contribution", async () => {
     const bill = await printed("Red wine bottle");
 

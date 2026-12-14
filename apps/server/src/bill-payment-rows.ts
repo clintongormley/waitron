@@ -28,6 +28,7 @@ import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import type { BillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import "./errors.js";
 
 export type PaymentRow = typeof billPayments.$inferSelect;
@@ -363,8 +364,8 @@ export interface BillFigures {
   issued: IssuedSale | undefined;
   /**
    * What the bill's payments, those that paid an advance included, add up to once it is paid: its
-   * priced total before its invoice, and after it the invoice's amount due with the advances it
-   * took off added back.
+   * priced total before its invoice or while it is reopened, and otherwise the invoice's amount due
+   * with the advances it took off added back.
    */
   meal: Decimal;
   /** What the bill's own invoice is settled at: the meal less its advances. */
@@ -384,18 +385,22 @@ export async function readBillFigures(
   pricedMeal?: Decimal,
 ): Promise<BillFigures> {
   const issued = await readOutstandingSaleForOrder(tx, id);
-  if (issued !== undefined) {
+  const reopened = issued !== undefined && (await isReopenedIn(tx, null, id));
+  if (issued !== undefined && !reopened) {
     const meal = addDecimal(issued.amountDue, advancesTakenOff(advances, id));
     return { issued, meal, due: issued.amountDue, advances };
   }
-  if (pricedMeal !== undefined) return unissuedFigures(id, advances, pricedMeal);
+  const issuedOf = reopened ? { issued } : {};
+  if (pricedMeal !== undefined)
+    return { ...unissuedFigures(id, advances, pricedMeal), ...issuedOf };
   const { total: meal, discounts } = await storedOrderFigures(tx, id);
   return {
     ...unissuedFigures(id, advances, meal),
+    ...issuedOf,
     ...(discounts === undefined ? {} : { discounts }),
   };
 }
-/** The {@link BillFigures} of bill `id` before its invoice, `meal` its priced total and
+/** The {@link BillFigures} of bill `id` priced from its lines, `meal` its priced total and
  * `advances` the bill's. */
 function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
   const due = subtractDecimal(meal, advancesTakenOff(advances, id));

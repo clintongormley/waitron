@@ -27,6 +27,7 @@ import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { correctionsCents } from "./sale-due.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -98,6 +99,7 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
+  await refuseReopenedBills(tx, [workingOrderId]);
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
     await refuseRefundInProgress(tx, [workingOrderId]);

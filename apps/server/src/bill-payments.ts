@@ -1,4 +1,4 @@
-import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
@@ -117,9 +117,8 @@ export async function requireOpenBill(tx: Transaction, workingOrderId: string): 
   }
 }
 
-/** A bill whose payments can still be refunded before its invoice: open, or sent or presented with
- * no invoice issued; else `working_order.not_found` or `working_order.not_open`. Returns which of
- * the two it found. */
+/** Refuses `working_order.not_found` or `working_order.not_open` unless the bill is open, or sent
+ * or presented with no invoice issued; returns which of the two it found. */
 export async function requireRefundableBill(
   tx: Transaction,
   workingOrderId: string,
@@ -151,17 +150,21 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
       receiptLocale: workingOrders.receiptLocale,
       beforeRestore: workingOrders.beforeRestore,
       cancelled: CANCELLED,
+      reopened: reopenedColumn,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (row === undefined) throw new AppError("working_order.not_found", { workingOrderId });
-  const { beforeRestore, cancelled, ...order } = row;
-  if (isUnansweredCopy({ beforeRestore, status: order.status }))
+  const { beforeRestore, cancelled, reopened, ...order } = row;
+  if (isUnansweredCopy({ beforeRestore, reopened, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
   if (order.status !== "open" && order.status !== "placed")
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
-  if (order.status === "open") return { ...order, status: "open" };
+  if (order.status === "open") {
+    if (reopened) throw new AppError("bill.reopened", { workingOrderId });
+    return { ...order, status: "open" };
+  }
   if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
   const held = await readHeld(tx, [workingOrderId]);
   return { ...order, status: "placed", held, invoiced: true };

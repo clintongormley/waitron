@@ -8,6 +8,7 @@ import { canonicalJson } from "@waitron/recovery-pack";
 import { AppError, saleId, type NodeId, type SaleId } from "@waitron/shared";
 import type { VerifactuBackend } from "./backend.js";
 import { receiptAndInvoiceHeld } from "./receipt-and-invoice-held.js";
+import { refuseReopenedBillOf } from "./reopened-bill-refusal.js";
 import { caseEventByActionKey, findFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { admitRecordRemedy, isInHistory, type RemedyPolicy } from "./record-remedy.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -180,6 +181,7 @@ export async function applyCorrectiveInvoice(
     (await replacementOrSelf(tx, correctsSaleId)) !== correctsSaleId
   )
     throw new AppError("fiscal.remedy_invalid", { registroId: request.registroId });
+  await refuseReopenedBillOf(tx, correctsSaleId);
   const clock = await prepareIssueClock(tx, { nodeId: generation.nodeId }, generation.clock);
   const result = await remedy.issue(tx, { correctsSaleId, target, clock });
   const [appended] = await tx

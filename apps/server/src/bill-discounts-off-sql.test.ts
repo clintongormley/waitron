@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { sql, type SQL } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { billPayments } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -7,9 +8,12 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdTenPercent, salesOf } from "./testing/bill-discounts.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { deferredCloseVenue, type DeferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { readPendingOff } from "./bill-discounts-off-sql.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readBillsOfParties } from "./parties.js";
 import { listCounterWaiting } from "./working-order-counter.js";
@@ -179,5 +183,56 @@ describe("an open bill's SQL totals take off its pending discounts", () => {
     await t.close(await t.requestFor(party.tabId, total, party.partyId));
 
     expect(await salesOf(t.venue, party.tabId)).toEqual([{ total: 1080 }]);
+  });
+});
+
+describe("a reopened bill's SQL totals take off a discount given while it is reopened", () => {
+  /** A printed bill of a House salad (12.00), reopened, then given 10% off. */
+  async function reopenedWithTenPercent() {
+    t.venue.db
+      .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till' and not exists (select 1 from json_each(capabilities) where value = 'print-receipt')`);
+    const party = await printed(t.venue, await seatedWith(t.venue, "House salad"));
+    const reopened = await reopenInPlace(t.venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await holdTenPercent(t.venue, complaint, party.tabId);
+    return party;
+  }
+
+  it("party bills, the held orders, the floor's tab total, Find bill and the order's discounts", async () => {
+    const party = await reopenedWithTenPercent();
+
+    expect(await partyBill(party.partyId, party.tabId)).toMatchObject({
+      total: "10.80",
+      outstanding: "10.80",
+    });
+    const held = await listHeldOrders({ db: t.venue.db });
+    expect(held.find((order) => order.id === party.tabId)).toMatchObject({ total: "10.80" });
+    expect(await getHeldOrder({ db: t.venue.db }, party.tabId)).toMatchObject({ total: "10.80" });
+    const tables = await inTx(t.venue, (tx) => listTablesWithState(tx));
+    expect(tables.find((table) => table.party?.id === party.partyId)).toMatchObject({
+      tabTotal: "10.80",
+    });
+    expect(await inTx(t.venue, (tx) => readFindBill(tx, party.tabId))).toMatchObject({
+      total: "10.80",
+    });
+    const detail = await inTx(t.venue, (tx) => readOrderDetail(tx, party.tabId, "all", false));
+    expect(detail.discounts).toHaveLength(1);
+  });
+
+  it("finds whether a bill is reopened through its open reopening's index", async () => {
+    const plan = await inTx(t.venue, async (tx) => {
+      const execute = vi.spyOn(tx, "execute");
+      await readPendingOff(tx);
+      const statement = execute.mock.calls[0]![0] as SQL;
+      execute.mockRestore();
+      return (await tx.execute<{ detail: string }>(sql`explain query plan ${statement}`)).rows;
+    });
+    const details = plan.map(({ detail }) => detail);
+
+    expect(details).toContain(
+      "SEARCH r USING INDEX bill_reopenings_open_bill_key (working_order_id=?)",
+    );
+    expect(details.filter((detail) => /^SCAN (wo|s|r)\b/.test(detail))).toEqual([]);
   });
 });
