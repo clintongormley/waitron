@@ -1945,7 +1945,8 @@ export class DeviceProfilesScreen extends LitElement {
         (this.mode === "editor" && !active())
       )
         return;
-      if (written) this.#showReadError(error);
+      // Read again as the list's own read, so a failure shows its panel with Try again.
+      if (written) void this.#watchProfiles().catch(() => {});
       else {
         const refused = this.#refusedField(error);
         if (refused === null) this.#showError(codeOf(error));

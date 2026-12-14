@@ -5225,6 +5225,37 @@ it("draws a failed reload after Delete as the table's panel, and Try again reads
   expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeNull();
 });
 
+it("draws a failed reload after Save as the table's panel, and Try again reads the list again", async () => {
+  const api = stubApi();
+  const el = await mount(api);
+  const table = () => el.shadowRoot!.querySelector("wt-data-table")!;
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  rename(el);
+  await el.updateComplete;
+  vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: "server.internal" });
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+  await vi.waitFor(() => expect(table().readError?.message).toBe(t("device_profiles.load_failed")));
+  expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
+  expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
+  expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
+  const reads = vi.mocked(api.listDeviceProfiles).mock.calls.length;
+  await table().updateComplete;
+  vi.mocked(api.listDeviceProfiles).mockResolvedValue([
+    { ...profiles[0]!, name: "Renamed" },
+    ...profiles.slice(1),
+  ]);
+  profileListRoot(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(table().readError).toBeUndefined());
+  expect(api.listDeviceProfiles).toHaveBeenCalledTimes(reads + 1);
+  await flush(el);
+  expect(profileListRoot(el).querySelector('[data-row-key="p1"]')?.textContent).toContain(
+    "Renamed",
+  );
+  expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-banner[variant=floating-dismissible]")).toBeNull();
+});
+
 it("clears a duplicate's reload failure when live profiles arrive", async () => {
   const api = Object.assign(stubApi(), { liveData: new LiveData() });
   const el = await mount(api);
