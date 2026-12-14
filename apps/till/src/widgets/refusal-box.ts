@@ -75,6 +75,11 @@ export const refusalBoxStyles = [
 
 /** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
 export const refusalRoomStyles = css`
+  .basket-cell[data-draft-pane]::after {
+    content: "";
+    display: block;
+  }
+  .basket-cell[data-draft-pane]::after,
   [data-bill-actions] {
     margin-block-end: var(--till-refusal-room, 0px);
   }
@@ -350,15 +355,17 @@ export class RefusalFoot implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #feet: string;
   readonly #steps: string;
+  readonly #targets: string | undefined;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
   unsent = false;
 
-  /** `steps` holds the screen's next step: the lowest primary button shown in it. */
-  constructor(host: ReactiveElement, feet: string, steps: string) {
+  /** The lowest matching control in `steps` stays clear of the refusal. */
+  constructor(host: ReactiveElement, feet: string, steps: string, targets?: string) {
     this.#host = host;
     this.#feet = feet;
     this.#steps = steps;
+    this.#targets = targets;
     host.addController(this);
   }
 
@@ -401,7 +408,7 @@ export class RefusalFoot implements ReactiveController {
 
   nextStep(): HTMLElement | undefined {
     const steps = this.#shown(this.#steps);
-    return steps && nextStepIn(steps);
+    return steps && nextStepIn(steps, this.#targets);
   }
 
   sayUnsent(unsent: boolean): void {

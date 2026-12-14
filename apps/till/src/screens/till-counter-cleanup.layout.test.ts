@@ -233,8 +233,17 @@ for (const kind of ["counter", "table"] as const) {
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent!.trim()).toBe("Open · until 02:00");
     expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
+    if (kind === "table")
+      expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
+    else expect(el.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
     const receiptStatus = () => el.shadowRoot!.querySelector("[data-receipt-status]");
+    if (kind === "counter") {
+      const service = getComputedStyle(status);
+      const receipt = getComputedStyle(receiptStatus()!);
+      expect(service.paddingInlineStart).toBe(receipt.paddingInlineStart);
+      expect(service.fontSize).toBe(receipt.fontSize);
+      expect(service.color).toBe(tokenColour(host, "--wt-color-text-muted"));
+    }
     const warning = tokenColour(host, "--wt-color-warning");
     expect(receiptStatus()?.textContent).toContain("Receipt printer status unknown");
     expect(getComputedStyle(receiptStatus()!).color).toBe(warning);
@@ -417,5 +426,5 @@ it("A738 Counter keeps service and equipment status above the new basket", async
   expect(status.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     empty.getBoundingClientRect().top,
   );
-  expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
+  expect(el.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
 });

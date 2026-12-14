@@ -1329,10 +1329,11 @@ ningún plato de la otra mesa.
 
 ## Traspasar una cuenta de Mostrador a otro departamento {#department-transfers}
 
-Abre una cuenta guardada en **Mostrador** y elige **Más → Traspasos → Solicitar traspaso**.
+Abre una cuenta guardada en **Mostrador** y elige **⋮ → Traspasos → Solicitar traspaso**.
 Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento sigue siendo
-responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
-puedes elegir **Retirar solicitud**.
+responsable hasta que el mostrador receptor acepte. Para retirar una solicitud pendiente,
+abre **Más** (☰) en la lista de Mostrador. Si aparece **Cuentas y efectivo**, abre esa sección
+primero. Elige **Traspasos → Retirar solicitud**.
 
 Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos** y elegir **Ver cuenta actual** junto a la
@@ -1630,7 +1631,7 @@ el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo 
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
 platos, consultar las acciones disponibles o cobrarlo antes de que esté listo. Toca un pedido en
 **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
-Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro
+Toca la casa para volver a la lista. Allí, toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).

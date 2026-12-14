@@ -299,7 +299,7 @@ async function mount(box: { api: object }) {
 
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("p.error[role=alert]");
+const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error[role=alert]");
 const tender = (el: TillApp) => counter(el).shadowRoot!.querySelector("till-tender-pay")!;
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
 

@@ -28,6 +28,7 @@ import {
   blurAll,
   cleanupWidgets,
   counterInvoiceAction,
+  counterTicketMenu,
   expectNoA11yViolations,
   mountWidget,
   openTillMore,
@@ -2389,6 +2390,12 @@ describe("till-app counter menus and service zones", () => {
 
     expect(c.orderFlow).toBe("prepay");
     expect(banner(el)!.textContent).toContain(t("service_zone.load_error"));
+    expect(c.counterFloor).toBe(false);
+    expect(
+      el
+        .shadowRoot!.querySelector("till-shell")!
+        .shadowRoot!.querySelector('[data-test="more-menu"]'),
+    ).toBeVisible();
   });
 
   const twoMenus = [
@@ -2782,11 +2789,28 @@ describe("till-app simplified-invoice limit", () => {
       }),
     });
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
+    for (let i = 0; i < 25; i++)
+      c.store.addProduct({ ...c.products[0]!, id: `dish-${i}`, name: `Dish ${i}` }, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
     expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
-    expect(c.store.lines).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll(".error")).toHaveLength(1);
+    expect(banner(el)!.closest("[data-refusal-stack]")).not.toBeNull();
+    expect(c.store.lines).toHaveLength(25);
+    const pane = c.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const basket = pane.querySelector("till-basket")!;
+    const last = basket.shadowRoot!.querySelectorAll("[data-draft-row]").item(24);
+    await expect
+      .poll(() => {
+        pane.scrollTop = pane.scrollHeight;
+        return last.getBoundingClientRect().bottom - banner(el)!.getBoundingClientRect().top;
+      })
+      .toBeLessThanOrEqual(0);
+    const before = last.getBoundingClientRect().top;
+    await userEvent.click(banner(el)!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+    await flush(el);
+    expect(banner(el)).toBeNull();
+    expect(last.getBoundingClientRect().top).toBe(before);
   });
 
   it("words the refusal without the amount when the server names no limit", async () => {
@@ -3741,23 +3765,12 @@ describe("till-app fits the page it is given", () => {
 
   it("keeps the tab shell's More and Language choices on the page while a refusal banner shows", async () => {
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({
-        ...till,
-        cardProvider: "simulator",
-        capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
-      }),
-      pay: vi.fn().mockRejectedValue({ code: "device.forbidden_action", status: 403 }),
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(fullMenu)),
-      listDefaultZoneOffers: vi.fn().mockResolvedValue(fullMenu),
+      listDefaultZoneOffers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     host.style.height = `${PAGE_HEIGHT}px`;
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    await el.updateComplete;
-
-    emit(c, "collect-card", {});
-    await flush(el);
-
+    expect(c.counterFloor).toBe(false);
     expect(banner(el)).not.toBeNull();
     const pageBox = host.getBoundingClientRect();
     const pageBottom = pageBox.bottom;
@@ -5033,6 +5046,17 @@ describe("department transfers across operator lifetimes", () => {
       },
     ],
   };
+  const transferAction = (c: TillCounterScreen) =>
+    counterTicketMenu(c).querySelector<HTMLButtonElement>('[data-action="transfers"]');
+
+  async function openBillTransfers(c: TillCounterScreen) {
+    const menu = counterTicketMenu(c);
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+    expect(transferAction(c)).toBeVisible();
+    await userEvent.click(transferAction(c)!);
+  }
+
   async function openTransfers(el: TillApp) {
     const menu = await openTillMore(shell(el)!);
     const button = menu.querySelector<HTMLElement>("[data-open-transfers]");
@@ -5220,6 +5244,24 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferRoot(el)?.querySelector("[data-current-tab]")).toBeNull();
   });
 
+  it.each([
+    ["without payment permission", []],
+    ["for a pending request", ["payment.take"]],
+  ] as const)("hides Transfers %s", async (_, permissions) => {
+    const desk = transfers();
+    const { el } = await mountApp({
+      ...desk.calls,
+      listDepartmentSentTransfers: vi.fn(async () => ({
+        requests: [{ ...request, tabId: "counter-tab", status: "pending" }],
+      })),
+      retrieveWorkingOrder: namedCounterTab("Lunch"),
+    });
+    await signIn(el, [...permissions]);
+    const c = await openNamedCounter(el);
+    await flush(el);
+    expect(transferAction(c)).toBeNull();
+  });
+
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
     const desk = transfers();
     let requested = false;
@@ -5242,7 +5284,8 @@ describe("department transfers across operator lifetimes", () => {
     c.store.loadFrom("selected-tab", [{ product: c.products[0]!, quantity: "1" }], "Lunch", 1);
     el.requestUpdate();
     await flush(el);
-    await openTransfers(el);
+    await openBillTransfers(c);
+    await flush(el);
     const requestButton = transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]");
     expect(requestButton).not.toBeNull();
     requestButton!.click();
@@ -5270,8 +5313,8 @@ describe("department transfers across operator lifetimes", () => {
       const desk = transfers();
       const { el } = await mountApp(desk.calls);
       await signIn(el);
+      await openTransfers(el);
       if (source === "table-order") {
-        await openTransfers(el);
         Object.assign(el, {
           activeTabId: "party-tab",
           drill: { kind: "table-order" },
@@ -5311,7 +5354,7 @@ describe("department transfers across operator lifetimes", () => {
           source === "table-order" ? "till-table-order-screen" : "till-counter-screen",
         ),
       ).not.toBeNull();
-      if (source === "Counter") await openTransfers(el);
+      if (source === "Counter") expect(transferAction(counter(el)!)).toBeNull();
       else expect(shell(el)!.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeNull();
       expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
       expect(
@@ -5862,8 +5905,8 @@ describe("department transfers across operator lifetimes", () => {
     });
     await signIn(el);
     const c = counter(el)!;
-    c.store.addProduct(c.products[0]!, "2");
     await openTransfers(el);
+    c.store.addProduct(c.products[0]!, "2");
     Object.assign(el, { activeTabId: "tab-1", drill: { kind: "table-order" } });
     el.requestUpdate();
     await flush(el);
@@ -5905,7 +5948,8 @@ describe("department transfers across operator lifetimes", () => {
     });
     await signIn(el);
     const c = await openNamedCounter(el);
-    await openTransfers(el);
+    await openBillTransfers(c);
+    await flush(el);
     expect(transferRoot(el)?.textContent).toContain("Pablo's lunch");
     const button = transferRoot(el)?.querySelector<HTMLElement>("[data-request-transfer]");
     expect(button).not.toBeNull();
@@ -7897,7 +7941,19 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(floor.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
             }
             const shellRoot = shell(el)!.shadowRoot!;
-            if (view.screen === "order" || view.name === "till-order") {
+            if (view.name === "counter-long") {
+              expect(shellRoot.querySelector("[data-floor-bar]")).toBeNull();
+              expect(shellRoot.querySelector("[data-floor-zone-chooser]")).toBeNull();
+              expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
+              expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
+              const basket = counter(el)!.shadowRoot!.querySelector("till-basket")!;
+              await basket.updateComplete;
+              const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
+              await top.updateComplete;
+              await expect
+                .element(top.shadowRoot!.querySelector<HTMLElement>('wt-icon[name="home"]')!)
+                .toBeVisible();
+            } else if (view.screen === "order" || view.name === "till-order") {
               expect(shellRoot.querySelector("header")).toBeNull();
               expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
             } else if (view.formFactor === "kds") {

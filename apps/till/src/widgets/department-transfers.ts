@@ -21,7 +21,7 @@ import type {
 } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
-import type { TransferSnapshot } from "../state/department-transfer-monitor.js";
+import { canRequestTransfer, type TransferSnapshot } from "../state/department-transfer-monitor.js";
 import { limited } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
 import { shownName } from "../state/floor-today.js";
@@ -214,10 +214,7 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #canRequest(): boolean {
-    return (
-      this.currentTabId !== undefined &&
-      !this.#senderRows().some((row) => row.tabId === this.currentTabId && row.status === "pending")
-    );
+    return canRequestTransfer(this.currentTabId, this.#senderRows());
   }
 
   #begin(action: "accept" | "decline" | "request"): void {

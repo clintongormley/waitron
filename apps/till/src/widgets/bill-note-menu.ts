@@ -44,9 +44,11 @@ export function billNoteMenu(
   place: () => void,
   edit: () => void,
   invoice?: { disabled: boolean },
+  canTransfer = false,
 ) {
   return html`<wt-row-actions
     class="bill-actions table-action-sheet"
+    iconSize="lg"
     bottom-sheet
     sheet-heading=${label}
     label=${t("table.bill_actions")}
@@ -64,6 +66,18 @@ export function billNoteMenu(
                 ),
               { action: "full-invoice", disabled: busy || invoice.disabled },
             )
+      }
+      ${
+        canTransfer
+          ? billActionRow(
+              "department_transfer.short",
+              (event) =>
+                event.currentTarget?.dispatchEvent(
+                  new CustomEvent("open-transfers", { bubbles: true, composed: true }),
+                ),
+              { action: "transfers", disabled: busy },
+            )
+          : nothing
       }
       <button
         type="button"

@@ -77,6 +77,16 @@ Check a repeat tap after backing out of Pay in `till-app-counter-pay-window-back
    Put the zone name and ☰ on the list only. On a wide till the house also reaches sign-in, lock and the logo on that list.
    `S/till-counter-screen.layout.test.ts` and `till-app-counter-back-link.test.ts` cover the
    heading and bar at 390 and 1024 px.
+   The watcher split PR 2 on 14 December at 01:25. Mount the shared column directly in the
+   Counter screen. Use the shared refusal above the controls. Keep the existing dish and dining
+   actions. Offer Transfers in ⋮ for an eligible bill only and leave incoming transfers on the list
+   (owner, 14 December 00:53, “Transfer in the order's ⋮ (Recommended)”).
+2b. **Dish controls** (3h, about 230 product and 210 test lines). Before automatic parking,
+   remove the service and printer lines, dining control and empty basket message under §4.1.
+   Keep the dining question in the combined check. Reuse the table's draft panel, drag grips,
+   single selection and dish sheet in the Counter screen and basket. Check a grip drag, a tap
+   opening the sheet and one selected dish in `S/till-counter-screen.test.ts`. Preserve the dining
+   switch and locked-order cases in `till-app-dining.test.ts` through the combined check.
 3. **Park on leaving** (2h55, 230/230). Route the house and Back from the order to one leave action in
    `till-tab-switch.ts`, `till-navigation.ts` and `S/till-counter-placement.ts`, wired in `till-app.ts`.
    Seed a same-document list entry for a first-page order before editing. Back closes Pay or a

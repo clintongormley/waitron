@@ -811,7 +811,7 @@ describe.each([
         "sticky",
       );
       expect(
-        inShadow(el, ".sale-grid > [data-order-total]"),
+        inShadow(el, "[data-order-dock] > [data-order-total]"),
         "the total's own cell",
       ).not.toBeNull();
       expect(inShadow(el, ".basket-cell [data-order-total]"), "a total in the ticket").toBeNull();

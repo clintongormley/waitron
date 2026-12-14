@@ -5,8 +5,9 @@ type Content = TemplateResult | typeof nothing;
 
 interface OrderColumn {
   wide: boolean;
+  counter?: { headScrolls: boolean; round: boolean };
   menuOpen: boolean;
-  label: string;
+  label: string | typeof nothing;
   orderId?: string | undefined;
   heading?: Content;
   top: Content;
@@ -21,14 +22,17 @@ interface OrderColumn {
 
 export function orderTopBar(options: {
   inert: boolean;
-  backLabel: string;
-  back: () => void;
+  backLabel: string | null;
+  backDisabled?: boolean;
+  back: (() => void) | undefined;
   title: TemplateResult;
   actions: Content;
   notice?: Content;
 }) {
   return html`<wt-top-bar
     data-order-top-bar
+    part="top-bar"
+    .backDisabled=${options.backDisabled ?? false}
     ?inert=${options.inert}
     back-icon="home"
     .backLabel=${options.backLabel}
@@ -40,12 +44,13 @@ export function orderTopBar(options: {
 
 /** Keep the menu mounted between views so its open section and search survive. */
 export function orderColumn(column: OrderColumn) {
+  const { counter } = column;
   const columns = column.wide && column.menu !== undefined;
   const covered = !columns && column.menuOpen;
   const docked = column.docked ?? true;
   return html`
     <section
-      class=${columns ? "screen columns" : "screen"}
+      class=${`screen${columns ? " columns" : ""}${counter ? " sale-grid" : ""}`}
       data-order-id=${column.orderId ?? nothing}
       aria-label=${column.label}
     >
@@ -57,10 +62,13 @@ export function orderColumn(column: OrderColumn) {
             : html`<div class=${columns ? "ordering side-by-side" : "ordering"}>
                 ${column.menu(!columns && !covered)}
                 <section
-                  class="draft-pane"
+                  class=${counter ? "draft-pane basket-cell" : "draft-pane"}
+                  ?data-head-scrolls=${counter?.headScrolls}
+                  ?data-counter-round=${counter?.round}
+                  ?inert=${covered}
                   data-draft-pane
-                  aria-labelledby="draft-title"
-                  ?hidden=${covered}
+                  aria-labelledby=${counter ? "counter-title" : "draft-title"}
+                  ?hidden=${covered && !counter}
                 >
                   ${column.rows}
                 </section>
@@ -71,7 +79,7 @@ export function orderColumn(column: OrderColumn) {
       <div
         class=${docked ? "order-dock" : nothing}
         ?data-order-dock=${docked}
-        ?hidden=${covered}
+        ?hidden=${covered && !counter}
         ?inert=${covered}
       >
         ${column.foot}

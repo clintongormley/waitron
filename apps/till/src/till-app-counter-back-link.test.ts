@@ -23,7 +23,7 @@ afterEach(async () => {
   await resetPage();
 });
 
-it("at till width in Spanish, the Counter order's back link shows its whole word", async () => {
+it("at till width in Spanish, the Counter house names the zone and brings back the list controls", async () => {
   const api = stubApi();
   const { el } = await mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
   await flush(el);
@@ -41,12 +41,22 @@ it("at till width in Spanish, the Counter order's back link shows its whole word
   const basket = counter.shadowRoot!.querySelector("till-basket")!;
   const bar = basket.shadowRoot!.querySelector("wt-top-bar")!;
   await bar.updateComplete;
-  const label = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+  const shell = el.shadowRoot!.querySelector("till-shell")!;
   expect(currentLocale()).toBe("es-ES");
-  expect(label.textContent).toBe(t("tab.counter"));
-  expect(label.clientWidth).toBeGreaterThan(0);
-  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-  const back = bar.shadowRoot!.querySelector(".back")!.getBoundingClientRect();
-  const heading = bar.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
-  expect(back.right).toBeLessThanOrEqual(heading.left);
+  expect(counter.zoneName).not.toBe("");
+  const home = bar.shadowRoot!.querySelector<HTMLElement>(".back wt-button")!;
+  expect(home.querySelector('wt-icon[name="home"]')).toBeVisible();
+  expect(home.getAttribute("aria-label")).toBe(counter.zoneName);
+  expect(bar.shadowRoot!.querySelector(".back-label")).toBeNull();
+  expect(counter.shadowRoot!.querySelector("#counter-title")!.textContent!.trim()).toBe(
+    t("counter.floor_new"),
+  );
+  expect(shell.shadowRoot!.querySelector(".floor-controls")).toBeNull();
+  expect(home.getBoundingClientRect().right).toBeLessThanOrEqual(
+    bar.shadowRoot!.querySelector("h2")!.getBoundingClientRect().left,
+  );
+  home.click();
+  await flush(el);
+  expect(counter.shadowRoot!.querySelector("till-counter-floor")).toBeVisible();
+  expect(shell.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeVisible();
 });

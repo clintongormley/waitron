@@ -144,6 +144,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { diag } from "./diagnostics.js";
 import { TillProblemReport } from "./problem-report.js";
 import {
+  canRequestTransfer,
   DepartmentTransferMonitor,
   type TransferSnapshot,
 } from "./state/department-transfer-monitor.js";
@@ -959,10 +960,8 @@ export class TillApp extends LitElement {
   }
 
   #currentTransferTabId(): string | undefined {
-    if (this.#tableMenuActive()) return undefined;
-    const tab = this.#activeTab();
-    const counterVisible = this.drill === undefined && tab === "counter";
-    return counterVisible &&
+    if (this.#tableMenuActive() || this.drill !== undefined) return undefined;
+    return this.#activeTab() === "counter" &&
       this.stage === "order" &&
       this.#store.persisted &&
       !this.#store.kitchenNoteScopeKey.startsWith("party:")
@@ -11903,6 +11902,7 @@ export class TillApp extends LitElement {
         .counterFloor=${this.showCounterFloor}
         .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
+        .canTransfer=${canRequestTransfer(this.#currentTransferTabId(), this.transferSnapshot?.sent)}
         .live=${this.#live}
         .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
         .tables=${this.tables}

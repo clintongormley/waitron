@@ -6032,7 +6032,7 @@ describe("till-app: a partly paid order at the counter", () => {
     emit(counter(el), "confirm-payment", { method: "cash", amount: "120.00" });
     await flush(el);
 
-    expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toContain(
+    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
       t("bill.pay_with_bill_payments"),
     );
     expect(payRest(el)).toBeNull();
@@ -6101,7 +6101,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(t("sale.error"));
+      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(t("sale.error"));
     });
 
     it("refused because this is no longer the main server says so, in that refusal's words", async () => {
@@ -6115,7 +6115,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      const shown = text(el.shadowRoot!.querySelector('p.error[role="alert"]'));
+      const shown = text(el.shadowRoot!.querySelector('.error[role="alert"]'));
       expect(shown).toBe(codeMessage("fiscal.chain_handed_over"));
       expect(shown).not.toBe(t("sale.error"));
     });
@@ -6131,7 +6131,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(
+      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
         t("held.changed_elsewhere"),
       );
     });
@@ -6177,7 +6177,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
 
     expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toContain(
+    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
       t("bill.pay_with_bill_payments"),
     );
     payRest(el)!.click();

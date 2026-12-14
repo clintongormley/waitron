@@ -1256,10 +1256,10 @@ other table's dishes.
 
 ## Transfer a Counter bill to another department {#department-transfers}
 
-Open a saved bill on **Counter**, then choose **More → Transfers → Request transfer**. Select the
+Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request transfer**. Select the
 **Destination department** and choose **Save**. Your department remains responsible until the
-receiving desk accepts. While the request is pending, you can choose
-**Withdraw request**.
+receiving desk accepts. To withdraw a pending request, open **More** (☰) on the Counter
+list. If **Bills and cash** appears, open it first. Choose **Transfers → Withdraw request**.
 
 To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
 also open **Transfers** and choose **View current tab** beside the incoming request. Check
@@ -1535,8 +1535,8 @@ Choose a counter by name in the zone chooser on Tables. You can also save a coun
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an
 order under **Preparing** to see its full dish list and available actions, or to pay early.
 Tap a **Parked** order to resume it.
-**New order** at the bottom starts a basket. Tap **Back to Counter**
-from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
+**New order** at the bottom starts a basket. Tap the house to return to the list.
+On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
 

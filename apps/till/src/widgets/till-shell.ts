@@ -478,7 +478,10 @@ export class TillShell extends LitElement {
     };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
-    const showFooter = !hasDrill && !this.#barless();
+    const orderHasHome = this.querySelector<HTMLElementTagNameMap["till-counter-screen"]>(
+      ":scope > till-counter-screen[data-live-ticket]",
+    )?.counterFloor;
+    const showFooter = !hasDrill && !this.#barless() && !orderHasHome;
     const drillFooter = hasDrill && this.drillMenu && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
     const counterFooter =

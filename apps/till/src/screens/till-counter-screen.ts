@@ -1,3 +1,4 @@
+import { RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
@@ -40,6 +41,7 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import type { DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
+import { orderColumn } from "./order-column.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "@waitron/ui";
@@ -98,6 +100,12 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
+    new RefusalFoot(
+      this,
+      ".order-dock, .menu-sheet-footer",
+      "[data-draft-pane]",
+      '[part~="entry"]',
+    );
     this.#band = new KeyboardBand(this, () => this.store, {
       grid: ".sale-grid",
       menu: ".menu-cell",
@@ -165,6 +173,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) menuSelectionRequired = false;
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property() selectedServiceZoneId = "";
+  @property({ type: Boolean }) canTransfer = false;
   @property({ type: Boolean }) counterFloor = false;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) live?: TillLiveConnection;
@@ -334,7 +343,7 @@ export class TillCounterScreen extends LitElement {
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
     if (listChanged) this.toggleAttribute("data-counter-floor", list);
     if (liveChanged) this.toggleAttribute("data-live-ticket", live);
-    if (listChanged || liveChanged)
+    if (listChanged || liveChanged || changed.has("counterFloor"))
       this.dispatchEvent(new Event("counter-ticket-change", { bubbles: true }));
   }
 
@@ -791,17 +800,19 @@ export class TillCounterScreen extends LitElement {
         </div>
       </div>`;
     return html`<div class="body grid-body">
-      <div class="sale-grid">
-        ${menu}
-        <div
-          class="basket-cell"
-          ?inert=${menuUp}
-          ?data-head-scrolls=${headScrolls}
-          ?data-counter-round=${roundLabel !== undefined}
-        >
+      ${orderColumn({
+        wide: this.wide,
+        menuOpen: menuUp,
+        counter: { headScrolls, round: roundLabel !== undefined },
+        label: this.zoneName || nothing,
+        top: nothing,
+        menu: () => menu,
+        rows: html`
           <till-basket
             stacked
             counter-ticket
+            .canTransfer=${this.canTransfer}
+            .counterName=${this.zoneName}
             .counterBack=${this.counterFloor ? this.backToCounter : undefined}
             .counterInvoice=${
               offerInvoice
@@ -836,17 +847,10 @@ export class TillCounterScreen extends LitElement {
             }}
           >
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
-              ${
-                heldTitle === undefined
-                  ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
-                    ${serviceStatus(this.service, this.departmentName, this.zoneName)}`
-                  : html`<span class="order-title">${heldTitle}</span>
-                      <p>
-                        ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
-                      </p>`
-              }
+              <span class="order-title">${heldTitle ?? t("counter.floor_new")}</span>
             </div>
             <div slot="counter-status">
+              ${heldTitle === undefined ? serviceStatus(this.service, this.departmentName, this.zoneName) : nothing}
               ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
               ${diningControl(
                 this.#diningShown(),
@@ -877,51 +881,51 @@ export class TillCounterScreen extends LitElement {
               : nothing
           }
           ${roundLabel !== undefined || headScrolls ? totalCell : nothing}
-        </div>
-        ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
-        <div class="payment-cell" ?inert=${menuUp}>
-          ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
-          ${
-            this.payRest !== null && !heldOverpaid && totals === nothing
-              ? this.#takeRest(this.payRest)
-              : nothing
-          }<till-tender-pay
-            .payOffered=${payOffered}
-            .filters=${this.selectedFilters}
-            .paymentWindow=${paymentWindow}
-            .readOwed=${this.#readOwed}
-            .readOrderSheetInsets=${this.#readOrderSheetInsets}
-            .counterFoot=${{
-              amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
-              sendCount,
-              round: roundLabel !== undefined,
-              busy: this.busy || this.orderInFlight,
-              openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
-            }}
-            .store=${this.store}
-            .products=${this.products}
-            .hasSetMenus=${hasSetMenus}
-            .sendingTender=${this.sendingTender}
-            .busy=${this.busy || this.payHeld}
-            .held=${this.payHeld && !this.busy}
-            .mode=${this.orderFlow}
-            .stage=${this.stage}
-            .cardProvider=${this.cardProvider}
-            .takesCash=${this.takesCash}
-            .takesManualCard=${this.takesManualCard}
-            .tipsEnabled=${this.tipsEnabled}
-            .cardOutcome=${this.cardOutcome}
-            .readerStop=${this.readerStop}
-            .cardRetryDetail=${this.cardRetryDetail}
-            .cardAttemptsOver=${this.cardAttemptsOver}
-            .sumUpConnected=${this.sumUpConnected}
-            .activeReaders=${this.activeReaders}
-            .defaultReaderId=${this.defaultReaderId}
-            .receiptLanguages=${this.receiptLanguages}
-            .receiptLanguage=${this.receiptLanguage}
-          ></till-tender-pay>
-        </div>
-      </div>
+        `,
+        foot: html` ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
+          <div class="payment-cell" ?inert=${menuUp}>
+            ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
+            ${
+              this.payRest !== null && !heldOverpaid && totals === nothing
+                ? this.#takeRest(this.payRest)
+                : nothing
+            }<till-tender-pay
+              .payOffered=${payOffered}
+              .filters=${this.selectedFilters}
+              .paymentWindow=${paymentWindow}
+              .readOwed=${this.#readOwed}
+              .readOrderSheetInsets=${this.#readOrderSheetInsets}
+              .counterFoot=${{
+                amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
+                sendCount,
+                round: roundLabel !== undefined,
+                busy: this.busy || this.orderInFlight,
+                openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
+              }}
+              .store=${this.store}
+              .products=${this.products}
+              .hasSetMenus=${hasSetMenus}
+              .sendingTender=${this.sendingTender}
+              .busy=${this.busy || this.payHeld}
+              .held=${this.payHeld && !this.busy}
+              .mode=${this.orderFlow}
+              .stage=${this.stage}
+              .cardProvider=${this.cardProvider}
+              .takesCash=${this.takesCash}
+              .takesManualCard=${this.takesManualCard}
+              .tipsEnabled=${this.tipsEnabled}
+              .cardOutcome=${this.cardOutcome}
+              .readerStop=${this.readerStop}
+              .cardRetryDetail=${this.cardRetryDetail}
+              .cardAttemptsOver=${this.cardAttemptsOver}
+              .sumUpConnected=${this.sumUpConnected}
+              .activeReaders=${this.activeReaders}
+              .defaultReaderId=${this.defaultReaderId}
+              .receiptLanguages=${this.receiptLanguages}
+              .receiptLanguage=${this.receiptLanguage}
+            ></till-tender-pay>
+          </div>`,
+      })}
     </div>`;
   }
 

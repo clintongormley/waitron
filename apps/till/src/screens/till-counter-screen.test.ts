@@ -388,24 +388,21 @@ describe("the Counter's heading", () => {
           service: openService,
           ...over,
         });
-        expect(heading(el)).toEqual({ title, line: "Counter · Downstairs bar", status: null });
+        expect(heading(el)).toEqual({ title, line: null, status: null });
       } finally {
         setLocale(previous);
       }
     },
   );
 
-  it("keeps the service line for a new order", async () => {
+  it("names a new order without a zone or service subtitle", async () => {
     const previous = currentLocale();
     try {
       setLocale("en-GB");
       const { el } = await mount({ zoneName: "Downstairs bar", service: openService });
       const { title, line, status } = heading(el);
-      expect([title, line]).toEqual([null, null]);
-      expect(el.shadowRoot!.querySelector("#counter-title")?.textContent).toContain(
-        "Counter · Downstairs bar",
-      );
-      expect(status?.textContent?.trim()).toMatch(/^Open/);
+      expect([title, line, status]).toEqual(["New order", null, null]);
+      expect(el.shadowRoot!.querySelector("#counter-title")?.textContent?.trim()).toBe("New order");
     } finally {
       setLocale(previous);
     }

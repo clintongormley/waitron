@@ -709,7 +709,7 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
 - **The floor map, the kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
   stripe; and the new words for a missing permission, a wrong PIN and being logged out.
 
-The Counter's order keeps the red band until A1988 gives it the table's order column.
+The Counter order and table order share the refusal box above the controls. Both still need the order refusal line.
 
 ## A1984. A quieter order screen on the phone
 
@@ -748,7 +748,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
   allergies (§5) and the joined receipt (§8). Add allergies before **Kitchen closed** on the
   [preparation check](../superpowers/plans/2026-12-12-f-a1988-counter-check.md).
-- Use the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) for the Counter's order screen (§4) with the Counter's
+- Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§4) with dish grips, the dish sheet, the Counter's
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
 - **Risk:** reuse the [stored Counter answer](../superpowers/plans/2026-12-13-f-a1988-counter-allergies.md) on Send and later rounds (§5).
@@ -782,8 +782,8 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
   that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
   think we need the counter name in the header as well"; and "yes" to both order screens using the
-  house icon, which goes to that zone's home (the floor plan, or the counter's list). A1988-2 PR 2
-  keeps the bottom bar on wide tills: check that against these words.
+  house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
+  (watcher, 14 December at 00:17).
 
 **Zones**
 

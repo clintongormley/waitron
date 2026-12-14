@@ -457,8 +457,10 @@ async function openCounterFloor(el: TillApp) {
   emit(shell(el)!, "screen-select", { screen: "counter", counterFloor: true });
   await flush(el);
   const current = counter(el)!;
-  if (current.store.persisted || current.store.lineCount > 0) return;
-  const back = page.getByRole("button", { name: t("counter.floor_back"), exact: true }).query();
+  if (counterFloor(el) || current.store.persisted || current.store.lineCount > 0) return;
+  const back = page
+    .getByRole("button", { name: current.zoneName || t("counter.floor_back"), exact: true })
+    .query();
   if (back instanceof HTMLElement) back.click();
   await flush(el);
 }
@@ -470,6 +472,7 @@ async function openParkedMove(list: HTMLElement) {
 }
 
 async function openFindBillFromMore(el: TillApp) {
+  if (counter(el)?.counterFloor && !counterFloor(el)) await openCounterFloor(el);
   const menu = await openMore(el, "bills");
   await userEvent.click(menu.querySelector<HTMLElement>(".find-bill")!);
 }
@@ -1933,27 +1936,26 @@ describe("till-app", () => {
         listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers),
         listZoneOffers,
       });
-      await toCounter(el);
+      await toCounter(el, false);
       setLocale(locale);
       await flush(el);
       const c = counter(el)!;
-      c.store.addProduct(c.products[0]!, "1");
-      await c.updateComplete;
       const zoneMenu = shell(el)!.shadowRoot!.querySelector<
         HTMLElementTagNameMap["wt-row-actions"]
       >("[data-floor-zone-chooser]")!;
       await zoneMenu.updateComplete;
-      await userEvent.click(zoneMenu.shadowRoot!.querySelector("button")!);
-      await userEvent.click(
-        zoneMenu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-deli"]')!,
-      );
-      await flush(el);
-
       expect(
         zoneMenu
           .querySelector('[data-floor-counter-zone="zone-counter"]')!
           .getAttribute("aria-checked"),
       ).toBe("true");
+      await startCounterBasket(el);
+      c.store.addProduct(c.products[0]!, "1");
+      await vi.waitFor(() =>
+        expect(shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")).toBeNull(),
+      );
+      emit(shell(el)!, "counter-zone-selected", { zoneId: "zone-deli", counterFloor: true });
+      await flush(el);
       expect(c.selectedServiceZoneId).toBe("zone-counter");
       expect(listZoneOffers).not.toHaveBeenCalled();
       const refusal = el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
@@ -13881,7 +13883,7 @@ describe("till-app", () => {
             }),
         );
       const { el } = await mountApp({ getTransactionReceipt });
-      await toCounter(el);
+      await toCounter(el, false);
       const show = async () => {
         await openFindBillFromMore(el);
         await el.updateComplete;
@@ -13897,7 +13899,7 @@ describe("till-app", () => {
       );
       await flush(el);
       first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
-      await expect.poll(() => location.pathname).toBe("/app/tabs/counter/pane/basket");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
       await el.updateComplete;
       const reopened = await show();
       expect(reopened.busy).toBe(false);
@@ -16401,6 +16403,7 @@ describe("till-app", () => {
       const { el } = await mountApp();
       await toCounterAs(el, "en-GB");
       expect(currentLocale()).toBe("en-GB");
+      await openCounterFloor(el);
       const menu = await openMore(el);
       const logout =
         menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row.logout")!;
@@ -16554,6 +16557,7 @@ describe("till-app", () => {
     it("renders the language chooser in You alongside the API-backed counter", async () => {
       const { el } = await mountApp();
       const c = await toCounterAs(el, null);
+      await openCounterFloor(el);
       const menu = await openMore(el, "phone");
       // The counter is still handed the app's api (threaded by the shell's tab body).
       expect(c.api).toBe(currentApi);
@@ -16587,6 +16591,7 @@ describe("till-app", () => {
       const { el } = await mountApp({ putLocale });
       await toCounterAs(el, null);
       expect(currentLocale()).toBe("es-ES");
+      await openCounterFloor(el);
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
       await page.getByRole("radio", { name: /English/ }).click();
@@ -17225,10 +17230,15 @@ it("keeps More reachable below the scrolling counter and Language in You", async
     await toCounter(el);
     selectTab(el, "counter");
     await flush(el);
+    const body = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
+    expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      body.getBoundingClientRect().bottom,
+    );
+    await openCounterFloor(el);
     const menu = shell(el)!.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
     const trigger = menu.shadowRoot!.querySelector<HTMLElement>("button")!;
     const bar = shell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]")!;
-    const body = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".body")!;
     body.scrollTop = body.scrollHeight;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -17242,10 +17252,6 @@ it("keeps More reachable below the scrolling counter and Language in You", async
     const language = page.getByRole("radiogroup", { name: t("shell.language") });
     await expect.element(language).toBeVisible();
     await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
-    const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
-    expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      body.getBoundingClientRect().bottom,
-    );
   } finally {
     await page.viewport(width, height);
   }
@@ -19799,7 +19805,7 @@ describe("a failed list refresh after a successful write", () => {
       const listCounterWaiting = unansweredAfterLogin<unknown[]>([]);
       const { el } = await mountApp({ listCounterWaiting });
       await toCounterFake(el);
-      await openFindBillFromMore(el);
+      emit(shell(el)!, "find-bill");
       await el.updateComplete;
       emit(await selectDebt(el), "find-bill-pay", {
         workingOrderId: "wo-debt",
@@ -23921,7 +23927,10 @@ describe("basket native replacement warning", () => {
             c.store.label = "Lunch";
             const id = c.store.id;
             await c.updateComplete;
-            const back = page.getByRole("button", { name: t("counter.floor_back"), exact: true });
+            const back = page.getByRole("button", {
+              name: c.zoneName || t("counter.floor_back"),
+              exact: true,
+            });
             await back.click();
             const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
             await expect.poll(() => question.open).toBe(true);
@@ -25574,7 +25583,7 @@ describe("A737 Find a bill page", () => {
     expect(currentApi.recordSale).not.toHaveBeenCalled();
   });
   it("Back returns keyboard focus to More", async () => {
-    const { el, view } = await open();
+    const { el, view } = await open({}, false);
     await userEvent.click(
       page.elementLocator(
         view
@@ -26112,7 +26121,9 @@ describe("A767 sign-in and held-order recovery", () => {
     const c = await toCounter(el);
     const id = c.store.id;
     listWorkingOrders.mockResolvedValue([heldRow(id), heldRow("wo-2")]);
-    await page.getByRole("button", { name: t("counter.floor_back"), exact: true }).click();
+    await page
+      .getByRole("button", { name: c.zoneName || t("counter.floor_back"), exact: true })
+      .click();
     await flush(el);
     const parkedIds = () => {
       const sections = counterFloor(el)!.querySelector("till-counter-sections")!;
