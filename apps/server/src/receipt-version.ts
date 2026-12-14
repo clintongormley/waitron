@@ -9,8 +9,8 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 
 /**
  * The sale a copy or email of `saleId`, bill `workingOrderId`'s own sale, shows: once the bill has
- * been reopened, the latest version of the invoice its corrections are filed against, as the
- * reopening read it; otherwise `saleId`.
+ * been reopened, the latest version ({@link latestVersionOf}) of the invoice its corrections are
+ * filed against; otherwise `saleId`.
  */
 export async function receiptVersionOf(
   tx: Transaction,

@@ -32,10 +32,7 @@ import { readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-/**
- * Reopen a closed bill. Answers the bill as the till reads it next: a table's as
- * `GET /api/parties/:id/bills` does, a Counter order's as `GET /api/working-orders/:id` does.
- */
+/** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
