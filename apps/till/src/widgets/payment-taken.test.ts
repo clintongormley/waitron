@@ -65,7 +65,7 @@ it("stops showing a reader warning when a timed-out share appears as received", 
   expect(root.querySelector("[data-quiet-pay] [data-pay-taken]")).not.toBeNull();
 });
 
-it("names the separate bill holding the chosen items on Pay", async () => {
+it("says the chosen items are held on a separate bill on Pay", async () => {
   const card = cardPaymentOf({ state: "pending", applied: "40.00", receivedAt: null });
   const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
     quiet: true,

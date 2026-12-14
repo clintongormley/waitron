@@ -176,7 +176,6 @@ export class TillBillPayDialog extends LitElement {
 
   @property({ attribute: false }) panelInset = 0;
 
-  /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
@@ -1290,10 +1289,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietPay(): TemplateResult {
+    const devices = () =>
+      payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => (this.rowOpen = open));
     if (this.askingSecondCard)
       return secondCardPay(
         this,
         this.#openingQuote()?.preview?.charged,
+        devices(),
         this.#payments(),
         this.#secondCard(),
         () => this.#requestClose(),
@@ -1412,9 +1414,7 @@ export class TillBillPayDialog extends LitElement {
         else if (sharePay) this.#openSplit();
         else this.#requestClose();
       },
-      equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
-        this.rowOpen = open;
-      }),
+      equipment: devices(),
       above:
         sharePay || reviewItems || reviewingAmount
           ? nothing
@@ -1842,7 +1842,7 @@ export class TillBillPayDialog extends LitElement {
         return;
       }
       this.amountStep = null;
-      if (this.#widePending) this.#afterTaken = null;
+      if (this.#afterTaken === "editing") this.#afterTaken = null;
       this.chosenWay = "whole";
       this.typedAmountValue = this.cardTip = "";
       this.ownReceipt = null;

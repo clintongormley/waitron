@@ -7794,6 +7794,10 @@ describe("till-app: a bill payment on the card reader", () => {
       "value",
       "",
     );
+    emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
+    await expect.poll(() => inDialog(el, "[data-amount-pay]")).toBeNull();
+    expect(paidScreen(el)).not.toBeNull();
+    expect(inDialog(el, "[data-print-payment-slip]")).not.toBeNull();
   });
 
   it("offers the slip if the reader replies after Back from an empty amount", async () => {

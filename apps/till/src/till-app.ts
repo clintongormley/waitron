@@ -10411,6 +10411,7 @@ export class TillApp extends LitElement {
         sentAt >= this.#shownBalanceAt &&
         sentAt > (this.#sendEndedAt.get(billId) ?? 0)
       ) {
+        // A timeout ends the equal split, so Pay shows a received share from its row without opening An amount’s Paid screen.
         const payment = receivedContribution(balance, taken);
         if (payment) taken = settledTaken(payment, taken);
       }

@@ -5662,6 +5662,20 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("the table button on the second-card question leaves Pay without a second charge", async () => {
+    const { el } = await pendingShare();
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    await userEvent.click(await readyBillCharge(el));
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    const bar = inDialog(el, "[data-quiet-pay] wt-top-bar")!;
+    expect(bar).toHaveProperty("backLabel", dialog(el)!.tableName);
+    emit(bar, "wt-back");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).not.toContain("/payment/");
+    expect(sent()).toHaveLength(1);
+  });
+
   it("Other card machine keeps its operation number when the second-card question closes", async () => {
     const { el } = await pendingShare();
     vi.mocked(api.takeBillPayment).mockRejectedValueOnce({ code: "device.forbidden_action" });
