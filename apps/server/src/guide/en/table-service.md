@@ -14,7 +14,7 @@ comes off. On a dish with no extras, a reason that allows only Free, and asks fo
 as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
 On a parked **Counter** order, where a dish has no **Discount…** beside it, tap the dish to open its
-row, press **More** (⋮) at the end of its row and choose **Discount…**.
+row, then press **More** (⋮). The sheet shows extra quantities for one dish. Choose **Discount…**.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
 set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the

@@ -50,3 +50,7 @@ the bill-lines fallback list, the sent Counter basket rows and paper stay in the
    list with the remaining sent Counter basket rows.
 
 Estimate production +6–12/−8–16 lines and tests +8–22/−0–6 lines, plus the guide and catalogue edits.
+
+On 14 December at 02:51 CET, the watcher cleared this plan in Lane E's `questions.md` and
+included sent Counter basket rows. Remove the sent-only suffix in `orderExtraLabel`, update
+the repeated-pick assertion in `basket.test.ts` and close both surfaces in the backlog.
