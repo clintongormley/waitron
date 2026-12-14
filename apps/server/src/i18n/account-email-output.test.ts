@@ -29,10 +29,20 @@ describe("account email output", () => {
         locale,
         email: "ann@example.test",
         displayName: `Ann O'Brien <&> "Lewis"`,
-        actionUrl: "https://dashboard.example.test/account?token=fixture&next='profile'",
         code: "123456",
-        codeExpiresAt: "2026-09-08T12:10:00.000Z",
-        expiresAt: "2026-09-08T12:30:00.000Z",
+        ...(purpose === "invitation"
+          ? {
+              actionUrl: "https://dashboard.example.test",
+              expiresAt: "2026-09-09T12:00:00.000Z",
+            }
+          : {
+              actionUrl:
+                purpose === "email_change"
+                  ? "https://dashboard.example.test/account?token=fixture&next='profile'"
+                  : "https://dashboard.example.test",
+              codeExpiresAt: "2026-09-08T12:10:00.000Z",
+              expiresAt: "2026-09-08T12:30:00.000Z",
+            }),
       });
 
       expect(sent).toStrictEqual([message]);

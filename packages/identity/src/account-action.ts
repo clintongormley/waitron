@@ -1,4 +1,5 @@
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
+import { checkManagerPassword } from "./manager-login.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import {
@@ -15,7 +16,9 @@ import {
   outgoingMail,
   refusalOn,
   UNIQUE_VIOLATION,
+  type Database,
   type Transaction,
+  withTransaction,
   accountActions,
   passwordResetAttempts,
   dashboardSessions,
@@ -135,7 +138,10 @@ export async function issueAccountAction(
 
   if (input.purpose === "pin_recovery" && input.keyRing === undefined)
     throw new AppError("account_action.invalid", {});
-  if (isRecoveryPurpose(input.purpose) && input.keyRing !== undefined)
+  if (
+    (input.purpose === "password_reset" || input.purpose === "pin_recovery") &&
+    input.keyRing !== undefined
+  )
     await assertRecoveryAttemptAvailable(tx, deliveryEmail, input.purpose, now);
   await deleteDeadActions(tx, input.personId, input.purpose, nowIso);
   await tx
@@ -151,14 +157,14 @@ export async function issueAccountAction(
 
   const token = randomBytes(32).toString("base64url");
   const code =
-    input.purpose === "invitation" || input.keyRing === undefined
-      ? undefined
-      : String(randomInt(1_000_000)).padStart(6, "0");
+    input.keyRing === undefined ? undefined : String(randomInt(1_000_000)).padStart(6, "0");
   const expiresAt = latestLiveExpiry(nowIso, input.purpose);
   const codeExpiresAt =
     code === undefined
       ? undefined
-      : new Date(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS).toISOString();
+      : input.purpose === "invitation"
+        ? expiresAt
+        : new Date(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS).toISOString();
   const [row] = await tx
     .insert(accountActions)
     .values({
@@ -424,11 +430,7 @@ export async function completeAccountAction(
   return finishClaimedAction(tx, input, personId, nowIso);
 }
 
-type RecoveryPurpose = "password_reset" | "pin_recovery";
-
-function isRecoveryPurpose(purpose: AccountActionPurpose): purpose is RecoveryPurpose {
-  return purpose === "password_reset" || purpose === "pin_recovery";
-}
+type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";
 
 function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
   const folded = foldForUniqueness(email);
@@ -495,12 +497,13 @@ type RecoveryCode = {
   personId?: string;
 };
 
-async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: RecoveryPurpose) {
+async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose?: RecoveryPurpose) {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
-  const emailDigest = recoveryEmailDigest(email, purpose);
-  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, purpose);
+  const attemptPurpose = purpose ?? "password_reset";
+  const emailDigest = recoveryEmailDigest(email, attemptPurpose);
+  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, attemptPurpose);
   const expiresAt = latestLiveExpiry(nowIso, "password_reset");
   await tx
     .delete(passwordResetAttempts)
@@ -516,6 +519,7 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       personId: accountActions.personId,
       codeHash: accountActions.codeHash,
       email: persons.email,
+      status: persons.status,
     })
     .from(accountActions)
     .innerJoin(persons, eq(persons.id, accountActions.personId))
@@ -523,8 +527,15 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
         input.personId === undefined ? undefined : eq(persons.id, input.personId),
-        eq(persons.status, "active"),
-        eq(accountActions.purpose, purpose),
+        purpose === undefined
+          ? or(
+              and(eq(persons.status, "pending"), eq(accountActions.purpose, "invitation")),
+              and(eq(persons.status, "active"), eq(accountActions.purpose, "password_reset")),
+            )
+          : and(
+              eq(persons.status, purpose === "invitation" ? "pending" : "active"),
+              eq(accountActions.purpose, purpose),
+            ),
         purpose === "pin_recovery" ? isNotNull(persons.pinHash) : undefined,
         isNull(accountActions.usedAt),
         lte(accountActions.createdAt, nowIso),
@@ -532,10 +543,12 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       ),
     )
     .limit(1);
+  const dashboardPurpose: CredentialActionPurpose =
+    action?.status === "pending" ? "invitation" : "password_reset";
   const valid = matchesCode(
     input.keyRing,
     action?.email ?? email,
-    purpose,
+    purpose ?? dashboardPurpose,
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
@@ -547,9 +560,15 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
       .insert(passwordResetAttempts)
       .values({ emailDigest, count, expiresAt })
       .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
+    // An invitation can outlive the address block, so exhaust the outstanding proof as well.
+    if (action?.status === "pending" && count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+      await tx
+        .update(accountActions)
+        .set({ usedAt: nowIso })
+        .where(eq(accountActions.id, action.id));
     return null;
   }
-  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined };
+  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined, dashboardPurpose };
 }
 
 async function consumeRecoveryCode(
@@ -566,21 +585,45 @@ async function consumeRecoveryCode(
       .where(eq(passwordResetAttempts.emailDigest, proof.emailDigest));
 }
 
-export async function completePasswordResetByCode(
+async function completeCredentialActionByCode(
   tx: Transaction,
-  input: RecoveryCode & { password: string },
+  input: RecoveryCode & CompletionInput,
 ): Promise<AccountActionCompletion | null> {
   if (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)) return null;
   assertPasswordLength(input.password);
-  const proof = await findRecoveryCode(tx, input, "password_reset");
+  if (input.purpose === "invitation") assertPinLength(input.pin ?? "");
+  const proof = await findRecoveryCode(tx, input, input.purpose);
   if (proof === null) return null;
   await consumeRecoveryCode(tx, proof);
-  return finishClaimedAction(
-    tx,
-    { purpose: "password_reset", password: input.password },
-    proof.action.personId,
-    proof.nowIso,
-  );
+  return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso);
+}
+
+export function completeInvitationByCode(
+  tx: Transaction,
+  input: RecoveryCode & { password: string; pin: string },
+): Promise<AccountActionCompletion | null> {
+  return completeCredentialActionByCode(tx, { ...input, purpose: "invitation" });
+}
+
+export function completePasswordResetByCode(
+  tx: Transaction,
+  input: RecoveryCode & { password: string },
+): Promise<AccountActionCompletion | null> {
+  return completeCredentialActionByCode(tx, { ...input, purpose: "password_reset" });
+}
+
+export async function checkTemporaryPassword(
+  db: Database,
+  input: RecoveryCode,
+): Promise<CredentialActionPurpose | null> {
+  await checkManagerPassword(db, { email: input.email }, input.code);
+  try {
+    const proof = await withTransaction(db, (tx) => findRecoveryCode(tx, input));
+    return proof?.dashboardPurpose ?? null;
+  } catch (error) {
+    if (isAppError(error) && error.code === "account_action.rate_limited") return null;
+    throw error;
+  }
 }
 
 export async function checkPinRecoveryCode(tx: Transaction, input: RecoveryCode): Promise<boolean> {
@@ -629,7 +672,7 @@ export async function queueAccountRecovery(
     email: string;
     personId?: string;
     origin?: string;
-    purpose?: RecoveryPurpose;
+    purpose?: Exclude<RecoveryPurpose, "invitation">;
     now?: Date;
   },
 ): Promise<boolean> {

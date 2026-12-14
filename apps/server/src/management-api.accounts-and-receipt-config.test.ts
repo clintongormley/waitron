@@ -59,6 +59,7 @@ import type { exchangeGoogleCode } from "./google-oidc.js";
 import { mountManagementApi, type MountedManagementApi } from "./management-api.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { ALL_MODULES } from "./modules.js";
+import { createAccountActionRateLimiter } from "./account-rate-limit.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 type MailSink = (message: AccountEmail) => Promise<"sent" | "captured">;
 
@@ -179,6 +180,7 @@ function mountApp(
   log: Logger = noopLog,
   accountMailMode?: ManagementApiDeps["accountMailMode"],
   assertAccountMailPrimary?: ManagementApiDeps["assertAccountMailPrimary"],
+  accountActionRateLimiters?: ManagementApiDeps["accountActionRateLimiters"],
 ): Hono & MountedManagementApi & { flushMail(send?: MailTransport): Promise<void> } {
   const app = new Hono();
   const mounted = mountManagementApi(
@@ -192,6 +194,7 @@ function mountApp(
       origin: "http://localhost",
       accountMailMode: accountMailMode ?? (sink ? async () => "smtp" : undefined),
       assertAccountMailPrimary,
+      accountActionRateLimiters,
       passwordThrottle,
       credentialKeyRing: { current: { version: 1, key: TOTP_KEY } },
       ...(google === undefined
@@ -277,6 +280,14 @@ function requestReset(app: Hono, email: string): Promise<Response> {
       body: JSON.stringify({ email }),
     }),
   );
+}
+
+function submitPassword(app: Hono, email: string, password: string) {
+  return app.request("/management-api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
 }
 
 describe("Management API staff + session routes", () => {
@@ -586,7 +597,7 @@ describe("Management API staff + session routes", () => {
     expect(await countPersonsNamed("No email")).toBe(0);
   });
 
-  it("emails a single-use setup link after creating a person", async () => {
+  it("emails a setup code after creating a person", async () => {
     const sent: Parameters<MailSink>[0][] = [];
     await setupVenue();
     const app = mountApp(async (message) => {
@@ -608,12 +619,8 @@ describe("Management API staff + session routes", () => {
       email: "invited@x.com",
       displayName: "Invited",
     });
-    expect(new URL(sent[0]!.actionUrl).pathname).toBe("/account");
-    expect(new URL(sent[0]!.actionUrl).searchParams.get("token")).toBeTruthy();
-    expect(new URL(sent[0]!.actionUrl).searchParams.get("purpose")).toBe("invitation");
-    expect(new URLSearchParams(new URL(sent[0]!.actionUrl).hash.slice(1)).get("email")).toBe(
-      "invited@x.com",
-    );
+    expect(sent[0]!.actionUrl).toBe("http://localhost");
+    expect(sent[0]!.code).toMatch(/^\d{6}$/);
   });
 
   it("sends only the invitation to a person invited with two roles", async () => {
@@ -642,41 +649,53 @@ describe("Management API staff + session routes", () => {
   it("requests and completes a password reset without revealing unknown emails", async () => {
     const sent: Parameters<MailSink>[0][] = [];
     const { staffId } = await setupVenue();
-    const app = mountApp(async (message) => {
-      sent.push(message);
-      return "sent";
-    });
-    const unknown = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "unknown@x.com" }),
-    });
-    expect(unknown.status).toBe(202);
-    await app.settle();
+    const check = vi
+      .fn((): void => {
+        throw new AppError("account_action.rate_limited", {});
+      })
+      .mockImplementationOnce(() => {});
+    const app = mountApp(
+      async (message) => {
+        sent.push(message);
+        return "sent";
+      },
+      undefined,
+      undefined,
+      noopLog,
+      undefined,
+      undefined,
+      { passwordReset: createAccountActionRateLimiter(), completion: { check } },
+    );
+    expect((await requestReset(app, "unknown@x.com")).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(0);
 
-    const requested = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: STAFF_EMAIL }),
-    });
-    expect(requested.status).toBe(202);
-    await app.settle();
+    expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.purpose).toBe("password_reset");
-    const repeated = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: `  ${STAFF_EMAIL.toUpperCase()}  ` }),
-    });
-    expect(repeated.status).toBe(202);
-    await app.settle();
+    expect((await requestReset(app, `  ${STAFF_EMAIL.toUpperCase()}  `)).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(1);
     const code = sent[0]!.code;
     expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+    const checked = await submitPassword(app, STAFF_EMAIL, code!);
+    expect(checked.status).toBe(200);
+    expect(await checked.json()).toEqual({ changeRequired: "password_reset" });
+    expect(checked.headers.get("set-cookie")).toBeNull();
+    await login(app, STAFF_EMAIL);
+    await withTransaction(suite.db, (tx) =>
+      tx
+        .update(persons)
+        .set({
+          totpSecret: sealText(
+            { current: { version: 1, key: TOTP_KEY } },
+            "totp",
+            "JBSWY3DPEHPK3PXP",
+          ),
+        })
+        .where(eq(persons.id, staffId)),
+    );
     const completed = await app.request("/management-api/account-actions/complete", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -690,9 +709,10 @@ describe("Management API staff + session routes", () => {
     expect(completed.status).toBe(200);
     expect(await completed.json()).toEqual({ personId: staffId, authenticated: false });
     expect(completed.headers.get("set-cookie")).toContain("waitron_management_session=; Max-Age=0");
-    await expect(login(app, STAFF_EMAIL, "a replacement password")).resolves.toMatch(
-      /^waitron_management_session=/,
-    );
+    const next = await submitPassword(app, STAFF_EMAIL, "a replacement password");
+    expect(next.status).toBe(401);
+    expect(await next.json()).toEqual({ error: { code: "totp.required", params: {} } });
+    expect(next.headers.get("set-cookie")).toBeNull();
   });
 
   it("sets a first dashboard password by code after a manager sets the invitee's PIN", async () => {
@@ -712,8 +732,8 @@ describe("Management API staff + session routes", () => {
     expect(invited.status).toBe(201);
     const { id: personId } = (await invited.json()) as { id: string };
     await app.flushMail();
-    const token = new URL(sent[0]!.actionUrl).searchParams.get("token");
-    expect(token).toBeTruthy();
+    const code = sent[0]!.code;
+    expect(code).toMatch(/^\d{6}$/);
     const pinHash = fixturePinHash("4321");
     await withTransaction(suite.db, (tx) =>
       setManagerPin(tx, { actorId: managerId, personId, pinHash }),
@@ -730,7 +750,8 @@ describe("Management API staff + session routes", () => {
         body: JSON.stringify(body),
       });
     const oldInvitation = await complete({
-      token,
+      email,
+      code,
       purpose: "invitation",
       password: PASSWORD,
       pin: "1234",
@@ -757,76 +778,44 @@ describe("Management API staff + session routes", () => {
     expect(person?.pinHash).toBe(pinHash);
   });
 
-  it.each([0, 5])(
-    "redeems a mailed reset code only within its attempt limit (%i prior refusals)",
-    async (guesses) => {
-      const { staffId } = await setupVenue();
-      const log: Logger = () => {};
-      const app = mountApp(undefined, undefined, undefined, log, async () => "smtp");
-      expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
-      await app.settle();
-      const messages: string[] = [];
-      await flushAccountMail(suite.db, {
-        keyRing: { current: { version: 1, key: TOTP_KEY } },
-        log,
-        send: async (_, message) => {
-          messages.push(String(message.text));
-          return { status: "sent" };
-        },
-      });
-      expect(messages).toHaveLength(1);
-      expect(messages[0]).not.toContain("/account?");
-      expect(messages[0]).toMatch(/^The Clerk\n\nReset your Waitron password\n/);
-      const sentCode = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
-      expect(sentCode).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+  it("commits the fifth temporary password refusal before answering and keeps ordinary login available", async () => {
+    await setupVenue();
+    const sent: AccountEmail[] = [];
+    const app = mountApp(async (message) => {
+      sent.push(message);
+      return "sent";
+    });
+    expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
+    await app.flushMail();
+    const code = sent[0]!.code!;
+    const wrong = code === "654321" ? "012345" : "654321";
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const response = await submitPassword(app, STAFF_EMAIL, wrong);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    }
+    const blocked = await submitPassword(app, ` ${STAFF_EMAIL.toUpperCase()} `, code);
+    expect(blocked.status).toBe(401);
+    expect(await blocked.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    expect(blocked.headers.get("set-cookie")).toBeNull();
+    const resend = await requestReset(app, STAFF_EMAIL);
+    expect(resend.status).toBe(429);
+    expect(await resend.json()).toEqual({
+      error: { code: "account_action.rate_limited", params: {} },
+    });
+    await login(app, STAFF_EMAIL);
+  });
 
-      const complete = (code: string, email = STAFF_EMAIL) =>
-        app.request("/management-api/account-actions/complete", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            purpose: "password_reset",
-            email,
-            code,
-            password: "a replacement password",
-          }),
-        });
-      const unknownEmail = "unknown@example.test";
-      const wrongCode = sentCode === "654321" ? "012345" : "654321";
-      for (let attempt = 0; attempt < guesses; attempt++) {
-        for (const email of [unknownEmail, STAFF_EMAIL]) {
-          const started = performance.now();
-          const response = await complete(wrongCode, email);
-          expect(response.status).toBe(400);
-          expect((await response.json()).error).toMatchObject({ code: "account_action.invalid" });
-          expect(performance.now() - started).toBeGreaterThanOrEqual(15);
-        }
-      }
-      const completed = await complete(sentCode!);
-      if (guesses === 5) {
-        for (const response of [
-          completed,
-          await complete(wrongCode, ` ${unknownEmail.toUpperCase()} `),
-          await requestReset(app, ` ${STAFF_EMAIL.toUpperCase()} `),
-          await requestReset(app, unknownEmail),
-        ]) {
-          expect(response.status).toBe(429);
-          expect((await response.json()).error).toMatchObject({
-            code: "account_action.rate_limited",
-          });
-        }
-        return;
-      }
-      expect(completed.status).toBe(200);
-      expect(await completed.json()).toEqual({ personId: staffId, authenticated: false });
-      expect(completed.headers.get("set-cookie")).toContain(
-        "waitron_management_session=; Max-Age=0",
-      );
-      await expect(login(app, STAFF_EMAIL, "a replacement password")).resolves.toMatch(
-        /^waitron_management_session=/,
-      );
-    },
-  );
+  it("refuses six digits the same way when no temporary password has been sent", async () => {
+    await setupVenue();
+    const app = mountApp();
+    for (const email of [STAFF_EMAIL, "unknown@example.test"]) {
+      const response = await submitPassword(app, email, "123456");
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+  });
 
   it("uses the same recovery acknowledgement for pending and unknown accounts", async () => {
     const sent: Parameters<MailSink>[0][] = [];
@@ -853,14 +842,30 @@ describe("Management API staff + session routes", () => {
     await app.settle();
     await app.flushMail();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ purpose: "invitation", email: STAFF_EMAIL });
-    expect(sent[0]!.code).toBeUndefined();
-    expect(new URL(sent[0]!.actionUrl).searchParams.get("purpose")).toBe("invitation");
+    expect(sent[0]).toMatchObject({
+      purpose: "invitation",
+      email: STAFF_EMAIL,
+      code: expect.stringMatching(/^\d{6}$/),
+    });
     const repeated = await request(` ${STAFF_EMAIL.toUpperCase()} `);
     expect(repeated.status).toBe(202);
     await app.settle();
     await app.flushMail();
     expect(sent).toHaveLength(1);
+    const completion = await app.request("/management-api/account-actions/complete", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        purpose: "invitation",
+        email: STAFF_EMAIL,
+        code: sent[0]!.code,
+        password: PASSWORD,
+        pin: "4321",
+      }),
+    });
+    expect(completion.status).toBe(200);
+    expect(await completion.json()).toEqual({ personId: staffId, authenticated: true });
+    expect(completion.headers.get("set-cookie")).toMatch(/^waitron_management_session=[^;]+;/);
   });
 
   it("answers a known address's reset request while another transaction holds the write lock", async () => {
@@ -967,7 +972,7 @@ describe("Management API staff + session routes", () => {
     }
   });
 
-  it("removes public invitation replacement and rejects code-only account actions", async () => {
+  it("keeps public invitation replacement unavailable and refuses code inspection", async () => {
     const sent: Parameters<MailSink>[0][] = [];
     await setupVenue();
     const app = mountApp(async (message) => {
@@ -989,17 +994,15 @@ describe("Management API staff + session routes", () => {
       password: "a secure password",
       pin: "1234",
     };
-    for (const action of ["inspect", "complete"]) {
-      const result = await app.request(`/management-api/account-actions/${action}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(codeBody),
-      });
-      expect(result.status).toBe(400);
-      expect(await result.json()).toEqual({
-        error: { code: "account_action.invalid", params: {} },
-      });
-    }
+    const result = await app.request("/management-api/account-actions/inspect", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(codeBody),
+    });
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({
+      error: { code: "account_action.invalid", params: {} },
+    });
     const removed = await app.request("/management-api/invitation-resend", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1008,7 +1011,7 @@ describe("Management API staff + session routes", () => {
     expect(removed.status).toBe(404);
   });
 
-  it("inspects an invitation token without consuming it and allows admin resends for pending accounts", async () => {
+  it("refuses a link token for a coded invitation and allows admin resends for pending accounts", async () => {
     const sent: Parameters<MailSink>[0][] = [];
     await setupVenue();
     const app = mountApp(async (message) => {
@@ -1024,19 +1027,18 @@ describe("Management API staff + session routes", () => {
     expect(created.status).toBe(201);
     await app.flushMail();
     const original = sent[0]!;
-    expect(original.code).toBeUndefined();
-    expect(original.codeExpiresAt).toBeUndefined();
-    const token = new URL(original.actionUrl).searchParams.get("token")!;
+    expect(original.code).toMatch(/^\d{6}$/);
+    const token = (original as AccountEmail & { token: string }).token;
+    expect(token).toBeTruthy();
 
     const inspected = await app.request("/management-api/account-actions/inspect", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ token, purpose: "invitation" }),
     });
-    expect(inspected.status).toBe(200);
+    expect(inspected.status).toBe(400);
     expect(await inspected.json()).toEqual({
-      email: "pending-inspect@x.com",
-      purpose: "invitation",
+      error: { code: "account_action.invalid", params: {} },
     });
     expect(inspected.headers.get("set-cookie")).toBeNull();
     for (const purpose of ["password_reset", "promotion"]) {
@@ -1055,7 +1057,8 @@ describe("Management API staff + session routes", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        token,
+        email: original.email,
+        code: original.code,
         purpose: "invitation",
         password: "a replacement password",
         pin: "4321",
@@ -1080,11 +1083,7 @@ describe("Management API staff + session routes", () => {
     await app.flushMail();
     expect(sent).toHaveLength(3);
     expect(sent[2]!.email).toBe("pending-resend@x.com");
-    expect(sent[2]!.code).toBeUndefined();
-    const hiddenCodes = await suite.db.execute<{ count: string }>(
-      sql`select cast(count(*) as text) as count from account_actions where purpose='invitation' and (code_hash is not null or code_expires_at is not null)`,
-    );
-    expect(hiddenCodes.rows[0]!.count).toBe("0");
+    expect(sent[2]!.code).toMatch(/^\d{6}$/);
   });
 
   it("creates a person with an email and lists it back", async () => {
@@ -3404,7 +3403,7 @@ it("keeps the original invitation usable after promotion to Supervisor and Admin
   const { id } = (await invited.json()) as { id: string };
   await app.flushMail();
   expect(sent).toHaveLength(1);
-  const oldToken = new URL(sent[0]!.actionUrl).searchParams.get("token")!;
+  const originalCode = sent[0]!.code;
   const supervised = await app.request(`/management-api/staff/${id}/access-roles`, {
     method: "PUT",
     headers: { cookie: adminCookie, "content-type": "application/json" },
@@ -3419,18 +3418,19 @@ it("keeps the original invitation usable after promotion to Supervisor and Admin
   });
   expect(promoted.status).toBe(200);
   expect(await builtInRoleForTest(suite.db, id)).toBe("admin");
-  const complete = (token: string) =>
+  const complete = (code: string | undefined) =>
     app.request("/management-api/account-actions/complete", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        token,
+        email: "manager-alias@example.test",
+        code,
         purpose: "invitation",
         password: "new owner password",
         pin: "4321",
       }),
     });
-  const completed = await complete(oldToken);
+  const completed = await complete(originalCode);
   expect(sent).toHaveLength(1);
   expect(completed.status).toBe(200);
   expect(await completed.json()).toEqual({ personId: id, authenticated: true });
@@ -3678,7 +3678,7 @@ it("sends a password-reset code for a request on the remote staff site", async (
   await local.flushMail();
   expect(sent).toHaveLength(1);
   expect(sent[0]!.code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
-  expect(sent[0]!.actionUrl).toBe("/");
+  expect(sent[0]!.actionUrl).toBe("https://staff.example.test");
 });
 
 describe("queued invitation answers", () => {
@@ -3789,9 +3789,9 @@ describe("queued invitation answers", () => {
 
   it("resets credentials again during cooldown without queueing another invitation", async () => {
     const { staffId } = await setupVenue();
-    let actionUrl = "";
+    let code: string | undefined;
     const app = mountApp(async (message) => {
-      actionUrl = message.actionUrl;
+      code = message.code;
       throw new Error("relay down");
     });
     const cookie = await login(app, "owner@example.test", "dashPass123");
@@ -3806,12 +3806,12 @@ describe("queued invitation answers", () => {
     expect(suite.db.get(sql`select status from outgoing_mail where person_id=${staffId}`)).toEqual({
       status: "unknown",
     });
-    const link = new URL(actionUrl);
     const completed = await app.request("/management-api/account-actions/complete", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        token: link.searchParams.get("token"),
+        email: STAFF_EMAIL,
+        code,
         purpose: "invitation",
         password: PASSWORD,
         pin: "2468",

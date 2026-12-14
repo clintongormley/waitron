@@ -40,14 +40,10 @@ export function accountActionMail(deps: {
       return { recipient: issued.email, prepared: { issued, origin: params.origin, roles } };
     },
     async compose({ issued, origin, roles }) {
-      let actionUrl = deps.emailChangeUrl;
-      if (issued.purpose === "invitation") {
-        const url = new URL("/account", origin ?? deps.emailChangeUrl);
-        url.searchParams.set("token", issued.token);
-        url.searchParams.set("purpose", issued.purpose);
-        url.hash = new URLSearchParams({ email: issued.email }).toString();
-        actionUrl = url.toString();
-      }
+      const actionUrl =
+        issued.purpose === "invitation" || issued.purpose === "password_reset"
+          ? (origin ?? deps.emailChangeUrl)
+          : deps.emailChangeUrl;
       const timeZone = await deps.readTimeZone();
       const privacyNoticeUrl = await deps.readPrivacyNoticeUrl();
       const composed = composeAccountEmail(
@@ -63,15 +59,9 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt:
-            issued.purpose === "password_reset" || issued.purpose === "pin_recovery"
-              ? issued.codeExpiresAt!
-              : issued.expiresAt,
-          ...(issued.purpose === "email_change"
-            ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
-            : issued.purpose === "invitation"
-              ? { token: issued.token }
-              : { code: issued.code! }),
+          expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt!,
+          code: issued.code!,
+          ...(issued.purpose === "email_change" ? { codeExpiresAt: issued.codeExpiresAt! } : {}),
         },
       };
     },

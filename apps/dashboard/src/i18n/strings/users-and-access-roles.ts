@@ -153,7 +153,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.invitation_reset_throttled":
     "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració a Correu electrònic i torna a enviar-la al cap d’un minut.",
   "staff.invitation_throttled":
-    "No s’ha canviat res ni s’ha enviat una invitació nova. Espera un minut i torna-ho a provar.",
+    "No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
   "staff.data_copy_not_permitted":
     "Només un administrador pot descarregar les dades d’una altra persona i aquest compte ja no ho permet. Inicia la sessió com a administrador per descarregar les dades de {name}. Primer es tancarà aquesta sessió.",
@@ -182,7 +182,7 @@ export const catalanUsersAndAccessRoles = {
   "person.reload_access_roles": "Torna a carregar",
   "person.pin": "PIN",
   "person.email_help":
-    "A aquesta adreça arriben la invitació al compte i els codis per restablir la contrasenya.",
+    "A aquesta adreça arriben la invitació al compte i els correus per restablir la contrasenya.",
   "person.email_help_label": "Per a què es fa servir el correu electrònic?",
   "person.edit": "Edita l’usuari",
   "person.save_role": "Desa el rol",
@@ -296,7 +296,7 @@ export const valencianUsersAndAccessRoles = {
   "person.save_job_roles": "Guarda els rols de personal",
   "person.save_access_roles": "Guarda els rols d’accés",
   "person.email_help":
-    "A esta adreça arriben la invitació al compte i els codis per a restablir la contrasenya.",
+    "A esta adreça arriben la invitació al compte i els correus per a restablir la contrasenya.",
   "person.email_help_label": "Per a què s’usa el correu electrònic?",
   "person.save_role": "Guarda el rol",
   "person.reset_pin": "Restablix el PIN",

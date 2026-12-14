@@ -66,7 +66,7 @@ choices), the dashboard's Sign-in tab beyond `d3`.
 | `d1-dash-account-menu` | The account menu with My hours and My schedule |
 | `d2-dash-details`, `d2b-dash-edit` | Account settings: Your details, and its single Edit form |
 | `d3-dash-sign-in` | Account settings: the Sign-in tab |
-| `d4-dash-code` | Dashboard: code from the email, then a new password |
+| `d4-dash-code` | Dashboard: required password change after sign-in with a temporary password |
 
 ## Decisions
 
@@ -104,7 +104,7 @@ continue under the manager's session.
 On 12 December at 10:42 the owner chose “Yes to all three (Recommended)” in
 `desk/done/20261211-2236-d-a2010-first-pin.md`. Setting the first PIN makes the invited colleague
 Active in Users and lets them sign in on the till immediately. They can set a later dashboard
-password by email code and keep the PIN. The watcher confirmed on 14 December at 08:47 that the
+password with a temporary password sent by email and keep the PIN. The watcher confirmed on 14 December at 08:47 that the
 roster includes colleagues returned to Pending by Reset login or re-enable.
 
 ### 3. Anyone with a PIN reaches their own You on any device
@@ -153,25 +153,30 @@ roster includes colleagues returned to Pending by Reset login or re-enable.
 - Tab **Sign-in** ("Inicio de sesión", `d3`): Password, Passkeys, Authenticator app, each with its
   action. The Google row shows only when Google sign-in is set up.
 
-### 6. Emailed codes replace links
+### 6. Emailed temporary passwords
 
-- Every invitation, password reset and forgotten PIN sends a code, never a link, so nothing needs
-  the box reachable from outside. The box still needs its outgoing mail (its own mail server or
-  Waitron Cloud's), which setup already requires (`apps/setup/src/screens/email-screen.ts`,
-  `#canSkipMailServer` lets setup skip its own server only when Cloud's staff email is available).
-- **A new staff member** picks their name on any till (sign-in list or Find yourself). With no PIN
-  yet, the step asks "Type the code from your email" (`s4`, six boxes, the pad, "Send a new code"),
-  then the PIN twice.
-- **A new dashboard user** uses **Have a code?** on the dashboard sign-in page: email, code,
-  password and PIN, as today's invitation page asks. One code, used once.
-- **Forgot PIN?** ("¿Has olvidado el PIN?", `s5`) under the PIN pad emails a code to the person, then
-  the code step, then the new PIN twice.
-- **Forgot password?** on the dashboard asks for the email and always answers that a code was sent if
-  the address has an account (the sign-in privacy rule), then `d4`: code, new password twice,
-  "Send a new code".
-- Codes follow today's email-change code: only the newest works; expiry and cooldown as today's
-  invitation and reset links.
-- **Set someone's PIN** (decision 2) is the fallback when email cannot get through.
+On 14 December at 15:58 the owner asked, “In fact, are we overcomplicating things? Should we just
+send a temporary password then force the user to change it when they log in?” They chose
+“Yes, temporary password (Recommended)” in `desk/done/20261214-1306-d-a2010-reset-code-link.md`.
+
+- Invitations and both resets email six digits. Only the newest temporary password works, once at
+  Save. It expires after 24 hours for invitations or ten minutes for resets. The box sends the
+  email through its saved mail server or Waitron Cloud.
+- The watcher added the attempt rule on 14 December at 17:45. Five wrong six-digit entries retire
+  an outstanding invitation and pause six-digit sign-in for 30 minutes. A fresh invitation can
+  be used after the pause.
+- **A new Dashboard user** enters their email and the temporary password in **Password**. Waitron
+  asks them to set a password and a PIN and signs them in after Save. If a manager already set
+  their first PIN, **I’ve forgotten my password** lets them set a Dashboard password and keep their
+  PIN.
+- **I’ve forgotten my password** answers in the same words for every email and keeps the address on
+  the sign-in form. The person enters the emailed digits in **Password**, then sets their new
+  password (`d4`). The old password works until Save. After Save, they sign in with the new one and
+  the authenticator code if they use one. Wrong or expired digits get the ordinary sign-in refusal.
+- **Paired till, planned:** the emailed digits go in the sign-in step (`s4`). **Forgot PIN?**
+  (“¿Has olvidado el PIN?”, `s5`) sends the digits, then asks for the new PIN twice. The owner's
+  decision on the first-time credential fields is still open. Keep **Set someone's PIN**
+  (decision 2) for setup when email cannot get through.
 
 ### 7. PIN pads
 

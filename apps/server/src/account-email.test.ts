@@ -35,7 +35,7 @@ describe("account email", () => {
     expect(message.text).not.toContain("UTC");
   });
 
-  it("sends an invitation without putting the bearer URL in the subject", async () => {
+  it("sends an invitation code without putting it in the subject", async () => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
     const sender = messageSender(
       {
@@ -50,7 +50,8 @@ describe("account email", () => {
       purpose: "invitation",
       email: "bea@example.test",
       displayName: "Bea",
-      actionUrl: "https://dashboard.example.test/account?token=secret-token",
+      actionUrl: "https://dashboard.example.test/",
+      code: "012345",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "en-GB",
     });
@@ -62,9 +63,9 @@ describe("account email", () => {
       }),
     );
     const message = sendMail.mock.calls[0]![0] as { subject: string; text: string; html: string };
-    expect(message.subject).not.toContain("secret-token");
-    expect(message.text).toContain("secret-token");
-    expect(message.html).toContain("secret-token");
+    expect(message.subject).not.toContain("012345");
+    expect(message.text).toContain("012345");
+    expect(message.html).toContain("012345");
     expect(message.html).toContain('href="https://restaurant.example/privacy"');
   });
 
@@ -82,16 +83,15 @@ describe("account email", () => {
       purpose: "invitation",
       email: "bea@example.test",
       displayName: "Bea",
-      actionUrl: "https://dashboard.example.test/account?token=secret-token",
+      actionUrl: "https://dashboard.example.test/",
+      code: "012345",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "en-GB",
     });
     const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
     expect(message.text).not.toContain("Privacy notice");
-    expect(message.html.match(/<a href/g)).toEqual(["<a href"]);
-    expect(message.html).toContain(
-      '<a href="https://dashboard.example.test/account?token=secret-token">',
-    );
+    expect(message.html).not.toContain("<a href=");
+    expect(message.html).toContain("https://dashboard.example.test/");
   });
 
   it("uses password-reset wording for a reset action", async () => {
@@ -111,7 +111,10 @@ describe("account email", () => {
       locale: "en-GB",
     });
     expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: "Reset your Waitron password" }),
+      expect.objectContaining({
+        subject: "Reset your Waitron password",
+        text: expect.stringContaining("Enter it in Password at https://dashboard.example.test/."),
+      }),
     );
   });
 
@@ -131,33 +134,34 @@ describe("account email", () => {
     ).toThrow("Missing password reset code");
   });
 
-  it.each(["en-GB", "es-ES"])(
-    "omits invitation-code instructions from a %s setup link",
-    async (locale) => {
-      const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
-      const sender = messageSender(
-        { url: "smtp://mail.example.test:587", from: "hello@example.test", timeZone: "UTC" },
-        { sendMail, close() {} },
-      );
-      await sender({
-        purpose: "invitation",
-        email: "bea@example.test",
-        displayName: "Bea",
-        actionUrl: "https://dashboard.example.test/account?token=secret-token",
-        code: "123456",
-        codeExpiresAt: "2026-09-08T12:10:00.000Z",
-        expiresAt: "2026-09-09T12:00:00.000Z",
-        locale,
-      });
-      const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
-      expect(message.text).not.toContain("123456");
-      expect(message.text).not.toContain("login screen");
-      expect(message.html).not.toContain("123456");
-      expect(message.text).toContain("secret-token");
-      expect(message.html).toContain("secret-token");
-      expect(message.text).toContain("UTC");
-    },
-  );
+  it.each([
+    ["en-GB", "Enter it in Password at https://dashboard.example.test/."],
+    ["es-ES", "Introdúcela en el campo Contraseña en https://dashboard.example.test/."],
+  ])("tells a %s invitee where to enter their code", async (locale, control) => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
+    const sender = messageSender(
+      { url: "smtp://mail.example.test:587", from: "hello@example.test", timeZone: "UTC" },
+      { sendMail, close() {} },
+    );
+    await sender({
+      purpose: "invitation",
+      email: "bea@example.test",
+      displayName: "Bea",
+      actionUrl: "https://dashboard.example.test/",
+      code: "123456",
+      codeExpiresAt: "2026-09-08T12:10:00.000Z",
+      expiresAt: "2026-09-09T12:00:00.000Z",
+      locale,
+    });
+    const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
+    expect(message.text).toContain("123456");
+    expect(message.text).toContain(control);
+    expect(message.text).toContain("https://dashboard.example.test/");
+    expect(message.html).toContain("123456");
+    expect(message.html).toContain(control);
+    expect(message.html).not.toContain("<a href=");
+    expect(message.text).toContain("UTC");
+  });
 
   it("explains how to confirm a replacement email", async () => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
@@ -197,7 +201,8 @@ describe("account email", () => {
       purpose: "invitation",
       email: "bea@example.test",
       displayName: "Bea",
-      actionUrl: "https://dashboard.example.test/account?token=secret-token",
+      actionUrl: "https://dashboard.example.test/",
+      code: "012345",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "es-ES",
     });
@@ -243,7 +248,8 @@ it("preserves a structured sender name in the account envelope", async () => {
     purpose: "invitation",
     email: "admin@example.test",
     displayName: "Admin",
-    actionUrl: "https://venue.example.test/account",
+    actionUrl: "https://venue.example.test/",
+    code: "012345",
     expiresAt: "2026-10-23T12:00:00Z",
     locale: "en-GB",
   });
@@ -255,7 +261,8 @@ describe("invitation roles", () => {
     purpose: "invitation" as const,
     email: "ana@example.test",
     displayName: "Anna",
-    actionUrl: "https://dashboard.example.test/account?token=secret-token",
+    actionUrl: "https://dashboard.example.test/",
+    code: "012345",
     expiresAt: "2026-09-09T12:00:00.000Z",
   };
   const roles = [
@@ -269,9 +276,8 @@ describe("invitation roles", () => {
   ])("lists the roles an invitation gives in %s", (locale, text, html) => {
     const message = composeAccountEmail({ ...invitation, locale, roles }, { timeZone: "UTC" });
     const lines = message.text.split("\n");
-    expect(lines.slice(0, 4)).toEqual([lines[0], "", text, ""]);
-    expect(lines[4]).toMatch(/:$/);
-    expect(message.html).toContain(`</p>\n<p>${html}</p>\n<p><a href=`);
+    expect(lines[1]).toBe(text);
+    expect(message.html).toContain(`<p>${html}</p>`);
   });
 
   it.each([[[]], [undefined]])("has no roles line for a person holding none (%j)", (held) => {

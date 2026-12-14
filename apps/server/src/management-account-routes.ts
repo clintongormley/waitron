@@ -6,12 +6,14 @@ import {
   withPassiveManagementRead,
   listActiveStaff,
   checkManagerPassword,
+  checkTemporaryPassword,
   loginManager,
   shouldOfferPasskey,
   queueAccountRecovery,
   inspectAccountAction,
   completeAccountAction,
   completePasswordResetByCode,
+  completeInvitationByCode,
   assertPasswordResetAttemptAvailable,
   endManagementSession,
 } from "@waitron/identity";
@@ -75,6 +77,16 @@ export function mountManagementAccountRoutes(
         throw new AppError("password.invalid", {}, { reason: "malformed" });
       }
       const { email, password, totp, recoveryCode } = body;
+      if (/^[0-9]{6}$/.test(password)) {
+        const changeRequired = await checkTemporaryPassword(deps.db, {
+          email,
+          code: password,
+          keyRing: credentialKeyRing,
+        });
+        if (changeRequired === null)
+          throw new AppError("password.invalid", {}, { reason: "temporary_password_invalid" });
+        return c.json({ changeRequired });
+      }
       const finishAttempt = passwordThrottle.begin(email);
       let session;
       try {
@@ -176,37 +188,44 @@ export function mountManagementAccountRoutes(
         email?: unknown;
         code?: unknown;
       }>(c);
+      const { purpose, email, code, password, pin } = body;
       if (
-        body.purpose === "password_reset" &&
         body.token === undefined &&
-        typeof body.email === "string" &&
-        typeof body.code === "string" &&
-        typeof body.password === "string"
+        typeof email === "string" &&
+        typeof code === "string" &&
+        typeof password === "string" &&
+        (purpose === "password_reset" || (purpose === "invitation" && typeof pin === "string"))
       ) {
-        const { email, code, password } = body;
         completionRateLimiter.check(email.trim().toLowerCase());
         // The refusal deadline runs outside the database write lock.
         const refusalReady = delay(20);
-        const reset = await withTransaction(deps.db, (tx) =>
-          completePasswordResetByCode(tx, { email, code, password, keyRing: credentialKeyRing }),
+        const credentials = { email, code, password, keyRing: credentialKeyRing };
+        const completion = await withTransaction(deps.db, (tx) =>
+          typeof pin === "string" && purpose === "invitation"
+            ? completeInvitationByCode(tx, { ...credentials, pin })
+            : completePasswordResetByCode(tx, credentials),
         );
-        if (reset === null) {
+        if (completion === null) {
           await refusalReady;
           throw new AppError("account_action.invalid", {});
         }
-        clearManagementCookie(c);
-        return c.json({ personId: reset.personId, authenticated: false });
+        if (completion.session === null) clearManagementCookie(c);
+        else setManagementCookie(c, completion.session.token, secureCookie(c));
+        return c.json({
+          personId: completion.personId,
+          authenticated: completion.session !== null,
+        });
       }
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
       if (
         typeof body.token !== "string" ||
         body.purpose !== "invitation" ||
-        typeof body.password !== "string" ||
-        typeof body.pin !== "string"
+        typeof password !== "string" ||
+        typeof pin !== "string"
       ) {
         throw new AppError("account_action.invalid", {});
       }
-      const { token, password, pin } = body;
+      const { token } = body;
       const completion = await withTransaction(deps.db, (tx) =>
         completeAccountAction(tx, { purpose: "invitation", token, password, pin }),
       );

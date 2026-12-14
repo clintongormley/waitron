@@ -1,38 +1,38 @@
 import { html } from "lit";
+import { live } from "lit/directives/live.js";
 import { autofillUsername, submitOnEnter } from "@waitron/ui";
-import { fill, passwordVisibility, t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 
-export const resetCodeFields = ["reset-code", "new-password", "repeat-password"] as const;
-type ResetCodeField = (typeof resetCodeFields)[number];
+type CredentialField = "new-password" | "repeat-password" | "new-pin";
 
 export function loginRecoveryForm(input: {
   email: string;
-  values: Record<ResetCodeField, string>;
+  values: Record<CredentialField, string>;
+  invitation: boolean;
   errors: Record<string, string>;
   error: string;
   busy: boolean;
   blocked: boolean;
-  resendSeconds: number;
-  change: (field: ResetCodeField, value: string) => void;
+  change: (field: CredentialField, value: string) => void;
   submit: () => void;
-  resend: () => void;
-  changeAccount: () => void;
+  back: () => void;
 }) {
   const field = (
-    name: ResetCodeField,
+    name: CredentialField,
     label: string,
-    visibility?: ReturnType<typeof passwordVisibility>,
+    visibility: ReturnType<typeof passwordVisibility>,
   ) => html`
     <wt-input
       class="field"
       name=${name}
       label=${label}
       required
-      type=${visibility ? "password" : "text"}
-      inputmode=${visibility ? "text" : "numeric"}
-      autocomplete=${visibility ? "new-password" : "one-time-code"}
+      type="password"
+      inputmode=${name === "new-pin" ? "numeric" : "text"}
+      autocomplete=${name === "new-pin" ? "off" : "new-password"}
+      ?disabled=${input.busy}
       .passwordVisibility=${visibility}
-      .value=${input.values[name]}
+      .value=${live(input.values[name])}
       error=${input.errors[name] ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
@@ -45,39 +45,39 @@ export function loginRecoveryForm(input: {
     ></wt-input>
   `;
   return html`
-    <p data-test="reset-sent" role="status">${fill("login.reset_sent", { email: input.email })}</p>
-    ${autofillUsername(input.email, "login")} ${field("reset-code", t("login.reset_code"))}
+    ${autofillUsername(input.email, "login")}
     ${field("new-password", t("account.new_password"), {
       ...passwordVisibility(),
       show: t("account.show_new_password"),
       hide: t("account.hide_new_password"),
     })}
-    ${field("repeat-password", t("login.repeat_password"), {
-      ...passwordVisibility(),
-      show: t("account.show_confirm_password"),
-      hide: t("account.hide_confirm_password"),
-    })}
+    ${
+      input.invitation
+        ? field("new-pin", t("account.new_pin"), {
+            ...passwordVisibility(),
+            show: t("account.show_new_pin"),
+            hide: t("account.hide_new_pin"),
+          })
+        : field("repeat-password", t("login.repeat_password"), {
+            ...passwordVisibility(),
+            show: t("account.show_confirm_password"),
+            hide: t("account.hide_confirm_password"),
+          })
+    }
     <wt-form-actions stacked .error=${input.error}>
       <wt-button
         variant="primary"
         data-test="save-reset-password"
         ?disabled=${input.busy || input.blocked}
         @click=${input.submit}
-        >${t("login.save_password")}</wt-button
+        >${t(input.invitation ? "action.set_password" : "login.save_password")}</wt-button
       >
       <wt-button
         variant="link"
-        data-test="resend-reset"
-        ?disabled=${input.busy || input.resendSeconds > 0}
-        @click=${input.resend}
-        >${input.resendSeconds > 0 ? fill("login.resend_countdown", { seconds: String(input.resendSeconds) }) : t("login.resend_code")}</wt-button
-      >
-      <wt-button
-        variant="link"
-        data-test="change-account"
+        data-test="back-to-password"
         ?disabled=${input.busy}
-        @click=${input.changeAccount}
-        >${t("login.change_email")}</wt-button
+        @click=${input.back}
+        >${t("action.back")}</wt-button
       >
     </wt-form-actions>
   `;

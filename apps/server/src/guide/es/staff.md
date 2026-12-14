@@ -52,21 +52,29 @@ la persona conserva el mismo PIN.
 Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
 quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
 puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
-entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni códigos para
-restablecer la contraseña. Guarda los nombres y datos de contacto por separado.
+entrar y usar sus páginas personales. Las invitaciones y las contraseñas temporales siguen vigentes
+cuando cambias los roles. Guarda los nombres y datos de contacto por separado.
 
-Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona el enlace más reciente. Si un reintento indica que no ha cambiado nada, espera un minuto.
+Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona la contraseña temporal más reciente. Waitron limita los reenvíos de invitaciones a uno por minuto.
+
+Para configurar tu cuenta, abre el panel desde una red que pueda acceder a tu servidor.
+Introduce tu correo y escribe los seis dígitos de la invitación en **Contraseña**. Elige una
+contraseña para el panel y un PIN para el punto de venta. Tienes 24 horas para guardarlos con
+esa contraseña temporal.
 
 Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la dirección en la pantalla de inicio de sesión.
 
 En la pantalla de passkey, **Entrar con passkey** inicia la verificación y
 **Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
-Introduce el código de seis dígitos de tu correo, escribe dos veces la contraseña nueva y pulsa
-**Guardar contraseña**. El servidor comprueba el código, así que puedes hacerlo desde la red local.
-Si solicitas otro código, usa el más reciente. Después de cinco códigos incorrectos, guardar una
-contraseña y solicitar otro código quedan bloqueados durante 30 minutos. La confirmación es
-la misma para todas las direcciones.
-Restablecer la contraseña no habilita una cuenta deshabilitada.
+La confirmación es la misma para todas las direcciones. Introduce los seis dígitos del correo
+en **Contraseña**. Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** en un
+plazo de diez minutos. Luego inicia sesión con la nueva contraseña y el código de la aplicación
+de autenticación si la usas. Tu contraseña anterior funciona hasta que guardes la nueva.
+Tras cinco intentos fallidos de inicio de sesión con seis dígitos, el servidor bloquea durante
+30 minutos el acceso con contraseña temporal y las solicitudes de otra contraseña temporal.
+Si una invitación llega a este límite, solicita otro correo cuando termine la espera. Un
+responsable puede reenviarla durante la espera y podrás usar la nueva contraseña temporal
+cuando termine.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.
 Introduce el código de seis dígitos de tu correo, elige un PIN nuevo y vuelve a introducirlo para

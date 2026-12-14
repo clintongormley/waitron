@@ -912,9 +912,9 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Amb esta sessió només pots veure Factures per a Hisenda.",
   },
   "pin.too_short": {
-    en: "The PIN is too short",
-    es: "El PIN es demasiado corto",
-    "ca-ES": "El PIN és massa curt",
+    en: "The PIN is too short.",
+    es: "El PIN es demasiado corto.",
+    "ca-ES": "El PIN és massa curt.",
   },
   "pin.invalid": {
     en: "Incorrect PIN",

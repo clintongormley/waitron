@@ -55,8 +55,15 @@ export function composeAccountEmail(
       throw new Error(
         `Missing ${message.purpose === "pin_recovery" ? "PIN recovery" : "password reset"} code`,
       );
-    const code = message.purpose === "pin_recovery" ? copy.pinRecoveryCode : copy.code;
-    const lines = [subject, code(message.code), copy.codeExpiry(codeExpiry)];
+    const lines =
+      message.purpose === "pin_recovery"
+        ? [subject, copy.pinRecoveryCode(message.code), copy.codeExpiry(codeExpiry)]
+        : [
+            subject,
+            copy.temporaryPassword(message.code),
+            copy.codeExpiry(codeExpiry),
+            copy.temporaryPasswordEntry(message.actionUrl),
+          ];
     return {
       subject,
       text: [
@@ -71,23 +78,40 @@ export function composeAccountEmail(
         .join("\n"),
     };
   }
-  const action = message.purpose === "invitation" ? copy.invitationAction : copy.emailChangeAction;
-  const link = message.purpose === "invitation" ? copy.invitationLink : copy.emailChangeLink;
   const codeCopy =
-    message.code !== undefined && message.purpose === "email_change"
-      ? copy.emailChangeCode(message.code, codeExpiry)
-      : undefined;
+    message.code !== undefined ? copy.emailChangeCode(message.code, codeExpiry) : undefined;
   const roleNames = (message.roles ?? []).map((role) =>
     role.builtInKey === null
       ? role.name!
       : ROLE_MEMBERSHIP_EMAIL_WORDS[spanish ? "es" : "en"].roles[role.builtInKey],
   );
   const rolesLine = roleNames.length === 0 ? undefined : copy.yourRoles(roleNames.join(", "));
+  if (message.purpose === "invitation") {
+    if (message.code === undefined) throw new Error("Missing invitation code");
+    const lines = [
+      copy.hello(message.displayName),
+      ...(rolesLine === undefined ? [] : [rolesLine]),
+      copy.temporaryPassword(message.code),
+      copy.codeExpiry(codeExpiry),
+      copy.temporaryPasswordEntry(message.actionUrl),
+      copy.ignore,
+    ];
+    return {
+      subject,
+      text: [
+        ...lines,
+        ...(config.privacyNoticeUrl === undefined ? [] : [copy.privacy, config.privacyNoticeUrl]),
+      ].join("\n"),
+      html: lines
+        .map((line) => `<p>${escapeHtml(line)}</p>`)
+        .concat(privacy)
+        .join("\n"),
+    };
+  }
   const text = [
     copy.hello(message.displayName),
     "",
-    ...(rolesLine === undefined ? [] : [rolesLine, ""]),
-    `${copy.useLink} ${action}:`,
+    `${copy.useLink} ${copy.emailChangeAction}:`,
     message.actionUrl,
     ...(codeCopy === undefined ? [] : ["", codeCopy]),
     "",
@@ -96,7 +120,7 @@ export function composeAccountEmail(
     ...(config.privacyNoticeUrl === undefined ? [] : [copy.privacy, config.privacyNoticeUrl]),
   ].join("\n");
   const html = `<p>${escapeHtml(copy.hello(message.displayName))}</p>
-${rolesLine === undefined ? "" : `<p>${escapeHtml(rolesLine)}</p>\n`}<p><a href="${escapeHtml(message.actionUrl)}">${link}</a></p>
+<p><a href="${escapeHtml(message.actionUrl)}">${copy.emailChangeLink}</a></p>
 ${codeCopy === undefined ? "" : `<p>${escapeHtml(codeCopy)}</p>`}
 <p>${escapeHtml(copy.expires(expiry))}</p>
 <p>${escapeHtml(copy.ignore)}</p>
