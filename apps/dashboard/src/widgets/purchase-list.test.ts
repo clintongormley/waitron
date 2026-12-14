@@ -188,7 +188,11 @@ describe("purchase-list", () => {
     const actions = vi.fn();
     el.addEventListener("edit-purchase", actions);
     el.addEventListener("delete-purchase", actions);
-    await userEvent.click(row.querySelector("button.row-activate")!);
+    const openPurchase = row.querySelector("button.row-activate")!;
+    expect(openPurchase).toHaveAccessibleName(
+      `${t("action.edit", "es-ES")}: Westfield Distribution Ltd`,
+    );
+    await userEvent.click(openPurchase);
     expect(actions).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: "edit-purchase", detail: { id: "b" } }),
     );
