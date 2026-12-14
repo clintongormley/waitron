@@ -4,6 +4,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { billReopenings, sales, taxpayer } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
+import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { statusOf, inTx, seatedWith } from "./testing/bill-venue.js";
 import { replaceRefused } from "./testing/customer-fix.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -157,5 +158,24 @@ describe("what still refuses reopening a receipt made a full invoice", () => {
     const receiptId = await fixture.saleOf(venue, billId);
     await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
     await expectRefused(billId, { status: 409, code: "bill.left_unpaid" });
+  });
+});
+
+describe("the change since a full invoice was last closed", () => {
+  const change = (billId: string) =>
+    inTx(venue, (tx) => changeSinceLastClose(tx, venue, venue.cfg, billId));
+
+  it("is nothing for a bill issued as one and only reopened", async () => {
+    const { billId, invoiceId } = await fullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+    expect(await change(billId)).toMatchObject({ correctsSaleId: invoiceId, changed: false });
+  });
+
+  it("is not worked out for a bill whose receipt was made into one", async () => {
+    const { billId, invoiceId } = await madeFullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+    await expect(change(billId)).rejects.toThrow(
+      `bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
+    );
   });
 });

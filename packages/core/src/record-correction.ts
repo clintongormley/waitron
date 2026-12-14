@@ -41,6 +41,7 @@ import {
 import { customerOfVersion, storedCounterparty } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
 import { authorizeReopenedCredit } from "./correction-reopen.js";
+import { authorizeReopening } from "./correction-reopening.js";
 import {
   correctionTargetFor,
   earlierCorrectionsOf,
@@ -147,12 +148,14 @@ export interface RecordCorrectionInput {
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
    * approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in. A
    * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
-   * (`authorizeReopenedCredit`). */
+   * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
+   * with nobody signed in (`authorizeReopening`). */
   authz:
     | AuthzInput
     | { managementSessionId: string }
     | { invoiceCorrectionId: string }
-    | { reopenedBillId: string; tillSessionId: string };
+    | { reopenedBillId: string; tillSessionId: string }
+    | { reopeningId: string };
   clock: TrustedClock;
 }
 
@@ -267,29 +270,31 @@ export async function recordCorrection(
   );
 
   const authorization =
-    "reopenedBillId" in input.authz
-      ? await authorizeReopenedCredit(tx, {
-          saleId: correctsSaleId,
-          reopenedBillId: input.authz.reopenedBillId,
-          sessionId: input.authz.tillSessionId,
-          wholeInvoice: input.wholeInvoice === true,
-        })
-      : "invoiceCorrectionId" in input.authz
-        ? await authorizeCorrectionApproval(tx, {
-            invoiceCorrectionId: input.authz.invoiceCorrectionId,
-            correctsSaleId,
-            total: input.total,
+    "reopeningId" in input.authz
+      ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
+      : "reopenedBillId" in input.authz
+        ? await authorizeReopenedCredit(tx, {
+            saleId: correctsSaleId,
+            reopenedBillId: input.authz.reopenedBillId,
+            sessionId: input.authz.tillSessionId,
+            wholeInvoice: input.wholeInvoice === true,
           })
-        : "managementSessionId" in input.authz
-          ? await authorizeManager(tx, {
-              managementSessionId: input.authz.managementSessionId,
-              permission: "sale.rectify",
+        : "invoiceCorrectionId" in input.authz
+          ? await authorizeCorrectionApproval(tx, {
+              invoiceCorrectionId: input.authz.invoiceCorrectionId,
+              correctsSaleId,
+              total: input.total,
             })
-          : await authorize(tx, {
-              sessionId: input.authz.sessionId,
-              permission: "sale.rectify",
-              override: input.authz.override,
-            });
+          : "managementSessionId" in input.authz
+            ? await authorizeManager(tx, {
+                managementSessionId: input.authz.managementSessionId,
+                permission: "sale.rectify",
+              })
+            : await authorize(tx, {
+                sessionId: input.authz.sessionId,
+                permission: "sale.rectify",
+                override: input.authz.override,
+              });
 
   let taxpayerDomicile: string | null = null;
   if (fullInvoice) {
@@ -393,13 +398,18 @@ export async function recordCorrection(
     }
   }
   if (partial !== undefined) {
-    checkPartialCorrectionHistory(input.lines, partial, {
-      invoiceBreakdown: original.vatBreakdown,
-      // Read above whenever a split is supplied.
-      invoiceLines: onInvoice!,
-      earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
-      earlierLines: earlier.lines,
-    });
+    checkPartialCorrectionHistory(
+      input.lines,
+      partial,
+      {
+        invoiceBreakdown: original.vatBreakdown,
+        // Read above whenever a split is supplied.
+        invoiceLines: onInvoice!,
+        earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
+        earlierLines: earlier.lines,
+      },
+      { closesReopening: "reopeningId" in input.authz },
+    );
   }
 
   // A correction of the invoice a replacement replaced is not a version of the replacement, which
