@@ -92,12 +92,14 @@ the same actions.
    and seed-change comparisons at 3963 and 3996.
 
 Update remaining fixtures and run every changed test file. Check `rg act-as-kds apps packages`
-for just the frozen Madrid captures and deliberate refusal and stored-input tests. Check the
+for the frozen Madrid captures and tests of refusal, stored inputs and the absent switch. Check the
 selected packages and types in CI.
 
 ## Exclusions and size
 
 Keep shared permissions, fiscal assertions, Madrid captures and manifests intact. Keep the plain JSON
-column (`packages/db/src/schema/device-profiles.ts:47–57`), with no schema rebuild, venue reset,
-backfill or compatibility path. Delete A1849 from `docs/backlog.md` in the same PR. The search found 111 lines in `*.test.ts`
+column (`packages/db/src/schema/device-profiles.ts:47–57`), with no schema rebuild, venue reset or backfill.
+Duplicate and Demo seeding keep only known flags from saved lists, including older profiles
+(watcher, 14 Dec 20:39 and 20:58). Direct writes still reject unknown flags.
+Delete A1849 from `docs/backlog.md` in the same PR. The search found 111 lines in `*.test.ts`
 under apps and packages. Estimate +4/−10 production, +120/−115 tests and +1/−1 test support.
