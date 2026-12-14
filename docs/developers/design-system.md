@@ -894,9 +894,10 @@ What each element sends, and what its code does not show at a glance:
   sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
-  a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give
-  the confirmation its own text because the mark is decorative. A screen that needs another size
-  or margin sets it on `.large-success-mark` in its own styles, after the shared ones.
+  a confirmation: pairing, Paid, a refund whose money all went back and is recorded, and the drawer
+  close's done screen. Give the confirmation its own text because the
+  mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
+  in its own styles, after the shared ones.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview or send request. `wt-description-change`, `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.
@@ -916,7 +917,8 @@ What each element sends, and what its code does not show at a glance:
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`. An app calls
   `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
-  `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
+  `wt-dialog` can keep its footer's red line, see `wt-dialog`, and a row set `message-as-line`
+  keeps its own): the drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,
   over what lies there, moving nothing. In a window's footer it never rises above the window's
   heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for

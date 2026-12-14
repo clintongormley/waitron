@@ -4805,7 +4805,9 @@ describe("till-app: service cancellation consent", () => {
       await chooseRefund(el);
       await submitGiveBack(el);
       await expect.poll(() => inForm(el, "[data-send-again]")).not.toBeNull();
-      expect(inForm(el, "[data-lost]")!.textContent).toContain(t("give_back.lost"));
+      expect(inForm<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe(
+        t("give_back.lost"),
+      );
       await userEvent.click(page.elementLocator(inForm(el, "[data-send-again]")!));
       await flush(el);
       await expect.poll(() => gaveBack()).toHaveLength(2);

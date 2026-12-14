@@ -374,11 +374,13 @@ describe("the payment routes the Give back window calls with FF/12's id", () => 
 
     expect(leg).toMatchObject({
       status: 200,
-      json: { saleId, state: "completed", appliedAmount: "2.00" },
+      json: { saleId, state: "completed", appliedAmount: "2.00", filedCorrection: true },
     });
     const refundId = (leg.json as { id: string }).id;
-    expect(await refundBy(saleId)).toEqual(leg);
-    expect(await refundBy(invoiceSaleId)).toEqual(leg);
+    // A repeat files nothing, so it does not say it filed the correction.
+    const repeated = { ...leg, json: { ...(leg.json as object), filedCorrection: undefined } };
+    expect(await refundBy(saleId)).toEqual(repeated);
+    expect(await refundBy(invoiceSaleId)).toEqual(repeated);
     expect(
       await send(venue.app, adminCookie, "GET", `/api/tender-refunds/${refundId}`),
     ).toMatchObject({ status: 200, json: { id: refundId, saleId } });

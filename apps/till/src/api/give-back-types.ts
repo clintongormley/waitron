@@ -142,12 +142,14 @@ export interface GiveBackAsk {
   note: string | null;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
+  /** What the preview left under way, which the press does not send now. */
+  leftUnderWay?: string;
   /** Staff have already given the money back on the separate terminal. */
   manualConfirmed?: boolean;
 }
 
 /** `POST /api/transactions/:saleId/give-back`, which takes `request`'s fields at the top level. */
-export interface GiveBackWrite extends GiveBackAsk {
+export interface GiveBackWrite extends Omit<GiveBackAsk, "leftUnderWay"> {
   submissionIds: GiveBackSubmissionIds;
   override?: { personId: string; pin: string };
 }
@@ -182,6 +184,12 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */
     cancellation?: true;
+    /** What this press itself gave back of its correction in cash, when it did; `amount` is the
+     * whole correction, which another press may have finished or ended since. */
+    cashGiven?: string;
+    /** What a correction that has ended, filed or not, did not give back, when anything; its
+     * `amount` is what it did. */
+    left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: Record<string, unknown> } | null;

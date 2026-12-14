@@ -6,7 +6,7 @@ import type {
   GiveBackRequest,
   GiveBackWrite,
 } from "../api/give-back-types.js";
-import { GiveBackSession } from "./give-back.js";
+import { GiveBackSession, givenBefore } from "./give-back.js";
 
 type GiveBackRetry = (
   refundId: string,
@@ -321,6 +321,56 @@ it("keeps a rest after a pending part, and sends it with fresh ids once the card
   for (const id of Object.values(second.submissionIds))
     expect(Object.values(first)).not.toContain(id);
   expect(session.read("sale-1")).toBeNull();
+});
+
+it("saves with a rest what the refund already gave back, also what earlier rests gave", async () => {
+  const api = fakeApi();
+  const session = new GiveBackSession(scope, api);
+  const saved = () => new GiveBackSession(scope, api).read("sale-1")!;
+  api.giveBack.mockResolvedValueOnce(
+    outcome({
+      parts: [
+        { kind: "refund", amount: "5.00", state: "completed", refundId: "refund-1" },
+        { kind: "extra", amount: "3.00", state: "pending", refundId: "refund-2" },
+        { kind: "correction", amount: "12.00", state: "not_started" },
+      ],
+      rest,
+    }),
+  );
+  await session.submit("sale-1", ask);
+  expect(saved().rest).toMatchObject({ amount: "3.00", given: "5.00" });
+  expect(givenBefore(saved())).toBeUndefined();
+
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer")).mockResolvedValueOnce(
+    outcome({
+      parts: [
+        { kind: "refund", amount: "4.00", state: "completed", refundId: "refund-3" },
+        { kind: "correction", amount: "8.00", state: "not_started" },
+      ],
+      rest: { ...rest, amount: "8.00" },
+    }),
+  );
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toThrow("lost answer");
+  expect(givenBefore(saved())).toBe("8.00");
+  expect(sent(api, 1)).not.toHaveProperty("given");
+  await session.resend("sale-1");
+  expect(sent(api, 2)).toEqual(sent(api, 1));
+  expect(saved().rest).toMatchObject({ amount: "0", given: "12.00" });
+});
+
+it("reads a rest saved without what went back as what it waited for, and never counts it under another press", async () => {
+  const api = fakeApi();
+  const session = new GiveBackSession(scope, api);
+  api.giveBack.mockResolvedValueOnce(pendingWithRest);
+  await session.submit("sale-1", ask);
+  expect(session.read("sale-1")!.rest).not.toHaveProperty("given");
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toThrow();
+  const saved = session.read("sale-1")!;
+  expect(givenBefore(saved)).toBe("8.00");
+  expect(
+    givenBefore({ ...saved, sent: { ...saved.sent!, request: { ...rest, amount: "1.00" } } }),
+  ).toBeUndefined();
 });
 
 it("sends the rest with the corrective invoice's way the server kept on it, after reopening too", async () => {

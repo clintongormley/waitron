@@ -51,6 +51,7 @@ AEAT. Nothing simpler meets the ask.
   _2026-11-29 (the watcher, on answer 3): the receipt's line "A corrective receipt (−€10.00) is
   printing." is not built, because the till cannot know it is true; today's "Its corrective receipt
   can be printed from Find a bill." stays where the till shows it._
+  _2026-12-11 (A2011): that line is gone._
   _2026-11-27 (PR 2b, plan D4, the watcher's): after Cancel and refund on a full invoice, money that
   goes on the corrective asks a PIN unless the person holds both Refund payments and Issue
   corrective receipts and invoices; on a ticket the cancel's approval covers the cancelled dishes'
@@ -258,6 +259,7 @@ Relayed by the watcher in lane L's `questions.md`: "WATCHER 2026-11-25 10:35" (1
    _2026-11-29 (the watcher, on answer 3): the receipt's line "A corrective receipt (−€10.00) is
    printing." is not built, because the till cannot know it is true; today's "Its corrective receipt
    can be printed from Find a bill." stays where the till shows it._
+   _2026-12-11 (A2011): that line is gone._
 4. **A line given back in part:** "Blank those two columns (Recommended)", on corrective invoices
    and corrective receipts. For the build: no quantity and no unit price on such a line; a whole dish
    keeps −1 × price.

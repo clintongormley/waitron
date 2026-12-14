@@ -223,3 +223,15 @@ describe("Devolución names the receipt's action in Spanish", () => {
     expect(Object.entries(helpEs).filter(([, text]) => old.test(text))).toEqual([]);
   });
 });
+
+describe("the Refund window's titles that share a phone's bar with the back link", () => {
+  it.each([
+    ["es-ES", "give_back.result_waiting", "Por devolver"],
+    ["ca-ES", "give_back.result_failed", "Devolució fallida"],
+    ["ca-ES-valencia", "give_back.result_failed", "Devolució fallida"],
+    ["ca-ES", "give_back.result_cancelled", "Devolució anul·lada"],
+    ["ca-ES-valencia", "give_back.result_cancelled", "Devolució anul·lada"],
+  ] as const)("%s %s", (locale, key, title) => {
+    expect(t(key, locale)).toBe(title);
+  });
+});

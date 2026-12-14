@@ -43,6 +43,12 @@ export interface TenderRefundView {
   completedAt: string | null;
 }
 
+/** A card refund as the request that sent or retried it is answered. */
+export type TenderRefundAnswer = TenderRefundView & {
+  /** This request filed the correction the refund is part of. */
+  filedCorrection?: true;
+};
+
 type RefundAcknowledgmentParent =
   | { parent: "sale"; refund: TenderRefundView; invoiceNumber: string }
   | {

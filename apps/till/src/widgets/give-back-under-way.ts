@@ -1,8 +1,13 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+  sumDecimals,
+} from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -14,20 +19,33 @@ import {
   APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
+  correctiveReceiptRefusal,
   holdingReload,
   readApprovers,
   recoveryLinkOf,
   recoveryText,
   refundCardDigits,
+  sendAgain,
   sentCorrectiveLines,
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
+import { positive } from "./give-back-draft.js";
+import {
+  cashToHandOver,
+  correctionEnding,
+  endedFoot,
+  refundResult,
+  sumOf,
+  type EarlierPress,
+  type RefundEnding,
+  type RefundFoot,
+} from "./give-back-result.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
 import type { GiveBackRight, GiveBackWaitReason } from "../api/give-back-types.js";
 import type {
   CorrectionSplitLine,
@@ -55,6 +73,14 @@ export type GiveBackUnderWayApi = Pick<
 
 type Override = { personId: string; pin: string };
 type Step = () => Promise<void>;
+/** The detail of `give-back-busy`, which always carries `foot`; the window has none before it.
+ * `title` is set once the correction has ended. */
+export interface UnderWayNow {
+  busy: boolean;
+  held: boolean;
+  title?: StringKey;
+  foot?: RefundFoot;
+}
 interface Retry {
   step: Step;
   lost: StringKey;
@@ -79,7 +105,8 @@ const REREAD_AFTER = new Set([
   "invoice_correction.nothing_back",
   ...FILING_REFUSALS,
 ]);
-const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
+/** Which of a correction's amounts counts a card refund answered so. */
+const COUNTED_IN = { completed: "moneyBack", pending: "pending", failed: "left" } as const;
 const least = (a: string, b: string) => (compareDecimal(decimal(a), decimal(b)) < 0 ? a : b);
 
 /**
@@ -116,15 +143,18 @@ function cashNow(tenders: readonly RefundableTender[]): {
 
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
- * so the window is not closed before a step's answer is shown, and, as `held`, whether a step is
- * out or staff have its answer to read. */
+ * so the window is not closed before a step's answer is shown; as `held`, whether a step is out or
+ * staff have its answer to read; and the title and the foot the window draws for what is shown. */
 @customElement("till-give-back-under-way")
 export class TillGiveBackUnderWay extends LitElement {
   static override styles = [baseStyles, giveBackStyles];
   @property({ attribute: false }) api!: GiveBackUnderWayApi;
   @property() saleId = "";
   @property({ type: Boolean }) fullInvoice = false;
+  @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) correction!: InvoiceCorrectionView;
+  /** What the press that left this correction under way did besides, said once it ends. */
+  @property({ attribute: false }) earlier: EarlierPress | null = null;
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
@@ -132,6 +162,7 @@ export class TillGiveBackUnderWay extends LitElement {
    * PIN, so this only words the steps. */
   @property({ attribute: false }) permissions: readonly string[] = [];
   @property({ attribute: false }) close!: () => void;
+  @property({ attribute: false }) findBill!: () => void;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
   /** The correction as last read or changed here. The window sets `correction` again each time it
    * draws, so only a different one replaces this. */
@@ -141,7 +172,11 @@ export class TillGiveBackUnderWay extends LitElement {
   @state() private message = "";
   /** The refusal `message` says, when it points to a recovery page. */
   @state() private refused: { code: string } | null = null;
+  /** The cash the last payout here gave back, until the next payout or a step that ends the refund
+   * is answered, so staff are never told twice to hand the same money over. */
   @state() private cashGiven: string | null = null;
+  /** What this window's cash presses gave back of the correction together. */
+  #cashTotal = "0.00";
   @state() private approvers: StaffMember[] | null = null;
   @state() private pinError: ApproverRefusal | null = null;
   @state() private terminal: Terminal | null = null;
@@ -153,12 +188,20 @@ export class TillGiveBackUnderWay extends LitElement {
   @state() private unanswered = false;
   /** The step out may have had the box ask the card company, or had a card refund's outcome. */
   #asked = false;
-  /** The outcome of each refund the card company has answered about here, by its id. */
-  readonly #outcomes = new Map<string, TenderRefundView>();
+  /** The last answer had here about each card refund, of this correction or not, by its id. */
+  readonly #answers = new Map<string, TenderRefundView>();
+  /** The ids of those this till sent as part of this correction. */
+  readonly #sentHere = new Set<string>();
   #override?: Override;
   #retry?: Retry;
   #approverRight?: GiveBackRight;
   #lastHeld = false;
+  /** The correction an answer to this window's own Finish or cash showed filed. */
+  #filedHere: string | null = null;
+  /** The card refunds whose answer to this window's request said that request filed their
+   * correction. */
+  readonly #filedBy = new Set<string>();
+  #printerAtFiling?: RoleEquipment;
   #focused = false;
 
   override connectedCallback(): void {
@@ -184,20 +227,44 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("correction")) this.current = this.correction;
+    if (this.hasUpdated || this.earlier === null) return;
+    const { cash, given } = this.earlier;
+    const told = sumOf([
+      cash,
+      ...given.filter(({ way }) => way === "cash").map(({ amount }) => amount),
+    ]);
+    this.#cashTotal = cash;
+    if (positive(told)) this.cashGiven = told;
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
-    if (changed.has("busy") || held !== this.#lastHeld) {
+    const ended = this.current.state !== "open";
+    if (
+      ["busy", "current", "message", "refused", "terminal", "lostCard", "receiptPrinter"].some(
+        (key) => changed.has(key),
+      ) ||
+      held !== this.#lastHeld
+    ) {
       this.#lastHeld = held;
       this.dispatchEvent(
-        new CustomEvent("give-back-busy", {
-          detail: { busy: this.busy, held },
+        new CustomEvent<UnderWayNow>("give-back-busy", {
+          detail: {
+            busy: this.busy,
+            held,
+            ...(ended && { title: this.#ending(this.current).title }),
+            foot: this.#foot(),
+          },
           bubbles: true,
           composed: true,
         }),
       );
     }
-    if (this.#focused) return;
+    const before = changed.get("current") as InvoiceCorrectionView | undefined;
+    if (ended && changed.has("current") && (before === undefined || before.state === "open"))
+      this.shadowRoot!.querySelector<HTMLElement>("[data-outcome]")!.focus();
+    // Send again had the focus, and goes once it is answered.
+    if (changed.get("lostCard") && this.lostCard === null) this.#focused = false;
+    if (this.#focused || this.busy) return;
     const first = this.shadowRoot!.querySelector<LitElement>("[data-choice]");
     if (first === null) return;
     this.#focused = true;
@@ -264,6 +331,17 @@ export class TillGiveBackUnderWay extends LitElement {
       this.api.getInvoiceCorrection(this.current.id, {}),
       this.#readTenders(),
     ]);
+    if (correction.state !== this.current.state || correction.moneyBack !== this.current.moneyBack)
+      this.cashGiven = null;
+    const lost = correction.state === "open" ? null : this.#savedCash();
+    // An ended correction never opens again, so the box pays nothing for this: it answers what the
+    // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
+    if (lost !== null)
+      await this.#giveCash(lost.amount, lost.tenderId)().catch((error: unknown) => {
+        if (this.#savedCash() === null) return;
+        this.#asked = true;
+        throw error;
+      });
     this.current = correction;
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
@@ -273,8 +351,10 @@ export class TillGiveBackUnderWay extends LitElement {
   /** Check again: reads what is back, settling a saved card refund first, then has the box ask the
    * card company about each refund on the receipt that still waits for it. */
   async #checkAgain(): Promise<void> {
-    if (this.#savedOnReceipt()?.refundId)
-      this.#cardDone(await this.refunds.resume(this.#paymentSaleId));
+    if (this.#savedOnReceipt()?.refundId) {
+      const ours = this.#savedCard() !== null;
+      this.#cardDone(await this.refunds.resume(this.#paymentSaleId), ours);
+    }
     await this.#refresh();
     this.#asked = true;
     const answers = await this.refunds.askAgain(
@@ -286,7 +366,8 @@ export class TillGiveBackUnderWay extends LitElement {
     for (const answer of answers) this.#cardDone(answer);
     if (answers.length > 0) await this.#refreshAfter();
     this.unanswered = this.tenders.some(
-      ({ pendingRefundId: id }) => id !== null && !this.#outcomes.has(id),
+      ({ pendingRefundId: id }) =>
+        id !== null && (this.#answers.get(id)?.state ?? "pending") === "pending",
     );
   }
   /** Runs `step`, asking for an approver when the person signed in may not, and running it again
@@ -346,8 +427,9 @@ export class TillGiveBackUnderWay extends LitElement {
     }
     this.#settle();
     this.terminal = null;
-    if (refusal.code === "network") {
-      this.lostCard = this.#lostCard();
+    const noAnswer = refusal.code === "network";
+    if (noAnswer || this.lostCard !== null) this.lostCard = this.#lostCard();
+    if (noAnswer) {
       if (this.lostCard === null)
         this.message = t(this.#asked ? "give_back.uw_unknown" : retry.lost);
       return;
@@ -404,7 +486,8 @@ export class TillGiveBackUnderWay extends LitElement {
         this.#override,
       );
       this.cashGiven = amount;
-      this.current = given.correction;
+      this.#cashTotal = sumOf([this.#cashTotal, amount]);
+      this.#answered(given.correction);
       if (given.correction.state === "open") await this.#readTenders();
     };
   }
@@ -414,11 +497,20 @@ export class TillGiveBackUnderWay extends LitElement {
     return async () => {
       const { id } = this.current;
       const override = this.#override === undefined ? {} : { override: this.#override };
-      this.current =
+      const correction =
         split === null
           ? await this.api.closeInvoiceCorrection(id, override)
           : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override });
+      this.cashGiven = null;
+      this.#answered(correction);
     };
+  }
+  #answered(correction: InvoiceCorrectionView): void {
+    if (correction.state === "filed") {
+      this.#filedHere = correction.id;
+      this.#printerAtFiling = this.receiptPrinter;
+    }
+    this.current = correction;
   }
   /** The card's payment is read again first: it may have changed since the window read it. */
   async #card(row: RefundableTender): Promise<void> {
@@ -437,7 +529,7 @@ export class TillGiveBackUnderWay extends LitElement {
       this.message = t("give_back.uw_card_changed");
       return;
     }
-    const target = least(this.current.left, fresh.appliedRemaining);
+    const target = least(this.#sinceRead().now.left, fresh.appliedRemaining);
     if (fresh.manual) this.terminal = { row: fresh, target, confirmed: false, attempted: false };
     else await this.#run(this.#sendCard(fresh, target, false), "give_back.uw_unknown");
   }
@@ -456,18 +548,23 @@ export class TillGiveBackUnderWay extends LitElement {
         this.#override,
         row.saleId,
       );
-      this.#cardDone(result);
+      this.#cardDone(result, true);
       await this.#refreshAfter();
     };
   }
-  #cardDone(result: TenderRefundView): void {
+  /** `ours`: this till sent the refund as part of this correction. */
+  #cardDone(result: TenderRefundView, ours = false): void {
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
-    if (result.state !== "pending") {
-      this.#outcomes.set(result.id, result);
-      this.#asked = true;
+    if (result.state === "completed" && this.current.state === "open") this.cashGiven = null;
+    this.#answers.set(result.id, result);
+    if (ours) this.#sentHere.add(result.id);
+    if (result.filedCorrection) {
+      this.#filedBy.add(result.id);
+      this.#printerAtFiling = this.receiptPrinter;
     }
+    if (result.state !== "pending") this.#asked = true;
     if (result.state === "failed")
       this.message =
         result.refusalReason === "provider_balance_unavailable"
@@ -483,7 +580,8 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   #resendCard(): void {
     void this.#run(async () => {
-      this.#cardDone(await this.refunds.retry(this.#paymentSaleId, this.#override));
+      const ours = this.#savedCard() !== null;
+      this.#cardDone(await this.refunds.retry(this.#paymentSaleId, this.#override), ours);
       await this.#refreshAfter();
     }, "give_back.uw_unknown");
   }
@@ -505,7 +603,7 @@ export class TillGiveBackUnderWay extends LitElement {
     variant = "secondary",
     barred = false,
   ) {
-    return html`<div class="choice" data-refusal-step>
+    return html`<div class="choice">
       <wt-button
         variant=${variant}
         data-choice=${name}
@@ -614,14 +712,16 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   #endChoices(correction: InvoiceCorrectionView) {
     const { fileNow, left } = correction;
-    const back = this.#money(correction.moneyBack);
     const nothingBack = !positive(correction.moneyBack) && !positive(correction.pending);
     const split = fileNow !== null && "vatBreakdown" in fileNow ? fileNow.vatBreakdown : null;
     const closes = fileNow !== null && "refusal" in fileNow && fileNow.closable;
     const stop = split !== null && positive(left);
     const end = (filed: CorrectionSplitLine[] | null) => () =>
       void this.#run(this.#end(filed), "give_back.uw_unknown_end");
-    const finishes = !nothingBack && (split !== null || closes);
+    const cashKnown = this.#savedCash() === null;
+    // `fileNow` is what the box would file at the last read; a refund counted since changes that.
+    const finishes =
+      correction === this.current && cashKnown && !nothingBack && (split !== null || closes);
     const waits =
       fileNow !== null && "refusal" in fileNow
         ? giveBackFilingMessage(fileNow.refusal, currentLocale(), {
@@ -641,48 +741,104 @@ export class TillGiveBackUnderWay extends LitElement {
             stop ? "stop" : "finish",
             t(stop ? "give_back.uw_stop" : "give_back.uw_finish"),
             // Without a split, Finish closes it unrecorded; like Stop here, it gives no more back.
-            t(
-              stop || split === null ? "give_back.uw_stop_hint" : "give_back.uw_finish_hint",
-            ).replace("{amount}", () => back),
+            stop || split === null
+              ? t("give_back.uw_stop_hint").replace("{amount}", () =>
+                  this.#withEarlier(correction.moneyBack),
+                )
+              : t("give_back.uw_finish_hint").replace("{amount}", () =>
+                  this.#money(correction.moneyBack),
+                ),
             end(split),
-            "primary",
+            positive(left) || this.lostCard !== null ? "secondary" : "primary",
           )
         : nothing
     }
     ${
-      nothingBack && this.lostCard === null && this.#savedCash() === null
-        ? this.#choice("cancel", t("give_back.uw_cancel"), t("give_back.uw_cancel_hint"), end(null))
+      nothingBack && this.lostCard === null && cashKnown
+        ? this.#choice(
+            "cancel",
+            t("give_back.uw_cancel"),
+            t(
+              this.#nothingEarlier() ? "give_back.uw_cancel_hint" : "give_back.uw_cancel_rest_hint",
+            ),
+            end(null),
+          )
         : nothing
     }`;
   }
-  #ended(correction: InvoiceCorrectionView) {
-    const said =
-      correction.state === "discarded"
-        ? t("give_back.uw_cancelled")
-        : t(
-            correction.state === "closed" ? "give_back.uw_closed" : "give_back.uw_finished",
-          ).replace("{amount}", () => this.#money(correction.moneyBack));
-    const cash =
-      this.cashGiven === null
-        ? ""
-        : ` ${t("give_back.uw_cash_given").replace("{amount}", () => this.#money(this.cashGiven!))}`;
-    const corrective =
-      correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective);
-    return html`<div data-outcome role="status">
-        <p>${said}${cash}</p>
-        ${corrective.map((line) => html`<p>${line}</p>`)}
-      </div>
-      <wt-form-actions
-        ><wt-button variant="primary" data-done @click=${() => this.close()}
-          >${t("give_back.done")}</wt-button
-        ></wt-form-actions
-      >`;
+  /** `amounts` of this correction with what the press that left it under way gave back besides. */
+  #withEarlier(...amounts: string[]): string {
+    const given = this.earlier?.given ?? [];
+    return this.#money(sumOf([...amounts, ...given.map(({ amount }) => amount)]));
   }
-  /** The outcomes had here of refunds `correction`, read before them, shows waiting. */
-  #outcomesSince(correction: InvoiceCorrectionView): TenderRefundView[] {
-    return correction.legs.flatMap((leg) =>
-      leg.state === "pending" ? (this.#outcomes.get(leg.id) ?? []) : [],
+  #nothingEarlier(): boolean {
+    return (this.earlier?.given.length ?? 0) === 0;
+  }
+  #ending(correction: InvoiceCorrectionView): RefundEnding {
+    return correctionEnding(
+      correction,
+      this.earlier,
+      { all: this.#cashTotal, last: this.cashGiven },
+      correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective),
     );
+  }
+  /** Why this device cannot print the receipt's own corrective a request of this window filed. */
+  #printerRefusal(): string {
+    const correction = this.current;
+    const filedHere =
+      this.#filedHere === correction.id || correction.legs.some(({ id }) => this.#filedBy.has(id));
+    const receiptsOwn = filedHere && correction.corrective === undefined && !this.fullInvoice;
+    if (!receiptsOwn) return "";
+    this.#printerAtFiling ??= this.receiptPrinter;
+    return correctiveReceiptRefusal(this.#printerAtFiling);
+  }
+  /** The buttons the window pins in its foot for what this view shows. */
+  #foot(): RefundFoot {
+    if (this.terminal !== null) return this.#terminalStep(this.terminal).footer;
+    if (this.current.state !== "open")
+      return endedFoot(
+        { close: () => this.close(), findBill: () => this.findBill() },
+        { error: this.#printerRefusal() },
+        this.busy,
+      );
+    const said =
+      this.message !== ""
+        ? { error: this.message, recovery: recoveryLinkOf(this.refused) }
+        : this.lostCard !== null
+          ? { error: t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost") }
+          : this.earlier?.foot;
+    const close = html`<wt-button
+      variant="secondary"
+      data-close
+      .disabled=${this.busy}
+      @click=${() => this.close()}
+      >${t("give_back.uw_close")}</wt-button
+    >`;
+    return this.lostCard === null
+      ? { ...said, main: close }
+      : { ...said, main: sendAgain(this.busy, () => this.#resendCard()), others: [close] };
+  }
+  /** The card refunds of this correction answered here since `current` was read, and `current`
+   * itself with each counted as its answer says: the same object while that changes no amount. */
+  #sinceRead(): { now: InvoiceCorrectionView; answers: TenderRefundView[] } {
+    const read = this.current;
+    let now = read;
+    const answers: TenderRefundView[] = [];
+    for (const answer of this.#answers.values()) {
+      const leg = read.legs.find(({ id }) => id === answer.id);
+      if (leg === undefined ? !this.#sentHere.has(answer.id) : leg.state !== "pending") continue;
+      answers.push(answer);
+      const from = leg === undefined ? "left" : "pending";
+      const to = COUNTED_IN[answer.state];
+      if (from === to) continue;
+      const amount = decimal(answer.appliedAmount);
+      now = {
+        ...now,
+        [from]: subtractDecimal(decimal(now[from]), amount),
+        [to]: sumOf([now[to], amount]),
+      };
+    }
+    return { now, answers };
   }
   /** What the card company answered since the correction shown was read, which could not be read
    * again. */
@@ -696,94 +852,67 @@ export class TillGiveBackUnderWay extends LitElement {
       ].join(" ")}
     </p>`;
   }
-  #open(correction: InvoiceCorrectionView) {
-    const { left } = correction;
-    const outcomes = this.#outcomesSince(correction);
-    const pending: string = sumDecimals([
-      decimal(correction.pending),
-      ...outcomes.map((refund) => negateDecimal(decimal(refund.appliedAmount))),
-    ]);
-    return html`<div class="body-step" data-refusal-steps>
-        <p data-back>
-          ${t("give_back.uw_back")
-            .replace("{back}", () => this.#money(correction.moneyBack))
-            .replace("{gross}", () => this.#money(correction.gross))}
-        </p>
-        <p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>
-        ${
-          this.cashGiven === null
-            ? nothing
-            : html`<p data-cash-given role="status">
-                ${t("give_back.uw_cash_given").replace("{amount}", () =>
-                  this.#money(this.cashGiven!),
-                )}
-              </p>`
-        }
-        ${
-          positive(pending)
-            ? html`<p data-pending>
-                ${t("give_back.pending").replace("{amount}", () => this.#money(pending))}
-              </p>`
-            : nothing
-        }
-        ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes) : nothing}
-        ${
-          this.unanswered
-            ? html`<p data-pending-status role="status">${t("give_back.pending_unanswered")}</p>`
-            : nothing
-        }
-        ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
-        ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
-        ${
-          this.lostCard !== null
-            ? html`<p data-lost role="status">
-                  ${t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost")}
-                </p>
-                <wt-button
-                  variant="primary"
-                  data-send-again
-                  .loading=${this.busy}
-                  .disabled=${this.busy}
-                  @click=${() => this.#resendCard()}
-                  >${t("give_back.send_again")}</wt-button
-                >`
-            : positive(left)
-              ? this.#cards().map((row) => this.#cardChoice(row, left))
-              : nothing
-        }
-        ${this.#endChoices(correction)}
-      </div>
-      <wt-form-actions .error=${this.message}
-        >${this.message === "" ? nothing : recoveryLinkOf(this.refused)}<wt-button
-          slot="cancel"
-          variant="secondary"
-          data-close
-          .disabled=${this.busy}
-          @click=${() => this.close()}
-          >${t("give_back.uw_close")}</wt-button
-        ></wt-form-actions
-      >`;
+  #open() {
+    const { now: correction, answers } = this.#sinceRead();
+    const { left, pending } = correction;
+    const outcomes = answers.filter(({ state }) => state !== "pending");
+    return html`<p data-back role="status">
+        ${t("give_back.uw_back")
+          .replace("{back}", () => this.#withEarlier(correction.moneyBack))
+          .replace("{gross}", () => this.#withEarlier(correction.gross))}
+      </p>
+      <p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>
+      ${
+        this.cashGiven === null
+          ? nothing
+          : html`<p data-cash-given role="status">${cashToHandOver(this.cashGiven)}</p>`
+      }
+      ${
+        positive(pending)
+          ? html`<p data-pending>
+              ${t("give_back.pending").replace("{amount}", () => this.#money(pending))}
+            </p>`
+          : nothing
+      }
+      ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes) : nothing}
+      ${
+        this.unanswered
+          ? html`<p data-pending-status role="status">${t("give_back.pending_unanswered")}</p>`
+          : nothing
+      }
+      ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
+      ${
+        this.#savedCash() === null || this.busy || this.message !== ""
+          ? nothing
+          : html`<p data-cash-unknown role="status">${t("give_back.uw_unknown")}</p>`
+      }
+      ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
+      ${this.lostCard === null && positive(left) ? this.#cards().map((row) => this.#cardChoice(row, left)) : nothing}
+      ${this.#endChoices(correction)}`;
   }
   #terminalNeeds(): GiveBackRight[] {
     return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];
   }
-  #body() {
-    const step = this.terminal;
-    if (step !== null)
-      return terminalStep(
-        { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
-        { ...step, sending: this.busy, needs: this.#terminalNeeds() },
-        {
-          confirm: (confirmed) => {
-            this.terminal = { ...step, confirmed };
-          },
-          back: () => {
-            this.terminal = null;
-          },
-          record: () => void this.#record(step),
+  #terminalStep(step: Terminal) {
+    return terminalStep(
+      { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
+      { ...step, sending: this.busy, needs: this.#terminalNeeds() },
+      {
+        confirm: (confirmed) => {
+          this.terminal = { ...step, confirmed };
         },
-      );
-    return this.current.state === "open" ? this.#open(this.current) : this.#ended(this.current);
+        back: () => {
+          this.terminal = null;
+        },
+        record: () => void this.#record(step),
+      },
+    );
+  }
+  #body() {
+    if (this.terminal !== null) return this.#terminalStep(this.terminal).body;
+    return this.current.state === "open"
+      ? html`<div class="body-step">${this.#open()}</div>`
+      : refundResult(this.#ending(this.current));
   }
   override render() {
     return html`<div class="body-step" data-under-way>${this.#body()}</div>

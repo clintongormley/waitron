@@ -1086,6 +1086,25 @@ test("a row holding only a drawn message counts as empty, takes no room, and sti
   expect(getComputedStyle(el).display).toBe("none");
 });
 
+test("with a drawing set, a row marked message-as-line keeps its red line above its buttons", async () => {
+  drawFootMessages();
+  const el = (await mount(
+    '<wt-form-actions message-as-line error="Check the name."></wt-form-actions>',
+  )) as WtFormActions;
+  expect(drawnBoxes(el)).toHaveLength(0);
+  expect(el.hasAttribute("data-foot-message")).toBe(false);
+  expect(el.hasAttribute("data-actions-empty")).toBe(false);
+  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("Check the name.");
+  expect(line.checkVisibility()).toBe(true);
+
+  el.messageAsLine = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
+  expect(drawnBoxes(el)).toHaveLength(1);
+  expect(el.hasAttribute("data-foot-message")).toBe(true);
+});
+
 test("a row whose container shows its message draws none itself", async () => {
   drawFootMessages();
   const el = (await mount(

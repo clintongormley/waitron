@@ -16,12 +16,14 @@ import {
   rawCentsToDecimal,
   saleId,
   type Decimal,
+  type DeviceOrigin,
 } from "@waitron/shared";
 import {
   correctionSelection,
   readCorrectionMoney,
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
+import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -95,7 +97,8 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
 
 /**
  * Files, when `fileSettled`, every open correction whose money is all back
- * (`fileCorrectionAutomatically`), then raises `invoice_correction.unfinished` for every open
+ * (`fileCorrectionAutomatically`), except one a person's request holds (`holdCorrectionFiling`),
+ * which the request files or a later pass does; then raises `invoice_correction.unfinished` for every open
  * correction whose earliest completed refund is over an hour old and whose ticket's alert is not
  * already open. The first reads run outside the write lock, so a pass with no correction to file
  * or retry and no alert to raise holds up no sale; the write transaction reads again, so a
@@ -110,9 +113,10 @@ export async function sweepInvoiceCorrections(
   const failures: unknown[] = [];
   if (fileSettled)
     for (const correctionId of await settledCorrections(deps.db))
-      await fileCorrectionAutomatically(deps, correctionId).catch((error: unknown) => {
-        failures.push(error);
-      });
+      if (!correctionFilingHeld(deps.db, correctionId))
+        await fileCorrectionAutomatically(deps, correctionId, null).catch((error: unknown) => {
+          failures.push(error);
+        });
   await raiseUnfinished(deps, now);
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "Automatic correction filing failed");
@@ -160,19 +164,23 @@ export function raiseCorrectionUnfinished(
  * (`{ invoiceCorrectionId }`), under the device that opened it, once its refunds have given all
  * its money back with none pending; does nothing otherwise. Before trying, it checks that the
  * approver is still active and holds `sale.rectify`, and that the filing is not refused for a reason
- * Close could end the correction over; while either fails it attempts no filing. A refusal, there
- * or from the filing, files nothing, raises `invoice_correction.filing_refused` once per ticket
- * while it is open, and is not thrown.
+ * Close could end the correction over; while either fails it attempts no filing. Its corrective
+ * goes out as `fileCorrectionIn` sends it for `askedAt`. A refusal, there or from the filing,
+ * files nothing, raises `invoice_correction.filing_refused` once per ticket while it is open, and
+ * is not thrown. True when this call filed it.
  */
 export async function fileCorrectionAutomatically(
   deps: TenderRefundDeps,
   correctionId: string,
-): Promise<void> {
+  /** The device of the person at a till waiting on this filing; null for a background pass. */
+  askedAt: DeviceOrigin | null,
+): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);
   const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
-  if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return;
+  if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return false;
   const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
   let refusal: AppError | null;
+  let filed = false;
   try {
     await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
     const filing = await previewOrRefusal(
@@ -194,17 +202,19 @@ export async function fileCorrectionAutomatically(
           correctionId,
           { invoiceCorrectionId: correctionId },
           null,
+          askedAt,
         );
+        filed = true;
       });
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
     refusal = error;
   }
-  if (refusal === null) return;
+  if (refusal === null) return filed;
   if (
     (await openAlert(deps.db, "invoice_correction.filing_refused", row.originalSaleId)).length > 0
   )
-    return;
+    return false;
   const refused = refusal;
   await withTransaction(deps.db, (tx) =>
     recordIncidentOnce(tx, {
@@ -220,4 +230,5 @@ export async function fileCorrectionAutomatically(
       detectedAt: deps.clock.now().instant,
     }),
   );
+  return false;
 }

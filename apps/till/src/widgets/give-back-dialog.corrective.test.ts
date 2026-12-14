@@ -1022,7 +1022,7 @@ describe("the end screen", () => {
   });
 
   it.each([["queued" as const], ["sending" as const], ["sent" as const]])(
-    "does not say it can be printed from Find a bill when its send is %s",
+    "does not say it is in Find a bill when its send is %s",
     async (status) => {
       const el = await ended(filed({ status, invoiceRecipientEmail: "ana@example.com" }));
       expect(outcome(el)).not.toContain(en["give_back.print_later_invoice"]);
@@ -1100,7 +1100,7 @@ describe("the end screen", () => {
   });
 
   it.each([["failed" as const], ["unknown" as const]])(
-    "when the receipt printer's job %s, says only that it can be printed from Find a bill",
+    "when the receipt printer's job %s, says only that it is in Find a bill",
     async (status) => {
       const el = await ended({
         ...filed({ medium: "receipt", status }),

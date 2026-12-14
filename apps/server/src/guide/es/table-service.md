@@ -693,7 +693,7 @@ que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo**
 nunca devuelven el mismo dinero dos veces. Una corrección de factura o factura de anulación sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
-elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
+elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket o un ticket de anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
 imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
 anulación que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 
@@ -707,7 +707,8 @@ en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera
   y **Terminar** no está disponible, la ventana bloquea nuevas devoluciones mientras dure el
   rechazo. Elige **Comprobar de nuevo** para consultar el estado actual.
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
-  no devuelve más.
+  no devuelve más. Tras una devolución a tarjeta, **Terminar** y **Parar aquí** solo aparecen
+  cuando la ventana ha vuelto a leer la devolución: si no ha podido, elige **Comprobar de nuevo**.
 - **Anular esta devolución** termina una que no ha devuelto nada.
 
 Una devolución a tarjeta que aún espera a la compañía de la tarjeta abre en su lugar la ventana
