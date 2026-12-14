@@ -68,6 +68,10 @@ export const amountPayStyles = css`
     max-inline-size: none;
   }
 
+  .amount-pay-footer {
+    --wt-foot-message-inset: var(--wt-space-3);
+  }
+
   .amount-pay-footer wt-button {
     inline-size: 100%;
     max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));

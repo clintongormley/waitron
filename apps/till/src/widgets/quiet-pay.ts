@@ -5,9 +5,11 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { fill, t } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
+import { WINDOW_BUTTON_HEIGHT } from "../window-button-size.js";
 import { mainLast } from "./sideways-foot.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { PanelKeysFit } from "./compact-keys.js";
@@ -143,8 +145,19 @@ export const quietPayStyles = css`
     }
   }
 
-  .quiet-pay-footer {
+  .quiet-pay-footer:not(:has(> [data-pay-card-ask])) {
     background: var(--wt-color-surface);
+  }
+
+  .quiet-pay-footer > [data-pay-card-ask] {
+    margin: var(--wt-space-2) var(--wt-space-3);
+    --question-height: ${unsafeCSS(WINDOW_BUTTON_HEIGHT)};
+    text-wrap: balance;
+  }
+
+  .quiet-pay-footer [data-pay-card-ask] wt-button {
+    --wt-tap-min: var(--question-height);
+    --wt-action-font-size: var(--wt-font-size-lg);
   }
 
   .quiet-pay-footer > wt-form-actions {
@@ -264,6 +277,35 @@ export function quietPay(panel: {
     </div>
     <div class="quiet-pay-footer" slot="footer">${panel.actions}</div>
   </wt-full-screen-panel>`;
+}
+
+export function secondCardPay(
+  pay: {
+    billName: string;
+    busy: boolean;
+    takesCash: boolean;
+    openingBack: string;
+    tableName: string;
+  },
+  charged: string | null | undefined,
+  equipment: TemplateResult,
+  payments: TemplateResult | typeof nothing,
+  question: TemplateResult,
+  back: () => void,
+  cash: () => void,
+): TemplateResult {
+  return quietPay({
+    title: t("action.pay"),
+    subtitle: pay.billName,
+    back: pay.openingBack || pay.tableName || t("action.back"),
+    wrapBack: pay.openingBack !== "",
+    close: back,
+    equipment,
+    amount: charged ? formatMoney(charged, currentLocale()) : undefined,
+    body: html`${payments}`,
+    actions: html`${question}
+    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
+  });
 }
 
 export function quietZeroPay(

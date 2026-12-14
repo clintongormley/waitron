@@ -5619,6 +5619,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     await userEvent.click(charge);
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    expect(inDialog(el, 'input[name="way"]')).toBeNull();
+    expect(inDialog(el, "[data-quiet-pay] [data-pay-card-ask-take]")).not.toBeNull();
     const questionPath = sharePath.replace(/share$/, "second-card");
     expect(
       push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
@@ -5628,10 +5630,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       .spyOn(navigator.mediaDevices, "getUserMedia")
       .mockReturnValue(new Promise(() => {}));
     onTestFinished(() => media.mockRestore());
-    await openPayQr(el);
-    expect(location.pathname).toBe(sharePath.replace(/share$/, "qr"));
+    const sheet = await openDeviceSheet(el);
+    const scanner = () => sheet.shadowRoot!.querySelector("till-equipment-scanner");
+    await expect.poll(scanner).not.toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card/window/1"));
     history.back();
-    await expect.poll(() => payScanner(el)).toBeNull();
+    await expect.poll(scanner).toBeNull();
     expect(location.pathname).toBe(questionPath);
     expect(inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
 
@@ -5647,11 +5651,28 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
     await choosePayMethod(el, "cash");
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "cash"));
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     expect(location.pathname).toBe(sharePath);
 
     history.back();
     await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
     expect(location.pathname).toBe(sharePath.replace(/share$/, "split"));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("the table button on the second-card question leaves Pay without a second charge", async () => {
+    const { el } = await pendingShare();
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    await userEvent.click(await readyBillCharge(el));
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    const bar = inDialog(el, "[data-quiet-pay] wt-top-bar")!;
+    expect(bar).toHaveProperty("backLabel", dialog(el)!.tableName);
+    emit(bar, "wt-back");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).not.toContain("/payment/");
     expect(sent()).toHaveLength(1);
   });
 
@@ -5815,13 +5836,15 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       .spyOn(navigator.mediaDevices, "getUserMedia")
       .mockReturnValue(new Promise(() => {}));
     onTestFinished(() => media.mockRestore());
-    await openPayQr(el);
-    expect(location.pathname).toBe(sharePath.replace(/share$/, "qr"));
+    const sheet = await openDeviceSheet(el);
+    const scanner = () => sheet.shadowRoot!.querySelector("till-equipment-scanner");
+    await expect.poll(scanner).not.toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card/window/1"));
 
     dialog(el)!.takesManualCard = false;
 
     await expect.poll(() => location.pathname).toBe(sharePath);
-    expect(payScanner(el)).toBeNull();
+    expect(deviceSheet(el)?.shadowRoot!.querySelector("till-equipment-scanner")).toBeNull();
     expect(inDialog(el, "[data-pay-card-ask]")).toBeNull();
   });
 

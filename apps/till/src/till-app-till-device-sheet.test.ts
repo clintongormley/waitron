@@ -19,6 +19,7 @@ import { payReaderOf } from "./state/pay-equipment.js";
 import {
   BAR_PRINTER,
   balanceOf,
+  cardPaymentOf,
   cash,
   choosePayMethod,
   choosePayWay,
@@ -506,18 +507,13 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
   });
 
   it("a till showing no ready reader, on a bill whose earlier card got no answer, charges no card and says that card may have gone through, never that nothing was charged", async () => {
-    const waiting = balanceOf({ reserved: "40.00", outstanding: "80.00" });
+    const pending = cardPaymentOf({ state: "pending", applied: "40.00", receivedAt: null });
+    const waiting = balanceOf({ reserved: "40.00", outstanding: "80.00", payments: [pending] });
     const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
     const takeBillPayment = vi.fn(async () => {
       if (takeBillPayment.mock.calls.length > 1) throw new Error("no second card may be sent");
       getBillBalance.mockResolvedValue(waiting);
-      return {
-        ...takenOf(
-          { method: "card", entry: "reader", state: "pending", applied: "40.00", tendered: null },
-          waiting,
-        ),
-        outcome: "timeout" as const,
-      };
+      return { ...takenOf(pending, waiting), outcome: "timeout" as const };
     });
     const previewBillPayment = vi
       .fn()
@@ -544,15 +540,16 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     expect(dialog(el)!.taken?.pending).toBe("40.00");
 
     previewBillPayment.mockResolvedValue({ ...wholeCard, applied: "80.00", charged: "80.00" });
+    await choosePayWay(el, "contribution");
     await type(el, "amount", "80");
-    await press(el, "[data-pay-continue]");
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    await userEvent.click(await readyBillCharge(el));
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask-take]")).not.toBeNull();
     answer(equipmentOf(null));
     await flush(el);
     expect(deviceSheetOpen(el)).toBe(false);
     const readsBefore = getDeviceEquipment.mock.calls.length;
 
-    await press(el, "[data-pay-confirm]");
+    await press(el, "[data-pay-card-ask-take]");
     await flush(el);
     await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
     await flush(el);

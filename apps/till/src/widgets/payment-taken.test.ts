@@ -27,11 +27,13 @@ afterEach(() => {
 it.each([
   ["pay-1", "declined", "bill_pay.late_not_charged"],
   ["pay-1", "failed", "bill_pay.late_not_charged"],
-  ["pay-2", "declined", "bill_pay.card_pending"],
+  ["pay-2", "declined", "bill_pay.uncertain"],
+  ["pay-1", "pending", "bill_pay.uncertain"],
 ] as const)("shows the outcome for the pending card when %s is %s", async (id, state, key) => {
   setLocale("en");
   const card = cardPaymentOf({ state: "pending", applied: "38.00", tip: "2.00", receivedAt: null });
   const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
     taken: takenAtReader(card, undefined, "Reader", false, []),
     balance: balanceOf({ payments: [{ ...card, id, state }] }),
   });
@@ -42,13 +44,61 @@ it.each([
   const pending = root.querySelector("[data-pay-taken]");
   const footer = root.querySelector("wt-form-actions")!;
   const message = t(key).replace("{amount}", "€38.00");
-  if (key === "bill_pay.card_pending") {
+  if (key === "bill_pay.uncertain") {
     expect(pending?.textContent?.trim()).toBe(message);
     expect(footer).toHaveProperty("error", "");
   } else {
     expect(pending).toBeNull();
     expect(footer).toHaveProperty("error", message);
   }
+});
+
+it("stops showing a reader warning when a timed-out share appears as received", async () => {
+  const card = cardPaymentOf({ kind: "share", shareOf: 3, applied: "40.00" });
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
+    taken: { change: null, paymentId: card.id, pending: "40.00" },
+    balance: balanceOf({ outstanding: "80.00", received: "40.00", payments: [card] }),
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-pay-uncertain]")).toBeNull();
+  expect(root.querySelector("[data-quiet-pay] [data-pay-taken]")).not.toBeNull();
+});
+
+it("says the chosen items are held on a separate bill on Pay", async () => {
+  const card = cardPaymentOf({ state: "pending", applied: "40.00", receivedAt: null });
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
+    taken: takenAtReader(card, "bill-3", "Reader", false, []),
+    balance: balanceOf({ beingPaidOn: { billId: "bill-3", billNumber: 3 } }),
+  });
+  expect(el.shadowRoot!.querySelector("[data-pay-taken]")?.textContent?.trim()).toBe(
+    t("bill_pay.card_pending_items").replace("{amount}", "€40.00"),
+  );
+});
+
+it("reports a payment received during the next entry instead of a reader warning", async () => {
+  const card = cardPaymentOf({ applied: "40.00" });
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
+    balance: balanceOf({
+      outstanding: "50.00",
+      received: "40.00",
+      reserved: "30.00",
+      payments: [card],
+    }),
+    taken: { change: null, paymentId: card.id, pending: "40.00" },
+  });
+  el.openPartPayment({ way: "contribution" });
+  await el.updateComplete;
+  el.taken = { change: null, settled: true, paymentId: card.id };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-amount-pay] [data-pay-taken]")?.textContent?.trim()).toBe(
+    t("bill_pay.taken"),
+  );
+  expect(root.querySelector("[data-pay-uncertain]")).toBeNull();
+  expect(root.querySelector("[data-pay-reserved]")?.textContent).toContain("€30.00");
 });
 
 it.each([

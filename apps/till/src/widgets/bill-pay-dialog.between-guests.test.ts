@@ -471,7 +471,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
     expect(paid(el)).toBeNull();
     expect(root(el).querySelector("[data-pay-next]")).toBeNull();
-    expect(root(el).querySelector('input[name="way"][value="share"]')).not.toBeNull();
+    expect(root(el).querySelector('[data-quiet-pay-way="share"]')).not.toBeNull();
 
     el.balance = balanceOf({
       received: "24.44",
@@ -479,8 +479,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       payments: [payment("p1", "24.44"), payment("p2", "24.43", { state: "declined" })],
     });
     await settle(el);
-    root(el).querySelector<HTMLElement>('input[name="way"][value="share"]')!.click();
-    await settle(el);
+    await choose(el, "share");
     const screen = split(el)!.shadowRoot!;
     expect(screen.querySelector<WtStepper>("wt-stepper")!.value).toBe(2);
     expect(text(screen.querySelector("[data-split-question]"))).toBe(
