@@ -23,7 +23,7 @@ import { readOnlyGate } from "./read-only-gate.js";
 import { isReadOnlyExempt } from "./read-only-exemptions.js";
 import { boxHostRequests, type BoxHostRequests, type WifiJoin } from "./box-host-client.js";
 import type { Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { answer, closeFakeBoxHosts, fakeBoxHost } from "./testing/fake-box-host.js";
 import "./errors.js";
 
@@ -111,10 +111,7 @@ function mount(
   posture?: { mirror: boolean; fenced: boolean },
 ): Hono {
   const app = new Hono();
-  app.use(
-    "*",
-    requestIdMiddleware(log, () => new Date()),
-  );
+  mountRequestId(app, log, () => new Date());
   app.use(
     "*",
     requireManagementChangeFromOwnPage(async () => false, log),

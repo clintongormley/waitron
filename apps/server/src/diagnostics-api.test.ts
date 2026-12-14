@@ -19,7 +19,7 @@ import {
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { createLogger, type Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { createLogReader, type LogEvent, type LogReader } from "./log-file.js";
 import { ALL_MODULES } from "./modules.js";
 import { createVerbosityController } from "./verbosity.js";
@@ -137,7 +137,7 @@ function stubReader(): { reader: LogReader; lastRecentOpts: () => { limit?: numb
 function mountApp(reader: LogReader, requestLog?: Logger) {
   const app = new Hono();
   const now = () => new Date("2026-08-31T12:00:00.000Z");
-  if (requestLog) app.use("*", requestIdMiddleware(requestLog, now));
+  if (requestLog) mountRequestId(app, requestLog, now);
   const verbosity = createVerbosityController({
     defaultLevel: "info",
     now,

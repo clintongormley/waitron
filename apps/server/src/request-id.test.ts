@@ -6,7 +6,7 @@ import { readOnlyGate } from "./read-only-gate.js";
 import "./errors.js";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "./logger.js";
-import { requestIdMiddleware, sanitizeRequestId } from "./request-id.js";
+import { mountRequestId, sanitizeRequestId } from "./request-id.js";
 
 const at = () => new Date("2026-08-31T10:00:00.000Z");
 
@@ -29,7 +29,7 @@ describe("requestIdMiddleware", () => {
       () => "debug",
     );
     const a = new Hono();
-    a.use("*", requestIdMiddleware(log, at));
+    mountRequestId(a, log, at);
     a.post("/api/thing/:id", (c) => c.json({ requestId: c.get("requestId") }));
     return { a, lines };
   };
@@ -59,6 +59,7 @@ describe("requestIdMiddleware", () => {
         "/raw",
         (c) => new Response(c.get("requestId"), { status: 201, headers: { "x-own": "kept" } }),
       );
+      a.get("*", (c) => c.text("HTML fallback"));
 
       const res = await a.request("/raw", {
         headers: incoming === undefined ? {} : { "x-request-id": incoming },

@@ -41,7 +41,7 @@ export function parseRendition(
     return null;
   }
 }
-export function parsePresentationQuery(query: Record<string, string[]>): string[] {
+export function parsePresentationQuery(query: Record<string, string[] | undefined>): string[] {
   if (Object.keys(query).length !== 1 || query.references?.length !== 1)
     throw new AppError("image.invalid_query", {});
   const references = query.references[0]!.split(",");

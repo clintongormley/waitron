@@ -65,7 +65,7 @@ import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js"
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { deploymentEnvironment } from "./config.js";
 import type { Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -1557,13 +1557,7 @@ describe("reader payments over HTTP", () => {
     client.declineNext();
     const app = new Hono();
     const log = vi.fn<Logger>();
-    app.use(
-      "*",
-      requestIdMiddleware(
-        () => {},
-        () => 0,
-      ),
-    );
+    mountRequestId(app, noopLog, () => 0);
     mountTillApi(app, apiDepsWithPool(cfg, fakePool(client)), log);
     const deviceCookie = await enrolTillCookie(cfg, await createTillProfile());
     const cookie = await loginSession(app, cfg, operatorId, deviceCookie);

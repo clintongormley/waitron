@@ -3138,6 +3138,15 @@ const bucketSource = {
   masterKey: TEST_MASTER_KEY,
   selectedSourceId: "stream:reviewed-copy",
 };
+const bucketPreview = {
+  sourceId: bucketSource.selectedSourceId,
+  createdAt: "2026-10-01T08:00:00.000Z",
+  environment: "preproduction" as const,
+  nodeId: "d0000000-0000-4000-8000-000000000001",
+  nodeRecoveryKeyName: null,
+  taxpayer: { legalName: "Saved venue", taxId: "89890001K" },
+  venueName: "Saved venue",
+};
 
 async function postBucketRestore(
   app: Hono,
@@ -3152,7 +3161,7 @@ async function postBucketRestore(
 }
 
 it("bucket preview, preparation and restore ask their checks for the copy's own environment", async () => {
-  const previewBucketRestore = vi.fn<NonNullable<SetupDeps["previewBucketRestore"]>>();
+  const previewBucketRestore = vi.fn(async () => bucketPreview);
   const prepareRecovery = vi.fn<NonNullable<SetupDeps["prepareRecovery"]>>(async () => ({}));
   const stageBucketRestore = vi.fn(async () => {});
   const app = new Hono();
@@ -3212,7 +3221,7 @@ it("bucket preview, preparation and restore ask their checks for the copy's own 
 });
 
 it("bucket preview and restore ignore an environment an older page sends", async () => {
-  const previewBucketRestore = vi.fn<NonNullable<SetupDeps["previewBucketRestore"]>>();
+  const previewBucketRestore = vi.fn(async () => bucketPreview);
   const stageBucketRestore = vi.fn(async () => {});
   const app = new Hono();
   mountSetup(

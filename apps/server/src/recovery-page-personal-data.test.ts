@@ -1,4 +1,4 @@
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -286,10 +286,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
     const r = await rig();
     const app = new Hono();
     const run = createErrorBoundary({}, "sale.failed");
-    app.use(
-      "*",
-      requestIdMiddleware(r.log, () => new Date()),
-    );
+    mountRequestId(app, r.log, () => new Date());
     app.post("/api/working-orders/:id/collect", (c) =>
       run(c, r.log, () => Promise.reject(new AppError("session.required", {}))),
     );

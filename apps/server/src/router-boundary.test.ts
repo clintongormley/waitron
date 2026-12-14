@@ -15,7 +15,7 @@ import { createClockVenue } from "./testing/clock-venue.js";
 import { mountTillApi } from "./till-api.js";
 import { makeFiscalBackend, systemClock } from "./till-backend.js";
 import { ALL_MODULES } from "./modules.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { buildHeaderMiddleware } from "./build-header.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
@@ -92,13 +92,7 @@ describe("the real till routes over HTTP", () => {
     const at = new Date("2030-02-05T09:00:00Z");
     const venue = await createClockVenue(suite.db, () => at);
     const app = new Hono();
-    app.use(
-      "*",
-      requestIdMiddleware(
-        () => {},
-        () => at,
-      ),
-    );
+    mountRequestId(app, () => {}, Date.now);
     app.use("*", buildHeaderMiddleware("router-boundary-build"));
     const clock = systemClock();
     mountTillApi(

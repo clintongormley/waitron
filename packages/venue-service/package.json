@@ -52,7 +52,7 @@
     "@waitron/sync-enrolment": "workspace:*",
     "@waitron/ui": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.23",
+    "hono": "^5.0.1",
     "lit": "^3.2.0"
   },
   "devDependencies": {

@@ -194,7 +194,7 @@ import { withDevMigrationHint } from "./dev-migration-hint.js";
 import { createRotatingFileSink, createLogReader, tee } from "./log-file.js";
 import { createVerbosityController } from "./verbosity.js";
 import { buildHeaderMiddleware } from "./build-header.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { restartProcess, whenShutdownStarts, SHUTDOWN_DEADLINE_MS } from "./run-server.js";
 import { LITESTREAM_SHUTDOWN_TIMEOUT_MS } from "@waitron/stream";
 import { unrefTimer, type Timer } from "./unref-timer.js";
@@ -760,7 +760,7 @@ export interface StartServerSeams {
   boxHost?: BoxHostClient;
   /** The box's host requests; unset, the server talks to the host's socket. */
   boxHostRequests?: BoxHostRequests;
-  /** Hands a test the main app every route is registered on; production leaves it unset. */
+  /** Hands a test the main app before the request middleware and remaining routes are mounted. */
   observeApp?: (app: Hono) => void;
   /** Every card provider the till and the card sweeps reach, built on the server's own handle. */
   cardPool?: (deps: { db: Database }) => CardProviderPool;
@@ -1238,8 +1238,7 @@ async function bootServer(
   });
   const handoverGate = createHandoverGate({ cors: corsForVenue(allowOrigin) });
   // /health is mounted above the request log. Wrap the gate so its refusals also carry a request ID.
-  const requestMetadata = requestIdMiddleware(log, now);
-  app.use("*", requestMetadata);
+  const requestMetadata = mountRequestId(app, log, now);
   // The gate supplies CORS for /api refusals ahead of the normal route layer.
   app.use("*", handoverGate.middleware);
   let stepDownHere: (request: StepDownRequest) => Promise<StepDownResult> = () =>

@@ -1,4 +1,4 @@
-import { requestIdMiddleware } from "./request-id.js";
+import { mountRequestId } from "./request-id.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
@@ -221,13 +221,7 @@ async function venue(): Promise<Venue> {
   const app = new Hono();
   const email: Venue["email"] = { transport: true };
   const logged: unknown[][] = [];
-  app.use(
-    "*",
-    requestIdMiddleware(
-      (...args) => logged.push(args),
-      () => new Date(),
-    ),
-  );
+  mountRequestId(app, (...args) => logged.push(args), Date.now);
   mountTillApi(
     app,
     {
