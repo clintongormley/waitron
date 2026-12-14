@@ -138,6 +138,12 @@ mornings, Monday to Thursday" (owner, 2026-10-22). A preference warns as a broke
 words that say it is the person's preference, not their contract. The `availability` table
 exists unused. Shown in A585's picker and warnings. After A586.
 
+## After-midnight rota shifts keep the old Fix my hours window
+
+A rota shift that starts after midnight but before the business day starts, and a card already
+waiting on one of its times, still open the old window with date fields; the whole-day window
+refuses a new shift after midnight. Night-shift staff would notice it (watcher, 2026-12-14, on #6041).
+
 ## Decisions and deliberate limits
 
 - Monthly hours close after three working days by default. The grace period is adjustable (owner,
