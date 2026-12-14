@@ -1402,7 +1402,16 @@ describe("login-screen", () => {
       expect(field(el, "new-password").value).toBe("");
       expect(field(el, "new-password").getAttribute("autocomplete")).toBe("new-password");
       input(el, "new-password", "a secure new password");
+      input(el, "new-pin", "12");
+      pressEnter(el, "new-pin");
+      await flush(el);
+      expect(field(el, "new-pin").shadowRoot!.querySelector("[data-error]")?.textContent).toMatch(
+        /\.$/,
+      );
+      expect(completeInvitationByCode).not.toHaveBeenCalled();
+
       input(el, "new-pin", "4321");
+      await el.updateComplete;
       pressEnter(el, "new-pin");
       await flush(el);
       expect(completeInvitationByCode).toHaveBeenCalledExactlyOnceWith({
