@@ -90,6 +90,23 @@ describe("a count placeholder", () => {
   });
 });
 
+describe("a percent placeholder", () => {
+  const words = { en: "{percent:percent}", es: "{percent:percent}" };
+
+  it.each([
+    ["en-GB", "12%"],
+    ["es-ES", "12\u00a0%"],
+  ])("uses the spacing of %s", (locale, expected) => {
+    expect(alertWords(words, { percent: 12 }, locale)).toBe(expected);
+  });
+
+  it("shows a dash when a percentage is unavailable", () => {
+    for (const percent of [undefined, Infinity, "12"]) {
+      expect(alertWords(words, { percent }, "en-GB")).toBe("—");
+    }
+  });
+});
+
 describe("a money placeholder", () => {
   it("writes a decimal amount as euros, where the alert's language writes the sign", () => {
     const params = { amount: "1279.50", expected: "9", count: "2.50" };

@@ -1437,6 +1437,10 @@ const topics: {
     ...dashboardAlertTopic(/^clock\./),
   },
   {
+    name: "Catalan and Valencian Dashboard card-reader and battery alerts",
+    ...dashboardAlertTopic(/^(reader\.|device\.battery_low$)/),
+  },
+  {
     name: "Catalan and Valencian Dashboard Box status",
     ...providerReaderTopic(
       { en: dashboardEnglish, ...regionalDashboardCatalogues },

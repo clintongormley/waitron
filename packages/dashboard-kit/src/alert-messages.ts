@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatDuration,
   formatMoney,
+  formatPercent,
   formatRecentMinute,
 } from "@waitron/shared";
 import { currentLocale, pickLocale } from "./i18n.js";
@@ -11,6 +12,7 @@ import { GENERIC_ALERT } from "./strings.js";
 export { formatBytes };
 
 /** `{name}` is filled with the param as it is; `{name:count}` groups a number in the alert's language;
+ * `{name:percent}` formats a number in percentage points (12 gives 12% in English);
  * `{name:money}` writes a decimal-string param as
  * euros, the way the alert's language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
  * that calendar day, the way the alert's language writes it; `{name:bytes}` writes a number of
@@ -123,6 +125,8 @@ function fillSlots(
       }
       if (kind === "date") return formatDay(value, l);
       if (kind === "bytes") return formatBytes(value, l);
+      if (kind === "percent")
+        return typeof value === "number" && Number.isFinite(value) ? formatPercent(value, l) : "—";
       if (kind === "minute") return formatMinute(value, l);
       if (kind === "duration") return formatDuration(value, l);
       if (kind === undefined) return formatParam(value);
