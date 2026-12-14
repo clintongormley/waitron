@@ -251,7 +251,8 @@ describe("till-schedule-screen", () => {
   });
 
   it.each([
-    ["es-ES", ["Solicitada", "Aprobada", "Rechazada"], "Volver a la caja", "Volver a la caja"],
+    ["en-GB", ["Requested", "Approved", "Rejected"], "Counter", "Back to counter"],
+    ["es-ES", ["Solicitada", "Aprobada", "Rechazada"], "Mostrador", "Volver a la caja"],
     ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],
     ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],
   ])("shows Back and time-off statuses in %s", async (locale, labels, back, spoken) => {
@@ -270,7 +271,7 @@ describe("till-schedule-screen", () => {
       await top.updateComplete;
       const label = top.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
       expect(label.textContent).toBe(back);
-      if (locale !== "es-ES") expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       expect(page.getByRole("button", { name: spoken, exact: true }).query()).not.toBeNull();
       const statuses = Array.from(root(el).querySelectorAll(".absence .meta"));
       expect(statuses.map((status) => status.textContent)).toEqual(labels);

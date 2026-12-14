@@ -530,14 +530,13 @@ export class TillScheduleScreen extends LitElement {
 
   override render() {
     const back = t(this.backKey);
-    const shortCounterBack =
-      this.backKey === "schedule.back" && /^ca(?:-|$)/i.test(currentLocale());
+    const backToCounter = this.backKey === "schedule.back";
     return html`
       <div class="screen">
         <wt-top-bar
           .heading=${t("schedule.title")}
-          .backLabel=${shortCounterBack ? t("tab.counter") : back}
-          .backAccessibleLabel=${shortCounterBack ? back : null}
+          .backLabel=${backToCounter ? t("tab.counter") : back}
+          .backAccessibleLabel=${backToCounter ? back : null}
           .backDisabled=${this.busy}
           @wt-back=${(event: Event) => {
             event.stopPropagation();

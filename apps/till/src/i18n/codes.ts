@@ -271,7 +271,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "That department has no usable receiving desk.",
     es: "Ese departamento no tiene un mostrador receptor disponible.",
     "ca-ES": "Aquest departament no té cap taulell receptor disponible.",
-    "ca-ES-valencia": "Este departament no té cap mostrador receptor disponible.",
+    "ca-ES-valencia": "Este departament no té cap taulell receptor disponible.",
   },
   "copied_bill.unanswered": {
     en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",

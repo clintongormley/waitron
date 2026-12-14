@@ -303,8 +303,11 @@ it.each([
     )!;
     expect(field.label).toBe(label);
     expect(field.shadowRoot!.textContent).toContain("Restaurant");
-    if (departmentId === "restaurant") expect(field.error).toBe(message);
-    else {
+    if (departmentId === "restaurant") {
+      expect(field.error).toBe(message);
+      if (locale !== "en")
+        expect(field.error).toContain(t("tab.counter").toLocaleLowerCase(locale));
+    } else {
       expect(field.error).toBe("");
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
