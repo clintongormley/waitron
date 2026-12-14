@@ -715,7 +715,7 @@ unbroken part of its hint, then gives the hint the remaining width. Both can wra
 tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
 carries `aria-expanded`, and the tile passes it to its button. On a row that opens a further
 step, `chevron` draws a › at the row's end, after the hint and hidden from screen readers, as Find
-a bill's actions and Fix my hours' choices do. A tile whose label is a sign, such
+a bill's actions, the found receipt's rows and Fix my hours' choices do. A tile whose label is a sign, such
 as "…", is named with `accessible-name`, which its button speaks instead of the label and hint.
 Set `busy` on a tile waiting on its own press instead of disabling it, so the focus on it is kept:
 its button stays focusable, is announced as busy and unavailable (`aria-busy`, `aria-disabled`),

@@ -80,6 +80,7 @@ export class TillReceiptFullInvoice extends LitElement {
         return html`<wt-choice-tile
           size="row"
           check-position="none"
+          chevron
           data-full-invoice-make
           .label=${t("full_invoice.make")}
           .hint=${t("full_invoice.make_hint")}
@@ -90,6 +91,7 @@ export class TillReceiptFullInvoice extends LitElement {
         return html`<wt-choice-tile
           size="row"
           check-position="none"
+          chevron
           data-full-invoice-show
           .label=${t("full_invoice.show")}
           @click=${() => this.#send("full-invoice-show", offer.invoiceSaleId)}

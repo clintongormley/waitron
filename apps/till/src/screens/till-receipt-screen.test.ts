@@ -439,6 +439,7 @@ describe("the receipt screen's rows", () => {
     ] as const) {
       expect(row.getAttribute("size"), label).toBe("row");
       expect(row.getAttribute("check-position"), label).toBe("none");
+      expect(row.hasAttribute("chevron"), label).toBe(true);
       expect(iconOf(row), label).toBe(icon);
       expect(row.label).toBe(label);
     }

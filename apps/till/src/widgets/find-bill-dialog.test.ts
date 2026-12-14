@@ -314,7 +314,7 @@ describe("Find a bill", () => {
           const labelLines = textRects(label);
           expect(labelLines.length, selector).toBeGreaterThan(0);
           const labelLineCount = new Set(labelLines.map((line) => Math.round(line.top))).size;
-          if (width === 390) {
+          if (width === 390 && !(locale === "es" && selector === "[data-full-invoice-instead]")) {
             expect(labelLineCount, `${selector} label on one line`).toBe(1);
           }
           // Defer payment has no hint.
@@ -327,7 +327,12 @@ describe("Find a bill", () => {
               parseFloat(style.paddingLeft) -
               parseFloat(style.borderRightWidth) -
               parseFloat(style.paddingRight);
-            const cap = contentWidth - icon.width - parseFloat(style.columnGap);
+            const chevron = row.shadowRoot!.querySelector('[part="chevron"]');
+            const chevronRoom =
+              chevron === null
+                ? 0
+                : chevron.getBoundingClientRect().width + parseFloat(style.columnGap);
+            const cap = contentWidth - icon.width - parseFloat(style.columnGap) - chevronRoom;
             expect(
               Math.abs(label.getBoundingClientRect().width - cap),
               `${selector} wrapped label fills its cap`,

@@ -67,6 +67,7 @@ export class TillReceiptCustomerChange extends LitElement {
     return html`<wt-choice-tile
       size="row"
       check-position="none"
+      chevron
       data-customer-change
       .label=${t("customer_change.title")}
       .hint=${view.customer?.legalName ?? ""}
