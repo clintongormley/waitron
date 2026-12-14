@@ -72,8 +72,9 @@ plazo de diez minutos. Luego inicia sesión con la nueva contraseña y el códig
 de autenticación si la usas. Tu contraseña anterior funciona hasta que guardes la nueva.
 Tras cinco intentos fallidos de inicio de sesión con seis dígitos, el servidor bloquea durante
 30 minutos el acceso con contraseña temporal y las solicitudes de otra contraseña temporal.
-Si una invitación llega a este límite, un responsable puede reenviarla. Puedes usar la nueva
-cuando termine la espera.
+Si una invitación llega a este límite, solicita otro correo cuando termine la espera. Un
+responsable puede reenviarla durante la espera y podrás usar la nueva contraseña temporal
+cuando termine.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.
 Introduce el código de seis dígitos de tu correo, elige un PIN nuevo y vuelve a introducirlo para

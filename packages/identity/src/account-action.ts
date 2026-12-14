@@ -543,7 +543,8 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose?: 
       ),
     )
     .limit(1);
-  const dashboardPurpose = action?.status === "pending" ? "invitation" : "password_reset";
+  const dashboardPurpose: CredentialActionPurpose =
+    action?.status === "pending" ? "invitation" : "password_reset";
   const valid = matchesCode(
     input.keyRing,
     action?.email ?? email,

@@ -59,6 +59,7 @@ import type { exchangeGoogleCode } from "./google-oidc.js";
 import { mountManagementApi, type MountedManagementApi } from "./management-api.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { ALL_MODULES } from "./modules.js";
+import { createAccountActionRateLimiter } from "./account-rate-limit.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 type MailSink = (message: AccountEmail) => Promise<"sent" | "captured">;
 
@@ -663,7 +664,7 @@ describe("Management API staff + session routes", () => {
       noopLog,
       undefined,
       undefined,
-      { completion: { check } },
+      { passwordReset: createAccountActionRateLimiter(), completion: { check } },
     );
     expect((await requestReset(app, "unknown@x.com")).status).toBe(202);
     await app.flushMail();

@@ -67,8 +67,9 @@ for every address. Enter the six digits from the email in **Password**. Type you
 twice and choose **Save password** within ten minutes. Then sign in with the new password and
 your authenticator code if you use one. Your old password works until you save the new one.
 After five failed sign-ins with six digits, the box blocks temporary password sign-in and
-requests for a new temporary password for 30 minutes. An invitation that reaches this limit
-needs a fresh email. A manager can resend it, and you can use the new one once the wait ends.
+requests for a new temporary password for 30 minutes. If an invitation reaches this limit,
+request another email once the wait ends. A manager can resend it during the wait, and you can
+use the new temporary password afterwards.
 
 If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the
 six-digit code from your email, choose a new PIN, and enter it again to save it. After saving,

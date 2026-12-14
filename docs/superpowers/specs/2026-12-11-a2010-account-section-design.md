@@ -161,9 +161,10 @@ send a temporary password then force the user to change it when they log in?” 
 
 - Invitations and both resets email six digits. Only the newest temporary password works, once at
   Save. It expires after 24 hours for invitations or ten minutes for resets. The box sends the
-  email through its saved mail server or Waitron Cloud. Five wrong six-digit entries retire an
-  outstanding invitation and pause six-digit sign-in for 30 minutes. A fresh invitation can be
-  used after the pause.
+  email through its saved mail server or Waitron Cloud.
+- The watcher added the attempt rule on 14 December at 17:45. Five wrong six-digit entries retire
+  an outstanding invitation and pause six-digit sign-in for 30 minutes. A fresh invitation can
+  be used after the pause.
 - **A new Dashboard user** enters their email and the temporary password in **Password**. Waitron
   asks them to set a password and a PIN and signs them in after Save. If a manager already set
   their first PIN, **I’ve forgotten my password** lets them set a Dashboard password and keep their
