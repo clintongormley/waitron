@@ -1,3 +1,5 @@
+import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+
 interface Leaving {
   sheet: HTMLElement;
   gone: Promise<void>;
@@ -54,15 +56,28 @@ function cutHeldShort(): void {
   for (const layer of [...held]) endLeaving(layer);
 }
 
+/** On the window, so that a handler on the document, a keypad's, can take Escape first. */
+function cutHeldShortOnEscape(event: KeyboardEvent): void {
+  if (event.key === "Escape" && !event.defaultPrevented && !belongsToComposition(event))
+    cutHeldShort();
+}
+
+function watchHeld(on: boolean): void {
+  const watch = on ? document.addEventListener : document.removeEventListener;
+  watch.call(document, "pointerdown", cutHeldShort, true);
+  watch.call(window, "keydown", cutHeldShortOnEscape as EventListener);
+}
+
 /** Makes `layer`, an open automatic popover, a manual one in place, so that a close the browser
  * starts itself (a tap outside it, a window opening) leaves it for `leaveLayer` to slide away. The
- * next press on the page, or window opening, cuts that slide short, as the browser would. */
+ * next press on the page, Escape nothing else takes, or window opening cuts that slide short, as the
+ * browser would. */
 export function holdLayer(layer: HTMLElement): void {
   if (layer.popover !== "auto" || !layer.matches(":popover-open")) return;
   layer.hidePopover();
   layer.popover = "manual";
   layer.showPopover();
-  if (held.size === 0) document.addEventListener("pointerdown", cutHeldShort, true);
+  if (held.size === 0) watchHeld(true);
   held.add(layer);
 }
 
@@ -86,7 +101,7 @@ export function closeLayer(layer: HTMLElement): void {
   if (layer.matches(":popover-open")) layer.hidePopover();
   if (held.delete(layer)) {
     layer.popover = "auto";
-    if (held.size === 0) document.removeEventListener("pointerdown", cutHeldShort, true);
+    if (held.size === 0) watchHeld(false);
   }
   if (!run) return;
   mark(layer, run.sheet, false);

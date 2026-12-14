@@ -383,6 +383,7 @@ export class WtDialog extends LitElement {
     if (this.opened === value) return;
     this.opened = value;
     this.openingGeneration++;
+    if (value) this.markEscaped(false);
     this.pendingClose = undefined;
     this.backdropPress = false;
   }
@@ -419,11 +420,7 @@ export class WtDialog extends LitElement {
 
   async requestClose(reason: LeaveReason): Promise<boolean> {
     if (!this.open || !this.dismissible || this.pendingClose || !this.isConnected) return false;
-    if (reason === "escape") {
-      this.#escaped = true;
-      // Long enough for a page that closes on hearing it to do so, not for one that asks first.
-      setTimeout(() => (this.#escaped = false));
-    }
+    this.markEscaped(reason === "escape");
     const pending = {};
     this.pendingClose = pending;
     const generation = this.openingGeneration;
@@ -446,11 +443,24 @@ export class WtDialog extends LitElement {
     }
   }
 
-  #escaped = false;
+  /** Whether Escape asked for this opening's close and the person has pressed nothing since: the
+   * close it leads to may land after the page's own questions, or its history moving back. */
+  private escaped = false;
+
+  private readonly forgetEscape = (event: Event): void => {
+    if (!(event instanceof KeyboardEvent && event.key === "Escape")) this.markEscaped(false);
+  };
+
+  private markEscaped(on: boolean): void {
+    this.escaped = on;
+    for (const type of ["pointerdown", "keydown"])
+      if (on) document.addEventListener(type, this.forgetEscape, true);
+      else document.removeEventListener(type, this.forgetEscape, true);
+  }
 
   /** A rising `wt-full-screen-panel` in it, or else the dialog itself, which a sheet's page can
    * give a slide. */
-  #sheet(): HTMLElement {
+  private sheet(): HTMLElement {
     return this.querySelector<HTMLElement>("wt-full-screen-panel[rising]") ?? this.dialog;
   }
 
@@ -461,8 +471,8 @@ export class WtDialog extends LitElement {
   slideAway(): Promise<void> | undefined {
     const dialog = this.dialog;
     if (dialog && layerLeaving(dialog)) return layerGone(dialog);
-    if (!this.#escaped || !dialog?.open) return undefined;
-    this.#escaped = false;
+    if (!this.escaped || !dialog?.open) return undefined;
+    this.markEscaped(false);
     if (this.open) {
       // Taken out by its page, which has already heard of the close and places focus itself.
       this.returnTarget = null;
@@ -472,9 +482,8 @@ export class WtDialog extends LitElement {
     dialog.close();
     dialog.popover = "manual";
     dialog.showPopover();
-    // Shown again at once, the dialog is not sent its native close.
     queueMicrotask(() => this.onClose());
-    const sheet = this.#sheet();
+    const sheet = this.sheet();
     // Shown again, it would start its slide in afresh, from below.
     for (const run of [...dialog.getAnimations({ subtree: true }), ...sheet.getAnimations()])
       if ([dialog, sheet].some((each) => each === (run.effect as KeyframeEffect).target))
@@ -502,6 +511,7 @@ export class WtDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.markEscaped(false);
     WtDialog.untrack(this);
     this.bodyResize.disconnect();
     this.messageResize.disconnect();
@@ -887,7 +897,7 @@ export class WtDialog extends LitElement {
   }
 
   private onCancel(event: Event): void {
-    const slides = this.#sheet() !== this.dialog;
+    const slides = this.sheet() !== this.dialog;
     if (!this.dismissible || this.beforeClose || slides) event.preventDefault();
     if (this.dismissible && (this.beforeClose || slides)) void this.requestClose("escape");
   }

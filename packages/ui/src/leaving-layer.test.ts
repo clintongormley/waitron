@@ -1,6 +1,15 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { commands } from "vitest/browser";
-import { closeLayer, endLeaving, layerGone, layerLeaving, leaveLayer } from "./leaving-layer.js";
+import {
+  closeLayer,
+  endLeaving,
+  holdLayer,
+  layerGone,
+  layerLeaving,
+  leaveLayer,
+  onWindowOpening,
+  windowOpening,
+} from "./leaving-layer.js";
 import { cleanup, frames, host, mount } from "./test-helpers.js";
 
 beforeEach(() => commands.emulateReducedMotion("no-preference"));
@@ -10,8 +19,8 @@ afterEach(async () => {
 });
 
 /** An open layer whose sheet slides in and out over a minute, unless a test ends the slide. */
-async function shown(move = "translate 60s") {
-  const layer = await mount(`<div popover="manual" style="inset: 0; width: 100%; height: 100%">
+async function shown(move = "translate 60s", popover: "manual" | "auto" = "manual") {
+  const layer = await mount(`<div popover="${popover}" style="inset: 0; width: 100%; height: 100%">
     <style>
       .sheet { transition: ${move}; @starting-style { translate: 0 100%; } }
       .sheet[data-leaving] { translate: 0 calc(100% + 32px); }
@@ -150,4 +159,110 @@ it("closes an open layer that is not leaving", async () => {
   const { layer, open } = await shown();
   closeLayer(layer);
   expect(open()).toBe(false);
+});
+
+/** Two open automatic layers, slid in, each held by `holdLayer` and leaving. */
+async function heldAndLeaving() {
+  const layers = [];
+  for (let count = 0; count < 2; count++) {
+    const shownLayer = await shown("translate 60s", "auto");
+    shownLayer.slide().finish();
+    holdLayer(shownLayer.layer);
+    leaveLayer(shownLayer.layer, shownLayer.sheet);
+    layers.push(shownLayer);
+  }
+  expect(layers.map(({ layer }) => layerLeaving(layer))).toEqual([true, true]);
+  return layers;
+}
+
+it("holds an open automatic layer as a manual one while it leaves, and makes it automatic again once closed", async () => {
+  const { layer, sheet, slide, open } = await shown("translate 60s", "auto");
+  slide().finish();
+  holdLayer(layer);
+  expect([layer.popover, open()]).toEqual(["manual", true]);
+  leaveLayer(layer, sheet);
+  slide().finish();
+  await expect.poll(open).toBe(false);
+  expect(layer.popover).toBe("auto");
+});
+
+it("does not hold a layer that is not an open automatic popover", async () => {
+  const closed = await shown("translate 60s", "auto");
+  closed.layer.hidePopover();
+  holdLayer(closed.layer);
+  expect([closed.layer.popover, closed.open()]).toEqual(["auto", false]);
+  const manual = await shown();
+  manual.slide().finish();
+  holdLayer(manual.layer);
+  leaveLayer(manual.layer, manual.sheet);
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  expect([manual.open(), layerLeaving(manual.layer)]).toEqual([true, true]);
+});
+
+it("cuts held layers' slides short on the next press on the page, and stops listening once the last has closed", async () => {
+  const removed = vi.spyOn(EventTarget.prototype, "removeEventListener");
+  onTestFinished(() => removed.mockRestore());
+  const [first, second] = await heldAndLeaving();
+  const unwatched = () =>
+    removed.mock.calls
+      .map(([type], at) => [removed.mock.contexts[at], type])
+      .filter(([on]) => on === document || on === window);
+  closeLayer(first!.layer);
+  expect(first!.layer.popover).toBe("auto");
+  expect(unwatched()).toEqual([]);
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  expect([second!.open(), layerLeaving(second!.layer), second!.layer.popover]).toEqual([
+    false,
+    false,
+    "auto",
+  ]);
+  expect(unwatched()).toEqual([
+    [document, "pointerdown"],
+    [window, "keydown"],
+  ]);
+});
+
+it("cuts held layers' slides short on an Escape nothing else takes, leaving focus where it is", async () => {
+  const [first, second] = await heldAndLeaving();
+  const outside = document.createElement("button");
+  host.append(outside);
+  outside.focus();
+  const escape = (init: KeyboardEventInit = {}) =>
+    outside.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }),
+    );
+  escape({ isComposing: true });
+  const takes = (event: Event) => event.preventDefault();
+  document.addEventListener("keydown", takes);
+  escape();
+  document.removeEventListener("keydown", takes);
+  outside.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect([first!.open(), second!.open()]).toEqual([true, true]);
+  escape();
+  expect([first!.open(), second!.open(), layerLeaving(first!.layer)]).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  expect(document.activeElement).toBe(outside);
+});
+
+it("tells a window about to open to each take-over that asked, after ending held slides, until it stops asking", async () => {
+  const [held] = await heldAndLeaving();
+  const window = document.createElement("dialog");
+  const heard: unknown[] = [];
+  const stop = onWindowOpening((opening) =>
+    heard.push([opening, held!.open(), layerLeaving(held!.layer)]),
+  );
+  onTestFinished(stop);
+  const other = vi.fn();
+  const stopOther = onWindowOpening(other);
+  onTestFinished(stopOther);
+  windowOpening(window);
+  expect(heard).toEqual([[window, false, false]]);
+  expect(other).toHaveBeenCalledExactlyOnceWith(window);
+  stop();
+  windowOpening(window);
+  expect(heard).toHaveLength(1);
+  expect(other).toHaveBeenCalledTimes(2);
 });

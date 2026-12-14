@@ -273,6 +273,10 @@ async function risingInWindow(beforeClose?: () => Promise<boolean>) {
 test.each([
   ["no question first", undefined],
   ["a page that agrees", async () => true],
+  [
+    "a page that agrees after 60 ms",
+    () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 60)),
+  ],
 ])(
   "a rising panel's window closed by Escape (%s) is closed at once and slides down, inert, then has gone",
   async (_, beforeClose) => {
@@ -294,11 +298,56 @@ test.each([
       expect(document.elementFromPoint(left + 20, top + 20)).toBe(behind);
       await endSlide(native, panel);
       expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
+      // The browser reports the native close in a later task.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(closes).toHaveBeenCalledOnce();
     } finally {
       await commands.emulateReducedMotion(null);
     }
   },
 );
+
+test("a rising panel's window whose page refuses Escape stays open, and its own Done then closes it at once", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const guard = vi.fn(
+      () => new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 60)),
+    );
+    const { dialog, native, panel } = await risingInWindow(guard);
+    panel.querySelector("button")!.addEventListener("click", () => (dialog.open = false));
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(guard).toHaveBeenCalledWith("escape"));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect([dialog.open, native.matches(":modal")]).toEqual([true, true]);
+    await userEvent.click(panel.querySelector("button")!);
+    await dialog.updateComplete;
+    expect([native.open, native.matches(":popover-open"), native.inert]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
+
+test("a rising panel's window closed by its own Done goes at once", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const { dialog, native, panel } = await risingInWindow(async () => true);
+    panel.querySelector("button")!.addEventListener("click", () => (dialog.open = false));
+    await userEvent.click(panel.querySelector("button")!);
+    await dialog.updateComplete;
+    expect([native.open, native.matches(":popover-open"), native.inert]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
 
 test("a rising panel's window closed by Escape goes at once under reduced motion", async () => {
   await commands.emulateReducedMotion("reduce");

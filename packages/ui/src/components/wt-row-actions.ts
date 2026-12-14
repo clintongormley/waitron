@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, queryAssignedElements, state } from "lit/decorators.js";
+import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
@@ -342,8 +343,8 @@ export class WtRowActions extends LitElement {
   };
 
   readonly #onPageEscape = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || event.defaultPrevented || !this.stepSheet) return;
-    if (!this.#isOpen || surfaceOutside(this.popup)) return;
+    if (event.key !== "Escape" || event.defaultPrevented || belongsToComposition(event)) return;
+    if (!this.stepSheet || !this.#isOpen || surfaceOutside(this.popup)) return;
     event.preventDefault();
     this.#leave();
   };

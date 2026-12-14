@@ -3680,6 +3680,63 @@ describe("how a menu sheet goes", () => {
     expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
     await frames(2);
     expect(toggles).toEqual([false]);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(popup.popover).toBe("auto");
+  });
+
+  it.each([
+    ["isComposing", { isComposing: true }],
+    ["keyCode 229", { keyCode: 229 }],
+  ] as const)(
+    "leaves an input method's Escape pressed while focus is outside it alone (%s)",
+    async (_how, init) => {
+      const { popup, trigger, toggles } = await shown();
+      (deepActiveElement() as HTMLElement).blur();
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...init,
+      });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, false]);
+      await frames(2);
+      expect(toggles).toEqual([]);
+    },
+  );
+
+  it("has its slide cut short by a second Escape, focus staying where it is", async () => {
+    const { popup } = await shown();
+    const outside = document.createElement("button");
+    outside.textContent = "Outside";
+    host.append(outside);
+    outside.focus();
+    await userEvent.keyboard("{Escape}");
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+    await userEvent.keyboard("{Escape}");
+    expect([popup.matches(":popover-open"), popup.inert, popup.popover]).toEqual([
+      false,
+      false,
+      "auto",
+    ]);
+    expect(deepActiveElement()).toBe(outside);
+  });
+
+  it("keeps sliding on a second Escape that a handler on the page takes first", async () => {
+    const { popup, sheet } = await shown();
+    (deepActiveElement() as HTMLElement).blur();
+    await userEvent.keyboard("{Escape}");
+    const takes = (event: KeyboardEvent) => event.preventDefault();
+    document.addEventListener("keydown", takes);
+    onTestFinished(() => document.removeEventListener("keydown", takes));
+    await userEvent.keyboard("{Escape}");
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
   });
 
   it("slides away under a window opened over it, which stays in front", async () => {

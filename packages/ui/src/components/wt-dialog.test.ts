@@ -948,6 +948,22 @@ test("emits wt-close once when the dialog is closed, not twice", async () => {
   expect(el.open).toBe(false);
 });
 
+test("emits wt-close once when Escape closes a window that asks its page first", async () => {
+  const el = (await mount("<wt-dialog><input aria-label='Name' /></wt-dialog>")) as WtDialog;
+  el.beforeClose = async () => true;
+  el.open = true;
+  await el.updateComplete;
+  const closes = vi.fn();
+  el.addEventListener("wt-close", closes);
+  el.querySelector("input")!.focus();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(closes).toHaveBeenCalled());
+  await closeReportsDelivered();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(closes).toHaveBeenCalledTimes(1);
+  expect(nativeOf(el).open).toBe(false);
+});
+
 test("stays open, and reports no close, when shut and reopened within one task", async () => {
   const el = (await mount("<wt-dialog>body</wt-dialog>")) as Openable;
   el.open = true;
