@@ -183,7 +183,9 @@ async function reachSeries(
     await userEvent.click(control(chooser, `lang-${clockLanguage}`));
     await expect.poll(() => dialog().locale).toBe(clockLanguage);
     expect(dialog().open).toBe(true);
-    expect(app.shadowRoot!.querySelector("header wt-language-chooser")?.active).toBe(clockLanguage);
+    expect(
+      app.shadowRoot!.querySelector("header")?.querySelector("wt-language-chooser")?.active,
+    ).toBe(clockLanguage);
   }
   await userEvent.click(confirmTime()!);
   await expect.poll(() => control(shell, "owner-password")).not.toBeNull();
