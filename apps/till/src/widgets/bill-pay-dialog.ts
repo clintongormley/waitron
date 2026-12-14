@@ -353,7 +353,7 @@ export class TillBillPayDialog extends LitElement {
   #guestUp = false;
   /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
-  #leftTaken = false;
+  #afterTaken: "next" | "editing" | null = null;
   /** The payment last taken paid for items, which wait for its card on a bill of their own. */
   #takenForItems = false;
   #paidStep = false;
@@ -648,15 +648,15 @@ export class TillBillPayDialog extends LitElement {
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
     const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
+    const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
       if (this.refusal?.field === "otherCardMachineId") this.otherCardMachineId = undefined;
       // Quote again if Continue finds the cash short despite the screen's checked price.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
         this.#quoteKey = "";
-      const shownPending = (changed.get("taken") as PayTaken | null | undefined)?.pending;
       if (
-        (this.#run.cardInProgress || shownPending !== undefined) &&
+        (this.#run.cardInProgress || wasPending) &&
         (this.refusal?.code === "declined" || this.refusal?.code === "payment_failed")
       )
         this.#endRun();
@@ -669,7 +669,9 @@ export class TillBillPayDialog extends LitElement {
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       const sent = this.#sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
-      this.#accept(this.taken);
+      if (!this.handheld && wasPending && this.taken.settled && !this.showsTaken)
+        this.#afterTaken = "editing";
+      else this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
       this.payHistory?.retirePayChild("confirm");
@@ -715,12 +717,10 @@ export class TillBillPayDialog extends LitElement {
     this.#accept(null);
   }
 
-  /** Whether the sheet still shows the payment last taken as it was answered: nothing has moved on
-   * from it (`#takeNext`), and nothing changed in the form since. */
   get showsTaken(): boolean {
     return (
       this.taken !== null &&
-      !this.#leftTaken &&
+      this.#afterTaken === null &&
       (this.#entryBaseline === undefined ||
         this.#comparable(this.#draft()) === this.#comparable(this.#entryBaseline))
     );
@@ -763,9 +763,8 @@ export class TillBillPayDialog extends LitElement {
       this.payHistory?.retirePayChild("amount", "pay");
       this.amountStep = null;
     }
-    this.#leftTaken = false;
+    this.#afterTaken = null;
     this.#startAgain();
-    // A till follows no card left at the reader, so it could never uncount one later declined.
     if (taken !== null && (this.handheld || (this.#splitsOnScreen && taken.pending === undefined)))
       this.#offerNext(taken);
     else if (taken !== null) this.#run.end();
@@ -1038,7 +1037,7 @@ export class TillBillPayDialog extends LitElement {
       !this.nextOffered &&
       !this.confirmationLocked &&
       (this.taken === null ||
-        (this.#leftTaken &&
+        (this.#afterTaken === "next" &&
           (this.#splitsOnScreen || paidContribution(this.balance, this.taken) !== undefined))) &&
       this.preview === null &&
       !this.askingSecondCard
@@ -2011,7 +2010,7 @@ export class TillBillPayDialog extends LitElement {
     }
     this.nextOffered = false;
     this.quietEntry = false;
-    this.#leftTaken = true;
+    this.#afterTaken = "next";
     if (split) this.#openSplit();
     else this.#askGuest();
   }
