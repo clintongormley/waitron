@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vitest";
+import type { SignInClockAction } from "@waitron/workforce/attendance-contract";
+import type { TillClockState } from "../api/attendance-api.js";
 import { diag } from "../diagnostics.js";
+import { IDLE_CLOCK, type ClockingSnapshot } from "./clocking.js";
 import { SignInTillUse } from "./sign-in-till-use.js";
 
 const failed = (fields: Record<string, string>) =>
@@ -16,17 +19,77 @@ it.each<[unknown, Record<string, string>]>([
   await vi.waitFor(() => expect(diag.snapshot()).toContainEqual(failed(fields)));
 });
 
-it("records a held-back sign-in once, and nothing once dropped", () => {
+const setup = () => {
   const noteTillUse = vi.fn().mockResolvedValue(undefined);
-  const tillUse = new SignInTillUse(() => ({ noteTillUse }));
+  return { noteTillUse, tillUse: new SignInTillUse(() => ({ noteTillUse })) };
+};
+
+it("records a held-back sign-in once, and nothing once dropped", () => {
+  const { noteTillUse, tillUse } = setup();
   tillUse.release();
   expect(noteTillUse).not.toHaveBeenCalled();
-  tillUse.hold(true);
+  tillUse.begin(true);
   tillUse.release();
   tillUse.release();
   expect(noteTillUse).toHaveBeenCalledTimes(1);
-  tillUse.hold(true);
+  tillUse.begin(true);
   tillUse.drop();
   tillUse.release();
+  tillUse.notNow();
   expect(noteTillUse).toHaveBeenCalledTimes(1);
+});
+
+it.each<[string, boolean | undefined, boolean, number, number, number]>([
+  ["held back", true, true, 1, 1, 1],
+  ["recorded by the login", false, false, 0, 0, 0],
+  ["unknown", undefined, true, 1, 0, 1],
+])(
+  "a sign-in the login %s: skippable %s; Not now sends %i, release %i, release then Not now %i",
+  (_, deferred, skippable, notNow, release, releaseThenNotNow) => {
+    const pressed = setup();
+    pressed.tillUse.begin(deferred);
+    expect(pressed.tillUse.skippable).toBe(skippable);
+    pressed.tillUse.notNow();
+    pressed.tillUse.notNow();
+    expect(pressed.noteTillUse).toHaveBeenCalledTimes(notNow);
+    const released = setup();
+    released.tillUse.begin(deferred);
+    released.tillUse.release();
+    expect(released.noteTillUse).toHaveBeenCalledTimes(release);
+    released.tillUse.notNow();
+    expect(released.noteTillUse).toHaveBeenCalledTimes(releaseThenNotNow);
+  },
+);
+
+const snapshot = (state: TillClockState["state"] | null, reading = false): ClockingSnapshot => ({
+  ...IDLE_CLOCK,
+  reading,
+  state:
+    state === null
+      ? null
+      : {
+          personId: "p1",
+          businessDay: "2026-10-14",
+          state,
+          lastEntryId: null,
+          firstClockIn: true,
+          shiftStart: null,
+          breakStart: null,
+        },
+});
+
+it.each<[string, SignInClockAction | false, ClockingSnapshot, number]>([
+  ["the state is unknown", "in", snapshot(null), 0],
+  ["a read is pending", "in", snapshot("working", true), 0],
+  ["the prompt still asks to clock in", "in", snapshot("out"), 0],
+  ["the person is now working", "in", snapshot("working"), 1],
+  ["the person is on a break", "in", snapshot("on_break"), 1],
+  ["the prompt shows End break", "break-end", snapshot("on_break"), 1],
+  ["no prompt shows", false, snapshot("out"), 1],
+])("follow sends a held-back record when %s: %i request(s)", (_, page, clock, calls) => {
+  const { noteTillUse, tillUse } = setup();
+  tillUse.begin(true);
+  tillUse.follow(page, clock);
+  tillUse.follow(page, clock);
+  expect(noteTillUse).toHaveBeenCalledTimes(calls);
 });

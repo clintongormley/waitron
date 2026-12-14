@@ -3778,7 +3778,7 @@ export class TillApp extends LitElement {
       this.#configureSessionActivity();
       this.#ownTime.startAttendance(personId, signIn, session);
       this.#ownTime.startClocking(personId, signIn, session, !switched, tillUseDeferred);
-    } else if (tillUseDeferred) this.#ownTime.tillUse.record();
+    } else if (tillUseDeferred === true) this.#ownTime.tillUse.record();
     this.#menuOffers.resetPolledMenus();
     // Refresh restores regular destinations only after login; sale context remains local.
     this.drill = undefined;
@@ -12817,7 +12817,7 @@ export class TillApp extends LitElement {
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
         @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
         @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
-        @not-working=${() => void this.#ownTime.notWorking()}
+        @skip-clock-in=${() => void this.#ownTime.skipClockIn()}
         @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {

@@ -5,7 +5,7 @@ import { t } from "../i18n/t.js";
 import type { AttendanceSnapshot } from "./attendance.js";
 import type { ClockingSnapshot, TillClockAction } from "./clocking.js";
 
-export { signInClockAction, type SignInClockAction } from "@waitron/workforce/attendance-contract";
+export type { SignInClockAction } from "@waitron/workforce/attendance-contract";
 
 export interface ClockIntent {
   action: TillClockAction;

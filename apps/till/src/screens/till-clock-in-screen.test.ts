@@ -40,7 +40,7 @@ describe("first-sign-in clock page", () => {
         "Clock in · 17:02",
         "I'm not working",
       ]);
-      expect(buttons[1]!.hasAttribute("data-not-working")).toBe(true);
+      expect(buttons[1]!.hasAttribute("data-skip-clock-in")).toBe(true);
       expect(buttons[1]!.hasAttribute("data-cancel")).toBe(false);
       expect(buttons[0]!.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(
         52,
@@ -50,12 +50,12 @@ describe("first-sign-in clock page", () => {
       );
       expect(buttons[0]!.getAttribute("variant")).toBe("primary");
       const seen: Event[] = [];
-      for (const type of ["clock-in", "not-working", "cancel-clock-in"])
+      for (const type of ["clock-in", "skip-clock-in", "cancel-clock-in"])
         el.addEventListener(type, (e) => seen.push(e));
       for (const button of buttons) await userEvent.click(button);
       expect(seen.map((e) => [e.type, e.bubbles, e.composed, (e as CustomEvent).detail])).toEqual([
         ["clock-in", true, true, null],
-        ["not-working", true, true, null],
+        ["skip-clock-in", true, true, null],
       ]);
     } finally {
       setLocale(locale);
@@ -148,7 +148,7 @@ describe("first-sign-in clock page", () => {
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     const notNow = el.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!;
     expect(notNow.textContent?.trim()).toBe("Not now");
-    expect(el.shadowRoot!.querySelector("[data-not-working]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-skip-clock-in]")).toBeNull();
     await userEvent.click(notNow);
     expect(seen).toEqual(["retry", "cancel"]);
   });
@@ -156,13 +156,18 @@ describe("first-sign-in clock page", () => {
   it.each<[string, Partial<TillClockInScreen>]>([
     ["while the clock state is first being read", { reading: true, canAct: false }],
     ["on End break", { action: "break-end", canAct: true }],
+    ["for a sign-in the login already recorded", { canAct: true, canSkip: false }],
+    [
+      "once a read of a known clocked-out state has failed",
+      { canAct: true, error: "The clock-in record could not be loaded.", readFailure: true },
+    ],
   ])("offers Not now, not I'm not working, %s", async (_, props) => {
     const { el } = await mount(props);
     const link = el.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
     expect([link.textContent?.trim(), link.hasAttribute("data-cancel")]).toEqual(["Not now", true]);
-    expect(el.shadowRoot!.querySelector("[data-not-working]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-skip-clock-in]")).toBeNull();
     const seen: string[] = [];
-    for (const type of ["cancel-clock-in", "not-working"])
+    for (const type of ["cancel-clock-in", "skip-clock-in"])
       el.addEventListener(type, () => seen.push(type));
     await userEvent.click(link);
     expect(seen).toEqual(["cancel-clock-in"]);
@@ -171,7 +176,7 @@ describe("first-sign-in clock page", () => {
   it("keeps I'm not working while a known clocked-out state is read again", async () => {
     const { el } = await mount({ reading: true, canAct: true });
     const link = el.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
-    expect([link.textContent?.trim(), link.hasAttribute("data-not-working")]).toEqual([
+    expect([link.textContent?.trim(), link.hasAttribute("data-skip-clock-in")]).toEqual([
       "I'm not working",
       true,
     ]);
@@ -185,7 +190,7 @@ describe("first-sign-in clock page", () => {
     setLocale("es-ES");
     try {
       const { el } = await mount();
-      expect(el.shadowRoot!.querySelector("[data-not-working]")?.textContent?.trim()).toBe(
+      expect(el.shadowRoot!.querySelector("[data-skip-clock-in]")?.textContent?.trim()).toBe(
         "No estoy trabajando",
       );
     } finally {
@@ -204,7 +209,7 @@ describe("first-sign-in clock page", () => {
     expect(panel.top - greeting.bottom).toBeGreaterThanOrEqual(12);
   });
 
-  it("only a submitted write disables Cancel; a write refusal permits another action", async () => {
+  it("only a submitted write disables the foot's link button; a write refusal permits another action", async () => {
     const { el } = await mountWidget<TillClockInScreen>("till-clock-in-screen", { reading: true });
     expect(el.shadowRoot!.querySelector("[slot=link]")!.hasAttribute("disabled")).toBe(false);
     el.reading = false;

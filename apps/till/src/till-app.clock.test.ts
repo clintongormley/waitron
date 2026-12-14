@@ -32,9 +32,9 @@ function deferTillUse(f: ClockAppFixture) {
     tillUseDeferred: true,
   }));
 }
-function notWorkingButton(el: ClockAppFixture["el"]) {
+function skipButton(el: ClockAppFixture["el"]) {
   return vi.waitFor(() => {
-    const button = clockPage(el)?.shadowRoot?.querySelector<HTMLElement>("[data-not-working]");
+    const button = clockPage(el)?.shadowRoot?.querySelector<HTMLElement>("[data-skip-clock-in]");
     expect(button).toBeTruthy();
     return button!;
   });
@@ -312,7 +312,7 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     deferTillUse(f);
     await signIn(f.el);
-    await userEvent.click(await notWorkingButton(f.el));
+    await userEvent.click(await skipButton(f.el));
     await working(f.el);
     expect(f.api.clockIn).not.toHaveBeenCalled();
     expect(f.api.noteTillUse).not.toHaveBeenCalled();
@@ -325,9 +325,10 @@ describe("till clocking integration", () => {
     expect(f.api.login).toHaveBeenCalledWith("p1", "5555");
   });
 
-  it("Not now after a failed clock read records till use as it is pressed and opens the till", async () => {
+  it("Not now after a failed clock read records a held-back sign-in as it is pressed and opens the till", async () => {
     const f = await clockApp();
     f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));
+    deferTillUse(f);
     await signIn(f.el);
     await vi.waitFor(() =>
       expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-first-read-failed]")).not.toBeNull(),
@@ -344,6 +345,7 @@ describe("till clocking integration", () => {
     ["never answers", () => new Promise<void>(() => {})],
   ])("Not now opens the till when its till-use request %s", async (_, answer) => {
     const f = await clockApp();
+    deferTillUse(f);
     f.api.noteTillUse.mockImplementationOnce(answer);
     const held = deferred<TillClockState>();
     f.api.getClockState.mockReturnValueOnce(held.promise);
@@ -352,6 +354,86 @@ describe("till clocking integration", () => {
     await working(f.el);
     expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
     expect(clockPage(f.el)).toBeNull();
+  });
+
+  it("offers Not now, which records nothing, when the login recorded the sign-in but the clock read asks to clock in", async () => {
+    const f = await clockApp();
+    await signIn(f.el);
+    const link = await vi.waitFor(() => {
+      const page = clockPage(f.el)!;
+      expect((page as HTMLElement & { canAct: boolean }).canAct).toBe(true);
+      return page.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
+    });
+    expect([link.textContent?.trim(), link.hasAttribute("data-cancel")]).toEqual(["Not now", true]);
+    expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-skip-clock-in]")).toBeNull();
+    await userEvent.click(link);
+    await working(f.el);
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  /** A sign-in that reaches the app with no login reply, as a reload's restore does. */
+  async function signInWithoutLoginReply(f: ClockAppFixture) {
+    const lock = f.el.shadowRoot!.querySelector("till-lock-screen")!;
+    lock.dispatchEvent(
+      new CustomEvent("logged-in", {
+        detail: { personId: "p1", displayName: "Ana", permissions: [], locale: null },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  it("offers I'm not working, which records nothing, for a sign-in with no login reply", async () => {
+    const f = await clockApp();
+    await signInWithoutLoginReply(f);
+    await userEvent.click(await skipButton(f.el));
+    await working(f.el);
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+    expect(f.api.login).not.toHaveBeenCalled();
+  });
+
+  it("records a sign-in with no login reply when Not now is pressed before the clock is read", async () => {
+    const f = await clockApp();
+    f.api.getClockState.mockReturnValueOnce(deferred<TillClockState>().promise);
+    await signInWithoutLoginReply(f);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+  });
+
+  it("records a held-back sign-in once when another device clocks the person in while the prompt is open", async () => {
+    const stream = liveReadFixture();
+    const f = await clockApp({ api: { readLiveEvents: stream.read } });
+    deferTillUse(f);
+    await signIn(f.el);
+    await skipButton(f.el);
+    f.setState(clockState("working", "elsewhere"));
+    stream.event("ready");
+    await vi.waitFor(() => expect(f.api.noteTillUse).toHaveBeenCalledTimes(1));
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("offers Not now, which records a held-back sign-in, once a background clock read fails", async () => {
+    const stream = liveReadFixture();
+    const f = await clockApp({ api: { readLiveEvents: stream.read } });
+    deferTillUse(f);
+    await signIn(f.el);
+    await skipButton(f.el);
+    f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));
+    stream.event("ready");
+    const link = await vi.waitFor(() => {
+      const link = clockPage(f.el)!.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
+      expect(link.hasAttribute("data-cancel")).toBe(true);
+      return link;
+    });
+    expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-skip-clock-in]")).toBeNull();
+    await userEvent.click(link);
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
   });
 
   it("Not now on End break records no till use", async () => {
@@ -369,7 +451,7 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     deferTillUse(f);
     await signIn(f.el);
-    await notWorkingButton(f.el);
+    await skipButton(f.el);
     await pageButton(f.el, "[data-clock-in]");
     await working(f.el);
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
@@ -381,7 +463,7 @@ describe("till clocking integration", () => {
     const f = await clockApp({ api: { readLiveEvents: stream.read } });
     deferTillUse(f);
     await signIn(f.el);
-    await notWorkingButton(f.el);
+    await skipButton(f.el);
     const reread = deferred<TillClockState>();
     f.api.getClockState.mockReturnValueOnce(reread.promise);
     stream.event("ready");
@@ -389,7 +471,7 @@ describe("till clocking integration", () => {
       expect((clockPage(f.el) as HTMLElement & { reading: boolean }).reading).toBe(true),
     );
     const link = clockPage(f.el)!.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
-    expect([link.textContent?.trim(), link.hasAttribute("data-not-working")]).toEqual([
+    expect([link.textContent?.trim(), link.hasAttribute("data-skip-clock-in")]).toEqual([
       "I'm not working",
       true,
     ]);
@@ -407,7 +489,7 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     deferTillUse(f);
     await signIn(f.el);
-    await notWorkingButton(f.el);
+    await skipButton(f.el);
     await pageButton(f.el, "[data-clock-in]");
     await working(f.el);
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
@@ -440,7 +522,7 @@ describe("till clocking integration", () => {
     const f = await clockApp({ api: { readLiveEvents: stream.read, menuState } });
     deferTillUse(f);
     await signIn(f.el);
-    await notWorkingButton(f.el);
+    await skipButton(f.el);
     f.api.getTill.mockResolvedValue({ ...f.info, capabilities: [], setupRevision: "no-clock" });
     stream.event("ready");
     await vi.waitFor(() => expect(clockPage(f.el)).toBeNull());
@@ -529,7 +611,7 @@ describe("till clocking integration", () => {
     f.api.listMyShifts.mockReturnValueOnce(pending.promise);
     await signIn(f.el);
     await vi.waitFor(() => expect(f.api.listMyShifts).toHaveBeenCalledTimes(1));
-    await userEvent.click(await notWorkingButton(f.el));
+    await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     await shellAction(f.el, ".logout");
     await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).toBeTruthy());
@@ -672,7 +754,7 @@ describe("till clocking integration", () => {
         },
       });
       await signIn(f.el);
-      if (clock === "out") await userEvent.click(await notWorkingButton(f.el));
+      if (clock === "out") await pageButton(f.el, "[data-cancel]");
       await working(f.el);
       const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "bills");
       const drawerAction = await vi.waitFor(() => {
@@ -755,7 +837,7 @@ describe("till clocking integration", () => {
       return { personId, permissions: [], locale: "es-ES" };
     });
     await signIn(f.el, "p2");
-    await userEvent.click(await notWorkingButton(f.el));
+    await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     logout.resolve();
     await Promise.resolve();
@@ -779,7 +861,7 @@ describe("till clocking integration", () => {
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
     );
     await signIn(f.el, "p2");
-    await userEvent.click(await notWorkingButton(f.el));
+    await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     old.resolve(clockState("out", "late"));
     await Promise.resolve();

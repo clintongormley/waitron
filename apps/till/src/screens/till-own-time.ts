@@ -24,9 +24,7 @@ import {
   clockMessage,
   matchesClockIntent,
   readCheckTimes,
-  signInClockAction,
   type ClockIntent,
-  type SignInClockAction,
 } from "../state/clock-sign-in.js";
 import {
   ClockingController,
@@ -34,6 +32,7 @@ import {
   type ClockingSnapshot,
   type TillClockAction,
 } from "../state/clocking.js";
+import { signInClockAction, type SignInClockAction } from "@waitron/workforce/attendance-contract";
 import { HoursController, type HoursSnapshot } from "../state/hours.js";
 import { SignInTillUse } from "../state/sign-in-till-use.js";
 import type { Drill } from "../state/till-app-types.js";
@@ -302,11 +301,11 @@ export class TillOwnTime {
     signIn: number,
     session: number,
     prompt: boolean,
-    tillUseDeferred = false,
+    tillUseDeferred?: boolean,
   ): void {
     const api = this.callbacks.api();
     this.#clockNeedsInitialRead = prompt;
-    this.tillUse.hold(tillUseDeferred);
+    this.tillUse.begin(tillUseDeferred);
     this.clockPage = prompt ? "in" : false;
     const current = () =>
       this.host.isConnected &&
@@ -347,11 +346,11 @@ export class TillOwnTime {
         if (this.#clockNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
           this.#clockNeedsInitialRead = false;
           this.clockPage = signInClockAction(snapshot.state);
-          if (this.clockPage !== "in") this.tillUse.release();
           if (!this.clockPage) void this.#resumeAfterClockPrompt();
         } else if (breakPromptCanClose(this.clockPage, snapshot)) {
           void this.#resumeAfterClockPrompt();
         }
+        this.tillUse.follow(this.clockPage, snapshot);
         if (
           this.callbacks.drill()?.kind === "hours" &&
           !snapshot.reading &&
@@ -871,12 +870,12 @@ export class TillOwnTime {
 
   async cancelClockIn(): Promise<void> {
     if (this.clockSnapshot.busy) return;
-    if (this.clockPage === "in") this.tillUse.record();
+    if (this.clockPage === "in") this.tillUse.notNow();
     this.#clockIntent = undefined;
     await this.#resumeAfterClockPrompt();
   }
 
-  async notWorking(): Promise<void> {
+  async skipClockIn(): Promise<void> {
     if (this.clockSnapshot.busy) return;
     this.tillUse.drop();
     this.#clockIntent = undefined;
@@ -890,6 +889,7 @@ export class TillOwnTime {
       this.callbacks.operatorName(),
       page,
       this.clockSnapshot,
+      this.tillUse.skippable,
     );
   }
 

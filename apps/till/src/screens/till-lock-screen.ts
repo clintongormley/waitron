@@ -61,8 +61,10 @@ import * as pageSignIn from "../state/page-sign-in.js";
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
 const lastOperatorKey = (deviceId: string): string => `waitron.lastOperator.${deviceId}`;
 
-export interface LoggedInDetail extends SessionResult {
+export interface LoggedInDetail extends Omit<SessionResult, "tillUseDeferred"> {
   displayName: string;
+  /** Unset when the sign-in came with no PIN login reply, as a reload's restore does. */
+  tillUseDeferred?: boolean;
 }
 
 /** Account-specific causes stay private at sign-in. */
@@ -619,7 +621,7 @@ export class TillLockScreen extends LitElement {
             permissions,
             locale,
             dashboardEnrolled,
-            tillUseDeferred,
+            tillUseDeferred: tillUseDeferred === true,
           },
           bubbles: true,
           composed: true,
