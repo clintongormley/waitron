@@ -25,6 +25,7 @@ import {
   memberTables,
   type PartyBill,
 } from "./parties.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import "./errors.js";
 
 /**
@@ -63,6 +64,7 @@ export async function finishTable(
     throw new AppError("party.bill_outstanding", { partyId });
   }
   const empty = bills.filter((bill) => bill.status === "open").map((bill) => bill.id);
+  await refuseReopenedBills(tx, empty);
   const closed = await closeParty(
     tx,
     partyId,
