@@ -171,7 +171,16 @@ async function reachSeries(
   await userEvent.click(
     hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
   );
-  await userEvent.click(control(hour, "compare"));
+  const confirmTime = () =>
+    hour
+      .shadowRoot!.querySelector("wt-box-time-dialog")
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-box-time=yes]");
+  await expect.poll(() => confirmTime()?.disabled).toBe(false);
+  await userEvent.click(confirmTime()!);
+  await expect.poll(() => control(shell, "owner-password")).not.toBeNull();
+  await expect
+    .poll(() => control(shell, "owner-password").shadowRoot?.activeElement?.getAttribute("type"))
+    .toBe("password");
   await password();
   await expect.poll(() => control(hour, "selected-hour")).not.toBeNull();
   expect(control(hour, "replace-key")).toBeNull();

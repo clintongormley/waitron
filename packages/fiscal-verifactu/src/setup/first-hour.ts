@@ -394,8 +394,11 @@ export class FirstSetupHour extends LitElement {
       if (claimed && !select) return;
       let result: unknown;
       this.#askedOrEdited = true;
-      if (select) result = await api.candidates(select);
-      else result = await api.request();
+      if (select) {
+        // The setup password prompt takes focus in the page behind the clock window.
+        this.clockClosed = true;
+        result = await api.candidates(select);
+      } else result = await api.request();
       if (!current()) return;
       if (!record(result)) throw new Error("invalid selection");
       if (result.status === "waiting") {
@@ -439,6 +442,7 @@ export class FirstSetupHour extends LitElement {
         this.busy = false;
         this.sending = undefined;
         this.#clockInFlight = undefined;
+        this.clockClosed = false;
         if (!this.#wait.waiting) this.#recordedWait = false;
       }
     }

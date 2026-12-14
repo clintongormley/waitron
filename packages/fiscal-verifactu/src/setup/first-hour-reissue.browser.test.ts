@@ -142,8 +142,12 @@ async function mount(stage = async () => old, reissue = async () => replacement)
   await userEvent.click(
     el.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
   );
-  await expect.poll(() => control(el, "compare")?.disabled).toBe(false);
-  await userEvent.click(control(el, "compare"));
+  const confirmTime = () =>
+    el
+      .shadowRoot!.querySelector("wt-box-time-dialog")
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-box-time=yes]");
+  await expect.poll(() => confirmTime()?.disabled).toBe(false);
+  await userEvent.click(confirmTime()!);
   await expect.poll(() => el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull();
   expect(control(el, "replace-key"), "no replacement while the box may hold its key").toBeNull();
   return { el, parent, calls, api };
