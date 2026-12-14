@@ -280,9 +280,10 @@ export async function workOutAsked(
   target: AskedTarget,
   figures?: StoredOrderFigures,
 ): Promise<AskedDiscount> {
-  const { total: now, discounts } = figures ?? (await storedOrderFigures(tx, ask.orderId));
+  const read = figures ?? (await storedOrderFigures(tx, ask.orderId));
+  const { total: now, discounts } = read;
   const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
-  const held = await heldOn(tx, ask.orderId, figures);
+  const held = await heldOn(tx, ask.orderId, read);
   const bill = withAsked(held, ask, target);
   // Where the ask replaces nothing, the others are the bill as held, which `figures` worked out;
   // `replacedBy` can drop a set menu's discount the ask did not name, so count what went.

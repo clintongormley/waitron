@@ -219,11 +219,9 @@ export async function discountItems(
     async () => {
       let figures: StoredOrderFigures | undefined;
       // A request the bill or its dishes refuse answers that refusal, not the trading one.
-      const first = async () => {
-        await requireEconomicWrite(tx, cfg, ask.admission);
-        figures = await storedOrderFigures(tx, billId);
-      };
+      const first = () => requireEconomicWrite(tx, cfg, ask.admission);
       const give = async (dish: DishLines) => {
+        figures ??= await storedOrderFigures(tx, billId);
         const args: AdjustmentArgs = {
           ...(await dishAdjustment(tx, ask, operatorId, dish)),
           submissionId: "",
@@ -231,7 +229,7 @@ export async function discountItems(
         };
         ({ figures } = await giveDiscount(tx, cfg, args, policy.fallbackLocale, {
           attendance,
-          ...(figures === undefined ? {} : { figures }),
+          figures,
         }));
       };
       await eachDish(tx, partyId, ask, give, first);
@@ -282,6 +280,7 @@ export async function previewDiscountItems(
         approvedBy: null,
         given: plan.dish?.given,
         at: undefined,
+        handOn: true,
       });
       // Approving nothing and issuing nothing, it always hands its figures back.
       figures = given.figures!;

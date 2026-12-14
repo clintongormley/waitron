@@ -821,6 +821,7 @@ export async function giveDiscount(
     complete,
     given: plan.dish?.given,
     at,
+    handOn: figures !== undefined,
   });
 }
 
