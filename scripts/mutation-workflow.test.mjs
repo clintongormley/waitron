@@ -55,6 +55,7 @@ describe("mutation workflow callers", () => {
     ["minutes: 25", "minutes: $" + "{{ inputs.minutes }}"],
     ["minutes: 25", "# minutes absent"],
     ["max_parallel: 2", "max_parallel: 0"],
+    ["max_parallel: 2", "max_parallel: -1"],
     ["max_parallel: 2", "max_parallel: 2.5"],
     ["max_parallel: 2", "max_parallel: $" + "{{ inputs.max_parallel }}"],
     ["max_parallel: 2", "# max_parallel absent"],

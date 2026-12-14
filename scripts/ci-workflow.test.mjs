@@ -3529,7 +3529,7 @@ describe("the test shards", () => {
     const common = readFileSync(join(repoRoot, ".github/workflows/mutation-sharded.yml"), "utf8");
     expect(common).toContain("shard: ${{ fromJSON(inputs.shards) }}");
     expect(common).toContain("fail-fast: false");
-    expect(common).toContain("max-parallel: ${{ inputs.max_parallel }}");
+    expect(parse(common).jobs.mutation.strategy["max-parallel"]).toBe("${{ inputs.max_parallel }}");
     expect(common).toContain("PACKAGE: ${{ inputs.package }}");
     expect(common).toContain("SHARDS: ${{ inputs.shards }}");
     expect(common).toContain(
