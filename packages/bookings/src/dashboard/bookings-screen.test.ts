@@ -113,7 +113,7 @@ describe("bookings-screen", () => {
     const bookings = [
       ...BOOKINGS,
       ...Array.from({ length: 18 }, (_, i) =>
-        booking({ id: `bk-later-${i}`, bookingTime: "21:00:00" }),
+        booking({ id: `bk-later-${i}`, contactName: `Guest ${i + 1}`, bookingTime: "21:00:00" }),
       ),
     ];
     const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });

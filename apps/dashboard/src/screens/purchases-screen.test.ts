@@ -84,15 +84,18 @@ it("returns lost list focus to Add purchase and respects focus moved elsewhere",
   expect(listRoot.activeElement).toBe(table);
   const elsewhere = document.createElement("button");
   host.append(elsewhere);
+  let focusBeforeHandoff: Element | null = null;
   const moveFocus = {
     hostUpdated: () => {
       el.removeController(moveFocus);
+      focusBeforeHandoff = listRoot.activeElement;
       elsewhere.focus();
     },
   };
   el.addController(moveFocus);
   host.style.inlineSize = "1280px";
   await expect.poll(() => listRoot.querySelector("wt-card")).toBeTruthy();
+  expect(focusBeforeHandoff).toBe(table);
   expect(document.activeElement).toBe(elsewhere);
 });
 

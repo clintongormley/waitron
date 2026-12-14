@@ -201,6 +201,7 @@ describe("purchase-list", () => {
 
     host.style.inlineSize = "320px";
     const words = regime.shadowRoot!.querySelector("span")!;
+    expect(getComputedStyle(words).getPropertyValue("text-wrap-mode")).toBe("wrap");
     expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
   });
 
