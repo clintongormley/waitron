@@ -1515,11 +1515,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   one-of-each round 13. Approved 24 Nov; 2 Dec.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
-  round 13. Approved 2 Dec. The restore waiting page's clock check is the till's Check the time
-  window (`wt-box-time-dialog`, no frame; owner, 13 Dec 2026, "reuse reuse reuse"), with the page's
-  language links inside that window at its top right while it is open, and Check again where the
-  till's correction step offers Close. The built window: owner approved landing 13 Dec 2026, 23:02
-  (A2020, #5900).
+  round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
+  the box's and this device's clocks are the till's Check the time window (`wt-box-time-dialog`, no
+  frame; owner, 13 Dec 2026, "reuse reuse reuse"). While it is open, the page's language links sit
+  inside it at its top right. Both readings show seconds, and Check again appears where the till's
+  correction step offers Close. First setup shows both readings in the venue's time zone, asks only
+  once These details are correct. is ticked when the clocks agree, and closes the window when it
+  asks for the setup password. The built window: owner approved landing 13 Dec 2026, 23:02 (A2020,
+  #5900); first setup's use: A2030 (#5988).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 
