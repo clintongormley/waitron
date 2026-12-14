@@ -1288,7 +1288,8 @@ spread into the bill read in one line; move an existing helper out of `parties.t
 **As built (2026-12-14, PR 2a-iii):** the four fields are added by `readTillPartyBills`
 (`apps/server/src/till-party-bills.ts`, from `apps/server/src/party-bill-reopen.ts`), not by
 `parties.ts`: the read needs the clock, fiscal backend and trading context that `readPartyBills` does
-not have; `parties.ts` is unchanged. `changedSinceLastClose` runs the close's own computation inside a
+not have; `parties.ts` gains only the `reopened` column its copied-bill check reads, and the tests
+are in `apps/server/src/party-bill-reopen.test.ts`. `changedSinceLastClose` runs the close's own computation inside a
 savepoint that is always rolled back (`withWriteUndone`). The three booleans are optional on the
 till's `PartyBill` until Task 3.1 makes them required (required, they break 41 till fixtures). Task
 2a.5 also refuses Pay later, taking a booking's payment off, Split a table moving single dishes,
