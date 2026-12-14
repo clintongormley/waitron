@@ -182,7 +182,7 @@ it("disables the set-menu order’s Send while the New order is sending or holds
   await expect.poll(() => send().disabled).toBe(true);
 });
 
-it("dismisses the discount picker to its bill menu trigger while waiting for current rows", async () => {
+it.each([false, true])("returns focus from a stale menu picker (all gone: %s)", async (allGone) => {
   const lines = [dailyLine("daily-1", 1), dailyLine("daily-2", 2)];
   const { el } = await mount({
     party: switcherParty,
@@ -191,16 +191,17 @@ it("dismisses the discount picker to its bill menu trigger while waiting for cur
   });
   await showView(el, "order", { ifShown: true });
   const picker = () => el.shadowRoot!.querySelector("[data-set-menu-discount-picker]");
-  expect(picker()).not.toBeNull();
   const order = page.elementLocator(el);
   const billMenu = el.shadowRoot!.querySelector("wt-row-actions[data-table-menu]");
   await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
   await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
-  await expect.element(order.getByRole("button", { name: /Daily menu 2/ })).toBeVisible();
+  (order.getByRole("button", { name: /Daily menu 2/ }).element() as HTMLElement).focus();
 
-  el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
+  const setMenus = allGone ? bill : { ...bill, setMenus: bill.setMenus.slice(0, 1) };
+  el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus })];
+  if (!allGone) el.revision = 1;
   await el.updateComplete;
-  expect(picker()).toBeNull();
+  expect(picker() === null).toBe(allGone);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(billMenu);
 
   el.lines = [...lines, savedDish("burger", 4, "Burger", { unitPriceGross: "20.00" })];

@@ -1111,6 +1111,7 @@ it("shows only the count on the menu's Order button until the box has priced the
 it("starts Pay from the set-menu bill's figure on a bill with set menus sent and another unsent", async () => {
   const getDraftPreview = vi.fn(async () => {
     const [dish] = screen.draftStore!.lines;
+    const menu = { setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" };
     return {
       billId: "wo-4",
       billRevision: 1,
@@ -1123,7 +1124,8 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
         { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
       ],
       menus: [
-        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+        ...["daily-1", "daily-2"].map((key) => ({ key, ...menu })),
+        { key: "projected-menu", ...menu },
       ],
       lines: [
         {
@@ -1156,6 +1158,9 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
   );
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
   await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
+  const picker = screen.shadowRoot!.querySelector("[data-set-menu-discount-picker]")!;
+  const labels = [...picker.querySelectorAll("wt-menu-row")].map((row) => row.label);
+  expect(labels.slice(1)).toEqual(["Daily menu 1", "Daily menu 2"]);
 });
 
 it("shows Pay without an amount from adding a set-menu dish until the box's price for it arrives", async () => {

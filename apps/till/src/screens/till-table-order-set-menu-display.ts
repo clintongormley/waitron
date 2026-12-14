@@ -120,8 +120,9 @@ export class TableOrderSetMenuDisplay {
       : nothing;
   }
 
-  get namedMenus(): readonly NamedBillMenu[] {
-    return [...billMenusByKind(this.#bill?.menus ?? []).values()].flatMap(namedBillMenus);
+  get namedSavedMenus(): readonly NamedBillMenu[] {
+    const saved = this.#bill?.menus.filter((menu) => menu.saved) ?? [];
+    return [...billMenusByKind(saved).values()].flatMap(namedBillMenus);
   }
 
   discountsAvailable(store: WorkingOrderStore | null): readonly NamedBillMenu[] {
@@ -136,7 +137,7 @@ export class TableOrderSetMenuDisplay {
       host.groupCommandBusy
     )
       return [];
-    return this.namedMenus.filter(({ menu }) => menu.saved);
+    return this.namedSavedMenus;
   }
 
   reset(): void {

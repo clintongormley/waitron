@@ -55,6 +55,21 @@ interface BillDocumentOptions {
 export class TableOrderBillDocuments {
   constructor(private readonly options: BillDocumentOptions) {}
 
+  closeStaleDiscountPicker(): void {
+    const active = (this.options.host.renderRoot as ShadowRoot).activeElement;
+    const picker = active?.closest("[data-set-menu-discount-picker]");
+    if (picker === null || picker === undefined) return;
+    const choices = this.options.setMenusToDiscount();
+    const focusedMenu = active
+      ?.closest("[data-discount-menu-key]")
+      ?.getAttribute("data-discount-menu-key");
+    if (
+      choices.length === 0 ||
+      (focusedMenu != null && !choices.some(({ menu }) => menu.key === focusedMenu))
+    )
+      picker.closest<WtRowActions>("[data-table-menu]")?.hide({ restoreFocus: true });
+  }
+
   actions(shown: PartyBill, tableMenu: TemplateResult, newBill: TemplateResult): TemplateResult {
     const { host } = this.options;
     const action = (name: string, key: StringKey, choose: () => void) =>
@@ -62,12 +77,6 @@ export class TableOrderBillDocuments {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.options.actionWindow.chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.items(shown);
-    const choices = this.options.setMenusToDiscount();
-    if (choices.length === 0)
-      (host.renderRoot as ShadowRoot).activeElement
-        ?.closest("[data-set-menu-discount-picker]")
-        ?.closest<WtRowActions>("[data-table-menu]")
-        ?.hide({ restoreFocus: true });
     const empty = emptyOpenBill(
       shown,
       host.lines.length,
@@ -107,7 +116,11 @@ export class TableOrderBillDocuments {
             (event, target) => this.options.fromMenu(event, () => this.options.discount(target)),
           )
         : nothing,
-      setMenuDiscountPicker(choices, this.options.fromMenu, this.options.discountSetMenu),
+      setMenuDiscountPicker(
+        this.options.setMenusToDiscount(),
+        this.options.fromMenu,
+        this.options.discountSetMenu,
+      ),
       owing(shown) &&
       !shown.leftUnpaid &&
       compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0

@@ -1281,7 +1281,7 @@ export class TillTableOrderScreen extends LitElement {
       discountFoot: () => {
         const discounts = screen.#discounts();
         const menuNames = new Map(
-          screen.#setMenu.namedMenus.map(({ menu, name }) => [menu.key, name]),
+          screen.#setMenu.namedSavedMenus.map(({ menu, name }) => [menu.key, name]),
         );
         return discountFoot({
           ...discounts,
@@ -1402,6 +1402,7 @@ export class TillTableOrderScreen extends LitElement {
     if (changed.has("busy") && this.busy) this.#actionWindow.actionsChanged();
     if (changed.has("busy")) this.#splitPanel.followBusyFocus();
     this.#setMenu.refresh();
+    this.#billDocuments.closeStaleDiscountPicker();
     this.#pay.clearPayUnsent(changed);
     if (changed.has("groups") || this.#heldGroupIds === undefined) {
       this.#heldGroupIds = heldGroupIds(this.groups);

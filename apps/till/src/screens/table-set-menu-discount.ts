@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { WtRowActions } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
@@ -27,11 +28,14 @@ export function setMenuDiscountPicker(
       <wt-menu-row label=${label} chevron>${tableActionIcon(key)}</wt-menu-row>
     </button>
     ${tableMenuSubheading(label)}
-    ${choices.map(
+    ${repeat(
+      choices,
+      ({ menu }) => menu.key,
       ({ menu, name }) =>
         html`<button
           type="button"
           data-row-choice
+          data-discount-menu-key=${menu.key}
           @click=${(event: Event) => {
             const billMenu = (event.currentTarget as HTMLElement).closest<WtRowActions>(
               "[data-table-menu]",

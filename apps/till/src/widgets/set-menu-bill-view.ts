@@ -20,7 +20,6 @@ import {
   setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
-import "./notice-warning-icon.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
