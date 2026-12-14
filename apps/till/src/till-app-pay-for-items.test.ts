@@ -2516,7 +2516,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await userEvent.click(payments);
       await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/payments`);
       expect(dialog(el)?.quiet).toBe(false);
-      expect(dialog(el)?.amountStep).toBeNull();
+      expect(inDialog(el, "[data-amount-pay]")).toBeNull();
 
       const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
       await press(el, '[data-payment-refund-ack="refund-1"]');

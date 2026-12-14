@@ -590,20 +590,17 @@ it.each([
   ]);
 });
 
-it("explains why recording waits when the bill now needs a receipt choice", async () => {
+it("explains why recording waits when a Counter share now needs a receipt choice", async () => {
   const el = await mount({
     quiet: true,
     counter: true,
-    way: "contribution",
-    amount: "120",
+    way: "whole",
     ownReceiptOffered: true,
     takesManualCard: true,
   });
-  await click(el, "[data-amount-continue]");
+  await splitAmong(el, 1);
   await showCardQuote(el, "120.00");
   await click(el, "[data-quiet-pay-manual]");
-  el.ownReceipt = null;
-  await el.updateComplete;
   expect(button(el, "[data-pay-continue]").disabled).toBe(false);
   el.balance = balanceOf({ total: "130.00", outstanding: "130.00" });
   await el.updateComplete;
