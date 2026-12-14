@@ -238,7 +238,7 @@ async function statementsToRead(billIds: string[]): Promise<number> {
   });
 }
 
-/** Every statement the venue database prepares or runs while answering the party's bill read. */
+/** Every SQL text handed to the venue database's `prepare` or `exec` while answering the party's bill read. */
 async function statementsOfBillRead(party: Party): Promise<string[]> {
   const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
   const exec = vi.spyOn(DatabaseSync.prototype, "exec");
@@ -249,6 +249,26 @@ async function statementsOfBillRead(party: Party): Promise<string[]> {
     prepare.mockRestore();
     exec.mockRestore();
   }
+}
+
+const writeVerbs = new Set(["insert", "update", "delete", "replace"]);
+
+/** The session check (`resolveSession`, `till-session.ts`) runs in `withTransaction`, which clears the change log before every commit, reads included (`packages/db/src/tenancy.ts`). */
+const changeLogDrain = "delete from change_log returning payload";
+
+/** The first keyword of `text`'s main statement, after any leading comments and `with …` clause. */
+function verbOf(text: string): string {
+  const body = text.replace(/^(\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*/, "").toLowerCase();
+  if (!/^with\b/.test(body)) return /^\w+/.exec(body)?.[0] ?? "";
+  let depth = 0;
+  for (const [token, verb] of body.matchAll(
+    /[()]|\b(select|values|insert|update|delete|replace)\b/g,
+  )) {
+    if (token === "(") depth++;
+    else if (token === ")") depth--;
+    else if (depth === 0) return verb!;
+  }
+  return "";
 }
 
 describe("the till's bill read of a bill's reopening", () => {
@@ -335,7 +355,7 @@ describe("the till's bill read of a bill's reopening", () => {
     expect(await storedOf(party.tabId)).toEqual(before);
   });
 
-  it("reads a reopened bill given a discount without pricing it in a savepoint or writing to it", async () => {
+  it("reads a reopened bill given a discount with no savepoint, and no write statement but the change-log drain", async () => {
     const party = await printedBill("Tarta", "Croquettes");
     await reopen(party.tabId);
     await tenPercentOff(party.tabId);
@@ -344,8 +364,23 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect(statements.filter((text) => /savepoint|release|rollback to/i.test(text))).toEqual([]);
     expect(
-      statements.filter((text) => /^\s*(insert|update|delete)\b[^;]*\bworking_order/i.test(text)),
+      statements.filter((text) => writeVerbs.has(verbOf(text)) && text.trim() !== changeLogDrain),
     ).toEqual([]);
+  });
+
+  it("tells a write statement from a read by its main statement, past a with clause", () => {
+    expect(
+      [
+        `delete from "bill_discounts" where "id" = ?`,
+        `insert into "adjustment_lines" ("id") values (?)`,
+        "replace into working_order_lines values (?)",
+        "insert or replace into t values (?)",
+        "/* note */ update t set a = 1",
+        "with x(a) as (select 1) insert into t select a from x",
+        "with recursive f(a) as (select 1 union select a from f) select a from f",
+        "with x as (select 1) values (1)",
+      ].map(verbOf),
+    ).toEqual(["delete", "insert", "replace", "insert", "update", "insert", "select", "values"]);
   });
 
   it("shows a bill closed again with a dish added as its printed corrected receipt", async () => {
