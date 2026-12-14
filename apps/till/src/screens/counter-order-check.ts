@@ -16,7 +16,6 @@ export async function checkCounterOrder(
   current: () => boolean,
   carry: (agreement: LateSend) => void,
   lateSend?: LateSend,
-  retry = false,
   clearInactive = false,
   carryAllergy?: (patch: AllergyPatch) => void,
 ) {
@@ -28,13 +27,10 @@ export async function checkCounterOrder(
     removed = false;
     const proceed = await askCounterDeadEnds(options.api(), store, options.counterZone(), {
       step,
-      proceedWithoutAnswer: !retry && step !== "pay",
-      unread:
-        step === "pay"
-          ? () => {
-              if (current()) options.say("sale.error");
-            }
-          : undefined,
+      proceedWithoutAnswer: false,
+      unread: () => {
+        if (current()) options.say(step === "pay" ? "sale.error" : "place.error");
+      },
       clearInactiveChoices: clearInactive,
       open: options.openDeadEnds,
       check: async ({ askName, numberedSend, needsPreparation, allergy, marked }) => {
@@ -66,8 +62,7 @@ export async function checkCounterOrder(
                     !allergy.snapshot?.ticks.some((tick) => tick.workingLineId === line.id)),
               )
             : undefined;
-        const askAllergy =
-          step === "pay" && allergy && (!allergy.snapshot?.answer || unassigned?.length);
+        const askAllergy = allergy && (!allergy.snapshot?.answer || unassigned?.length);
         if (askName || dining || late || askAllergy) {
           const n = newOrderItems(
             store.lines.filter((line) => !round || line.workingOrderLineId === undefined),

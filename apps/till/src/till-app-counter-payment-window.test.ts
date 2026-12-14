@@ -2416,6 +2416,7 @@ it.each(counterItemsPaidScenarios)(
             sends: true,
             needsPreparation: true,
             numbered: false,
+            allergy: { snapshot: null, dishes: [] },
             deadEnds: [
               {
                 key: "0",
@@ -2428,7 +2429,14 @@ it.each(counterItemsPaidScenarios)(
             ],
             stations: [{ id: "hot", name: "Hot kitchen", open: true }],
           })
-          .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+          .mockResolvedValue({
+            sends: true,
+            needsPreparation: true,
+            numbered: false,
+            deadEnds: [],
+            stations: [],
+            allergy: { snapshot: null, dishes: [] },
+          });
         let lockedDuringSend = false;
         sendCounterRound.mockImplementationOnce(async () => {
           lockedDuringSend = screen.store.editsLocked;
@@ -2436,13 +2444,15 @@ it.each(counterItemsPaidScenarios)(
         });
         await userEvent.click(foot("send")!);
         const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
-        await expect.poll(() => sheet()?.querySelector("wt-input")).toBeTruthy();
-        emit(sheet()!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
-        await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
         const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
         await expect.poll(routing).toBeTruthy();
         expect(sendCounterRound).not.toHaveBeenCalled();
         emit(routing()!, "dead-ends-continue", { choices: { "0": "hot" }, removed: [] });
+        await expect.poll(() => sheet()?.querySelector("wt-input")).toBeTruthy();
+        emit(sheet()!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
+        await expect.poll(() => sheet()?.querySelector("[data-allergy-none]")).toBeTruthy();
+        await userEvent.click(sheet()!.querySelector("[data-allergy-none]")!);
+        await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
         await expect.poll(() => el.shadowRoot!.textContent).toContain(t("place.unconfirmed"));
         expect(lockedDuringSend).toBe(true);
         expect(screen.store.editsLocked).toBe(true);
@@ -2498,7 +2508,9 @@ it.each(counterItemsPaidScenarios)(
       expect(sendCounterRound).toHaveBeenLastCalledWith(
         left.workingOrderId,
         expect.objectContaining({
-          ...(!phone ? { label: "Jo" } : {}),
+          ...(!phone
+            ? { label: "Jo", allergy: { party: { answer: "none", guests: [] }, ticks: [] } }
+            : {}),
           revision: phone ? 2 : 1,
           lines: [
             {

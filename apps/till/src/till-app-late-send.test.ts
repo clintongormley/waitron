@@ -2793,6 +2793,25 @@ describe("counter place and park", () => {
     await flush(el, 8);
   }
 
+  it("requires a readable check and saves None before the first Send", async () => {
+    const askSaleDeadEnds = numberedCheck(null).mockRejectedValueOnce(new TypeError("offline"));
+    const el = await counterBasket(parking({ askSaleDeadEnds }), PLACE);
+    await place(el);
+    expect(api.parkOrder).not.toHaveBeenCalled();
+    await place(el);
+    const sheet = windowOf(el)!.shadowRoot!;
+    expect(sheet.querySelector("h2")?.textContent).toBe("Send 2 dishes");
+    sheet.querySelector<HTMLElement>("[data-allergy-none]")!.click();
+    await flush(el);
+    sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+    await flush(el, 8);
+    expect(api.parkOrder!.mock.calls[0]![0].allergy).toEqual({
+      party: { answer: "none", guests: [] },
+      ticks: [],
+    });
+    expect(api.placeOrder).toHaveBeenCalledOnce();
+  });
+
   it("asks once for a name and a late agreement and saves both with Send", async () => {
     const askSaleDeadEnds = vi.fn().mockResolvedValue({
       sends: true,

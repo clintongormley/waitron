@@ -237,7 +237,6 @@ export class TillCounterPlacement {
             },
             undefined,
             false,
-            false,
             (patch) => {
               allergy = patch;
             },
@@ -539,7 +538,7 @@ export class TillCounterPlacement {
     invoice: string | undefined;
   };
 
-  #placeEditLock?: { id: string; visit: number; unlock: () => void };
+  #placeEditLock?: { allergy?: AllergyPatch; id: string; visit: number; unlock: () => void };
 
   #releasePlaceEditLock(): void {
     this.#placeEditLock?.unlock();
@@ -592,6 +591,7 @@ export class TillCounterPlacement {
       session === options.operatorSession() &&
       api === options.api() &&
       basketVisit === options.store.loadGeneration;
+    let allergy = round ? this.#heldPlaceEditLock()?.allergy : undefined;
     const check = (step: "edit" | "place") =>
       checkCounterOrder(
         options,
@@ -601,8 +601,10 @@ export class TillCounterPlacement {
           lateSend = joinedAgreement(lateSend, answer);
         },
         lateSend,
-        refusalRetry,
         clearInactiveChoices,
+        (patch) => {
+          allergy = patch;
+        },
       );
     const basketLines = [...options.store.lines];
     if (!refusalRetry) options.say(undefined);
@@ -651,7 +653,7 @@ export class TillCounterPlacement {
         const payload = options.basketPayload();
         if (options.store.persisted) {
           if (
-            !(await this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId)) ||
+            !(await this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId, allergy)) ||
             !current()
           )
             return;
@@ -666,6 +668,7 @@ export class TillCounterPlacement {
             lines,
             label,
             dining: options.store.dining,
+            ...(allergy && { allergy }),
             ...(options.store.kitchenNote === null
               ? {}
               : { kitchenNote: options.store.kitchenNote }),
@@ -676,7 +679,9 @@ export class TillCounterPlacement {
           if (!current()) return;
           options.setSavedCounterFlow(parked?.serviceMode);
           if (parked.behind) {
-            if (!(await this.saveOverReplay(id, lines, rows, label, lateSend, closedZoneId)))
+            if (
+              !(await this.saveOverReplay(id, lines, rows, label, lateSend, closedZoneId, allergy))
+            )
               return;
           } else if (
             !(await options.counterKitchenNote.adoptCreated(id, basketVisit, session, "park"))
@@ -706,6 +711,7 @@ export class TillCounterPlacement {
       reachedPlace = true;
       if (round) {
         await options.counterRound.send(api, options.store, {
+          ...(allergy && { allergy }),
           ...(options.store.label ? { label: options.store.label } : {}),
           expectedEdit: options.counterExpectedEdit(id),
           lateSend,
@@ -736,6 +742,7 @@ export class TillCounterPlacement {
       if (reachedPlace) {
         if (isNetworkFailure(error))
           this.#placeEditLock = {
+            allergy,
             id,
             visit: basketVisit,
             unlock: options.store.lockEdits(),

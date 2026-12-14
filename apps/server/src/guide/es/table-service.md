@@ -853,13 +853,14 @@ vuelve a la cuenta.
 
 Si al pulsar **Cobrar** o **Enviar** se te pide un **Nombre para recoger**, escribe el nombre
 que usarás para avisar al cliente cuando el pedido esté listo. Comprueba si es **Para tomar aquí**
-o **Para llevar** cuando aparezcan las dos opciones. Si al **Cobrar** se te pregunta por las
-alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada persona y los
+o **Para llevar** cuando aparezcan las dos opciones. Si al **Cobrar** o **Enviar** se te pregunta por
+las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada persona y los
 alérgenos que evita y marca sus platos. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
 Si en tu mostrador se cobra después de enviar, puedes añadir más platos al pedido enviado. Pulsa
-**Enviar** para mandar la nueva ronda a cocina. Si acabas de cobrar algunos platos, puedes elegir
+**Enviar** para mandar la nueva ronda a cocina. Si ya anotaste las alergias de un cliente,
+marca sus nuevos platos cuando se te pida. Si acabas de cobrar algunos platos, puedes elegir
 el siguiente plato junto a **Pagado** en una pantalla ancha. En un teléfono, elige **Volver al**
 número del pedido y luego **Carta**. Los platos pagados siguen en su propia cuenta. Envía o quita
 los platos sin enviar antes de cobrar de nuevo.
