@@ -814,6 +814,10 @@ export class ContentTranslationsDialog extends LitElement {
     const action = this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;
+    const pageButtons =
+      !!reader?.canNext ||
+      !!reader?.canPrevious ||
+      (!this.languageView && reader?.page?.rows.length !== 0);
     const regionalView = this.languageView && isRegionalContentLanguage(this.language);
     const language = this.#name(this.language, currentLocale().startsWith("en"));
     const intro = !this.languageView
@@ -1104,13 +1108,10 @@ export class ContentTranslationsDialog extends LitElement {
               ${this.#reviews()} ${this.#suggestionNotes()}
               ${reader.page?.rows.length === 0 ? html`<div data-test="complete">${emptyReadMessage(this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: this.#name(this.missing, false) }))}</div>` : nothing}
               ${
-                !this.languageView ||
-                reader.canNext ||
-                reader.canPrevious ||
-                reader.suggestions?.next
+                pageButtons || reader.suggestions?.next
                   ? html`<div class="pages">
                       ${
-                        !this.languageView || reader.canNext || reader.canPrevious
+                        pageButtons
                           ? html`<wt-button
                                 data-test="previous"
                                 variant="secondary"

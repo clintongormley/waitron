@@ -226,6 +226,9 @@ describe("staged translation dialog", () => {
       );
       await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
       expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(sentence);
+      expect(q(el, ".pages")).toBeNull();
+      expect(q(el, "[data-test=previous]")).toBeNull();
+      expect(q(el, "[data-test=next]")).toBeNull();
     },
   );
   it("puts a name and a language tag holding a replacement pattern in as written", async () => {
