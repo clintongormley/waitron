@@ -963,6 +963,71 @@ it("keeps every row's words at their width and height beside a long party name a
   }
 });
 
+it.each([
+  "Window table by the covered courtyard entrance",
+  "Garden terrace by the large olive tree",
+])(
+  "wraps a long table name and keeps every row's words and buttons on a 390 px screen (%s)",
+  async (label) => {
+    const phoneFont = await loadPhoneFont();
+    try {
+      await pageAt(390, 844);
+      const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [
+          seated({
+            label,
+            shortName: label,
+            timingBand: "overdue",
+            waitingSince: new Date(now - 12 * 60_000).toISOString(),
+          }),
+          seated(
+            {
+              id: "t7",
+              label: "7",
+              signals: [quietWarning(new Date(now - 14 * 60_000).toISOString())],
+            },
+            { id: "v7", tableIds: ["t7"] },
+          ),
+        ],
+        zones: [zone],
+        handheld: true,
+        useFloorFooter: true,
+        canAnswerWarnings: true,
+        now,
+      });
+      host.id = "app";
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await expect.element(page.getByRole("button", { name: /Snooze 5 min/ })).toBeVisible();
+      const rows = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > .floor-job"),
+      ];
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        const bounds = row.getBoundingClientRect();
+        const words = row.querySelector<HTMLElement>(".floor-job-words")!.getBoundingClientRect();
+        expect.soft(words.width).toBeGreaterThanOrEqual(150);
+        expect.soft(words.right).toBeLessThanOrEqual(bounds.right);
+        for (const button of row.querySelectorAll("wt-button"))
+          expect.soft(button.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+      }
+      const name = rows[0]!.querySelector<HTMLElement>(".floor-job-name")!;
+      expect(name.textContent).toBe(label);
+      const lines = document.createRange();
+      lines.selectNodeContents(name);
+      const tops = new Set([...lines.getClientRects()].map(({ top }) => Math.round(top)));
+      expect.soft(tops.size).toBeGreaterThan(1);
+      expect.soft(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+      expect
+        .soft(name.getBoundingClientRect().right)
+        .toBeLessThan(rows[0]!.querySelector(".floor-job-words")!.getBoundingClientRect().left);
+    } finally {
+      cleanupWidgets();
+      document.fonts.delete(phoneFont);
+      await resetPage();
+    }
+  },
+);
+
 it("keeps the job's words whole above Snooze at 320 px in Spanish", async () => {
   const priorLocale = currentLocale();
   const phoneFont = await loadPhoneFont();

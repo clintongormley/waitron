@@ -642,13 +642,8 @@ export const floorJobListStyles = css`
   .floor-job-rows {
     --floor-job-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     display: grid;
-    /* The name column's track also holds the row's colour edge and the button's padding. */
-    grid-template-columns:
-      minmax(
-        calc(2.5 * var(--floor-job-name-size) + 1.5 * var(--wt-space-1) + var(--wt-space-3)),
-        max-content
-      )
-      minmax(0, 1fr) auto;
+    /* The cap keeps a long name from taking the room of every row's words and buttons. */
+    grid-template-columns: fit-content(33%) minmax(0, 1fr) auto;
     column-gap: calc(2.5 * var(--wt-space-1));
   }
   .floor-job-rows > .floor-job {
@@ -670,9 +665,9 @@ export const floorJobListStyles = css`
     padding-inline-start: 0;
   }
   .floor-job-name {
+    min-inline-size: calc(2.5 * var(--floor-job-name-size));
     font-size: var(--floor-job-name-size);
     font-weight: var(--wt-font-weight-bold);
-    white-space: nowrap;
   }
   .floor-job-words {
     font-size: var(--wt-font-size-md);
