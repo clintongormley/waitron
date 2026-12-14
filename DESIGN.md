@@ -644,9 +644,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
   Pass, Make now, the late-send window), the Counter's list, the floor's job list, the order
   screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
-  parked on the Counter, the extras on the basket's rows, unsent and sent, and the extras in Last
-  added use it, as do:
-  - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there;
+  parked on the Counter, the extras on the basket's rows, unsent and sent, and Last added, its
+  dishes (`2 × Paella`, the name alone for one, `0,5 kg Pulpo`) and their extras, use it, as do:
+  - Items Pay's list, picked dishes and priced review, including a set menu's count and breakdown
+    there;
   - the bill's read-only list when the order's portions cannot load (`2 × Burger`, `250 ml Juice`,
     and a single counted dish by its name alone, `Steak`), each extra on its own smaller, muted
     line with its amount for one dish (`2 × Cheese`, `0.25 kg Water`);
@@ -663,11 +664,9 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
   takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
-  Cheese, reads `2 × Cheese`. Other screens and receipts still write their own forms and move to
-  it: Last added's count for a dish no longer offered or a set menu's dish sold by the unit
-  (`Paella ×2`), a set menu's count in Items Pay, the extras on an ordinary set menu's bill, which
-  show the name alone, and receipts (`0,350 kg Pescado`, an extra as `x2`) (A1913, #5993, #6011,
-  #6079).
+  Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the extras on an
+  ordinary set menu's bill, which show the name alone, receipts and invoices (`0,350 kg Pescado`,
+  an extra as `x2`) and the printed bill (A1913, #5993, #6011, #6069, #6079).
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
@@ -983,7 +982,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Expand and collapse
 
 - **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
-- **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a small filled triangle pointing right closed and down open (the order screen's Done and its folded courses, A1984 boards `b1`, `b6`).
+- **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a small filled triangle pointing right closed and down open, beside the first line of the title when the title wraps (the order screen's Done and its folded courses, A1984 boards `b1`, `b6`; the first-line placement, the watcher, 14 Dec 2026 23:20, A1984, since the frames draw only one-line titles).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#expand-and-collapse)).
 
 ### Status badges and count badges
