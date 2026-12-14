@@ -463,10 +463,8 @@ import type {
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
 import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
-import {
-  DifferentPeopleAsk,
-  renderMergeInvoiceQuestion,
-} from "./screens/table-bill-confirmations.js";
+import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
+import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.js";
 import {
   billLabel,
   billName,
@@ -2364,7 +2362,7 @@ export class TillApp extends LitElement {
     limit: () => this.#simplifiedInvoiceLimit,
     shownBill: () => this.activeTabId,
     partyBills: () => this.partyBills,
-    billTotal: async (billId) => (await this.api.getBillBalance(billId)).total,
+    billBalance: (billId) => this.api.getBillBalance(billId),
     rereadFailed: () => {
       this.errorKey = "table.reread_failed";
     },
