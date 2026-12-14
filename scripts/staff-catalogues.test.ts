@@ -351,6 +351,13 @@ it("keeps the Galician hour inflection wherever the till adds a time article", (
   }
 });
 
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "keeps the time-order refusal to one sentence in %s",
+  (locale) => {
+    expect(hoursText(locale, "attendance.time_order").split(". ")).toHaveLength(1);
+  },
+);
+
 const tillHoursAndDrawerCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(attendance|correction|waiter_float)\./.test(code),
