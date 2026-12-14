@@ -175,7 +175,12 @@ jobs scroll" fails now and then: `apps/till/src/till-app-device-zones.test.ts`**
 [#5376](https://github.com/clintongormley/waitron/pull/5376), A1761-3). On 2026-12-07 lane A ran the
 whole file on a throwaway checkout of `main` at `485dae3e24` five times: one run had 1 failed of 181.
 On A1891's branch it failed 2 of 6 whole-file runs and passed alone twice. The failure message was not
-kept; the next sighting should save it. Not yet diagnosed.
+kept; the next sighting should save it. Not yet diagnosed. CI sighting, 14 Dec, PR #5885 at
+`afefa5c45a` (run 49245232747, job `test-till (9)`), a different case in the same "a handheld's zones"
+block: "shows the Floor transfer action for saved bill" timed out after 14.6 s clicking "Bills and cash"
+because the Zones `wt-row-actions` bottom sheet intercepted the press, after which the button was "not
+visible". The branch changes no zone or floor file, and the file passed 192 of 192 three times locally
+at that head.
 
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
