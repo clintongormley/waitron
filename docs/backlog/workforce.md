@@ -146,7 +146,6 @@ hours is one window holding the whole day, or, from a till use, the choices that
 My hours. Still to build:
 
 - **The rota-shift card's Fix my hours** opens the whole-day window.
-- **I'm not working** at sign-in for a person who is clocked out, recording no till use.
 
 ## Decisions and deliberate limits
 
