@@ -54,9 +54,9 @@ function scopeOf(scope: PendingScope | undefined): SQL {
 }
 
 /**
- * Every open or placed bill with no sale that holds a pending discount, in `scope` or venue-wide,
- * worked out once by `workOutHeldBill`, the working-out the bill's owed figure
- * (`storedOrderFigures`) takes off.
+ * Every open or placed bill that holds a pending discount and has no sale or is reopened, in
+ * `scope` or venue-wide, worked out once by `workOutHeldBill`: the bills, and the working-out,
+ * whose discounts the bill's owed figure (`storedOrderFigures`) takes off.
  */
 export async function readPendingOff(tx: Transaction, scope?: PendingScope): Promise<PendingOff> {
   // Starting from discounts bounds both joins to the bills and lines they name.
@@ -68,7 +68,9 @@ export async function readPendingOff(tx: Transaction, scope?: PendingScope): Pro
           cross join working_order_lines l on l.id = d.line_id) held
     cross join working_orders wo on wo.id = held.bill
     where wo.status in ('open', 'placed')
-      and not exists (select 1 from sales s where s.working_order_id = wo.id)
+      and (not exists (select 1 from sales s where s.working_order_id = wo.id)
+        or exists (select 1 from bill_reopenings r
+                   where r.working_order_id = wo.id and r.closed_at is null))
       and ${scopeOf(scope)}
     order by wo.id`);
   if (rows.length === 0) return NO_PENDING_OFF;

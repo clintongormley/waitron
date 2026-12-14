@@ -305,6 +305,20 @@ describe("the till's bill read of a bill's reopening", () => {
     expect(await storedOf(party.tabId)).toEqual(before);
   });
 
+  it("takes a discount given while reopened off the bill's total and outstanding, and lists it", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await tenPercentOff(party.tabId);
+
+    const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${party.partyId}/bills`);
+    ok(read);
+    const bill = (read.json as unknown as Record<string, unknown>[]).find(
+      (row) => row.workingOrderId === party.tabId,
+    )!;
+    expect(bill).toMatchObject({ total: "25.20", outstanding: "25.20" });
+    expect(bill.discounts).toEqual([expect.objectContaining({ id: expect.any(String) })]);
+  });
+
   it("shows a reopened bill given a discount as changed, writing nothing", async () => {
     const party = await printedBill("Tarta", "Croquettes");
     await reopen(party.tabId);
