@@ -97,13 +97,16 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
-  it("marks where a refusal makes room: the summary with no action rows, else the action rows alone", async () => {
+  it("marks where a refusal makes room: one block holding the summary and the slip button with no action rows, else the action rows alone", async () => {
     const plain = await mount();
+    plain.paymentSlip = { print: () => {} };
+    await plain.updateComplete;
     const root = plain.shadowRoot!;
     expect(root.querySelector(".actions")).toBeNull();
-    expect([...root.querySelectorAll("[data-refusal-steps]")]).toEqual([
-      root.querySelector(".summary"),
-    ]);
+    const marked = [...root.querySelectorAll("[data-refusal-steps]")];
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.contains(root.querySelector(".summary"))).toBe(true);
+    expect(marked[0]!.contains(root.querySelector("[data-print-payment-slip]"))).toBe(true);
     cleanupWidgets();
     const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
     const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];

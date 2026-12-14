@@ -60,6 +60,7 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
+import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -2338,6 +2339,48 @@ it("a reader payment the box takes for less than the bill owes offers its paymen
   });
   slip.click();
   await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-52", "part"));
+});
+
+it("at 390×844 a second reader payment left unanswered after a part payment keeps the bill's lines and its payment slip clear of the refusal's box", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const { el } = await findBill(
+    [
+      () =>
+        json({
+          outcome: "received",
+          payment: cardPaymentOf({ id: "part", applied: "20.00", entry: "reader" }),
+          balance: { ...owing, received: "20.00", outstanding: "32.00" },
+        }),
+      () => readerAnswer("timeout"),
+    ],
+    {},
+    {
+      smallScreen: true,
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
+    },
+  );
+  const first = await openPay(el);
+  emit(first, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  const root = () => windowOf(el)!.shadowRoot!;
+  await vi.waitFor(() => expect(root().querySelector("[data-print-payment-slip]")).not.toBeNull());
+  const again = await openPay(el);
+  emit(again, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(again.refusal?.code).toBe("card_timeout"));
+  emit(again, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await vi.waitFor(() => expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered"));
+
+  const box = await shownFootRefusal(windowOf(el)!);
+  const top = box.getBoundingClientRect().top;
+  for (const shown of [".summary", "[data-print-payment-slip]"])
+    expect(
+      top - root().querySelector(shown)!.getBoundingClientRect().bottom,
+      shown,
+    ).toBeGreaterThanOrEqual(15.5);
 });
 
 it("Cash refused for unsent dishes on a bill named Lucy says so on Pay by that name", async () => {
