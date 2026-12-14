@@ -7,6 +7,10 @@
 
 ## Move one flow
 
+This move is smaller than 1,000 lines because the neighbouring identity and clocking code serves the whole app.
+The zone read in `readStartingOffers` stays in the app because sign-in needs the selection before it chooses the opening tab and loads offers, and handles a failed read differently on a handheld.
+
+
 Lane F · SPLIT-TILL-APP-REST · PR 55. Move the code mechanically and preserve its behavior. Allow three hours to open the PR, with 45 minutes each for the baseline and move, checks, review, and fixes and push. Get the lane’s plan review before building.
 
 1. Move the zone methods in `apps/till/src/till-app.ts` (6103–6256), queued selection and setup, and their reset into `apps/till/src/screens/till-device-settings.ts`. Keep `DeviceSettings(host, callbacks)`. Extend the existing callbacks object without unpacking it. Use closures because navigation, time and Floor initialise later. Use live getters and setters for the app’s reactive fields. Keep setup numbering, general profile setup and sign-in in the app. Preserve the poll and the order of reconciliation at basket changes, request completion and `updated`. After each await check abort, connection, session, API, device, profile, editor opening and write. Keep the unchanged-scope shortcut and retry a failed setup read on the next tick. A save replaces the queued selection and clears its setup. Sign-out clears both. Apply setup, payment mode and navigation in order when the basket, table and outgoing requests allow it. Block new picks in a narrowing zone and let the holding table send or remove only while its zone remains on the profile.
