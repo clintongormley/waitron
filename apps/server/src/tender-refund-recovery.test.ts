@@ -7,7 +7,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type RefundAnswer } from "@waitron/payments";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
-import { refundBillPayment } from "./bill-refunds.js";
+import { refundPayment } from "./bill-refunds.js";
 import { beginSettledTenderRefund } from "./tender-refunds.js";
 import {
   resumeTenderRefund,
@@ -103,7 +103,7 @@ it.each(["first send", "retry"] as const)(
   async (attempt) => {
     const bill = await billRefund();
     const submit = () =>
-      refundBillPayment(v.deps, v.cfg, bill.id, bill.paymentId, bill.request, v.operator);
+      refundPayment(v.deps, v.cfg, bill.id, bill.paymentId, bill.request, v.operator);
     if (attempt === "retry") {
       vi.spyOn(v.card, "sendRefund").mockResolvedValueOnce({
         kind: "uncertain",
@@ -150,7 +150,7 @@ it.each(["first send", "retry"] as const)(
 it("recovers bill and receipt refunds in one pass and saves the retry time", async () => {
   const bill = await billRefund();
   vi.spyOn(v.card, "sendRefund").mockResolvedValue({ kind: "uncertain", reason: "network" });
-  const { refund: pendingBill } = await refundBillPayment(
+  const { refund: pendingBill } = await refundPayment(
     v.deps,
     v.cfg,
     bill.id,
@@ -447,7 +447,7 @@ describe("bill refund admission", () => {
       before = v.snapshot(),
       sends = v.card.refundCalls.length;
     await expect(
-      refundBillPayment(
+      refundPayment(
         { ...v.deps, admission: closed("invalid") },
         v.cfg,
         t.id,
@@ -471,14 +471,7 @@ describe("bill refund admission", () => {
     });
     try {
       await expect(
-        refundBillPayment(
-          { ...v.deps, admission },
-          v.cfg,
-          t.id,
-          t.paymentId,
-          t.request,
-          v.operator,
-        ),
+        refundPayment({ ...v.deps, admission }, v.cfg, t.id, t.paymentId, t.request, v.operator),
       ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
     } finally {
       send.mockRestore();
@@ -559,7 +552,7 @@ describe("refund recovery under a clock before 28-10-2024", () => {
     const send = vi
       .spyOn(v.card, "sendRefund")
       .mockResolvedValue({ kind: "uncertain", reason: "network" });
-    await refundBillPayment(v.deps, v.cfg, t.id, t.paymentId, t.request, v.operator);
+    await refundPayment(v.deps, v.cfg, t.id, t.paymentId, t.request, v.operator);
     send.mockRestore();
     const [refund] = await v.db
       .select()

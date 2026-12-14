@@ -1,0 +1,243 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  readVenueClock,
+  refunds,
+  sales,
+  tenders,
+  unpaidDepartures,
+  withTransaction,
+} from "@waitron/db";
+import { computeDailyClose } from "@waitron/reporting";
+import { businessDayAt } from "@waitron/shared";
+import { findPaymentByBillPayment } from "@waitron/payments";
+import { readBillBalance } from "./bill-balance.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  partyRevisionOf,
+  provisionBillVenue,
+  seatedWith,
+  send,
+  statusOf,
+  tendersOfBill,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import "./errors.js";
+
+// One refund window (plan Task 4a.2): the bill's refund route gives money back from a payment on a
+// settled bill through the tender it became, and may leave the bill owing (O14); frame 8's Pay and
+// Record unpaid departure then take or record what it owes, filing nothing.
+let venue: BillVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+  },
+});
+
+const ADMIN_PIN = () => ({ personId: venue.adminId, pin: "1234" });
+
+async function pay(billId: string, method: "cash" | "card", amount: string) {
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount,
+      method,
+      ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
+      applied: amount,
+      tip: "0.00",
+    },
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return (answer.json.payment as { id: string }).id;
+}
+
+function refund(billId: string, paymentId: string, applied: string, submissionId = randomUUID()) {
+  return send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+    {
+      submissionId,
+      appliedAmount: applied,
+      tipAmount: "0.00",
+      reason: "Customer asked for money back",
+      override: ADMIN_PIN(),
+    },
+  );
+}
+
+/** A €30.00 table bill (Octopus, Croquettes) paid by one €30.00 card, settled. */
+async function settledCardBill() {
+  const party = await seatedWith(venue, "Octopus", "Croquettes");
+  const cardId = await pay(party.tabId, "card", "30.00");
+  expect(await statusOf(venue, party.tabId)).toBe("settled");
+  return { ...party, cardId };
+}
+
+const tenderRefundsOf = (billId: string) =>
+  venue.db.all<{
+    id: string;
+    tender_id: string;
+    bill_payment_id: string | null;
+    applied_amount: number;
+  }>(
+    sql`select r.id, r.tender_id, r.bill_payment_id, r.applied_amount from refunds r
+        join sales s on s.id = r.sale_id where s.working_order_id = ${billId}`,
+  );
+
+const salesCount = () => venue.db.$count(sales);
+
+/** Today's cash-up: the cash this venue's device took, net of what it gave back, in euros. */
+async function cashTakenToday(): Promise<string | undefined> {
+  return withTransaction(venue.db, async (tx) => {
+    const clock = await readVenueClock(tx);
+    const close = await computeDailyClose(tx, {
+      cutoverChanges: [],
+      nodeIds: [venue.cfg.nodeId],
+      businessDay: businessDayAt(clock, new Date()),
+      timeZone: clock.timeZone,
+      dayCutover: clock.dayCutover,
+    });
+    return close.cash.byOrigin
+      .flatMap((origin) => origin.byMethod)
+      .find((line) => line.method === "cash")?.amount;
+  });
+}
+
+describe("a refund of a payment on a settled bill", () => {
+  it("gives €10 of a €30 card back to the card through its tender, and the bill then owes €10", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    const [tender] = await inTx(venue, (tx) =>
+      tx.select().from(tenders).where(eq(tenders.billPaymentId, cardId)),
+    );
+    const capture = await inTx(venue, (tx) => findPaymentByBillPayment(tx, cardId));
+    const filed = fiscalRecordCount(venue);
+
+    const answer = await refund(tabId, cardId, "10.00");
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      refund: { paymentId: cardId, state: "completed", appliedAmount: "10.00" },
+      balance: { status: "settled", outstanding: "10.00", overpaid: "0.00" },
+    });
+    const rows = tenderRefundsOf(tabId);
+    expect(rows).toEqual([
+      {
+        id: expect.any(String),
+        tender_id: tender!.id,
+        bill_payment_id: null,
+        applied_amount: 1000,
+      },
+    ]);
+    expect(venue.card.refundCalls.filter((call) => call.refundId === rows[0]!.id)).toEqual([
+      expect.objectContaining({ processorRef: capture!.paymentRef, amount: "10.00" }),
+    ]);
+    expect(fiscalRecordCount(venue)).toBe(filed);
+  });
+
+  it("answers the same request sent twice with one refund", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    const submissionId = randomUUID();
+
+    const first = await refund(tabId, cardId, "10.00", submissionId);
+    const second = await refund(tabId, cardId, "10.00", submissionId);
+
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    expect((second.json.refund as { id: string }).id).toBe(
+      (first.json.refund as { id: string }).id,
+    );
+    const rows = tenderRefundsOf(tabId);
+    expect(rows).toHaveLength(1);
+    expect(venue.card.refundCalls.filter((call) => call.refundId === rows[0]!.id)).toHaveLength(1);
+  });
+
+  it("refuses a refund on a reopened bill", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+
+    const answer = await refund(tabId, cardId, "10.00");
+
+    expect(answer.status).toBe(409);
+    expect(answer.json.code).toBe("bill.reopened");
+    expect(tenderRefundsOf(tabId)).toEqual([]);
+  });
+});
+
+describe("a settled bill a refund left owing", () => {
+  it("takes €10 cash as a received payment with no tender, and then reads paid", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    const tendersBefore = await tendersOfBill(venue, tabId);
+    const filed = fiscalRecordCount(venue);
+    const cashBefore = Number((await cashTakenToday()) ?? "0");
+
+    const cashId = await pay(tabId, "cash", "10.00");
+
+    const [cash] = venue.db.all<{ state: string }>(
+      sql`select state from bill_payments where id = ${cashId}`,
+    );
+    expect(cash).toEqual({ state: "received" });
+    expect(await tendersOfBill(venue, tabId)).toEqual(tendersBefore);
+    expect(
+      await inTx(venue, (tx) => tx.select().from(tenders).where(eq(tenders.billPaymentId, cashId))),
+    ).toEqual([]);
+    expect(await inTx(venue, (tx) => readBillBalance(tx, tabId, { now: null }))).toMatchObject({
+      status: "settled",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    expect(fiscalRecordCount(venue)).toBe(filed);
+    expect(Number(await cashTakenToday())).toBe(cashBefore + 10);
+  });
+
+  it("records an unpaid departure for the €10 it owes, filing nothing", async () => {
+    const { tabId, partyId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    const filed = fiscalRecordCount(venue);
+    const issued = await salesCount();
+    const refundsBefore = await venue.db.$count(refunds);
+
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${partyId}/unpaid-departure`,
+      {
+        billId: tabId,
+        expectedPartyRevision: await partyRevisionOf(venue, tabId),
+        expectedEdits: [],
+        reason: "Guest left without paying",
+        override: ADMIN_PIN(),
+      },
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json.departures).toEqual([
+      expect.objectContaining({ workingOrderId: tabId, amount: "10.00" }),
+    ]);
+    const recorded = await inTx(venue, (tx) =>
+      tx.select().from(unpaidDepartures).where(eq(unpaidDepartures.workingOrderId, tabId)),
+    );
+    expect(recorded).toMatchObject([{ amount: 1000 }]);
+    expect(fiscalRecordCount(venue)).toBe(filed);
+    expect(await salesCount()).toBe(issued);
+    expect(await venue.db.$count(refunds)).toBe(refundsBefore);
+    expect(await statusOf(venue, tabId)).toBe("settled");
+  });
+});

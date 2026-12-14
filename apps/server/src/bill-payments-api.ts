@@ -42,7 +42,7 @@ import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-deli
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import {
   readRefundPayment,
-  refundBillPayment,
+  refundPayment,
   refundProvidersOf,
   refundTender,
 } from "./bill-refunds.js";
@@ -793,7 +793,7 @@ export function mountBillPaymentsApi(
       const refund = parseRefund(body);
       const saleCfg = sendingCfg(cfg, c, session.device);
       return c.json(
-        await refundBillPayment(
+        await refundPayment(
           {
             ...fiscal,
             cfg: saleCfg,

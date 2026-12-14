@@ -14,7 +14,7 @@ import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
 import { settlePendingBillPayments, settleFromProviderRow } from "./bill-payments-loop.js";
-import { refundBillPayment } from "./bill-refunds.js";
+import { refundPayment } from "./bill-refunds.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
@@ -473,12 +473,12 @@ describe("bill payment admission and issue clocks", () => {
       tipAmount: "0.00",
       reason: "Goodwill",
     };
-    const first = await refundBillPayment(v.deps, v.cfg, id, paid.payment.id, req, v.operator);
+    const first = await refundPayment(v.deps, v.cfg, id, paid.payment.id, req, v.operator);
     expect(first.refund.state).toBe("pending");
     const now = vi.fn(() => v.deps.clock.now());
     const recordable = vi.spyOn(v.deps.backend, "refuseUntilRecordable");
 
-    await refundBillPayment(
+    await refundPayment(
       { ...v.deps, clock: { ...v.deps.clock, now } },
       v.cfg,
       id,
@@ -500,7 +500,7 @@ describe("bill payment admission and issue clocks", () => {
     );
     const before = v.snapshot();
     await expect(
-      refundBillPayment(
+      refundPayment(
         { ...v.deps, admission: close("invalid") },
         v.cfg,
         id,

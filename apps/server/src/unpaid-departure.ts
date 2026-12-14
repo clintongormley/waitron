@@ -45,6 +45,8 @@ import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
+import { leaveSettledUnpaid } from "./settled-departure.js";
+import { settledBillOwing } from "./settled-bill-payable.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import {
@@ -96,6 +98,15 @@ export async function recordUnpaidDeparture(
   );
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
+  const [target] = await tx
+    .select({ status: workingOrders.status })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, req.billId));
+  if (target?.status === "settled" && (await settledBillOwing(tx, req.billId)) !== undefined)
+    return leaveSettledUnpaid(tx, cfg, partyId, req, {
+      operatorId: operator.personId,
+      authorizedBy,
+    });
   await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
   if (await isReopenedIn(tx, partyId, req.billId))
     throw new AppError("bill.reopened", { workingOrderId: req.billId });
@@ -359,7 +370,7 @@ export async function stopDepartureKitchen(
   return { kitchenBillIds, cancelledBillIds };
 }
 
-async function insertDeparture(
+export async function insertDeparture(
   tx: Transaction,
   workingOrderId: string,
   saleId: SaleId,
