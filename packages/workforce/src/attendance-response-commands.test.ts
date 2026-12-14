@@ -1697,3 +1697,19 @@ it("a whole-day request from a till-use question still cannot change another day
   ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
   expect(await snapshot()).toEqual(before);
 });
+it("a whole-day request with the shift's clock-in and clock-out answers a rota question, which is open again when the manager declines it", async () => {
+  const questionId = await question();
+  const value = await tillUseRequest(questionId, [
+    { target: { missingKind: "in" }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 },
+    { target: { missingKind: "out" }, at: "2026-01-05T23:30:00Z", offsetMinutes: 0 },
+  ]);
+  const result = await send(value);
+  expect(result.entryIds).toHaveLength(2);
+  expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
+  expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
+  await send(await command({ action: "decline", itemId: value.commandId }), manager);
+  expect(await resolvedBy(questionId)).toBeNull();
+  expect(
+    (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id),
+  ).toEqual([questionId]);
+});

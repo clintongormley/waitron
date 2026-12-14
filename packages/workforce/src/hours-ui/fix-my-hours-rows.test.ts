@@ -394,6 +394,35 @@ describe("Fix my hours rows", () => {
       expect(fixMyHoursOpening(tillUse, { ...evening, date: "2026-11-27" })?.day).toBeUndefined();
     });
 
+    it("opens the whole day read for a rota-shift card, keeping the shift and the venue's start of the day, and asking for nothing", () => {
+      const shift = {
+        startsAt: "2026-11-26T16:00:00.000Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2026-11-26T22:30:00.000Z",
+        endsOffsetMinutes: 60,
+      };
+      const rota = {
+        ...card("missing-times", ["in", "out"], null, []),
+        subject: { kind: "rota-shift" as const, ...shift },
+      };
+      expect(fixMyHoursDayToRead(rota)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(rota, evening)).toEqual({
+        day: evening,
+        missingKinds: [],
+        initialChanges: [],
+        rotaShift: { ...shift, dayStarts: "05:00" },
+      });
+      const unread = {
+        missingKinds: [],
+        initialChanges: [
+          { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
+        ],
+      };
+      expect(fixMyHoursOpening(rota, undefined)).toEqual(unread);
+      expect(fixMyHoursOpening(rota, { ...evening, date: "2026-11-27" })).toEqual(unread);
+    });
+
     it("opens nothing for a proposal or a clock-out card without its clock-out", () => {
       expect(fixMyHoursDayToRead(card("proposal", [], null))).toBeNull();
       expect(fixMyHoursOpening(card("proposal", [], null), evening)).toBeNull();

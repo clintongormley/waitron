@@ -19,6 +19,7 @@ import {
   attendanceInbox,
   attendanceItem,
   attendancePrompt,
+  attendanceRotaPrompt,
   attendanceTillUsePrompt,
 } from "../test/attendance-fixtures.js";
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
@@ -953,6 +954,46 @@ describe("till correction editors", () => {
     await vi.waitFor(() =>
       expect(f.api.getAttendanceInbox.mock.calls.length).toBeGreaterThan(reads),
     );
+  });
+
+  it("Fix my hours on a rota-shift card reads the day, offers that shift's Rota pill and sends both times with the question", async () => {
+    const f = await clockApp();
+    const rota = attendanceRotaPrompt({ personId: "p1" });
+    f.api.getAttendanceInbox
+      .mockResolvedValueOnce({ ...attendanceInbox([rota]), personId: "p1" })
+      .mockResolvedValue(empty());
+    dayOf(f, []);
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-prompt=rota] [data-edit]");
+    const editor = await correction(f.el);
+    expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-26", expect.anything());
+    const pill = await vi.waitFor(() => {
+      const pills = [
+        ...editor.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+          'wt-choice-tile[variant="pill"]',
+        ),
+      ];
+      expect(pills.map((tile) => tile.label)).toEqual(["Rota 17:00–23:30"]);
+      return pills[0]!;
+    });
+    await pill.updateComplete;
+    pill.shadowRoot!.querySelector("button")!.click();
+    await fillCorrection(f.el, "attendanceReason", "Forgot to clock in.");
+    await saveCorrection(f.el);
+    await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+    expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
+      commandId: expect.any(String),
+      expectedRevision: "revision",
+      action: "request",
+      questionId: "rota",
+      date: "2026-11-26",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-11-26T16:00:00.000Z", offsetMinutes: 60 },
+        { target: { missingKind: "out" }, at: "2026-11-26T22:30:00.000Z", offsetMinutes: 60 },
+      ],
+      reason: "Forgot to clock in.",
+    });
   });
 
   it("Fix my hours opens the recorded time, submits a reasoned change, then closes before refresh", async () => {

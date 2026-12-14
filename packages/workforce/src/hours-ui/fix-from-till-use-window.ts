@@ -18,8 +18,11 @@ import { validTime } from "./time.js";
 
 /** The date of a new clock-in typed for a till use, by the venue's business day: a time before the
  * day's start belongs to the morning after the work date, any other time to the work date. */
-export function tillUseClockInDate(workDate: string, tillUse: TillUse): (time: string) => string {
-  return (time) => (validTime(time) && time < tillUse.dayStarts ? nextDate(workDate) : workDate);
+export function tillUseClockInDate(
+  workDate: string,
+  { dayStarts }: Pick<TillUse, "dayStarts">,
+): (time: string) => string {
+  return (time) => (validTime(time) && time < dayStarts ? nextDate(workDate) : workDate);
 }
 
 /** The rows of the day for a choice: the day's own rows, with an empty clock-in and clock-out
