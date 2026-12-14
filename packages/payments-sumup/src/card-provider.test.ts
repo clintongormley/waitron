@@ -431,6 +431,29 @@ describe("SUMUP_CARD_PROVIDER.readers", () => {
       path: "/v0.1/merchants/MABC123/readers/rdr_x",
     });
   });
+  it("check asks the sealed merchant's reader and charges nothing on one that is not paired", async () => {
+    const seen: Seen[] = [];
+    const fetch = routedFetch(
+      {
+        "GET /v0.1/merchants/MABC123/readers/rdr_x": () =>
+          json(200, { id: "rdr_x", status: "processing" }),
+      },
+      seen,
+    );
+    const result = await SUMUP_CARD_PROVIDER.readers.check?.(await readerDeps(fetch), {
+      providerRef: "rdr_x",
+      reference: "db82e48f-669a-4888-8bb9-d5d052a49ebb",
+      admitMoney: async () => {},
+    });
+    expect(result).toEqual({
+      charge: "refused",
+      refund: "not_attempted",
+      reference: "db82e48f-669a-4888-8bb9-d5d052a49ebb",
+    });
+    expect(seen.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "GET /v0.1/merchants/MABC123/readers/rdr_x",
+    ]);
+  });
 });
 
 describe("SUMUP_CARD_PROVIDER without an injected fetch", () => {
