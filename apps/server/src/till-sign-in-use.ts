@@ -1,8 +1,9 @@
 import type { Transaction } from "@waitron/db";
 import { tillSessions } from "@waitron/identity";
 import { profileAllows } from "@waitron/layouts";
+import { staffActivity } from "@waitron/workforce";
 import { signInClockAction } from "@waitron/workforce/attendance-contract";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { DeviceBinding } from "./device-session.js";
 import { readTillClockState } from "./till-clock-state.js";
@@ -37,13 +38,28 @@ function record(
   });
 }
 
-/** Records a till session's sign-in as till use, at the session's stored opening time. */
+/** Records a till session's sign-in as till use, at the session's stored opening time, unless a
+ * recorded span already covers that time: a rota published since could otherwise file the same
+ * instant again under another shift. */
 export async function recordSignIn(
   recorder: AttendanceRecorder,
   tx: Transaction,
   session: SignedIn,
 ): Promise<void> {
-  await record(recorder, tx, session, await openedAt(tx, session.sessionId));
+  const at = await openedAt(tx, session.sessionId);
+  const second = new Date(Math.floor(Date.parse(at) / 1000) * 1000).toISOString();
+  const [covering] = await tx
+    .select({ id: staffActivity.id })
+    .from(staffActivity)
+    .where(
+      and(
+        eq(staffActivity.personId, session.personId),
+        lte(staffActivity.firstAt, second),
+        gte(staffActivity.lastAt, second),
+      ),
+    )
+    .limit(1);
+  if (covering === undefined) await record(recorder, tx, session, at);
 }
 
 /** A PIN login's sign-in counts as till use unless the till will ask the person to clock in: the

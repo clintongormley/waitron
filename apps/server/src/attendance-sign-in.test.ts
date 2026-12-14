@@ -6,14 +6,21 @@ import {
   deviceProfiles,
   devices,
   persons,
+  readVenueClock,
   withTransaction,
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { tillSessions } from "@waitron/identity";
-import { jobOrigin, PERSON_HEADER } from "@waitron/shared";
-import { WorkforceBackend, staffActivity } from "@waitron/workforce";
+import { businessDayBounds, jobOrigin, PERSON_HEADER } from "@waitron/shared";
+import {
+  WorkforceBackend,
+  readStaffActivityFacts,
+  rosterVersions,
+  shifts,
+  staffActivity,
+} from "@waitron/workforce";
 
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -187,6 +194,24 @@ describe("the PIN login reply's tillUseDeferred", () => {
     expect(await activity()).toHaveLength(1);
   });
 
+  it("is absent for a login half a second before the business day ends after a completed shift that day, and true just after it", async () => {
+    const day = await withTransaction(suite.db, async (tx) =>
+      businessDayBounds(await readVenueClock(tx), "2026-10-14"),
+    );
+    const start = Date.parse(day.startAt);
+    const end = Date.parse(day.endAt);
+    await clock(
+      ["clockIn", new Date(start + 3_600_000).toISOString()],
+      ["clockOut", new Date(start + 7_200_000).toISOString()],
+    );
+    vi.setSystemTime(new Date(end - 500));
+    expect(await reply(app())).toBeUndefined();
+    expect(await activity()).toHaveLength(1);
+    vi.setSystemTime(new Date(end + 500));
+    expect(await reply(app())).toBe(true);
+    expect(await activity()).toHaveLength(1);
+  });
+
   it("is absent on a till whose profile does not offer clocking in", async () => {
     await allowClockIn(false);
     expect(await reply(app())).toBeUndefined();
@@ -224,10 +249,48 @@ describe("POST /api/session/till-use", () => {
     expect(await activity()).toEqual(recorded);
   });
 
-  it("records nothing for a visit session", async () => {
+  it("records a sign-in once when a rota published between two calls puts its time in a shift", async () => {
+    const api = app();
+    const headers = { cookie: await signIn(api), [PERSON_HEADER]: OPERATOR };
+    expect((await tillUse(api, headers)).status).toBe(204);
+    const recorded = await activity();
+    const [week] = await suite.db
+      .insert(rosterVersions)
+      .values({
+        periodStart: "2026-10-12",
+        periodEnd: "2026-10-18",
+        status: "published",
+        publishedAt: "2026-10-14T12:10:00.000Z",
+      })
+      .returning({ id: rosterVersions.id });
+    await suite.db.insert(shifts).values({
+      personId: OPERATOR,
+      startsAt: "2026-10-14T11:00:00Z",
+      startsOffsetMinutes: 120,
+      endsAt: "2026-10-14T15:00:00Z",
+      endsOffsetMinutes: 120,
+      rosterVersionId: week!.id,
+    });
+    expect((await tillUse(api, headers)).status).toBe(204);
+    expect(await suite.db.select().from(staffActivity)).toHaveLength(1);
+    expect(await activity()).toEqual(recorded);
+    const evidence = await withTransaction(suite.db, async (tx) => {
+      const bounds = businessDayBounds(await readVenueClock(tx), "2026-10-14");
+      return readStaffActivityFacts(tx, { businessDay: "2026-10-14", ...bounds });
+    });
+    expect(evidence.map((fact) => [fact.personId, fact.at])).toEqual([
+      [OPERATOR, "2026-10-14T12:00:00.000Z"],
+    ]);
+  });
+
+  it("refuses a visit session as POST /api/session/visit/activity refuses a till session", async () => {
     const api = app();
     const headers = { cookie: await signIn(api, "/api/session/visit"), [PERSON_HEADER]: OPERATOR };
-    expect((await tillUse(api, headers)).status).toBe(204);
+    const used = await tillUse(api, headers);
+    expect([used.status, ((await used.json()) as { error: { code: string } }).error.code]).toEqual([
+      401,
+      "session.required",
+    ]);
     expect(await activity()).toEqual([]);
   });
 

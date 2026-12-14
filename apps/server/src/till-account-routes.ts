@@ -112,10 +112,10 @@ export function mountTillAccountRoutes(
   app.post("/api/session/till-use", (c) =>
     run(c, log, async () => {
       const session = await ownSession(c);
+      if (session.visit) throw new AppError("session.required", {});
       await withTransaction(deps.db, async (tx) => {
         await assertStillSignedIn(tx, session);
-        if (!session.visit && deps.attendance !== undefined)
-          await recordSignIn(deps.attendance, tx, session);
+        if (deps.attendance !== undefined) await recordSignIn(deps.attendance, tx, session);
       });
       return c.body(null, 204);
     }),
