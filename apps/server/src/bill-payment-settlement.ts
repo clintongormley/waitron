@@ -309,6 +309,7 @@ async function readyToIssue(
   const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
+  if (order.cancelled && !zero) return unpaid;
   if (zero && options.closeZero !== true && !advancesPaidAll && !issuedAfterRefund && !cancelled)
     return unpaid;
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;

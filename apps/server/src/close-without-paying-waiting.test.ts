@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
-import { orderAmendments, refunds, saleSettlements, sales, workingOrders } from "@waitron/db";
+import {
+  orderAmendments,
+  refunds,
+  saleSettlements,
+  sales,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { filedInvoiceOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -32,9 +39,8 @@ import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { insertContextlessLines } from "./testing/working-order.test-support.js";
 
-// A printed table bill with nothing served, cancelled while its guests' money is still held: it is
-// credited to zero at once, and waits until the last of the money has been given back.
 let venue: BillVenue;
 
 useVenueDb({
@@ -280,6 +286,7 @@ async function unprinted(...payments: Pay[]) {
 
 async function expectUnprintedWaiting(bill: Bill) {
   expect(await statusOf(venue, bill.tabId)).toBe("open");
+  expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
   expect((await familyBills(bill)).map((row) => row.workingOrderId)).toEqual([bill.tabId]);
 }
 
@@ -311,6 +318,20 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await expectUnprintedWaiting(bill);
     await giveBack(bill, ids[0]!, { tip: "1.00", manualConfirmed: true });
     await expectEndedUnsold(bill, before);
+  });
+
+  // Task 2 refuses every route that writes a dish onto a cancelled bill, so the dish is inserted.
+  it("issues nothing at a refund that leaves a dish on it exactly paid", async () => {
+    const { bill, ids, before } = await unprinted({ amount: "5.00" }, { amount: "1.50" });
+    const [{ productId }] = await venue.db
+      .select({ productId: workingOrderLines.productId })
+      .from(workingOrderLines)
+      .limit(1);
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId!]));
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    await expectUnprintedWaiting(bill);
+    expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
+    expect(recordCount()).toBe(before);
   });
 
   it("is refused while a card paying for some of its dishes is at the reader", async () => {

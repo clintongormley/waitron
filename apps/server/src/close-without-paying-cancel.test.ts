@@ -16,6 +16,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { reopenBill } from "./bill-reopen.js";
 import { requestBill } from "./bill-request.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { createPartyBill } from "./parties.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
@@ -559,6 +560,7 @@ describe("cancelling it", () => {
     });
     expect(await records(before)).toEqual([]);
     expect(await statusOf(venue, bill.tabId)).toBe("open");
+    expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
     expect(await billsOfParty(venue, bill.partyId)).toEqual([bill.tabId]);
   });
 
