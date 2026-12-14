@@ -259,6 +259,7 @@ import {
   paymentTaken,
   readItemsSource,
   readPendingTicket,
+  receivedContribution,
   settledTaken,
 } from "./state/items-paid.js";
 import {
@@ -10400,7 +10401,20 @@ export class TillApp extends LitElement {
     if (this.activeTabId === billId) this.billBalance = balance;
     const now = this.#billPayingNow(id);
     if (now !== null) {
-      this.billPaying = { ...now, balance };
+      let taken = now.taken;
+      if (
+        !this.handheldMode &&
+        now.surface === "table" &&
+        taken?.pending !== undefined &&
+        balance.status !== "settled" &&
+        sentAt >= this.#shownBalanceAt &&
+        sentAt > (this.#sendEndedAt.get(billId) ?? 0)
+      ) {
+        const payment = receivedContribution(balance, taken);
+        const dialog = this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
+        if (payment && dialog?.showsTaken) taken = settledTaken(payment, taken);
+      }
+      this.billPaying = { ...now, balance, taken };
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
     }
     const freed =

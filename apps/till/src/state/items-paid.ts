@@ -1,6 +1,6 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { PayLine, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
 import { moneyPlus } from "./bill-payment.js";
 import { portionGroups } from "./portion-groups.js";
@@ -87,6 +87,14 @@ export async function readPendingTicket(api: TillApi, billId: string) {
   } catch {
     return null;
   }
+}
+
+export function receivedContribution(balance: BillBalance | null, taken: PayTaken | null) {
+  if (taken?.paymentId === undefined || taken.slipBillId !== undefined) return undefined;
+  return balance?.payments.find(
+    ({ id, kind, state }) =>
+      id === taken.paymentId && kind === "contribution" && state === "received",
+  );
 }
 
 export function settledTaken(payment: BillPaymentView, taken: PayTaken): PayTaken {

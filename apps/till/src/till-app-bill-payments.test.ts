@@ -1,3 +1,4 @@
+import { liveReadFixture } from "../test/live-connection.js";
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
@@ -32,6 +33,7 @@ import {
   bill120,
   balanceOf,
   paymentOf,
+  cardPaymentOf,
   takenOf,
   cash,
   invoiceOf,
@@ -7641,6 +7643,69 @@ describe("till-app: a bill payment on the card reader", () => {
       vi.fn().mockResolvedValue(onReader("network_unavailable", "failed", {})),
     );
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_unreachable"));
+  });
+
+  async function lateContribution() {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn(async () => balanceOf());
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
+    const payment = cardPaymentOf({ applied: "40.00" });
+    const pending = { ...payment, state: "pending" as const, receivedAt: null };
+    const held = takenOf(pending, {
+      reserved: "40.00",
+      outstanding: "80.00",
+      payments: [pending],
+    });
+    const terminal = equipmentItem(readers[1]!.id, readers[1]!.name, { provider: "stripe" });
+    const el = await takeOnReader(
+      vi.fn(async () => {
+        getBillBalance.mockResolvedValue(held.balance);
+        return { ...held, outcome: "timeout" };
+      }),
+      {
+        getBillBalance,
+        printPaymentSlip,
+        readLiveEvents: stream.read,
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [
+            roleOf("card_terminal", terminal, [terminal]),
+            roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+          ],
+        }),
+      },
+    );
+    stream.event("ready");
+    await flush(el);
+    expect(dialog(el)!.taken?.pending).toBe("40.00");
+    expect(paidScreen(el)).toBeNull();
+    async function confirm(revision: number) {
+      getBillBalance.mockResolvedValue(
+        balanceOf({ revision, received: "40.00", outstanding: "80.00", payments: [payment] }),
+      );
+      stream.event("change", '[{"type":"bill_payments"}]');
+      await expect.poll(() => dialog(el)?.balance?.revision).toBe(revision);
+      await flush(el);
+    }
+    return { el, confirm, printPaymentSlip };
+  }
+
+  it("shows Paid on a wide till when a live update confirms a reader contribution after timeout", async () => {
+    const { el, confirm, printPaymentSlip } = await lateContribution();
+    await confirm(1);
+    expect(paidScreen(el)?.sentence).toBe("€40.00 by card");
+    expect(paidScreen(el)?.next).toContain("€80.00");
+    await confirm(2);
+    expect(paidScreen(el)?.next).toContain("€80.00");
+    await press(el, "[data-print-payment-slip]");
+    expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "pay-1");
+  });
+
+  it("keeps the next guest's amount when the last guest's reader contribution confirms late", async () => {
+    const { el, confirm } = await lateContribution();
+    await type(el, "amount", "25");
+    await confirm(1);
+    expect(paidScreen(el)).toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25");
   });
 
   it("shows a card still at the reader as in progress with its amount held on the bill, prints no slip, and reads the bill again", async () => {
