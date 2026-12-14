@@ -1,6 +1,7 @@
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { baseStyles, saveFile, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -53,6 +54,7 @@ export class CopiedBillsList extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canExport = false;
+  @property({ attribute: false }) connectionShown = false;
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
@@ -76,6 +78,9 @@ export class CopiedBillsList extends LitElement {
     } finally {
       this.loading = false;
     }
+  }
+  retryConnectionRead(): Promise<void> | undefined {
+    if (isUnreachableReadError(this.error?.error)) return this.#load();
   }
   async #download(): Promise<void> {
     this.downloading = true;
@@ -230,9 +235,12 @@ export class CopiedBillsList extends LitElement {
         .loadingMessage=${t("copied_bills.loading")}
         .emptyMessage=${t("copied_bills.empty")}
         .readError=${
-          this.error === null
+          this.error === null || (this.connectionShown && isUnreachableReadError(this.error.error))
             ? undefined
-            : { ...dashboardReadError(this.error.error), retry: () => this.#load() }
+            : {
+                ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),
+                retry: () => this.#load(),
+              }
         }
       ></wt-data-table>`;
   }

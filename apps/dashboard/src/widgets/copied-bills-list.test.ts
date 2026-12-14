@@ -285,8 +285,8 @@ it("keeps the bills on screen when Refresh fails, and says what failed", async (
   await userEvent.click(refresh);
   const root = table(el).shadowRoot!;
   await vi.waitFor(() =>
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-      codeMessage("report.failed"),
+    expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      en["copied_bills.load_failed"],
     ),
   );
   expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
@@ -326,4 +326,29 @@ it("moves keyboard focus from the table's Try again to the page heading once the
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(rowOf(el, "asking")).not.toBeNull());
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+});
+
+it("hides its unreachable panel while the page shows one, not a failure of its own", async () => {
+  setLocale("en-GB");
+  const listCopiedBills = vi.fn().mockRejectedValue({ code: "connection.failed" });
+  const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
+    api: stubApi({ listCopiedBills }),
+    connectionShown: true,
+  });
+  await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(table(el).loading).toBe(false));
+  await table(el).updateComplete;
+  expect(table(el).readError).toBeUndefined();
+  expect(table(el).shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  await el.retryConnectionRead();
+  expect(listCopiedBills).toHaveBeenCalledTimes(2);
+  listCopiedBills.mockRejectedValue({ code: "report.failed" });
+  await el.retryConnectionRead();
+  expect(listCopiedBills).toHaveBeenCalledTimes(3);
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(table(el).readError?.message).toBe(en["copied_bills.load_failed"]);
+  expect(table(el).shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
+  expect(el.retryConnectionRead()).toBeUndefined();
+  expect(listCopiedBills).toHaveBeenCalledTimes(3);
 });

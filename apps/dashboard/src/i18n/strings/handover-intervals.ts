@@ -32,6 +32,7 @@ export const catalanHandoverIntervals = {
   "returned_invoices.search": "Cerca factures retornades",
   "returned_invoices.empty": "No hi ha factures retornades registrades en aquesta llista.",
   "returned_invoices.loading": "Carregant les factures retornades…",
+  "returned_invoices.load_failed": "No s’han pogut carregar les factures retornades.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianHandoverIntervals = {

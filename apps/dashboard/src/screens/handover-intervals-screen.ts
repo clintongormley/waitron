@@ -17,10 +17,10 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -54,6 +54,7 @@ export class HandoverIntervalsScreen extends LitElement {
         display: block;
         min-width: 0;
       }
+      h1,
       h2 {
         font-size: var(--wt-font-size-lg);
         margin: 0 0 var(--wt-space-4);
@@ -86,11 +87,11 @@ export class HandoverIntervalsScreen extends LitElement {
   @state() private rows: HandoverInterval[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
-  @state() private error: string | null = null;
+  @state() private error: { error: unknown } | null = null;
 
   @state() private invoiceRows: ReturnedInvoiceRecord[] = [];
   @state() private invoiceLoading = true;
-  @state() private invoiceError: string | null = null;
+  @state() private invoiceError: { error: unknown } | null = null;
   @state() private invoicePaging = { page: 0, pageSize: 50, total: 0 };
   @state() private invoiceSearch = "";
   #shownInvoiceQuery?: Omit<ReturnedInvoicesQuery, "page">;
@@ -101,7 +102,7 @@ export class HandoverIntervalsScreen extends LitElement {
     () => this.api,
     (error) => {
       this.invoiceLoading = false;
-      this.invoiceError = codeOf(error);
+      this.invoiceError = { error };
     },
   );
   readonly #pages = new TableRequestController<Omit<ReturnedInvoicesQuery, "page">>(
@@ -137,15 +138,16 @@ export class HandoverIntervalsScreen extends LitElement {
     super.connectedCallback();
     void this.#load();
   }
-  async #load(): Promise<void> {
+  async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    this.error = null;
+    if (!keepFailure) this.error = null;
     try {
       const result = await this.api.listHandoverIntervals();
       this.rows = result.intervals;
       this.timeZone = result.timeZone;
+      this.error = null;
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { error };
     } finally {
       this.loading = false;
     }
@@ -257,8 +259,22 @@ export class HandoverIntervalsScreen extends LitElement {
       },
     ];
   }
+  #intervalsUnreachable(): boolean {
+    return isUnreachableReadError(this.error?.error);
+  }
+  #invoicesUnreachable(): boolean {
+    return isUnreachableReadError(this.invoiceError?.error);
+  }
+  readonly #retryConnection = () =>
+    Promise.all([
+      this.#intervalsUnreachable() && this.#load(true),
+      this.#invoicesUnreachable() && this.#pages.reload(),
+      this.renderRoot.querySelector("dashboard-copied-bills-list")?.retryConnectionRead(),
+    ]);
   override render() {
-    return html` <h2>${t("handover_intervals.title")}</h2>
+    const intervalsUnreachable = this.#intervalsUnreachable();
+    const invoicesUnreachable = this.#invoicesUnreachable();
+    return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
       <div class="controls">
@@ -287,8 +303,15 @@ export class HandoverIntervalsScreen extends LitElement {
         .rowKey=${(row: HandoverInterval) => row.operationId}
         .loading=${this.loading}
         .loadingMessage=${t("handover_intervals.loading")}
-        .emptyMessage=${this.error === null ? t("handover_intervals.empty") : ""}
-        .errorMessage=${this.error === null ? "" : codeMessage(this.error)}
+        .emptyMessage=${t("handover_intervals.empty")}
+        .readError=${
+          this.error
+            ? {
+                ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
+                retry: intervalsUnreachable ? this.#retryConnection : () => this.#load(),
+              }
+            : undefined
+        }
       ></wt-data-table>
       <section class="returned-invoices">
         <h2 id="returned-invoices-title">${t("returned_invoices.title")}</h2>
@@ -344,13 +367,24 @@ export class HandoverIntervalsScreen extends LitElement {
           .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
           .loading=${this.invoiceLoading}
           .loadingMessage=${t("returned_invoices.loading")}
-          .emptyMessage=${this.invoiceError === null ? t("returned_invoices.empty") : ""}
-          .errorMessage=${this.invoiceError === null ? "" : codeMessage(this.invoiceError)}
+          .emptyMessage=${t("returned_invoices.empty")}
+          .readError=${
+            this.invoiceError && !(intervalsUnreachable && invoicesUnreachable)
+              ? {
+                  ...dashboardReadError(
+                    this.invoiceError.error,
+                    t("returned_invoices.load_failed"),
+                  ),
+                  retry: invoicesUnreachable ? this.#retryConnection : () => this.#pages.reload(),
+                }
+              : undefined
+          }
         ></wt-data-table>
       </section>
       <dashboard-copied-bills-list
         .api=${this.api}
         .canExport=${this.canExport}
+        .connectionShown=${intervalsUnreachable || invoicesUnreachable}
       ></dashboard-copied-bills-list>`;
   }
 }

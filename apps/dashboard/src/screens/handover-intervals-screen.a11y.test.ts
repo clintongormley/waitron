@@ -63,13 +63,13 @@ describe.each(["light", "dark"] as const)("handover intervals (%s)", (theme) => 
     await expectNoA11yViolations(host);
     await userEvent.click(button);
     await vi.waitFor(() =>
-      expect(el.shadowRoot?.querySelector("wt-data-table")?.errorMessage).toBeTruthy(),
+      expect(el.shadowRoot?.querySelector("wt-data-table")?.readError).toBeDefined(),
     );
     await expectNoA11yViolations(host);
     button.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() =>
-      expect(el.shadowRoot?.querySelector("wt-data-table")?.errorMessage).toBe(""),
+      expect(el.shadowRoot?.querySelector("wt-data-table")?.readError).toBeUndefined(),
     );
     expect(el.shadowRoot!.querySelector("wt-data-table")!.rows).toEqual([]);
   });
@@ -185,11 +185,11 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
       expect(table().shadowRoot!.textContent).toContain("1:30");
       await expectNoA11yViolations(host);
       await userEvent.click(button);
-      await vi.waitFor(() => expect(table().errorMessage).toBeTruthy());
+      await vi.waitFor(() => expect(table().readError).toBeDefined());
       await expectNoA11yViolations(host);
       button.focus();
       await userEvent.keyboard("{Enter}");
-      await vi.waitFor(() => expect(table().errorMessage).toBe(""));
+      await vi.waitFor(() => expect(table().readError).toBeUndefined());
       expect(table().rows).toEqual([]);
     },
   );

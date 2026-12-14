@@ -175,6 +175,7 @@ export const en = {
   "handover_intervals.guide": "Read the handover guide",
   "handover_intervals.empty": "No emergency switch intervals.",
   "handover_intervals.loading": "Loading handover intervals…",
+  "handover_intervals.load_failed": "Handover intervals could not be loaded.",
   "handover_intervals.refresh": "Refresh intervals",
   "handover_intervals.source": "Previous main box",
   "handover_intervals.destination": "New main box",
@@ -216,6 +217,7 @@ export const en = {
   "returned_invoices.search": "Search returned invoices",
   "returned_invoices.empty": "No tracked returned invoices.",
   "returned_invoices.loading": "Loading returned invoices…",
+  "returned_invoices.load_failed": "Returned invoices could not be loaded.",
 
   "copied_bills.title": "Bills from before a switch or restore",
   "copied_bills.intro":
@@ -224,6 +226,7 @@ export const en = {
   "copied_bills.download": "Download spreadsheet",
   "copied_bills.empty": "No bills were open in a copy this box started from.",
   "copied_bills.loading": "Loading bills…",
+  "copied_bills.load_failed": "Bills from before a switch or restore could not be loaded.",
   "copied_bills.marked_by": "Marked by",
   "copied_bills.ended": "How it ended",
   "copied_bills.old_invoice": "Old box's invoice",
@@ -5550,6 +5553,7 @@ export const es: Record<StringKey, string> = {
   "handover_intervals.guide": "Lee la guía del traspaso",
   "handover_intervals.empty": "No hay intervalos de traspasos de emergencia.",
   "handover_intervals.loading": "Cargando intervalos del traspaso…",
+  "handover_intervals.load_failed": "No se pudieron cargar los intervalos del traspaso.",
   "handover_intervals.refresh": "Actualizar intervalos",
   "handover_intervals.source": "Servidor principal anterior",
   "handover_intervals.destination": "Nuevo servidor principal",
@@ -5591,6 +5595,7 @@ export const es: Record<StringKey, string> = {
   "returned_invoices.search": "Buscar facturas devueltas",
   "returned_invoices.empty": "No hay facturas devueltas registradas en esta lista.",
   "returned_invoices.loading": "Cargando facturas devueltas…",
+  "returned_invoices.load_failed": "No se pudieron cargar las facturas devueltas.",
 
   "copied_bills.title": "Cuentas de antes de un traspaso o una restauración",
   "copied_bills.intro":
@@ -5600,6 +5605,8 @@ export const es: Record<StringKey, string> = {
   "copied_bills.empty":
     "No había cuentas abiertas en ninguna copia con la que arrancó este servidor.",
   "copied_bills.loading": "Cargando cuentas…",
+  "copied_bills.load_failed":
+    "No se pudieron cargar las cuentas de antes de un traspaso o una restauración.",
   "copied_bills.marked_by": "Marcada por",
   "copied_bills.ended": "Cómo terminó",
   "copied_bills.old_invoice": "Factura del servidor anterior",
