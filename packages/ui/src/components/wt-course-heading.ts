@@ -63,7 +63,8 @@ export class WtCourseHeading extends LitElement {
         letter-spacing: inherit;
         text-transform: inherit;
         text-align: start;
-        display: block;
+        display: flex;
+        align-items: first baseline;
         width: 100%;
         position: relative;
         cursor: pointer;
@@ -78,8 +79,13 @@ export class WtCourseHeading extends LitElement {
         min-height: var(--wt-tap-min);
       }
 
-      .course-toggle > span {
-        margin-inline-end: var(--wt-space-2);
+      .course-toggle > [aria-hidden="true"] {
+        margin-inline-end: calc(var(--wt-space-2) + var(--wt-space-1));
+      }
+
+      .course-title {
+        min-inline-size: 0;
+        overflow-wrap: break-word;
       }
 
       .course-toggle:focus-visible {
@@ -232,7 +238,8 @@ export class WtCourseHeading extends LitElement {
                     );
                   }}
                 >
-                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span><slot></slot>
+                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span>
+                  <span class="course-title"><slot></slot></span>
                 </button>`
           }${
             marked && !actionable
