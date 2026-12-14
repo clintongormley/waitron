@@ -59,17 +59,17 @@ describe("Fix my hours rows for a rota shift never clocked", () => {
     ]);
   });
 
-  it("compares the rota start by its instant, so a shift starting after midnight follows the evening", () => {
+  it("compares the rota start by its instant, so a clocked shift starting after midnight follows the evening", () => {
     const day = fixDay([
-      ["in", "2026-11-26T17:10"],
-      ["out", "2026-11-26T21:20"],
+      ["in", "2026-11-27T00:30"],
+      ["out", "2026-11-27T03:00"],
     ]);
-    const rows = rotaShiftRows(day, asked("2026-11-27T00:30", "2026-11-27T03:00"));
+    const rows = rotaShiftRows(day, asked("2026-11-26T19:00", "2026-11-26T23:30"));
     expect(shown(rows)).toEqual([
-      ["in", 0, "2026-11-26", "17:10", false, false],
-      ["out", 0, "2026-11-26", "21:20", false, false],
-      ["in", 1, "2026-11-26", "", false, true],
-      ["out", 1, "2026-11-26", "", false, true],
+      ["in", 0, "2026-11-26", "", false, true],
+      ["out", 0, "2026-11-26", "", false, true],
+      ["in", 1, "2026-11-27", "00:30", false, false],
+      ["out", 1, "2026-11-27", "03:00", false, false],
     ]);
   });
 
