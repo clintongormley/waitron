@@ -39,6 +39,7 @@ import {
 import {
   fixMyHoursFields,
   fixMyHoursStyles,
+  type FixFieldsContext,
   offsetField,
   WIDE_SCREEN,
 } from "./fix-my-hours-fields.js";
@@ -47,11 +48,13 @@ import {
   changedTimes,
   clockOutsPastNextShift,
   countedRows,
+  emptyRow,
   fixMyHoursRows,
   isSkipped,
   openedRows,
   withShiftDates,
   type FixRow,
+  type TillUse,
 } from "./fix-my-hours-rows.js";
 import {
   rotaButtons,
@@ -61,13 +64,30 @@ import {
   type RotaButton,
 } from "./fix-my-hours-rota.js";
 import { nextDate } from "../record-dates.js";
+import type { TillUseChoice } from "./fix-from-till-use.js";
+import {
+  showHiddenRefusal,
+  tillUseClockInDate,
+  tillUseFields,
+  tillUseFilled,
+  tillUseRows,
+  tillUseShownRows,
+  TillUseHeight,
+  tillUseStyles,
+  tillUseTop,
+} from "./fix-from-till-use-window.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { wallTime, validDate, validTime, timeDraft } from "./time.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
-export { fixMyHoursDayToRead, fixMyHoursOpening } from "./fix-my-hours-rows.js";
+export {
+  fixMyHoursDayToRead,
+  fixMyHoursOpening,
+  type FixMyHoursOpening,
+  type TillUse,
+} from "./fix-my-hours-rows.js";
 
 interface TimeDraft extends FixRow {
   inferDate?: boolean;
@@ -86,6 +106,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     firstReadNoticeStyles,
     fixMyHoursStyles,
     rotaPillStyles,
+    tillUseStyles,
   ];
   @property({ type: Boolean }) open = false;
   @property() locale = "en-GB";
@@ -96,6 +117,8 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ attribute: false }) workerDay?: AttendanceDayView;
   /** The times the question this window answers asks for; their empty fields must be filled. */
   @property({ attribute: false }) missingKinds: ClockKind[] = [];
+  /** The till use a question asks about: the window offers the choices that fit it first. */
+  @property({ attribute: false }) tillUse?: TillUse;
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -105,6 +128,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ type: Boolean }) reasonOnly = false;
   @property() error = "";
   @state() private draft: Draft = { rows: [], reason: "" };
+  @state() private tillUseStep?: TillUseChoice;
   readonly #feedback = new FormFeedback(this);
   readonly #wide = new MediaQueryController(this, WIDE_SCREEN);
   #scope?: DraftScope<Draft>;
@@ -118,6 +142,11 @@ export class AttendanceCorrectionDialog extends LitElement {
     !this.busy &&
     (!this.#leave ||
       (await this.#leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
+
+  constructor() {
+    super();
+    new TillUseHeight(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -139,7 +168,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#opened = false;
       this.#baseline = undefined;
       this.draft = { rows: [], reason: "" };
-
+      this.tillUseStep = undefined;
       return;
     }
     if (!this.#opened) {
@@ -160,7 +189,9 @@ export class AttendanceCorrectionDialog extends LitElement {
           : this.reasonOnly
             ? []
             : day
-              ? fixMyHoursRows(day, this.missingKinds)
+              ? this.tillUse
+                ? tillUseRows(day, this.tillUse)
+                : fixMyHoursRows(day, this.missingKinds)
               : this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
       };
@@ -194,7 +225,9 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    if (!changed.has("open") || !this.open || !this.managerDay?.item) return;
+    if (!changed.has("open") || !this.open) return;
+    if (this.tillUse && this.#fixDay()) void this.#focusFirstChoice();
+    if (!this.managerDay?.item) return;
     void this.renderRoot.querySelector("wt-dialog")?.updateComplete.then(() => {
       if (this.open)
         this.renderRoot
@@ -242,6 +275,29 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#fixView = { source, view: dayWithOpenShiftTimes(source) };
     return this.#fixView.view;
   }
+  /** Opens a choice's time step, or the choices again, with the day's times as recorded. */
+  async #tillUseGo(choice?: TillUseChoice): Promise<void> {
+    const day = this.#fixDay();
+    if (!day || !this.tillUse || this.busy || this.blocked) return;
+    this.tillUseStep = choice;
+    this.draft = { rows: tillUseRows(day, this.tillUse, choice), reason: "" };
+    this.#baseline = structuredClone(this.draft);
+    this.#scope?.commit(this.#baseline);
+    this.#feedback.reset();
+    if (choice)
+      await this.#focus(`[name="attendanceTime${tillUseShownRows(this.draft.rows, choice)[0]}"]`);
+    else await this.#focusFirstChoice();
+  }
+  /** A choice row draws its button in its own shadow root, so the dialog's opening focus passes
+   * over it. */
+  async #focusFirstChoice(): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("wt-dialog")?.updateComplete;
+    const row =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(".till-use-choice");
+    await row?.updateComplete;
+    if (this.open) row?.shadowRoot?.querySelector("button")?.focus();
+  }
   #shifts(): Map<number, number[]> {
     const shifts = new Map<number, number[]>();
     this.draft.rows.forEach(({ shift }, index) => {
@@ -267,10 +323,15 @@ export class AttendanceCorrectionDialog extends LitElement {
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
       if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
         return;
+      // Fix my hours has no date field, so it says what failed rather than which date to enter.
       if (newClockIn) {
-        errors[index]!.date = this.#t("hours.new_shift_date");
+        errors[index]!.date = this.#t(
+          this.managerDay ? "hours.new_shift_date" : "hours.new_shift_after_midnight",
+        );
       } else if (row.date !== recordedDate(view, row.target)) {
-        errors[index]!.date = this.#t("hours.time_date_range");
+        errors[index]!.date = this.#t(
+          this.managerDay ? "hours.time_date_range" : "hours.time_past_next_day",
+        );
       }
     });
     if (!changes) return;
@@ -379,6 +440,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#managerErrors(fixDay, changes, rows, "hours.shift_time_order");
       // The window has no date field, so a date's error shows on its time.
       for (const row of rows) [row.time, row.date] = [row.time || row.date, ""];
+      if (this.tillUseStep) showHiddenRefusal(this.draft.rows, rows, this.tillUseStep);
       if (changes)
         for (const index of clockOutsPastNextShift(fixDay, this.draft.rows, changes))
           rows[index]!.time ||= this.#t("hours.before_next_shift");
@@ -439,7 +501,11 @@ export class AttendanceCorrectionDialog extends LitElement {
         }
         const fixDay = this.#fixDay();
         if (fixDay) {
-          rows = withShiftDates(rows, fixDay.date);
+          rows = withShiftDates(
+            rows,
+            fixDay.date,
+            this.tillUse && tillUseClockInDate(fixDay.date, this.tillUse),
+          );
           rows.forEach((candidate, i) => {
             const before = this.draft.rows[i]!;
             if (candidate.date !== before.date || candidate.time !== before.time)
@@ -554,12 +620,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       out >= 0 ? out : afterShift >= 0 ? afterShift : rows.length,
       0,
       ...[start, end].map((kind) => ({
-        ...timeDraft(
-          { target: { missingKind: kind }, at: "", offsetMinutes: 0 },
-          clockIn?.date ?? date,
-        ),
-        kind,
-        shift,
+        ...emptyRow(kind, shift, false, clockIn?.date ?? date),
         ...(!this.managerDay && { added }),
       })),
     );
@@ -632,6 +693,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         action.unchanged ||
         invalid ||
         (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
+        (!!this.tillUseStep && !tillUseFilled(this.draft.rows, this.tillUseStep)) ||
         (!!manager && all !== null && !managerDayEdits(manager, all).length));
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||
@@ -730,26 +792,35 @@ export class AttendanceCorrectionDialog extends LitElement {
       </div>`;
     });
     const shifts = this.#shifts();
+    const fixFields: FixFieldsContext | undefined = worker && {
+      rows: this.draft.rows,
+      workDate: worker.date,
+      locale: this.locale,
+      errors: errors.rows,
+      attempted: this.#feedback.attempted,
+      disabled: this.busy || this.blocked,
+      offsetChoices: (row) => this.#choices(row),
+      worked: workerMinutes === undefined ? undefined : workedSentence(workerMinutes),
+      reason: this.draft.reason,
+      reasonError: this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal,
+      edit: (event, index, key) => this.#edit(event, index, key),
+      addBreak: (shift) => void this.#addBreak(shift),
+      removeBreak: (index) => void this.#removeBreak(index),
+    };
     const fields = worker
-      ? html`${rotaPills(rotaButtons(worker, this.#baseline?.rows ?? []), this.draft.rows, {
-          locale: this.locale,
-          disabled: this.busy || this.blocked,
-          press: (button) => this.#rota(button),
-        })}${fixMyHoursFields({
-          rows: this.draft.rows,
-          workDate: worker.date,
-          locale: this.locale,
-          errors: errors.rows,
-          attempted: this.#feedback.attempted,
-          disabled: this.busy || this.blocked,
-          offsetChoices: (row) => this.#choices(row),
-          worked: workerMinutes === undefined ? undefined : workedSentence(workerMinutes),
-          reason: this.draft.reason,
-          reasonError: this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal,
-          edit: (event, index, key) => this.#edit(event, index, key),
-          addBreak: (shift) => void this.#addBreak(shift),
-          removeBreak: (index) => void this.#removeBreak(index),
-        })}`
+      ? this.tillUse
+        ? tillUseFields(
+            worker,
+            this.tillUse,
+            this.tillUseStep,
+            fixFields!,
+            (choice) => void this.#tillUseGo(choice),
+          )
+        : html`${rotaPills(rotaButtons(worker, this.#baseline?.rows ?? []), this.draft.rows, {
+            locale: this.locale,
+            disabled: this.busy || this.blocked,
+            press: (button) => this.#rota(button),
+          })}${fixMyHoursFields(fixFields!)}`
       : html` ${
             manager
               ? html`
@@ -858,7 +929,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             @click=${this.#cancel}
             >${this.#t("action.cancel")}</wt-button
           >
-          ${retryRead}${retry}${save}
+          ${retryRead}${retry}${worker && this.tillUse && !this.tillUseStep ? nothing : save}
         </wt-form-actions>`;
     const title = manager
       ? `${manager.name} · ${formatBusinessDate(manager.view.date, this.locale)}`
@@ -877,6 +948,9 @@ export class AttendanceCorrectionDialog extends LitElement {
       .ariaLabel=${fullScreen ? title : ""}
       .heading=${fullScreen ? "" : title}
       .description=${worker ? formatBusinessDate(worker.date, this.locale) : ""}
+      .backLabel=${worker && this.tillUseStep ? this.#t("hours.fix_back") : ""}
+      .backDisabled=${this.busy}
+      @wt-dialog-back=${() => void this.#tillUseGo()}
       ?description-subtitle=${!!worker}
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-save]"))}
@@ -894,7 +968,8 @@ export class AttendanceCorrectionDialog extends LitElement {
               <div class="fields manager-fields">${fields}${receiptNotice}</div>
               <div slot="footer" class="manager-actions">${actions}</div>
             </wt-full-screen-panel>`
-          : html`<div class="fields">
+          : html`${worker && this.tillUse ? tillUseTop(this.locale, this.tillUse, worker.date) : nothing}
+              <div class="fields">
                 ${fields}${receiptNotice}${this.dashboard ? nothing : actions}
               </div>
               ${this.dashboard ? actions : nothing}`

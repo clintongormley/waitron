@@ -6,6 +6,8 @@ import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
+import "./wt-button.js";
+import "./wt-icon.js";
 import {
   composedContains,
   composedParent,
@@ -199,6 +201,25 @@ export class WtDialog extends LitElement {
         margin-inline-end: var(--wt-space-2);
       }
 
+      .back {
+        flex: none;
+        align-self: center;
+        inline-size: var(--wt-tap-min);
+        margin-block: calc(var(--wt-tap-min) / -2);
+        margin-inline: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2) var(--wt-space-2);
+        --wt-action-padding: 0;
+      }
+
+      .back wt-icon {
+        color: var(--wt-color-primary-text);
+        inline-size: var(--wt-space-5);
+        block-size: var(--wt-space-5);
+      }
+
+      .description.past-back {
+        padding-inline-start: calc((var(--wt-space-5) + var(--wt-tap-min)) / 2 + var(--wt-space-2));
+      }
+
       h2 {
         margin: 0;
         font-size: var(--wt-font-size-lg);
@@ -344,6 +365,10 @@ export class WtDialog extends LitElement {
   @property() heading = "";
   @property({ type: Boolean, attribute: "fixed-heading", reflect: true }) fixedHeading = false;
   @property() description = "";
+  /** Draws an icon-only back before the visible heading, named by this label; it sends
+   * `wt-dialog-back`. A dialog with no `heading` draws no back. */
+  @property({ attribute: "back-label" }) backLabel = "";
+  @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   /** The description is only a day or a board's name. */
   @property({ type: Boolean, attribute: "description-subtitle", reflect: true })
   descriptionSubtitle = false;
@@ -536,12 +561,12 @@ export class WtDialog extends LitElement {
     // Before as well as after: the browser picks opening focus inside showModal(), and on the
     // first render nothing has set a body that is always a tab stop yet.
     this.syncBodyTabStop();
-    // The heading's help badge comes first in the tree, so without this the browser opens on it
-    // with help on rather than where it opens with help off.
-    const help = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="help"]');
-    help?.toggleAttribute("inert", true);
+    // The heading's back and help badge come first in the tree, so without this the browser opens
+    // on them rather than where it opens without them.
+    const ahead = this.renderRoot.querySelectorAll('.back, slot[name="help"]');
+    for (const element of ahead) element.toggleAttribute("inert", true);
     this.dialog.showModal();
-    help?.removeAttribute("inert");
+    for (const element of ahead) element.removeAttribute("inert");
     this.syncBodyTabStop();
     // An overflowing body is a tab stop ahead of its slotted fields, so opening focus lands on
     // it; a body with something to focus hands it on.
@@ -840,10 +865,29 @@ export class WtDialog extends LitElement {
       row.shadowRoot!.querySelector("[data-error]")?.scrollIntoView({ block: "nearest" });
   }
 
+  private back(event: Event): void {
+    event.stopPropagation();
+    this.dispatchEvent(
+      new CustomEvent("wt-dialog-back", { bubbles: true, composed: true, detail: {} }),
+    );
+  }
+
   private renderHeading() {
     return html`${
       this.heading
         ? html`<div class="heading-row" part="heading-row">
+            ${
+              this.backLabel
+                ? html`<wt-button
+                    class="back"
+                    variant="ghost"
+                    aria-label=${this.backLabel}
+                    .disabled=${this.backDisabled}
+                    @click=${this.back}
+                    ><wt-icon name="chevron-left"></wt-icon
+                  ></wt-button>`
+                : nothing
+            }
             <slot name="heading-icon"></slot>
             <h2 id=${this.headingId}>${this.heading}</h2>
             <slot name="help" @slotchange=${this.updateHasHelp}></slot>
@@ -853,7 +897,7 @@ export class WtDialog extends LitElement {
     ${
       this.description
         ? html`<p
-            class="description"
+            class=${this.heading && this.backLabel ? "description past-back" : "description"}
             part="description"
             id=${this.descriptionId}
             .textContent=${this.description}

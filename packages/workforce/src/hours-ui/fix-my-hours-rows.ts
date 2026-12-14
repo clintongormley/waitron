@@ -3,10 +3,11 @@ import type {
   AttendanceDayView,
   AttendancePrompt,
 } from "../attendance-contract.js";
+import { timeZoneOffsetMinutes } from "@waitron/shared";
 import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
 import { nextDate } from "../record-dates.js";
 import { clockKind, type ClockKind } from "./hours-day-editor.js";
-import { timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
+import { storedAttendanceTime, timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
 
 export interface FixRow extends TimeDraft {
   kind?: ClockKind;
@@ -16,8 +17,8 @@ export interface FixRow extends TimeDraft {
   added?: number;
 }
 
-const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
-  ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }),
+export const emptyRow = (kind: ClockKind, shift: number, optional = false, date = ""): FixRow => ({
+  ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }, date),
   kind,
   shift,
   ...(optional && { optional }),
@@ -35,7 +36,7 @@ export function fixMyHoursRows(
   let shift = 0;
   let open = false;
   const close = () => {
-    if (open) rows.push(empty("out", shift, !missingKinds.includes("out")));
+    if (open) rows.push(emptyRow("out", shift, !missingKinds.includes("out")));
     open = false;
   };
   for (const change of dayEditorRows(day, [])) {
@@ -46,7 +47,7 @@ export function fixMyHoursRows(
       if (rows.length) shift++;
       open = true;
     } else if (kind === "out") {
-      if (rows.at(-1)!.kind === "break_start") rows.push(empty("break_end", shift, true));
+      if (rows.at(-1)!.kind === "break_start") rows.push(emptyRow("break_end", shift, true));
       open = false;
     }
     rows.push({ ...timeDraft(change), kind, shift });
@@ -55,16 +56,21 @@ export function fixMyHoursRows(
   const blank = rows.length === 0;
   if (blank || (missingKinds.includes("in") && !rows.some(({ kind }) => kind === "in"))) {
     if (!blank) shift++;
-    rows.push(empty("in", shift, false));
+    rows.push(emptyRow("in", shift));
   }
   const emptyOut = rows.some(({ kind, target }) => kind === "out" && "missingKind" in target);
-  if (blank || (missingKinds.includes("out") && !emptyOut)) rows.push(empty("out", shift, false));
+  if (blank || (missingKinds.includes("out") && !emptyOut)) rows.push(emptyRow("out", shift));
   return withShiftDates(rows, day.date);
 }
 
-/** A clock-in, and any recorded time still as recorded, keeps its recorded date; every other time
- * is on its clock-in's date, or the next day when it is earlier than the clock-in. */
-export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
+/** A clock-in, and any recorded time still as recorded, keeps its recorded date, and a new clock-in
+ * is on the date `newClockInDate` gives for its time, or else the work date; every other time is on
+ * its clock-in's date, or the next day when it is earlier than the clock-in. */
+export function withShiftDates(
+  rows: FixRow[],
+  workDate: string,
+  newClockInDate?: (time: string) => string,
+): FixRow[] {
   let start: FixRow | undefined;
   return rows.map((row) => {
     const wall = wallTime(row.original);
@@ -77,7 +83,7 @@ export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
       validTime(row.time);
     const date =
       row.kind === "in"
-        ? recorded || workDate
+        ? recorded || newClockInDate?.(row.time) || workDate
         : fromStart
           ? row.time < start!.time
             ? nextDate(start!.date)
@@ -170,11 +176,13 @@ export function dayHoldsQuestion(
 }
 
 /** The day a question's Fix my hours reads to open the whole-day window, or null when the question
- * opens a single time: a question missing a clock-in keeps the single-time window. */
+ * opens a single time: a question missing a clock-in keeps the single-time window, unless it asks
+ * about a till use. */
 export function fixMyHoursDayToRead(
-  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds">,
+  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds" | "subject">,
 ): string | null {
   const wholeDay =
+    prompt.subject?.kind === "till-use" ||
     prompt.kind === "automatic-out" ||
     (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
   return wholeDay ? prompt.businessDay : null;
@@ -184,18 +192,43 @@ export interface FixMyHoursOpening {
   day?: AttendanceDayView;
   missingKinds: AttendancePrompt["missingKinds"];
   initialChanges: AttendanceChange[];
+  /** The till use the question asks about, for the window to offer the choices that fit it. */
+  tillUse?: TillUse;
 }
 
-/** How Fix my hours opens on a card, given the day read for it: the whole day when the read
- * holds the question's time, otherwise the card's own times alone; null when it has none. */
+export interface TillUse {
+  at: string;
+  offsetMinutes: number;
+  /** The venue's wall-clock time, "HH:MM", at which the question's business day starts. */
+  dayStarts: string;
+}
+
+/** How Fix my hours opens on a card, given the day read for it: a till-use question on its day
+ * opens the whole day with the till use; any other question opens the whole day when the read holds
+ * the question's time, otherwise the card's own times alone; null when it has none. */
 export function fixMyHoursOpening(
   prompt: Pick<
     AttendancePrompt,
-    "kind" | "businessDay" | "missingKinds" | "automaticEntryId" | "history"
+    | "kind"
+    | "businessDay"
+    | "day"
+    | "timeZone"
+    | "missingKinds"
+    | "automaticEntryId"
+    | "history"
+    | "subject"
   >,
   day: AttendanceDayView | null | undefined,
 ): FixMyHoursOpening | null {
   const date = fixMyHoursDayToRead(prompt);
+  const { subject } = prompt;
+  if (day && subject?.kind === "till-use" && prompt.day && day.date === date) {
+    const { startAt } = prompt.day;
+    const startOffset = timeZoneOffsetMinutes(prompt.timeZone, new Date(startAt));
+    const dayStarts = storedAttendanceTime(startAt, startOffset).slice(11, 16);
+    const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes, dayStarts };
+    return { day, missingKinds: [], initialChanges: [], tillUse };
+  }
   if (day && date !== null && day.date === date && dayHoldsQuestion(day, prompt))
     return { day, missingKinds: prompt.missingKinds, initialChanges: [] };
   if (prompt.kind === "automatic-out") {

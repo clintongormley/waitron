@@ -870,7 +870,11 @@ What each element sends, and what its code does not show at a glance:
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
   Set `description-subtitle` when the description is only a day or a board's name: it is then muted
-  and sits closer to the heading than to the content. `wt-modal` adds
+  and sits closer to the heading than to the content. Set `back-label` on a window's second step to
+  draw an icon-only back arrow before the heading, named by the label and not drawn, unlike `wt-top-bar`'s and `wt-step-sheet`'s, with the description lined
+  up under the heading's text; pressing it sends `wt-dialog-back` — `{}` — and leaves the dialog open, and
+  the dialog never opens with focus on it. Set `back-disabled` to disable it, as while a request is
+  sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give
@@ -1505,9 +1509,12 @@ inside its row.
 
 Opt into `fixed-heading` on `wt-dialog` or `wt-modal` to keep the heading, description and help
 above the scrolling body. Opt into `sticky` on `wt-tabs` to keep its strip at the top of that
-scroller. Both options default off.
+scroller. Both options default off. A component that sticks its own row at the top of a dialog's
+scrolling body sets `--wt-tabs-sticky-height` on its host to that row's height plus 1 px, as
+`TillUseHeight` does, so a focused field stops below it.
 
-`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot.
+`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot
+and, with `back-label`, the back arrow.
 The restore time check uses that part to place the language links at the trailing edge.
 
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
@@ -2087,7 +2094,8 @@ across screens. Its stated exceptions:
   A1979) stays `primary`, pale while disabled, shows a spinner instead while it is being sent, and is
   enabled only once Why is filled and a time differs from what the window opened with or an added break
   has a time (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
-  frame h2a of `2026-12-09-check-your-times`;
+  frame h2a of `2026-12-09-check-your-times`. Opened from a till use, it shows only on the time step
+  and also waits until every time shown is typed (`tillUseFilled`);
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use

@@ -34,7 +34,12 @@ import {
   answerForQuestion,
   reconcileAttendanceResponses,
 } from "./attendance-question-responses.js";
-import { closeNotWorking, mayAnswerNotWorking } from "./attendance-not-working.js";
+import {
+  answerTillUseByRequest,
+  closeNotWorking,
+  mayAnswerNotWorking,
+} from "./attendance-not-working.js";
+import { isTillUseQuestion } from "./attendance-keys.js";
 import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
@@ -336,6 +341,7 @@ export async function executeAttendanceCommand(
     if (
       question?.kind === "missing-times" &&
       date !== undefined &&
+      !isTillUseQuestion(question) &&
       missingKinds!.some(
         (kind) =>
           !payload.changes.some((c) => "missingKind" in c.target && c.target.missingKind === kind),
@@ -430,7 +436,13 @@ export async function executeAttendanceCommand(
     createdAt: input.now.toISOString(),
   });
   await reconcileAttendanceResponses(tx, personId);
-  if (payload.action === "not-working")
+  if (
+    payload.action === "not-working" ||
+    (payload.action === "request" &&
+      question !== undefined &&
+      isTillUseQuestion(question) &&
+      (await answerTillUseByRequest(tx, question.id, input.now)))
+  )
     await recheckAttendanceDay(tx, {
       nodeId: input.nodeId,
       personId,

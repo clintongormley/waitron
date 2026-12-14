@@ -154,6 +154,20 @@ describe("Fix my hours rows", () => {
     ]);
   });
 
+  it("keeps a new clock-in on the work date whatever time is typed, unless given a date for it", () => {
+    const day = fixDay([]);
+    const typed = (time: string) =>
+      fixMyHoursRows(day, []).map((row, index) => (index ? row : { ...row, time }));
+    for (const time of ["23:55", "00:05"])
+      expect(withShiftDates(typed(time), day.date).map(({ date }) => date)).toEqual([
+        "2026-11-26",
+        "2026-11-26",
+      ]);
+    expect(
+      withShiftDates(typed("00:05"), day.date, () => "2026-11-27").map(({ date }) => date),
+    ).toEqual(["2026-11-27", "2026-11-27"]);
+  });
+
   it("keeps a recorded clock-in on its own date and dates the rest of its shift from it", () => {
     const day = fixDay([
       ["in", "2026-11-27T01:00"],
@@ -297,7 +311,19 @@ describe("Fix my hours rows", () => {
       missingKinds: ("in" | "out")[],
       automaticEntryId: string | null,
       entries = history,
-    ) => ({ kind, businessDay: "2026-11-26", missingKinds, automaticEntryId, history: entries });
+    ) => ({
+      kind,
+      businessDay: "2026-11-26",
+      day: {
+        businessDay: "2026-11-26",
+        startAt: "2026-11-26T04:00:00.000Z",
+        endAt: "2026-11-27T04:00:00.000Z",
+      },
+      timeZone: "Europe/Madrid",
+      missingKinds,
+      automaticEntryId,
+      history: entries,
+    });
 
     it("opens the whole day read for Waitron's clock-out", () => {
       const automatic = card("automatic-out", [], "out-1");
@@ -349,6 +375,23 @@ describe("Fix my hours rows", () => {
       });
       const otherDate = { ...evening, date: "2026-11-27" };
       expect(fixMyHoursOpening(card("automatic-out", [], "out-1"), otherDate)?.day).toBeUndefined();
+    });
+
+    it("opens the whole day read for a till-use card, keeping the till use and the venue's start of the day, and asking for nothing", () => {
+      const subject = {
+        kind: "till-use" as const,
+        at: "2026-11-26T15:52:00.000Z",
+        offsetMinutes: 60,
+      };
+      const tillUse = { ...card("missing-times", ["in", "out"], null, []), subject };
+      expect(fixMyHoursDayToRead(tillUse)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(tillUse, evening)).toEqual({
+        day: evening,
+        missingKinds: [],
+        initialChanges: [],
+        tillUse: { at: subject.at, offsetMinutes: 60, dayStarts: "05:00" },
+      });
+      expect(fixMyHoursOpening(tillUse, { ...evening, date: "2026-11-27" })?.day).toBeUndefined();
     });
 
     it("opens nothing for a proposal or a clock-out card without its clock-out", () => {

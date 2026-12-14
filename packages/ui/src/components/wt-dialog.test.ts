@@ -320,6 +320,116 @@ test.each([false, true])(
   },
 );
 
+test("draws no back button without a back label", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Fix my hours" description="Thu 26 Nov"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-button")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".heading-row")!.firstElementChild!.localName).toBe("slot");
+});
+
+test.each([false, true])(
+  "with fixed-heading=%s and a back label, draws a named back button before the heading, its description under the title",
+  async (fixed) => {
+    const el = (await mount(
+      `<wt-dialog ${fixed ? "fixed-heading" : ""} heading="Fix my hours" description="Thu 26 Nov" description-subtitle back-label="Back"><p>Body</p></wt-dialog>`,
+    )) as Openable;
+    el.open = true;
+    await el.updateComplete;
+    const back = el.shadowRoot!.querySelector<HTMLElement>('wt-button[aria-label="Back"]')!;
+    expect(back).not.toBeNull();
+    await expect.element(page.getByRole("button", { name: "Back" })).toBeVisible();
+    expect(back.textContent!.trim()).toBe("");
+    expect(back.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+    const h2 = el.shadowRoot!.querySelector("h2")!;
+    const primaryText = document.createElement("span");
+    primaryText.style.color = "var(--wt-color-primary-text)";
+    el.append(primaryText);
+    const { color } = getComputedStyle(primaryText);
+    expect(color).not.toBe(getComputedStyle(h2).color);
+    expect(getComputedStyle(back.querySelector("wt-icon")!).color).toBe(color);
+    expect(back.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const box = back.getBoundingClientRect();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const heading = h2.getBoundingClientRect();
+    expect(box.right).toBeLessThanOrEqual(heading.left);
+    const text = document.createRange();
+    text.selectNodeContents(el.shadowRoot!.querySelector("[part=description]")!);
+    expect(text.getBoundingClientRect().left).toBe(heading.left);
+  },
+);
+
+test("opens on its first field, not on the back button", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Fix my hours" back-label="Back"><wt-input label="Clocked in"></wt-input></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const input = el.querySelector("wt-input")!;
+  expect(composedContainsFocus(input)).toBe(true);
+});
+
+test("pressing the back button sends wt-dialog-back once and leaves the dialog open", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Fix my hours" back-label="Back"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const backs: Event[] = [];
+  const closes: Event[] = [];
+  const onBack = (event: Event) => backs.push(event);
+  document.addEventListener("wt-dialog-back", onBack);
+  onTestFinished(() => document.removeEventListener("wt-dialog-back", onBack));
+  el.addEventListener("wt-close", (event) => closes.push(event));
+  await page.getByRole("button", { name: "Back" }).click();
+  await closeReportsDelivered();
+  expect(backs).toHaveLength(1);
+  expect(backs[0]!.composed).toBe(true);
+  expect((backs[0] as CustomEvent).detail).toEqual({});
+  expect(closes).toHaveLength(0);
+  expect(el.open).toBe(true);
+  expect(el.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+});
+
+test("back-disabled disables the back button, and pressing it sends nothing", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Fix my hours" back-label="Back" back-disabled><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const backs: Event[] = [];
+  el.addEventListener("wt-dialog-back", (event) => backs.push(event));
+  await expect.element(page.getByRole("button", { name: "Back" })).toBeDisabled();
+  const back = el.shadowRoot!.querySelector<HTMLElement>("wt-button.back")!;
+  back.shadowRoot!.querySelector("button")!.click();
+  expect(backs).toHaveLength(0);
+  (el as unknown as WtDialog).backDisabled = false;
+  await el.updateComplete;
+  await expect.element(page.getByRole("button", { name: "Back" })).toBeEnabled();
+});
+
+test("draws no back button and no back indent without a visible heading", async () => {
+  const plain = (await mount(
+    '<wt-dialog aria-label="Details" description="Thu 26 Nov"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  plain.open = true;
+  await plain.updateComplete;
+  const indent = (el: Element) =>
+    getComputedStyle(el.shadowRoot!.querySelector("[part=description]")!).paddingInlineStart;
+  const without = indent(plain);
+  cleanup();
+  const el = (await mount(
+    '<wt-dialog aria-label="Details" description="Thu 26 Nov" back-label="Back"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-button")).toBeNull();
+  expect(indent(el)).toBe(without);
+});
+
 test("wraps a long unbroken heading inside the dialog at phone width", async () => {
   await page.viewport(390, 844);
   try {

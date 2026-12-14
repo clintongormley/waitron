@@ -1613,3 +1613,87 @@ it("refuses an answer to an automatic question that changes a different time", a
   });
   expect(await snapshot()).toEqual(before);
 });
+
+const tillUseAt = "2026-01-05T16:52:00.000Z";
+async function tillUseDay() {
+  await clock("2026-01-05T17:30:00Z");
+  await clockEnd("2026-01-05T21:00:00Z");
+  const [clockIn] = await readRecordedEntries(suite.db, { personId });
+  const key = "activity:2026-01-05:after:start";
+  const questionId = await run((tx) =>
+    upsertAttendanceQuestion(
+      tx,
+      {
+        personId,
+        day: {
+          businessDay: "2026-01-05",
+          startAt: "2026-01-05T04:00:00.000Z",
+          endAt: "2026-01-06T04:00:00.000Z",
+        },
+        shiftKey: key,
+        kind: "missing-times",
+        missingKinds: ["in", "out"],
+        openEntryId: null,
+        automaticEntryId: null,
+        evidenceKeys: [`order:staff:r1:first:${tillUseAt}`, `order:staff:r1:latest:${tillUseAt}`],
+      },
+      now,
+      attendanceDayId,
+    ),
+  );
+  return { questionId, clockIn: clockIn!.entryId };
+}
+const tillUseRequest = (questionId: string, changes: AttendanceChange[]) =>
+  command({ action: "request", questionId, date: "2026-01-05", reason: "Forgot", changes });
+const resolvedBy = async (questionId: string) =>
+  (
+    await suite.db.select().from(attendanceQuestions).where(eq(attendanceQuestions.id, questionId))
+  )[0]!.resolvedByEntryId;
+
+it("a whole-day request from a till-use question may change the day's clock-in and answers it while it waits", async () => {
+  const { questionId, clockIn } = await tillUseDay();
+  const result = await send(
+    await tillUseRequest(questionId, [retime(clockIn, "2026-01-05T16:45:00Z")]),
+  );
+  expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
+  expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
+});
+it("a till-use question answered by a whole-day request is open again when the manager declines it", async () => {
+  const { questionId, clockIn } = await tillUseDay();
+  const value = await tillUseRequest(questionId, [retime(clockIn, "2026-01-05T16:45:00Z")]);
+  await send(value);
+  await send(await command({ action: "decline", itemId: value.commandId }), manager);
+  expect(await resolvedBy(questionId)).toBeNull();
+  expect(
+    (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id),
+  ).toEqual([questionId]);
+});
+it("a till-use question stays answered once its whole-day request is approved, even when the new times miss the till use", async () => {
+  const { questionId, clockIn } = await tillUseDay();
+  const value = await tillUseRequest(questionId, [retime(clockIn, "2026-01-05T17:00:00Z")]);
+  const result = await send(value);
+  await send(await command({ action: "approve", itemId: value.commandId }), manager);
+  expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
+  expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
+});
+it("a whole-day request adding a separate shift answers a till-use question", async () => {
+  const { questionId } = await tillUseDay();
+  const result = await send(
+    await tillUseRequest(questionId, [
+      { target: { missingKind: "in" }, at: "2026-01-05T16:30:00Z", offsetMinutes: 0 },
+      { target: { missingKind: "out" }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 },
+    ]),
+  );
+  expect(result.entryIds).toHaveLength(2);
+  expect(await resolvedBy(questionId)).not.toBeNull();
+});
+it("a whole-day request from a till-use question still cannot change another day's time", async () => {
+  const { questionId } = await tillUseDay();
+  await clock("2026-01-06T09:00:00Z");
+  const later = (await readRecordedEntries(suite.db, { personId })).at(-1)!;
+  const before = await snapshot();
+  await expect(
+    send(await tillUseRequest(questionId, [retime(later.entryId, "2026-01-06T08:00:00Z")])),
+  ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
+  expect(await snapshot()).toEqual(before);
+});

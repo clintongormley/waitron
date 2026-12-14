@@ -112,4 +112,27 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
       .toBe("Enter a valid time.");
     await expectNoA11yViolations(host);
   });
+
+  it("a till use: its choices, then one time with Back, then sending", async () => {
+    const el = (await mountThemed(
+      "<workforce-attendance-correction-dialog></workforce-attendance-correction-dialog>",
+      theme,
+    )) as AttendanceCorrectionDialog;
+    const workerDay = fixDay([
+      ["in", "2026-11-26T17:10"],
+      ["out", "2026-11-26T21:20"],
+    ]);
+    const tillUse = { at: "2026-11-26T15:52:00.000Z", offsetMinutes: 60, dayStarts: "05:00" };
+    Object.assign(el, { open: true, timeZone: "Europe/Madrid", workerDay, tillUse });
+    await el.updateComplete;
+    await expect.element(page.getByRole("button", { name: "Change clock-in" })).toBeVisible();
+    await expectNoA11yViolations(host);
+    await userEvent.click(page.getByRole("button", { name: "Change clock-in" }));
+    await expect.element(page.getByRole("button", { name: "Back" })).toBeVisible();
+    expect(el.shadowRoot!.querySelectorAll('wt-input[type="time"]').length).toBe(1);
+    await expectNoA11yViolations(host);
+    el.busy = true;
+    await expect.element(page.getByRole("button", { name: "Back" })).toBeDisabled();
+    await expectNoA11yViolations(host);
+  });
 });

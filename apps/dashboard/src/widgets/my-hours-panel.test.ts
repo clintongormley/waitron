@@ -468,6 +468,71 @@ it("sends I wasn't working for a till-use question with the current inbox revisi
     expectedRevision: "inbox-current",
   });
 });
+it("opens a till-use question's Fix my hours on its day with the till use, and sends the change with the question", async () => {
+  const subject = { kind: "till-use" as const, at: "2026-01-05T08:40:00.000Z", offsetMinutes: 60 };
+  const tillUse = attendancePrompt({
+    id: "till-use",
+    questionId: "till-use",
+    personId: "p1",
+    businessDay: "2026-01-05",
+    day: {
+      businessDay: "2026-01-05",
+      startAt: "2026-01-05T04:00:00.000Z",
+      endAt: "2026-01-06T04:00:00.000Z",
+    },
+    timeZone: "Europe/Madrid",
+    kind: "missing-times",
+    automaticEntryId: null,
+    missingKinds: ["in", "out"],
+    history: [],
+    subject,
+  });
+  const { el, sent } = await mount({
+    fetch: async (url, method, body) => {
+      if (method === "POST")
+        return {
+          commandId: (body as OwnAttendanceCommand).commandId,
+          entryIds: ["requested"],
+          replayed: false,
+        };
+      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [tillUse] };
+      if (url.includes("/day?")) return day();
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  expect([editor.workerDay?.date, editor.missingKinds, editor.tillUse]).toEqual([
+    "2026-01-05",
+    [],
+    { at: subject.at, offsetMinutes: 60, dayStarts: "05:00" },
+  ]);
+  await editor.updateComplete;
+  await page.elementLocator(editor).getByRole("button", { name: "Change clock-in" }).click();
+  const input = (name: string) =>
+    page.elementLocator(
+      editor
+        .shadowRoot!.querySelector(`[name="${name}"]`)!
+        .shadowRoot!.querySelector<HTMLElement>("input, textarea")!,
+    );
+  await input("attendanceTime0").fill("09:35");
+  await input("attendanceReason").fill("Opened up early");
+  await page.elementLocator(editor).getByRole("button", { name: "Send for approval" }).click();
+  await expect
+    .poll(() => sent[0])
+    .toMatchObject({
+      action: "request",
+      questionId: "till-use",
+      date: "2026-01-05",
+      expectedRevision: "inbox-current",
+      changes: [
+        { target: { entryId: "clock-in" }, at: "2026-01-05T08:35:00.000Z", offsetMinutes: 60 },
+      ],
+      reason: "Opened up early",
+    });
+});
 it.each([
   {
     kind: "automatic-out" as const,

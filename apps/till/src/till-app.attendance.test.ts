@@ -912,6 +912,49 @@ describe("till correction editors", () => {
     });
   });
 
+  it("Fix my hours on a till-use card reads the day, offers its choices and sends one change with the question", async () => {
+    const f = await clockApp();
+    const tillUse = attendanceTillUsePrompt({ personId: "p1" });
+    f.api.getAttendanceInbox
+      .mockResolvedValueOnce({ ...attendanceInbox([tillUse]), personId: "p1" })
+      .mockResolvedValue(empty());
+    dayOf(f, tillUse.history);
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-prompt=till-use] [data-edit]");
+    const editor = await correction(f.el);
+    expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-26", expect.anything());
+    const choice = await vi.waitFor(() => {
+      const rows = [...editor.shadowRoot!.querySelectorAll("wt-choice-tile")];
+      expect(rows.map((row) => [row.label, row.hint])).toEqual([
+        ["Change clock-in", "17:10"],
+        ["Add a separate shift", ""],
+      ]);
+      return rows[0]!;
+    });
+    await choice.updateComplete;
+    choice.shadowRoot!.querySelector("button")!.click();
+    await fillCorrection(f.el, "attendanceTime0", "16:50");
+    await fillCorrection(f.el, "attendanceReason", "Came in early to set up the bar.");
+    const reads = f.api.getAttendanceInbox.mock.calls.length;
+    await saveCorrection(f.el);
+    await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+    expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
+      commandId: expect.any(String),
+      expectedRevision: "revision",
+      action: "request",
+      questionId: "till-use",
+      date: "2026-11-26",
+      changes: [
+        { target: { entryId: "clock-in" }, at: "2026-11-26T15:50:00.000Z", offsetMinutes: 60 },
+      ],
+      reason: "Came in early to set up the bar.",
+    });
+    await vi.waitFor(() =>
+      expect(f.api.getAttendanceInbox.mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
   it("Fix my hours opens the recorded time, submits a reasoned change, then closes before refresh", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox

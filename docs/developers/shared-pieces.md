@@ -98,7 +98,7 @@ see [Primitives](design-system.md#primitives).
 - `OrderMenuBrowser` supplies the dish browser, period dropdown and diet filter for Counter and Table Order. Each screen supplies its own order, menu eligibility and last-orders state. The Counter also supplies the saved unsent dishes that can take another portion. [Source](../../apps/till/src/widgets/order-menu-browser.ts)
 - `SidewaysFoot` tells a till screen whether the phone is on its side, where the screen draws its foot as a row with the main button last (put the buttons in order with `mainLast` from the same file), and focuses the new copy of a marked foot button that held focus when an update leaves nothing in the screen focused ([the exact rule](design-system.md#full-screen-panels-and-payment-controls)). [Source](../../apps/till/src/widgets/sideways-foot.ts)
 - `wt-selecting-header` shows the selected count and Cancel. Its dashboard layout keeps the actions above the table while you scroll and moves secondary actions under More actions on a narrow table. See **3 selected** below the course headings.
-- `wt-dialog` opens a modal with a heading, body and footer. Use `form-width` for a short form, as in **Card readers** → **Add reader**. Set `description-subtitle` when the line under the heading is only a day or a board’s name, as in the kitchen’s **Columns** window. Select **Open dialog** to see **Void sale**.
+- `wt-dialog` opens a modal with a heading, body and footer. Use `form-width` for a short form, as in **Card readers** → **Add reader**. Set `description-subtitle` when the line under the heading is only a day or a board’s name, as in the kitchen’s **Columns** window. Set `back-label` on a second step to draw a back arrow before the heading; it sends `wt-dialog-back` and the window stays open. Select **Open dialog** to see **Void sale**.
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
 - `invoicePreviewPages` draws invoice page images in order. **Invoices** fits the pages inside its window and sizes receipt images by their print area. **Printers** keeps the print scale and lets you pan on a narrow screen. [Source](../../apps/dashboard/src/widgets/invoice-preview-pages.ts)
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
@@ -293,7 +293,11 @@ Use [the shared attendance correction dialog](../../packages/workforce/src/hours
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
 block sending if a newer revision arrives. Both apps use the same editor for a manager's proposals,
 opened on the whole day. Pass `receiptReadError` when the response-status read fails. Its **Try again**
-reads the receipt. The till supplies its dialog tracking.
+reads the receipt. The till supplies its dialog tracking. Pass `tillUse` for a till-use question, as
+`fixMyHoursOpening` builds it with the time its business day starts, which dates a new clock-in:
+the window shows the till use, held at the top while its body scrolls, then the choices that fit it,
+and a chosen choice shows only its time or times under a back arrow. [`tillUsedRow`](../../packages/workforce/src/hours-ui/till-used-row.ts)
+draws the **Till used** row in the My hours day and in that window.
 
 Both apps draw **To approve** with
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
