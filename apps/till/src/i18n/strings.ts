@@ -3,6 +3,7 @@ import { enBoxTimeWords, esBoxTimeWords } from "@waitron/ui/src/i18n/box-time.js
 import {
   hoursViewCatalan,
   hoursViewEnglish,
+  hoursViewGalician,
   hoursViewSpanish,
   hoursViewValencian,
 } from "@waitron/workforce/hours-strings";
@@ -13,7 +14,11 @@ import { catalanDiscounts, valencianDiscounts } from "./strings/discounts.js";
 import { catalanFindBill, valencianFindBill } from "./strings/find-bill.js";
 import { galicianFindBill } from "./strings/find-bill-gl.js";
 import { catalanFloor, galicianFloor, valencianFloor } from "./strings/floor.js";
-import { catalanHoursAndDrawer, valencianHoursAndDrawer } from "./strings/hours-and-drawer.js";
+import {
+  catalanHoursAndDrawer,
+  galicianHoursAndDrawer,
+  valencianHoursAndDrawer,
+} from "./strings/hours-and-drawer.js";
 import { catalanKitchen, galicianKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
@@ -6246,6 +6251,8 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianTableAllergies,
   },
   "gl-ES": {
+    ...hoursViewGalician,
+    ...galicianHoursAndDrawer,
     ...galicianSignInAndShell,
     ...galicianRecovery,
     ...galicianFloor,

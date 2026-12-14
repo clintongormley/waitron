@@ -320,7 +320,10 @@ function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings
   );
 }
 
-function tillHoursAndDrawer(strings: Partial<typeof tillEnglish> = {}): Strings {
+function tillHoursAndDrawer(
+  strings: Partial<typeof tillEnglish> = {},
+  hourSlot = "{hourArticle}",
+): Strings {
   return Object.fromEntries(
     Object.entries(strings)
       .filter(([key]) =>
@@ -331,11 +334,29 @@ function tillHoursAndDrawer(strings: Partial<typeof tillEnglish> = {}): Strings 
       .map(([key, text]) => [
         key,
         tillSpanish[key as keyof typeof tillSpanish]?.includes("{plural}")
-          ? text.replace("{hourArticle}", "")
+          ? text.replace(hourSlot, "")
           : text,
       ]),
   );
 }
+
+it("keeps the Galician hour inflection wherever the till adds a time article", () => {
+  const galician = tillHoursAndDrawer(tillCatalogues["gl-ES"]);
+  const timed = Object.entries(tillHoursAndDrawer(tillSpanish)).filter(([, text]) =>
+    text.includes("{plural}"),
+  );
+  expect(timed.length).toBeGreaterThan(0);
+  for (const [key] of timed) {
+    expect(galician[key], key).toContain("{plural}");
+  }
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "keeps the time-order refusal to one sentence in %s",
+  (locale) => {
+    expect(hoursText(locale, "attendance.time_order").split(". ")).toHaveLength(1);
+  },
+);
 
 const tillHoursAndDrawerCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
@@ -1033,6 +1054,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till Hours and drawer",
+    english: tillHoursAndDrawer(tillEnglish),
+    base: tillHoursAndDrawer(tillCatalogues["gl-ES"], "{plural}"),
+  },
+  {
+    name: "Galician till Hours and drawer refusals",
+    english: localizedCodeText(tillHoursAndDrawerCodes, "en"),
+    base: localizedCodeText(tillHoursAndDrawerCodes, "gl-ES"),
   },
   {
     name: "Galician till payment deferrals, corrections and invoice delivery",

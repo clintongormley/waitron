@@ -10,7 +10,7 @@ import {
   questionAttendanceProposal,
   questionSentence,
 } from "./question-history.js";
-import { hoursViewCatalan, hoursViewValencian } from "./strings.js";
+import { hoursViewCatalan, hoursViewGalician, hoursViewValencian } from "./strings.js";
 
 const extension = {
   authorKind: "worker" as const,
@@ -64,6 +64,10 @@ it.each([
   ["en-GB", "Original time: 12:00 · Manager: Lunch"],
   ["ca-ES", regionalBreakLine],
   ["ca-ES-valencia", regionalBreakLine],
+  [
+    "gl-ES",
+    `${hoursViewGalician["attendance.original"]}: 12:00 · ${hoursViewGalician["attendance.author_manager"]}: Lunch`,
+  ],
 ])("identifies the person who recorded a break in %s", (locale, expected) => {
   const recorded = attendanceEntry({
     entryId: "break",
@@ -89,6 +93,22 @@ it.each([
     expect(host.textContent).toBe(
       template.replace("{hourArticle}", article).replace("{time}", time),
     );
+  },
+);
+
+it.each([
+  ["2026-10-12T23:00:00.000Z", "", "01:00"],
+  ["2026-10-13T10:00:00.000Z", "s", "12:00"],
+])(
+  "shows the Galician hour article in a missing clock-out question for %s",
+  (eventAt, suffix, time) => {
+    const entry = attendanceEntry({ eventAt, extension });
+    const host = document.createElement("div");
+    const prompt = attendancePrompt({ history: [entry] });
+    render(questionSentence("gl-ES", "attendance.missing_out_question", entry, prompt), host);
+    const template = hoursViewGalician["attendance.missing_out_question"];
+    expect(template).toContain("{plural}");
+    expect(host.textContent).toBe(template.replace("{plural}", suffix).replace("{time}", time));
   },
 );
 

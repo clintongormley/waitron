@@ -662,9 +662,7 @@ it("groups a day into shifts and sends two breaks with an added overnight shift"
     expect(end!.label).toBe("Clocked out (+1)");
   });
   change(endDate!, "2026-10-13");
-  await vi.waitFor(() =>
-    expect(end!.error).toBe("The end must be after the start. Choose the actual dates."),
-  );
+  await vi.waitFor(() => expect(end!.error).toBe("The end must be after the start."));
   change(endDate!, "2026-10-15");
   await vi.waitFor(() => expect(endDate!.error).toBe("Use the work date or the following date."));
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
