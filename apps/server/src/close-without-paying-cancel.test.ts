@@ -543,7 +543,7 @@ describe("cancelling it", () => {
     onTestFinished(() => setTipsForTest(venue.db, false));
   }
 
-  it("a payment given back without its tip: shows the tip, and is refused while it is held", async () => {
+  it("a payment given back without its tip: shows the tip, and cancels and waits while it is held", async () => {
     await tipping();
     const bill = await nothingServed();
     const { shown } = await read(bill);
@@ -552,7 +552,14 @@ describe("cancelling it", () => {
     const view = await read(bill);
     expect(view).toMatchObject({ paid: "0.00", tips: "1.00", refusal: null });
     expect(view.shown).not.toBe(shown);
-    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    const before = (await records()).length;
+    expect(await post(bill, await requestFor(bill))).toEqual({
+      status: 200,
+      body: { state: "open", departures: [] },
+    });
+    expect(await records(before)).toEqual([]);
+    expect(await statusOf(venue, bill.tabId)).toBe("open");
+    expect(await billsOfParty(venue, bill.partyId)).toEqual([bill.tabId]);
   });
 
   it("a full invoice and 5.00 held: one R1 at once, printed as the invoice was, then the refund ends it", async () => {
