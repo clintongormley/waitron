@@ -45,9 +45,10 @@ closes when the till that reopened it leaves it; otherwise Print, Email or the d
 - `rg -n "issueIfFullyPaid\(|issueWhenFullyPaid\(" apps/server/src -g '!*.test.ts'`: every edit,
   payment, refund, tip and move already calls the settle check, `readyToIssue`
   (`apps/server/src/bill-payment-settlement.ts`), which #6033 makes answer "not yet" for a reopened
-  bill (`:277`). **Extended:** that branch becomes the settle close, so no caller changes. The
-  bill-level discount routes (`apps/server/src/bill-discounts-api.ts`) call no settle check: Task
-  2c.2 adds one.
+  bill (`:277`). **Extended:** `readyToIssue` stays a read and keeps that answer; its caller
+  `issueOrSettleWhenFullyPaid` (`:369`) gains the settle close for a reopened bill before it
+  (watcher, 14 Dec), so no caller of the settle check changes. The bill-level discount routes
+  (`apps/server/src/bill-discounts-api.ts`) call no settle check: Task 2c.2 adds one.
 - `closeReopenedBill`, `printClosedBill`, `emailClosedBill` (`apps/server/src/bill-reopen-close.ts`,
   PR 2a-ii-c). **Used:** a settle close files what `changeSinceLastClose` finds and
   records `printed`, `emailed` or `unchanged`, so `bill_reopenings.closed_how` keeps its five values
@@ -69,21 +70,22 @@ closes when the till that reopened it leaves it; otherwise Print, Email or the d
   close.
 - Till: the open bill's Pay (`#paySection`, `till-table-order-screen.ts`) and the 2 December pair
   (`overpaidActions`, `apps/till/src/screens/bill-money-notice.ts`). **Used as they are** for frame 2.
-- **Not used:** Task 3.0's read-only pricing. The settle close compares money first and calls the
-  close only when settled; the close's own computation decides what to file (point 5 below).
+- Task 3.0's read-only pricing (#6033's plan text): **not needed by 2c**, whose settle close
+  compares money first and lets the close's own computation decide what to file. Whether 3-i-a still
+  needs it is point 5 below.
 
 **#6033's `bill.reopened` refusals** (lines at `2ade55fa5d`). "Goes" means the PR named lifts it
 together with what replaces it, test-first, each flipped test named under "Changed test checks".
 
 | Refusal | Where | What | Stays or goes |
 | --- | --- | --- | --- |
-| settle check | `bill-payment-settlement.ts:277` (`readyToIssue`) | a reopened bill never settles | goes, 2c: becomes the settle close |
-| take a payment | `bill-payments.ts:160` (`requirePayableBill`) | Pay | goes, 2c |
-| give money back | `bill-refunds.ts:319` (`refundBillPayment`; 4a-i's `:342`) | Refund | goes, 2c |
-| keep as tip | `bill-overpaid.ts:102` (`keepOverpaidAsTip`) | Keep as tip | goes, 2c |
-| change customer | `customer-change.ts:110` (`standingRefusal`) | Change customer, read and press | goes, 2c: closes, then changes |
-| make a full invoice | `full-invoice-reissue-api.ts:81` (`admit`) | Make it a full invoice | goes, 2c: closes, then reissues |
-| walk-out, one bill | `unpaid-departure.ts:101` (`recordUnpaidDeparture`) | Record unpaid departure | goes, 2c: closes, then records |
+| settle check | `bill-payment-settlement.ts:277` (`readyToIssue`) | a reopened bill never issues | stays: a read; 2c-i runs the settle close in `issueOrSettleWhenFullyPaid` before it |
+| take a payment | `bill-payments.ts:160` (`requirePayableBill`) | Pay | goes, 2c-i |
+| give money back | `bill-refunds.ts:319` (`refundBillPayment`; 4a-i's `:342`) | Refund | goes, 2c-i |
+| keep as tip | `bill-overpaid.ts:102` (`keepOverpaidAsTip`) | Keep as tip | goes, 2c-i |
+| change customer | `customer-change.ts:110` (`standingRefusal`) | Change customer, read and press | goes, 2c-ii: closes, then changes |
+| make a full invoice | `full-invoice-reissue-api.ts:81` (`admit`) | Make it a full invoice | goes, 2c-ii: closes, then reissues |
+| walk-out, one bill | `unpaid-departure.ts:101` (`recordUnpaidDeparture`) | Record unpaid departure | goes, 2c-ii: closes, then records |
 | Pay for items | `pay-for-items.ts:490` (`itemsMove`) | dishes paid on a new bill | goes, 2b-i: needs Task 2b.1's split order |
 | old refund window | `give-back.ts:450` (`giveBack`) | "What is the refund for?" | stays: files its own correction; deleted in 4c-ii |
 | merge | `bill-actions.ts:139` (`mergeBills`) | whole bill | stays |
@@ -105,23 +107,26 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 
 **Effect on each pull request.**
 
-- **2a-iii (#6033): lands as built.** Its refusals that go stay until 2c or 2b-i builds what
+- **2a-iii (#6033): lands as built** (point 1, with the owner). Its refusals that go stay until 2c-i, 2c-ii or 2b-i builds what
   replaces them: lifting them now would let today's open-bill Pay and refund code run on a reopened
   bill whose money it does not read right (read, not run: the open-bill refund route would record a
   refund whose parent is the payment although a tender names it, which 4a-i's `keptCentsSql` does
   not count), and nothing would close the bill. No till
   control reaches a reopened bill before 3-i-a. One plan-text change in #6033: Task 3.1's "To decide
   here" paragraph becomes a pointer to Task 2c.1, which decides it.
-- **4a-i: no change.** It keeps its `bill.reopened` refusal in `refundPayment`; 2c removes it.
+- **4a-i: no change.** It keeps its `bill.reopened` refusal in `refundPayment`; 2c-i removes it.
   `closedBillMoney` must keep reading by sale whatever the bill's status, as it does.
-- **2c, new (box): money on a reopened bill, and it closes by itself.** Tasks 2c.1–2c.3 below.
-  After 4a-i; before 4a-ii, 2b-i and 3-i-a. Code ~450, tests ~700, no migration. The owner lands it:
-  it changes when a correction is filed.
+- **2c, new (box), as two pull requests (watcher, 14 Dec).** **2c-i** (Tasks 2c.1 and 2c.2): money
+  on a reopened bill, and it closes by itself; after #6033 and 4a-i land, before 4a-ii, 2b-i and
+  3-i-a; code ~300, tests ~500. **2c-ii** (Task 2c.3): Change customer, Make it a full invoice and a
+  walk-out close a reopened bill first; after 2c-i, the owner's answer on point 2, and the
+  `admitReissue` check (Task 2c.3); code ~150, tests ~200. No migration in either. The owner lands
+  both: they change when a correction is filed.
 - **4a-ii:** Task 4a.3's move runs the settle check on both bills; a reopened one closes when the
   move settles it.
 - **2b-i:** Task 2b.2 also lifts Pay for items' refusal on a reopened bill (+~50 code, +~100 tests).
 - **2b-ii: no change.** The day close (Task 2b.3) and Finish's one press (Task 2b.4, O17) stand.
-- **3-i-a:** after 2c and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
+- **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
 - **3-i-b:** Task 3.7's reopened Counter order shows the same money. +~30 lines.
@@ -149,13 +154,24 @@ kept by `keptCentsSql`, owed or overpaid). Tests: `reopened-bill-money.test.ts`,
 
 ### Task 2c.2: the settle close
 
-**Files:** `apps/server/src/bill-payment-settlement.ts` (`readyToIssue`'s reopened branch calls the
-close when the bill is settled, spec §2.3), `apps/server/src/bill-discounts-api.ts` (a bill-level
-discount given or removed on a reopened bill runs the settle check), `apps/server/src/bill-reopen-close.ts`
+**Files:** `apps/server/src/bill-payment-settlement.ts` (`issueOrSettleWhenFullyPaid`, not
+`readyToIssue`, which stays a read: for a reopened bill it runs the settle close when the bill is
+settled, spec §2.3, and returns), `apps/server/src/bill-discounts-api.ts` (a bill-level discount given
+or removed on a reopened bill runs the settle check), `apps/server/src/bill-reopen-close.ts`
 (`closeSettledReopenedBill`: `closeReopenedBill` with `unchanged` when nothing changed, else
 `printed` or `emailed` by spec §2.3's rule, then `printClosedBill` or `emailClosedBill`; never refuses
 for a missing printer or email). Trace how a captured card payment's completion treats
 `requireEconomicWrite` today and follow it, as Task 2b.1 says. Test: `bill-reopen-settle.test.ts`.
+
+- **Check first that the box may file** (watcher, 14 Dec). `closeReopenedBill` refuses while the
+  start waits for its time (`refuseUntilRecordable`, `bill-reopen-close.ts:54-55`); thrown inside the
+  payment's or refund's transaction, that refusal would roll back the money with it. So the settle
+  close asks the same question without throwing first (a non-throwing form beside
+  `refuseUntilRecordable` in `packages/fiscal-verifactu/src/clock-behind.ts`, the one test both use)
+  and, when the box may not file, leaves the bill reopened and keeps the money.
+- **Nothing changed, nothing printed** (watcher, 14 Dec). A settle close that files nothing closes
+  `unchanged` and calls neither `printClosedBill` nor `emailClosedBill`: with no correction,
+  `printClosedBill` reprints the old receipts.
 
 - [ ] **Failing tests:** each spec §8.3 O19 case: the discount then refund files one substitution,
   closes `printed`, prints the corrected receipt at the refunding till and leaves the bill `settled`;
@@ -165,11 +181,15 @@ for a missing printer or email). Trace how a captured card payment's completion 
   stays reopened; a refund pending at the provider closes nothing until it completes; a dish waiting
   to be sent holds the close; a bill whose latest receipt was emailed and not printed is emailed to
   that address; a till with no receipt printer still takes the payment and the bill closes; while the
-  start waits for its time, a cash Pay that settles the bill is kept and the bill stays reopened, then
-  closes at the next press; a second reopening after a settle close files a second substitution
+  start waits for its time, a card payment completing that settles the bill is kept (its row
+  received) and the bill stays reopened, then closes at the next press; a bill that owed €6.50 before
+  it was reopened, paid €6.50 with nothing else changed, closes `unchanged` and prints nothing; a second reopening after a settle close files a second substitution
   naming the first; the golden huella and inmutabilidad tests pass unedited.
 
-### Task 2c.3: customer change, full invoice and walk-out on a reopened bill
+### Task 2c.3 (PR 2c-ii): customer change, full invoice and walk-out on a reopened bill
+
+Waits for the owner's answer on point 2 below (two corrections when the customer changes after the
+dishes did), and starts with the `admitReissue` check in its tests.
 
 **Files:** `apps/server/src/customer-change.ts` (`standingRefusal` admits a reopened bill;
 `changeCustomer` closes it first, sending any correction the way the person chose), the
@@ -187,22 +207,27 @@ what it owes). Tests: `customer-change.test.ts`, `full-invoice-reissue-api.test.
   Record unpaid departure → one correction, the corrected receipt printed, the departure recorded for
   €6.50.
 
-**Open points** (for the watcher, then the owner):
+**Open points** (watcher's answers, 14 December 18:41; 1 and 2 are with the owner):
 
-1. #6033 lands with every refusal, the ones that go lifted by 2c and 2b-i (above), or cuts them now
-   and carries 2c.1's money read itself?
-2. Change customer on a reopened bill whose dishes also changed files two corrections (the dishes',
-   then the credit to zero) and the new invoice. Building one (a credit to zero and a new invoice at
-   the new amounts) is a new shape in core. Accept two?
-3. A bill that closes by itself prints its corrected receipt at the till where it settled, or emails
-   it when its latest receipt was emailed and not printed. Right?
-4. A walk-out on a reopened bill closes it and records the departure (the watcher expected it to stay
-   refused). Right?
-5. Under O19 the till can choose frame 2 or 2b by money alone (still to pay, overpaid, or exact), so
-   the bill read's `changedSinceLastClose` and Task 3.0 may not be needed. Drop them?
-6. Leaving a reopened, unchanged bill on the till that reopened it closes it, filing nothing; Close,
-   no changes stays as a button. Keep the button?
-7. Frames 2 and 2b need redrawing (spec §4) before 3-i-a. Lane P draws, the owner approves?
+1. **With the owner.** #6033 lands with every refusal, the ones that go lifted by 2c-i, 2c-ii and
+   2b-i (above), rather than cutting them now. Neither #6033 nor 2c-i lands before the owner answers.
+2. **With the owner.** Change customer on a reopened bill whose dishes also changed files two
+   corrections (the dishes', then the credit to zero) and the new invoice. Building one (a credit to
+   zero and a new invoice at the new amounts) is a new shape in core. 2c-ii waits for the answer.
+3. **Yes:** a bill that closes by itself prints its corrected receipt at the till where it settled, or
+   emails it when its latest receipt was emailed and not printed.
+4. **Yes, inside the owner's ask:** a walk-out on a reopened bill closes it and records the departure.
+5. **Conditional.** The till can choose frame 2 or 2b by money alone (still to pay, overpaid, or
+   exact). Task 3.0 is dropped only if the button the till shows when the money is exact files
+   whatever changed. Otherwise a changed bill with no money gap (a dish still waiting to be sent, or
+   the box waiting for its time) shows **Close, no changes**, and the box refuses it with
+   `bill.changed_since_last_close`. 3-i-a decides it: if lane P's redrawn frame 2b gives that button
+   one press for both cases (the settle close, `closeSettledReopenedBill`, which files what changed or
+   nothing), Task 3.0 goes; if the owner keeps **Close, no changes** only for an unchanged bill,
+   Task 3.0 stays in 3-i-a.
+6. **Keep the button:** leaving a reopened, unchanged bill on the till that reopened it closes it,
+   filing nothing, and **Close, no changes** stays.
+7. **Yes:** lane P redraws frames 2 and 2b (spec §4) for the owner before 3-i-a.
 
 ## 1. Should this exist?
 
@@ -339,7 +364,7 @@ in the task named.
 
 ## 5. Order and dependencies
 
-Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c, 4a-ii, 2b-i, 2b-ii, 3-i-a,
+Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, 3-i-a,
 3-i-b, 3-ii, 4b-i, 4b-ii, 4b-iii, 4c-i, 4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
 **Point 14's fallback is with the owner** (watcher, 8 December 17:46): a full invoice an earlier
@@ -367,9 +392,10 @@ payments set's).
 | 2a-ii-c | 2a.4b, 2a.4c | Close (no changes, print, email), one corrective | 2a-ii-b | no | — | — | 0 | owner (files) |
 | 2a-iii | 2a.5–2a.6 | Nothing else closes, pays, issues or changes the customer of a reopened bill; the till's bill read | 2a-ii-c | no | ~420 | ~580 | 0 | owner (changes when today's issuing paths file: `readyToIssue`, `issueUnpaidInvoice`) |
 | 4a-i | 4a.1–4a.2 | The bill read tells the whole money story; one refund route for any payment | 1-i (Task 1.2's rule), 2a-iii (its `bill.reopened` refusals and the settled-bill status of §7) | no | ~550 | ~700 | 0 | lane L |
-| 2c | 2c.1–2c.3 (§0) | Money on a reopened bill, and it closes by itself (O19); Change customer, Make it a full invoice and a walk-out close it first | 4a-i (its money read, refund route and settled-bill Pay); 3-i-a waits for it | no | ~450 | ~700 | 0 | owner (changes when a correction is filed) |
-| 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c | **yes** | ~500 | ~650 | ~150 | lane L |
-| 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move, and works on a reopened bill; full invoices (O18) | 2a-iii, 2c; the owner's answer on point 14's fallback (Task 2b.5) | no | ~500 | ~850 | 0 | owner (files) |
+| 2c-i | 2c.1–2c.2 (§0) | Money on a reopened bill, and it closes by itself (O19) | 2a-iii, 4a-i (its money read, refund route and settled-bill Pay); 3-i-a waits for it | no | ~300 | ~500 | 0 | owner (changes when a correction is filed) |
+| 2c-ii | 2c.3 (§0) | Change customer, Make it a full invoice and a walk-out close a reopened bill first | 2c-i; the owner's answer on §0 point 2 | no | ~150 | ~200 | 0 | owner (files) |
+| 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
+| 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move, and works on a reopened bill; full invoices (O18) | 2a-iii, 2c-i; the owner's answer on point 14's fallback (Task 2b.5) | no | ~500 | ~850 | 0 | owner (files) |
 | 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
 | 3-i-a | 3.1–3.5 | Reopen on the till: the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-ii, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2) | no | ~650 | ~750 | 0 | lane L |
 | 3-i-b | 3.6, 3.7, 3.9 | Frame 7's Reopen bill row and an earlier day's bill on its own screen; Counter orders; guides | 3-i-a; lane P's frame for Task 3.6's own-screen header (the only PR that waits for it) | no | ~350 | ~350 | 0 | lane L |
@@ -1129,7 +1155,7 @@ unedited; full review wave with two Codex run-it seats (an authority change in c
 ### Task 2a.5: nothing else closes or pays a reopened bill
 
 (14 December, spec O19: the payment, refund, keep-as-tip, Change customer, Make it a full invoice
-and one-bill walk-out refusals below land here and are lifted by PR 2c, which builds what replaces
+and one-bill walk-out refusals below land here and are lifted by PR 2c-i or 2c-ii, which builds what replaces
 them; Pay for items' by 2b-i. §0's table lists which stay.)
 
 A reopened bill is `open` yet already has a receipt, which no path handles today: every path that
@@ -1760,7 +1786,7 @@ give-back reaches tendered payments. A settled bill's read forces Outstanding an
   refund, the card provider called with the capture of that payment, the bill now owes €10 (no
   `tender.refund_needs_correction`); the same request sent twice → one refund; a refund leaving the
   bill owing, then Pay €10 cash on that settled bill → received, no tender written, the bill reads
-  paid; a refund on a reopened bill → `bill.reopened` (until PR 2c lifts it, O19); a settled bill left owing €10, then Record
+  paid; a refund on a reopened bill → `bill.reopened` (until PR 2c-i lifts it, O19); a settled bill left owing €10, then Record
   unpaid departure → recorded for €10, nothing filed.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass, plus `packages/reporting/src/cash-up.test.ts`,
   `cash-up-tender-refunds.test.ts`, `daily-close.test.ts` and
@@ -1800,7 +1826,7 @@ schema tests; 4a.3b, the route, `findSubmission`, the receipt's lines and cash-u
   target abandoned or the same bill. Moves `bill_payments.working_order_id`, and for a card,
   `payments.working_order_id` with `sale_id` null; writes the `bill_payment_moves` row; raises both
   bills' revision; then `issueIfFullyPaid(…, { moneyMoved: true })` on both (a reopened one closes by itself
-  when the move settles it, PR 2c). Files nothing. Cash-up counts the payment under the bill it now pays (the department
+  when the move settles it, PR 2c-i). Files nothing. Cash-up counts the payment under the bill it now pays (the department
   can change after the fact; the plan's call, listed in the PR for the owner).
 
 - [ ] **Step 1: failing tests** (spec §8.3 and Review focus 4): a €30 card payment moved from Bill 1

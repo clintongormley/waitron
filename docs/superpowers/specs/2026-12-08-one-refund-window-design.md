@@ -125,7 +125,7 @@ built from anything but the drawings below.
   **An advance is not moved** (its taking-off changes the later bill's filed figures, A1883,
   `apps/server/src/advance-taken-off.ts`): its ⋮ offers Refund only (my call, 8 Dec).
 
-### 2.3 When a reopened bill closes (O19, 14 Dec; the split, earlier-day and full-invoice rules are my calls of 8 Dec)
+### 2.3 When a reopened bill closes (O19, 14 Dec; the split, earlier-day and full-invoice rules are my calls of 8 Dec; rules marked "watcher-cleared, 14 Dec" are not the owner's words)
 
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
@@ -134,8 +134,10 @@ total as it stands now. Then:
 - **It closes by itself as soon as it is settled after anything is done to it:** a payment, a
   refund, Keep as tip, a payment moved onto or off it, or an edit (an equal-price swap leaves it
   settled at once). Closing files what changed since it was last closed, as 2.1 says (one document,
-  chosen by Waitron), or nothing when nothing changed. Reopening alone does nothing.
-- **Where the corrected document goes:** printed at the receipt printer of the till where it was
+  chosen by Waitron), or nothing when nothing changed. Reopening alone does nothing. A bill that
+  closes by itself with nothing changed (it owed or was overpaid before it was reopened, and the
+  money is now right) prints and emails nothing: there is no new document (watcher-cleared, 14 Dec).
+- **Where the corrected document goes** (watcher-cleared, 14 Dec)**:** printed at the receipt printer of the till where it was
   settled, as **Print the bill** prints it; when the bill's latest receipt or invoice was emailed and
   not printed, emailed to the same address instead. Settling never fails for want of a printer or
   email: the money has moved, so the bill closes. A till that can neither print nor email it meets
@@ -145,17 +147,18 @@ total as it stands now. Then:
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction
   as at any close, then the customer change files as it does on a closed bill today (a credit to zero
   and the new invoice). That is two corrective documents for one reopening, against §1's anti-goal:
-  open with the owner (14 Dec).
-- **Left unchanged:** a reopened bill with nothing changed closes, filing nothing, when the waiter
-  presses **Close, no changes** or leaves it (back to the floor, another bill or another table) on
+  watcher-cleared, 14 Dec, and open with the owner (14 Dec).
+- **Left unchanged** (watcher-cleared, 14 Dec)**:** a reopened bill with nothing changed closes,
+  filing nothing, when the waiter presses **Close, no changes** or leaves it (back to the floor, another bill or another table) on
   the till that reopened it.
 - **Left changed and not settled** (still to pay, or overpaid): it stays reopened, its money shown
   live, until it is settled, someone prints or emails it by hand (O2; it then closes owing or
   overpaid, frames 8 and 3), or the day close closes it.
-- **Recorded as an unpaid departure** while reopened and still to pay: Waitron closes it (printing
+- **Recorded as an unpaid departure** while reopened and still to pay (watcher-cleared, 14 Dec):
+  Waitron closes it (printing
   its corrected receipt), then records the departure for what it owes.
-- If settling cannot file at that moment (the box waiting for its time to be confirmed), the money
-  stays taken and the bill stays reopened; it closes at the next payment, edit or press on it, or at
+- If settling cannot file at that moment (the box waiting for its time to be confirmed), Waitron
+  does not try to close it (watcher-cleared, 14 Dec): the money stays taken and the bill stays reopened; it closes at the next payment, edit or press on it, or at
   the day close.
 - A refund or payment that settles the bill part-way through several changes closes it; a further
   change is a second reopening and a second correction naming the first, which the law allows
