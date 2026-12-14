@@ -778,6 +778,30 @@ it("at 1024 × 768 keeps the amount left, the last close's line and the keypad i
   }
 });
 
+it("at 1024 × 768 keeps the blind count's amount no wider than the keypad and centred over it", async () => {
+  setLocale("en-GB");
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1024, 768);
+  try {
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: api(),
+      printerId: "bar",
+      printerName: "Bar",
+    });
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    const root = el.shadowRoot!;
+    const field = root.querySelector('wt-price-input[name="counted"]')!.getBoundingClientRect();
+    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    expect(pad.width).toBeGreaterThan(0);
+    expect(field.width).toBeLessThanOrEqual(pad.width + 1);
+    expect(Math.abs(field.left + field.width / 2 - (pad.left + pad.width / 2))).toBeLessThanOrEqual(
+      1,
+    );
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
 it.each([
   [390, 844],
   [1024, 768],

@@ -149,6 +149,9 @@ export class TillDrawerClose extends LitElement {
         flex-direction: column;
         flex: 1;
         gap: var(--wt-space-2);
+        inline-size: 100%;
+        max-inline-size: ${compactPadWidth};
+        margin-inline: auto;
       }
 
       .amount-entry .blind-note {
