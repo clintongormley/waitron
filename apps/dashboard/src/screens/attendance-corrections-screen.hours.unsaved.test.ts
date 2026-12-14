@@ -24,14 +24,14 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
 });
-async function mount() {
+async function mount({ editWithShift = false } = {}) {
   setLocale("en-GB");
   const m = await mountManagerHours();
   const { el: app } = await mountWidget<ManagerHoursLeaveApp>("manager-hours-leave-app", {});
   app.append(m.host);
   await openDay(m.root);
   const edit = page.elementLocator(m.root.querySelector("[data-edit-day]")!).getByRole("button");
-  await edit.click({ modifiers: ["Shift"] });
+  await edit.click(editWithShift ? { modifiers: ["Shift"] } : undefined);
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await expect.poll(() => editor.open).toBe(true);
   await editor.updateComplete;
@@ -53,7 +53,7 @@ async function choose(app: ManagerHoursLeaveApp, decision: "keep" | "discard") {
   await app.updateComplete;
 }
 it("protects a manager Hours proposal on native Escape, page leave and selector changes", async () => {
-  const m = await mount();
+  const m = await mount({ editWithShift: true });
   await change(m.root, "attendancePerson", "retained");
   const previous = m.root.querySelector<HTMLElement>('[data-step="previous"]')!;
   expect(previous).toHaveProperty("disabled", true);

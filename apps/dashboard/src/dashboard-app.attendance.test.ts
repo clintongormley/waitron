@@ -316,8 +316,11 @@ it("keeps a month-close draft when opening an Hours day and protects an Edit dra
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
   expect(root.querySelector('[name="closeGraceDays"]')).toHaveProperty("value", "5");
   await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
-  const edit = page.elementLocator(root.querySelector("[data-edit-day]")!).getByRole("link");
+  const editButton = root.querySelector("[data-edit-day]")!;
+  const edit = page.elementLocator(editButton).getByRole("link");
   await expect.element(edit, { timeout: 2000 }).toHaveAttribute("href", hoursEditAddress);
+  const ctrlClick = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+  expect(editButton.dispatchEvent(ctrlClick)).toBe(true);
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   await edit.click();
