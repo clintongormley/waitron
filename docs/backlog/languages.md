@@ -26,10 +26,8 @@ their full text.
   Dashboard’s device labels and run the [release checks in the till plan](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
 
-- **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
-  these interface languages, give Valencian its own translated display name and check the picker.
-  The review probe returned the raw `ca-ES-valencia` code in Galician; Spain's pack supplies the
-  English, Spanish and Catalan names.
+- **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
+  display name and check the picker before offering the Basque interface.
 
 ### Decisions and deliberate limits
 

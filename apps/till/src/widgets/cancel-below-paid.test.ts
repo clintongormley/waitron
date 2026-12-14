@@ -105,7 +105,7 @@ describe("the Cancel sheet's part-paid statement (dt-e 1)", () => {
     expect(el.shadowRoot!.querySelector("[data-cancel-below-paid]")?.textContent).toContain(
       `xa pagado (${formatMoney("5.00", "gl-ES")})`,
     );
-    expect(removals(el)[0]?.textContent?.trim()).toMatch(/^Retira o desconto \(/);
+    expect(removals(el)[0]?.textContent?.trim()).toMatch(/^Retira o desconto \(50\s%\)$/);
   });
 
   it("paints the button full width and at least the action height", async () => {

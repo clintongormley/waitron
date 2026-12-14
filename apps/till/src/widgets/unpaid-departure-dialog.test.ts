@@ -81,6 +81,7 @@ describe("till-unpaid-departure-dialog: what it will do", () => {
     setLocale("gl-ES");
     const el = await mount();
     expect(text(confirm(el))).toBe(`Rexistra ${money("14.00")} sen pagar`);
+    expect(text(root(el).querySelector("[data-departure-next]"))).toContain("no seguinte paso");
     await press(el);
     expect(reason(el).error).toBe("Indica o motivo");
   });

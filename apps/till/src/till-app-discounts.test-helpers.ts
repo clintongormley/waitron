@@ -3,6 +3,7 @@ import type { PendingDiscountView } from "@waitron/shared";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { TillApp } from "./till-app.js";
+import type { NoLongerApplies } from "./state/discount-check-words.js";
 import type { DiscountSheet, TillDiscountsCheckDialog } from "./widgets/discounts-check-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
@@ -14,7 +15,7 @@ export const menuGone = {
   action: "discount_percent",
   percentBp: 5000,
   amount: null,
-};
+} satisfies NoLongerApplies;
 
 export const refused = (...discounts: object[]) => ({
   code: "adjustment.no_longer_applies",

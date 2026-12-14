@@ -11,7 +11,7 @@ export const galicianPay = {
   "departure.reason_invalid": "Indica o motivo",
   "departure.reason_long": "O motivo pode ter ata 500 caracteres",
   "departure.approval_next":
-    "Se non podes rexistralo, fai falta o PIN dunha persoa que poida autorizalo.",
+    "Se non podes rexistralo, no seguinte paso fai falta o PIN de quen o poida autorizar.",
   "departure.confirm": "Rexistra {amount} sen pagar",
   "departure.approvers_failed": "Non se puido consultar quen pode autorizalo.",
   "departure.unconfirmed": "Non houbo resposta. É posible que a saída quedase rexistrada.",

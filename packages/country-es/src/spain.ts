@@ -412,9 +412,11 @@ export const SPAIN: CountryPack = {
   receiptSampleItems: SPAIN_RECEIPT_SAMPLE_ITEMS,
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   contentLanguageNames: {
-    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" },
+    es: { gl: "castelán" },
+    ca: { gl: "catalán" },
+    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià", gl: "valenciano" },
     gl: { gl: "galego" },
-    eu: { eu: "euskara" },
+    eu: { eu: "euskara", gl: "éuscaro" },
   },
   requiredContentLocales: ["es-ES"],
   requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
