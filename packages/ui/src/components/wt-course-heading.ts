@@ -79,8 +79,7 @@ export class WtCourseHeading extends LitElement {
         min-height: var(--wt-tap-min);
       }
 
-      .course-toggle > span {
-        /* Reserve the word space that flex drops before the slotted title. */
+      .course-toggle > [aria-hidden="true"] {
         margin-inline-end: calc(var(--wt-space-2) + var(--wt-space-1));
       }
 
@@ -234,7 +233,8 @@ export class WtCourseHeading extends LitElement {
                     );
                   }}
                 >
-                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span><slot></slot>
+                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span>
+                  <span><slot></slot></span>
                 </button>`
           }${
             marked && !actionable

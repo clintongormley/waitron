@@ -57,6 +57,24 @@ it("keeps the fold mark beside the first line of a wrapping course title", async
   expect(triangle.right).toBeLessThan(first.left);
 });
 
+it("keeps the word spaces around inline markup in a folding course title", async () => {
+  const el = (await mount(
+    '<wt-course-heading style="width: 280px">Mains <b>held</b> for later</wt-course-heading>',
+  )) as WtCourseHeading;
+  el.expanded = true;
+  await el.updateComplete;
+
+  const range = document.createRange();
+  range.setStart(el.firstChild!, 0);
+  range.setEnd(el.firstChild!, "Mains".length);
+  const before = range.getBoundingClientRect();
+  const inline = el.querySelector("b")!.getBoundingClientRect();
+  range.selectNodeContents(el.lastChild!);
+  range.setStart(el.lastChild!, 1);
+  expect(inline.left - before.right).toBeGreaterThan(1);
+  expect(range.getBoundingClientRect().left - inline.right).toBeGreaterThan(1);
+});
+
 it("takes the heading level it is given", async () => {
   const el = (await mount(
     '<wt-course-heading level="4">Mains</wt-course-heading>',
