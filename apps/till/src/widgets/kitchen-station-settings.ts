@@ -62,9 +62,14 @@ export function stationChoiceSummary(choices: readonly StationChoice[]): string 
     control.length === 1
       ? control[0]!.station.name
       : control.length > 1
-        ? fill(t("station.settings_controlled"), { count: String(control.length) })
+        ? fill(t("station.settings_controlled"), { count: String(control.length) }).replaceAll(
+            " ",
+            "\u00a0",
+          )
         : "",
-    watch > 0 ? fill(t("station.settings_watched"), { count: String(watch) }) : "",
+    watch > 0
+      ? fill(t("station.settings_watched"), { count: String(watch) }).replaceAll(" ", "\u00a0")
+      : "",
   ];
   return pieces.filter(Boolean).join(" · ");
 }

@@ -74,6 +74,7 @@ export class WtMenuRow extends LitElement {
         gap: var(--wt-menu-row-value-gap);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
+        text-align: end;
       }
       .trailing wt-icon {
         color: inherit;
