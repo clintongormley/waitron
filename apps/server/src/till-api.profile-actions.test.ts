@@ -706,7 +706,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment", "print-receipt"],
     basis:
-      "A bill refund checks the original tender or the cash payout; tender-refund-api.test.ts: \"%s creation and retry require the tender's current capability\". print-receipt never refuses and is not this till's: a leg that gives a correction's last money back files the corrective and queues its receipt on the till that opened the correction, only when that till's profile allows print-receipt; invoice-correction-api.test.ts: \"files the corrective when Refund a payment's card leg gives the last money back but prints nothing on a till that cannot print receipts\"",
+      'A bill refund checks the original tender or the cash payout; tender-refund-api.test.ts: "%s creation and retry require the tender\'s current capability". print-receipt never refuses: a leg that gives a correction\'s last money back files the corrective and queues its receipt only when the profile allows print-receipt; invoice-correction-api.test.ts: "files the corrective when Refund a payment\'s card leg gives the last money back but prints nothing on a till that cannot print receipts"',
     routes: ["POST /api/transactions/:saleId/refunds"],
   },
   {
