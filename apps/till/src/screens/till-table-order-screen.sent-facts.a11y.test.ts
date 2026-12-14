@@ -1,4 +1,5 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { formatMoney } from "@waitron/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -9,8 +10,8 @@ import {
   croquettes,
   current,
   currentGroup,
+  fired,
   flan,
-  heldAt,
   now,
   orderGroup,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -28,7 +29,7 @@ afterEach(async () => {
 describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
   describe.each(["light", "dark"] as const)("%s theme", (theme) => {
     it.each([360, 390, 1280])(
-      "keeps recorded sender and quantities readable at %i",
+      "keeps the unit price, service state and quantities readable at %i",
       async (width) => {
         await page.viewport(width, 1000);
         expect(window.innerWidth).toBe(width);
@@ -61,37 +62,33 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             hour: "2-digit",
             minute: "2-digit",
             hourCycle: "h23",
-          }).format(new Date(kind === "fired" ? sentAt : heldAt));
+          }).format(new Date(fired));
           const id = kind === "fired" ? "l-croq" : "l-flan";
           const more = await openSentDetails(panel, id);
           await el.updateComplete;
-          const facts = sentFacts(panel) as LitElement;
+          const facts = sentFacts(panel);
           await facts.updateComplete;
-          const origin = facts.shadowRoot!.querySelector<HTMLElement>('[part="caption"]')!;
-          const words = origin.textContent!.replace(/\s+/g, " ").trim();
-          expect(words).toBe(
-            kind === "fired"
-              ? locale === "en"
-                ? `Sent ${clock} by Luis`
-                : `Enviado a las ${clock} por Luis`
-              : locale === "en"
-                ? `Held ${clock} by Ana`
-                : `En espera desde las ${clock}, por Ana`,
+          const subtitle = facts.shadowRoot!.querySelector<HTMLElement>('[part="subtitle"]')!;
+          const words = subtitle.textContent!.trim();
+          expect(words).toContain(formatMoney(kind === "fired" ? "2.00" : "3.00", currentLocale()));
+          expect(words).toContain(
+            kind === "fired" ? `${t("table.group_fired")} ${clock}` : t("table.group_held"),
           );
-          expect(origin.checkVisibility()).toBe(true);
-          expect(origin.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-          expect(origin.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          const said = facts.textContent!.replace(/\s+/g, " ");
+          expect(subtitle.checkVisibility()).toBe(true);
+          expect(subtitle.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+          expect(subtitle.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+          expect(facts.shadowRoot!.querySelector('[part="caption"]')).toBeNull();
+          expect(facts.querySelector("wt-stepper")!.value).toBe(2);
           const servedOf = t("table.row_served_of");
           if (kind === "fired") {
-            expect(said).toContain(servedOf.replace("{served}", "2").replace("{quantity}", "4"));
+            expect(words).toContain(servedOf.replace("{served}", "2").replace("{quantity}", "4"));
           } else {
             const between = servedOf.slice(
               servedOf.indexOf("{served}") + "{served}".length,
               servedOf.indexOf("{quantity}"),
             );
-            expect(said).not.toContain(between);
-            expect(said).toContain("no sugar");
+            expect(words).not.toContain(between);
+            expect(facts.textContent).toContain("no sugar");
             expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-serve]")).toBeNull();
           }
           const token = (property: string) => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
+import type { WtDishFacts, WtMenuRow, WtRowActions, WtStepper } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -8,8 +8,13 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
-import { mount, resized } from "./till-table-order-screen.test-helpers.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import {
+  current,
+  groups,
+  now,
+  row as sentDish,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails, sentRowButton } from "../../test/open-sent-row.js";
@@ -51,6 +56,8 @@ const sheetOf = (el: TillTableOrderScreen) =>
   s(el, "li[data-open] [data-sent-more]") as WtRowActions;
 const sheetIsOpen = (el: TillTableOrderScreen) =>
   sheetOf(el)?.shadowRoot!.querySelector("[popover]")!.matches(":popover-open") === true;
+const sheetSubtitle = (el: TillTableOrderScreen) =>
+  s(el, "[data-sent-facts]").shadowRoot!.querySelector('[part="subtitle"]')?.textContent;
 const sheetActions = (el: TillTableOrderScreen) =>
   panelOf(el).shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sent-action]");
 /** Closes the open row's More sheet, as a tap on the veiled page does, and waits for its toggle. */
@@ -66,7 +73,10 @@ function capture(el: TillTableOrderScreen, type: string) {
   el.addEventListener(type, (event) => events.push(event as CustomEvent));
   return events;
 }
-async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScreen> = {}) {
+async function openLine(
+  kind: "held" | "fired" | "served",
+  over: Partial<TillTableOrderScreen> = {},
+) {
   const { el } = await mount({ currentOrders: current(), groups, now, ...over });
   await resizeTestWindow(1280);
   el.style.width = "1280px";
@@ -75,7 +85,7 @@ async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScr
   await panel.updateComplete;
   await (kind === "held"
     ? openSentDetails(panel, "l-flan")
-    : openSentDetails(panel, "l-croq", "served"));
+    : openSentDetails(panel, "l-croq", kind));
   await el.updateComplete;
   await panel.updateComplete;
   return el;
@@ -86,79 +96,129 @@ async function openMore(el: TillTableOrderScreen) {
   expect(more).not.toBeNull();
   await more.updateComplete;
   expect(sheetIsOpen(el)).toBe(true);
-  expect(sheetActions(el).length).toBeGreaterThan(0);
   return more;
 }
 
-it("fires one paid held dish through its native More menu", async () => {
-  const orders = structuredClone(current());
-  orders.groups[2]!.rows[0] = { ...orders.groups[2]!.rows[0]!, billStatus: "settled" };
-  const el = await openLine("held", {
-    currentOrders: orders,
-    bills: [bill("settled")],
-  });
-  const events = capture(el, "fire-held-line");
-  await openMore(el);
-  await userEvent.click(s(el, "[data-sent-line-fire]"));
+it("opens a fired dish's sheet directly from its row without unfolding its portions", async () => {
+  const { el } = await mount({ currentOrders: current(), groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  const row = sentRowButton(panel, "l-croq", "fired");
+  await userEvent.click(row);
   await el.updateComplete;
-  expect(events.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-    [{ lineId: "l-flan" }, true, true],
-  ]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
-  expect(sheetIsOpen(el)).toBe(false);
+  await panel.updateComplete;
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetOf(el).contains(row)).toBe(true);
+  expect(panel.renderRoot.querySelector("[data-sent-portion]")).toBeNull();
+  const serve = sheetOf(el).querySelector("[data-sent-serve]")!;
+  const facts = sheetOf(el).querySelector("wt-dish-facts")!;
+  expect(facts.compareDocumentPosition(serve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-it.each([
-  "busy",
-  "groupCommandBusy",
-  "api",
-  "party",
-  "bill",
-  "serviceVisit",
-  "unread",
-  "fired",
-  "group-fired",
-  "gone",
-] as const)("a retained single-dish Fire sends nothing after %s changes", async (change) => {
-  const el = await openLine("held");
-  const events = capture(el, "fire-held-line");
-  await openMore(el);
-  const fire = s(el, "[data-sent-line-fire]");
-  expect(fire).not.toBeNull();
-  if (change === "busy" || change === "groupCommandBusy") el[change] = true;
-  if (change === "api") el.api = {} as TillTableOrderScreen["api"];
-  if (change === "party") el.party = { ...switcherParty, id: "other" };
-  if (change === "bill") el.orderId = "other";
-  if (change === "serviceVisit") el.serviceVisit++;
-  if (change === "unread") el.currentOrdersUnread = true;
-  if (change === "group-fired")
-    el.groups = groups.map((group) => (group.id === "g3" ? { ...group, state: "fired" } : group));
-  if (change === "fired" || change === "gone") {
-    const orders = structuredClone(current());
-    orders.groups = orders.groups.map((group) =>
-      group.id !== "g3"
-        ? group
-        : change === "gone"
-          ? { ...group, rows: [] }
-          : {
-              ...group,
-              state: "fired",
-              rows: group.rows.map((row) => ({ ...row, released: true })),
-            },
-    );
-    el.currentOrders = orders;
-  }
-  // A retained handler must read current authority even before Lit paints the update.
-  fire.click();
+it("a mouse hold and release open the fired dish sheet with its actions", async () => {
+  const { el } = await mount({ currentOrders: current(), groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  await userEvent.click(sentRowButton(panel, "l-croq", "fired"), { delay: 600 });
+  await expect.poll(() => sheetOf(el)?.querySelector("[data-sent-line-void]")).not.toBeNull();
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetOf(el).querySelector("wt-dish-facts")).toBeVisible();
+  expect(sheetOf(el).querySelector("[data-sent-serve=one]")).toBeVisible();
+});
+
+it("shows a fired dish’s unit price and firing time together under its name", async () => {
+  const orders = current();
+  const firedAt = new Date(2026, 8, 28, 15, 21).toISOString();
+  orders.groups[0]!.rows = [
+    sentDish("l-pasta", "Pasta", "2", {
+      firedAt,
+      kitchen: { stationId: null, movable: false, state: "queued", firedAt },
+    }),
+  ];
+  const { el } = await mount({ currentOrders: orders, groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  await userEvent.click(sentRowButton(panel, "l-pasta", "fired"));
   await el.updateComplete;
-  expect(events).toEqual([]);
+  await panel.updateComplete;
+  const facts = sheetOf(el).querySelector<WtDishFacts>("wt-dish-facts")!;
+  await facts.updateComplete;
+  expect(facts.renderRoot.querySelector('[part="title"]')?.textContent).toBe("Pasta");
+  expect(facts.renderRoot.querySelector('[part="caption"]')).toBeNull();
+  expect(facts.renderRoot.querySelector('[part="subtitle"]')?.textContent).toContain(
+    "€2.00 each · Fired 15:21",
+  );
+  expect(facts.renderRoot.querySelector('[part="price"]')).toBeNull();
+});
+
+it("marks every follow-up action with a chevron and no ellipsis", async () => {
+  const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
+  const actions = (await openMore(el)).querySelectorAll<WtMenuRow>(
+    "[data-sent-action] wt-menu-row",
+  );
+  expect([...actions].map(({ label }) => label)).toContain("Cancel");
+  expect([...actions].every(({ label, chevron }) => !label.endsWith("…") && chevron)).toBe(true);
+});
+
+it("opens a served dish’s recorded options and lets staff return to its actions", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows[0]!.note = "No salt";
+  const el = await openLine("served", { currentOrders: orders });
+  const rows = [
+    ...(await openMore(el)).querySelectorAll<WtMenuRow>("[data-sent-action] wt-menu-row"),
+  ];
+  expect(rows[0]?.label).toBe("Options");
+  await userEvent.click(rows[0]!.closest("button")!);
+  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("No salt");
+  expect(sheetOf(el).querySelector("[data-sent-line-unserve]")).toBeNull();
+  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  await userEvent.click(s(el, "[data-sent-options-back]"));
+  expect(s(el, "[data-sent-line-unserve]")).toBeVisible();
+});
+
+it("shows recorded Options above Undo served for a partly served dish", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows[0]!.note = "No salt";
+  const el = await openLine("fired", { currentOrders: orders });
+  const rows = [
+    ...(await openMore(el)).querySelectorAll<WtMenuRow>("[data-sent-action] wt-menu-row"),
+  ];
+  expect(rows.slice(0, 2).map(({ label }) => label)).toEqual(["Options", "Undo served"]);
+  await userEvent.click(rows[0]!.closest("button")!);
+  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("No salt");
+  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  await userEvent.click(s(el, "[data-sent-options-back]"));
+  expect(s(el, "[data-sent-line-unserve]")).toBeVisible();
+});
+
+it("leaves out a station move when the dish has been served", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows = [
+    sentDish("l-croq", "Croquetas", "2", {
+      servedQuantity: "2",
+      kitchen: { stationId: "cold", movable: true, state: "queued", firedAt: null },
+    }),
+  ];
+  const el = await openLine("served", { currentOrders: orders });
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(s(el, "[data-sent-line-station]")).toBeNull();
+});
+
+it("the held group keeps Fire while the dish sheet has no Fire now row", async () => {
+  const el = await openLine("held", { currentOrders: current({ reminder: null }) });
+  expect(s(el, "[data-sent-line-fire]")).toBeNull();
+  expect(panelOf(el).shadowRoot!.querySelector('[data-group-fire="g3"]')).not.toBeNull();
 });
 
 it("Not served is usable through the native More menu with the exact partial quantity", async () => {
   const el = await openLine("served", { bills: [bill("open")] });
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(s(el, "[data-sent-line-unserve]"));
+  const undo = s(el, "[data-sent-line-unserve]");
+  expect(undo.matches('wt-button[variant="secondary"]')).toBe(true);
+  expect(undo.textContent?.trim()).toBe("Served · Undo");
+  expect(undo.querySelector('wt-icon[name="choice-check"]')).not.toBeNull();
+  await userEvent.click(undo);
   await el.updateComplete;
   const quantity = page.getByRole("group", { name: "How many", exact: true });
   await expect
@@ -236,6 +296,93 @@ function heldLine(over: Partial<TabLine> = {}): TabLine {
   };
 }
 
+it("sent minus opens cancellation for the dish with its usual one-portion starting choice", async () => {
+  const el = await openLine("held", { bills: [bill("open")] });
+  const events = capture(el, "cancel-item");
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]");
+  expect(stepper).not.toBeNull();
+  await userEvent.click(stepper!.shadowRoot!.querySelector('[data-step="-1"]')!);
+  expect(events.map(({ detail }) => detail)).toEqual([{ lineId: "l-flan" }]);
+});
+
+it("sent plus adds a new unsent portion from the current menu offer", async () => {
+  const draft = new DraftStore();
+  const el = await openLine("held", {
+    draftStore: draft,
+    lines: [heldLine({ productId: flan.id, menuItemId: flan.menuItemId ?? null })],
+    products: [flan],
+    menus: menuOf([flan]),
+    bills: [bill("open")],
+  });
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]");
+  expect(stepper).not.toBeNull();
+  await userEvent.click(stepper!.shadowRoot!.querySelector('[data-step="1"]')!);
+  expect(draft.lines).toMatchObject([{ product: { id: flan.id }, quantity: "1" }]);
+  expect(el.lines[0]!.quantity).toBe("2.000");
+});
+
+it("disables sent plus when the current menu says the dish is unavailable", async () => {
+  const draft = new DraftStore();
+  const unavailable = { ...flan, available: false };
+  const el = await openLine("held", {
+    draftStore: draft,
+    lines: [heldLine({ productId: flan.id, menuItemId: flan.menuItemId ?? null })],
+    products: [unavailable],
+    menus: menuOf([unavailable]),
+    bills: [bill("open")],
+  });
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]")!;
+  await stepper.updateComplete;
+  expect(stepper.renderRoot.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled).toBe(
+    true,
+  );
+  expect(stepper.renderRoot.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled).toBe(
+    false,
+  );
+  expect(draft.lines).toEqual([]);
+});
+
+it("prefills Move to another bill with the tapped saved dish", async () => {
+  const orders = current();
+  const held = orders.groups[2]!;
+  held.rows = [{ ...held.rows[0]!, quantity: "1.000" }];
+  const el = await openLine("held", {
+    currentOrders: orders,
+    party: switcherParty,
+    bills: [bill("open")],
+    lines: [
+      heldLine({ quantity: "1.000" }),
+      heldLine({ id: "other-flan", lineNo: 9, quantity: "1.000" }),
+    ],
+  });
+  const move = sheetOf(el).querySelector("[data-sent-line-bill]");
+  expect(move).not.toBeNull();
+  await userEvent.click(move!);
+  await el.updateComplete;
+  const picker = q(el, "[data-move-dishes]").querySelector("till-portion-picker")!;
+  expect([...picker.picks]).toEqual(["l-flan"]);
+});
+
+it("unfolds with the keyboard and leaves Move off a portion that shares a saved line", async () => {
+  const el = await openLine("held", {
+    currentOrders: current({ reminder: null }),
+    party: switcherParty,
+    bills: [bill("open")],
+    lines: [heldLine()],
+  });
+  await expect.poll(() => s(el, "[data-sent-line-bill]")).not.toBeNull();
+  await closeSheet(el);
+  const arrow = s(el, '[data-sent-unfold="l-flan"]');
+  expect(arrow).toBeInstanceOf(HTMLButtonElement);
+  arrow.focus();
+  await userEvent.keyboard("{Enter}");
+  const portion = s(el, '[data-sent-portion] [data-sent-row="l-flan"]');
+  expect(portion).toBeVisible();
+  await userEvent.click(portion);
+  expect(s(el, "[data-sent-line-bill]")).toBeNull();
+  expect(sheetIsOpen(el)).toBe(true);
+});
+
 it("offers no Recall for a sent dish", async () => {
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   await openMore(el);
@@ -250,28 +397,25 @@ it.each([
   "paid",
   "owner",
   "missing-line",
-] as const)(
-  "More excludes Recall when %s prevents it, while shared Fire stays available",
-  async (refusal) => {
-    const orders = structuredClone(current());
-    const store = new DraftStore();
-    const lines = [heldLine(refusal === "station" ? { changesAfterSending: "never" } : {})];
-    if (refusal === "parent-started") lines[0]!.state = "preparing";
-    if (refusal === "extra-started")
-      lines.push(heldLine({ id: "l-cream", lineNo: 2, parentLineNo: 1, state: "ready" }));
-    if (refusal === "served") orders.groups[2]!.rows[0]!.servedQuantity = "1.000";
-    if (refusal === "owner") store.ownershipLocked = true;
-    const el = await openLine("held", {
-      lines: refusal === "missing-line" ? [] : lines,
-      bills: [bill(refusal === "paid" ? "settled" : "open")],
-      currentOrders: orders,
-      draftStore: store,
-    });
-    await openMore(el);
-    expect(s(el, "[data-sent-line-recall]")).toBeNull();
-    expect(s(el, "[data-sent-line-fire]")!.checkVisibility()).toBe(true);
-  },
-);
+] as const)("the dish sheet excludes Recall when %s prevents it", async (refusal) => {
+  const orders = structuredClone(current());
+  const store = new DraftStore();
+  const lines = [heldLine(refusal === "station" ? { changesAfterSending: "never" } : {})];
+  if (refusal === "parent-started") lines[0]!.state = "preparing";
+  if (refusal === "extra-started")
+    lines.push(heldLine({ id: "l-cream", lineNo: 2, parentLineNo: 1, state: "ready" }));
+  if (refusal === "served") orders.groups[2]!.rows[0]!.servedQuantity = "1.000";
+  if (refusal === "owner") store.ownershipLocked = true;
+  const el = await openLine("held", {
+    lines: refusal === "missing-line" ? [] : lines,
+    bills: [bill(refusal === "paid" ? "settled" : "open")],
+    currentOrders: orders,
+    draftStore: store,
+  });
+  await openMore(el);
+  expect(s(el, "[data-sent-line-recall]")).toBeNull();
+  expect(s(el, "[data-sent-line-fire]")).toBeNull();
+});
 
 it("station move from More carries the sent row's original bill, dish and station, holding the sheet until the app settles", async () => {
   const orders = structuredClone(current());
@@ -379,7 +523,7 @@ it.each(["open", "placed", "settled"] as const)(
     await openMore(el);
     const cancel = s(el, "[data-sent-line-void]");
     expect(cancel).not.toBeNull();
-    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel…");
+    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel");
     await userEvent.click(cancel);
     await el.updateComplete;
     expect(cancellations.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
@@ -476,7 +620,7 @@ it.each(["owner", "loading", "sending", "abandoned", "row-abandoned", "cancelled
     });
     expect(s(el, "[data-sent-line-void]")).toBeNull();
     expect(sheetIsOpen(el)).toBe(true);
-    expect((s(el, "[data-sent-facts]") as WtDishFacts).price).toContain("€");
+    expect(sheetSubtitle(el)).toContain("€");
   },
 );
 
@@ -730,7 +874,7 @@ async function openCancelledCharged(
 it("a dish cancelled with its charge kept offers Discount for it and its priced extras", async () => {
   const el = await openCancelledCharged();
   const events = capture(el, "adjust");
-  expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
+  expect(sheetSubtitle(el)).toContain("Cancelled, charged");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
@@ -750,7 +894,6 @@ it("a dish cancelled with its charge kept offers no other action than Discount",
   const el = await openCancelledCharged();
   await openMore(el);
   for (const action of [
-    "[data-sent-line-fire]",
     "[data-sent-line-station]",
     "[data-sent-line-unserve]",
     "[data-sent-line-void]",
@@ -783,7 +926,7 @@ it.each(["1.000", "4.000"] as const)(
   async (cancelled) => {
     const el = await openCancelledCharged(undefined, "open", { cancelled });
     const events = capture(el, "adjust");
-    expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
+    expect(sheetSubtitle(el)).toContain("Cancelled, charged");
     await openMore(el);
     await userEvent.click(s(el, "[data-sent-line-comp]"));
     await el.updateComplete;
@@ -808,7 +951,7 @@ it("Discount from the live portions of a part-cancelled dish targets the whole d
   await openSentDetails(panel, "l-croq", "fired");
   await el.updateComplete;
   await panel.updateComplete;
-  expect(s(el, "[data-sent-facts]").textContent).not.toContain("Cancelled, charged");
+  expect(sheetSubtitle(el)).not.toContain("Cancelled, charged");
   const events = capture(el, "adjust");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));
@@ -845,6 +988,6 @@ it("a sent dish already given away in full offers no Discount, while its other a
     bills: [bill("open")],
   });
   await openMore(el);
-  expect(s(el, "[data-sent-line-fire]")).not.toBeNull();
+  expect(s(el, "[data-sent-line-void]")).not.toBeNull();
   expect(s(el, "[data-sent-line-comp]")).toBeNull();
 });

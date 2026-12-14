@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, ContentLanguageController } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
@@ -15,7 +15,10 @@ import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js"
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-export function dishFacts(product: TillProduct) {
+export function dishFacts(
+  product: TillProduct,
+  header?: { name: string; subtitle: string; control: TemplateResult | typeof nothing },
+) {
   const { allergens } = product;
   const description = descriptionFor(product.description ?? {}, "").trim();
   const status =
@@ -25,6 +28,8 @@ export function dishFacts(product: TillProduct) {
         ? t("allergens.as_served_none")
         : undefined;
   return html`<wt-dish-facts
+    .heading=${header?.name ?? ""}
+    .subtitle=${header?.subtitle}
     .nutrition=${
       {
         allergens: allergens ?? {},
@@ -34,7 +39,7 @@ export function dishFacts(product: TillProduct) {
         dietary: t("product_info.dietary"),
       } satisfies DishNutrition
     }
-    >${description ? html`<p data-description>${description}</p>` : nothing}${
+    >${header?.control ?? nothing}${description ? html`<p data-description>${description}</p>` : nothing}${
       status === undefined ? nothing : html`<p slot="nutrition-status">${status}</p>`
     }</wt-dish-facts
   >`;

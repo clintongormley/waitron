@@ -37,7 +37,7 @@ export function sentChangeRefusal(
 /** A sheet step's Back, named for the action the step belongs to, or for the dish once that action
  * is gone, which returns to the dish's actions with the sheet staying open. */
 export function sentStepBack(
-  marker: "data-sent-part-back" | "data-sent-change-back",
+  marker: "data-sent-part-back" | "data-sent-change-back" | "data-sent-options-back",
   label: string,
   back: () => void,
 ): TemplateResult {
@@ -46,6 +46,7 @@ export function sentStepBack(
     class="sent-part-back"
     ?data-sent-part-back=${marker === "data-sent-part-back"}
     ?data-sent-change-back=${marker === "data-sent-change-back"}
+    ?data-sent-options-back=${marker === "data-sent-options-back"}
     data-keep-open
     @click=${back}
   >

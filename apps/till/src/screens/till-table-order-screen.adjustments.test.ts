@@ -6,7 +6,7 @@ import {
   sentAction,
   sentPanelFor,
 } from "./till-table-order-screen.sent.test-helpers.js";
-import { sentFacts } from "../../test/open-sent-row.js";
+import { openedSentRowPrice, sentFacts } from "../../test/open-sent-row.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -141,7 +141,9 @@ async function comp(el: TillTableOrderScreen, lineNo: number) {
   const line = el.lines.find((line) => line.lineNo === lineNo)!;
   await openSentDish(el, line.id, line.servedAt === null ? "fired" : "served");
   const action = sentAction(el, "comp")!;
-  expect(action.querySelector("wt-menu-row")!.getAttribute("label")).toBe(t("comp.title"));
+  expect(action.querySelector("wt-menu-row")!.getAttribute("label")).toBe(
+    t("comp.title").replace(/…$/, ""),
+  );
   await userEvent.click(action);
   await el.updateComplete;
 }
@@ -520,7 +522,7 @@ describe("till-table-order-screen: the price an adjusted line had", () => {
     return sentFacts(panel);
   }
 
-  it("shows a given-away dish's original price struck through before its new one, with its extras", async () => {
+  it("shows the charged amounts for a given-away dish with its extras and a separate unadjusted dish", async () => {
     const el = await mountScreen({
       lines: [
         { ...pizza, unitPriceGross: "0.00", listUnitPriceGross: "9.00" },
@@ -529,13 +531,13 @@ describe("till-table-order-screen: the price an adjusted line had", () => {
       ],
     });
     const given = await inspect(el, pizza);
-    expect(given.getAttribute("price")).toBe(money("0.00"));
+    expect(openedSentRowPrice(given)).toBe(money("0.00"));
     const unadjusted = await inspect(el, steaks);
     expect(unadjusted.querySelector("s")).toBeNull();
-    expect(unadjusted.getAttribute("price")).toBe(money("50.00"));
+    expect(openedSentRowPrice(unadjusted)).toBe(money("50.00"));
   });
 
-  it("shows a discounted served line's original total, and a split-off part at its own price plainly", async () => {
+  it("shows the charged amounts for a discounted served line and a split-off part", async () => {
     const el = await mountScreen({
       lines: [
         { ...servedBread, quantity: "2.000", unitPriceGross: "2.25", listUnitPriceGross: "2.50" },
@@ -543,8 +545,8 @@ describe("till-table-order-screen: the price an adjusted line had", () => {
       ],
     });
     const served = await inspect(el, servedBread);
-    expect(served.getAttribute("price")).toBe(money("4.50"));
+    expect(openedSentRowPrice(served)).toBe(money("4.50"));
     const pending = await inspect(el, steaks);
-    expect(pending.getAttribute("price")).toBe(money("25.00"));
+    expect(openedSentRowPrice(pending)).toBe(money("25.00"));
   });
 });

@@ -570,7 +570,10 @@ export class WtStepSheet extends LitElement {
     }
     const actions = this.#actionMenu;
     const anchor = actions?.host ?? this.anchor;
-    const panel = anchor !== null && menuPanelWide(this.#openLayer);
+    const panel =
+      anchor !== null &&
+      actions?.host.hasAttribute("bottom-only") !== true &&
+      menuPanelWide(this.#openLayer);
     this.toggleAttribute("data-sheet-panel", panel);
     actions?.host.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {

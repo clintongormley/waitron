@@ -203,7 +203,11 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
   await el.updateComplete;
   await baskets(el);
   expect(el.shadowRoot!.querySelectorAll("[data-draft-grip]")).toHaveLength(3);
-  expect(q(el, "[data-fold-draft-family]").querySelector("[data-draft-grip]")).toBeNull();
+  expect(
+    q(el, "[data-draft-family]")
+      .closest(".draft-family-controls")
+      ?.querySelector("[data-draft-grip]"),
+  ).toBeNull();
   const place = draft.lines[0]!.place;
   const start = point(grip(el, 1));
   await take(el, 1, { x: start.x, y: start.y + 10 });
@@ -217,14 +221,14 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
     ["1", { kind: "new", slot: 1 }],
     ["1", place],
   ]);
-  expect(q(el, "[data-fold-draft-family] .row-qty").textContent?.trim()).toBe("2");
+  expect(q(el, "[data-draft-family] .row-qty").textContent?.trim()).toBe("2");
   const back = point(q(el, '[data-draft-select="0"]'));
   const leaving = point(grip(el, 1));
   await take(el, 1, { x: leaving.x, y: leaving.y + 10 });
   pointer(window, "pointermove", back);
   await release(el, back);
   expect(draft.lines.map((line) => line.place)).toEqual([place, { kind: "fire" }, place]);
-  expect(q(el, "[data-fold-draft-family] .row-qty").textContent?.trim()).toBe("3");
+  expect(q(el, "[data-draft-family] .row-qty").textContent?.trim()).toBe("3");
   expect(q(el, "[data-fold-draft-family]").getAttribute("aria-expanded")).toBe("true");
 });
 

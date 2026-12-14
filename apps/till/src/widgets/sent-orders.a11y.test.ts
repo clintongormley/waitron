@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openSentDetails } from "../../test/open-sent-row.js";
 import { setLocale } from "../i18n/t.js";
 import {
   cake,
@@ -43,20 +44,11 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
   ] as const)("has no violations with an open %s row", async (kind, line, serves) => {
     const { el, host } = await mount();
     const li = el.shadowRoot!.querySelector<HTMLElement>(`[data-${kind}-line="${line}"]`)!;
-    li.querySelector<HTMLElement>("[data-sent-row]")!.click();
-    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    const sheet = await openSentDetails(el, line, kind);
     expect(li.hasAttribute("data-open")).toBe(true);
     expect(li.querySelectorAll("[data-sent-serve]")).toHaveLength(serves);
-    const more = li.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      "[data-sent-more]",
-    )!;
-    await more.updateComplete;
-    const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-    expect(trigger.getAttribute("aria-label")).toMatch(/^More for /);
-    await expectNoA11yViolations(host);
-    trigger.click();
-    await more.updateComplete;
-    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(sheet.getAttribute("sheet-label")).toContain(kind === "fired" ? "Croquetas" : "Salad");
     await expectNoA11yViolations(host);
   });
   it("has no violations with a row unfolded and one of its portions open", async () => {
@@ -73,7 +65,7 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     expect(last.querySelectorAll("[data-sent-serve]")).toHaveLength(1);
     await expectNoA11yViolations(host);
   });
-  it("has no violations with an open held row of several, its state on its box's line", async () => {
+  it("has no violations with the folded held dish sheet open", async () => {
     const { el, host } = await mount();
     const root = el.shadowRoot!;
     const li = root.querySelector<HTMLElement>(
@@ -82,9 +74,9 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     li.querySelector<HTMLElement>("[data-sent-row]")!.click();
     await el.updateComplete;
     expect(li.hasAttribute("data-open")).toBe(true);
-    expect(li.querySelector("[data-sent-open-state]")!.textContent!.trim()).toBe("Held");
+    expect(li.querySelector("[data-sent-more]")?.getAttribute("sheet-label")).toBe("2 Flan");
     expect(li.querySelectorAll("[data-sent-serve]")).toHaveLength(0);
-    expect(root.querySelectorAll("li[data-sent-portion]")).toHaveLength(2);
+    expect(root.querySelectorAll("li[data-sent-portion]")).toHaveLength(0);
     await expectNoA11yViolations(host);
   });
   it("has no violations for busy service, unknown reads and an empty bill", async () => {
@@ -137,16 +129,9 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     expect(getComputedStyle(row).color).toBe("rgb(10, 20, 30)");
     expect(getComputedStyle(served).color).toBe("rgb(12, 34, 56)");
     expect(getComputedStyle(row.querySelector(".row-price")!).marginInlineStart).toBe("9px");
-    el.shadowRoot!.querySelector<HTMLElement>(
-      '[data-fired-line="l-croq"] [data-sent-row]',
-    )!.click();
-    await el.updateComplete;
-    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-sent-open] > *")];
-    expect(buttons.map((button) => button.localName)).toEqual([
-      "wt-button",
-      "wt-button",
-      "wt-row-actions",
-    ]);
+    const sheet = await openSentDetails(el, "l-croq", "fired");
+    const buttons = [...sheet.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+    expect(buttons.map((button) => button.localName)).toEqual(["wt-button", "wt-button"]);
     for (const button of buttons) {
       expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

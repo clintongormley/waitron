@@ -8,23 +8,27 @@ import {
   html,
   nothing,
 } from "lit";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "./basket.js";
 import { dishFacts } from "./product-info.js";
+import { sentChangeQuestion, sentStepBack } from "./sent-change-step.js";
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import { menuSheetMessageStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
-import { lineProductName, soldByTheUnit } from "./product-name.js";
+import { formatMoney } from "@waitron/shared";
+import { quantityText } from "./dish-format.js";
+import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 
-/**
- * Which new dish's row is open in place, one at a time. A tap on a row opens it and a second tap
- * closes it. The row closes for good once its dish leaves the order, the order is swapped or read
- * again, or it is sending, locked or has an order in flight, or the screen closes it, as holding a
- * row does. Beside a list of sent dishes, the open row is the only one of both: opening either
- * kind closes the other.
- */
+/** Tracks the open draft dish. Opening a draft or sent dish closes the other. */
 export class OpenDraftRow implements ReactiveController {
-  #opened?: { store: WorkingOrderStore; line: OrderLine; generation: number };
+  #confirmRemove?: OrderLine;
+  #opened?: { store: WorkingOrderStore; line: OrderLine; generation: number; group: boolean };
   readonly #host: ReactiveControllerHost & HTMLElement;
   readonly #inFlight: () => boolean;
   readonly #current: () => WorkingOrderStore | null;
@@ -37,6 +41,7 @@ export class OpenDraftRow implements ReactiveController {
     inFlight: () => boolean,
     current: () => WorkingOrderStore | null,
     scroller: () => Element,
+    private readonly sheet = false,
   ) {
     this.#host = host;
     this.#inFlight = inFlight;
@@ -48,11 +53,13 @@ export class OpenDraftRow implements ReactiveController {
   hostConnected(): void {
     this.#host.addEventListener("draft-row-tap", this.#tap);
     this.#host.addEventListener("sent-row-opened", this.#sentOpened);
+    if (this.sheet) this.#host.addEventListener("wt-row-actions-toggle", this.#sheetToggle);
   }
 
   hostDisconnected(): void {
     this.#host.removeEventListener("draft-row-tap", this.#tap);
     this.#host.removeEventListener("sent-row-opened", this.#sentOpened);
+    if (this.sheet) this.#host.removeEventListener("wt-row-actions-toggle", this.#sheetToggle);
   }
 
   readonly #sentOpened = (event: Event): void => {
@@ -60,21 +67,41 @@ export class OpenDraftRow implements ReactiveController {
     if (this.#opened !== undefined) this.#closeNew();
   };
 
+  readonly #sheetToggle = (event: Event): void => {
+    const target = event.composedPath()[0];
+    const opened = this.#opened;
+    if (
+      opened === undefined ||
+      !(target instanceof HTMLElement) ||
+      target.getAttribute("data-draft-dish-sheet") !==
+        String(opened.store.lines.indexOf(opened.line)) ||
+      (event as CustomEvent<{ open: boolean }>).detail.open
+    )
+      return;
+    const basket = target.closest("till-basket") ?? (target.getRootNode() as ShadowRoot).host;
+    if (!basket?.shadowRoot?.querySelector("till-modifier-picker")) this.#closeNew();
+  };
+
   readonly #tap = (event: Event): void => {
     const { store, line } = (event as CustomEvent<DraftRowTap>).detail;
-    if (this.line(store) === line) this.close();
+    if (!this.sheet && this.line(store) === line) this.close();
     else this.open(store, line);
   };
 
   /** Opens `line`'s row, unless `store` is sending, locked or has an order in flight; once drawn,
    * its row button takes focus if `takeFocus` then says so. */
-  open(store: WorkingOrderStore, line: OrderLine, takeFocus?: () => boolean): void {
+  open(store: WorkingOrderStore, line: OrderLine, takeFocus?: () => boolean, group = false): void {
+    this.#confirmRemove = undefined;
     this.#opened = this.#blocked(store)
       ? undefined
-      : { store, line, generation: store.loadGeneration };
+      : { store, line, generation: store.loadGeneration, group };
     if (this.#opened !== undefined) this.#closeSent();
     this.#host.requestUpdate();
     if (this.#opened === undefined) return;
+    if (this.sheet) {
+      if (takeFocus !== undefined) void this.#showRecalled(store, line);
+      return;
+    }
     void this.reveal().then(() => {
       if (takeFocus === undefined || this.line(store) !== line || !takeFocus()) return;
       const at = store.lines.indexOf(line);
@@ -86,11 +113,25 @@ export class OpenDraftRow implements ReactiveController {
     });
   }
 
+  async #showRecalled(store: WorkingOrderStore, line: OrderLine): Promise<void> {
+    await this.#host.updateComplete;
+    const index = store.lines.indexOf(line);
+    const basket = this.#host.shadowRoot
+      ?.querySelector(`[data-draft-open="${index}"]`)
+      ?.closest<TillBasket>("till-basket");
+    await basket?.updateComplete;
+    const sheet = basket?.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      `[data-draft-dish-sheet="${index}"]`,
+    );
+    await sheet?.updateComplete;
+    if (this.line(store) === line) sheet?.show();
+  }
+
   /** Brings the open row's box's foot above the bar at the scroll area's foot, which the row's
    * `scroll-margin-block-end` measures, once drawn. Where the box is taller than the area, its foot
    * wins. The screen calls it again when its width changes, once the new bar is measured. */
   async reveal(): Promise<void> {
-    if (this.#opened === undefined) return;
+    if (this.sheet || this.#opened === undefined) return;
     const { store, line } = this.#opened;
     await this.#host.updateComplete;
     const basket = this.#host.shadowRoot
@@ -113,6 +154,7 @@ export class OpenDraftRow implements ReactiveController {
   }
 
   #closeNew(): void {
+    this.#confirmRemove = undefined;
     this.#opened = undefined;
     this.#host.requestUpdate();
   }
@@ -141,6 +183,10 @@ export class OpenDraftRow implements ReactiveController {
     return opened.line;
   }
 
+  isGroupOpen(store: WorkingOrderStore, line: OrderLine): boolean {
+    return this.line(store) === line && this.#opened?.group === true;
+  }
+
   /** The `opened-<n>` controls. When removal is allowed, − becomes a bin at 1.
    * `binWithoutStepper` gives a row with no stepper its own bin. */
   controls(
@@ -149,10 +195,18 @@ export class OpenDraftRow implements ReactiveController {
     index: number,
     remove?: { allowed: boolean; binWithoutStepper?: boolean; run: () => void },
     portion = false,
+    group?: {
+      lines: readonly OrderLine[];
+      count: string;
+      price: string;
+      step: (count: number) => void;
+    },
   ): TemplateResult | typeof nothing {
-    if (this.line(store) !== line) return nothing;
+    if (this.line(store) !== line || this.isGroupOpen(store, line) !== (group !== undefined))
+      return nothing;
     const name = lineProductName(line.product);
-    const count = Number(line.quantity);
+    const count = Number(group?.count ?? line.quantity);
+    const slot = ifDefined(group === undefined ? `opened-${index}` : undefined);
     // A weighed dish's amount and a set-menu dish's count are changed in its details.
     const stepped = !portion && soldByTheUnit(line.product) && line.setMenuId === undefined;
     const addable =
@@ -165,74 +219,159 @@ export class OpenDraftRow implements ReactiveController {
       if (!live()) return;
       (event.currentTarget as Element)
         .closest<TillBasket>("till-basket")
-        ?.openLineDetails(line, { note });
+        ?.openLineDetails(line, { note, group: group?.lines });
     };
-    return html`<div slot=${`opened-${index}`} data-draft-open=${index}>
-      <div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
-      <div class="draft-open-acts">
-        ${
-          stepped
-            ? html`<wt-stepper
-                .value=${count}
-                .min=${1}
-                .max=${addable ? null : count}
-                .label=${name}
-                ?disabled=${disabled}
-                .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
-                .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
-                .removeLabel=${
-                  remove?.allowed === true
-                    ? (label: string) => fill(t("action.remove_named"), { label })
-                    : null
-                }
-                @wt-remove=${(event: Event) => {
-                  event.stopPropagation();
-                  // The stepper knows only the count it was last given, which the order may since have changed.
-                  if (live() && Number(line.quantity) <= 1) remove?.run();
-                }}
-                @wt-change=${(event: CustomEvent<{ value: number }>) => {
-                  event.stopPropagation();
-                  if (live())
-                    store.setLineQuantity(store.lines.indexOf(line), String(event.detail.value));
-                  (event.currentTarget as WtStepper).value = Number(line.quantity);
-                }}
-              ></wt-stepper>`
-            : remove?.allowed && remove.binWithoutStepper
-              ? html`<wt-button
-                  variant="secondary"
-                  icon="menu-delete"
-                  data-draft-open-remove
-                  aria-label=${fill(t("action.remove_named"), { label: name })}
-                  @click=${() => {
-                    if (live()) remove.run();
-                  }}
-                ></wt-button>`
-              : nothing
-        }
-        <button
-          type="button"
-          class="draft-open-act"
-          data-draft-open-options
+    if (this.sheet && this.#confirmRemove === line && remove?.allowed) {
+      return html`<div slot=${slot} data-draft-open=${index}>
+        ${sentStepBack("data-sent-change-back", name, () => {
+          this.#confirmRemove = undefined;
+          this.#host.requestUpdate();
+        })}
+        ${sentChangeQuestion(
+          null,
+          fill(t("action.remove_question"), { label: name }),
+          html`<wt-answer-row
+            data-draft-remove-confirm
+            tone="danger"
+            label=${t("action.remove")}
+            @click=${() => {
+              if (live() && Number(line.quantity) <= 1) remove.run();
+            }}
+          ></wt-answer-row>`,
+        )}
+      </div>`;
+    }
+    const stepper = stepped
+      ? html`<wt-stepper
+          data-keep-open
+          slot=${this.sheet ? "heading-control" : nothing}
+          .clearable=${this.sheet && remove?.allowed === true}
+          .value=${count}
+          .min=${1}
+          .max=${addable ? null : count}
+          .label=${name}
           ?disabled=${disabled}
-          @click=${(event: Event) => details(event, false)}
-        >
-          ${t("line.options.button")}
-        </button>
-        <button
-          type="button"
-          class="draft-open-act"
-          data-draft-open-note
-          ?disabled=${disabled}
-          @click=${(event: Event) => details(event, true)}
-        >
-          ${t("line.note.button")}
-        </button>
-      </div>
+          .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
+          .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
+          .removeLabel=${
+            !this.sheet && remove?.allowed === true
+              ? (label: string) => fill(t("action.remove_named"), { label })
+              : null
+          }
+          @wt-remove=${(event: Event) => {
+            event.stopPropagation();
+            // The stepper knows only the count it was last given, which the order may since have changed.
+            if (live() && Number(line.quantity) <= 1) remove?.run();
+          }}
+          @wt-change=${(event: CustomEvent<{ value: number | null }>) => {
+            event.stopPropagation();
+            if (live()) {
+              if (event.detail.value !== null && group !== undefined)
+                group.step(event.detail.value);
+              else if (event.detail.value !== null)
+                store.setLineQuantity(store.lines.indexOf(line), String(event.detail.value));
+              else if (remove?.allowed && Number(line.quantity) <= 1) {
+                this.#confirmRemove = line;
+                this.#host.requestUpdate();
+              }
+            }
+            (event.currentTarget as WtStepper).value =
+              group === undefined ? Number(line.quantity) : (event.detail.value ?? count);
+          }}
+        ></wt-stepper>`
+      : !this.sheet && remove?.allowed && remove.binWithoutStepper
+        ? html`<wt-button
+            variant="secondary"
+            icon="menu-delete"
+            data-draft-open-remove
+            aria-label=${fill(t("action.remove_named"), { label: name })}
+            @click=${() => {
+              if (live()) remove.run();
+            }}
+          ></wt-button>`
+        : nothing;
+    return html`<div slot=${slot} data-draft-open=${index}>
+      ${
+        this.sheet
+          ? html`<div data-draft-open-info>
+              ${dishFacts(line.product, {
+                name: stepped
+                  ? name
+                  : [quantityText(line.quantity), unitName(line.product), name]
+                      .filter(Boolean)
+                      .join(" "),
+                subtitle: `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`,
+                control: stepper,
+              })}
+            </div>`
+          : html`<div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
+              <div class="draft-open-acts">
+                ${stepper}${[false, true].map((note) => this.#detailButton(note, disabled, details))}
+              </div>`
+      }
+      ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
+      ${
+        this.sheet && remove?.allowed
+          ? html`<button
+              type="button"
+              data-row-choice
+              data-sent-action
+              data-tone="danger"
+              data-draft-open-remove
+              aria-label=${fill(t("action.remove_named"), { label: name })}
+              @click=${() => {
+                if (live()) remove.run();
+              }}
+            >
+              ${dishSheetAction("menu-remove", t("action.remove"), false)}
+            </button>`
+          : nothing
+      }
     </div>`;
+  }
+
+  #detailButton(note: boolean, disabled: boolean, open: (event: Event, note: boolean) => void) {
+    const label = t(note ? "line.note.button" : "line.options.button");
+    return html`<button
+      type="button"
+      class=${this.sheet ? nothing : "draft-open-act"}
+      ?data-row-choice=${this.sheet}
+      ?data-sent-action=${this.sheet}
+      ?data-draft-open-options=${!note}
+      ?data-draft-open-note=${note}
+      ?disabled=${disabled}
+      @click=${(event: Event) => open(event, note)}
+    >
+      ${this.sheet ? dishSheetAction(note ? "menu-details" : "menu-edit", label, true) : label}
+    </button>`;
   }
 }
 
 const openedRowStyles = css`
+  [data-draft-open] [data-sheet-question] {
+    ${menuSheetMessageStyles}
+    padding-block-end: var(--wt-space-3);
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+    font-size: var(--wt-menu-row-label-size);
+  }
+  .draft-family-controls > :is(wt-row-actions, .draft-row-split) {
+    grid-area: 1 / 2;
+  }
+  .draft-family-controls > wt-row-actions {
+    margin-inline-end: var(--wt-tap-min);
+  }
+  .draft-family-controls > wt-row-actions .draft-family-row {
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+    column-gap: 0;
+    box-shadow: none;
+  }
+  .draft-family-controls > .draft-row-split {
+    justify-self: end;
+  }
+  .draft-family-controls > .draft-row-split[aria-expanded="true"] wt-icon {
+    transform: rotate(180deg);
+  }
   .draft-open-info {
     grid-column: 1 / -1;
     padding: 0 var(--wt-space-2);
@@ -280,4 +419,9 @@ const openedRowStyles = css`
 `;
 
 /** For the screen's own styles: everything it slots into a row, the opened row's controls included. */
-export const draftSlotStyles = [draftRowSlotStyles, openedRowStyles];
+export const draftSlotStyles = [
+  draftRowSlotStyles,
+  actionChoiceStyles,
+  dishSheetStyles,
+  openedRowStyles,
+];

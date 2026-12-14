@@ -1,5 +1,4 @@
 import { html, nothing } from "lit";
-import type { ComboboxOption } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -8,8 +7,6 @@ import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
-
-type FieldChange = (event: CustomEvent<{ value: string }>) => void;
 
 interface PickerQuantity {
   product: TillProduct;
@@ -79,27 +76,6 @@ export function renderPickerQuantity({
       @wt-change=${change}
     ></wt-input
     >${minimum}`;
-}
-
-export function renderPickerCourse(
-  placeholder: string,
-  options: ComboboxOption[],
-  value: string,
-  onChange: FieldChange,
-) {
-  return html`<wt-combobox
-    ?preserve-order=${true /* Preserve configured course position. */}
-    name="course"
-    label=${t("table.course_label")}
-    placeholder=${placeholder}
-    inherited-suffix=${t("inherit.suffix")}
-    search="auto"
-    searchPlaceholder=${t("form.combobox_search")}
-    noResultsLabel=${t("form.combobox_no_results")}
-    .options=${options}
-    .value=${value}
-    @wt-change=${onChange}
-  ></wt-combobox>`;
 }
 
 export function renderStaleExtras(stale: readonly SelectedExtra[]) {

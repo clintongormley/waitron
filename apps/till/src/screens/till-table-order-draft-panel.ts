@@ -2,7 +2,6 @@ import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
-import type { TillCourse } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { RetainedDraftCandidate } from "../state/draft-sync.js";
@@ -166,7 +165,6 @@ interface DraftSection {
   courseId: string;
   readOrderSheetInsets: TillBasket["readOrderSheetInsets"];
   draftParent: LitElement;
-  courses: readonly TillCourse[];
   orderInFlight: boolean;
   openedLine: OrderLine | undefined;
   draggedLines: readonly OrderLine[] | undefined;
@@ -183,7 +181,6 @@ export function draftSection({
   courseId,
   readOrderSheetInsets,
   draftParent,
-  courses,
   orderInFlight,
   openedLine,
   draggedLines,
@@ -202,12 +199,12 @@ export function draftSection({
       .lineDetails=${true}
       .compactRows=${true}
       .draftParent=${draftParent}
-      .courses=${courses}
       .orderInFlight=${orderInFlight}
       .openedLine=${openedLine}
       .draggedLines=${draggedLines}
       .selectingLines=${selectingLines}
       .gripBoxes=${true}
+      .draftDishSheets=${true}
       ?data-wide-tap=${payFirst}
       stacked
       .store=${store}

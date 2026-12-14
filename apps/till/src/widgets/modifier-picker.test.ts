@@ -1,5 +1,4 @@
 import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatMoney, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -29,7 +28,6 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   currentContentLanguages,
   setContentLanguages,
-  type WtCombobox,
   type WtInput,
   type WtTextarea,
 } from "@waitron/ui";
@@ -971,63 +969,6 @@ describe("till-modifier-picker", () => {
       expect(addButton(el).disabled).toBe(false);
     });
 
-    it("names the selected size's inherited course and can return to Inherit", async () => {
-      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
-        product: productAsVariant(wineProduct, wineProduct.variants![1]!),
-        quantity: "1",
-        lineDetails: true,
-        initialSelections: {},
-        initialCourse: "",
-        courseChoices: [
-          { value: "125 ml course", label: "Starters" },
-          { value: "Wine 150 course", label: "Dessert" },
-        ],
-      });
-      const field = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="course"]')!;
-      expect(field.inheritedSuffix).toBe("inherited");
-      expect(field.options[0]).toEqual({
-        value: "",
-        label: "Inherit: Starters",
-        valueLabel: "Starters",
-        inherited: true,
-      });
-      await chooseOption(field, "125 ml course");
-      radios(el)[2]!.click();
-      await el.updateComplete;
-      expect(field.value).toBe("125 ml course");
-      expect(field.options[0]?.valueLabel).toBe("Dessert");
-      await chooseOption(field, "");
-      await el.updateComplete;
-      expect(field.value).toBe("");
-    });
-
-    it("keeps the selected course when a change names an unoffered course", async () => {
-      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
-        product: productAsVariant(wineProduct, wineProduct.variants![1]!),
-        quantity: "1",
-        lineDetails: true,
-        initialSelections: {},
-        initialCourse: "starters",
-        courseChoices: [
-          { value: "starters", label: "Starters" },
-          { value: "dessert", label: "Dessert" },
-        ],
-      });
-      const field = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="course"]')!;
-      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "withdrawn" } }));
-      await el.updateComplete;
-      expect(field.value).toBe("starters");
-
-      const sent: ModifierConfirmDetail[] = [];
-      el.addEventListener("wt-modifier-confirm", (event) =>
-        sent.push((event as CustomEvent<ModifierConfirmDetail>).detail),
-      );
-      await chooseOption(field, "dessert");
-      await el.updateComplete;
-      addButton(el).click();
-      expect(sent.map((detail) => detail.courseId)).toEqual(["dessert"]);
-    });
-
     it("lists the variants only, never the parent, by their STAFF names", async () => {
       const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
       expect(radios(picker).map((radio) => radio.id)).toEqual([
@@ -1399,8 +1340,6 @@ describe("till-modifier-picker", () => {
             },
           ],
         },
-        initialCourse: "",
-        courseChoices: [{ value: "", label: "Mains" }],
         inline: true,
       });
       const root = el.shadowRoot!;

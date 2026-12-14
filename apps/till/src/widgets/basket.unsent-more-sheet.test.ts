@@ -248,7 +248,7 @@ type Panel = LitElement & {
 
 type More = HTMLElement & { updateComplete: Promise<unknown> };
 
-/** An opened sent dish's ⋮ on the table screen's panel, its sheet not yet open. */
+/** The sheet opened by tapping a sent dish. */
 async function sentMore(): Promise<More> {
   const bravas = sentDish("bravas", {
     nutrition: { allergens: { gluten: {} }, dietaryDeclarations: [] },
@@ -283,7 +283,8 @@ async function sentMore(): Promise<More> {
 
 /** Opens `more`'s sheet with a tap on ⋮. */
 async function tapOpen(more: More): Promise<void> {
-  await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
+  if (!more.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+    await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
   await more.updateComplete;
 }
 

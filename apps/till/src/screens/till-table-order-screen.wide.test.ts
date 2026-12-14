@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
-import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { WtRowActions } from "@waitron/ui";
@@ -161,6 +161,17 @@ function within(outer: Element, inner: Element | null): boolean {
   return false;
 }
 
+async function expectDishSheetInOrder(el: TillTableOrderScreen, row: Element): Promise<void> {
+  const sheet = row.closest("wt-row-actions")!;
+  const surface = actionSheetPart(sheet.shadowRoot!);
+  await slidIn(surface);
+  const box = surface.getBoundingClientRect();
+  const order = pane(el).getBoundingClientRect();
+  expect(box.left).toBeGreaterThanOrEqual(order.left - 0.5);
+  expect(box.right).toBeLessThanOrEqual(order.right + 0.5);
+  expect(box.bottom).toBeCloseTo(dock(el).getBoundingClientRect().bottom, 0);
+}
+
 async function expectReadyNoticeAboveDock(el: TillTableOrderScreen): Promise<void> {
   const status = root(el).querySelector("till-table-status")!;
   const notice = status.shadowRoot!.querySelector("wt-toast")!;
@@ -306,7 +317,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     [1280, 800],
     [844, 390],
   ])(
-    "at %i × %i an opened last row stops a small space above the order's bottom",
+    "at %i × %i the last dish opens its sheet in the order column without moving the list",
     async (width, height) => {
       const long = dishesOf(24);
       const { el } = await inWideShell(width, height, {
@@ -318,17 +329,11 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
       await drawn(el);
       expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
       pane(el).scrollTop = 0;
-      // In script, which, unlike a real tap, does not scroll the row into view first.
-      draftRow(el, long.length - 1)!.click();
+      const row = draftRow(el, long.length - 1)!;
+      row.click();
       await drawn(el);
-      await scrollSettled(pane(el));
-      expect(pane(el).scrollTop).toBeGreaterThan(0);
-      const opened = [...root(el).querySelectorAll<TillBasket>("till-basket")]
-        .map((basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]'))
-        .find((entry) => entry !== null)!
-        .getBoundingClientRect();
-      const bottom = pane(el).getBoundingClientRect().bottom;
-      expect(bottom - opened.bottom).toBeCloseTo(token(el, "--wt-space-2"), 0);
+      await expectDishSheetInOrder(el, row);
+      expect(pane(el).scrollTop).toBe(0);
     },
   );
 
@@ -732,7 +737,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     return { el, many };
   }
 
-  it("at 844 × 390, on a long order, a row opened as the last showing has its foot a small space above the dock", async () => {
+  it("at 844 × 390, on a long order, the last visible row opens a sheet without moving the list", async () => {
     const { el } = await longOrder(kind);
     const scroller = pane(el);
     const last = 11;
@@ -750,12 +755,8 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await openRowControls(el, last);
     await drawn(el);
     await scrollSettled(scroller);
-    expect(scroller.scrollTop).toBeGreaterThan(before);
-    const box = draftRow(el, last)!.closest(".entry")!.getBoundingClientRect();
-    expect(dock(el).getBoundingClientRect().top - box.bottom).toBeCloseTo(
-      token(el, "--wt-space-2"),
-      0,
-    );
+    await expectDishSheetInOrder(el, draftRow(el, last)!);
+    expect(scroller.scrollTop).toBeCloseTo(before, 0);
   });
 
   it.each([
@@ -1226,7 +1227,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
     [false, 844, 390],
     [true, 844, 390],
   ])(
-    "with a row ticked: %s, at %i × %i a tapped last row opens and ends a small space above the dock, or, while selecting, is ticked and opens nothing",
+    "with a row ticked: %s, at %i × %i a tap opens the last dish’s sheet or ticks the dish while selecting",
     async (ticked, width, height) => {
       const long = dishesOf(24);
       const { el } = await inWideShell(width, height, {
@@ -1250,21 +1251,10 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
             .querySelector(`[data-draft-select="${long.length - 1}"]`)!
             .getAttribute("aria-checked"),
         ).toBe("true");
-        expect(
-          [...root(el).querySelectorAll<TillBasket>("till-basket")].some(
-            (basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]') !== null,
-          ),
-        ).toBe(false);
+        expect(root(el).querySelector("[data-draft-open]")).toBeNull();
         return;
       }
-      const opened = [...root(el).querySelectorAll<TillBasket>("till-basket")]
-        .map((basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]'))
-        .find((entry) => entry !== null)!
-        .getBoundingClientRect();
-      expect(dock(el).getBoundingClientRect().top - opened.bottom).toBeCloseTo(
-        token(el, "--wt-space-2"),
-        0,
-      );
+      await expectDishSheetInOrder(el, draftRow(el, long.length - 1)!);
     },
   );
 

@@ -197,7 +197,7 @@ it.each([
   },
 );
 
-it("opens a sent dish’s More sheet beside its row on a wide till and over the order on a phone", async () => {
+it("opens a sent dish sheet at the bottom of the order on a wide till and a phone", async () => {
   const previous = [innerWidth, innerHeight] as const;
   try {
     await page.viewport(1920, 1080);
@@ -206,21 +206,19 @@ it("opens a sent dish’s More sheet beside its row on a wide till and over the 
     await resized(el);
     const openSheet = async () =>
       actionSheetPart((await openSentDetails(panel(el), "l-flan")).shadowRoot!);
-    const expectedStart = find(el, "[data-draft-pane]").getBoundingClientRect().left;
-    expect(expectedStart).toBeGreaterThan(0);
+    const column = find(el, "[data-draft-pane]").getBoundingClientRect();
+    expect(column.left).toBeGreaterThan(0);
     const wide = (await openSheet()).getBoundingClientRect();
-    const rowStart = panel(el)
-      .shadowRoot!.querySelector("li[data-open] [data-row-clear]")!
-      .getBoundingClientRect().left;
-    expect(wide.left).toBeGreaterThanOrEqual(0);
-    expect(wide.right).toBeCloseTo(rowStart - 8, 0);
-    expect(wide.right).toBeLessThanOrEqual(expectedStart);
-    expect(wide.width).toBeLessThanOrEqual(420);
+    expect(wide.left).toBeCloseTo(column.left, 0);
+    expect(wide.right).toBeCloseTo(column.right, 0);
+    expect(wide.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
     await userEvent.keyboard("{Escape}");
     await page.viewport(390, 844);
     await resized(el);
     await showView(el, "order", { ifShown: true });
-    expect((await openSheet()).getBoundingClientRect()).toMatchObject({ left: 0, right: 390 });
+    const phone = (await openSheet()).getBoundingClientRect();
+    expect(phone).toMatchObject({ left: 0, right: 390 });
+    expect(phone.bottom).toBeCloseTo(innerHeight, 0);
   } finally {
     await page.viewport(...previous);
   }
@@ -617,7 +615,7 @@ it("refuses a serve tap while the dish list is unread, as the dish window does",
   await el.updateComplete;
   await panel(el).updateComplete;
   expect(panel(el).busy).toBe(true);
-  expect(line.disabled).toBe(true);
+  expect(line.disabled || !line.isConnected).toBe(true);
   line.click();
   expect(events).toEqual([]);
 });
@@ -699,7 +697,9 @@ it("a dish at a Not allowed station opens its ⋮ sheet read-only, with no Chang
   const { el } = await sent({ lines: [flanLine], bills: [partyBill("wo-4", 1, "10.00")] });
   const events = collect(el, "serve-lines");
   await details(el, "l-flan");
-  expect(sentFacts(panel(el)).getAttribute("heading")).toBe("2 Flan");
+  const facts = sentFacts(panel(el));
+  expect(facts.getAttribute("heading")).toBe("Flan");
+  expect(facts.querySelector("wt-stepper")!.value).toBe(2);
   expect(inside(el, "[data-sent-line-change]")).toBeNull();
   expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   expect(
@@ -778,7 +778,7 @@ it("keeps a charged cancellation read-only with no service action", async () => 
     }),
   });
   await details(el, "cancelled");
-  expect(sentFacts(panel(el)).textContent).toContain("Cancelled, charged");
+  expect(sentFacts(panel(el)).subtitle).toContain("Cancelled, charged");
   expect(
     panel(el).shadowRoot!.querySelector(
       "li[data-open] :is([data-sent-serve],[data-sent-line-unserve])",

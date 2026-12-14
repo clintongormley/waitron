@@ -19,7 +19,12 @@ import {
   openPartyMenu,
   partyBill,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { openSentDetails, sentDetailsButton, sentFacts } from "../../test/open-sent-row.js";
+import {
+  openedSentRowPrice,
+  openSentDetails,
+  sentDetailsButton,
+  sentFacts,
+} from "../../test/open-sent-row.js";
 
 const dish = {
   ...storedDish,
@@ -125,7 +130,7 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
         expect(facts.getAttribute("heading")).toContain("Recorded dish");
         expect(facts.textContent).toContain("Recorded extra");
         expect(facts.textContent).toContain("No salt $& $'");
-        expect(facts.getAttribute("price")).toBe(formatMoney("8.00", currentLocale()));
+        expect(openedSentRowPrice(facts)).toBe(formatMoney("8.00", currentLocale()));
         const chips = [...facts.shadowRoot!.querySelectorAll('wt-icon[role="img"]')].map((icon) =>
           icon.getAttribute("aria-label"),
         );

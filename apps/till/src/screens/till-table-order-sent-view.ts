@@ -84,8 +84,6 @@ export class TableOrderSentView {
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.options.discounts()}
         .busy=${host.busy || host.groupCommandBusy || host.currentOrdersUnread}
-        .floor=${host.footBar}
-        .holdOpenLineId=${this.options.sent.holdOpenLineId()}
         .now=${host.now}
         @wt-row-actions-toggle=${this.options.placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
@@ -109,7 +107,7 @@ export class TableOrderSentView {
             heldGroupIds: order,
           } satisfies ReorderGroupsDetail);
         }}
-        .sheetFor=${(row: SentRow, price: string) => this.options.sent.sheet(row, price)}
+        .sheetFor=${(row: SentRow, price: string, serves: TemplateResult | typeof nothing) => this.options.sent.sheet(row, price, serves)}
         @sent-line-closed=${(event: Event) => this.options.sent.lineClosed(event)}
         @sent-line-info=${(event: CustomEvent<SentLineInfo>) => this.options.sent.lineInfo(event)}
         @fire-group=${(event: CustomEvent<FireGroupDetail>) => {

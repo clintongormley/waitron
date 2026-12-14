@@ -1,3 +1,4 @@
+import type { WtStepper } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
@@ -24,6 +25,9 @@ const split = (el: TillTableOrderScreen, index = 0) =>
 
 const fold = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>("[data-fold-draft-family]");
+
+const familyRow = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-family]");
 
 async function expandedUnits() {
   const result = await draftWithUnits();
@@ -166,7 +170,7 @@ it("folds the displayed portions without changing their saved lines", async () =
   await userEvent.click(header);
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(fold(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("No salt");
+  expect(familyRow(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("No salt");
   expect(draft.lines).toEqual(lines);
   expect(draft.lines[0]).toBe(lines[0]);
   expect(draft.total).toBe("9.00");
@@ -182,7 +186,7 @@ it("adds a matching menu tap to an already open family", async () => {
   draft.addMerging(beer, "1");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("true");
-  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
 });
 
@@ -211,11 +215,11 @@ it("folds the matching pair and keeps the third portion separate", async () => {
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
-  expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
-  expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+  expect(familyRow(el)!.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
+  expect(familyRow(el)!.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
     "2 × Chips · Medium · No salt",
   );
-  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€8.00");
+  expect(familyRow(el)!.querySelector(".row-price")?.textContent?.trim()).toBe("€8.00");
   const basket = control.closest("till-basket")!;
   await basket.updateComplete;
   expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(1);
@@ -236,7 +240,7 @@ it("folds the matching pair and keeps the third portion separate", async () => {
     }),
   ).toBe(true);
   await el.updateComplete;
-  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
 });
 
 it("keeps space above and below a folded summary that wraps on a phone", async () => {
@@ -249,7 +253,7 @@ it("keeps space above and below a folded summary that wraps on a phone", async (
   await el.updateComplete;
   await userEvent.click(fold(el)!);
 
-  const row = fold(el)!;
+  const row = familyRow(el)!;
   const words = row.querySelector(".row-text")!.getBoundingClientRect();
   const summary = row.querySelector(".row-more")!;
   const text = document.createRange();
@@ -294,7 +298,7 @@ it("keeps a short kitchen note together when the folded line wraps", async () =>
   await el.updateComplete;
   await userEvent.click(fold(el)!);
 
-  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  const summary = familyRow(el)!.querySelector<HTMLElement>(".row-more")!;
   summary.style.inlineSize = "88px";
   const parts = summary.querySelectorAll(":scope > .dot-part");
   expect(parts[1]?.textContent?.trim()).toBe("No salt");
@@ -316,7 +320,7 @@ it("keeps the separator beside the detail it follows when the folded line wraps"
   await el.updateComplete;
   await userEvent.click(fold(el)!);
 
-  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  const summary = familyRow(el)!.querySelector<HTMLElement>(".row-more")!;
   const first = summary.querySelector(":scope > .dot-part")!;
   const words = first.querySelector(":scope > span:first-child")!;
   const dot = first.querySelector(":scope > .dot")!;
@@ -362,11 +366,11 @@ it.each([false, true])(
     draft.setLinePlaces([1], { kind: "new", slot: 1 });
     await el.updateComplete;
     if (!open) await userEvent.click(fold(el)!);
-    expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
+    expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
     draft.setLinePlaces([1], { kind: "fire" });
     await el.updateComplete;
     expect(fold(el)?.getAttribute("aria-expanded")).toBe(String(open));
-    expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+    expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
     expect(draft.lines).toEqual([first, leaving, third]);
   },
 );
@@ -382,13 +386,76 @@ it("opens a portion's Options and Note without a quantity stepper", async () => 
   expect(controls.querySelector("wt-stepper")).toBeNull();
 });
 
+it("saves Options once for both portions in a folded group from separate splits", async () => {
+  const { el } = await mount();
+  const draft = store(el);
+  draft.loadFrom(draft.id, [
+    { product: burger, quantity: "2", note: "First table" },
+    { product: burger, quantity: "2", note: "Second table" },
+  ]);
+  draft.splitLine(0);
+  draft.splitLine(2);
+  draft.setLineExtras(0, { note: "" });
+  draft.setLineExtras(2, { note: "" });
+  await el.updateComplete;
+  await showView(el, "order");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  const group = basket.querySelector<HTMLElement>('[data-draft-family="0"]')!;
+  await userEvent.click(group);
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  const options = basket.querySelector<HTMLElement>("[data-draft-open-options]");
+  expect(options).toBeVisible();
+  await userEvent.click(options!);
+  await basket.updateComplete;
+  const picker = basket.renderRoot.querySelector("till-modifier-picker")!;
+  await picker.updateComplete;
+  await userEvent.click(
+    picker.renderRoot.querySelector<HTMLElement>("#label-list-cooked-label-rare")!,
+  );
+  const changed = vi.fn();
+  draft.on("changed", changed);
+  await userEvent.click(picker.renderRoot.querySelector<HTMLElement>(".confirm")!);
+  expect(changed).toHaveBeenCalledOnce();
+  expect(draft.lines.map((line) => line.options)).toEqual([
+    [{ listId: "list-cooked", labelId: "label-rare" }],
+    undefined,
+    [{ listId: "list-cooked", labelId: "label-rare" }],
+    undefined,
+  ]);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
+});
+
+it("keeps the quantity sheet with the remaining dish when a folded group drops to one", async () => {
+  const { el } = await mount();
+  const draft = store(el);
+  draft.loadFrom(draft.id, [{ product: beer, quantity: "2" }]);
+  draft.splitLine(0);
+  await el.updateComplete;
+  await showView(el, "order");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-family]")!);
+  const stepper = () => basket.querySelector<WtStepper>("[data-draft-open] wt-stepper");
+  await userEvent.click(stepper()!.renderRoot.querySelector<HTMLElement>('[data-step="-1"]')!);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1"]);
+  await expect.poll(() => stepper()?.value).toBe(1);
+  await expect
+    .poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]"))
+    .not.toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]")).toBeNull();
+  await userEvent.click(basket.renderRoot.querySelector<HTMLElement>("[data-draft-row]")!);
+  expect(basket.querySelector("[data-draft-open-options]")).toBeVisible();
+});
+
 it("highlights a matching addition on its folded group", async () => {
   const { el, draft } = await expandedUnits();
   await userEvent.click(fold(el)!);
   draft.addMerging(beer, "1");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
   expect(fold(el)?.closest("[data-draft-family-latest]")).toBeVisible();
   expect(draft.lastAdded?.quantity).toBe("1");
 });
@@ -406,8 +473,9 @@ it("keeps quantity controls for a counted line added to an open group", async ()
   await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
   expect(draft.lines[3]!.quantity).toBe("1");
   expect(basket.querySelector('[data-draft-open="3"] wt-stepper')).toBe(stepper);
-  expect(stepper.shadowRoot!.querySelector("[data-remove]")).toBeVisible();
+  expect(stepper.shadowRoot!.querySelector('[data-step="-1"]:enabled')).toBeVisible();
   await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
+  await userEvent.keyboard("{Escape}");
   await userEvent.click(split(el, 3)!);
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1", "1"]);
 });
@@ -440,7 +508,7 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
   await userEvent.click(fold(el)!);
   draft.addMerging(product, "1", { extras });
   await el.updateComplete;
-  const group = fold(el)!;
+  const group = familyRow(el)!;
   expect(group.querySelector(".row-more")?.textContent?.trim()).toMatch(/^2 × Chips\s+Vegan$/);
   const label = group.querySelector("[data-diet=vegan]")!;
   expect(label).toBeVisible();
@@ -458,13 +526,13 @@ it("starts selecting from the folded group's keyboard checkbox", async () => {
   await userEvent.keyboard(" ");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-checked")).toBe("true");
-  await expect.poll(() => fold(el)?.matches(":focus")).toBe(true);
+  await expect.poll(() => familyRow(el)?.matches(":focus")).toBe(true);
   expect(el.shadowRoot!.querySelector("[data-draft-remove]")?.getAttribute("aria-label")).toBe(
     "Remove 3",
   );
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  await expect.poll(() => fold(el)?.matches(":focus")).toBe(true);
+  await expect.poll(() => familyRow(el)?.matches(":focus")).toBe(true);
 });
 
 it("reveals a folded portion's warning and holds the group open", async () => {
@@ -472,13 +540,13 @@ it("reveals a folded portion's warning and holds the group open", async () => {
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
+  const basket = control.closest("till-basket")!;
   draft.lines[1]!.unavailableOnServer = true;
   el.requestUpdate();
   await el.updateComplete;
-  const basket = control.closest("till-basket")!;
   await basket.updateComplete;
-  expect(control.getAttribute("aria-expanded")).toBe("true");
-  expect(control.querySelector("wt-icon")).toBeNull();
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("true");
+  expect(fold(el)?.querySelector("wt-icon")).toBeNull();
   expect(basket.shadowRoot!.querySelector('[data-draft-row="1"] .not-offered')).toBeVisible();
 });
 
@@ -491,7 +559,7 @@ it("keeps the destination folded when the most recently added dish moves there",
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
   draft.setLinePlaces([3], { kind: "fire" });
   await el.updateComplete;
-  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
 });
 
@@ -503,7 +571,7 @@ it("starts a fresh read of separate saved portions folded", async () => {
   );
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
 });
 
 it.each(["sending", "locked", "group-command", "other-bill", "removed-screen"] as const)(

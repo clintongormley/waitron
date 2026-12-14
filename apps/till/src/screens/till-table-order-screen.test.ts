@@ -11,11 +11,10 @@ import { toDraftLineInput } from "../state/draft-lines.js";
 import { heldViews, placeFor } from "../state/draft-place.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtCombobox, WtRowActions } from "@waitron/ui";
+import type { WtRowActions } from "@waitron/ui";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   decimal,
@@ -635,6 +634,7 @@ describe("till-table-order-screen", () => {
     expect(panel.shadowRoot!.querySelectorAll("[data-sent-row]")).toHaveLength(2);
     const served = await openSentRow(panel, "line-2", "served");
     expect(served.querySelector("[data-sent-serve]")).toBeNull();
+    await userEvent.keyboard("{Escape}");
     const serve = await sentServeButton(panel, "line-1", "one");
     expect(serve.disabled).toBe(false);
     expect(panel.shadowRoot!.querySelectorAll("[data-sent-serve]")).toHaveLength(1);
@@ -835,17 +835,6 @@ describe("till-table-order-screen", () => {
     );
   });
 
-  async function coursePicker(el: TillTableOrderScreen, index: number): Promise<WtCombobox | null> {
-    const form = await openDraftLine(el, index);
-    return form.shadowRoot!.querySelector<WtCombobox>('[name="course"]');
-  }
-  async function ringAndPickers(el: TillTableOrderScreen): Promise<WtCombobox[]> {
-    grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
-    await el.updateComplete;
-    const picker = await coursePicker(el, 0);
-    return picker === null ? [] : [picker];
-  }
-
   it.each([[courses], [[]]])(
     "shows retained draft course wording and rank without offering it for new selection (%j)",
     async (activeCourses) => {
@@ -860,16 +849,13 @@ describe("till-table-order-screen", () => {
         { product: coffee, quantity: "1", courseId: course.id, course },
       ]);
       const { el } = await mount({ courses: activeCourses, draftStore });
-      const picker = (await coursePicker(el, 0))!;
-      await picker.updateComplete;
+      await leaveMenuSheet(el);
       expect(el.shadowRoot!.querySelector("[data-draft-group-name]")?.textContent?.trim()).toBe(
         course.name,
       );
-      expect(picker.options.map((option) => option.value)).toEqual([
-        "",
-        ...activeCourses.map((choice) => choice.id),
-      ]);
-      expect(picker.shadowRoot!.querySelector("button .value")!.textContent).toBe(course.name);
+      const form = await openDraftLine(el, 0);
+      expect(form.shadowRoot!.querySelector('[name="course"]')).toBeNull();
+      await userEvent.click(pickerCancel(form));
       const sent = await submitDraft(el, "send-all");
       expect(sent!.detail.lines).toEqual([
         { menuItemId: "menu-item-cafe", quantity: "1", courseId: course.id },
@@ -877,112 +863,20 @@ describe("till-table-order-screen", () => {
     },
   );
 
-  it("opens the course picker on Inherit for a round line without an override", async () => {
-    const { el } = await mount({ courses });
-    // No round yet ⇒ no picker.
-    expect(el.shadowRoot!.querySelector("[data-draft-sections]")).toBeNull();
-    const [picker] = await ringAndPickers(el);
-    expect(picker).not.toBeUndefined();
-    expect(picker!.value).toBe("");
-    const optionValues = picker!.options.map((o) => o.value);
-    expect(optionValues).toEqual(["", "entrantes", "postres"]);
-  });
-
-  it("picks a draft line's course from the row's panel, labelled Course", async () => {
-    const { el } = await mount({ courses });
-    grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
-    await el.updateComplete;
-    const picker = await coursePicker(el, 0);
-    expect(picker).not.toBeNull();
-    expect(picker!.name).toBe("course");
-    expect(picker!.hideLabel).toBe(false);
-    expect(picker!.label).toBe(t("table.course_label"));
-    expect(picker!.getAttribute("search")).toBe("auto");
-    expect(picker!.searchPlaceholder).toBe(t("form.combobox_search"));
-    expect(picker!.noResultsLabel).toBe(t("form.combobox_no_results"));
-    expect(picker!.placeholder).toBe(t("equipment.none"));
-    expect(picker!.value).toBe("");
-
-    await chooseOption(picker!, "postres");
-    await el.updateComplete;
-    const captured = await submitDraft(el, "fire-all");
-    expect(captured!.detail.lines).toEqual([
-      { menuItemId: "menu-item-cafe", quantity: "1", courseId: "postres" },
-    ]);
-  });
-
-  it("keeps a draft line's course box a whole tap target tall on the till's screen", async () => {
-    await page.viewport(1024, 768);
-    try {
-      const { el, host } = await mount({ courses });
-      await resized(el);
-      host.style.setProperty("--wt-tap-min", "60px");
-      grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
-      await el.updateComplete;
-      const picker = (await coursePicker(el, 0))!;
-      await picker.updateComplete;
-      const box = picker.shadowRoot!.querySelector<HTMLElement>("[part=field]")!;
-      expect(box.getBoundingClientRect().height).toBeGreaterThanOrEqual(60);
-      expect(
-        picker.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
-      ).toBeGreaterThanOrEqual(60);
-    } finally {
-      await page.viewport(414, 896);
-    }
-  });
-
-  it("keeps a draft line's course box within the row's panel when the chosen course has a long name", async () => {
-    await page.viewport(1024, 768);
-    try {
-      const long = {
-        id: "long",
-        name: "Platos para compartir al centro de la mesa".padEnd(60, "x"),
-        displayOrder: 2,
-        fireNowZoneIds: [],
-      };
-      const { el } = await mount({ courses: [...courses, long] });
-      await resized(el);
-      grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
-      await el.updateComplete;
-      const picker = (await coursePicker(el, 0))!;
-      await chooseOption(picker, "long");
-      await el.updateComplete;
-      await picker.updateComplete;
-      expect(picker.value).toBe("long");
-      const box = picker
-        .shadowRoot!.querySelector<HTMLElement>("[part=field]")!
-        .getBoundingClientRect();
-      const line = (picker.getRootNode() as ShadowRoot)
-        .querySelector("wt-dialog")!
-        .shadowRoot!.querySelector("dialog")!
-        .getBoundingClientRect();
-      expect(box.left).toBeGreaterThanOrEqual(line.left - 0.5);
-      expect(box.right).toBeLessThanOrEqual(line.right + 0.5);
-    } finally {
-      await page.viewport(414, 896);
-    }
-  });
-
-  it("hides the course picker when the venue has no courses to pick", async () => {
-    const { el } = await mount({ courses: [] });
-    const pickers = await ringAndPickers(el);
-    expect(pickers).toEqual([]);
-  });
-
   it("OMITS courseId for an unoverridden line (the server applies the product default)", async () => {
     const { el } = await mount({ courses });
-    await ringAndPickers(el);
+    grid(el).store.addProduct(coffee, "1");
+    await el.updateComplete;
     const captured = await submitDraft(el, "fire-all");
     // No override picked ⇒ the line carries only menuItemId + quantity; the server resolves the product's
     // default course from `<override> ?? product.course_id`.
     expect(captured!.detail.lines).toEqual([{ menuItemId: "menu-item-cafe", quantity: "1" }]);
   });
 
-  it("threads the picked course OVERRIDE for a line the waiter re-pointed", async () => {
+  it("sends a draft with a course override", async () => {
     const { el } = await mount({ courses });
-    const [picker] = await ringAndPickers(el);
-    // Override the café line from its default (Postres) to Entrantes.
-    await chooseOption(picker!, "entrantes");
+    grid(el).store.addProduct(coffee, "1");
+    grid(el).store.setLineCourse(0, "entrantes", courses[0]);
     await el.updateComplete;
     const captured = await submitDraft(el, "fire-all");
     expect(captured!.detail.lines).toEqual([
@@ -1091,12 +985,11 @@ describe("till-table-order-screen", () => {
     ]);
   });
 
-  it("picking Inherit clears the override and omits it from the order", async () => {
+  it("omits a cleared course override from the order", async () => {
     const { el } = await mount({ courses });
-    const [picker] = await ringAndPickers(el);
-    await chooseOption(picker!, "entrantes");
-    await el.updateComplete;
-    await chooseOption(picker!, "");
+    grid(el).store.addProduct(coffee, "1");
+    grid(el).store.setLineCourse(0, "entrantes", courses[0]);
+    grid(el).store.setLineCourse(0, undefined);
     await el.updateComplete;
     const captured = await submitDraft(el, "fire-all");
     expect(captured!.detail.lines).toEqual([{ menuItemId: "menu-item-cafe", quantity: "1" }]);
@@ -1159,8 +1052,7 @@ describe("till-table-order-screen", () => {
     it("groups a line by the course the waiter picked over its product's", async () => {
       const { el } = await mount({ courses, products: [coffee, breadProduct] });
       await ringTwoCourses(el);
-      const picker = (await coursePicker(el, 0))!;
-      await chooseOption(picker, "entrantes");
+      grid(el).store.setLineCourse(0, "entrantes", courses[0]);
       await el.updateComplete;
       const sent = await submitDraft(el, "send-all");
       expect(sent!.detail.groups).toEqual([{ release: "hold", lineIndexes: [0, 1] }]);
@@ -1256,9 +1148,12 @@ describe("till-table-order-screen", () => {
     it("moves a line to the section of the course the waiter picks", async () => {
       const { el } = await mount({ courses: serviceCourses, products: menu });
       await ring(el, [steak, "1"], [beer, "1"]);
-      const picker = (await coursePicker(el, 0))!;
-      await chooseOption(picker, "drinks");
-      await saveDraftLine(el);
+      grid(el).store.setLineCourse(
+        0,
+        "drinks",
+        serviceCourses.find(({ id }) => id === "drinks"),
+      );
+      await el.updateComplete;
       expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer ×1", "Steak ×1"] }]);
     });
 
@@ -2472,7 +2367,9 @@ describe("till-table-order-screen", () => {
         );
         expect(state(panel, "l-beer")).toBe("Ready 6 min ago");
         await openSentDish(el, "l-beer");
-        expect(text(sentFacts(panel))).toContain(t("table.group_ready"));
+        expect(
+          sentFacts(panel).shadowRoot!.querySelector('[part="subtitle"]')!.textContent,
+        ).toContain(t("table.group_ready"));
       });
 
       it("a fired dish with no fired time reads Fired", async () => {
@@ -2549,72 +2446,33 @@ describe("till-table-order-screen", () => {
       },
     ]);
     await mounted.el.updateComplete;
-    const form = await openDraftLine(mounted.el, 0);
-    const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!;
-    return { ...mounted, draft, form, picker };
+    return { ...mounted, draft };
   }
 
-  it("shows a saved dish's course read-only, with editing available only in fresh New order", async () => {
-    const { el } = await mount({ lines: [heldLine], courses });
+  it("shows the recorded course and keeps the draft’s course when its Options close", async () => {
+    const { el, draft } = await freshCourse();
     expect(el.shadowRoot!.querySelector('[data-line-course="3"]')).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-sent-course]")!.textContent!.trim()).toBe("Postres");
-    const fresh = await freshCourse();
-    expect(fresh.picker.value).toBe("postres");
-    expect(fresh.picker.options.map((o) => o.value)).toEqual(["", "entrantes", "postres"]);
-  });
-
-  it("picks a fresh dish's course in its named New order window, saving only after confirmation", async () => {
-    const { el, host, draft, form, picker } = await freshCourse();
-    host.style.setProperty("--wt-tap-min", "60px");
-    expect(picker).not.toBeNull();
-    expect(picker.name).toBe("course");
-    expect(picker.hideLabel).toBe(false);
-    expect(picker.label).toBe(t("table.course_label"));
-    expect(picker.getAttribute("search")).toBe("auto");
-    expect(picker.searchPlaceholder).toBe(t("form.combobox_search"));
-    expect(picker.noResultsLabel).toBe(t("form.combobox_no_results"));
-    expect(picker.placeholder).toBe("Postres");
-    expect(picker.options).toEqual([
-      { value: "", label: "Inherit: Postres", valueLabel: "Postres", inherited: true },
-      { value: "entrantes", label: "Entrantes" },
-      { value: "postres", label: "Postres" },
-    ]);
-    expect(picker.value).toBe("postres");
-    await picker.updateComplete;
-    expect(
-      picker.shadowRoot!.querySelector<HTMLElement>("[part=field]")!.getBoundingClientRect().height,
-    ).toBeGreaterThanOrEqual(60);
-    const changed: CustomEvent[] = [];
-    el.addEventListener("set-line-course", (e) => changed.push(e as CustomEvent));
-    await chooseOption(picker, "entrantes");
+    const form = await openDraftLine(el, 0);
+    expect(form.shadowRoot!.querySelector('[name="course"]')).toBeNull();
+    await userEvent.click(pickerCancel(form));
     expect(draft.lines[0]!.courseId).toBe("postres");
-    form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
-    await el.updateComplete;
-    expect(draft.lines[0]!.courseId).toBe("entrantes");
-    expect(changed).toEqual([]);
   });
 
-  it("keeps a staged fresh course while a passive server read repeats its recorded course", async () => {
-    const { el, draft, form, picker } = await freshCourse();
-    await chooseOption(picker, "entrantes");
+  it("keeps a fresh course override when a passive read repeats the stored dish", async () => {
+    const { el, draft } = await freshCourse();
+    draft.setLineCourse(0, "entrantes", courses[0]);
     el.lines = [{ ...heldLine }];
     await el.updateComplete;
-    expect(picker.value).toBe("entrantes");
-    expect(draft.lines[0]!.courseId).toBe("postres");
-    const closed = new Promise<void>((resolve) =>
-      form.addEventListener("wt-modifier-cancel", () => resolve(), { once: true }),
-    );
-    await userEvent.click(pickerCancel(form));
-    await closed;
-    expect((await coursePicker(el, 0))!.value).toBe("postres");
+    expect(draft.lines[0]!.courseId).toBe("entrantes");
+    expect(el.lines[0]!.courseId).toBe("postres");
   });
 
   it("saves a fresh course in the outbox without mutating the stored dish", async () => {
-    const { el, draft, form, picker } = await freshCourse({ orderId: "wo-9" });
-    await chooseOption(picker, "entrantes");
+    const { el, draft } = await freshCourse({ orderId: "wo-9" });
     const captured: CustomEvent[] = [];
     el.addEventListener("set-line-course", (event) => captured.push(event as CustomEvent));
-    form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    draft.setLineCourse(0, "entrantes", courses[0]);
     await el.updateComplete;
     expect(draft.lines[0]!.courseId).toBe("entrantes");
     expect(el.lines[0]!.courseId).toBe("postres");
@@ -2640,11 +2498,11 @@ describe("till-table-order-screen", () => {
     expect(captured).toEqual([]);
   });
 
-  it("clears a fresh course override in the saved draft only after confirming the row's panel", async () => {
-    const { el, draft, form, picker } = await freshCourse();
-    await chooseOption(picker, "");
+  it("encodes a cleared fresh course override in a draft placed to fire", async () => {
+    const { el, draft } = await freshCourse();
     expect(draft.lines[0]!.courseId).toBe("postres");
-    form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    draft.setLineCourse(0, undefined);
+    draft.setLinePlaces([0], { kind: "fire" });
     await el.updateComplete;
     expect(draft.lines[0]!.courseId).toBeUndefined();
     expect(el.lines[0]!.courseId).toBe("postres");
@@ -2782,7 +2640,7 @@ describe("till-table-order-screen", () => {
       expect(parseFloat(child.fontSize)).toBeLessThan(parseFloat(dish.fontSize));
     });
 
-    it("fires a held dish through Sent More, with no direct Send anywhere on the screen", async () => {
+    it("fires a held course from its heading, with no direct Send anywhere on the screen", async () => {
       const { el } = await mount({ lines: [heldLine], courses });
       expect(el.shadowRoot!.querySelector('[data-send-line="3"]')).toBeNull();
       expect(await recallControl(el, 3)).toBeNull();
@@ -2819,14 +2677,19 @@ describe("till-table-order-screen", () => {
       });
       let captured: CustomEvent | undefined;
       const legacy: CustomEvent[] = [];
-      native.el.addEventListener("fire-held-line", (e) => (captured = e as CustomEvent));
+      native.el.addEventListener("fire-group", (e) => (captured = e as CustomEvent));
       native.el.addEventListener("send-lines", (e) => legacy.push(e as CustomEvent));
       await openSentDish(native.el, grouped.id, "held");
-      await userEvent.click(sentIn(native.el, "[data-sent-line-fire]")!);
+      expect(sentIn(native.el, "[data-sent-line-fire]")).toBeNull();
+      await userEvent.keyboard("{Escape}");
+      const panel = await sentPanelFor(native.el);
+      await userEvent.click(panel.renderRoot.querySelector('[data-group-fire="g-held"]')!);
+      expect(captured).toBeUndefined();
+      await userEvent.click(native.el.renderRoot.querySelector("[data-fire-confirm]")!);
       expect(captured).toBeInstanceOf(CustomEvent);
       expect(captured!.composed).toBe(true);
       expect(captured!.bubbles).toBe(true);
-      expect(captured!.detail).toEqual({ lineId: "line-3" });
+      expect(captured!.detail).toEqual({ groupId: "g-held" });
       expect(legacy).toEqual([]);
     });
 

@@ -19,6 +19,7 @@ import {
   mount,
   openDraftLine,
   rows,
+  showView,
   store,
   tap,
 } from "./till-table-order-screen.test-helpers.js";
@@ -293,16 +294,19 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
     const { el } = await mount();
     await tap(el, "Beer");
     await tap(el, "Beer");
+    await showView(el, "order", { ifShown: true });
     split(el, 0)!.click();
     await el.updateComplete;
 
-    const button = el.shadowRoot!.querySelector("[data-fold-draft-family]")!;
-    const style = getComputedStyle(button);
-    expect(getComputedStyle(button.parentElement!).borderBlockEndStyle).toBe("solid");
-    expect(style.fontFamily).toBe(getComputedStyle(el).fontFamily);
-    expect(getComputedStyle(button.querySelector(".row-qty")!).fontWeight).toBe("600");
-    expect(getComputedStyle(button.querySelector(".row-name")!).fontWeight).toBe("500");
-    expect(style.cursor).toBe("pointer");
+    const family = el.shadowRoot!.querySelector("[data-draft-family]")!;
+    const fold = el.shadowRoot!.querySelector("[data-fold-draft-family]")!;
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
+    expect(fold.getAttribute("aria-label")).toBe(`${t("table.split_group_line")} · Beer`);
+    expect(getComputedStyle(family).fontFamily).toBe(getComputedStyle(el).fontFamily);
+    expect(getComputedStyle(family.querySelector(".row-qty")!).fontWeight).toBe("600");
+    expect(getComputedStyle(family.querySelector(".row-name")!).fontWeight).toBe("500");
+    expect(getComputedStyle(fold).cursor).toBe("pointer");
+    expect(fold.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   });
 
   it("is offered only on a line of more than one whole unit", async () => {

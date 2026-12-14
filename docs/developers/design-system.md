@@ -1029,7 +1029,8 @@ What each element sends, and what its code does not show at a glance:
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
-  `title` attribute draws a browser tooltip. Set
+  `title` attribute draws a browser tooltip. Set `subtitle` for the order sheet’s muted price and
+  state line, and put the quantity stepper in `heading-control` beside it. Set
   `nutrition` with `allergens`, `diets`, `locale` and the translated `contains` and `dietary`
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
   and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain
@@ -1061,7 +1062,8 @@ checks the destination, handles refusals and closes the sheet.
 #### Menu sheets
 
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
-till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`.
+till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. Set `bottom-only` on a dish
+sheet to keep it at the bottom of the order column at every width.
 
 The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.ts`. A sheet has a
 `--wt-color-border` line over its top and down its sides, and all the way round when it is a wide

@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { type LitElement, nothing } from "lit";
@@ -68,18 +68,22 @@ const root = (el: Panel) => el.shadowRoot!;
 const find = (el: Panel, selector: string) => root(el).querySelector<HTMLElement>(selector);
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 const toggle = (line: string) => `[data-sent-row="${line}"]`;
-/** The open row's More trigger, which opens the dish's ⋮ sheet. */
-async function moreTrigger(el: Panel): Promise<HTMLButtonElement> {
-  const more = find(el, "li[data-open] [data-sent-more]") as LitElement;
-  await more.updateComplete;
-  return more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+const openMenu = (el: Panel) =>
+  root(el).querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "li[data-open] [data-sent-dish-sheet][data-open]",
+  );
+async function closeSheet(el: Panel) {
+  openMenu(el)?.hide();
+  await expect.poll(() => openMenu(el)).toBeNull();
 }
 const serveN = (n: string) => es["table.row_serve_n"].replace("{n}", n);
 async function tap(el: Panel, selector: string) {
+  if (selector.startsWith("[data-sent-row") && openMenu(el) !== null) await closeSheet(el);
   const target = find(el, selector)!;
   await expandSentDone(target);
   await userEvent.click(page.elementLocator(target));
   await el.updateComplete;
+  if (selector.startsWith("[data-sent-row")) await expect.poll(() => openMenu(el)).not.toBeNull();
 }
 function collect(el: Panel, name: string) {
   const calls: unknown[] = [];
@@ -88,13 +92,17 @@ function collect(el: Panel, name: string) {
 }
 /** The open row's line id, its second line (where the count is) and its Serve buttons' words. */
 const opened = (el: Panel) =>
-  [...root(el).querySelectorAll<HTMLElement>("li[data-open]")].map((li) => [
+  [
+    ...root(el).querySelectorAll<HTMLElement>(
+      "li[data-open]:has([data-sent-dish-sheet][data-open])",
+    ),
+  ].map((li) => [
     li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
     li.querySelector(".row-more") && text(li.querySelector(".row-more")!),
     [...li.querySelectorAll("[data-sent-serve]")].map(text),
   ]);
 
-it("a tap opens one row, a second tap closes it, and a tap on another row moves the box", async () => {
+it("a tap opens one dish sheet and the next dish can open after dismissal", async () => {
   const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
   expect(find(el, toggle("bravas"))!.getAttribute("aria-expanded")).toBe("false");
   await tap(el, toggle("bravas"));
@@ -103,7 +111,7 @@ it("a tap opens one row, a second tap closes it, and a tap on another row moves 
   await tap(el, toggle("water"));
   expect(opened(el)).toEqual([["water", null, ["Serve 1"]]]);
   expect(find(el, toggle("bravas"))!.getAttribute("aria-expanded")).toBe("false");
-  await tap(el, toggle("water"));
+  await closeSheet(el);
   expect(opened(el)).toEqual([]);
 });
 
@@ -111,7 +119,7 @@ it("a tap serves nothing on its own", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("bravas"));
-  await tap(el, toggle("bravas"));
+  await closeSheet(el);
   expect(serves).toEqual([]);
 });
 
@@ -123,7 +131,7 @@ it("keeps a served dish's row open when an Undo puts the dish back to serve", as
   el.snapshot = { ...el.snapshot!, current: sentCurrent([dish]) };
   await el.updateComplete;
   expect(find(el, "[data-fired-line=bravas][data-open]")).not.toBeNull();
-  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+  await expect.poll(() => opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
 });
 
 it("offers Serve 1 and Serve 2 on two identical portions and serves the first by line number, or both, once each", async () => {
@@ -298,7 +306,7 @@ it("starts a name 28 px into the row in an order without a unit, also once its d
 });
 
 it.each([390, 1280])(
-  "at %i wide a served unit is announced and the Serve buttons start under the name",
+  "at %i wide a served unit is announced and Serve is available in the dish sheet",
   async (width) => {
     await page.viewport(width, 800);
     for (const unit of ["rac", "millilitres of a prepared drink"]) {
@@ -318,11 +326,8 @@ it.each([390, 1280])(
       await expect
         .element(salad)
         .toHaveAccessibleName(new RegExp(`^1 ${unit} ?salad.*Served`, "u"));
-      const left = (within: Element, selector: string) =>
-        within.querySelector(selector)!.getBoundingClientRect().left;
       await tap(el, toggle("bravas"));
-      const box = find(el, "li[data-open]")!;
-      expect(left(box, "[data-sent-serve=one]"), unit).toBeCloseTo(left(box, ".product-name"), 0);
+      expect(openMenu(el)?.querySelector("[data-sent-serve=one]")).toBeVisible();
       el.remove();
     }
   },
@@ -366,7 +371,9 @@ it("after Serve 1 the same row stays open and reads the new count", async () => 
 });
 
 const focused = (el: Panel) => root(el).activeElement as HTMLElement | null;
-async function keyboardServe(el: Panel) {
+async function keyboardServe(el: Panel, kind: "one" | "rest" = "one") {
+  const button = find(el, `[data-sent-serve=${kind}]`)!;
+  button.focus();
   await userEvent.keyboard("{Enter}");
   el.busy = true;
   await el.updateComplete;
@@ -391,8 +398,7 @@ it("keeps keyboard focus on Serve 1 while a portion is sent and after it lands",
   find(el, toggle("bravas"))!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  await userEvent.tab();
-  expect(focused(el)?.dataset.sentServe).toBe("one");
+  await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
   await keyboardServe(el);
   await served(
     el,
@@ -423,7 +429,7 @@ it("follows the open row with keyboard focus while it has dishes left, then focu
   find(el, toggle("burger-2"))!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  await userEvent.tab();
+  await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
   await keyboardServe(el);
   const done = { servedQuantity: "1.000", servedAt: at(59) };
   await served(
@@ -463,10 +469,8 @@ it("moves keyboard focus to the More button once nothing is left to serve", asyn
   find(el, toggle("bravas"))!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  await userEvent.tab();
-  await userEvent.tab();
-  expect(focused(el)?.dataset.sentServe).toBe("rest");
-  await keyboardServe(el);
+  await expect.poll(() => find(el, "[data-sent-serve=rest]")).not.toBeNull();
+  await keyboardServe(el, "rest");
   await served(
     el,
     sentCurrent([
@@ -476,9 +480,7 @@ it("moves keyboard focus to the More button once nothing is left to serve", asyn
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
   const more = find(el, "li[data-open] [data-sent-more]")!;
   expect(focused(el)).toBe(more);
-  expect(more.shadowRoot!.activeElement).toBe(
-    more.shadowRoot!.querySelector("button[part=trigger]"),
-  );
+  expect(actionSheetPart(more.shadowRoot!).matches(":focus")).toBe(true);
 });
 
 it("leaves keyboard focus where the person moves it after a serve that did not land", async () => {
@@ -486,7 +488,7 @@ it("leaves keyboard focus where the person moves it after a serve that did not l
   find(el, toggle("bravas"))!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  await userEvent.tab();
+  await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
   await keyboardServe(el);
   await served(el, el.snapshot!.current);
   expect(focused(el)).toBe(find(el, "li[data-open] [data-sent-serve=one]"));
@@ -525,15 +527,18 @@ function outside() {
   return block;
 }
 
-it("lets go of keyboard focus once the pointer presses elsewhere on the page", async () => {
+it("does not take keyboard focus back after a pointer dismisses the sheet", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   const block = outside();
   try {
     find(el, toggle("bravas"))!.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    await userEvent.tab();
+    await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
     await keyboardServe(el);
+    const popup = openMenu(el)!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    await userEvent.click(popup, { position: { x: 4, y: 4 } });
+    await expect.poll(() => openMenu(el)).toBeNull();
     await userEvent.click(page.elementLocator(block));
     expect(document.activeElement).toBe(document.body);
     el.requestUpdate();
@@ -555,7 +560,7 @@ it("lets go of keyboard focus once it moves out of the panel", async () => {
     find(el, toggle("bravas"))!.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    await userEvent.tab();
+    await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
     await keyboardServe(el);
     elsewhere.focus();
     elsewhere.remove();
@@ -568,7 +573,7 @@ it("lets go of keyboard focus once it moves out of the panel", async () => {
   }
 });
 
-it("a wholly served row, a held row and a row not yet released open with no Serve, More on the dish's line after its price, the box that line alone", async () => {
+it("wholly served, held and unreleased dishes open their sheets without Serve", async () => {
   const el = await mount(
     sentCurrent(
       [
@@ -586,123 +591,14 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
     if (line !== "done") await tap(el, toggle(line));
     expect(opened(el).map(([id, , serves]) => [id, serves])).toEqual([[line, []]]);
     const li = find(el, "li[data-open]")!;
-    const controls = [...li.querySelector("[data-sent-open]")!.children];
-    expect(controls).toEqual([li.querySelector("[data-sent-more]")]);
-    const more = controls[0]!.getBoundingClientRect();
-    const row = rectOf(li, "[data-sent-row]");
-    const name = rectOf(li, ".row-name");
-    expect(Math.abs(more.top + more.bottom - name.top - name.bottom) / 2, line).toBeLessThanOrEqual(
-      1.5,
-    );
-    expect(more.left, line).toBeGreaterThanOrEqual(rectOf(li, ".row-price").right - 0.5);
-    const style = getComputedStyle(li);
-    const box = li.getBoundingClientRect();
-    expect(more.top, line).toBeGreaterThanOrEqual(
-      box.top + Number.parseFloat(style.borderTopWidth),
-    );
-    expect(more.bottom, line).toBeLessThanOrEqual(
-      box.bottom - Number.parseFloat(style.borderBottomWidth),
-    );
-    const borders =
-      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    // No line of its own: raised to the name's line, More can push the box past the dish line by
-    // a few pixels, never by a line.
-    expect(box.height - borders, line).toBeGreaterThanOrEqual(row.height - 0.5);
-    expect(box.height - borders, line).toBeLessThan(row.height + more.height / 2);
+    expect(
+      li
+        .querySelector("wt-row-actions")
+        ?.shadowRoot?.querySelector("[popover]")
+        ?.matches(":popover-open"),
+    ).toBe(true);
   }
 });
-
-/** The span, across and down through its middle, where a point hits More's trigger or what it
- * draws, probed a pixel at a time out to `reach` past its drawn box. */
-function tapArea(more: Element, trigger: HTMLElement, reach: number): DOMRect {
-  const visible = trigger.getBoundingClientRect();
-  const hits = (x: number, y: number) => {
-    const hit = more.shadowRoot!.elementFromPoint(x, y);
-    return hit !== null && trigger.contains(hit);
-  };
-  const middleY = (visible.top + visible.bottom) / 2;
-  const middleX = (visible.left + visible.right) / 2;
-  let left = middleX;
-  while (left > visible.left - reach && hits(left - 1, middleY)) left -= 1;
-  let right = middleX;
-  while (right < visible.right + reach && hits(right + 1, middleY)) right += 1;
-  let top = middleY;
-  while (top > visible.top - reach && hits(middleX, top - 1)) top -= 1;
-  let bottom = middleY;
-  while (bottom < visible.bottom + reach && hits(middleX, bottom + 1)) bottom += 1;
-  return new DOMRect(left, top, right - left, bottom - top);
-}
-
-it.each([
-  [390, 800],
-  [844, 390],
-  [800, 1280],
-  [1280, 800],
-])(
-  "at %ix%i an opened held or served row's price ends where a closed row's does, More's dots and ring inside the box and its tap area clear of the price and every other control",
-  async (width, height) => {
-    await page.viewport(width, height);
-    const el = await mount(
-      sentCurrent(
-        [
-          sentDish("bravas"),
-          sentDish("done", { servedQuantity: "1.000", servedAt: at(50), lineNo: 2 }),
-        ],
-        [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
-      ),
-    );
-    const closed = rectOf(find(el, "[data-fired-line=bravas]")!, ".row-price");
-    for (const line of ["done", "held"]) {
-      await tap(el, toggle(line));
-      const li = find(el, "li[data-open]")!;
-      const price = rectOf(li, ".row-price");
-      expect(Math.abs(price.right - closed.right), line).toBeLessThanOrEqual(1);
-      const more = li.querySelector("[data-sent-more]")!;
-      const trigger = more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!;
-      const area = tapArea(more, trigger, 60);
-      expect(area.width, line).toBeGreaterThanOrEqual(43);
-      expect(area.height, line).toBeGreaterThanOrEqual(43);
-      expect(area.right, line).toBeLessThanOrEqual(innerWidth);
-      for (const each of textRects(li.querySelector(".row-price")!))
-        expect(each.right, line).toBeLessThanOrEqual(area.left + 0.5);
-      const others = [
-        ...root(el).querySelectorAll<HTMLElement>("button, wt-button, wt-row-actions"),
-      ].filter((each) => each !== more);
-      for (const other of others) {
-        const box = other.getBoundingClientRect();
-        if (box.width === 0) continue;
-        const apart =
-          box.right <= area.left + 0.5 ||
-          box.left >= area.right - 0.5 ||
-          box.bottom <= area.top + 0.5 ||
-          box.top >= area.bottom - 0.5;
-        expect(apart, `${line}: ${other.outerHTML.slice(0, 60)}`).toBe(true);
-      }
-      const style = getComputedStyle(li);
-      const box = li.getBoundingClientRect();
-      const inner = {
-        left: box.left + Number.parseFloat(style.borderLeftWidth),
-        right: box.right - Number.parseFloat(style.borderRightWidth),
-        top: box.top + Number.parseFloat(style.borderTopWidth),
-        bottom: box.bottom - Number.parseFloat(style.borderBottomWidth),
-      };
-      const drawn = trigger.querySelector("wt-icon")!.getBoundingClientRect();
-      expect(drawn.left, line).toBeGreaterThanOrEqual(price.right - 0.5);
-      expect(drawn.right, line).toBeLessThanOrEqual(inner.right + 0.5);
-      trigger.focus();
-      await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
-      expect(trigger.matches(":focus-visible"), line).toBe(true);
-      const ring = getComputedStyle(trigger);
-      const reach = Number.parseFloat(ring.outlineOffset) + Number.parseFloat(ring.outlineWidth);
-      const visible = trigger.getBoundingClientRect();
-      const space1 = Number.parseFloat(style.getPropertyValue("--wt-space-1"));
-      expect(visible.right + reach, line).toBeLessThanOrEqual(inner.right - space1 + 0.5);
-      expect(visible.left - reach, line).toBeGreaterThanOrEqual(price.right - 0.5);
-      expect(visible.top - reach, line).toBeGreaterThanOrEqual(inner.top - 0.5);
-      expect(visible.bottom + reach, line).toBeLessThanOrEqual(inner.bottom + 0.5);
-    }
-  },
-);
 
 it("sends nothing when any portion of the row changed since it was drawn", async () => {
   const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
@@ -746,6 +642,7 @@ it.each(["4.000", "2.000"])(
     const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
     const serves = collect(el, "serve-lines");
     await tap(el, toggle("bravas"));
+    await slidIn(actionSheetPart(openMenu(el)!.shadowRoot!));
     const rest = find(el, "[data-sent-serve=rest]")!;
     expect(text(rest)).toBe("Serve 3");
     let clicks = 0;
@@ -968,11 +865,11 @@ it.each<[string, Partial<CurrentOrderRow>, TabLine[]?]>([
 });
 
 it.each<[string, (el: Panel) => Promise<void> | void]>([
-  ["after the row closed", (el) => tap(el, toggle("bravas"))],
+  ["after the row closed", closeSheet],
   [
     "after the row closed and opened again",
     async (el) => {
-      await tap(el, toggle("bravas"));
+      await closeSheet(el);
       await tap(el, toggle("bravas"));
     },
   ],
@@ -1007,16 +904,13 @@ it.each<[string, (el: Panel) => Promise<void> | void]>([
     sentCurrent([sentDish("bravas", { quantity: "3.000" }), sentDish("water", { lineNo: 2 })]),
   );
   const serves = collect(el, "serve-lines");
-  const details = collect(el, "sent-line-info");
   await tap(el, toggle("bravas"));
+  await expect.poll(() => find(el, "[data-sent-serve=one]")).not.toBeNull();
   const one = find(el, "[data-sent-serve=one]")!;
-  const info = await moreTrigger(el);
   const drawn = change(el);
   if (drawn !== undefined) await drawn;
   one.click();
-  info.click();
   expect(serves).toEqual([]);
-  expect(details).toEqual([]);
 });
 
 it("follows the open row when Serve 1 splits the portion and keeps the served row open at the end", async () => {
@@ -1044,7 +938,7 @@ it("follows the open row when Serve 1 splits the portion and keeps the served ro
   };
   el.lines = [burgers[0]!, { ...burgers[1]!, servedAt: at(59) }, burgers[2]!];
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
+  await expect.poll(() => opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
   await tap(el, "[data-sent-serve=one]");
   expect(serves).toEqual([
     { items: [{ lineId: "burger-2", quantity: "1" }] },
@@ -1060,7 +954,7 @@ it("follows the open row when Serve 1 splits the portion and keeps the served ro
   };
   el.lines = [burgers[0]!, ...burgers.slice(1).map((line) => ({ ...line, servedAt: at(59) }))];
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-2", null, []]]);
+  await expect.poll(() => opened(el)).toEqual([["burger-2", null, []]]);
   expect(find(el, "[data-sent-serve]")).toBeNull();
 });
 
@@ -1087,7 +981,7 @@ it("follows what the row held when it was served from, not when it was opened", 
   };
   el.lines = [{ ...burgers[0]!, servedAt: at(59) }, burgers[1]!];
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-1", null, []]]);
+  await expect.poll(() => opened(el)).toEqual([["burger-1", null, []]]);
   expect(find(el, "[data-fired-line=burger-2][data-open]")).toBeNull();
 });
 
@@ -1118,7 +1012,7 @@ it("keeps the row open when the bill's new lines are drawn before its new curren
     ]),
   };
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
+  await expect.poll(() => opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
 });
 
 it("Serve 1 until nothing is left keeps the same row open, with no Serve", async () => {
@@ -1138,7 +1032,7 @@ it("Serve 1 until nothing is left keeps the same row open, with no Serve", async
   expect(find(el, `li[data-open] ${toggle("bravas")}`)).not.toBeNull();
   // A row of several dishes says Served on its box's line, beside More.
   expect(find(el, "li[data-open] .row-more")).toBeNull();
-  expect(text(find(el, "li[data-open] [data-sent-open-state]")!)).toBe("Served");
+  await expect.element(find(el, "li[data-open] [data-sent-row]")!).toHaveAccessibleName(/Served/);
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
   expect(find(el, "li[data-open] [data-sent-more]")).not.toBeNull();
 });
@@ -1148,24 +1042,22 @@ it("keeps the box open with its buttons disabled while busy, and sends nothing",
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
   await tap(el, toggle("bravas"));
-  const info = await moreTrigger(el);
+  details.length = 0;
   el.busy = true;
   // Before the list draws again, the buttons are not yet disabled.
   find(el, "[data-sent-serve=one]")!.click();
-  info.click();
   await el.updateComplete;
   expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   const buttons = [
     ...root(el).querySelectorAll<
       HTMLElement & { disabled: boolean; updateComplete?: Promise<unknown> }
-    >("li[data-open] :is([data-sent-serve], [data-sent-more])"),
+    >("li[data-open] [data-sent-serve]"),
   ];
   expect(buttons.map((button) => [button.localName, button.disabled])).toEqual([
     ["wt-button", true],
     ["wt-button", true],
-    ["wt-row-actions", true],
   ]);
-  for (const control of buttons.slice(0, 3)) {
+  for (const control of buttons) {
     await control.updateComplete;
     expect(control.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
   }
@@ -1217,7 +1109,7 @@ it.each<[string, CurrentOrders, CurrentOrders]>([
     one.click();
     expect(serves).toEqual([]);
     await el.updateComplete;
-    expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+    await expect.poll(() => opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
     expect(
       find(el, "li[data-open]")!.closest("[data-sent-section]")!.getAttribute("data-sent-section"),
     ).toBe("b");
@@ -1266,7 +1158,7 @@ it.each<[string, CurrentOrders]>([
     "a served dish",
     sentCurrent([sentDish("bravas", { servedQuantity: "1.000", servedAt: at(59) })]),
   ],
-])("holding %s opens its row once, and holding it again closes it", async (_row, data) => {
+])("holding %s opens its sheet once, and pressing the veil closes it", async (_row, data) => {
   const el = await mount(data);
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
@@ -1277,14 +1169,15 @@ it.each<[string, CurrentOrders]>([
   el.parentElement!.addEventListener("pointerdown", () => presses++);
   await userEvent.click(dish, { delay: 600 });
   await el.updateComplete;
-  expect(opened(el).map(([line]) => line)).toEqual(["bravas"]);
+  await expect.poll(() => opened(el).map(([line]) => line)).toEqual(["bravas"]);
   expect(opens).toHaveLength(1);
   expect(presses).toBe(1);
-  await userEvent.click(dish, { delay: 600 });
+  const popup = openMenu(el)!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await userEvent.click(popup, { position: { x: 4, y: 4 } });
   await el.updateComplete;
-  expect(opened(el)).toEqual([]);
+  await expect.poll(() => opened(el)).toEqual([]);
   expect(opens).toHaveLength(1);
-  expect(details).toEqual([]);
+  expect(details).toMatchObject([{ lineId: "bravas" }]);
   expect(serves).toEqual([]);
 });
 
@@ -1297,57 +1190,9 @@ it("holding a dish while busy opens its row, and serves nothing", async () => {
   await new Promise((resolve) => setTimeout(resolve, 600));
   pointer(window, "pointerup", 1);
   await el.updateComplete;
-  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+  await expect.poll(() => opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
   expect(opens).toHaveLength(1);
   expect(serves).toEqual([]);
-});
-
-it("draws the opened row as the new rows' box, its text in full colour and weight", async () => {
-  const el = await mount(
-    sentCurrent([
-      sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", readyAt: at(59) }),
-    ]),
-  );
-  const li = find(el, "[data-fired-line=bravas]")!;
-  const closedQty = getComputedStyle(li.querySelector(".row-qty")!).fontWeight;
-  await tap(el, toggle("bravas"));
-  const style = getComputedStyle(li);
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-primary)";
-  probe.style.backgroundColor = "var(--wt-color-surface)";
-  probe.style.borderRadius = "var(--wt-radius-md)";
-  probe.style.marginTop = "var(--wt-space-1)";
-  probe.style.marginLeft = "var(--wt-space-2)";
-  probe.style.fontWeight = "var(--wt-font-weight-bold)";
-  probe.style.outlineColor = "var(--wt-color-text)";
-  root(el).append(probe);
-  const want = getComputedStyle(probe);
-  expect(style.borderTopWidth).toBe("2px");
-  expect(style.borderTopColor).toBe(want.color);
-  expect(style.borderBottomColor).toBe(want.color);
-  expect(style.borderTopLeftRadius).toBe(want.borderRadius);
-  expect(style.backgroundColor).toBe(want.backgroundColor);
-  expect(style.marginTop).toBe(want.marginTop);
-  expect(style.marginLeft).toBe(want.marginLeft);
-  expect(style.color).toBe(want.outlineColor);
-  const qty = getComputedStyle(li.querySelector(".row-qty")!).fontWeight;
-  expect(qty).toBe(want.fontWeight);
-  expect(qty).not.toBe(closedQty);
-  const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
-  expect(serves).toHaveLength(2);
-  for (const serve of serves) {
-    const button = serve.shadowRoot!.querySelector("button")!;
-    expect(button.getBoundingClientRect().height).toBe(44);
-    expect(getComputedStyle(button).fontWeight).toBe(want.fontWeight);
-  }
-  const trigger = li
-    .querySelector("[data-sent-more]")!
-    .shadowRoot!.querySelector("button[part=trigger]")!
-    .getBoundingClientRect();
-  expect([trigger.width, trigger.height]).toEqual([44, 44]);
-  const count = getComputedStyle(li.querySelector(".row-more")!);
-  expect(count.color).not.toBe(want.outlineColor);
-  probe.remove();
 });
 
 it("reads the count and Serve words in Spanish", async () => {
@@ -1362,50 +1207,20 @@ it("reads the count and Serve words in Spanish", async () => {
     .toHaveAccessibleName(new RegExp(es["table.row_served"]));
 });
 
-it.each([390, 844, 1280])(
-  "at %i wide More ends at the box's border, the price keeps the closed rows' end, and Serve 1 starts under the name",
-  async (width) => {
-    await page.viewport(width, 800);
-    const el = await mount(
-      sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
-    );
-    await tap(el, toggle("bravas"));
-    const li = find(el, "li[data-open]")!;
-    const gap = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
-    expect(gap).toBeGreaterThan(0);
-    const box = li.getBoundingClientRect();
-    const inner = box.right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    const more = li.querySelector("[data-sent-more]")!.getBoundingClientRect();
-    expect(Math.abs(inner - more.right)).toBeLessThanOrEqual(0.5);
-    // The price keeps the closed rows' end column: a tap's width in from the row's edge.
-    const tapMin = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-tap-min"));
-    const border = Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    const price = li.querySelector(".row-price")!.getBoundingClientRect();
-    expect(inner - price.right).toBeGreaterThanOrEqual(tapMin - gap - border - 0.5);
-    expect(inner - price.right).toBeLessThanOrEqual(tapMin - gap - border + 0.5);
-    const name = li.querySelector(".row-name")!.getBoundingClientRect();
-    const one = li.querySelector("[data-sent-serve=one]")!.getBoundingClientRect();
-    expect(Math.abs(one.left - name.left)).toBeLessThanOrEqual(0.5);
-  },
-);
-
 const rectOf = (li: Element, selector: string) =>
   li.querySelector(selector)!.getBoundingClientRect();
 
 it.each([390, 844, 1280])(
-  "at %i wide an opened row's quantity and name stay where a closed row's are, moved by the border alone",
+  "at %i wide opening the sheet leaves the row quantity and name in place",
   async (width) => {
     await page.viewport(width, 800);
     const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
     await tap(el, toggle("water"));
     const closed = find(el, "[data-fired-line=bravas]")!;
     const open = find(el, "li[data-open]")!;
-    const border = Number.parseFloat(getComputedStyle(open).borderLeftWidth);
-    expect(border).toBeGreaterThan(0);
     for (const cell of [".row-qty", ".row-name"]) {
       const moved = rectOf(open, cell).left - rectOf(closed, cell).left;
-      expect(moved, cell).toBeGreaterThanOrEqual(border - 0.5);
-      expect(moved, cell).toBeLessThanOrEqual(border + 0.5);
+      expect(Math.abs(moved), cell).toBeLessThanOrEqual(0.5);
     }
   },
 );
@@ -1419,57 +1234,6 @@ it.each([390, 844, 1280])(
     const closed = rectOf(find(el, "[data-fired-line=bravas]")!, ".row-price");
     const open = rectOf(find(el, "li[data-open]")!, ".row-price");
     expect(Math.abs(open.right - closed.right)).toBeLessThanOrEqual(0.5);
-  },
-);
-
-it("draws the Serve buttons straight under the dish's line, with --wt-space-2 under them", async () => {
-  await page.viewport(390, 800);
-  const el = await mount(
-    sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
-  );
-  await tap(el, toggle("bravas"));
-  const li = find(el, "li[data-open]")!;
-  const token = (name: string) => {
-    const value = Number.parseFloat(getComputedStyle(li).getPropertyValue(name));
-    expect(value, name).toBeGreaterThan(0);
-    return value;
-  };
-  const space2 = token("--wt-space-2");
-  const line = rectOf(li, "[data-sent-row]");
-  const inner =
-    li.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(li).borderBottomWidth);
-  for (const selector of ["[data-sent-serve=one]", "[data-sent-serve=rest]", "[data-sent-more]"]) {
-    const control = rectOf(li, selector);
-    expect(control.top - line.bottom, selector).toBeCloseTo(0, 1);
-    expect(inner - control.bottom, selector).toBeCloseTo(space2, 1);
-  }
-});
-
-it.each([390, 800, 1280])(
-  "at %i wide an opened part-served row's dish line is a tap and --wt-space-2 tall, its text centred in it, so the box is 108 tall",
-  async (width) => {
-    await page.viewport(width, 800);
-    const el = await mount(
-      sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
-    );
-    await tap(el, toggle("bravas"));
-    const li = find(el, "li[data-open]")!;
-    const style = getComputedStyle(li);
-    const token = (name: string) => {
-      const value = Number.parseFloat(style.getPropertyValue(name));
-      expect(value, name).toBeGreaterThan(0);
-      return value;
-    };
-    const line = rectOf(li, "[data-sent-row]");
-    expect(line.height).toBeCloseTo(token("--wt-tap-min") + token("--wt-space-2"), 1);
-    const text = rectOf(li, "[data-sent-row] .row-text");
-    expect(Math.abs(text.top - line.top - (line.bottom - text.bottom))).toBeLessThanOrEqual(1.5);
-    const borders =
-      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    expect(li.getBoundingClientRect().height).toBeCloseTo(
-      borders + line.height + rectOf(li, "[data-sent-serve=one]").height + token("--wt-space-2"),
-      1,
-    );
   },
 );
 
@@ -1534,7 +1298,7 @@ it.each([
     expect(gap()).toBeGreaterThanOrEqual(space2 - 0.5);
     await tap(el, toggle("long"));
     expect(li.hasAttribute("data-open")).toBe(true);
-    expect(li.getBoundingClientRect().width).toBeCloseTo(257.6, 1);
+    expect(li.getBoundingClientRect().width).toBeCloseTo(273.6, 1);
     expect(gap()).toBeGreaterThanOrEqual(space2 - 0.5);
   },
 );
@@ -1561,60 +1325,13 @@ it.each([
     await tap(el, toggle("croquettes"));
     const open = find(el, "li[data-open]")!;
     const closed = find(el, toggle("cake"))!.closest("li")!;
-    expect(open.getBoundingClientRect().width).toBeCloseTo(257.6, 1);
+    expect(open.getBoundingClientRect().width).toBeCloseTo(273.6, 1);
     expect(text(open.querySelector(".row-price")!)).toBe(croquettes);
     expect(text(closed.querySelector(".row-price")!)).toBe(cake);
     expect(nameLines(open)).toHaveLength(1);
     expect(nameLines(closed)).toHaveLength(1);
   },
 );
-
-it.each(["part-served", "served"] as const)(
-  "a %s row's More draws its keyboard focus ring inside the box, a --wt-space-1 clear of its border",
-  async (kind) => {
-    await page.viewport(390, 800);
-    const el = await mount(
-      sentCurrent([
-        sentDish(
-          "bravas",
-          kind === "served"
-            ? { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }
-            : { quantity: "3.000", servedQuantity: "1.000" },
-        ),
-      ]),
-    );
-    await tap(el, toggle("bravas"));
-    const li = find(el, "li[data-open]")!;
-    const trigger = li
-      .querySelector("[data-sent-more]")!
-      .shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-    trigger.focus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
-    expect(trigger.matches(":focus-visible")).toBe(true);
-    const ring = getComputedStyle(trigger);
-    const width = Number.parseFloat(ring.outlineWidth);
-    expect(ring.outlineStyle).not.toBe("none");
-    expect(width).toBeGreaterThan(0);
-    const space1 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-1"));
-    expect(space1).toBeGreaterThanOrEqual(2);
-    const reach = Number.parseFloat(ring.outlineOffset) + width;
-    const box = li.getBoundingClientRect();
-    const inner = box.right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    const gap = inner - (trigger.getBoundingClientRect().right + reach);
-    expect(gap).toBeGreaterThanOrEqual(space1 - 0.5);
-    expect(gap).toBeLessThanOrEqual(space1 + 0.5);
-  },
-);
-
-/** A colour or length as the page computes `value`, read from a probe in the panel. */
-function computed(el: Panel, property: "color" | "marginTop", value: string): string {
-  const probe = document.createElement("span");
-  probe.style[property] = value;
-  root(el).append(probe);
-  const want = getComputedStyle(probe)[property];
-  probe.remove();
-  return want;
-}
 
 it("opening a split row keeps its own count and its kitchen note in place", async () => {
   const el = await mount(
@@ -1645,7 +1362,7 @@ it("opening a split row keeps its own count and its kitchen note in place", asyn
 });
 
 it.each([390, 1280])(
-  "at %i wide Serve 1 and Serve N are equal outlined buttons with teal words, starting under the name, the More button at the end",
+  "at %i wide Serve 1 and Serve all are equal buttons in the dish sheet",
   async (width) => {
     await page.viewport(width, 800);
     const el = await mount(
@@ -1655,37 +1372,20 @@ it.each([390, 1280])(
     const li = find(el, "li[data-open]")!;
     const space2 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
     expect(space2).toBeGreaterThan(0);
-    const teal = computed(el, "color", "var(--wt-color-primary-text)");
-    expect(teal).not.toBe(computed(el, "color", "var(--wt-color-text)"));
     const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
     expect(serves.map(text)).toEqual(["Serve 1", "Serve 2"]);
+    expect(serves.map((serve) => serve.getAttribute("variant"))).toEqual(["primary", "secondary"]);
     for (const serve of serves) {
-      expect(serve.localName).toBe("wt-button");
-      expect(serve.getAttribute("variant")).toBe("secondary");
-      expect(serve.getAttribute("part")).toBe("opened-serve");
-      const inner = serve.shadowRoot!.querySelector("button")!;
-      expect(getComputedStyle(inner).color).toBe(teal);
-      expect(inner.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      expect(getComputedStyle(serve).flexGrow).toBe("1");
-      expect(getComputedStyle(serve).flexBasis).toBe("0px");
+      const button = serve.shadowRoot!.querySelector("button")!;
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     const [one, rest] = serves.map((serve) => serve.getBoundingClientRect());
     expect(Math.abs(one!.width - rest!.width)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(one!.left - rectOf(li, ".row-name").left)).toBeLessThanOrEqual(0.5);
     expect(rest!.left - one!.right).toBeCloseTo(space2, 1);
-    const more = li.querySelector<HTMLElement>("[data-sent-more]")!;
-    expect(more.localName).toBe("wt-row-actions");
-    const trigger = more.getBoundingClientRect();
-    expect(trigger.left - rest!.right).toBeCloseTo(space2, 1);
-    expect(Math.abs(trigger.top - one!.top)).toBeLessThanOrEqual(0.5);
-    const inner =
-      li.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    expect(Math.abs(inner - trigger.right)).toBeLessThanOrEqual(0.5);
-    expect([...li.querySelector("[data-sent-open]")!.children]).toEqual([...serves, more]);
   },
 );
 
-it("More opens the menu sheet and asks for the dish's details, without serving", async () => {
+it("tapping the dish opens the sheet and asks for details without serving", async () => {
   const el = await mount(
     sentCurrent([
       burgerDish("burger-3", 3),
@@ -1703,14 +1403,8 @@ it("More opens the menu sheet and asks for the dish's details, without serving",
     updateComplete: Promise<unknown>;
   };
   expect(more.bottomSheet).toBe(true);
-  expect(more.icon).toBe("kebab");
   expect(more.getAttribute("sheet-label")).toBe("2 Burger");
-  const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-  expect(trigger.getAttribute("aria-label")).toBe("More for Burger");
-  expect(details).toEqual([]);
-  await userEvent.click(trigger);
-  await more.updateComplete;
-  await el.updateComplete;
+  expect(more.querySelector("[slot=opener]")?.getAttribute("aria-haspopup")).toBe("dialog");
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   expect(popup.matches(":popover-open")).toBe(true);
   expect(details).toEqual([
@@ -1751,9 +1445,6 @@ it.each(["en", "es"] as const)(
     const more = find(el, "li[data-open] [data-sent-more]") as HTMLElement & {
       updateComplete: Promise<unknown>;
     };
-    await userEvent.click(
-      more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!,
-    );
     await more.updateComplete;
     const sheet = actionSheetPart(more.shadowRoot!);
     const style = getComputedStyle(sheet);
@@ -1773,39 +1464,11 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("names the More button for its dish in Spanish", async () => {
+it("names the dish's sheet in Spanish", async () => {
   setLocale("es");
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   await tap(el, toggle("bravas"));
-  const more = find(el, "li[data-open] [data-sent-more]")!;
-  expect(more.shadowRoot!.querySelector("button[part=trigger]")!.getAttribute("aria-label")).toBe(
-    es["table.sent_more"].replace("{name}", "bravas"),
-  );
-  expect(es["table.sent_more"]).toContain("{name}");
-});
-
-it("a held row and a wholly served row show the More button on its own, at the box's end", async () => {
-  const el = await mount(
-    sentCurrent(
-      [sentDish("done", { servedQuantity: "1.000", servedAt: at(50) })],
-      [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
-    ),
-  );
-  for (const line of ["done", "held"]) {
-    await tap(el, toggle(line));
-    const li = find(el, "li[data-open]")!;
-    const controls = [...li.querySelector("[data-sent-open]")!.children];
-    expect(
-      controls.map((each) => each.localName),
-      line,
-    ).toEqual(["wt-row-actions"]);
-    expect(controls[0]!.hasAttribute("data-sent-more")).toBe(true);
-    const inner =
-      li.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    expect(Math.abs(inner - controls[0]!.getBoundingClientRect().right), line).toBeLessThanOrEqual(
-      0.5,
-    );
-  }
+  expect(openMenu(el)?.getAttribute("sheet-label")).toBe("2 bravas");
 });
 
 it.each([390, 844, 1280])(
@@ -1837,30 +1500,25 @@ it.each([390, 844, 1280])(
 );
 
 it.each([
-  [273.6, "an upright 800 px till's, its box 257.6 wide", ".row-qty", 257.6],
-  [291.2, "a sideways phone's, its box 275.2 wide", ".row-qty", 275.2],
-  [390, "an upright phone's", ".row-name", null],
-] as const)(
-  "in Spanish, in a list %s px wide (%s), Serve 1 starts under %s and Serve 12 keeps to one line",
-  async (width, _screen, start, box) => {
-    setLocale("es");
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
-    el.parentElement!.style.width = `${width}px`;
-    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
-    await tap(el, toggle("croquetas"));
-    const li = find(el, "li[data-open]")!;
-    expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
-    if (box !== null) expect(li.getBoundingClientRect().width).toBeCloseTo(box, 1);
-    const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
-    expect(serves.map(text)).toEqual([serveN("1"), serveN("12")]);
-    const one = serves[0]!.getBoundingClientRect();
-    expect(Math.abs(one.left - rectOf(li, start).left)).toBeLessThanOrEqual(0.5);
-    for (const serve of serves) {
-      const button = serve.shadowRoot!.querySelector("button")!;
-      expect(button.getBoundingClientRect().height).toBe(44);
-      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
-    }
-  },
-);
+  { width: 800, screen: "an upright till" },
+  { width: 844, screen: "a sideways phone" },
+  { width: 390, screen: "an upright phone" },
+])("in Spanish, at $width px ($screen), the Serve choices fit in the sheet", async ({ width }) => {
+  setLocale("es");
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
+  await page.viewport(width, 800);
+  el.parentElement!.style.width = `${width}px`;
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  await tap(el, toggle("croquetas"));
+  const li = find(el, "li[data-open]")!;
+  expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
+  const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+  expect(serves.map(text)).toEqual([serveN("1"), serveN("12")]);
+  for (const serve of serves) {
+    const button = serve.shadowRoot!.querySelector("button")!;
+    expect(button.getBoundingClientRect().height).toBe(44);
+    expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+  }
+});

@@ -44,7 +44,12 @@ import {
 } from "../widgets/count-row.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { ChangeLineDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentChange, openSentDetails, sentFacts } from "../../test/open-sent-row.js";
+import {
+  openedSentRowPrice,
+  openSentChange,
+  openSentDetails,
+  sentFacts,
+} from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -156,7 +161,7 @@ async function openRow(
 }
 
 /** The open row's ⋮ sheet facts. */
-function facts(el: TillTableOrderScreen): HTMLElement {
+function facts(el: TillTableOrderScreen) {
   return sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
 }
 
@@ -713,7 +718,8 @@ it("shows a weighed dish's quantity read-only and sends its note change without 
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector('[name="quantity"]')).toBeNull();
   expect(picker.lineDetails).toBe(true);
-  expect(facts(el).getAttribute("heading")).toBe("0.35 Flan");
+  expect(picker.quantityReadOnly).toBe(true);
+  expect(picker.quantity).toBe("0.35");
   await editNote(el, "thin slices");
   await pressChange(el);
   expect(seen).toEqual([
@@ -1403,12 +1409,12 @@ it("moves focus to the count when Change dish is pressed with a lower one", asyn
 });
 
 it.each([
-  ["to serve", null, "2 Bravas", "€6.00", "1 of 3 served"],
-  ["served", "served", "1 Bravas", "€3.00", null],
-  ["cancelled", "cancelled", "1 Bravas", "€3.00", null],
+  ["to serve", null, "Bravas", 2, "€6.00", "1 of 3 served"],
+  ["served", "served", "Bravas", 1, "€3.00", null],
+  ["cancelled", "cancelled", "1 Bravas", undefined, "€3.00", null],
 ] as const)(
   "speaks in a dish's %s row's window, the dish served and cancelled in part, for that row alone",
-  async (_row, fold, heading, total, served) => {
+  async (_row, fold, heading, stepper, total, served) => {
     const el = await openRow(
       {
         currentOrders: current({
@@ -1427,8 +1433,9 @@ it.each([
     );
     const sheet = facts(el);
     expect(sheet.getAttribute("heading")).toBe(heading);
-    expect(sheet.getAttribute("price")).toBe(total);
-    const said = sheet.textContent!.replace(/\s+/g, " ");
+    expect(sheet.querySelector("wt-stepper")?.value).toBe(stepper);
+    expect(openedSentRowPrice(sheet)).toBe(total);
+    const said = sheet.subtitle!;
     if (served === null) expect(said).not.toMatch(/ of .* served/);
     else expect(said).toContain(served);
   },
@@ -1464,7 +1471,7 @@ it.each([
       "l-patatas",
       null,
     );
-    expect(facts(el).getAttribute("price")).toBe(price);
+    expect(openedSentRowPrice(facts(el))).toBe(price);
   },
 );
 
@@ -1494,7 +1501,7 @@ it("adds up a dish's to-serve row's window to its Total, the rest cancelled but 
     null,
   );
   // The row takes €6.63 of €13.27.
-  expect(facts(el).getAttribute("price")).toBe("€6.63");
+  expect(openedSentRowPrice(facts(el))).toBe("€6.63");
 });
 
 it("localises the sent dish, extras and served quantity", async () => {
@@ -1505,6 +1512,8 @@ it("localises the sent dish, extras and served quantity", async () => {
         ungrouped: [
           row("l-weighed", "Fish", "0.750", {
             unitPrecision: 3,
+            countsWholePortions: false,
+            unitName: { en: "kg", es: "kg" },
             servedQuantity: "0.250",
             extras: [
               {
@@ -1525,7 +1534,8 @@ it("localises the sent dish, extras and served quantity", async () => {
     "l-weighed",
     null,
   );
-  expect(facts(el).getAttribute("heading")).toContain("0,5");
+  expect(facts(el).getAttribute("heading")).toBe("0,5 kg Fish");
   expect(facts(el).textContent).toContain("0,5 kg Sauce");
-  expect(facts(el).textContent).toContain("0,25");
+  expect(facts(el).subtitle).toMatch(/^2,00\s€ \/ kg · /);
+  expect(facts(el).subtitle).toContain("0,25");
 });

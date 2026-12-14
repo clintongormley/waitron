@@ -248,20 +248,8 @@ it("a clean asynchronous Back cannot dismiss a replacement serving choice", asyn
   const close = vi.spyOn(dialog, "requestClose");
   screen.shadowRoot!.querySelector<HTMLElement>("[data-serve-dismiss]")!.click();
   expect(close).toHaveBeenCalledExactlyOnceWith("navigation");
-  panel.dispatchEvent(
-    new CustomEvent("sent-line-info", {
-      detail: {
-        lineId: "dish",
-        workingOrderId: "wo-4",
-        kind: "fired",
-        servedLineIds: ["dish"],
-      },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await screen.updateComplete;
-  await panel.updateComplete;
+  panel.openMore("dish")!.show();
+  await expect.poll(() => unserveIn(panel)).not.toBeNull();
   unserveIn(panel).click();
   release();
   expect(await close.mock.results[0]!.value).toBe(false);

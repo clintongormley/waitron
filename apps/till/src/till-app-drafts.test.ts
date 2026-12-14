@@ -1474,15 +1474,16 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
-  it("saves a course picked for a line with the draft", async () => {
+  it("saves a line’s course override with the draft", async () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Flan");
-    const form = await openDraftLine(tableOrder(el)!, 0);
-    const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!;
-    await chooseOption(picker, "mains");
-    await form.updateComplete;
-    form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    const order = tableOrder(el)!;
+    order.draftStore!.setLineCourse(
+      0,
+      "mains",
+      order.courses.find(({ id }) => id === "mains"),
+    );
     await flush(el);
     await back(el);
 

@@ -11,7 +11,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { dish, extra, recorded } from "./till-table-order-screen.sent-prices.test-helpers.js";
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
-import { sentFacts } from "../../test/open-sent-row.js";
+import { openedSentRowPrice, sentFacts } from "../../test/open-sent-row.js";
 import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 const money = (value: string) => formatMoney(decimal(value), currentLocale());
@@ -43,7 +43,8 @@ it.each(["fired", "held", "served"] as const)(
     });
     await openSentDish(el, "dish", kind);
     const sheet = await facts(el);
-    expect(sheet.getAttribute("price")).toBe(money("0.00"));
+    expect(openedSentRowPrice(sheet)).toBe(money("0.00"));
+    expect(sheet.subtitle).toContain(`${money("0.00")} each`);
     expect(text(sheet)).not.toContain(t("table.price_was"));
   },
 );
@@ -64,7 +65,9 @@ it("keeps current service amounts when the bill read has older adjusted prices",
     }),
   });
   await openSentDish(el, "dish");
-  expect((await facts(el)).getAttribute("price")).toBe(money("14.00"));
+  const sheet = await facts(el);
+  expect(openedSentRowPrice(sheet)).toBe(money("14.00"));
+  expect(sheet.subtitle).toContain(`${money("7.00")} each`);
 });
 
 it.each(["absent", "different-id", "different-parent", "unadjusted"] as const)(
@@ -93,7 +96,7 @@ it.each(["absent", "different-id", "different-parent", "unadjusted"] as const)(
     });
     await openSentDish(el, "dish");
     const sheet = await facts(el);
-    expect(sheet.getAttribute("price")).toBe(money("0.00"));
+    expect(openedSentRowPrice(sheet)).toBe(money("0.00"));
     expect(sheet.querySelector("s")).toBeNull();
   },
 );
@@ -123,7 +126,7 @@ it.each([
       }),
     });
     await openSentDish(el, "dish");
-    expect((await facts(el)).getAttribute("price")).toBe(money("3.74"));
+    expect(openedSentRowPrice(await facts(el))).toBe(money("3.74"));
   },
 );
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
-import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import type { WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import {
@@ -17,7 +17,7 @@ import {
   tabBill,
   tabLine,
 } from "../test/party-app-fixture.js";
-import { openSentDetails } from "../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../test/open-sent-row.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { AdjustmentReason } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -159,15 +159,14 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine();
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
-    const dishSheetHeading = panelOf(el)
-      .shadowRoot!.querySelector("[data-sent-facts]")!
-      .getAttribute("heading");
+    const facts = sentFacts(panelOf(el));
+    expect(facts.getAttribute("heading")).toBe("Vino");
+    expect(facts.querySelector("wt-stepper")!.value).toBe(1);
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(dishSheetHeading).toBe("1 Vino");
     expect(cancelSheet(el)!.backLabel).toBe("1 Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
@@ -283,50 +282,43 @@ describe("a table's sent dish cancels in a step sheet", () => {
     }
   });
 
-  it.each([800, 560])(
-    "keeps the dish's ⋮ sheet and every Cancel step off the dish's row at 1280 × %i",
-    async (height) => {
-      await page.viewport(1280, height);
-      const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
-        (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
-      );
-      const el = await tableWithSentWine({
-        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
-      });
-      const foot = el
-        .shadowRoot!.querySelector("till-table-order-screen")!
-        .shadowRoot!.querySelector("[data-order-foot-bar]")!;
-      const dishRow = () => panelOf(el).shadowRoot!.querySelector("li[data-open]")!;
-      const expectOffRow = async (step: string, panel: Element) => {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        const box = panel.getBoundingClientRect();
-        const row = dishRow().getBoundingClientRect();
-        const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
-        expect(off, `${step}: ${JSON.stringify({ box, row })}`).toBe(true);
-        expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
-      };
-      const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
-      await expectOffRow(
-        "menu",
-        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
-      );
-      await userEvent.click(
-        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
-      );
-      await expect.poll(() => cancelSheet(el)).not.toBeNull();
-      await cancelSheet(el)!.updateComplete;
-      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
-      await expectOffRow("answers", panel);
-      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-      await expect
-        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
-        .toBe(5);
-      await expectOffRow("why", panel);
-    },
-  );
+  it.each([800, 560])("keeps every Cancel step off the dish's row at 1280 × %i", async (height) => {
+    await page.viewport(1280, height);
+    const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+      (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+    );
+    const el = await tableWithSentWine({
+      listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+    });
+    const foot = el
+      .shadowRoot!.querySelector("till-table-order-screen")!
+      .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+    const dishRow = () => panelOf(el).shadowRoot!.querySelector("li[data-open]")!;
+    const expectOffRow = async (step: string, panel: Element) => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const box = panel.getBoundingClientRect();
+      const row = dishRow().getBoundingClientRect();
+      const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
+      expect(off, `${step}: ${JSON.stringify({ box, row })}`).toBe(true);
+      expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+    };
+    await openSentDetails(panelOf(el), "line-1");
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+    await expectOffRow("answers", panel);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+      .toBe(5);
+    await expectOffRow("why", panel);
+  });
 
-  it("ends the dish's ⋮ sheet and every Cancel step left of the order column's dividing line at 1280 × 800", async () => {
+  it("ends every Cancel step left of the order column's dividing line at 1280 × 800", async () => {
     await page.viewport(1280, 800);
     const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
       (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
@@ -334,12 +326,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine({
       listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     });
-    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
-    await expectLeftOfLine(
-      el,
-      "menu",
-      more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
-    );
+    await openSentDetails(panelOf(el), "line-1");
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
     );
@@ -356,7 +343,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
   // line-3 is a middle row, line-9 a low row whose every step would also fit above it.
   it.each(["line-3", "line-9"])(
-    "opens the ⋮ sheet and every Cancel step of %s to its left, at one left edge, at 1280 × 800",
+    "opens every Cancel step of %s to its left, at one left edge, at 1280 × 800",
     async (opened) => {
       await page.viewport(1280, 800);
       const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
@@ -396,11 +383,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
         expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
         lefts.push(box.left);
       };
-      const more = (await openSentDetails(panelOf(el), opened)) as WtRowActions;
-      await expectLeft(
-        "menu",
-        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
-      );
+      await openSentDetails(panelOf(el), opened);
       await userEvent.click(
         panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
       );
@@ -504,7 +487,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const top = () =>
       stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
     const rowTop = () =>
-      panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect().top;
+      panelOf(el)
+        .shadowRoot!.querySelector("li[data-open] [data-row-clear]")!
+        .getBoundingClientRect().top;
     await openCancelSheet(el);
     await expect.poll(() => top() - rowTop()).toBeCloseTo(0, 0);
     const first = top();
@@ -524,15 +509,18 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(top).toBeCloseTo(first, 0);
   });
 
-  it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
+  it("fits the dish sheet inside the order column and over the bottom of the order", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
-    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
-    const foot = el
-      .shadowRoot!.querySelector("till-table-order-screen")!
-      .shadowRoot!.querySelector("[data-order-foot-bar]");
-    expect(foot).not.toBeNull();
-    expect(more.floor).toBe(foot);
+    const sheet = await openSentDetails(panelOf(el), "line-1");
+    const bounds = sheet
+      .shadowRoot!.querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector(".sheet")!
+      .getBoundingClientRect();
+    const column = orderColumn(el).getBoundingClientRect();
+    expect(bounds.left).toBeCloseTo(column.left, 0);
+    expect(bounds.right).toBeCloseTo(column.right, 0);
+    expect(bounds.bottom).toBeCloseTo(innerHeight, 0);
   });
 
   it("asks the box to print the receipt when a cancel answered after staff left the table closed the bill", async () => {

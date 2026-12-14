@@ -4,8 +4,8 @@ To practise a card payment on a Demo or Prepare box, use the [Demo card reader](
 
 ## Apply a discount {#comps-and-discounts}
 
-To discount a dish already sent, open its row among the sent dishes, press **More** (⋮) and choose
-**Discount…**. For the whole table bill, choose **Discount the bill** from **⋮** at the top of the
+To discount a dish already sent, tap the dish and choose **Discount…** in its sheet. For the whole
+table bill, choose **Discount the bill** from **⋮** at the top of the
 order. For a set menu, choose **Discount a set menu…** from the same **⋮**, then pick the set menu.
 At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
@@ -519,8 +519,8 @@ name when you reopen it at its new table or counter.
 
 ## Cancel a sent dish at a table {#cancel-sent-dish}
 
-Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row and choose
-**Cancel…**. **Cancel…** in **Change dish**, and **Cancel it instead…** when the kitchen has
+Among the table's sent dishes, tap the dish and choose **Cancel…**. Use **−** in the dish's sheet
+to start cancelling one portion. **Cancel…** in **Change dish**, and **Cancel it instead…** when the kitchen has
 started a dish you wanted to change, open the same **Cancel** sheet. When more than one of the dish
 is left, choose **How many** first. Then tap one answer:
 
@@ -539,13 +539,13 @@ and shows the bill's total before and after, tap the button to send the cancel. 
 dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who
 approves** and their PIN. **Cancel** there returns to the step before, and nothing is cancelled.
 
-**Back**, named after the dish, returns to the dish's **More** (⋮) sheet; from **Why?** it returns
-to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is.
+**Back**, named after the dish, returns to its sheet. From **Why?**, it returns to the answers.
+Escape or a tap outside the sheet closes it and leaves the dish as it is.
 
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
-the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row and choose **Cancel…**.
+the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel…**.
 On a paid bill, it is offered only for what has not been served yet.
 
 The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-dish), with its
@@ -749,19 +749,21 @@ with it, and the bill and the station agree on which burger is which.
 Identical sent dishes share a row at the top of the order. The extras on that row are the amount
 for one dish. The row splits when a dish differs, for example when you discount one burger.
 When you serve one of two burgers, the served burger moves to its own grey row with a tick.
-Tap a sent row to open it. **Serve 1** serves one dish and, when more are left, a second button
-such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.
+Tap a sent row to open its sheet. **Serve 1** serves one dish. When more are left, a second button
+such as **Serve 3** serves them all. To serve a particular portion, tap the arrow after the price,
+tap that portion, then choose **Serve 1**. The sheet also shows the dish's details and actions.
 
-If you mark a dish served by mistake on an open bill, open **More** (⋮) on its row and choose
-**Undo served**.
+If you mark a dish served by mistake on an open bill, tap its row and choose
+**Undo served**. Once you have served any portion, tap **Options**
+on its sheet to see the recorded choices.
 
-[**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
-its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.
-**Change…**, under **More** (⋮), takes a held or not-started row back to **New order** to change
-and send again; for a row the station has started, or when you answer **Started**, it says the kitchen has started
-it; check with the kitchen, then **The kitchen can change it** opens **Change dish**, which changes every dish of
-the row and lets you increase its count. To reduce the count, use **Cancel…**, which opens the [**Cancel** sheet](table-service.md#cancel-sent-dish). Choose **Fire now** under
-a held row's **More** (⋮) to send every dish in that row, with its extras.
+**Move to another bill…**, where offered, opens [**Move dishes**](table-service.md#move-dishes)
+with the dish or group selected. **Discount…** and **Cancel…** let you choose how many dishes to
+change. **Options** takes a held or not-started dish back to **New order** to change and send again.
+If the station has started the dish or you answer **Started**, check with the kitchen. Then choose
+**The kitchen can change it** to open **Change dish**. The **+** in a sent dish's sheet adds a
+portion to **New order** when the dish is still available. Use **Fire** on the held group's heading
+to send that group to the kitchen.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what
 it was sent with; the kitchen screens and the table's allergy check show any correction published
@@ -769,8 +771,8 @@ since. **Patch live menu** also prints a correction slip when the correction add
 allergen on a dish sent and not yet served, ticked for a guest with that allergy; an ordinary
 publish prints none.
 
-To check a sent dish's allergens and diet labels, tap its row, press **More** (⋮) and tap the
-row of icons. A dish on hold shows what is published now until you release it.
+To check a sent dish's allergens and diet labels, tap the dish and then the row of icons in its
+sheet. A dish on hold shows what is published now until you release it.
 
 Each weighed dish goes on its own line and moves to another bill whole. For a measure such as
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
@@ -779,17 +781,18 @@ then choose **Add**. For example, 250 ml goes on one line. Before sending, tap i
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 
-At a table, tap a new dish on the order to open it in place. Tap the row of icons to
-read the allergen and diet names. Use − and + to change how many. **Options** opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
-Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
-take dishes off, hold one to choose it, tap any others, then tap the bin at the foot, or drag a dish onto the red **Remove** area
-at the foot. Tap **Undo** within 5 seconds to put the dishes back.
+At a table, tap a new dish to open its sheet. Tap the row of icons to read the allergen and diet
+names. Use **−** and **+** to change the quantity, or **Options** for a weighed dish or a dish in
+a set menu. **Note** opens the editor at the note. At 1, **−** asks before removing the dish.
+**Remove** in the sheet removes the dish at once. You can also hold one dish, tap any others,
+then tap the bin at the foot, or drag a dish onto the red **Remove** area. Tap **Undo** within
+5 seconds to put the dishes back.
 At the **Counter**, tap **Undo** at the foot of the basket within 5 seconds to put back a dish you
 removed before sending it.
 
-Tap the arrow beside a dish of several portions to see each one below the dish's total. You can
-give a portion its own **Options** or **Note**. Tap the group's row to fold it again. A folded
-group shows how many portions have each choice, for example **2 Chips · 1 Salad**.
+Tap the arrow beside a dish of several portions to see each one below the total. Tap a portion to
+give it its own **Options** or **Note**. Use the arrow again to fold the group. In a folded group's
+sheet, **Options** and **Note** apply to every portion shown in that group.
 
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.
@@ -1140,7 +1143,7 @@ device whose profile **Hands orders over**, for any that came. Once
 something on the bill has been served, **Stop these dishes and reopen**,
 offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
-among the sent dishes at the top of the order, press **More** (⋮) at the end of its row and choose **Discount…**.
+among the sent dishes at the top of the order and choose **Discount…**.
 If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
 the bill is paid.
 

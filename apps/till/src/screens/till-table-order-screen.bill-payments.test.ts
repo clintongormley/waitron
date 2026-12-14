@@ -409,7 +409,7 @@ describe("till-table-order-screen: a held dish on a part-paid bill", () => {
     });
 
     await openSentDish(el, "line-3", "held");
-    expect(text(sentFacts(await sentPanelFor(el)))).toBe(t("table.group_held"));
+    expect(sentFacts(await sentPanelFor(el)).subtitle).toContain(t("table.group_held"));
   });
 });
 

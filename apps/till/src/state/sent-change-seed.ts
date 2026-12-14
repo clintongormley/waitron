@@ -3,10 +3,30 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { deriveExtraSelections } from "./held-extras.js";
 import { deriveOptionSelections } from "./held-options.js";
-import { offeredListsOf } from "./order-line.js";
-import type { LineSelection, SelectedExtra } from "./working-order.js";
+import { offeredListsOf, productAsVariant } from "./order-line.js";
+import type { LineSelection, SelectedExtra, WorkingOrderStore } from "./working-order.js";
 
 /** What a Sent window's fields start from: the product and selection, and its dishes' stored facts. */
+export function productToRepeat(
+  line: TabLine,
+  live: TillProduct | undefined,
+  store: WorkingOrderStore | null,
+): TillProduct | undefined {
+  if (
+    live === undefined ||
+    live.available === false ||
+    store === null ||
+    store.editsLocked ||
+    store.sending
+  )
+    return;
+  const variant = live.variants?.find(({ id, available }) => id === line.productId && available);
+  if (variant === undefined && (live.variants?.length ?? 0) > 0) return;
+  const product =
+    variant === undefined ? live : { ...productAsVariant(live, variant), variants: [] };
+  return store.canSelectProduct?.(product) === false ? undefined : product;
+}
+
 export type SentChangeSeed<Pending> = {
   pending: Pending;
   /** Each member's count, note, answers and extras rows as stored, never through the live menu. */

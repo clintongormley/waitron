@@ -1,6 +1,7 @@
 /** Fixtures and steps shared by the table screen's drafting and order-view suites. */
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { t } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
@@ -218,13 +219,11 @@ export function draftRowLabel(row: Element): string {
   return `${name.trim()} ×${quantity.trim()}`;
 }
 
-/** Taps line `index`'s row, unless it is already open in place, and returns its controls. */
+/** Opens the dish sheet and waits for its controls to be ready for a pointer action. */
 export async function openRowControls(
   el: TillTableOrderScreen,
   index: number,
 ): Promise<HTMLElement> {
-  const open = el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-open="${index}"]`);
-  if (open !== null) return open;
   const basket = [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find((each) =>
     each.lineIndexes?.includes(index),
   );
@@ -232,11 +231,15 @@ export async function openRowControls(
   await basket.updateComplete;
   const row = basket.shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`);
   if (row === null) throw new Error(`No row for line ${index}`);
-  await userEvent.click(row);
+  const sheet = row.closest("wt-row-actions")!;
+  await sheet.updateComplete;
+  const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+  if (!popup.matches(":popover-open")) await userEvent.click(row);
   await el.updateComplete;
   await basket.updateComplete;
+  await slidIn(actionSheetPart(sheet.shadowRoot!));
   const controls = el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-open="${index}"]`);
-  if (controls === null) throw new Error(`Line ${index}'s row did not open`);
+  if (controls === null) throw new Error(`Line ${index}'s dish sheet did not open`);
   return controls;
 }
 

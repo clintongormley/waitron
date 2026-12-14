@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtStepper } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
@@ -142,7 +141,7 @@ it("keeps the served announcement in place and shows only Undo when the order ha
   await expect.element(undo).toBeVisible();
 });
 
-it("the opened row's bin offers Undo, in Spanish too", async () => {
+it("Remove in the dish sheet offers Undo, in Spanish too", async () => {
   setLocale("es");
   const draft = new DraftStore();
   draft.loadFrom("draft", [
@@ -155,9 +154,11 @@ it("the opened row's bin offers Undo, in Spanish too", async () => {
   )!;
   await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!);
   await settled(el);
-  const stepper = el.shadowRoot!.querySelector<WtStepper>('[data-draft-open="1"] wt-stepper')!;
-  await stepper.updateComplete;
-  await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>("[data-remove]")!);
+  const remove = el.shadowRoot!.querySelector<HTMLElement>(
+    '[data-draft-open="1"] [data-draft-open-remove]',
+  )!;
+  expect(remove.getAttribute("aria-label")).toBe("Quitar Flan");
+  await userEvent.click(remove);
   await settled(el);
   expect(bar(el)!.getAttribute("message")).toBe("Quitado: Flan");
   expect(undoButton(el).textContent).toBe("Deshacer");

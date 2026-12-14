@@ -16,6 +16,7 @@ import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
+import { reopenDraftDishSheet } from "./draft-dish-sheet.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
 import type { ProductAllergens } from "@waitron/shared";
@@ -54,7 +55,6 @@ import {
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
-import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 /** How long an edit lock lasts before the basket says so, so a quick lock does not flicker. */
@@ -100,11 +100,11 @@ export class TillBasket extends LitElement {
   @property({ attribute: false }) selectingLines?: readonly OrderLine[];
   /** The screen puts each new row's selection box in its grip's column at rest too. */
   @property({ type: Boolean }) gripBoxes = false;
+  @property({ type: Boolean }) draftDishSheets = false;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean, attribute: "counter-round", reflect: true }) counterRound = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
-  @property({ attribute: false }) courses: readonly TillCourse[] = [];
 
   /** The stored order the basket holds, as the server last listed it; null when not known. While it
    * is known, a dish the kitchen has shows no × and no `−`, and the adjustments are offered only
@@ -146,9 +146,9 @@ export class TillBasket extends LitElement {
    */
   #modifierSelection: LineSelection | null = null;
   #modifierProduct?: TillProduct;
-  #modifierCourse?: string;
   #modifierRemoval?: StagedRemoval;
   #modifierNote = false;
+  #modifierGroup?: readonly OrderLine[];
 
   /** Detects a whole-basket swap: `clear` mints a fresh id and `loadFrom` adopts the retrieved order's,
    * while an in-basket add / remove / edit keeps it. */
@@ -181,10 +181,16 @@ export class TillBasket extends LitElement {
     return discountedRowControl(this.renderRoot, this.store, given, row);
   }
 
-  openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
+  openLineDetails(
+    line: OrderLine,
+    { note = false, group }: { note?: boolean; group?: readonly OrderLine[] } = {},
+  ): void {
     if (!this.isConnected || !this.store.lines.includes(line)) return;
     this.#openModifierPicker(line);
-    if (this.modifierLine === line) this.#modifierNote = note;
+    if (this.modifierLine === line) {
+      this.#modifierNote = note;
+      this.#modifierGroup = group;
+    }
   }
 
   #lineReadOnly(line: OrderLine): boolean {
@@ -262,10 +268,6 @@ export class TillBasket extends LitElement {
 
   #openModifierPicker(line: OrderLine): void {
     if (!this.lineDetails || this.store.sending || this.orderInFlight) return;
-    this.#modifierCourse =
-      this.courses.length > 0 || (line.course !== undefined && line.course.id === line.courseId)
-        ? (line.courseId ?? "")
-        : undefined;
     this.modifierLine = line;
     this.#modifierProduct = line.product;
     this.#modifierSelection = {
@@ -281,9 +283,9 @@ export class TillBasket extends LitElement {
     this.lineToolsSlotted = false;
     this.#modifierSelection = null;
     this.#modifierProduct = undefined;
-    this.#modifierCourse = undefined;
     this.#modifierRemoval = undefined;
     this.#modifierNote = false;
+    this.#modifierGroup = undefined;
   }
 
   #stageRemoval(line: OrderLine, removal: StagedRemoval): void {
@@ -305,26 +307,13 @@ export class TillBasket extends LitElement {
       return false;
     const index = this.store.lines.indexOf(line);
     if (index < 0) return false;
-    const courseChanged = detail.courseId !== undefined && detail.courseId !== this.#modifierCourse;
-    if (
-      courseChanged &&
-      detail.courseId !== "" &&
-      !this.courses.some((course) => course.id === detail.courseId)
-    )
-      return false;
-    const applied = this.store.setLineDetails(index, {
-      quantity: detail.quantity ?? line.quantity,
+    const group = this.#modifierGroup;
+    if (group?.some((member) => this.#lineReadOnly(member))) return false;
+    const applied = this.store.setLineDetails(group ?? index, {
+      quantity: group === undefined ? detail.quantity : undefined,
       note: detail.note ?? "",
       selection: detail,
       product: detail.product,
-      ...(courseChanged
-        ? {
-            course: {
-              id: detail.courseId || undefined,
-              value: this.courses.find((course) => course.id === detail.courseId),
-            },
-          }
-        : {}),
     });
     if (applied) this.#closeModifierPicker();
     return applied;
@@ -490,6 +479,14 @@ export class TillBasket extends LitElement {
       if (more) more.clear = more.closest(".entry");
     }
     const store = this.store;
+    const sheet = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "wt-row-actions[data-draft-dish-sheet][data-open]",
+    );
+    if (
+      sheet &&
+      store.lines[Number(sheet.getAttribute("data-draft-dish-sheet"))] !== this.openedLine
+    )
+      sheet.hide();
     if (
       this.#revealedAddition?.store === store &&
       this.#revealedAddition.addition === store.lastAddition
@@ -522,7 +519,6 @@ export class TillBasket extends LitElement {
 
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
-  /** What an opened dish's ⋮ sheet stays above on a wide till. */
   @property({ attribute: false }) readSheetFloor?: () => Element | null;
 
   readonly placeOrderPanels = () => {
@@ -682,6 +678,7 @@ export class TillBasket extends LitElement {
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
               lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
+              sheet: this.draftDishSheets ? { place: this.placeOrderPanels } : undefined,
               dragging: this.draggedLines?.includes(line) ?? false,
               selecting: this.selectingLines !== undefined,
               gripBox: this.gripBoxes,
@@ -844,11 +841,9 @@ export class TillBasket extends LitElement {
               }
               .extraAllergens=${(pick: SelectedExtra) =>
                 this.modifierLine && this.#extraOwnNutrition(this.modifierLine, pick)?.addAllergens}
-              .initialCourse=${this.#modifierCourse}
-              .courseSnapshot=${this.modifierLine.course}
-              .courseChoices=${this.courses.map((course) => ({ value: course.id, label: course.name }))}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
+              .quantityReadOnly=${this.#modifierGroup !== undefined}
               .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
               .recordedExtraLabel=${(extra: SelectedExtra) =>
@@ -861,7 +856,10 @@ export class TillBasket extends LitElement {
               }}
               @wt-modifier-cancel=${(event: Event) => {
                 event.stopPropagation();
+                const line = this.modifierLine;
                 this.#closeModifierPicker();
+                if (line && this.draftDishSheets && this.openedLine === line)
+                  reopenDraftDishSheet(this, this.store.lines.indexOf(line));
               }}
               >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`

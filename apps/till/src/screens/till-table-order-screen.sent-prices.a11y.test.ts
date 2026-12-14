@@ -10,7 +10,7 @@ import { dish, extra, recorded } from "./till-table-order-screen.sent-prices.tes
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
+import { openedSentRowPrice, openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -55,7 +55,7 @@ describe.each(["en", "es"] as const)("Served prices %s", (locale) => {
         const more = await openSentDetails(panel, "dish");
         await el.updateComplete;
         const sheet = actionSheetPart(more.shadowRoot!, "sheet");
-        expect(sentFacts(panel).getAttribute("price")).toBe(
+        expect(openedSentRowPrice(sentFacts(panel))).toBe(
           formatMoney(decimal("0.00"), currentLocale()),
         );
         expect(sheet.getBoundingClientRect().width).toBeLessThanOrEqual(width);

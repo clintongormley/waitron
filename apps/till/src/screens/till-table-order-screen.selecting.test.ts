@@ -385,7 +385,7 @@ it("an unfolded dish's own row, where a hold starts selecting, opens no touch me
     );
   for (const selecting of [false, true]) {
     if (selecting) await holdRow(el, 0);
-    const family = q(el, "[data-fold-draft-family]");
+    const family = q(el, "[data-draft-family]");
     expect(family.matches(".draft-family-toggle")).toBe(!selecting);
     expect(touchMenu(family)).toBe(true);
     const style = getComputedStyle(family);

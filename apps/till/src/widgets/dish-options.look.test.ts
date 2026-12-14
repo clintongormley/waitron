@@ -563,8 +563,6 @@ it("starts the text under the note where the headings' text starts, and keeps bo
     quantity: "1.5",
     lineDetails: true,
     withNote: true,
-    initialCourse: "",
-    courseChoices: [{ value: "mains", label: "Mains" }],
     retainedExtras: [
       { listId: "gone", productId: "bacon", name: "Bacon", price: "1.00", quantity: 1 },
     ],

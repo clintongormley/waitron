@@ -53,8 +53,13 @@ export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetI
 });
 
 export function placeOrderSheet(sheet: HTMLElement | null, insets: OrderSheetInsets): void {
+  if (sheet === null) return;
   for (const [name, value] of Object.entries(orderSheetPlacement(insets)))
-    sheet?.style.setProperty(name, value);
+    sheet.style.setProperty(name, value);
+  if (sheet.hasAttribute("bottom-only")) {
+    sheet.style.setProperty("--wt-menu-sheet-bottom-offset", `${insets.bottom ?? 0}px`);
+    sheet.style.setProperty("--wt-step-sheet-veil-foot", "0px");
+  }
 }
 
 export function placeOrderPanels(
@@ -65,17 +70,25 @@ export function placeOrderPanels(
     root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
     root
       .querySelector("till-sent-orders")
-      ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-more][data-open]") ??
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-dish-sheet][data-open]") ??
+    null;
+  const draftSelector = "[data-draft-dish-sheet][data-open]";
+  const draftSheet =
+    root.querySelector<HTMLElement>(draftSelector) ??
+    [...root.querySelectorAll("till-basket")]
+      .map((basket) => basket.renderRoot?.querySelector<HTMLElement>(draftSelector))
+      .find((menu) => menu != null) ??
     null;
   const panels = root.querySelectorAll<HTMLElement & { panelInset: number }>("[data-order-panel]");
   const actions = root.querySelectorAll<WtDialog>(
     "[data-table-action-dialog], [data-bill-print-panel]",
   );
-  if (sheet === null && panels.length === 0 && actions.length === 0) return;
+  if (sheet === null && draftSheet === null && panels.length === 0 && actions.length === 0) return;
   const insets = readInsets();
   for (const action of actions)
     action.style.setProperty("--wt-dialog-inset-inline-start", `${insets.start}px`);
   placeOrderSheet(sheet, insets);
+  placeOrderSheet(draftSheet, insets);
   for (const panel of panels) panel.panelInset = insets.start;
 }
 

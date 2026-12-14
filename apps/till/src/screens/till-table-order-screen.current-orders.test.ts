@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
-import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { userEvent } from "vitest/browser";
 import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
@@ -27,8 +26,6 @@ import {
   fish,
   flan,
   groups,
-  heldAt,
-  laterHeldAt,
   now,
   orderGroup,
   row,
@@ -82,8 +79,6 @@ async function mountSent(over: Partial<TillTableOrderScreen> & {} = {}) {
 }
 
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
-/** Like `text`, but keeps the non-breaking spaces a time phrase holds. */
-const words = (node: Element) => node.textContent!.replace(/[ \t\n\r]+/g, " ").trim();
 const q = (el: TillTableOrderScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement & { disabled?: boolean }>(selector);
 const all = (el: TillTableOrderScreen, selector: string) => [
@@ -96,6 +91,8 @@ const sq = (el: TillTableOrderScreen, selector: string) =>
 /** The open ⋮ sheet's facts. */
 const facts = (el: TillTableOrderScreen) =>
   sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
+const subtitle = (el: TillTableOrderScreen) =>
+  facts(el).shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim();
 /** "{served} of {quantity} served", as the sheet says it after a fired dish's state. */
 const servedOf = (served: string, quantity: string) =>
   t("table.row_served_of").replace("{served}", served).replace("{quantity}", quantity);
@@ -185,104 +182,44 @@ describe("Current orders and Sent service", () => {
     expect(sq(el, '[data-fired-line="l-croq"]')).toBeNull();
   });
 
-  describe("the sent dish's ⋮ sheet says when its group was sent and by whom", () => {
-    const clock = (iso: string) =>
-      new Intl.DateTimeFormat(currentLocale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(iso));
-    const sentOf = async (el: TillTableOrderScreen) => {
-      const facts: (string | null)[] = [];
-      for (const [lineId, kind] of [
-        ["l-beer", "fired"],
-        ["l-fish", "fired"],
-        ["l-flan", "held"],
-        ["l-tarta", "held"],
-      ] as const) {
-        await openSentDish(el, lineId, kind);
-        facts.push(caption(el));
-        await closeSentSheet(el);
-      }
-      return facts;
-    };
-    // Group 1's sent time differs from its fired time, so showing the one for the other fails.
-    const sentBeforeFired = "2026-09-28T19:45:00.000Z";
-    const mountSent = () =>
-      mount({
-        groups,
-        now,
-        currentOrders: current({
-          groups: current().groups.map((group) =>
-            group.id === "g1" ? { ...group, sentAt: sentBeforeFired } : group,
-          ),
-        }),
-      });
-
-    it("in English: fired groups say Sent, held ones Held, and a sender with no name is left out", async () => {
-      const { el } = await mountSent();
-      expect(await sentOf(el)).toEqual([
-        `Sent ${clock(sentBeforeFired)} by Luis`,
-        `Sent ${clock(fired)}`,
-        `Held ${clock(heldAt)} by Ana`,
-        `Held ${clock(laterHeldAt)}`,
-      ]);
-    });
-
-    it("in Spanish", async () => {
-      setLocale("es");
-      const { el } = await mountSent();
-      expect(await sentOf(el)).toEqual([
-        `Enviado a las ${clock(sentBeforeFired)} por Luis`,
-        `Enviado a las ${clock(fired)}`,
-        `En espera desde las ${clock(heldAt)}, por Ana`,
-        `En espera desde las ${clock(laterHeldAt)}`,
-      ]);
-    });
-
-    it("uses Galician for sent and held dishes, with a sender where recorded", async () => {
-      const previous = currentLocale();
-      try {
-        setLocale("gl-ES");
-        const { el } = await mountSent();
-        expect(await sentOf(el)).toEqual([
-          fill(galicianOrderEntry["table.group_sent"], {
-            time: clock(sentBeforeFired),
-            name: "Luis",
-          }),
-          fill(galicianOrderEntry["table.group_sent_unnamed"], { time: clock(fired) }),
-          fill(galicianOrderEntry["table.group_held_since"], { time: clock(heldAt), name: "Ana" }),
-          fill(galicianOrderEntry["table.group_held_since_unnamed"], { time: clock(laterHeldAt) }),
-        ]);
-      } finally {
-        setLocale(previous);
-      }
-    });
-  });
+  it.each(["en", "es", "gl-ES"] as const)(
+    "uses firing time in the sheet header (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const sentAt = "2026-09-28T19:45:00.000Z";
+      const snapshot = current();
+      snapshot.groups[0]!.sentAt = sentAt;
+      const { el } = await mountSent({ currentOrders: snapshot });
+      await openSentDish(el, "l-croq");
+      expect(subtitle(el)).toContain(`${t("table.group_fired")} ${clockTime(Date.parse(fired))}`);
+      expect(subtitle(el)).not.toContain(clockTime(Date.parse(sentAt)));
+      expect(facts(el).shadowRoot!.querySelector('[part="caption"]')).toBeNull();
+      setLocale("en");
+    },
+  );
 
   it("says of each row only what was recorded, and how much of a partly served one is served", async () => {
     const { el } = await mountSent();
     const state = async (lineId: string, kind: "fired" | "served" = "fired") => {
       await openSentDish(el, lineId, kind);
-      return words(facts(el));
+      return subtitle(el).split(" · ").slice(1).join(" · ");
     };
-    const ago = "Fired\u00a025\u00a0min\u00a0ago";
-    expect(await state("l-croq")).toBe(`${ago} · ${servedOf("2", "4")}`);
+    const firedTime = `Fired ${clockTime(Date.parse(fired))}`;
+    expect(await state("l-croq")).toBe(`${firedTime} · ${servedOf("2", "4")}`);
     await closeSentSheet(el);
     for (const [id, kind, wanted] of [
-      ["l-salad", "served", t("table.row_served")],
-      ["l-beer", "fired", `${t("table.group_ready")} · ${servedOf("0", "1")}`],
-      ["l-bravas", "fired", `${t("table.group_ready")} · ${servedOf("0", "1")}`],
-      ["l-fish", "fired", `${t("table.row_preparing")} · ${servedOf("0", "1")}`],
-      ["l-steak", "fired", servedOf("0", "1")],
+      ["l-salad", "served", `Served ${clockTime(Date.parse(salad.servedAt!))}`],
+      ["l-beer", "fired", t("table.group_ready")],
+      ["l-bravas", "fired", t("table.group_ready")],
+      ["l-fish", "fired", t("table.row_preparing")],
+      ["l-steak", "fired", ""],
     ] as const) {
       expect(await state(id, kind)).toBe(wanted);
       await closeSentSheet(el);
     }
     el.orderId = "wo-check";
     await el.updateComplete;
-    expect(await state("l-pulpo")).toBe(`${ago} · ${servedOf("0", "1")}`);
-    expect(text(facts(el))).not.toContain(t("table.group_ready"));
+    expect(await state("l-pulpo")).toBe(firedTime);
   });
 
   it("shows a dish's extras and note with it, and a held row offers no Mark served", async () => {
@@ -300,7 +237,8 @@ describe("Current orders and Sent service", () => {
     expect(flanRow.querySelector("[data-sent-serve]")).toBeNull();
     expect(sq(el, '[data-sent-row="l-cream"]')).toBeNull();
     await openSentDish(el, "l-flan", "held");
-    expect(sentAction(el, "fire")).not.toBeNull();
+    expect(sentAction(el, "fire")).toBeNull();
+    expect(sq(el, '[data-group-fire="g3"], [data-reminder-fire]')).not.toBeNull();
     expect(q(el, "[data-move-line]")).toBeNull();
     expect(q(el, "[data-split-group-line]")).toBeNull();
   });
@@ -373,7 +311,9 @@ describe("Current orders and Sent service", () => {
     await closeSentSheet(el);
     await openSentDish(el, "l-salad", "served");
     const undoSalad = sentAction(el, "unserve")!;
-    expect(undoSalad.getAttribute("aria-label")).toBe(`${t("table.unserve")} · Salad`);
+    expect(undoSalad.getAttribute("aria-label")).toBe(
+      `${t("table.row_served")} · ${t("expo.undo")} · Salad`,
+    );
     undoSalad.click();
     expect(undos.map((event) => event.detail)).toEqual([
       { items: [{ lineId: "l-salad", quantity: "1" }] },
@@ -384,6 +324,7 @@ describe("Current orders and Sent service", () => {
       ),
     ).toBeNull();
 
+    await closeSentSheet(el);
     await chooseUndoServed(el, "l-croq");
     await el.updateComplete;
     expect(countShown(undoServedCount(el))).toBe("2");
@@ -433,43 +374,37 @@ describe("Current orders and Sent service", () => {
       { items: [{ lineId: "l-coffee", quantity: "1" }] },
     ]);
     await openSentDish(el, "l-salad", "served");
-    expect(words(facts(el))).toBe(t("table.row_served"));
+    expect(subtitle(el)).toContain(`Served ${clockTime(Date.parse(salad.servedAt!))}`);
     await closeSentSheet(el);
     expect(
       (await openSentRow(await sentPanelFor(el), "l-fish")).querySelector("[data-sent-serve]"),
     ).toBeNull();
     await openSentDish(el, "l-fish");
-    expect(words(facts(el))).toBe(`${t("table.group_held")} · ${servedOf("0", "1")}`);
+    expect(subtitle(el)).toMatch(/ · Held$/);
   });
 
-  it("refreshes an open dish's group facts and removes them when its group no longer contains it", async () => {
+  it("refreshes an open dish as it moves out of its group", async () => {
     const { el } = await mountSent();
     await openSentDish(el, "l-beer");
-    const clock = (value: string) =>
-      new Intl.DateTimeFormat(currentLocale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(value));
-    const origin = () => caption(el);
-    expect(origin()).toBe(`Sent ${clock(fired)} by Luis`);
+    expect(subtitle(el)).toMatch(/ · Ready$/);
     el.currentOrders = current({
-      groups: [
-        currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000")], {
-          sentAt: heldAt,
-          sentBy: "Ana $& $'",
-        }),
-      ],
+      groups: [currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000")])],
     });
     await el.updateComplete;
-    expect(origin()).toBe(`Sent ${clock(heldAt)} by Ana $& $'`);
+    await expect.poll(() => subtitle(el)).toContain(`Fired ${clockTime(Date.parse(fired))}`);
     el.currentOrders = current({
       groups: [currentGroup("unrelated", 9, "held", [flan])],
-      ungrouped: [row("l-beer", "Beer", "1.000")],
+      ungrouped: [row("l-beer", "Beer", "2.000")],
     });
     await el.updateComplete;
     const panel = await sentPanelFor(el);
-    expect(panel.shadowRoot!.querySelector("[data-sent-facts]")).toBeNull();
+    const moved = panel.renderRoot.querySelector('[data-sent-section=""] [data-sent-facts]')!;
+    expect(moved.getAttribute("heading")).toBe("Beer");
+    expect(
+      panel.renderRoot
+        .querySelector('[data-sent-section=""] [data-sent-row="l-beer"] .row-qty')
+        ?.textContent?.trim(),
+    ).toBe("2");
   });
 
   it("keeps another bill's held dish read-only rather than moving or splitting its charge", async () => {
@@ -574,11 +509,9 @@ describe("Current orders and Sent service", () => {
     const croqServes = [
       ...croq.closest("li")!.querySelectorAll<HTMLButtonElement>("[data-sent-serve]"),
     ];
-    expect(croqServes.length).toBeGreaterThan(0);
-    for (const serve of croqServes) expect(serve.disabled).toBe(true);
+    expect(croqServes).toEqual([]);
     for (const selector of ["[data-serve-all]", "[data-reminder-snooze]", "[data-reminder-fire]"])
       expect(sq(el, selector)!.disabled, selector).toBe(true);
-    for (const serve of croqServes) serve.click();
     sq(el, "[data-serve-all]")!.click();
     expect(serves).toEqual([]);
     expect(undoes).toEqual([]);
@@ -960,16 +893,14 @@ describe("A773 at the pass", () => {
     expect(panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')).toBeNull();
     const state = async (lineId: string, kind: "fired" | "held" = "fired") => {
       await openSentDish(el, lineId, kind);
-      const said = words(facts(el));
+      const said = subtitle(el).split(" · ").slice(1).join(" · ");
       await closeSentSheet(el);
       return said;
     };
-    expect(await state("l-burger")).toBe(
-      `${es["table.at_the_pass"]} · ${es["table.row_served_of"].replace("{served}", "0").replace("{quantity}", "1")}`,
-    );
-    expect(await state("l-flan", "held")).toBe(`Cream${es["table.group_held"]}`);
+    expect(await state("l-burger")).toBe(es["table.at_the_pass"]);
+    expect(await state("l-flan", "held")).toBe(es["table.group_held"]);
     expect(await state("l-croq")).toBe(
-      `Marchado\u00a0hace\u00a025\u00a0min · ${es["table.row_served_of"].replace("{served}", "2").replace("{quantity}", "4")}`,
+      `${t("table.group_fired")} ${clockTime(Date.parse(fired))} · ${servedOf("2", "4")}`,
     );
   });
 
@@ -993,7 +924,7 @@ describe("A773 at the pass", () => {
     ).toBe(t("table.at_the_pass"));
     expect(panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')).toBeNull();
     await openSentDish(el, "l-burger", "fired");
-    expect(words(facts(el))).toBe(`${t("table.at_the_pass")} · ${servedOf("0", "1")}`);
+    expect(subtitle(el)).toMatch(/ · At the pass$/);
   });
 
   it("says Held in the list and the dish's ⋮ sheet for a dish asked for whose extra was recalled", async () => {
@@ -1016,6 +947,7 @@ describe("A773 at the pass", () => {
     const more = panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')!;
     expect(text(more)).toBe(`Bacon · ${t("table.group_held")}`);
     await openSentDish(el, "l-burger", "fired");
-    expect(words(facts(el))).toBe(`Bacon${t("table.group_held")} · ${servedOf("0", "1")}`);
+    expect(subtitle(el)).toMatch(/ · Held$/);
+    expect(text(facts(el))).toContain("Bacon");
   });
 });

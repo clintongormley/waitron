@@ -137,7 +137,9 @@ it("an opened dish whose allergens are not yet reviewed says so, with no empty d
   await expect
     .element(page.elementLocator(facts).getByText("Allergens not yet reviewed"))
     .toBeVisible();
-  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
+  expect(
+    facts.querySelector("wt-dish-facts")?.shadowRoot?.querySelector("wt-disclosure"),
+  ).toBeNull();
   expect(facts.querySelector("[data-description]")).toBeNull();
 });
 
@@ -150,7 +152,9 @@ it("an opened dish with no allergens declared says so", async () => {
   expect(getComputedStyle(facts.querySelector('[slot="nutrition-status"]')!).fontSize).toBe(
     getComputedStyle(facts).fontSize,
   );
-  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
+  expect(
+    facts.querySelector("wt-dish-facts")?.shadowRoot?.querySelector("wt-disclosure"),
+  ).toBeNull();
 });
 
 it("a closed row shows none of the dish's information", async () => {
@@ -159,8 +163,8 @@ it("a closed row shows none of the dish's information", async () => {
   expect(info(el, 1)).not.toBeNull();
   expect(info(el, 0)).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("[data-draft-open-info]")).toHaveLength(1);
-  await tapRow(el, 1);
-  expect(el.shadowRoot!.querySelector("[data-draft-open-info]")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => info(el, 1)).toBeNull();
 });
 
 it("shows the dish's information in Spanish", async () => {
@@ -201,6 +205,8 @@ it("shows the dish's information in Spanish", async () => {
       .all()
       .map((row) => text(row.element())),
   ).toEqual(names);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => info(el, 0)).toBeNull();
   await tapRow(el, 1);
   expect(text(info(el, 1))).toContain(spanish("product_info.not_reviewed"));
 });

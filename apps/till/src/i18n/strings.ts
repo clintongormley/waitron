@@ -686,6 +686,7 @@ export const en = {
   "action.decrease": "Decrease {label}",
   "action.increase": "Increase {label}",
   "action.remove_named": "Remove {label}",
+  "action.remove_question": "Remove {label}?",
   "form.name_required": "Enter a name",
   "form.required": "Required",
   "form.combobox_search": "Search",
@@ -2102,6 +2103,7 @@ export const en = {
   "move_station.save": "Save",
   "move_station.move": "Move",
   "table.move_station": "Move to station…",
+  "table.move_to_another_bill": "Move to another bill…",
   "move_station.refused.ticket.already_started":
     "Work on this item has already started, so it stays where it is",
   "move_station.refused.ticket.already_started_named":
@@ -3782,6 +3784,7 @@ export const es: Record<StringKey, string> = {
   "action.decrease": "Reducir {label}",
   "action.increase": "Aumentar {label}",
   "action.remove_named": "Quitar {label}",
+  "action.remove_question": "¿Quitar {label}?",
   "form.name_required": "Introduce un nombre",
   "form.required": "Obligatorio",
   "form.combobox_search": "Buscar",
@@ -5183,6 +5186,7 @@ export const es: Record<StringKey, string> = {
   "move_station.save": "Guardar",
   "move_station.move": "Pasar",
   "table.move_station": "Cambiar de estación…",
+  "table.move_to_another_bill": "Mover a otra cuenta…",
   "move_station.refused.ticket.already_started":
     "Este artículo ya se ha empezado a preparar, así que se queda donde está",
   "move_station.refused.ticket.already_started_named":

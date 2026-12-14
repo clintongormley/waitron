@@ -9,6 +9,7 @@ export const catalanOrderEntry = {
   "action.pay_and_send": "Cobra i envia",
   "action.remove": "Treu",
   "action.remove_named": "Treu {label}",
+  "action.remove_question": "Vols treure {label}?",
   "action.send": "Envia",
   "basket.blocked.extra": "Ha canviat un extra o una opció",
   "basket.blocked.not_sold_separately": "Només es ven com a extra",
@@ -506,6 +507,7 @@ export const catalanOrderEntry = {
   "table.move_invoice_text":
     "{from} té una factura completa a nom de {name}. Si mous tots els plats, passen a {into} i es facturen a nom de {name}.",
   "table.move_station": "Mou a una altra estació…",
+  "table.move_to_another_bill": "Mou a un altre compte…",
   "table.move_station_heading": "Mou a una altra estació",
   "table.move_to": "Mou a",
   "table.name_panel_title": "Posa un nom al grup",
@@ -621,6 +623,7 @@ export const valencianOrderEntry = {
   "action.decrease": "Reduïx {label}",
   "action.remove": "Trau",
   "action.remove_named": "Trau {label}",
+  "action.remove_question": "Vols traure {label}?",
   "basket.blocked.removed": "Ja no està en la carta",
   "basket.blocked.unavailable": "Esgotat",
   "basket.decrease": "Reduïx",

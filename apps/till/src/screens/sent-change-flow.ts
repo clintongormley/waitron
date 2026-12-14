@@ -258,7 +258,7 @@ export class SentChangeFlow<Pending> {
       '[data-sent-change-kitchen="cancel"]',
       "[data-sent-line-change]",
       "[data-sent-line-void]",
-      "[data-keep-open]",
+      "[data-keep-open]:is(button, wt-answer-row)",
     ]
       .map((selector) =>
         shadow.querySelector<HTMLElement>(`li[data-open] ${selector}:not([disabled])`),

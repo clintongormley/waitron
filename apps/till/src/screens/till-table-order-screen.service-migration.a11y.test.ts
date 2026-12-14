@@ -86,7 +86,7 @@ describe.each(["en", "es"] as const)("Sent service migration in %s", (locale) =>
         expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         const move = sentAction(el, "station")!;
         expect(move.querySelector("wt-menu-row")!.getAttribute("label")).toBe(
-          t("table.move_station"),
+          t("table.move_station").replace(/…$/, ""),
         );
         expect(move.checkVisibility()).toBe(true);
         expect(move.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

@@ -27,6 +27,14 @@ interface TableDraftPortionRows {
   line(line: OrderLine, index: number, portion: boolean): TemplateResult | typeof nothing;
   tick(lines: readonly OrderLine[]): void;
   tickControl(line: OrderLine, index: number, ticked: boolean, toggle: () => void): TemplateResult;
+  sheet(
+    family: readonly OrderLine[],
+    index: number,
+    current: () => boolean,
+  ): {
+    open: () => void;
+    wrap: (opener: TemplateResult) => TemplateResult;
+  };
   update(): void;
 }
 
@@ -69,6 +77,7 @@ export function tableDraftPortionRows(view: TableDraftPortionRows) {
         keepsOpen: mustShow,
         lastAddedIndex: expanded ? undefined : latest,
         canToggle: () => view.canToggle() && current(),
+        sheet: selecting ? undefined : view.sheet(family, first, current),
         toggle: () => {
           for (const member of family) {
             if (expanded) {

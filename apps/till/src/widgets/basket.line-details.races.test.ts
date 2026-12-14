@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtCombobox, WtInput } from "@waitron/ui";
+import type { WtButton, WtInput } from "@waitron/ui";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -9,7 +9,7 @@ import type { TillModifierPicker } from "./modifier-picker.js";
 import { cleanupWidgets, lineNoteBox, mountWidget, stepPortionsTo } from "./test-helpers.js";
 
 afterEach(cleanupWidgets);
-it("A738 a course removed before Save leaves every combined edit uncommitted", async () => {
+it("saving Options applies the count and note together and preserves the existing course", async () => {
   const dish: TillProduct = {
     id: "soup",
     name: "Staff soup",
@@ -17,6 +17,7 @@ it("A738 a course removed before Save leaves every combined edit uncommitted", a
     pricingUnit: "each",
     category: null,
     allergens: null,
+    courseId: "starter",
   };
   const course: TillCourse = {
     id: "starter",
@@ -25,21 +26,19 @@ it("A738 a course removed before Save leaves every combined edit uncommitted", a
     fireNowZoneIds: [],
   };
   const store = new WorkingOrderStore();
-  store.addProduct(dish, "2", { note: "Original note" });
-  const before = structuredClone(store.lines);
+  store.loadFrom("draft", [
+    { product: dish, quantity: "2", note: "Original note", courseId: course.id, course },
+  ]);
+  expect(store.lines[0]).toMatchObject({ courseId: course.id, course });
   const { el } = await mountWidget<TillBasket>("till-basket", {
     store,
     lineDetails: true,
-    courses: [course],
   });
   el.openLineDetails(store.lines[0]!);
   await el.updateComplete;
   const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
   await picker.updateComplete;
-  const field = picker.shadowRoot!.querySelector<WtCombobox>("wt-combobox")!;
-  field.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: course.id }, bubbles: true, composed: true }),
-  );
+  expect(picker.shadowRoot!.querySelector('[name="course"]')).toBeNull();
   await stepPortionsTo(picker, 3);
   const note = picker.shadowRoot!.querySelector<WtInput>('[data-test="line-note"]')!;
   await note.updateComplete;
@@ -49,10 +48,10 @@ it("A738 a course removed before Save leaves every combined edit uncommitted", a
   expect(save.disabled).toBe(false);
   const observations: unknown[] = [];
   store.on("changed", () => observations.push(structuredClone(store.lines)));
-  el.courses = [];
   save.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   await el.updateComplete;
-  expect(store.lines).toEqual(before);
-  expect(observations).toEqual([]);
-  expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
+  expect(store.lines).toHaveLength(1);
+  expect(store.lines[0]).toMatchObject({ quantity: "3", note: "New note", courseId: course.id });
+  expect(observations).toEqual([store.lines]);
+  expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
 });

@@ -1,17 +1,25 @@
 import { type LitElement, type TemplateResult, html, nothing } from "lit";
 import { preventTouchContextMenu } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
+import { decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { draftLayout, fireGroups, sendAllGroups, type LayoutGroup } from "../state/draft-layout.js";
+import {
+  draftLayout,
+  draftLinePrice,
+  fireGroups,
+  sendAllGroups,
+  type LayoutGroup,
+} from "../state/draft-layout.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { draftDishSheet } from "../widgets/draft-dish-sheet.js";
 import { splitDraftLine } from "../widgets/draft-portions.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
 import type { OpenDraftRow } from "../widgets/draft-row-open.js";
@@ -20,6 +28,7 @@ import { helpBadge } from "../widgets/help-badge.js";
 import { allergyGuestWho, allergyMark } from "../widgets/party-allergy-mark.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { draftCourseHeading, draftNames } from "./draft-course-heading.js";
+import { placeOrderSheet } from "./table-action-panel-placement.js";
 import type { DraftDrag } from "./draft-drag.js";
 import type { DraftMove } from "./draft-move.js";
 import type { DraftSelecting } from "./draft-selecting.js";
@@ -396,20 +405,21 @@ export class TableOrderDraftDishes {
           marked: (line) => this.#draftAllergyGuest(line) !== undefined,
           mustShow: (line) =>
             (line.makeAt === undefined && this.#routingRows.has(line)) ||
-            this.options.openRow.line(store) === line,
+            (this.options.openRow.line(store) === line &&
+              !this.options.openRow.isGroupOpen(store, line)),
           dragging: (line) =>
             this.options.drag.dragging && this.options.drag.press?.chosen.includes(line) === true,
           line: (line, index, portion) => this.#draftLine(store, line, index, place, portion),
           tick: (lines) => this.options.selecting.tick(lines, true),
           tickControl: (line, index, ticked, toggle) =>
             this.#draftTick(line, index, ticked, undefined, store, toggle),
+          sheet: (family, index, current) => this.#groupSheet(store, family, index, current),
           update: () => this.#host.requestUpdate(),
         });
         return draftSection({
           courseId: section.course?.id ?? "",
           readOrderSheetInsets: this.options.readOrderSheetInsets,
           draftParent: this.#host,
-          courses: this.#host.courses,
           orderInFlight: this.#host.groupCommandBusy,
           openedLine: this.options.openRow.line(store),
           draggedLines: this.options.drag.dragging ? this.options.drag.press?.chosen : undefined,
@@ -425,6 +435,65 @@ export class TableOrderDraftDishes {
         });
       },
     });
+  }
+
+  #groupSheet(
+    store: WorkingOrderStore,
+    family: readonly OrderLine[],
+    index: number,
+    current: () => boolean,
+  ) {
+    const first = family[0]!;
+    const last = family.at(-1)!;
+    const count = sumDecimals(family.map((line) => decimal(line.quantity)));
+    const row = this.options.openRow;
+    return {
+      open: () => {
+        if (current()) row.open(store, first, undefined, true);
+      },
+      wrap: (opener: TemplateResult) =>
+        draftDishSheet(
+          opener,
+          index,
+          this.options.shownName(first.product),
+          {
+            place: (sheet) => {
+              const insets = this.options.readOrderSheetInsets?.();
+              if (insets) placeOrderSheet(sheet, insets);
+            },
+          },
+          row.controls(
+            store,
+            first,
+            index,
+            {
+              allowed: current(),
+              run: () => {
+                if (current()) void this.removeDraftLines(store, family);
+              },
+            },
+            false,
+            {
+              lines: family,
+              count,
+              price: sumDecimals(family.map((line) => draftLinePrice(line))),
+              step: (next) => {
+                if (!current()) return;
+                if (next > Number(count)) store.addPortionOf(last);
+                else if (Number(last.quantity) > 1)
+                  store.setLineQuantity(
+                    store.lines.indexOf(last),
+                    String(Number(last.quantity) - 1),
+                  );
+                else {
+                  void this.removeDraftLines(store, [last], false);
+                  if (next === 1 && !store.lines.includes(last)) row.open(store, first, () => true);
+                }
+              },
+            },
+          ),
+        ),
+    };
   }
 
   #draftLine(

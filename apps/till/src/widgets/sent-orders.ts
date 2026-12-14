@@ -43,9 +43,8 @@ import {
   openRowMore,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
-import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
+import { unfoldArrow } from "./sent-row-unfold.js";
 import { RowQuantities } from "./row-quantities.js";
-import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
 import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
 import { HeldHeadingDrag } from "./sent-heading-drag.js";
@@ -111,9 +110,7 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
   /** As `wt-step-sheet`'s. */
-  @property({ attribute: false }) floor: Element | null = null;
   /** The dish whose Change… step is open, whose open row's More sheet stays open while busy. */
-  @property({ attribute: false }) holdOpenLineId: string | undefined;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ type: Boolean }) hasDraft = false;
   @property({ attribute: false }) now?: number;
@@ -121,12 +118,14 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) sheetFor?: (
     row: SentRow,
     price: string,
+    serves: TemplateResult | typeof nothing,
   ) => TemplateResult | typeof nothing;
   @property({ attribute: false }) courseCompletion = new CourseCompletion();
   #opening = "";
   #doneOpen = false;
   readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
+  #sheetVisible = false;
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
    * serve can move a row's first portion to another row. */
   #unfolded?: RowPortions;
@@ -217,13 +216,18 @@ export class TillSentOrders extends LitElement {
       },
       longPress: ({ target }) => {
         const press = this.#pressed;
-        if (
-          press &&
-          target === press.target &&
-          press.scope === this.scope &&
-          press.billId === this.billId
-        )
-          this.#tapRow(press.row, press.portion);
+        // The release that opens a native popover must finish its own light-dismiss check first.
+        requestAnimationFrame(() => {
+          if (
+            this.isConnected &&
+            press &&
+            this.#pressed === press &&
+            target === press.target &&
+            press.scope === this.scope &&
+            press.billId === this.billId
+          )
+            this.#tapRow(press.row, press.portion, true);
+        });
         this.#releaseHeading();
       },
       pan: ({ dy }) => {
@@ -269,6 +273,7 @@ export class TillSentOrders extends LitElement {
     const changedOrder = opening !== this.#opening;
     if (changedOrder) {
       this.#opening = opening;
+      this.#sheetVisible = false;
       this.#doneOpen = false;
       this.#courseOpen.clear();
       this.#pressedModel = null;
@@ -297,8 +302,6 @@ export class TillSentOrders extends LitElement {
       this.#focusAfterServe = { opening, kind: "one", drawn: "", portions: [] };
     const returned = this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
     if (returned) this.#unfolded = rowPortions(returned);
-    const open = rows.find((row) => this.#open.is(opening, row.id));
-    if (open !== undefined && unfolds(open) && !unfolded.includes(open)) this.#open.close();
   }
   #closeFoldedRow(row: Element, focused: Element | null): void {
     const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
@@ -325,6 +328,13 @@ export class TillSentOrders extends LitElement {
   #drawn = false;
   protected override updated(): void {
     this.toggleAttribute("data-empty", !this.#drawn);
+    const sheet = this.renderRoot.querySelector<WtRowActions>("[data-sent-more]");
+    if (!sheet) this.#sheetVisible = false;
+    else if (this.#sheetVisible && !sheet.hasAttribute("data-open"))
+      void sheet.updateComplete.then(() => {
+        if (this.#sheetVisible && sheet.hasAttribute("data-sent-more")) sheet.show();
+        this.#holdFocus();
+      });
     this.#holdFocus();
     clearTimeout(this.#reminderTimer);
     clearTimeout(this.#ageTimer);
@@ -473,6 +483,7 @@ export class TillSentOrders extends LitElement {
       opening === now &&
       this.#open.is(now, row.id) &&
       button instanceof Element &&
+      button.closest("[data-sent-more][data-open]") !== null &&
       this.renderRoot.querySelector("li[data-open]")?.contains(button) === true
     );
   }
@@ -524,8 +535,7 @@ export class TillSentOrders extends LitElement {
       };
     this.#releasePointer();
   }
-  /** While the box's buttons are disabled, focus waits on the row's own button; Chromium would
-   * otherwise drop it to the page. */
+  /** While the Serve buttons are disabled, keep keyboard focus inside the sheet. */
   #holdFocus(): void {
     const hold = this.#focusAfterServe;
     if (hold === undefined) return;
@@ -544,12 +554,20 @@ export class TillSentOrders extends LitElement {
         (control) => !control.disabled,
       );
     const serves = usable("[data-sent-serve]");
+    const sheet = box
+      .querySelector("wt-row-actions")
+      ?.renderRoot.querySelector("wt-step-sheet")
+      ?.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
     const target =
       serves.find((control) => control.dataset.sentServe === hold.kind) ??
       serves[0] ??
-      usable("[data-sent-more]")[0] ??
+      sheet ??
       box.querySelector<HTMLElement>("[data-sent-row]");
-    if (at === null || (at as HTMLButtonElement).disabled || at.matches("[data-sent-row]")) {
+    if (
+      at === null ||
+      (at as HTMLButtonElement).disabled ||
+      at.matches("[data-sent-row], [data-sent-more]")
+    ) {
       const focus = () => {
         this.#focusing = true;
         if (target?.isConnected) target.focus();
@@ -574,7 +592,7 @@ export class TillSentOrders extends LitElement {
       row.slices.some((slice) => portions.includes(sentPortionId(slice))),
     );
     const button = this.renderRoot.querySelectorAll<HTMLElement>(
-      "li:not([data-sent-portion]) > [data-sent-row]",
+      "li:not([data-sent-portion]) > [data-sent-dish-sheet] > [data-sent-row]",
     )[index];
     this.#focusing = true;
     button?.focus();
@@ -666,65 +684,35 @@ export class TillSentOrders extends LitElement {
     return portions;
   }
   #clickRow(row: SentRow, event: MouseEvent, portion = false): void {
-    if (event.detail !== 0 && this.#suppressClick) this.#releasePointer();
-    else this.#tapRow(row, portion);
+    if (event.detail !== 0 && this.#suppressClick) {
+      event.preventDefault();
+      this.#releasePointer();
+    } else this.#tapRow(row, portion);
   }
-  /** A row's tap: an unfolded row with one of its dishes open opens, staying unfolded; another
-   * unfolded or open row closes and folds; any other opens, unfolding when it holds several
-   * dishes, and every other row folds. A portion's tap opens or closes it alone. */
-  #tapRow(row: SentRow, portion: boolean): void {
+  #tapRow(row: SentRow, portion: boolean, held = false): void {
     const opening = this.#opening;
-    const open = this.#open.is(opening, row.id);
-    const unfolded = this.#unfoldedRows().some((each) => each.id === row.id);
-    if (portion) this.#open.toggle(opening, row, true);
-    else if (unfolded && this.#portionsOf(row).some((each) => this.#open.is(opening, each.id)))
-      this.#open.toggle(opening, row);
-    else if (open || unfolded) {
-      if (open) this.#open.close();
-      this.#unfolded = undefined;
-    } else {
-      this.#open.toggle(opening, row);
-      this.#unfolded = unfolds(row) ? rowPortions(row) : undefined;
+    if (held && this.#open.is(opening, row.id) && this.#sheetVisible) {
+      this.renderRoot.querySelector<WtRowActions>("[data-sent-more]")?.hide();
+      return;
     }
+    if (!this.#open.is(opening, row.id)) this.#open.toggle(opening, row, portion);
+    if (held) this.#sheetVisible = true;
     this.requestUpdate();
     this.#releasePointer();
     if (!this.#open.is(this.#opening, row.id)) return;
     this.#dispatch("sent-row-opened", null);
-    void this.revealOpen();
   }
   /** Closes the open row and folds the unfolded one, as opening another sent row does. */
   closeOpen(): void {
+    this.renderRoot.querySelector<WtRowActions>("[data-sent-more][data-open]")?.hide();
     this.#open.close();
+    this.#sheetVisible = false;
     this.#unfolded = undefined;
     this.requestUpdate();
   }
   /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {
     return openRowMore(this.renderRoot, lineId);
-  }
-  /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
-   * by its last Serve button's clearance when it has one; a box too tall for that brings its last
-   * Serve button there instead, though never its line above the area's top. A box with More alone
-   * that is too tall to fit scrolls no further than the top of More, which stands taller than the
-   * name's first line it sits on, at the area's top, scrolling back to it when it starts above. An
-   * unfolded row's box that fits brings its rows of one up after it, as far as the box's top
-   * allows. The screen
-   * sets the clearances on its `opened-row` and `opened-serve` parts, and calls this again once it
-   * has measured a new bar. */
-  async revealOpen(): Promise<void> {
-    await this.updateComplete;
-    const box = this.renderRoot.querySelector("li[data-open]");
-    if (box === null) return;
-    const serves = box.querySelectorAll("[data-sent-serve]");
-    revealOpenBox(
-      box,
-      scrollAreaOf(this),
-      serves[serves.length - 1],
-      box.querySelector("[data-more-only] > [data-sent-more]") ??
-        box.querySelector("[data-sent-row] .row-text") ??
-        undefined,
-      portionsBelow(box),
-    );
   }
   #displayNow(): number {
     return this.#heldNow() ?? Date.now();
@@ -847,13 +835,11 @@ export class TillSentOrders extends LitElement {
             const unfolded = unfoldedRows.some((each) => each.id === row.id);
             return html`${this.#row(section, linesById, row, opening, now, {
               ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
-              end: unfoldArrow(
-                row,
-                unfolded,
-                (event) => this.#pressLine(row, event),
-                (event) => this.#clickRow(row, event),
-              ),
-              expanded: unfolds(row) ? unfolded : undefined,
+              end: unfoldArrow(row, unfolded, () => {
+                this.#unfolded = unfolded ? undefined : rowPortions(row);
+                this.requestUpdate();
+                this.#releasePointer();
+              }),
               under: sentRowDiscounts(this.discounts, row),
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
@@ -896,14 +882,12 @@ export class TillSentOrders extends LitElement {
       end?: TemplateResult | typeof nothing;
       under?: TemplateResult | typeof nothing;
       portion?: string;
-      expanded?: boolean;
       price: string;
       inMenu: boolean;
     },
   ): TemplateResult {
     const open = this.#open.is(this.#opening, row.id);
     const waiting = this.tablePayFirst && section.group === null && rowAwaitsPayment(row);
-    const state = open && !waiting ? boxState(row, now, this.#heldNow()) : undefined;
     const { lineId, lineNo } = row.lead.row;
     const line = linesById.get(lineId);
     const groupId = section.group?.id ?? null;
@@ -917,26 +901,30 @@ export class TillSentOrders extends LitElement {
       marks: this.#marks(row.lead.row),
       press: (event) => this.#pressLine(row, event, view.portion !== undefined),
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
-      opened: open
-        ? sentRowControls({
-            row,
-            state,
-            groupId,
-            drawn,
-            busy: this.busy,
-            floor: this.floor,
-            holdOpen: row.slices.some((slice) => slice.row.lineId === this.holdOpenLineId),
-            presses: this.#servePresses,
-            serve: (serve, shown, event) =>
-              this.#serveRow(row, serve, drawn, groupId, shown, opening, event),
-            toggle: (open, event) => {
-              if (!open) this.#dispatch("sent-line-closed", null);
-              else if (this.#fromOpenRow(row, opening, event)) this.#info(row);
-            },
-            sheet: this.sheetFor?.(row, view.price) ?? nothing,
-          })
-        : nothing,
-      hideState: waiting || state !== undefined,
+      opened: open,
+      sheetVisible: open && this.#sheetVisible,
+      sheet: (opener) =>
+        sentRowControls({
+          row,
+          opener,
+          active: open,
+          visible: open && this.#sheetVisible,
+          groupId,
+          drawn,
+          busy: this.busy,
+          presses: this.#servePresses,
+          serve: (serve, shown, event) =>
+            this.#serveRow(row, serve, drawn, groupId, shown, opening, event),
+          toggle: (open) => {
+            if (!this.#open.is(opening, row.id)) return;
+            this.#sheetVisible = open;
+            this.requestUpdate();
+            if (!open) this.#dispatch("sent-line-closed", null);
+            else this.#info(row);
+          },
+          sheet: (serves) => this.sheetFor?.(row, view.price, serves) ?? serves,
+        }),
+      hideState: waiting,
       notPrinted: sentSliceNotPrinted(
         row.lead,
         this.#pressedModel?.unprintedLineIds ?? this.unprintedLineIds,
