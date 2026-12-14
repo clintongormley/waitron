@@ -165,7 +165,7 @@ describe("a sent dish's unit on staff screens", () => {
     expect(await staffReads(sent)).toEqual(everyRead({ es: "ptn", en: "srv" }));
   });
 
-  it("reads in the till's language for an extra's amount, the rest of the order and a dish made here", async () => {
+  it("reads measured units on staff screens and omits the bill unit for Each extras", async () => {
     const v = await setupPartyVenue(suite.db);
     const { grill, listId } = await inTx(v, async (tx) => {
       await seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] });
@@ -180,6 +180,18 @@ describe("a sent dish's unit on staff screens", () => {
       const { id } = await createUnit(tx, PORTION, "es");
       await assignProductUnit(tx, v.productId("Flan"), id);
       await assignProductUnit(tx, v.productId("Water"), id);
+      const [each] = await tx
+        .insert(units)
+        .values({
+          staffName: "Each",
+          staffAbbreviation: "pcs",
+          seedKey: "each",
+          name: { en: "Each" },
+          abbreviation: { en: "pcs", es: "ud" },
+          precision: 0,
+        })
+        .returning({ id: units.id });
+      await assignProductUnit(tx, v.productId("Tarta"), each!.id);
       const list = await createExtraList(
         tx,
         {
@@ -194,6 +206,12 @@ describe("a sent dish's unit on staff screens", () => {
               preselected: false,
               price: "1.00",
               portion: "0.5",
+            },
+            {
+              productId: v.productId("Tarta"),
+              maxQuantity: 2,
+              preselected: false,
+              price: "1.00",
             },
           ],
         },
@@ -217,6 +235,11 @@ describe("a sent dish's unit on staff screens", () => {
     };
     await inTx(v, (tx) => placeGroupedRound(tx, v.cfg, seat, round, OPERATOR));
     const words = { es: "rac", en: "srv" };
+    const bill = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
+    expect(bill.find((line) => line.name === "Water")).toMatchObject({
+      quantity: "1.000",
+      unitName: words,
+    });
     const current = await inTx(v, (tx) => readCurrentOrders(tx, seat.partyId));
     expect(current.groups[0]!.rows.find((row) => row.name === "Burger")).toMatchObject({
       quantity: "2.000",
@@ -234,6 +257,28 @@ describe("a sent dish's unit on staff screens", () => {
       { name: "Burger", extras: [{ name: "Water", unitName: words }] },
       { name: "Flan", unitName: words },
     ]);
+
+    await inTx(v, (tx) =>
+      placeGroupedRound(
+        tx,
+        v.cfg,
+        seat,
+        {
+          ...round,
+          lines: [
+            {
+              ...round.lines[0]!,
+              extras: [{ listId, picks: [{ productId: v.productId("Tarta"), quantity: 2 }] }],
+            },
+          ],
+        },
+        OPERATOR,
+      ),
+    );
+    const billWithEach = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
+    const counted = billWithEach.find((line) => line.name === "Tarta");
+    expect(counted).toMatchObject({ quantity: "4.000" });
+    expect(counted).not.toHaveProperty("unitName");
   });
 
   it("leaves a line saved with no word for its unit as it was saved", async () => {

@@ -1084,6 +1084,9 @@ keeps the action, its checked state and focus. A busy choice is `aria-disabled="
 
 `wt-dish-pick-row`: for a part of one row, supply `portion-label`, `portion-amount` and a
 `wt-stepper variant="portion"` in the `stepper` slot, with a translated `formatCount(value, max)`.
+For a till list with measured quantities, include `dishPickQuantityStyles` from
+`apps/till/src/widgets/row-text.ts` and set `--row-quantities` on the list from `rowQuantitiesText`
+with each displayed quantity. The styles size each row's `quantity` part to the longest text, up to 40%.
 `wt-change` — `{ checked }`.
 
 `wt-combobox` sorts a copy of its options by the open-list label in the page's language

@@ -2104,7 +2104,7 @@ describe("till-table-order-screen", () => {
       });
       expect(
         el.shadowRoot!.querySelector('[data-sent-fallback-line="l-unknown"]')!.textContent,
-      ).toContain("Unknown unit ×2");
+      ).toContain("2 × Unknown unit");
       expect(el.shadowRoot!.querySelector('[data-split-group-line="l-unknown"]')).toBeNull();
     });
 

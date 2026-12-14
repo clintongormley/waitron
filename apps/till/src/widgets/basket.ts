@@ -42,6 +42,7 @@ import { RowQuantities } from "./row-quantities.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 import { dishesTarget, lineIdsOf, listedDishes, rowCancelling } from "./basket-listed-lines.js";
+import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
@@ -119,8 +120,7 @@ export class TillBasket extends LitElement {
 
   /** Built when {@link storedLines} changes, not searched for line by line on every render. */
   #listedById = new Map<string, TabLine>();
-  #nutritionById = new Map<string, TabLine>();
-  #nutritionExtraByPick = new Map<string, TabLine>();
+  #savedLines = indexRecordedBasketLines([]);
   #listedExtras = new Map<number, TabLine[]>();
   #listedTotal: Decimal = decimal("0");
   @property({ attribute: false }) makeAtStations: Station[] = [];
@@ -427,9 +427,7 @@ export class TillBasket extends LitElement {
     | undefined {
     const dish = this.#sentLine(line);
     if (dish !== undefined) {
-      const child = this.#nutritionExtraByPick.get(
-        JSON.stringify([dish.lineNo, extra.listId, extra.productId]),
-      );
+      const child = this.#savedLines.extra(dish, extra);
       return child?.nutrition === undefined
         ? undefined
         : {
@@ -457,12 +455,8 @@ export class TillBasket extends LitElement {
         this.modifierLine.product,
       );
     if (changed.has("nutritionLines") || changed.has("storedLines")) {
-      const nutritionRows = (this.nutritionLines ?? this.storedLines)?.lines ?? [];
-      this.#nutritionById = new Map(nutritionRows.map((row) => [row.id, row]));
-      this.#nutritionExtraByPick = new Map(
-        nutritionRows
-          .filter((row) => row.parentLineNo != null)
-          .map((row) => [JSON.stringify([row.parentLineNo, row.listId, row.productId]), row]),
+      this.#savedLines = indexRecordedBasketLines(
+        (this.nutritionLines ?? this.storedLines)?.lines ?? [],
       );
     }
     if (!changed.has("storedLines")) return;
@@ -856,6 +850,9 @@ export class TillBasket extends LitElement {
               .quantity=${this.modifierLine.quantity}
               .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
+              .recordedExtraLabel=${(extra: SelectedExtra) =>
+                this.modifierLine &&
+                this.#savedLines.extraLabel(this.#savedLine(this.modifierLine), extra)}
               .stagedRemoval=${this.#modifierRemoval}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
                 event.stopPropagation();
@@ -971,12 +968,15 @@ export class TillBasket extends LitElement {
     emitBasketAdjustment(this, kind, target);
   }
 
-  #sentLine(line: OrderLine): TabLine | undefined {
+  #savedLine(line: OrderLine): TabLine | undefined {
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
-    const row =
-      listing === null || line.workingOrderLineId === undefined
-        ? undefined
-        : this.#nutritionById.get(line.workingOrderLineId);
+    return listing === null || line.workingOrderLineId === undefined
+      ? undefined
+      : this.#savedLines.byId.get(line.workingOrderLineId);
+  }
+
+  #sentLine(line: OrderLine): TabLine | undefined {
+    const row = this.#savedLine(line);
     return row?.sentAt == null && row?.firedAt == null ? undefined : row;
   }
 

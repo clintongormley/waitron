@@ -8,6 +8,7 @@ import {
   dishLineParts,
   reopenUnservedText,
   servedOfText,
+  storedExtraLabel,
   snapshotDescriptionFor,
   trimQuantity,
 } from "./dish-format.js";
@@ -107,6 +108,20 @@ it.each([
     ),
   ).toEqual(expected.map((quantity) => `${quantity} kg Fish`));
   expect(trimQuantity("0.500")).toBe("0.5");
+});
+
+it.each([
+  { count: "2.000", want: "Olives" },
+  { count: "4.000", want: "2 × Olives" },
+])("shows the count per dish for $count saved extras", ({ count, want }) => {
+  expect(storedExtraLabel({ name: "Olives", quantity: count }, "2.000")).toBe(want);
+});
+
+it("uses the locale's decimal mark for the saved measure per dish", () => {
+  setLocale("es-ES");
+  expect(
+    storedExtraLabel({ name: "Water", quantity: "0.500", unitName: { es: "kg" } }, "2.000"),
+  ).toBe("0,25 kg Water");
 });
 
 const servedOf = (served: string, quantity: string) =>

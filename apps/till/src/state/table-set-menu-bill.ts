@@ -12,7 +12,8 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillZoneMenu } from "../api/menu-api.js";
 import { optionNames, savedDishChoices } from "../widgets/option-snapshot.js";
-import { lineProductName } from "../widgets/product-name.js";
+import { currentLocale } from "../i18n/t.js";
+import { lineProductName, soldByTheUnit, unitName } from "../widgets/product-name.js";
 import { tabLineGross } from "./adjust-target.js";
 import { draftLinePrice, panelTotal } from "./draft-layout.js";
 import { draftPlacementId, draftPlacements, menusWithCopies } from "./set-menus.js";
@@ -25,6 +26,7 @@ type TermsLine = { count: number; courseIds: readonly string[] };
 export interface BillDish {
   name: string;
   quantity: Decimal;
+  unitName?: Record<string, string>;
   amount: Decimal;
   options: string[];
   unsent: boolean;
@@ -102,7 +104,7 @@ export function tableSetMenuBill(
   draft: readonly OrderLine[],
   quote: DraftPreview | undefined,
   order: readonly string[],
-  nameOf: (line: TabLine) => string,
+  nameOf: (line: TabLine, dish?: TabLine) => string,
 ): TableSetMenuBill {
   const grouping = bill.setMenus;
   const lines = savedLines ?? [];
@@ -198,11 +200,15 @@ export function tableSetMenuBill(
     const dish = {
       name: nameOf(line),
       quantity,
+      ...(line.unitName === undefined ? {} : { unitName: line.unitName }),
       amount,
       place,
       unsent: false,
       cancelled: Number(cancelled) > 0 && Number(active) === 0,
-      options: savedDishChoices(line.optionSnapshots, children.map(nameOf)),
+      options: savedDishChoices(
+        line.optionSnapshots,
+        children.map((child) => nameOf(child, line)),
+      ),
       lineIds: [line.id],
       extraIds: children.map(({ id }) => id),
     };
@@ -246,6 +252,9 @@ export function tableSetMenuBill(
       {
         name: lineProductName(line.product),
         quantity: decimal(quantity),
+        ...(!soldByTheUnit(line.product) && {
+          unitName: { [currentLocale()]: unitName(line.product) },
+        }),
         amount,
         place,
         unsent: true,

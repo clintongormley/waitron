@@ -2317,9 +2317,7 @@ it.each(counterItemsPaidScenarios)(
     expect(paidScreen()?.querySelector("[data-items-paid-bill]")?.textContent).toContain(
       "No. 8 (was 7) · paid",
     );
-    expect(paidScreen()?.querySelector("[data-items-paid-bill] p")?.textContent).toContain(
-      "1 Lunch",
-    );
+    expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toBe("Lunch");
     if (!late) {
       expect(text(paidScreen()?.querySelector("[data-paid-cash-change]"))).toContain(
         `Took ${money("50.00")}`,
@@ -2626,7 +2624,7 @@ it.each(counterItemsPaidScenarios)(
       await expect.poll(() => paidScreen()?.subtitle).toBe("No. 7 · all paid");
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
       if (method === "set menu")
-        expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toBe("1 Beer");
+        expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toBe("Beer");
       expect(paidScreen()?.next).toBe("Back to Counter");
       await userEvent.click(
         paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!,

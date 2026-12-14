@@ -307,5 +307,5 @@ it("A803 portion grouping: a portion ticked for a guest's allergy stands apart f
   ]);
   expect(
     el.shadowRoot!.querySelector('[data-sent-fallback-line="burger-1"]')!.textContent,
-  ).toContain("×2");
+  ).toContain("2 × Recorded dish");
 });

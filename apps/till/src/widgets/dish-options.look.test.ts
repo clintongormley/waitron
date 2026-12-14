@@ -418,13 +418,30 @@ describe("a sent row's read-only panel", () => {
       name.textContent!.trim(),
     );
 
+  it("groups a recorded extra from a withdrawn list under its own heading", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      ...readOnly,
+      initialSelections: {
+        extras: [
+          { listId: "withdrawn", productId: "olive", name: "Olive", price: "0.50", quantity: 2 },
+        ],
+      },
+    });
+    const groups = [...el.shadowRoot!.querySelectorAll(".recorded-line .recorded-group")];
+    expect(groups.map((group) => group.querySelector("dt")!.textContent)).toEqual([
+      "Quantity",
+      "Extras",
+    ]);
+    expect(groups[1]?.querySelector("dd")?.textContent).toBe("2 × Olive");
+  });
+
   it("heads the quantity, each answered group in the menu's order, the note and Contains, each over its answers as text", async () => {
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", readOnly);
     const root = el.shadowRoot!;
     expect(headings(root)).toEqual(["Quantity", "Doneness", "Side", "Cheese", "Note", "Contains"]);
     expect(
       [...root.querySelectorAll(".recorded-value")].map((value) => value.textContent!.trim()),
-    ).toEqual(["1", "Medium", "Chips", "Cheddar ×2", "No salt"]);
+    ).toEqual(["1", "Medium", "Chips", "2 × Cheddar", "No salt"]);
     expect(root.querySelector("wt-choice-tile")).toBeNull();
     expect(
       [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")].map((chip) =>

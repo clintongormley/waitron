@@ -16,7 +16,7 @@ import {
   dishAndExtraLineIds,
   type BillDiscountsView,
 } from "../widgets/bill-discount-row.js";
-import { quantityText } from "../widgets/dish-format.js";
+import { dishSummaryLabel, storedExtraLabel } from "../widgets/dish-format.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { allergyMark } from "../widgets/party-allergy-mark.js";
 import { lineTotal } from "../widgets/price-was.js";
@@ -42,7 +42,6 @@ interface SentViewOptions {
   discounts(): BillDiscountsView;
   nameForLine(line: TabLine): string;
   nutrition(line: TabLine): TemplateResult | typeof nothing;
-  isChild(line: TabLine): boolean;
   lineGross(line: TabLine): Decimal;
   placeOrderPanels(): void;
   requestFireGroup(group: OrderGroup): void;
@@ -148,7 +147,7 @@ export class TableOrderSentView {
             ${this.#sentFallbackLine(dish!, count, price)}
             ${discountsUnder(this.options.discounts(), ids.dish, true, ids.unclaimed)}
             <ul>
-              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count, price && nothing)}${discountsUnder(this.options.discounts(), ids.extras[at]!, true)}</li>`)}
+              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count, price && nothing, dish!.quantity)}${discountsUnder(this.options.discounts(), ids.extras[at]!, true)}</li>`)}
             </ul>
           </li>`;
         })}
@@ -158,14 +157,23 @@ export class TableOrderSentView {
 
   /** `count` identical portions' line, shown once with its price multiplied; a dish's quantity is
    * multiplied too, while an extra keeps its count per portion (A803 design §3.1). */
-  #sentFallbackLine(line: TabLine, count: number, price?: unknown): TemplateResult {
+  #sentFallbackLine(
+    line: TabLine,
+    count: number,
+    price?: unknown,
+    parentQuantity?: string,
+  ): TemplateResult {
     const times = (value: Decimal) => multiplyDecimal(value, decimal(String(count)));
-    const quantity = decimal(line.quantity);
+    const name = this.options.nameForLine(line);
+    const isDish = parentQuantity === undefined;
+    const label = isDish
+      ? dishSummaryLabel(name, times(decimal(line.quantity)), line.unitName)
+      : storedExtraLabel({ ...line, name }, parentQuantity);
     return html`<div class="sent-fallback-row">
       <span class="sent-fallback-name"
-        >${this.options.nameForLine(line)}${this.options.nutrition(line)}${this.options.isChild(line) ? nothing : allergyMark(this.options.allergy, { kind: "working", id: line.id })}${` ×${quantityText(this.options.isChild(line) ? quantity : times(quantity))}`}
+        >${label}${this.options.nutrition(line)}${isDish ? allergyMark(this.options.allergy, { kind: "working", id: line.id }) : nothing}
         ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<span class="modifier-answer">${answer}</span>`)}${this.#lineNote(line)}
-        ${this.options.isChild(line) ? nothing : this.#sentCourse(line.courseId, line.course)}
+        ${isDish ? this.#sentCourse(line.courseId, line.course) : nothing}
       </span>
       <span class="sent-fallback-price" data-sent-fallback-price
         >${price ?? lineTotal(times(listedGross(line)), times(this.options.lineGross(line)))}</span

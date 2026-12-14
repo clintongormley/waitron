@@ -547,7 +547,6 @@ export class TillTableOrderScreen extends LitElement {
       discounts: () => screen.#discounts(),
       nameForLine: (line) => screen.#nameForLine(line),
       nutrition: (line) => screen.#nutrition(line),
-      isChild: (line) => screen.#isChild(line),
       lineGross: (line) => screen.#lineGross(line),
       placeOrderPanels: () => screen.#placeOrderPanels(),
       requestFireGroup: (group) => screen.#serviceDialogs.requestFireGroup(group),

@@ -1001,7 +1001,7 @@ describe("editing a row through the dish options panel", () => {
     }
   });
 
-  async function sentRow(note: string) {
+  async function savedRow(note: string, sent = true) {
     const store = new WorkingOrderStore();
     store.loadFrom(
       "wo-9",
@@ -1012,6 +1012,7 @@ describe("editing a row through the dish options panel", () => {
     const { el } = await mountWidget<TillBasket>("till-basket", {
       store,
       lineDetails: true,
+      readOnly: !sent,
       storedLines: {
         orderId: "wo-9",
         revision: 4,
@@ -1022,7 +1023,17 @@ describe("editing a row through the dish options panel", () => {
             productId: "steak",
             quantity: "2.000",
             unitPriceGross: "20.00",
-            sentAt: "2026-11-12T08:00:00Z",
+            sentAt: sent ? "2026-11-12T08:00:00Z" : null,
+          },
+          {
+            ...listedDish,
+            id: "l-pepper",
+            lineNo: 2,
+            parentLineNo: 1,
+            productId: "pepper",
+            listId: "sauce",
+            quantity: "0.500",
+            unitName: { en: "kg" },
           },
         ],
       },
@@ -1031,7 +1042,7 @@ describe("editing a row through the dish options panel", () => {
   }
 
   it("a sent row's details show the panel with × only", async () => {
-    const { el, picker } = await sentRow("Well rested");
+    const { el, picker } = await savedRow("Well rested");
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
     expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
       t("table.submitted_close"),
@@ -1043,15 +1054,20 @@ describe("editing a row through the dish options panel", () => {
     expect(recordedGroups(picker)).toEqual([
       [t("table.split_quantity"), "2"],
       ["Doneness", "Rare"],
-      ["Sauce", "Pepper"],
+      ["Sauce", "0.25 kg Pepper"],
       [t("line.note.button"), "Well rested"],
     ]);
     pickerCancel(picker).click();
     await expect.poll(() => pickerOf(el)).toBeNull();
   });
 
+  it("shows a saved extra's measure in a read-only panel before sending", async () => {
+    const { picker } = await savedRow("", false);
+    expect(recordedGroups(picker)).toContainEqual(["Sauce", "0.25 kg Pepper"]);
+  });
+
   it("a sent row's note keeps its line breaks", async () => {
-    const { picker } = await sentRow("No salt\nSauce separately");
+    const { picker } = await savedRow("No salt\nSauce separately");
     const note = [...picker.shadowRoot!.querySelectorAll<HTMLElement>(".recorded-value")].at(-1)!;
     expect(getComputedStyle(note).whiteSpace).toBe("pre-line");
     expect(note.innerText).toBe("No salt\nSauce separately");
@@ -1322,12 +1338,13 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
       ...sentRows,
       lines: [
         sentRows.lines[0]!,
-        { ...sentRows.lines[1]!, nutrition: unreviewed },
+        { ...sentRows.lines[1]!, quantity: "1.000", nutrition: unreviewed },
         {
           ...sentRows.lines[1]!,
           id: "l-butter",
           lineNo: 3,
           productId: "butter",
+          quantity: "1.000",
           nutrition: unreviewed,
         },
       ],

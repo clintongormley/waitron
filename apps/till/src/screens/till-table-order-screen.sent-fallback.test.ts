@@ -53,7 +53,7 @@ it.each([false, true])(
       ),
     ).toEqual(["stored-dish", "stored-served"]);
     const dish = fallback!.querySelector('[data-sent-fallback-line="stored-dish"]')!;
-    expect(dish.textContent!.replace(/\s+/g, " ")).toContain("Recorded dish ×2");
+    expect(dish.textContent!.replace(/\s+/g, " ")).toContain("2 × Recorded dish");
     expect(dish.textContent).toContain("No salt $& $'");
     const gluten = dish.querySelector('wt-icon[name="allergen-gluten"]');
     expect(gluten?.getAttribute("role")).toBe("img");
@@ -63,7 +63,7 @@ it.each([false, true])(
       "Was€10.00€6.50",
     );
     const extra = dish.querySelector('[data-sent-fallback-extra="stored-extra"]')!;
-    expect(extra.textContent!.replace(/\s+/g, " ")).toContain("Recorded extra ×2");
+    expect(extra.querySelector(".sent-fallback-name")!.textContent!.trim()).toBe("Recorded extra");
     expect(extra.querySelector("[data-sent-fallback-price]")!.textContent!.replace(/\s/g, "")).toBe(
       "€1.50",
     );
@@ -76,8 +76,9 @@ it.each([false, true])(
     expect(
       fallback!
         .querySelector('[data-sent-fallback-line="stored-served"]')!
-        .textContent!.replace(/\s+/g, " "),
-    ).toContain("Recorded served dish ×1");
+        .textContent!.replace(/\s+/g, " ")
+        .trim(),
+    ).toMatch(/^Recorded served dish(?:\s|$)/);
     expect(fallback!.textContent).not.toContain("Another bill's secret summary");
     expect(fallback!.querySelector("wt-button, button, wt-row-actions, input")).toBeNull();
     const warning = el.shadowRoot!.querySelector("[data-sent-unread]");
@@ -90,7 +91,9 @@ it.each([false, true])(
 it("prices a stored extra by the measure its price is for, as the box bills it", async () => {
   const ham: TabLine = {
     ...storedExtra,
+    name: "Ham",
     quantity: "0.150",
+    unitName: { en: "kg" },
     priceQuantity: "0.050",
     unitPrecision: 3,
     unitPriceGross: "1.50",
@@ -103,6 +106,7 @@ it("prices a stored extra by the measure its price is for, as the box bills it",
   el.style.width = "1280px";
   await resized(el);
   const extra = el.shadowRoot!.querySelector('[data-sent-fallback-extra="stored-extra"]')!;
+  expect(extra.querySelector(".sent-fallback-name")!.textContent!.trim()).toBe("0.15 kg Ham");
   expect(extra.querySelector("[data-sent-fallback-price]")!.textContent!.replace(/\s/g, "")).toBe(
     "Was€6.00€4.50",
   );
@@ -207,7 +211,7 @@ const fallbackRows = (el: HTMLElement) =>
     node.textContent!.replace(/\s+/g, " ").trim(),
   ]);
 
-it("A803 portion grouping: two identical sent portions show one ×2 row, each extra at its count per portion and its price for both", async () => {
+it("A803 portion grouping: two identical sent portions show one counted row and price each extra for both portions", async () => {
   const { el } = await mount({
     lines: [
       portion("burger-1", 1),
@@ -217,10 +221,10 @@ it("A803 portion grouping: two identical sent portions show one ×2 row, each ex
     ],
     currentOrders: null,
   });
-  expect(fallbackRows(el)).toEqual([["burger-1", "Burger ×2 €19.00 Cheese ×1 €2.00"]]);
+  expect(fallbackRows(el)).toEqual([["burger-1", "2 × Burger €19.00 Cheese €2.00"]]);
 });
 
-it("A803 portion grouping: two portions of two limes each show Lime ×2, priced for all four", async () => {
+it("A803 portion grouping: two portions of two limes each show 2 × Lime, priced for all four", async () => {
   const lime = (id: string, parentLineNo: number) => ({
     ...portionCheese(id, parentLineNo),
     name: "Lime",
@@ -229,10 +233,26 @@ it("A803 portion grouping: two portions of two limes each show Lime ×2, priced 
     unitPriceGross: "0.50",
   });
   const { el } = await mount({
-    lines: [portion("burger-1", 1), lime("lime-1", 1), portion("burger-2", 2), lime("lime-2", 2)],
+    lines: [
+      portion("burger-1", 1),
+      lime("lime-1", 1),
+      portion("burger-2", 2),
+      lime("lime-2", 2),
+      portion("juice", 3, {
+        name: "Juice",
+        productId: "juice",
+        quantity: "250.000",
+        priceQuantity: "250.000",
+        unitName: { en: "ml" },
+        portion: false,
+      }),
+    ],
     currentOrders: null,
   });
-  expect(fallbackRows(el)).toEqual([["burger-1", "Burger ×2 €19.00 Lime ×2 €2.00"]]);
+  expect(fallbackRows(el)).toEqual([
+    ["burger-1", "2 × Burger €19.00 2 × Lime €2.00"],
+    ["juice", "250 ml Juice €9.50"],
+  ]);
 });
 
 it("A803 portion grouping: a served portion and an unserved one show two rows", async () => {
@@ -245,8 +265,8 @@ it("A803 portion grouping: a served portion and an unserved one show two rows", 
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["burger-1", "Burger ×2 €19.00"],
-    ["burger-2", "Burger ×1 €9.50"],
+    ["burger-1", "2 × Burger €19.00"],
+    ["burger-2", "Burger €9.50"],
   ]);
 });
 
@@ -324,10 +344,10 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["soup", "Soup ×1 in menu"],
-    ["squid", "Squid ×1 +€1.00 Cheese ×1"],
-    ["sirloin-1", "Sirloin ×2 +€10.00"],
-    ["burger-1", "Burger ×1 €10.50 Cheese ×1"],
+    ["soup", "Soup in menu"],
+    ["squid", "Squid +€1.00 Cheese"],
+    ["sirloin-1", "2 × Sirloin +€10.00"],
+    ["burger-1", "Burger €10.50 Cheese"],
   ]);
   expect(el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent).toBe(
     t("table.sent_title"),
@@ -337,11 +357,11 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     el.bills = [{ ...el.bills[0]!, setMenus: none }];
     await el.updateComplete;
     expect(fallbackRows(el)).toEqual([
-      ["daily-1", "Menu ×3 €42.00"],
-      ["soup", "Soup ×1 €0.00"],
-      ["squid", "Squid ×1 €0.00 Cheese ×1 €1.00"],
-      ["sirloin-1", "Sirloin ×2 €10.00"],
-      ["burger-1", "Burger ×1 €9.50 Cheese ×1 €1.00"],
+      ["daily-1", "3 × Menu €42.00"],
+      ["soup", "Soup €0.00"],
+      ["squid", "Squid €0.00 Cheese €1.00"],
+      ["sirloin-1", "2 × Sirloin €10.00"],
+      ["burger-1", "Burger €9.50 Cheese €1.00"],
     ]);
   }
 });

@@ -220,6 +220,7 @@ export const catalanOrderEntry = {
   "menu.switcher": "Carta",
   "modifier.add_amount": "Afegeix · {amount}",
   "modifier.no_compatible_size": "Cap mida coincideix amb el filtre d’al·lèrgens actiu.",
+  "modifier.recorded_extras": "Extres",
   "modifier.remove_extras_continue": "Treu els extres i continua",
   "modifier.remove_extras_dont_add": "No afegeixis {dish}",
   "modifier.remove_extras_question":
@@ -692,6 +693,7 @@ export const valencianOrderEntry = {
   "menu.search_placeholder": "Busca en la carta",
   "menu.sold_out": "Esgotat",
   "modifier.add_amount": "Afig · {amount}",
+  "modifier.recorded_extras": "Extres",
   "modifier.remove_extras_continue": "Trau els extres i continua",
   "modifier.remove_extras_dont_add": "No afiges {dish}",
   "modifier.remove_extras_question":

@@ -517,7 +517,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(text(wellDone.querySelector('[slot="details"]'))).toBe("Well done · Cheese");
     expect(medium.amount).toBe(money("39.00"));
     expect(wellDone.amount).toBe(money("13.00"));
-    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · Cheese ×2");
+    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · 2 × Cheese");
     expect(doubleCheese.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
@@ -544,7 +544,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await pressPayDish(el, 1);
     await pressPayDish(el, 9);
     await reviewItems(el);
-    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese ×2");
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · 2 × Cheese");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
   });
 
@@ -648,7 +648,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       .toBe(`Bill 1 · ${money("90.00")} left`);
     const paidScreen = ticket.shadowRoot!.querySelector("till-paid-screen")!;
     expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
-    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
+    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Tarta, Vino");
     const remainingDishes = [...paidScreen.querySelectorAll("wt-dish-pick-row")];
     expect(remainingDishes.map((row) => row.label)).toEqual([
       paella.name,
@@ -2156,7 +2156,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         ?.shadowRoot!.querySelector("till-paid-screen");
     await expect
       .poll(() => text(paid()?.querySelector("[data-items-paid-bill]") ?? null))
-      .toContain("1 Tarta, 1 Vino");
+      .toContain("Tarta, Vino");
   });
 
   it("a stale party revision asks again with a fresh id", async () => {
@@ -2324,7 +2324,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const screen = () => ticket!.shadowRoot!.querySelector("till-paid-screen");
     await expect.poll(() => screen()?.subtitle).toBe(`Bill 2 · ${money("90.00")} left`);
     expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain(
-      `1 Tarta, 1 Vino · tip ${money("0.50")}`,
+      `Tarta, Vino · tip ${money("0.50")}`,
     );
     expect(api.getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
     await vi.advanceTimersByTimeAsync(5_000);

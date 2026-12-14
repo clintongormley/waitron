@@ -1,14 +1,28 @@
 import { expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
+import { cash, line } from "../../test/bill-pay-app.js";
 import { formatMoney } from "@waitron/shared";
+import { applyTokens } from "@waitron/ui";
+import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { itemsField, pickedDishCount, reconcileItemPicks, reviewedPicks } from "./items-pay.js";
+import {
+  itemsField,
+  itemsPayStyles,
+  pickedDishCount,
+  reconcileItemPicks,
+  reviewedPicks,
+} from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
-function picker(lines: PayLine[], review = false, picked = new Map<number, number>()) {
+function picker(
+  lines: PayLine[],
+  review = false,
+  picked = new Map<number, number>(),
+  quote?: AllocationPreview,
+) {
   const host = document.createElement("div");
   document.body.append(host);
   onTestFinished(() => host.remove());
@@ -21,6 +35,7 @@ function picker(lines: PayLine[], review = false, picked = new Map<number, numbe
         busy: false,
         wholeFirst: true,
         review,
+        quote,
         change: (next) => {
           picks = next;
           show();
@@ -30,6 +45,7 @@ function picker(lines: PayLine[], review = false, picked = new Map<number, numbe
     );
   show();
   return {
+    host,
     choice: () => itemsChoiceOf(lines, picks),
     row: (lineNo: number) =>
       host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
@@ -99,6 +115,61 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
   } finally {
     setLocale("en");
   }
+});
+
+it("shows the saved dish's measure in the priced review", async () => {
+  const juice = line({
+    lineNo: 4,
+    name: "Juice",
+    quantity: "250.000",
+    unitName: { en: "ml" },
+    priceQuantity: "250.000",
+    unitPriceGross: "7.00",
+  });
+  const { host } = picker(
+    [{ ...ham, name: "Juice", quantity: "250", unitName: juice.unitName }],
+    true,
+    new Map([[4, 1]]),
+    {
+      ...cash("7.00", "0.00"),
+      total: "7.00",
+      itemsBill: {
+        lines: [juice],
+        setMenus: { dishes: [], setMenus: [], copies: [], recorded: {}, exact: true },
+        discounts: [],
+      },
+    },
+  );
+  applyTokens(host);
+  host.style.width = "390px";
+  const bill = host.querySelector("till-set-menu-bill-view")!;
+  await bill.updateComplete;
+  const quantity = bill.shadowRoot!.querySelector("[data-bill-dish] .quantity")!;
+  expect(quantity.textContent).toBe("250 ml");
+  const measure = document.createRange();
+  measure.selectNodeContents(quantity);
+  const lines = [...measure.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+  expect(new Set(lines.map((rect) => rect.top)).size).toBe(1);
+});
+
+it("lines up counted and measured dish names in Items", async () => {
+  const styles = document.createElement("style");
+  styles.textContent = itemsPayStyles.cssText;
+  document.head.append(styles);
+  onTestFinished(() => styles.remove());
+  const { row } = picker([
+    { ...ham, lineNo: 1, lineId: "burger", name: "Burger", quantity: "2", unitTotal: "3.50" },
+    { ...ham, name: "Juice", quantity: "250", unitName: { en: "ml" } },
+  ]);
+  const burger = row(1);
+  const juice = row(4);
+  const field = burger.closest("fieldset")!;
+  applyTokens(field);
+  field.style.inlineSize = "390px";
+  await Promise.all([burger.updateComplete, juice.updateComplete]);
+  const left = (row: HTMLElement) =>
+    row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
+  expect(left(burger)).toBeCloseTo(left(juice), 1);
 });
 
 it("starts a set-menu dish's one grey line with its menu's name, joined like Move dishes", async () => {

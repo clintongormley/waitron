@@ -1,12 +1,12 @@
 import { css, html, nothing } from "lit";
-import { quantityText } from "./dish-format.js";
+import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { allergenLabel, conjunctionList, dietName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { offeredListsOf, quantityLabel } from "../state/order-line.js";
-import type { LineSelection } from "../state/working-order.js";
+import type { LineSelection, SelectedExtra } from "../state/working-order.js";
 import { soldByTheUnit } from "./product-name.js";
 
 /** What a row that can no longer change and the panel's declarations draw: a group's heading over
@@ -76,18 +76,16 @@ function group(heading: string, values: readonly string[], valueClass = "recorde
   </div>`;
 }
 
-/** A single pick reads as its name, as a tile shows it; only a larger count is drawn. */
-function pickText(extra: { name: string; quantity: number }): string {
-  return extra.quantity === 1 ? extra.name : `${extra.name} ×${extra.quantity}`;
-}
-
 /** The row's count, then each answered group in the menu's order, then its note; answers to a list
  * the dish no longer offers follow the offered ones. */
 export function renderRecordedGroups(
   product: TillProduct,
   quantity: string,
   selection: LineSelection | undefined,
+  savedLabel?: (extra: SelectedExtra) => string | undefined,
 ) {
+  const pickText = (extra: SelectedExtra) =>
+    savedLabel?.(extra) ?? kitchenExtraLabel({ name: extra.name, perDish: extra.quantity });
   const amount = soldByTheUnit(product)
     ? quantityText(quantity)
     : quantityLabel({ product, quantity });
@@ -118,7 +116,7 @@ export function renderRecordedGroups(
   const loose = extras.filter((extra) => !known.has(extra.listId)).map(pickText);
   return html`<dl class="recorded-line">
       ${group(t("table.split_quantity"), [amount])}${groups}${unlisted}
-      ${loose.map((value) => html`<dd class="recorded-value">${value}</dd>`)}
+      ${loose.length === 0 ? nothing : group(t("modifier.recorded_extras"), loose)}
       ${selection?.note ? group(t("line.note.button"), [selection.note], "recorded-value recorded-note") : nothing}
     </dl>
     <slot class="recorded-tools" name="line-details"></slot>`;

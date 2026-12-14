@@ -1620,7 +1620,8 @@ and **Separate receipt** otherwise. Press **Pay** with the amount shown, then ch
 For a card tip on this payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
-dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
+dishes. Extra amounts are for one dish. You might see `2 × Olives` or `0.25 kg Cheese` even when
+the row holds several portions. Tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Each set menu has its own price row. Its dishes show
 any supplements and paid extras. Choose every dish in a set menu to pay for it together.
 Tap **Pay for …** when it shows the price of the selected dishes. At a venue that takes tips, on a
@@ -1631,7 +1632,8 @@ their new bill groups and prices them. A set menu shows its price once, with any
 extras beside the dishes. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
 Choosing every dish left to pay pays the whole bill. After an Items payment at a table confirms,
-**Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
+**Paid** shows the guest's dishes and what remains. A measured dish keeps its unit, for example
+`250 ml Juice`. Choose **Next guest: choose dishes** to pick
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
 return to the order. After charging for dishes on a sent Counter order, **Paid** shows the paid
 order number and the dishes left on the original. Press **Handed over** when you hand over the

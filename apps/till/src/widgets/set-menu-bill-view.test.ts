@@ -1,9 +1,13 @@
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, type PendingDiscountView } from "@waitron/shared";
-import { courses, daily, special } from "../../test/set-menu-widgets.js";
+import { courses, daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import type { BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import {
+  tableSetMenuBill,
+  type BillMenu,
+  type TableSetMenuBill,
+} from "../state/table-set-menu-bill.js";
 import type { BillDiscountsView, TillBillDiscountRow } from "./bill-discount-row.js";
 import { TillSetMenuBillView } from "./set-menu-bill-view.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -54,6 +58,17 @@ async function mountBill(count: number, theme?: "light" | "dark") {
     theme,
   );
 }
+
+it("shows the unit on an unsent weighed dish in the bill view", async () => {
+  const dish = {
+    ...seaBass,
+    product: { ...seaBass.product, pricingUnit: "weight" as const },
+    quantity: "0.500",
+  };
+  const bill = tableSetMenuBill({ total: "0.00" }, [], [dish], undefined, [], () => "");
+  const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", { bill });
+  expect(el.shadowRoot!.querySelector("[data-bill-dish] .quantity")?.textContent).toBe("0.5 kg");
+});
 
 it("shows the options, unfilled places and a charged cancellation in the itemised review", async () => {
   const { el } = await mountBill(6);
@@ -109,7 +124,8 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     const price = other!.querySelector(".amount")!;
     const nameStart = name.getBoundingClientRect().left;
     expect(menu.getBoundingClientRect().left).toBe(nameStart);
-    expect(plate!.querySelector(".name")!.getBoundingClientRect().left).toBeGreaterThan(nameStart);
+    const indent = plate!.querySelector(".name")!.getBoundingClientRect().left - nameStart;
+    expect(indent).toBeGreaterThan(0);
     expect(getComputedStyle(name).fontSize).toBe("15px");
     expect(getComputedStyle(name).fontWeight).toBe("500");
     expect(getComputedStyle(price).fontWeight).toBe("400");
@@ -120,6 +136,20 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
     expect(getComputedStyle(options).fontWeight).toBe("400");
+
+    const bill = el.bill!;
+    el.bill = {
+      ...bill,
+      other: [{ ...bill.other[0]!, quantity: decimal("250"), unitName: { en: "ml" } }],
+    };
+    await el.updateComplete;
+    const left = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().left;
+    const menuStart = left("[data-bill-menu] > .row .name");
+    expect(left("[data-bill-dish]:not(.plate) .name")).toBe(menuStart);
+    expect([
+      left("[data-bill-dish].plate .name") - menuStart,
+      left(".free .name") - menuStart,
+    ]).toEqual([indent, indent]);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }

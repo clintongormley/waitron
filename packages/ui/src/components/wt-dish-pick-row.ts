@@ -18,9 +18,10 @@ export class WtDishPickRow extends LitElement {
       }
 
       .row {
+        --dish-pick-quantity-track: fit-content(40%);
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+        grid-template-columns: auto var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
         align-items: center;
         gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -150,6 +151,11 @@ export class WtDishPickRow extends LitElement {
         font-variant-numeric: tabular-nums;
       }
 
+      #dish-quantity {
+        min-inline-size: var(--wt-space-5);
+        overflow-wrap: anywhere;
+      }
+
       #dish-amount {
         text-align: end;
       }
@@ -189,7 +195,9 @@ export class WtDishPickRow extends LitElement {
     const content = html` <span part="mark" aria-hidden="true"
         ><wt-icon name="choice-check"></wt-icon
       ></span>
-      <span id="dish-quantity" ?hidden=${this.quantity === ""}>${this.quantity}</span>
+      <span id="dish-quantity" part="quantity" ?hidden=${this.quantity === ""}
+        >${this.quantity}</span
+      >
       <span class="words">
         <span id="dish-label">${this.label}</span>
         <span id="dish-description" part="description">${this.description}</span>

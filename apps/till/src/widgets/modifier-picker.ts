@@ -133,6 +133,7 @@ export class TillModifierPicker extends LitElement {
    * it is empty, which is how "the operator deliberately picked nothing" is told from a fresh open:
    * a fresh open seeds the offer's defaults, a reopen never does. */
   @property({ attribute: false }) initialSelections?: LineSelection;
+  @property({ attribute: false }) recordedExtraLabel?: (extra: SelectedExtra) => string | undefined;
   @property({ attribute: false }) filters: MenuFilters = EMPTY_MENU_FILTERS;
   @state() private removedDefaults: string[] = [];
 
@@ -695,7 +696,12 @@ export class TillModifierPicker extends LitElement {
       onClosed: (event) => this.#closed(event),
       inert: !adding && this.disabled,
       choices: this.readOnly
-        ? renderRecordedGroups(this.product, this.quantity, this.initialSelections)
+        ? renderRecordedGroups(
+            this.product,
+            this.quantity,
+            this.initialSelections,
+            this.recordedExtraLabel,
+          )
         : html`${
             (this.product.variants?.length ?? 0) > 0 && variants.length === 0
               ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`

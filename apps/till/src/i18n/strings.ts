@@ -863,6 +863,7 @@ export const en = {
   "modifier.no_compatible_size":
     "No size matches the active allergen filter: close this and change the filter on the menu to add this dish.",
   "modifier.remove_extras_question": "These extras do not match the allergen filter. Remove them?",
+  "modifier.recorded_extras": "Extras",
   "modifier.remove_extras_continue": "Remove extras and continue",
   "modifier.remove_extras_dont_add": "Don't add {dish}",
   "modifier.selection_changed": "A selected extra is no longer available.",
@@ -3957,6 +3958,7 @@ export const es: Record<StringKey, string> = {
     "Ningún tamaño cumple el filtro de alérgenos activo: cierra esta pantalla y cambia el filtro en la carta para añadir este plato.",
   "modifier.remove_extras_question":
     "Estos extras no cumplen el filtro de alérgenos. ¿Quieres quitarlos?",
+  "modifier.recorded_extras": "Extras",
   "modifier.remove_extras_continue": "Quitar extras y continuar",
   "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed": "Un extra seleccionado ya no está disponible.",

@@ -48,7 +48,7 @@ it.each(["loaded", "fallback", "unread"] as const)(
         el
           .shadowRoot!.querySelector('[data-sent-fallback-line="stored-dish"]')!
           .textContent!.replace(/\s+/g, " "),
-      ).toContain("Recorded dish ×2");
+      ).toContain("2 × Recorded dish");
     }
     await openPartyMenu(el);
     expect(
