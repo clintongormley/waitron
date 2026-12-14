@@ -423,6 +423,51 @@ describe("A669 allergy dialog", () => {
       ticks: [{ line: { kind: "draft", id: "new" }, guestIndex: 0 }],
     });
   });
+  it.each([
+    [390, 100, "en"],
+    [390, 100, "es"],
+    [320, 130, "en"],
+    [320, 130, "es"],
+  ] as const)(
+    "keeps whole allergen and kind words at %i px, %i percent text, %s",
+    async (width, scale, locale) => {
+      await pageAt(width, 844, scale);
+      onTestFinished(resetPage);
+      setLocale(locale);
+      const el = await mount();
+      await click(el, "[data-allergies]");
+      const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
+      const badWords: string[] = [];
+      const checkWords = () => {
+        for (const button of grid.querySelectorAll("button")) {
+          const label = [...button.querySelector("span")!.childNodes].find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+          )!;
+          const box = button.getBoundingClientRect();
+          for (const word of label.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(label, word.index);
+            range.setEnd(label, word.index + word[0].length);
+            const rects = range.getClientRects();
+            if (rects.length !== 1 || rects[0]!.right > box.right || rects[0]!.left < box.left) {
+              badWords.push(
+                `${button.getAttribute("aria-pressed")}: ${word[0]} (${rects[0]?.width}px in ${box.width}px)`,
+              );
+            }
+          }
+        }
+      };
+      checkWords();
+      for (const button of [...grid.querySelectorAll<HTMLElement>("[data-code]")]) {
+        button.click();
+        await el.updateComplete;
+      }
+      await click(el, '[data-kind="macadamia"]');
+      await click(el, '[data-kind="wheat"]');
+      checkWords();
+      expect(badWords).toEqual([]);
+    },
+  );
   it("offers only new whole lines, shows extra nutrition separately and explains clashes by code", async () => {
     const el = await mount("allergies");
     const results = confirmations(el);
