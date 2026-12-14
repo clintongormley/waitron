@@ -196,10 +196,11 @@ it("refuses a malformed recovery code before deriving the new PIN", async () => 
 it("acknowledges missing and ineligible people and limits sends for a person across tills", async () => {
   const app = mountApp(undefined, pinRecovery);
   const cookie = await tillCookie();
+  const missingId = randomUUID();
   const [active, suspended, withoutPin] = await seedPersons(suite.db, [
     {
       displayName: "Active colleague",
-      email: "active-recovery@example.test",
+      email: `${missingId}@pin-recovery.invalid`,
       pinHash: hashPin("1234"),
       role: "staff",
     },
@@ -216,8 +217,12 @@ it("acknowledges missing and ineligible people and limits sends for a person acr
       role: "staff",
     },
   ]);
+  const { code } = await withTransaction(suite.db, (tx) =>
+    issueAccountAction(tx, { personId: active!.id, purpose: "pin_recovery", keyRing }),
+  );
+  expect((await recover(app, "check", cookie, { personId: missingId, code })).status).toBe(400);
   const before = await suite.db.select({ id: outgoingMail.id }).from(outgoingMail);
-  for (const personId of [randomUUID(), suspended!.id, withoutPin!.id, active!.id]) {
+  for (const personId of [missingId, suspended!.id, withoutPin!.id, active!.id]) {
     const started = performance.now();
     const response = await recover(app, "request", cookie, { personId });
     expect(performance.now() - started).toBeGreaterThanOrEqual(15);

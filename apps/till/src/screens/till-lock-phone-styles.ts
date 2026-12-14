@@ -7,6 +7,14 @@ export const tillLockPhoneStyles = css`
       min-block-size: 0;
     }
 
+    .pin-screen:has(.submit):has(.recovery-link) {
+      --pin-space-reduction: clamp(
+        0px,
+        calc((700px - 100dvh + var(--wt-till-page-bottom, 0px)) / 3),
+        var(--wt-space-5)
+      );
+    }
+
     /* The notice has the loose space. The pad can give up room after that space runs out. */
     .pin-screen .pad-wrap {
       --pin-key-min: max(
@@ -24,8 +32,13 @@ export const tillLockPhoneStyles = css`
 
     .pin-screen .switch-place {
       padding-block-start: max(
-        var(--wt-space-3),
-        calc(var(--wt-space-6) - var(--wt-till-page-bottom, 0px) / 8)
+        0px,
+        calc(
+          max(var(--wt-space-3), var(--wt-space-6) - var(--wt-till-page-bottom, 0px) / 8) - var(
+              --pin-space-reduction,
+              0px
+            )
+        )
       );
     }
 
@@ -42,7 +55,7 @@ export const tillLockActionStyles = css`
   .actions {
     display: flex;
     gap: var(--wt-space-2);
-    margin-top: var(--wt-space-3);
+    margin-top: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
   }
 
   .actions wt-button {
@@ -50,14 +63,8 @@ export const tillLockActionStyles = css`
     min-inline-size: 0;
   }
 
-  .actions .cancel::part(button),
-  .actions .recovery-link::part(button) {
+  .actions .cancel::part(button) {
     overflow-wrap: anywhere;
-  }
-
-  .actions:has(.recovery-link) .cancel::part(button),
-  .actions .recovery-link::part(button) {
-    padding-inline: var(--wt-space-1);
   }
 
   .pin-screen .actions wt-button::part(button) {
@@ -68,10 +75,6 @@ export const tillLockActionStyles = css`
     .actions .submit {
       flex: none;
     }
-
-    .actions:has(.recovery-link) .cancel {
-      flex-grow: 1.3;
-    }
   }
 
   .recovery-link,
@@ -79,8 +82,14 @@ export const tillLockActionStyles = css`
     align-self: center;
   }
 
-  .recovery-link {
+  .recovery-link,
+  .recovery-back {
     --wt-action-text: var(--wt-color-primary-text);
+  }
+
+  .recovery-back {
+    align-self: start;
+    margin-block-end: var(--wt-space-6);
   }
 
   .recovery-initials {

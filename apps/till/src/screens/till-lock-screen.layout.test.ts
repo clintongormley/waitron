@@ -97,9 +97,13 @@ it.each([
   expect(
     el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(620);
-  expect(
-    el.shadowRoot!.querySelector(".recovery-link")!.getBoundingClientRect().bottom,
-  ).toBeLessThanOrEqual(620);
+  const recovery = el.shadowRoot!.querySelector(".recovery-link")!.getBoundingClientRect();
+  const screen = el.shadowRoot!.querySelector(".pin-screen")!.getBoundingClientRect();
+  expect(recovery.bottom).toBeLessThanOrEqual(620);
+  expect(recovery.bottom).toBeLessThanOrEqual(
+    el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().top,
+  );
+  expect(recovery.x + recovery.width / 2).toBeCloseTo(screen.x + screen.width / 2, 0);
   if (!withLogo)
     expect(
       el.shadowRoot!.querySelector("[data-switch-device]")!.getBoundingClientRect().bottom,

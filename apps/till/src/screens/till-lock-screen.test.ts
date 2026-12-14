@@ -115,10 +115,22 @@ describe("till-lock-screen", () => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));
     setLocale("en-GB");
+    let advance = 0;
+    const now = performance.now.bind(performance);
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now() + advance);
+    onTestFinished(() => clock.mockRestore());
     const requests: unknown[] = [];
+    let failSave!: (response: Response) => void;
+    const failedSave = new Promise<Response>((resolve) => (failSave = resolve));
+    let saves = 0;
     const api = new TillApi("", async (url, init) => {
       if (url === "/api/staff") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
+      if (url === "/api/session")
+        return Response.json(
+          { error: { code: "pin.throttled", params: { retryAfterSeconds: 120 } } },
+          { status: 429 },
+        );
       const step = String(url).match(
         /^\/api\/session\/pin-recovery\/(request|check|complete)$/,
       )?.[1];
@@ -127,33 +139,60 @@ describe("till-lock-screen", () => {
       requests.push([step, body]);
       if (step === "check" && body.code !== "024680")
         return Response.json({ error: { code: "account_action.invalid" } }, { status: 400 });
+      if (step === "complete" && !visit && ++saves === 1) return failedSave;
       return new Response(null, { status: step === "request" ? 202 : 204 });
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
     const person = visit ? ben : ana;
     if (visit) await page.getByRole("button", { name: /Someone else/ }).click();
     await page.getByRole("button", { name: person.displayName, exact: true }).click();
+    if (!visit) {
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: t("action.login") }).click();
+      await expect.element(page.getByText(t("pin.throttled"))).toBeVisible();
+    }
     await page.getByRole("button", { name: "Forgot PIN?" }).click();
     await expect.element(page.getByText("Type the code from your email")).toBeVisible();
     await userEvent.keyboard("111111");
     await expect
       .element(page.getByText("This code is incorrect or no longer valid."))
       .toBeVisible();
-    await page.getByRole("button", { name: "Send a new code" }).click();
+    await expect.element(page.getByRole("button", { name: /^Send a new code in/ })).toBeDisabled();
+    advance = 61_000;
+    await page.getByRole("button", { name: "Send a new code", exact: true }).click();
     await expect.element(page.getByText("Type the code from your email")).toBeVisible();
     await userEvent.keyboard("024680");
-    await expect.element(page.getByRole("heading", { name: t("visit.new_pin") })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: person.displayName })).toBeVisible();
+    await expect.element(page.getByText(t("visit.new_pin"))).toBeVisible();
     await userEvent.keyboard("1357");
     await page.getByRole("button", { name: "Next", exact: true }).click();
+    if (visit) {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect.element(page.getByText(t("visit.new_pin"))).toBeVisible();
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    }
     await userEvent.keyboard("1357");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    if (!visit) {
+      const back = page
+        .getByRole("button", { name: "Back", exact: true })
+        .element() as HTMLButtonElement;
+      expect.soft(back.disabled).toBe(true);
+      failSave(Response.json({ error: { code: "server.internal" } }, { status: 500 }));
+      await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+      await save.click();
+    }
     await expect.element(page.getByRole("button", { name: t("action.login") })).toBeVisible();
+    await expect.element(page.getByText(t("visit.pin_changed"))).toBeVisible();
     expect(el.shadowRoot!.querySelector("till-account-visit")).toBeNull();
     expect(requests).toEqual([
       ["request", { personId: person.personId }],
       ["check", { personId: person.personId, code: "111111" }],
       ["request", { personId: person.personId }],
       ["check", { personId: person.personId, code: "024680" }],
+      ...(!visit ? [["complete", { personId: person.personId, code: "024680", pin: "1357" }]] : []),
       ["complete", { personId: person.personId, code: "024680", pin: "1357" }],
     ]);
   });

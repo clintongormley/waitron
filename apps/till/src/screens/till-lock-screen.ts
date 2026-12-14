@@ -156,7 +156,7 @@ export class TillLockScreen extends LitElement {
       .logo-place {
         display: flex;
         justify-content: center;
-        margin-block-end: var(--wt-space-4);
+        margin-block-end: max(0px, calc(var(--wt-space-4) - var(--pin-space-reduction, 0px)));
       }
 
       .logo-place:has(> wt-venue-logo[failed]) {
@@ -179,7 +179,7 @@ export class TillLockScreen extends LitElement {
       }
 
       .pin-status {
-        block-size: var(--wt-till-pin-status-height);
+        block-size: calc(var(--wt-till-pin-status-height) - var(--pin-space-reduction, 0px));
         flex: none;
         margin-block-end: var(--wt-space-3);
         line-height: 1.35;
@@ -357,6 +357,7 @@ export class TillLockScreen extends LitElement {
   /** A `pin.throttled` back-off. */
   readonly #throttle = new CountdownController(this);
   readonly #recoveryWait = new CountdownController(this);
+  readonly #resendWait = new CountdownController(this);
   readonly #boxCheck = new CountdownController(this);
   #connection = 0;
   /** Advanced by Cancel and by leaving the page, so a sign-in still waiting to be sent is dropped. */
@@ -665,6 +666,7 @@ export class TillLockScreen extends LitElement {
       person,
       api: this.api,
       wait: this.#recoveryWait,
+      resend: this.#resendWait,
       redraw: () => this.requestUpdate(),
       done: (saved) => {
         this.recovery?.dispose();
@@ -952,6 +954,17 @@ export class TillLockScreen extends LitElement {
           @pad-escape=${() => pressIfEnabled(this.#button(".cancel"))}
         ></till-numeric-pad>
       </div>
+      ${
+        this.deviceId === undefined
+          ? nothing
+          : html`<wt-button
+              class="recovery-link"
+              variant="ghost"
+              .disabled=${this.signingIn}
+              @click=${() => this.#recoverPin(person)}
+              >${t("pin_recovery.forgot")}</wt-button
+            >`
+      }
       <div class="actions">
         <wt-button
           class="cancel"
@@ -962,17 +975,6 @@ export class TillLockScreen extends LitElement {
         >
           ${t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
-        ${
-          this.deviceId === undefined
-            ? nothing
-            : html`<wt-button
-                class="recovery-link"
-                variant="ghost"
-                .disabled=${this.signingIn}
-                @click=${() => this.#recoverPin(person)}
-                >${t("pin_recovery.forgot")}</wt-button
-              >`
-        }
         <wt-button
           class="submit"
           data-buzz-on-click

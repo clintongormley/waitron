@@ -13,11 +13,11 @@ export const emailCodeDotsStyles = css`
     display: grid;
     place-items: center;
     inline-size: min(13%, var(--wt-tap-min));
-    block-size: var(--wt-tap-min);
+    block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     font-weight: var(--wt-font-weight-bold);
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-xl);
   }
 `;
 
