@@ -651,7 +651,11 @@ describe("A773 pass screen: app", () => {
     expect(screen!.serverOrigin).toBe(location.origin);
     expect(boardOf(el)).not.toBeNull();
     expect(boardOf(el)!.shadowRoot!.querySelector("[data-pass-fire]")).toBeNull();
-    expect(deviceHeader(el)?.shadowRoot?.querySelector("[data-kitchen-stations]")).toBeNull();
+    const header = deviceHeader(el)!.shadowRoot!;
+    await userEvent.click(
+      header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
+    );
+    expect(header.querySelector("[data-kitchen-stations]")).toBeNull();
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
   });
 

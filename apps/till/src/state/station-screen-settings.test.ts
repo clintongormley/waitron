@@ -19,6 +19,7 @@ it("keeps saved Control and Off through a permission or availability change", ()
   onTestFinished(() => localStorage.removeItem(kitchenDeviceStorageKey("stationSettings", scope)!));
   const first = new StationScreenSettings();
   first.resolve(scope, [station, prep], true);
+  first.choose("kitchen", "control");
   first.choose("prep", "off");
   const reload = (canControl: boolean, available = true) =>
     new StationScreenSettings()
@@ -33,4 +34,13 @@ it("keeps saved Control and Off through a permission or availability change", ()
   expect(reload(true)).toEqual(["control", "off"]);
   expect(reload(true, false)).toEqual(["control"]);
   expect(reload(true)).toEqual(["control", "off"]);
+});
+
+it("applies the current permission to a station with no saved choice", () => {
+  const key = kitchenDeviceStorageKey("stationSettings", scope)!;
+  localStorage.removeItem(key);
+  onTestFinished(() => localStorage.removeItem(key));
+  const choices = new StationScreenSettings();
+  expect(choices.resolve(scope, [station], false)[0]?.role).toBe("watch");
+  expect(choices.resolve(scope, [station], true)[0]?.role).toBe("control");
 });

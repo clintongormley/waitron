@@ -1632,7 +1632,9 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   it("Station settings restores the watched Pass display after a brief read failure", async () => {
     vi.useFakeTimers();
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const stations = [available("st-1", "Kitchen", kitchenQueue)];
     const getDeviceStationWatchBoard = vi
       .fn()
