@@ -3,16 +3,13 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
-  devices,
   incidents,
   invoiceCorrections,
   sales,
   refunds,
   tenders,
   withFoldedPersonChanges,
-  withTransaction,
 } from "@waitron/db";
-import { createPrinter } from "@waitron/printing";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -29,7 +26,10 @@ import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-ca
 import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
 import { replaceRefused } from "./testing/customer-fix.js";
-import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import {
+  giveTheSecondTillAPrinter,
+  letTheTillPrintReceipts,
+} from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
@@ -441,25 +441,6 @@ async function letTheBoxEmail(): Promise<TenderRefundDeps> {
   await inTx(v, (tx) => setReceiptContact(tx, "venue@example.test"));
   onTestFinished(() => inTx(v, (tx) => setReceiptContact(tx)));
   return { ...v.deps, invoiceEmailAvailable: () => Promise.resolve(true) };
-}
-/** Gives the second till a receipt printer of its own until the case ends; the printer. It
- * shares the first till's profile, which `letTheTillPrintReceipts` lets print receipts. */
-async function giveTheSecondTillAPrinter() {
-  const printer = await withTransaction(v.db, (tx) =>
-    createPrinter(tx, { name: "Terrace receipts", transport: "cloud_poll", pollId: randomUUID() }),
-  );
-  const [{ receiptPrinterId }] = (await v.db
-    .select({ receiptPrinterId: devices.receiptPrinterId })
-    .from(devices)
-    .where(eq(devices.id, v.device2Id))) as [{ receiptPrinterId: string | null }];
-  onTestFinished(async () => {
-    await v.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, v.device2Id));
-  });
-  await v.db
-    .update(devices)
-    .set({ receiptPrinterId: printer.id })
-    .where(eq(devices.id, v.device2Id));
-  return printer;
 }
 /** The replacement of the receipt `saleId` once AEAT has refused it, delivered to nobody. */
 const replace = async (saleId: SaleId) =>
@@ -1003,7 +984,7 @@ describe("automatic filing of a correction whose money is all back", () => {
 
   it("prints on the receipt printer of the till whose Check again files the correction, not of the till that opened it, and says it filed it", async () => {
     const first = await letTheTillPrintReceipts(v);
-    const second = await giveTheSecondTillAPrinter();
+    const second = await giveTheSecondTillAPrinter(v);
     const t = await paidOnTheReader();
     const correctionId = await open(t.saleId, "10.00");
     v.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
@@ -1035,7 +1016,7 @@ describe("automatic filing of a correction whose money is all back", () => {
 
   it("prints on the receipt printer of the till whose card refund files the correction, and says it filed it only to the request that did", async () => {
     await letTheTillPrintReceipts(v);
-    const second = await giveTheSecondTillAPrinter();
+    const second = await giveTheSecondTillAPrinter(v);
     const t = await paidOnTheReader();
     const correctionId = await open(t.saleId, "10.00");
     const cookie = await inTx(v, (tx) => adminTillCookie(tx, v, true));

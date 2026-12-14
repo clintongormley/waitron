@@ -13,7 +13,10 @@ import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testin
 import { inTx, send } from "./testing/bill-venue.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { replaceRefused } from "./testing/customer-fix.js";
-import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import {
+  giveTheSecondTillAPrinter,
+  letTheTillPrintReceipts,
+} from "./testing/receipt-printing-till.js";
 import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
@@ -337,6 +340,39 @@ describe("the deposit's card refund failing, then File now", () => {
         { medium: "email", recipient: "table@example.test" },
       ]);
       expect(printJobCount()).toBe(printedBefore);
+    });
+
+    it("prints the deposit's credit on the till whose Check again files it, not the till that opened the correction, emailing nothing", async () => {
+      const { saleId, advanceId, printer } = await emailedThenPressed(leaveRefundUncertain);
+      const second = await giveTheSecondTillAPrinter(venue());
+      const [leg] = venue().db.all<{ id: string }>(
+        sql`select id from refunds where state = 'pending'`,
+      );
+      venue().card.scriptLookups({
+        kind: "match",
+        providerRefundRef: `confirmed-${leg!.id}`,
+        outcome: "completed",
+        providerStatus: "succeeded",
+      });
+      const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue(), true));
+
+      const retried = await send(
+        mailApp,
+        cookie,
+        "POST",
+        `/api/tender-refunds/${leg!.id}/retry`,
+        {},
+      );
+      expect(retried).toMatchObject({ status: 200, json: { filedCorrection: true } });
+
+      const credits = await correctivesAgainst(advanceId);
+      expect(credits).toHaveLength(1);
+      expect(second.id).not.toBe(printer.id);
+      const [, change] = await correctivesAgainst(saleId);
+      for (const { id } of [credits[0]!, change!]) {
+        expect(printJobsOf(id)).toEqual([{ kind: "document", printerId: second.id, copy: 0 }]);
+        expect(deliveriesOf(id)).toEqual([]);
+      }
     });
 
     it("emails the credit of the deposit's replacement, itself never sent, to where the deposit's receipt went, printing nothing, when the background check files it", async () => {

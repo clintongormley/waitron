@@ -23,7 +23,7 @@ import {
   seriesId as brandSeriesId,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import { AppError, type SaleId } from "@waitron/shared";
+import { AppError, type DeviceOrigin, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
@@ -91,7 +91,7 @@ export async function creditWholeInvoice(
   await requireEconomicWrite(tx, cfg, deps.admission);
   const corrective = await creditToZero(tx, deps, cfg, invoice, authz, {
     ...credit,
-    personAsked: true,
+    askedAt: cfg.origin,
   });
   await settleSale(tx, { saleId: invoice.id, tenders: [] });
   return corrective;
@@ -110,7 +110,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
- * goes out as `credit.personAsked` says.
+ * prints at `credit.askedAt`'s device or, for a background pass, goes out as that function sends it.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit, and the caller checks the economic write
  * (`requireEconomicWrite`). Answers the corrective's id.
@@ -124,8 +124,8 @@ export async function creditToZero(
   credit: {
     reason: "article_80" | "other";
     personId: string;
-    /** A person at a till is waiting on this filing, rather than a background pass. */
-    personAsked: boolean;
+    /** The device of the person at a till waiting on this filing; null for a background pass. */
+    askedAt: DeviceOrigin | null;
   },
 ): Promise<SaleId> {
   const target = await correctionTargetFor(tx, invoice.id);
@@ -177,13 +177,13 @@ export async function creditToZero(
   await deliverPartialCorrective(
     tx,
     deps,
-    cfg,
+    credit.askedAt === null ? cfg : { ...cfg, origin: credit.askedAt },
     { saleId: corrective.saleId, fullInvoice },
     {
       id: corrective.saleId,
       requestedBy: credit.personId,
       delivery: way,
-      personAsked: credit.personAsked,
+      personAsked: credit.askedAt !== null,
     },
   );
   return corrective.saleId;
