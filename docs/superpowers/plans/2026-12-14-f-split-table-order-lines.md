@@ -53,13 +53,15 @@ paths. Check the reported test counts and keep the assertions.
    for `lines` and `products` and a lazy `draftAllergyMark: (line) => this.#draftDishes.draftAllergyMark(line)`
    so construction never reads the later field. Check for replaced line and product arrays at lookup time so clicks can read them
    before redraw. Keep recorded names before live names and the picker’s supplied bill lines.
-   Keep `dishSources` and the gross
-   rebuild trigger in the screen, with the rebuild before Pay refresh.
+   Keep the first match for each key and look up the offer before the product ID.
+   Check those two rules separately in a disposable checkout with duplicate keys and
+   different products for the two keys. Keep `dishSources` and the gross rebuild trigger
+   in the screen, with the rebuild before Pay refresh.
 
    Run the `till-table-order-screen.*.test.ts` files for `sent-change` (a station that forbids
    changes blocks Change, including an extra’s station), `sent-actions` (retained Discount uses
    newly read lines before redraw). These two suites check the refresh when lines change.
-   Run `panel-total` for the rebuild before Pay reads the totals (different revisions show €10),
+   Also run `panel-total` (rebuild before Pay reads totals, €10 for different revisions),
    `move-dishes` (recorded extra names, raw ID fallback and measured weight, plus a discount reread
    splitting two picked portions), `split-table` (set-menu contents distinguish identical dishes
    and Held includes the course), `sent-fallback` (recorded names and nutrition on read-only rows)
