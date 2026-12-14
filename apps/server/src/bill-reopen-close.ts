@@ -18,7 +18,6 @@ import {
   enqueueReceiptReprint,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readSettledTicket } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -52,7 +51,6 @@ export async function closeReopenedBill(
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
-  if (reopening.partyId !== null) await requireReopenedBillParty(tx, reopening.partyId, billId);
   const change = await changeSinceLastClose(tx, deps, cfg, billId);
   if (how === "unchanged" && change.changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
