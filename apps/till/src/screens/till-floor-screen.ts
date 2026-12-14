@@ -28,7 +28,7 @@ import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overvi
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
-  ZonePageSwipe,
+  AllZonesPaging,
   floorZoneDots,
   floorZonePagingStyles,
   swipeRooms,
@@ -287,7 +287,7 @@ export class TillFloorScreen extends LitElement {
         this.#tableDialogs.showDetails(tableId, restoreFocus, draft),
     );
     const page = (direction: -1 | 1) => this.#pageZone(direction);
-    new ZonePageSwipe(this, () => this.shadowRoot?.querySelector("[data-all-zones-paging]"), page);
+    new AllZonesPaging(this, () => this.shadowRoot?.querySelector("[data-all-zones-paging]"), page);
     new ZonePageKeys(this, page);
   }
 

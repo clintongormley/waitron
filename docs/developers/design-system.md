@@ -1167,7 +1167,7 @@ The till draws them at phone width on every floor page (a room's map, a zone sho
 zones) and on a counter's list, at the two ends of its paging dots line above the bottom bar
 (`floorZoneDots` in `apps/till/src/screens/floor-zone-paging.ts`); a wider till draws the dots
 alone. The pages run All zones (where the device has a seating area), the seating areas, then the device's counters, and wrap round
-(`zoneCycle` and `zoneStep`). `ZonePageSwipe(host, watched, page)` pages on a sideways swipe that
+(`zoneCycle` and `zoneStep`). `AllZonesPaging(host, watched, page)` pages on a sideways swipe that
 starts on the background of the element `watched()` returns, not on a control, row, card or sheet;
 that element needs `touch-action: pan-y`. `ZonePageKeys(host, page)` pages on Left and Right while
 `host` is shown and not inert and the focus is outside a text field, menu, dialog or table; it takes

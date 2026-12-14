@@ -23,7 +23,7 @@ import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { RefusalFoot } from "../widgets/refusal-box.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
-import { ZonePageSwipe, ZonePageKeys } from "./floor-zone-paging.js";
+import { AllZonesPaging, ZonePageKeys } from "./floor-zone-paging.js";
 import { orderColumnWidth } from "./order-column-styles.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
@@ -121,7 +121,7 @@ export class TillCounterFloor extends LitElement {
           cancelable: true,
         }),
       );
-    new ZonePageSwipe(this, () => this.renderRoot.querySelector<HTMLElement>(".list"), page);
+    new AllZonesPaging(this, () => this.renderRoot.querySelector<HTMLElement>(".list"), page);
     new ZonePageKeys(this, page);
   }
 

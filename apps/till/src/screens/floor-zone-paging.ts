@@ -172,7 +172,7 @@ export class ZonePageSlide implements ReactiveController {
 
 /** Pages by a pan that starts on the background of the element `watched` finds, not on a card or a
  * control. */
-export class ZonePageSwipe implements ReactiveController {
+export class AllZonesPaging implements ReactiveController {
   #gestures?: Gestures;
   #on?: HTMLElement;
 
