@@ -209,7 +209,7 @@ export class TillBasket extends LitElement {
     return stationMove(
       line,
       adjustableListing(this.store, this.stationMoveLines, this.orderInFlight),
-      this.#lineName(line),
+      () => this.#lineName(line),
     );
   }
 

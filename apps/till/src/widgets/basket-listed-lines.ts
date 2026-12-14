@@ -21,7 +21,7 @@ export function listedDishes(
 export const lineIdsOf = (dishes: readonly TabLine[]) =>
   dishes.length > 1 ? { lineIds: dishes.map((dish) => dish.id) } : {};
 
-export function stationMove(line: OrderLine, listing: StoredLines | null, name: string) {
+export function stationMove(line: OrderLine, listing: StoredLines | null, name: () => string) {
   const dishes =
     listing === null
       ? null
@@ -38,7 +38,7 @@ export function stationMove(line: OrderLine, listing: StoredLines | null, name: 
         workingOrderId: listing.orderId,
         lineId: dishes[0]!.id,
         ...lineIdsOf(dishes),
-        name,
+        name: name(),
         stationId: dishes[0]!.stationId,
         counter: true as const,
       }
