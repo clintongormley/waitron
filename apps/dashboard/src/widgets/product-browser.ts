@@ -1,6 +1,5 @@
 import { categoryColor, type CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
-import { routingPreviewStyles } from "@waitron/venue-service/dashboard/routing-preview";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -49,8 +48,6 @@ import { categoryTree } from "./classification-fields.js";
 import "./category-color-form.js";
 import { menuColourUsers } from "./menu-colour-choices.js";
 import { refusalText } from "./delete-refusal.js";
-import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
-import { FirstListRead } from "./first-list-read.js";
 import { ProductMovePreview } from "./product-move-preview.js";
 import {
   clearProductSearch,
@@ -101,9 +98,7 @@ export class ProductBrowser extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
-    routingPreviewStyles,
-    FirstListRead.styles,
-    dashboardReadNoticeStyles,
+    ProductMovePreview.styles,
     formMessageStyles,
     productListActionFeedbackStyles,
     pageToastStyles,
@@ -123,9 +118,6 @@ export class ProductBrowser extends LitElement {
       }
       .operation-footer {
         width: 100%;
-      }
-      .folder-routing-preview > * {
-        margin-block-start: var(--wt-space-4);
       }
     `,
   ];
@@ -775,7 +767,6 @@ export class ProductBrowser extends LitElement {
             )
               return;
             this.destination = event.detail.value;
-            this.#preview.clear();
             this.#operationScope?.changed();
           }}
         ></wt-combobox>

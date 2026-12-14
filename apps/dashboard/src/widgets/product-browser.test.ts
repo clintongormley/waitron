@@ -6374,6 +6374,61 @@ it("shows grey shapes while a destination's preview loads, never the previous de
   expect(operationConfirm(el)!.disabled).toBe(true);
 });
 
+it("keeps the preview and Move when the same destination is picked again", async () => {
+  const el = await mountBrowser();
+  vi.mocked(el.api.previewProductItemsRouting).mockResolvedValue({
+    moves: [
+      {
+        productId: "cola",
+        productName: "Cola",
+        zoneId: null,
+        zoneName: null,
+        from: null,
+        to: { kind: "station", stationId: "kitchen" },
+        toNoReplacement: false,
+        periodIds: null,
+      },
+    ],
+    stations: [{ id: "kitchen", name: "Kitchen" }],
+    periods: [],
+  });
+  await selectKeys(el, ["folder:d"]);
+  await press(el, "move");
+  const combo = el.shadowRoot!.querySelector("wt-combobox")!;
+  const pick = async (label: string) => {
+    await userEvent.click(combo.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+    await combo.updateComplete;
+    const row = [...combo.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent!.trim() === label,
+    )!;
+    await userEvent.click(row);
+    await el.updateComplete;
+  };
+  const table = () =>
+    el.shadowRoot!.querySelector(
+      '[data-test="folder-routing-preview"] [data-test="routing-preview-table"]',
+    );
+  await pick("Food");
+  await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+  expect(table()).not.toBeNull();
+  await pick("Food");
+  await el.updateComplete;
+  expect(combo.value).toBe("f");
+  expect(table()).not.toBeNull();
+  expect(operationConfirm(el)!.disabled).toBe(false);
+  expect(el.api.previewProductItemsRouting).toHaveBeenCalledOnce();
+});
+
+it("draws a live product update once while no Move window is open", async () => {
+  const el = await mountBrowser();
+  const render = vi.spyOn(el, "render");
+  el.products = [...el.products];
+  await el.updateComplete;
+  await el.updateComplete;
+  expect(render).toHaveBeenCalledOnce();
+  expect(el.api.previewProductItemsRouting).not.toHaveBeenCalled();
+});
+
 it("keeps the folder preview's grey shapes and failed panel a field gap below Destination", async () => {
   const el = await mountBrowser();
   const gap = computedLength(el.shadowRoot!, "var(--wt-space-4)");
