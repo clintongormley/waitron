@@ -101,16 +101,20 @@ as applying to security updates too, so no security-update pull request offers t
 
 ### fflate stays on 0.8.3, 14 December 2026
 
-Dependabot's group #5973 moved fflate from 0.8.3 to 0.8.4; fflate was taken back out of it. In
-0.8.4 the streaming `Zip`, which `apps/server/src/download-archive.ts` uses for the customer-data
-and tax-office downloads, sets each entry's "data descriptor follows" flag (bit 3) in its local
-header but clears it in the central directory, where 0.8.3 sets it in both: a one-entry
-`ZipDeflate` archive read back local flags `1000` and central flags `0` on 0.8.4, `1000` and `1000`
-on 0.8.3. On #5973's review, `zipdetails --exit-bitmask` returned 4 for each streaming archive
-built on 0.8.4 and 0 for 0.8.3's, while Python's `zipfile`, `unzip -t` and `bsdtar` read both.
-0.8.4 also stops wiring an entry it refuses (a name over 65,535 bytes), so pushing to it throws
-`no stream handler` in place of the refusal; four `download-archive.test.ts` cases failed that way.
-`.github/dependabot.yml` ignores fflate 0.8.4 only, so a later release is offered again.
+Dependabot's group #5973 moved fflate from 0.8.3 to 0.8.4; fflate was taken back out of it. In 0.8.4
+the streaming `Zip`, which `apps/server/src/download-archive.ts` uses for the invoice customer-data
+download and the tax-office month download, sets each entry's "data descriptor follows" flag (bit 3)
+in its local header but clears it in the central directory, where 0.8.3 sets it in both: a one-entry
+`ZipDeflate` archive read back flags `0x0008` in the local header and `0x0000` in the central
+directory on 0.8.4, and `0x0008` in both on 0.8.3. On #5973's review, `zipdetails --exit-bitmask`
+returned 4 for each streaming archive built on 0.8.4 and 0 for 0.8.3's, while Python's `zipfile`,
+`unzip -t` and `bsdtar` read both. 0.8.4 also stops wiring an entry it refuses (a name over 65,535
+bytes), so pushing to it throws `no stream handler` in place of the refusal; four
+`download-archive.test.ts` cases failed that way (run 49172213152, job test-server (13)).
+`.github/dependabot.yml` ignores fflate 0.8.4 only, so a later release is offered again. Taking one
+needs `zipdetails --exit-bitmask` to exit 0 on a streaming archive built with it, and, if it still
+leaves a refused entry unwired, a check for the `Zip` callback's error between adding an entry and
+pushing to it, as tried and dropped on #5973.
 
 ### @napi-rs/canvas comes alone, and pdf.js's copy moves with it, 4 December 2026
 
