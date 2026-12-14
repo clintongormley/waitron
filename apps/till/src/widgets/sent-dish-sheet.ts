@@ -111,7 +111,7 @@ export interface SentDishSheetView {
   quantity: string;
   price: string;
   state: TemplateResult | string | typeof nothing;
-  fullyServed: boolean;
+  fullyServed?: boolean;
   /** "n of m served", where it says something. */
   served: string | undefined;
   /** Who at the table is allergic to the dish. */

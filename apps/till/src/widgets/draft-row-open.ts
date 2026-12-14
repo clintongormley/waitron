@@ -25,13 +25,7 @@ import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 
-/**
- * Which new dish's row is open in place, one at a time. A tap on a row opens it and a second tap
- * closes it. The row closes for good once its dish leaves the order, the order is swapped or read
- * again, or it is sending, locked or has an order in flight, or the screen closes it, as holding a
- * row does. Beside a list of sent dishes, the open row is the only one of both: opening either
- * kind closes the other.
- */
+/** Tracks the open draft dish. Opening a draft or sent dish closes the other. */
 export class OpenDraftRow implements ReactiveController {
   #confirmRemove?: OrderLine;
   #opened?: { store: WorkingOrderStore; line: OrderLine; generation: number; group: boolean };
