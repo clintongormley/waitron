@@ -298,30 +298,12 @@ export interface AccountActionCompletion {
   session: ManagementSession | null;
 }
 
-function statusAcceptsPurpose(
-  status: "pending" | "active" | "suspended",
-  purpose: CredentialActionPurpose,
-): boolean {
-  return purpose === "invitation" ? status === "pending" : status === "active";
-}
-
 async function finishClaimedAction(
   tx: Transaction,
   input: CompletionInput,
   personId: string,
   nowIso: string,
 ): Promise<AccountActionCompletion> {
-  const [person] = await tx
-    .select({ email: persons.email, status: persons.status })
-    .from(persons)
-    .where(eq(persons.id, personId));
-  if (
-    person?.email === null ||
-    person === undefined ||
-    !statusAcceptsPurpose(person.status, input.purpose)
-  ) {
-    throw new AppError("account_action.invalid", {});
-  }
   const passwordHash = await hashPasswordAsync(input.password);
   const updated = await tx
     .update(persons)
