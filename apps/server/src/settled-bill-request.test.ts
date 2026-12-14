@@ -120,3 +120,46 @@ it("a bill paid in full, its bill asked for, reads no closed bill's money as it 
   // One: the payment's answer reads the settled bill's balance.
   expect(texts.filter((text) => text.includes(" as owed"))).toHaveLength(1);
 });
+
+it("paying a party's bills one by one reads the settled bills' money only once nothing else owes", async () => {
+  const { partyId, tabId: billA } = await seatedWith(
+    venue,
+    "Octopus",
+    "Croquettes",
+    "Steak",
+    "House salad",
+  );
+  const split = async (lineNo: number) =>
+    (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, billA, [{ lineNo }]))).billId;
+  const bills: [string, string][] = [
+    [billA, "20.00"],
+    [await split(2), "10.00"],
+    [await split(3), "25.00"],
+    [await split(4), "12.00"],
+  ];
+  await requestTheBill(partyId);
+  const closedReads: number[] = [];
+  const prepare = DatabaseSync.prototype.prepare;
+  for (const [billId, amount] of bills) {
+    let reads = 0;
+    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+      this: DatabaseSync,
+      text,
+    ) {
+      if (text.includes(" as owed")) reads += 1;
+      return prepare.call(this, text);
+    });
+    try {
+      await pay(billId, "cash", amount);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await statusOf(venue, billId)).toBe("settled");
+    closedReads.push(reads);
+  }
+
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  // Each payment's answer reads its settled bill's balance; the last payment, with nothing else
+  // left to pay, also reads the other settled bills' money.
+  expect(closedReads).toEqual([1, 1, 1, 2]);
+});

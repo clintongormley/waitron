@@ -251,15 +251,21 @@ export function owing(owed: Decimal): { owed?: string } {
  * received payments no tender names that still hold money, net of completed refunds, and owes
  * what its bill's {@link closedBillMoney} says; an issued, unsettled sale of an order lists its
  * bill's received payments that still hold money, net of completed refunds, and owes its amount
- * due less their applied money.
+ * due less their applied money. `justSettled` is for a sale settled in this transaction, paid in
+ * full: its tenders are new and hold every payment still holding money, so it lists them with
+ * `settledRefunds` alone and owes nothing.
  */
 export async function readReceiptPayments(
   tx: Transaction,
   saleId: SaleId,
   workingOrderId: string | null,
   settled: boolean,
-  settledRefunds: readonly TenderRefund[] = [],
+  {
+    settledRefunds = [],
+    justSettled = false,
+  }: { settledRefunds?: readonly TenderRefund[]; justSettled?: boolean } = {},
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
+  if (justSettled) return listed(await readBillTenderLines(tx, saleId, settledRefunds));
   const tenderLines = async () =>
     readBillTenderLines(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds));
   if (workingOrderId === null) return listed(await tenderLines());

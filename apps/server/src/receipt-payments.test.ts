@@ -622,27 +622,49 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
     });
   });
 
-  it("settling a bill reads no refunds of its brand-new tenders", async () => {
-    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
-    const texts: string[] = [];
-    const prepare = DatabaseSync.prototype.prepare;
-    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
-      this: DatabaseSync,
-      text,
-    ) {
-      texts.push(text);
-      return prepare.call(this, text);
-    });
-    try {
-      await pay(tabId, "card", "30.00");
-    } finally {
-      spy.mockRestore();
-    }
+  it.each([
+    { bill: "unprinted", method: "cash" },
+    { bill: "unprinted", method: "card" },
+    { bill: "printed", method: "cash" },
+    { bill: "printed", method: "card" },
+  ] as const)(
+    "settling a bill ($bill) paid by $method reads no refunds of its brand-new tenders, nor what it owes",
+    async ({ bill, method }) => {
+      const tabId =
+        bill === "printed"
+          ? (await printedBill()).billId
+          : (await seatedWith(venue, "Seafood rice", "Steak")).tabId;
+      const texts: string[] = [];
+      const prepare = DatabaseSync.prototype.prepare;
+      const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+        this: DatabaseSync,
+        text,
+      ) {
+        texts.push(text);
+        return prepare.call(this, text);
+      });
+      try {
+        await pay(tabId, method, "60.00");
+      } finally {
+        spy.mockRestore();
+      }
 
-    expect(texts.some((text) => text.includes('"refunds"."tender_id" is not null'))).toBe(false);
-    expect(
-      texts.some((text) => text.includes('insert into "tenders"')),
-      "the settlement was captured",
-    ).toBe(true);
-  });
+      const saleId = brandSaleId(await saleOf(tabId));
+      expect(await read(saleId, tabId)).toEqual({
+        payments: [expect.objectContaining({ method, amount: "60.00", refunds: [] })],
+      });
+      expect(
+        await inTx(venue, (tx) =>
+          readReceiptPayments(tx, saleId, tabId, true, { justSettled: true }),
+        ),
+      ).toEqual(await read(saleId, tabId));
+      expect(texts.some((text) => text.includes('"refunds"."tender_id" is not null'))).toBe(false);
+      // One: the payment's answer reads the settled bill's balance.
+      expect(texts.filter((text) => text.includes(" as owed"))).toHaveLength(1);
+      expect(
+        texts.some((text) => text.includes('insert into "tenders"')),
+        "the settlement was captured",
+      ).toBe(true);
+    },
+  );
 });

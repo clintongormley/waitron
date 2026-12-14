@@ -15,7 +15,7 @@ import { readPaymentsByBill } from "./bill-payment-rows.js";
 import type { Logger } from "./logger.js";
 import type { PartyCommandArgs } from "./order-group-records.js";
 import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js";
-import { billOwes, readFinishingBills } from "./party-close.js";
+import { readFamilyOwing } from "./party-close.js";
 import "./errors.js";
 
 /**
@@ -81,12 +81,12 @@ export async function clearBillRequestIfPaid(
   const survivor = await survivingParty(tx, partyId);
   const needsQuietStop = settlement !== undefined && survivor.quietSettledAt === null;
   if (survivor.billRequestedAt === null && !needsQuietStop) return;
-  const bills = await readFinishingBills(
+  const { bills, owes } = await readFamilyOwing(
     tx,
     await partyFamily(tx, survivor.id),
     settlement?.paidInFull ? billId : undefined,
   );
-  if (bills.some(billOwes)) return;
+  if (owes) return;
   let paidAt: string | undefined;
   if (needsQuietStop) {
     const paid = settlement.paid || (await familyReceivedPayment(tx, bills, billId));
@@ -117,7 +117,7 @@ export async function clearBillRequestIfPaid(
 
 async function familyReceivedPayment(
   tx: Transaction,
-  bills: Awaited<ReturnType<typeof readFinishingBills>>,
+  bills: Awaited<ReturnType<typeof readFamilyOwing>>["bills"],
   settlingBillId: string,
 ): Promise<boolean> {
   const settled = bills

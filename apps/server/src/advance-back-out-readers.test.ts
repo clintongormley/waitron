@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { readHistoryNodes } from "@waitron/db";
+import { readHistoryNodes, tenders } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { computeCategorySales, currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
@@ -46,8 +46,19 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, exampleTable, advance, payRest, restId, giveBack, numberOf, correctivesAgainst } =
-  advanceBills(() => advanceVenue);
+const {
+  seated,
+  exampleTable,
+  advance,
+  advancesOf,
+  cash,
+  depositCardRefund,
+  payRest,
+  restId,
+  giveBack,
+  numberOf,
+  correctivesAgainst,
+} = advanceBills(() => advanceVenue);
 
 async function read(path: string) {
   const answer = await send(venue().app, venue().cookie, "GET", path);
@@ -371,6 +382,52 @@ describe("a full invoice made from the table's ticket after Give money back", ()
     expect(paper).toEqual({
       total: "16.50",
       payments: [["cash", "16.50", ["5.00", "0.50"]]],
+    });
+    expect(paidOn(paper)).toBe(paper.total);
+  });
+
+  it("a €22.00 card deposit with a €2.00 tip, the tip given back alone on the deposit's own ticket, then €55.00 back on the table: it lists that tip's refund under the deposit's payment", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const paid = await cash(billId, "22.00", {
+      ownReceipt: true,
+      method: "card",
+      entry: "manual",
+      tendered: undefined,
+      addedTip: "2.00",
+      tip: "2.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const [advanceId] = await advancesOf(billId);
+    const [tender] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId!)),
+    );
+    const tipBack = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: tender!.id,
+        appliedAmount: "0.00",
+        tipAmount: "2.00",
+        reason: "Tip keyed by mistake",
+        manualConfirmed: true,
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+    expect(tipBack.status, JSON.stringify(tipBack.json)).toBe(200);
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+    await giveBack(saleId, "55.00");
+    await depositCardRefund(saleId, advanceId!, "5.50");
+
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    const paper = await paperPayments(invoiceSaleId);
+    expect(paper).toEqual({
+      total: "16.50",
+      payments: [["card", "16.50", ["0.00", "5.50"]]],
     });
     expect(paidOn(paper)).toBe(paper.total);
   });

@@ -187,24 +187,27 @@ export async function readFamilyBills(
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);
 }
-/** {@link readFamilyBills}, with whether each settled bill not left unpaid still owes money, as a
- * refund can leave it; `paidInFull`, a bill just settled by its payments, is not read. */
-export async function readFinishingBills(
+/** {@link readFamilyBills}, and whether any of them still owes ({@link billOwes}): a settled bill
+ * not left unpaid owes what a refund left it owing. A settled bill's money is read only when no
+ * other bill owes, and never for `paidInFull`, a bill just settled by its payments. */
+export async function readFamilyOwing(
   tx: Transaction,
   family: readonly string[],
   paidInFull?: string,
-) {
+): Promise<{ bills: Awaited<ReturnType<typeof readFamilyBills>>; owes: boolean }> {
   const bills = await readFamilyBills(tx, family);
+  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false })))
+    return { bills, owes: true };
   const money = await closedBillMoney(
     tx,
     bills
       .filter((bill) => bill.status === "settled" && !bill.leftUnpaid && bill.id !== paidInFull)
       .map((bill) => bill.id),
   );
-  return bills.map((bill) => ({ ...bill, settledOwing: (money.get(bill.id)?.owed ?? 0) > 0 }));
+  return { bills, owes: [...money.values()].some(({ owed }) => owed > 0) };
 }
 /** A bill that still blocks finishing service; recorded debts are collected separately.
- * `settledOwing` is whether a settled bill still owes, as {@link readFinishingBills} reads it. */
+ * `settledOwing` is whether a settled bill still owes, as {@link readFamilyOwing} reads it. */
 export function billOwes(bill: {
   status: PartyBill["status"];
   lines: number;

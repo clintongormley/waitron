@@ -134,6 +134,7 @@ export async function readSalePayments(
   tx: Transaction,
   sale: PaidSale,
   settled: boolean,
+  { justSettled = false }: { justSettled?: boolean } = {},
 ): Promise<Pick<TillSaleResult, "tender" | "payments" | "owed">> {
   const saleId = brandSaleId(sale.id);
   const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
@@ -161,7 +162,7 @@ export async function readSalePayments(
   if (receiptId === saleId) {
     return {
       tender: await readTenderBlock(tx, saleId, sale.workingOrderId),
-      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled)),
+      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled, { justSettled })),
     };
   }
   const [receipt] = await tx
@@ -176,7 +177,7 @@ export async function readSalePayments(
     receiptId,
     receipt!.workingOrderId,
     receipt!.settlementId !== null,
-    given,
+    { settledRefunds: given },
   );
   const advanceLines =
     backedOut.length === 0

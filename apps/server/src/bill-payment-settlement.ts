@@ -235,7 +235,9 @@ export async function issueWhenFullyPaid(
   options: IssueOptions,
 ): Promise<IssueOutcome> {
   const done = await issueOrSettleWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options);
-  await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId);
+  await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId, {
+    justSettled: done.invoice !== null,
+  });
   return done;
 }
 /** What {@link readyToIssue} read of a bill it would go on to issue or settle. */
@@ -446,7 +448,9 @@ async function issueOrSettleWhenFullyPaid(
       deps.log,
     );
     await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
+    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId, {
+      justSettled: true,
+    });
     if (!zero)
       await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers, "while-preparing");
     return { invoice: ticket, figures };
