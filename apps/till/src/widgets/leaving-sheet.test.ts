@@ -240,3 +240,19 @@ it("a window its owner takes out on Escape goes at once with reduced motion", as
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(host.isConnected).toBe(false));
 });
+
+it("a plain window, which has no slide in, its owner takes out on Escape goes at once", async () => {
+  const closed = vi.fn(() => drawNothing());
+  draw(
+    html`<wt-dialog open heading="PIN" .beforeClose=${async () => true} @wt-close=${closed}
+      ><button>Done</button></wt-dialog
+    >`,
+  );
+  const host = owner.querySelector<WtDialog>("wt-dialog")!;
+  await host.updateComplete;
+  const native = host.shadowRoot!.querySelector("dialog")!;
+  for (const run of native.getAnimations({ subtree: true })) run.finish();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+  expect(host.isConnected).toBe(false);
+});

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { render } from "lit";
+import { commands, page, userEvent } from "vitest/browser";
+import { endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   changedDishWords,
@@ -9,7 +10,7 @@ import {
   type ChangedDishView,
 } from "../state/changed-dish-question.js";
 import "./changed-dish-dialog.js";
-import type { TillChangedDishDialog } from "./changed-dish-dialog.js";
+import { changedDishQuestion, type TillChangedDishDialog } from "./changed-dish-dialog.js";
 import { cleanupWidgets, mountWidget, segmentedButton, segmentedButtons } from "./test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -575,5 +576,38 @@ describe("till-changed-dish-dialog", () => {
     );
     const back = one<Button>(el, "[data-check-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+  });
+});
+
+describe("changedDishQuestion", () => {
+  it.each([
+    ["slides away", false],
+    ["goes at once", true],
+  ] as const)("Escape closes the question at once, and the sheet %s", async (_, reduced) => {
+    await commands.emulateReducedMotion(reduced);
+    onTestFinished(() => commands.emulateReducedMotion(false));
+    const { el: owner } = await mountWidget<HTMLDivElement>("div", {});
+    owner.style.setProperty("--wt-duration-move", "9s");
+    const closed = vi.fn(() => render(changedDishQuestion(null), owner));
+    owner.addEventListener("changed-dish-close", closed);
+    render(changedDishQuestion(viewOf()), owner);
+    const el = owner.querySelector<TillChangedDishDialog>("till-changed-dish-dialog")!;
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+    const native = el
+      .shadowRoot!.querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!;
+    await slidIn(native);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(native.matches(":modal")).toBe(false);
+    if (reduced) {
+      expect(el.isConnected).toBe(false);
+      return;
+    }
+    expect([el.isConnected, el.inert, native.matches(":popover-open")]).toEqual([true, true, true]);
+    await endSlide(native, native);
+    await vi.waitFor(() => expect(el.isConnected).toBe(false));
   });
 });
