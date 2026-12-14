@@ -54,6 +54,7 @@ import {
   requestEmailDelivery,
   retryEmailDelivery,
 } from "./invoice-delivery-actions.js";
+import { receiptCopiesOf, receiptDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
 
 const STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.required": 401,
@@ -332,13 +333,18 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         const recipient = body.recipient.trim();
         const transport = await deps.invoiceEmailAvailable();
         const attempt = await withTransaction(deps.db, async (tx) => {
-          const { saleId, personId } = await exportableSale(tx, sessionId, id);
-          return requestEmailDelivery(tx, saleId, {
-            requestKey,
-            personId,
-            recipient,
-            transport: () => Promise.resolve(transport),
-          });
+          const { saleId: ownSaleId, personId } = await exportableSale(tx, sessionId, id);
+          const email = (saleId: string) =>
+            requestEmailDelivery(tx, saleId, {
+              requestKey,
+              personId,
+              recipient,
+              transport: () => Promise.resolve(transport),
+            });
+          const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId);
+          const attempt = await email(version!);
+          for (const saleId of corrections) await email(saleId);
+          return attempt;
         });
         return c.json(attempt);
       }
@@ -352,19 +358,30 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
           .where(eq(sales.workingOrderId, id));
         if (sale === undefined)
           throw new AppError("working_order.not_found", { workingOrderId: id });
-        return requestPrintDelivery(
-          tx,
-          {
-            backend: deps.backend,
-            cfg: deps.tradingContext,
-            onReceiptCopy: async (copy) => {
-              await tx.insert(receiptReprints).values({ ...copy, personId });
+        const print = ({ saleId, readTicket }: ReceiptCopy) =>
+          requestPrintDelivery(
+            tx,
+            {
+              backend: deps.backend,
+              cfg: deps.tradingContext,
+              onReceiptCopy: async (copy) => {
+                await tx.insert(receiptReprints).values({ ...copy, personId });
+              },
             },
-          },
-          { id: sale.id, workingOrderId: id },
-          orderInvoicePrinters(tx),
-          { requestKey, personId, printerId },
+            { id: saleId, readTicket },
+            orderInvoicePrinters(tx),
+            { requestKey, personId, printerId },
+          );
+        const [version, ...corrections] = await receiptCopiesOf(
+          deps.backend,
+          tx,
+          deps.tradingContext,
+          id,
+          sale.id,
         );
+        const attempt = await print(version!);
+        for (const copy of corrections) await print(copy);
+        return attempt;
       });
       return c.json(attempt);
     }),

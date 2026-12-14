@@ -19,8 +19,15 @@ import {
 } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
 import { recordSale } from "@waitron/core";
-import { seriesId as brandSeriesId, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
+import {
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  workingOrderId as brandWorkingOrderId,
+} from "@waitron/shared";
 import { inTx, send } from "./testing/bill-venue.js";
+import * as giveBack from "./testing/full-invoice-give-back.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
+import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
@@ -1092,5 +1099,100 @@ describe("dashboard print on a receipt printer", () => {
           );
       });
     }
+  });
+});
+
+describe("dashboard delivery of a full invoice corrected by differences", () => {
+  /** A paid full invoice and a correction by differences filed after it; with `reopened`, the bill
+   * was reopened in place and closed unchanged before the correction. */
+  async function corrected(reopened: boolean) {
+    const { billId, saleId } = await giveBack.fullInvoice(venue, { cash: "37.00" });
+    const invoiceId = brandSaleId(saleId);
+    if (reopened) {
+      const reopening = await reopenInPlace(venue, billId);
+      expect(reopening.status, JSON.stringify(reopening.json)).toBe(200);
+      const closed = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/close-reopened`,
+        { how: "unchanged", expectedRevision: await billRevisionOf(venue, billId) },
+      );
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    }
+    const correctionId = await seedFullInvoiceCorrection(venue, invoiceId, "5.00", {
+      sessionId: await adminSessionOf(venue),
+    });
+    return { billId, invoiceId, correctionId };
+  }
+
+  const addedSince = <T extends { id: string }>(was: readonly { id: string }[], rows: T[]) =>
+    rows.filter((row) => !was.some(({ id }) => id === row.id));
+
+  const allJobs = () =>
+    venue.db
+      .select({ id: printJobs.id, saleId: printJobs.saleId })
+      .from(printJobs)
+      .orderBy(sql`${printJobs}.rowid`)
+      .all();
+
+  const allDeliveries = () =>
+    venue.db
+      .select({
+        id: invoiceDeliveries.id,
+        saleId: invoiceDeliveries.saleId,
+        medium: invoiceDeliveries.medium,
+      })
+      .from(invoiceDeliveries)
+      .orderBy(sql`${invoiceDeliveries}.rowid`)
+      .all();
+
+  it("prints a reopened bill's latest version, then each correction by differences filed after it", async () => {
+    const { billId, invoiceId, correctionId } = await corrected(true);
+    const was = allJobs();
+
+    const printing = await printInvoice(
+      venue.adminDashboard,
+      billId,
+      printBody(randomUUID(), venue.printerId),
+    );
+
+    expect(printing.status, JSON.stringify(printing.json)).toBe(200);
+    expect(addedSince(was, allJobs()).map(({ saleId }) => saleId)).toEqual([
+      invoiceId,
+      correctionId,
+    ]);
+  });
+
+  it("prints a never-reopened bill's own invoice alone", async () => {
+    const { billId, invoiceId } = await corrected(false);
+    const was = allJobs();
+
+    const printing = await printInvoice(
+      venue.adminDashboard,
+      billId,
+      printBody(randomUUID(), venue.printerId),
+    );
+
+    expect(printing.status, JSON.stringify(printing.json)).toBe(200);
+    expect(addedSince(was, allJobs()).map(({ saleId }) => saleId)).toEqual([invoiceId]);
+  });
+
+  it.each([
+    ["reopened in place", true, "its latest version, then the correction", (ids: string[]) => ids],
+    ["never reopened", false, "its own invoice alone", (ids: string[]) => ids.slice(0, 1)],
+  ])("emails a bill %s: %s", async (_how, reopened, _what, expected) => {
+    email.transport = true;
+    const { billId, invoiceId, correctionId } = await corrected(reopened);
+    const was = allDeliveries();
+
+    const answer = await emailIt(venue.adminDashboard, billId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(addedSince(was, allDeliveries())).toEqual(
+      expected([invoiceId, correctionId]).map((saleId) =>
+        expect.objectContaining({ saleId, medium: "email" }),
+      ),
+    );
   });
 });
