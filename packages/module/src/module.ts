@@ -1323,7 +1323,7 @@ export interface VenueServiceContribution {
   ): Promise<PartyAllergySnapshot>;
   writePartyAllergy(
     tx: Transaction,
-    partyId: string,
+    owner: string | { orderId: string },
     input: unknown,
     operatorId: string,
   ): Promise<void>;

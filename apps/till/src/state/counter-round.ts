@@ -135,6 +135,7 @@ export interface CounterCheck {
   askName: boolean;
   numberedSend: boolean;
   needsPreparation: boolean;
+  allergy?: SaleDeadEndAnswer["allergy"];
   marked: readonly OrderLine[];
 }
 
@@ -145,12 +146,14 @@ export async function askCounterDeadEnds(
   {
     step,
     proceedWithoutAnswer,
+    unread,
     clearInactiveChoices,
     check,
     open,
   }: {
     step: "pay" | "place" | "edit";
     proceedWithoutAnswer: boolean;
+    unread?: () => void;
     clearInactiveChoices: boolean;
     check?: (questions: CounterCheck) => Promise<boolean>;
     open: (answer: DeadEndAnswer, allowRemove: boolean) => Promise<DeadEndsDecision | null>;
@@ -187,7 +190,13 @@ export async function askCounterDeadEnds(
   }
   const current = () => store.id === id && store.loadGeneration === loadGeneration;
   if (!current()) return false;
-  if (check && (answer || proceedWithoutAnswer)) {
+  if (!answer && unread) {
+    unread();
+    return false;
+  }
+  // Submitted allergy assignments use positions in the final basket.
+  const reroutePay = step === "pay" && check && answer?.sends && answer.deadEnds.length > 0;
+  if (!reroutePay && check && (answer || proceedWithoutAnswer)) {
     const { needsPreparation = false, numbered = false } = answer ?? {};
     const askName = needsPreparation && !numbered && !store.label?.trim();
     const marked = store.lines.filter((line) => line.endedPeriod !== undefined);
@@ -196,6 +205,7 @@ export async function askCounterDeadEnds(
         askName,
         numberedSend: numbered && step === "place",
         needsPreparation,
+        allergy: answer?.allergy,
         marked,
       })) ||
       !current()
@@ -227,5 +237,14 @@ export async function askCounterDeadEnds(
   }
   const removed = decision.removed.flatMap((key) => indexes[Number(key)] ?? []);
   for (const index of removed.sort((a, b) => b - a)) store.removeLine(index);
+  if (reroutePay && store.lineCount > 0)
+    return askCounterDeadEnds(api, store, zoneId, {
+      step,
+      proceedWithoutAnswer: false,
+      unread,
+      clearInactiveChoices: false,
+      check,
+      open,
+    });
   return round ? hasCounterAdditions(store) : store.lineCount > 0;
 }

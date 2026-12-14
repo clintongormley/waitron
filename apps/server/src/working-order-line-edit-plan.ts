@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import "./errors.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
 import type { Transaction } from "@waitron/db";
@@ -73,6 +74,7 @@ export interface VariantSwap {
 }
 
 export interface LineEditPlan {
+  allergy?: { patch: AllergyPatch; freshIndexes: number[]; openingRetry: boolean };
   edits: { parent: EditableParent; intent: LineIntent }[];
   removed: EditableParent[];
   fresh: (RequestedLine | CustomOrderLine)[];

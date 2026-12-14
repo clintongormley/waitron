@@ -34,6 +34,7 @@ import {
   type MenuDocument,
   type SetMenuFrozenOffer,
 } from "@waitron/shared";
+import type { priceOrderLines } from "./working-order-pricing.js";
 import type { TradingContext } from "./trading-context.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { hasSetMenu, readDrafts, type DraftLine } from "./order-drafts.js";
@@ -41,7 +42,7 @@ import { readCurrentOrders, type CurrentOrderRow } from "./order-group-reads.js"
 import { requireGroup } from "./order-group-records.js";
 import { fingerprint, partyFamily, partyZone } from "./parties.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
-import { enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
+import { copyAllergyWorkingTicks, enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
 import { readLineCancellations } from "./line-service-state.js";
 import "./errors.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
@@ -230,6 +231,28 @@ export async function readPartyAllergyView(
   partyId: string,
 ): Promise<PartyAllergyRead> {
   return (await readAllergyState(tx, partyId)).view;
+}
+
+export function counterMenuDishes(priced: Awaited<ReturnType<typeof priceOrderLines>>) {
+  const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
+  const parents = new Map<string, Pick<AllergyDish, "name" | "allergens" | "extras">>();
+  priced.lineRows.forEach((row, index) => {
+    const context = priced.lineContexts[index]!;
+    const offer = context.setMenuOffer?.offer ?? offers.get(context.menuItemId);
+    const name = staffPresentationName({ name: row.name, variantName: row.variantName ?? null });
+    if (row.parentLineId != null) {
+      const item = offer && offeredExtra([offer], row.extraListId!, row.productId!);
+      parents.get(row.parentLineId)!.extras.push({
+        name,
+        quantity: thousandthsToDecimal(row.quantity),
+        allergens: item?.addAllergens ?? null,
+      });
+    } else {
+      const sold = offer && context.variantId ? offeredVariant([offer], context.variantId) : offer;
+      parents.set(row.id!, { name, allergens: sold?.allergens ?? null, extras: [] });
+    }
+  });
+  return [...parents.values()];
 }
 
 export async function readArrivingAllergyDishes(
@@ -458,19 +481,55 @@ export function allergyTargets(view: PartyAllergyRead): ResolvedAllergyTarget[] 
   );
 }
 
-export async function applyPartyAllergyPatch(
+export async function applyCounterAllergyPatch(
   tx: Transaction,
-  partyId: string,
+  orderId: string,
+  patch: AllergyPatch,
+  operatorId: string,
+  portions: readonly string[][],
+  refs?: readonly AllergyLineRef[],
+  openingRetry = false,
+): Promise<void> {
+  await writeAllergyPatch(
+    tx,
+    { orderId },
+    patch,
+    operatorId,
+    portions.map(([first], lineIndex) => ({
+      ref: refs?.[lineIndex] ?? { kind: "submitted", groupIndex: 0, lineIndex },
+      workingLineId: first!,
+      draftLineId: null,
+    })),
+    openingRetry,
+  );
+  await copyAllergyWorkingTicks(
+    tx,
+    portions.flatMap(([first, ...rest]) => rest.map((to) => ({ from: first!, to }))),
+  );
+}
+
+async function writeAllergyPatch(
+  tx: Transaction,
+  owner: string | { orderId: string },
   patch: AllergyPatch,
   operatorId: string,
   allowedTargets: readonly ResolvedAllergyTarget[],
-): Promise<AllergyChangeSet> {
+  openingRetry = false,
+) {
   if (!record(patch)) invalid("allergy");
   if (!Array.isArray(patch.ticks)) invalid("ticks");
-  const before = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+  const before = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+  if (
+    !openingRetry &&
+    typeof owner !== "string" &&
+    before.answer !== null &&
+    patch.party !== undefined
+  )
+    invalid("party");
   if (patch.party !== undefined)
-    await VENUE_SERVICE.writePartyAllergy(tx, partyId, patch.party, operatorId);
-  const edited = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+    await VENUE_SERVICE.writePartyAllergy(tx, owner, patch.party, operatorId);
+  const edited = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+  if (typeof owner !== "string" && edited.answer === null) invalid("answer");
   const targets = new Map(
     allowedTargets.map((target) => {
       if ((target.draftLineId === null) === (target.workingLineId === null)) invalid("line");
@@ -506,15 +565,26 @@ export async function applyPartyAllergyPatch(
   });
   await VENUE_SERVICE.setAllergyLineTicks(
     tx,
-    partyId,
+    owner,
     ticks.filter((tick) => tick.draftLineId !== null),
   );
   await VENUE_SERVICE.setAllergyLineTicks(
     tx,
-    partyId,
+    owner,
     ticks.filter((tick) => tick.workingLineId !== null),
   );
-  const after = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+  const after = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+  return { before, after };
+}
+
+export async function applyPartyAllergyPatch(
+  tx: Transaction,
+  partyId: string,
+  patch: AllergyPatch,
+  operatorId: string,
+  allowedTargets: readonly ResolvedAllergyTarget[],
+): Promise<AllergyChangeSet> {
+  const { before, after } = await writeAllergyPatch(tx, partyId, patch, operatorId, allowedTargets);
   const assignments = (snapshot: PartyAllergySnapshot) =>
     new Map(
       snapshot.ticks.flatMap((tick) => {

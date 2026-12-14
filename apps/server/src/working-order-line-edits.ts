@@ -27,6 +27,7 @@ import {
 import { eq, inArray, or, sql, and } from "drizzle-orm";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
+import { applyCounterAllergyPatch } from "./party-allergy.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { initiatedAt, requestedItem } from "./kitchen-phase.js";
 import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
@@ -535,6 +536,7 @@ export async function applyLineEdits(
   }
 
   // Units added apart from an adjusted line join its group, so it and they are released together.
+  const freshPortions = new Map<number, string[]>();
   groups.forEach((priced, index) => {
     const as = pricedAs[index]!;
     if (as.kind !== "line") return;
@@ -546,6 +548,12 @@ export async function applyLineEdits(
           : priced.rows.map((row) => row.parentLineId === null);
       const out = expandPortionRows(priced.rows, priced.contexts, portionable, 0);
       group = { rows: out.rows, contexts: out.lineContexts };
+    }
+    const lineIndex = plan.allergy?.freshIndexes[index];
+    if (lineIndex !== undefined) {
+      const ids = freshPortions.get(lineIndex) ?? [];
+      for (const row of group.rows) if (row.parentLineId === null) ids.push(row.id!);
+      freshPortions.set(lineIndex, ids);
     }
     const groupId = as.joins === undefined ? (newGroups.get(as.kitchen) ?? null) : as.joins.groupId;
     if (
@@ -630,8 +638,31 @@ export async function applyLineEdits(
         ...(setMenuOfRow.has(row.id!) ? { setMenuId: setMenuOfRow.get(row.id!)! } : {}),
       })),
     );
-    await copyAllergyWorkingTicks(tx, copiedDishes);
   }
+  if (plan.allergy) {
+    if (!operatorId) throw new AppError("allergy.invalid", { field: "operatorId" });
+    const saved = plan.edits.flatMap(({ parent }) => (parent.sentAt === null ? [parent.id] : []));
+    await applyCounterAllergyPatch(
+      tx,
+      orderId,
+      plan.allergy.patch,
+      operatorId,
+      [...freshPortions.values(), ...saved.map((id) => [id])],
+      [
+        ...[...freshPortions.keys()].map((lineIndex) => {
+          const swap = plan.swaps?.find(
+            ({ freshIndex }) => plan.allergy!.freshIndexes[freshIndex] === lineIndex,
+          );
+          return swap
+            ? { kind: "working" as const, id: swap.fromId }
+            : { kind: "submitted" as const, groupIndex: 0, lineIndex };
+        }),
+        ...saved.map((id) => ({ kind: "working" as const, id })),
+      ],
+      plan.allergy.openingRetry,
+    );
+  }
+  await copyAllergyWorkingTicks(tx, copiedDishes);
   await moveHeldDiscounts(tx, rewrittenExtras);
   await recordCustomLinesAdded(tx, orderId, operatorId ?? null, priced.custom);
   const ordersDishes =

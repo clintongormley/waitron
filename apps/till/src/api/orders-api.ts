@@ -1,5 +1,5 @@
 import type { RecipientIdentifierType } from "@waitron/country";
-import type { AllergyCommand } from "@waitron/module";
+import type { AllergyCommand, AllergyPatch } from "@waitron/module";
 import type {
   KitchenSignal,
   Dining,
@@ -382,6 +382,7 @@ export class OrdersApi extends FloorApi {
   updateWorkingOrder(
     id: string,
     req: {
+      allergy?: AllergyPatch;
       lines: SaleLine[];
       label?: string;
       revision: number;

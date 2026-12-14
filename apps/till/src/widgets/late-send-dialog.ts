@@ -1,3 +1,6 @@
+import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
+import type { AllergyConfirmDetail } from "./party-allergy-dialog.js";
+import "./party-allergy-dialog.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -43,6 +46,8 @@ export interface LateSendStation {
 export interface SendCheck {
   heading: string;
   action: string;
+  allergy?: Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
+  patch?: AllergyPatch;
   askName?: boolean;
   label?: string;
   dining?: Dining;
@@ -80,6 +85,10 @@ export class TillLateSendDialog extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-2);
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
+      }
+      wt-step-sheet::part(rows) {
+        padding-block-start: var(--wt-space-1);
+        scroll-padding-block-start: var(--wt-space-1);
       }
       .check {
         gap: var(--wt-space-4);
@@ -240,7 +249,56 @@ export class TillLateSendDialog extends LitElement {
   @state() private agreed = false;
   readonly #feedback = new FormFeedback(this);
 
+  @state() private allergyStep: "initial" | "editing" | "returned" = "initial";
+
+  #allergyQuestion(check: SendCheck) {
+    return html`<div>
+      <h3>${t("allergy.ask")}</h3>
+      <div class="answers">
+        <wt-choice-tile
+          data-allergy-none
+          .label=${t("allergy.no")}
+          .selected=${check.patch?.party?.answer === "none"}
+          @click=${() => {
+            check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
+            this.requestUpdate();
+          }}
+        ></wt-choice-tile>
+        <wt-choice-tile
+          data-allergy-add
+          ?data-sheet-start=${this.allergyStep === "returned"}
+          .label=${t("allergy.add")}
+          .selected=${check.patch?.party?.answer === "allergies"}
+          @click=${() => {
+            this.allergyStep = "editing";
+          }}
+        ></wt-choice-tile>
+      </div>
+    </div>`;
+  }
+
   #sheet(check: SendCheck) {
+    const savedGuests = check.allergy?.snapshot?.answer === "allergies";
+    if (check.allergy && (this.allergyStep === "editing" || (savedGuests && !check.patch)))
+      return html`<till-party-allergy-dialog
+        mode="check"
+        .view=${check.allergy}
+        .staged=${check.patch}
+        scopeKey="counter-pay"
+        @allergy-cancel=${() => {
+          if (savedGuests) return this.#emit("wt-late-send-cancelled");
+          this.allergyStep = "returned";
+        }}
+        @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
+          check.patch = event.detail.patch;
+          if (savedGuests) {
+            if (!check.askName && !check.dining && !this.dishes.length)
+              return this.#emit("wt-late-send-agreed");
+            this.requestUpdate();
+          }
+          this.allergyStep = "returned";
+        }}
+      ></till-party-allergy-dialog>`;
     const name = check.label?.trim() ?? "";
     const error = !check.askName
       ? ""
@@ -250,7 +308,8 @@ export class TillLateSendDialog extends LitElement {
           ? t("table.name_too_long")
           : "";
     const shownError = this.#feedback.attempted ? error : "";
-    const ready = !shownError && (!this.dishes.length || this.agreed);
+    const ready =
+      (!check.allergy || !!check.patch) && !shownError && (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -298,6 +357,7 @@ export class TillLateSendDialog extends LitElement {
               </div>`
             : nothing
         }
+        ${check.allergy && !savedGuests ? this.#allergyQuestion(check) : nothing}
         ${
           this.dishes.length
             ? html`<div>

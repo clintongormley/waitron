@@ -512,7 +512,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the allergy question to the Pay or Send sheet
+- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the allergy question to the Send sheet
   for orders that need preparation. Reuse the answer carried over from a table. Print the number
   and receipt as two joined tickets when numbers are used. Use the shared order column for the
   Counter and add Park to its footer.

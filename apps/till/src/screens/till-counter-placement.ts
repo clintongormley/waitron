@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import { checkCounterOrder } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -14,7 +15,11 @@ import type { BillDiscountsController } from "../state/bill-discounts-controller
 import { storedInvoiceOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { CounterBillBalanceRead } from "../state/counter-overpaid.js";
-import { foldRetrievedPortions, portionWireLines } from "../state/counter-portion-rows.js";
+import {
+  foldRetrievedPortions,
+  portionAssignments,
+  portionWireLines,
+} from "../state/counter-portion-rows.js";
 import {
   askCounterDeadEnds,
   counterSaleLines,
@@ -192,8 +197,11 @@ export class TillCounterPlacement {
   checkBeforeTender(event: Event, paused: () => boolean, approval: () => Promise<boolean>) {
     const options = this.options;
     const { store } = options;
-    const { resolve } = (
-      event as CustomEvent<{ resolve: (proceed: boolean, answer?: LateSend) => void }>
+    const { resolve, direct } = (
+      event as CustomEvent<{
+        direct: boolean;
+        resolve: (proceed: boolean, answer?: LateSend, allergy?: AllergyPatch) => void;
+      }>
     ).detail;
     const ours = (event.target as HTMLElement & { store?: WorkingOrderStore }).store === store;
     const unsent = ours && options.canAddCounterRound() && hasCounterAdditions(store);
@@ -213,19 +221,46 @@ export class TillCounterPlacement {
       session === options.operatorSession() &&
       api === options.api() &&
       options.stage() === "order";
+    let allergy: AllergyPatch | undefined;
     let late: LateSend | undefined;
     void approval()
       .then(
         (ok) =>
           ok &&
           current() &&
-          checkCounterOrder(options, "pay", current, (answer) => {
-            late = answer;
-          }),
+          checkCounterOrder(
+            options,
+            "pay",
+            current,
+            (answer) => {
+              late = answer;
+            },
+            undefined,
+            false,
+            false,
+            (patch) => {
+              allergy = patch;
+            },
+          ),
       )
+      .then(async (ok) => {
+        if (!ok || !current() || !direct || !allergy) return ok;
+        return store.persisted
+          ? this.syncIfDirty(
+              store.id,
+              counterSaleLines(store),
+              [...store.lines],
+              store.label,
+              late,
+              undefined,
+              allergy,
+            )
+          : this.parkForPayment(session, visit, late, undefined, allergy);
+      })
       .then(
         (ok) => {
-          if (ok && current() && late) resolve(true, late);
+          if (ok && current() && allergy) resolve(true, late, allergy);
+          else if (ok && current() && late) resolve(true, late);
           else resolve(ok && current());
         },
         (error) => {
@@ -240,6 +275,7 @@ export class TillCounterPlacement {
     basketVisit: number,
     lateSend?: LateSend,
     closedZoneId?: string,
+    allergy?: AllergyPatch,
   ) {
     const { options } = this;
     const { store } = options;
@@ -252,6 +288,7 @@ export class TillCounterPlacement {
       label: store.label,
       dining: store.dining,
       ...(store.kitchenNote === null ? {} : { kitchenNote: store.kitchenNote }),
+      ...(allergy && { allergy }),
       ...(lateSend === undefined ? {} : { lateSend }),
       ...(closedZoneId === undefined ? {} : { closedZoneId }),
       ...options.customItemApproval(),
@@ -260,7 +297,15 @@ export class TillCounterPlacement {
       return false;
     if (
       parked.behind &&
-      !(await this.saveOverReplay(id, lines, basketLines, store.label, lateSend, closedZoneId))
+      !(await this.saveOverReplay(
+        id,
+        lines,
+        basketLines,
+        store.label,
+        lateSend,
+        closedZoneId,
+        allergy,
+      ))
     )
       return false;
     store.markPersisted();
@@ -279,6 +324,7 @@ export class TillCounterPlacement {
     label: string | undefined,
     lateSend?: LateSend,
     closedZoneId?: string,
+    allergy?: AllergyPatch,
   ): Promise<boolean> {
     const options = this.options;
     const session = options.operatorSession();
@@ -310,7 +356,7 @@ export class TillCounterPlacement {
     options.store.acceptKitchenNote(order.kitchenNote);
     options.store.kitchenNote = note;
     options.store.markPersisted(true);
-    return this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId);
+    return this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId, allergy);
   }
 
   /** Saves the basket's edits to its stored order. `lines` are `rows` as sent
@@ -322,17 +368,19 @@ export class TillCounterPlacement {
     label: string | undefined,
     lateSend?: LateSend,
     closedZoneId?: string,
+    allergy?: AllergyPatch,
   ): Promise<boolean> {
     const options = this.options;
     if (!(await options.counterKitchenNote.flush())) return false;
-    if (!(options.store.persisted && options.store.dirty)) return true;
+    if (!(options.store.persisted && (options.store.dirty || allergy))) return true;
     if (options.refuseUnreadBasket(false)) return false;
     const session = options.operatorSession();
     const visit = options.store.loadGeneration;
     const movedOn = () =>
       session !== options.operatorSession() || visit !== options.store.loadGeneration;
     const payload = options.basketPayload();
-    const sent = lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire));
+    const groups = lines.map((wire, index) => portionWireLines(rows[index]!, wire));
+    const sent = groups.flat();
     try {
       const early = () => options.saveInvoiceChoice(id, options.counterExpectedEdit(id));
       if (!(await options.overLimit.saveFirst(options.api(), id, early, movedOn))) return false;
@@ -342,6 +390,7 @@ export class TillCounterPlacement {
         label,
         revision: options.store.revision,
         dining: options.store.dining,
+        ...(allergy && { allergy: portionAssignments(allergy, groups) }),
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
         ...options.customItemApproval(),

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  MediaQueryController,
   baseStyles,
   draftScopeFor,
   fieldStyles,
@@ -36,7 +37,8 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
-import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
+import "@waitron/ui/src/components/wt-dish-facts.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { quantityText } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -87,11 +89,12 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   static override styles = [
     baseStyles,
     fieldStyles,
     formMessageStyles,
-    nutritionIconStyles,
+
     css`
       :host {
         display: block;
@@ -177,8 +180,10 @@ export class TillPartyAllergyDialog extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) view!: PartyAllergyRead | AllergyMoveRead;
-  @property() mode: "send" | "edit" = "send";
+  @property({ attribute: false }) view!:
+    AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
+  @property({ attribute: false }) staged?: AllergyPatch;
+  @property() mode: "send" | "edit" | "check" = "send";
   @property() backLabel = "";
   @property({ attribute: false }) panelInset = 0;
   @property() scopeKey = "";
@@ -270,6 +275,20 @@ export class TillPartyAllergyDialog extends LitElement {
     this.confirmation = null;
     this.editingGuest = null;
     this.#load();
+    if (this.mode === "check" && this.page === "question") {
+      if (this.staged?.party?.answer === "allergies") {
+        this.draft = clone({
+          ...this.staged.party,
+          ticks: Object.fromEntries(
+            this.staged.ticks.map(({ line, guestIndex }) => [lineKey(line), guestIndex]),
+          ),
+        });
+        this.page = "ticks";
+      } else {
+        this.#add();
+        this.page = "guests";
+      }
+    }
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
       id: this,
       parent: this.draftParent,
@@ -282,7 +301,7 @@ export class TillPartyAllergyDialog extends LitElement {
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(this.#baseline);
+    scope.commit(this.staged ? this.draft : this.#baseline);
   }
   override disconnectedCallback(): void {
     this.#scope?.dispose();
@@ -500,7 +519,7 @@ export class TillPartyAllergyDialog extends LitElement {
       d.guests = [];
       for (const k of Object.keys(d.ticks)) d.ticks[k] = null;
     });
-    if (this.mode === "send") void this.#submit();
+    if (this.mode !== "edit") void this.#submit();
   }
   #delete(index: number, opener: HTMLElement): void {
     if (this.busy || this.retryOnly || this.confirmation) return;
@@ -524,7 +543,10 @@ export class TillPartyAllergyDialog extends LitElement {
   }
   #deleteQuestion(index: number, opener: HTMLElement) {
     const name = this.draft.guests[index]?.who?.trim() ?? "";
-    const staged = t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
+    const staged =
+      this.mode === "check"
+        ? ""
+        : t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
     const assigned = Object.values(this.draft.ticks).includes(index);
     return html`<wt-delete-dialog
       ${trackDialog()}
@@ -597,7 +619,7 @@ export class TillPartyAllergyDialog extends LitElement {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
-    if (this.page === "guests" && this.mode === "send") {
+    if (this.page === "guests" && this.mode !== "edit") {
       this.page = "ticks";
       this.attempted = false;
       return;
@@ -752,6 +774,20 @@ export class TillPartyAllergyDialog extends LitElement {
       </div>
     </section>`;
   }
+  #facts(allergens: AllergyDish["allergens"]) {
+    if (allergens === null) return html`<span class="muted">${t("allergy.unknown")}</span>`;
+    if (!Object.keys(allergens).length) return nothing;
+    return html`<wt-dish-facts
+      .nutrition=${{
+        allergens,
+        diets: [],
+        locale: currentLocale(),
+        contains: t("allergens.contains"),
+        dietary: t("product_info.dietary"),
+      }}
+    ></wt-dish-facts>`;
+  }
+
   #dish(dish: AllergyDish, index: number) {
     const assigned = this.draft.ticks[lineKey(dish.line)] ?? null;
     const guest = assigned === null ? undefined : this.draft.guests[assigned];
@@ -760,10 +796,10 @@ export class TillPartyAllergyDialog extends LitElement {
     return html`<section data-dish=${index} class=${codes.length ? "dish clash" : "dish"}>
       <p>
         <strong>${quantityText(dish.quantity)} × ${dish.name}</strong>
-        ${nutritionIcons(dish.allergens, [])}${dish.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}
+        ${this.#facts(dish.allergens)}
       </p>
       ${dish.sentAt ? html`<p class="muted" data-sent>${t("allergy.sent").replace("{time}", () => clockTime(Date.parse(dish.sentAt!)))}</p>` : nothing}
-      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${nutritionIcons(extra.allergens, [])}${extra.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}</p>`)}
+      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${this.#facts(extra.allergens)}</p>`)}
       ${this.draft.guests.map(
         (g, i) =>
           html`<label
@@ -783,7 +819,7 @@ export class TillPartyAllergyDialog extends LitElement {
             />${t("allergy.eats").replace("{who}", () => g.who)}</label
           >`,
       )}
-      ${codes.length ? html`<p data-clash>${t("allergy.contains").replace(/\{allergens\}|\{who\}/g, (key) => (key === "{who}" ? guest!.who : codes.map((code) => allergenLabel(code, served[code]!, currentLocale())).join(", ")))}</p>` : nothing}
+      ${codes.length ? html`<p data-clash>${t("allergy.contains").replace(/\{allergens\}|\{who\}/g, (key) => (key === "{who}" ? guest!.who : codes.map((code) => allergenLabel(code, served[code]!, currentLocale()).replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale()))).join(", ")))}</p>` : nothing}
     </section>`;
   }
   override render() {
@@ -799,7 +835,14 @@ export class TillPartyAllergyDialog extends LitElement {
     const disabled = this.busy || this.retryOnly || this.confirmation !== null;
     const editing = this.mode === "edit";
     const title = this.page === "question" ? t("allergy.question") : t("allergy.title");
-    const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${this.mode === "edit" ? t("allergy.save") : this.page === "guests" ? t("allergy.next") : clash ? t("allergy.anyway") : t("allergy.send")}</wt-button>` : nothing}`;
+    const primaryLabel = editing
+      ? t("allergy.save")
+      : this.page === "guests"
+        ? t("allergy.next")
+        : this.mode === "check"
+          ? t(clash ? "allergy.continue_anyway" : "bill_pay.continue")
+          : t(clash ? "allergy.anyway" : "allergy.send");
+    const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${primaryLabel}</wt-button>` : nothing}`;
     const content = html`<div
       class="content"
       tabindex=${editing ? "-1" : nothing}
@@ -839,7 +882,7 @@ export class TillPartyAllergyDialog extends LitElement {
                           variant="secondary"
                           ?disabled=${disabled}
                           @click=${() => this.#none()}
-                          >${t("allergy.none")}</wt-button
+                          >${t(this.mode === "check" ? "allergy.no" : "allergy.none")}</wt-button
                         >
                       </div>`
                   : nothing
@@ -850,7 +893,10 @@ export class TillPartyAllergyDialog extends LitElement {
       ${
         editing
           ? nothing
-          : html`<wt-form-actions .error=${this.refusal}>
+          : html`<wt-form-actions
+              ?stacked=${this.#phone.matches && this.page === "ticks" && (clash || this.mode !== "check" || !this.view.snapshot?.answer)}
+              .error=${this.refusal}
+            >
               <wt-button
                 slot="cancel"
                 data-cancel
@@ -860,7 +906,7 @@ export class TillPartyAllergyDialog extends LitElement {
                 >${t("action.cancel")}</wt-button
               >
               ${
-                this.page === "ticks"
+                this.page === "ticks" && !(this.mode === "check" && this.view.snapshot?.answer)
                   ? html`<wt-button
                       slot="secondary"
                       data-back

@@ -1,4 +1,5 @@
-import type { MakerResolver } from "@waitron/module";
+import { counterMenuDishes } from "./party-allergy.js";
+import type { AllergyDish, MakerResolver } from "@waitron/module";
 import { withTransaction, workingOrders, workingOrderLines, newId, products } from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
 import { resolveReceiptPrinter } from "./receipt-print.js";
@@ -319,12 +320,13 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             }
           }
         }
+        const previewId = body.workingOrderId ?? newId();
         const priced =
           sends && menuActive.length > 0
             ? await priceOrderLines(
                 tx,
                 cfg,
-                body.workingOrderId ?? newId(),
+                previewId,
                 menuActive.map(({ line }) =>
                   line.workingOrderLineId === undefined
                     ? line
@@ -392,20 +394,57 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           }
         }
         const deadEnds = sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [];
+        const prepare =
+          deadEnds.some((dish) => dish.why === "switched_off") ||
+          (sends &&
+            (await needsPreparation(
+              await routing(),
+              zoneId ?? null,
+              zone?.departmentId ?? null,
+              await readMadeHereStations(tx, session.deviceId),
+              priced,
+              asked,
+              byParent,
+            )));
+        const askAllergy =
+          prepare &&
+          order?.partyId == null &&
+          (!order || order.status === "open" || order.status === "placed");
+        const menu = askAllergy && priced ? counterMenuDishes(priced) : [];
+        let next = 0;
         return {
           sends,
-          needsPreparation:
-            deadEnds.some((dish) => dish.why === "switched_off") ||
-            (sends &&
-              (await needsPreparation(
-                await routing(),
-                zoneId ?? null,
-                zone?.departmentId ?? null,
-                await readMadeHereStations(tx, session.deviceId),
-                priced,
-                asked,
-                byParent,
-              ))),
+          needsPreparation: prepare,
+          ...(askAllergy && {
+            allergy: {
+              snapshot: order
+                ? await VENUE_SERVICE.readPartyAllergy(tx, { orderId: order.id })
+                : null,
+              dishes: active.map(({ line, key }): AllergyDish => {
+                const id = line.workingOrderLineId;
+                const dish = isCustom(line)
+                  ? {
+                      name: isStoredCustomLine(line)
+                        ? storedCustom.get(line.workingOrderLineId)!.name
+                        : line.custom.name,
+                      allergens: null,
+                      extras: [],
+                    }
+                  : menu[next++]!;
+                return {
+                  ...dish,
+                  line:
+                    id === undefined
+                      ? { kind: "submitted", groupIndex: 0, lineIndex: Number(key) }
+                      : { kind: "working", id },
+                  billId: previewId,
+                  quantity: line.quantity,
+                  offeredBefore: false,
+                  sentAt: null,
+                };
+              }),
+            },
+          }),
           numbered:
             zoneId !== undefined &&
             (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered" &&

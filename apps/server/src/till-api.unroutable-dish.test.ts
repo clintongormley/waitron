@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./modules.js";
 import { createPrinter, updatePrinter } from "@waitron/printing";
 import { seedDeviceProfiles, seedZone, seedActivityActor } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -20,7 +21,9 @@ import {
 } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createCategory, createProduct } from "@waitron/menu";
+import { addExtraList } from "./testing/working-order.test-support.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { createCategory, createProduct, updateProduct } from "@waitron/menu";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -1134,6 +1137,184 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await ask(local, { makeAt: bar })).toMatchObject({ needsPreparation: false });
   });
 
+  async function writeJson(method: "POST" | "PUT", url: string, body: unknown) {
+    const response = await app.request(url, {
+      method,
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify(body),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    return response;
+  }
+
+  it("keeps the dish and its extra together after a custom item in the allergy check", async () => {
+    const { dish: meal } = await routedDish("Soup");
+    const { listId, productId } = await inTx(v, async (tx) => {
+      const extra = await addExtraList(tx, meal.productId, "Cream");
+      await updateProduct(tx, meal.productId, { allergens: { celery: {} } });
+      await updateProduct(tx, extra.productId, { allergens: { milk: {} } });
+      await publishWorkingMenu(tx, v.counter.menuId);
+      return extra;
+    });
+    const response = await writeJson("POST", "/api/dead-ends/sale", {
+      step: "place",
+      zoneId: v.counter.zoneId,
+      lines: [
+        {
+          custom: { name: "Special", unitPriceGross: "5.00", takeawayRateBp: null },
+          quantity: "1",
+        },
+        {
+          menuItemId: meal.counterOffer,
+          quantity: "2",
+          extras: [{ listId, picks: [{ productId, quantity: 1 }] }],
+        },
+      ],
+    });
+    expect(await response.json()).toMatchObject({
+      allergy: {
+        dishes: [
+          { line: { lineIndex: 0 }, name: "Special", allergens: null },
+          {
+            line: { lineIndex: 1 },
+            name: meal.name,
+            allergens: { celery: {} },
+            extras: [{ name: "Cream staff", allergens: { milk: {} }, quantity: "2.000" }],
+          },
+        ],
+      },
+    });
+  });
+
+  const savedLines = (id: string) =>
+    inTx(v, (tx) =>
+      tx
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, id))
+        .orderBy(workingOrderLines.lineNo),
+    );
+  const partyFor = (orderId: string) =>
+    inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId }));
+  async function savedAssignments(id: string) {
+    return { ids: (await savedLines(id)).map((line) => line.id), snapshot: await partyFor(id) };
+  }
+
+  it("saves the guest on both portions of the chosen dish before Pay", async () => {
+    const made = await strandedDish("Shared meal");
+    const id = randomUUID();
+    const guest = { who: "Window guest", allergens: { milk: {} }, note: "Separate pan" };
+    await writeJson("POST", "/api/working-orders", {
+      id,
+      dining: "eat_in",
+      lines: ["1", "2"].map((quantity) => ({ menuItemId: made.counterOffer, quantity })),
+      allergy: {
+        party: { answer: "allergies", guests: [guest] },
+        ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 }],
+      },
+    });
+    const { ids, snapshot } = await savedAssignments(id);
+    expect(ids).toHaveLength(3);
+    expect(snapshot.guests).toMatchObject([guest]);
+    expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(ids.slice(1).sort());
+  });
+
+  it("assigns the saved dish and both new portions when paying a retrieved order", async () => {
+    const made = await strandedDish("Retrieved meal");
+    const id = randomUUID();
+    await park(id, [made]);
+    const url = `/api/working-orders/${id}`;
+    const order = await (await app.request(url, { headers: { cookie: session } })).json();
+    const stored = order.lines[0].workingOrderLineId;
+    await writeJson("PUT", url, {
+      dining: "eat_in",
+      revision: order.revision,
+      lines: [
+        { menuItemId: made.counterOffer, quantity: "1", workingOrderLineId: stored },
+        { menuItemId: made.counterOffer, quantity: "2" },
+      ],
+      allergy: {
+        party: {
+          answer: "allergies",
+          guests: [{ who: "Guest", allergens: { milk: {} }, note: "" }],
+        },
+        ticks: [
+          { line: { kind: "working", id: stored }, guestIndex: 0 },
+          { line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 },
+        ],
+      },
+    });
+    const { ids, snapshot } = await savedAssignments(id);
+    expect(ids).toHaveLength(3);
+    expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(ids.sort());
+  });
+
+  it("saves None on an unchanged retrieved basket as a new revision", async () => {
+    const made = await strandedDish("Unchanged meal");
+    const id = randomUUID();
+    await park(id, [made], "Window");
+    const url = `/api/working-orders/${id}`;
+    const order = await (await app.request(url, { headers: { cookie: session } })).json();
+    const saved = await writeJson("PUT", url, {
+      dining: "eat_in",
+      label: "Window",
+      revision: order.revision,
+      lines: [
+        {
+          menuItemId: made.counterOffer,
+          quantity: "1",
+          workingOrderLineId: order.lines[0].workingOrderLineId,
+        },
+      ],
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+    expect(await saved.json()).toMatchObject({ revision: order.revision + 1 });
+    const snapshot = await partyFor(id);
+    expect(snapshot.answer).toBe("none");
+  });
+
+  it("reloads None, accepts a changed answer on retry and refuses a later replacement", async () => {
+    const made = await strandedDish("Replay meal");
+    const id = randomUUID();
+    const headers = { "content-type": "application/json", cookie: session };
+    const lines = [{ menuItemId: made.counterOffer, quantity: "1" }];
+    const none = { party: { answer: "none", guests: [] }, ticks: [] };
+    const body = { id, lines, dining: "eat_in", allergy: none };
+    const url = "/api/working-orders";
+    await writeJson("POST", url, body);
+    const [line] = await savedLines(id);
+    const response = await writeJson("POST", "/api/dead-ends/sale", {
+      step: "pay",
+      workingOrderId: id,
+      lines: [{ menuItemId: made.counterOffer, workingOrderLineId: line!.id, quantity: "1" }],
+    });
+    expect(await response.json()).toMatchObject({
+      allergy: {
+        snapshot: { answer: "none" },
+        dishes: [{ name: made.name, line: { kind: "working", id: line!.id } }],
+      },
+    });
+
+    const allergy = {
+      party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} }, note: "" }] },
+      ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+    };
+    const save = (revision: number, patch: unknown) =>
+      app.request(url + "/" + id, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ ...body, revision, allergy: patch }),
+      });
+    const retry = await save(0, allergy);
+    expect(retry.status, await retry.clone().text()).toBe(200);
+    const snapshot = await partyFor(id);
+    expect(snapshot.ticks[0]?.guestId).toBe(snapshot.guests[0]!.id);
+    const later = await save((await retry.json()).revision, none);
+    expect(await later.json()).toMatchObject({
+      error: { code: "allergy.invalid", params: { field: "party" } },
+    });
+  });
+
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
     const made = await strandedDish("Zoneless question");
     const response = await app.request("/api/dead-ends/sale", {
@@ -1148,6 +1329,16 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await response.json()).toMatchObject({
       numbered: false,
       needsPreparation: true,
+      allergy: {
+        snapshot: null,
+        dishes: [
+          {
+            name: made.name,
+            quantity: "1",
+            line: { kind: "submitted", groupIndex: 0, lineIndex: 0 },
+          },
+        ],
+      },
       sends: true,
       deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
     });

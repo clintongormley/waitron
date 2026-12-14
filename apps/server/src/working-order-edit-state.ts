@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
 import {
@@ -60,6 +61,7 @@ export type HeldOrderMenuLine = {
  * stored line the basket does not name is removed. The request never supplies a price.
  */
 export interface UpdateHeldOrderRequest {
+  allergy?: AllergyPatch;
   expectedEdit: OrderEditAuthority["expectedEdit"];
   lines: (HeldOrderMenuLine | CustomOrderLine | StoredCustomOrderLine)[];
   label?: string;

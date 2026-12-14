@@ -1,4 +1,4 @@
-import type { AllergyPatch } from "@waitron/module";
+import type { AllergyPatch, AllergyDish, PartyAllergySnapshot } from "@waitron/module";
 import type {
   OptionSelection,
   ExtraSelection,
@@ -90,6 +90,7 @@ export type DraftLineInput = FreshDraftLineInput;
 
 export interface SaleDeadEndAnswer extends DeadEndAnswer {
   needsPreparation: boolean;
+  allergy?: { snapshot: PartyAllergySnapshot | null; dishes: AllergyDish[] };
   numbered: boolean;
 }
 

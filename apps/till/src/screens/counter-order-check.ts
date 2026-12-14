@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import { formatMoney } from "@waitron/shared";
 import { askCounterDeadEnds, hasCounterAdditions } from "../state/counter-round.js";
 import type { LateSend } from "../api/drafts-api.js";
@@ -17,6 +18,7 @@ export async function checkCounterOrder(
   lateSend?: LateSend,
   retry = false,
   clearInactive = false,
+  carryAllergy?: (patch: AllergyPatch) => void,
 ) {
   const { store } = options;
   const round = step === "edit";
@@ -26,10 +28,16 @@ export async function checkCounterOrder(
     removed = false;
     const proceed = await askCounterDeadEnds(options.api(), store, options.counterZone(), {
       step,
-      proceedWithoutAnswer: !retry,
+      proceedWithoutAnswer: !retry && step !== "pay",
+      unread:
+        step === "pay"
+          ? () => {
+              if (current()) options.say("sale.error");
+            }
+          : undefined,
       clearInactiveChoices: clearInactive,
       open: options.openDeadEnds,
-      check: async ({ askName, numberedSend, needsPreparation, marked }) => {
+      check: async ({ askName, numberedSend, needsPreparation, allergy, marked }) => {
         if (!current()) return false;
         let late: LateSendPrompt | undefined;
         if (options.counterService()?.zoneOpen !== false)
@@ -49,7 +57,18 @@ export async function checkCounterOrder(
             store.persisted ? (options.diningChoice() ?? "none") : null,
             store.diningStart,
           )?.switchable;
-        if (askName || dining || late) {
+        const unassigned =
+          allergy?.snapshot?.answer === "allergies"
+            ? allergy.dishes.filter(
+                ({ line }) =>
+                  line.kind === "submitted" ||
+                  (line.kind === "working" &&
+                    !allergy.snapshot?.ticks.some((tick) => tick.workingLineId === line.id)),
+              )
+            : undefined;
+        const askAllergy =
+          step === "pay" && allergy && (!allergy.snapshot?.answer || unassigned?.length);
+        if (askName || dining || late || askAllergy) {
           const n = newOrderItems(
             store.lines.filter((line) => !round || line.workingOrderLineId === undefined),
           );
@@ -65,6 +84,9 @@ export async function checkCounterOrder(
               (n === 1 ? t("counter_check.one") : fill(t("counter_check.many"), { n: String(n) })),
             action: pay ?? fill(t("table.foot_send"), { n: String(n) }),
             askName,
+            allergy: askAllergy
+              ? { ...allergy, dishes: unassigned ?? allergy.dishes, partyId: null }
+              : undefined,
             label: askName ? previous?.label : undefined,
             dining: dining ? (previous?.dining ?? store.dining) : undefined,
             numberedSend,
@@ -101,6 +123,11 @@ export async function checkCounterOrder(
       },
     });
     if (!current()) return false;
+    if (proceed && previous?.patch && carryAllergy) {
+      if (previous.label) store.label = previous.label;
+      carryAllergy(previous.patch);
+      return true;
+    }
     if (proceed && previous?.label) {
       const label = previous.label;
       if (store.persisted && !store.dirty && !round) {

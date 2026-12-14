@@ -732,6 +732,7 @@ describe("till-app", () => {
       .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
       .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
     await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
     await flush(el);
     expect(c.store.lines[0]!.makeAt).toBe("kitchen");
@@ -896,6 +897,7 @@ describe("till-app", () => {
       .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
       .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
     await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
     await flush(el);
     expect(currentApi.parkOrder).toHaveBeenCalledOnce();
@@ -978,7 +980,7 @@ describe("till-app", () => {
     expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("place.error"));
   });
 
-  it("lets Pay proceed when the question has no answer", async () => {
+  it("stops Pay when the question has no answer", async () => {
     const askSaleDeadEnds = vi.fn().mockRejectedValue(new TypeError("offline"));
     const { el } = await mountApp({ askSaleDeadEnds });
     const c = await toCounter(el);
@@ -987,7 +989,8 @@ describe("till-app", () => {
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el);
     expect(askSaleDeadEnds).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("sale.error"));
   });
 
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
@@ -1096,6 +1099,7 @@ describe("till-app", () => {
       .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
       .dispatchEvent(new CustomEvent("remove", { detail: { key: "0" } }));
     await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
     await flush(el);
     expect(c.store.lines).toHaveLength(1);

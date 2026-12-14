@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import {
@@ -94,6 +95,7 @@ export function mountTillWorkingOrderRoutes(
         lateSend?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
+        allergy?: AllergyPatch;
         invoiceChoice?: unknown;
       }>(c);
       // The client mints `body.id`, which becomes the stored primary key; this screen is the only
@@ -125,6 +127,7 @@ export function mountTillWorkingOrderRoutes(
           cfg,
           {
             id: body.id,
+            allergy: body.allergy,
             lines,
             zoneId,
             label: body.label,
@@ -197,6 +200,7 @@ export function mountTillWorkingOrderRoutes(
       const id = requireUuidId(c.req.param("id"), "working_order.not_open");
       await gateZones(deps, session, [{ orderId: id }]);
       const body = await readJsonBody<{
+        allergy?: AllergyPatch;
         lines: (
           | ({
               menuItemId: string;
@@ -247,6 +251,7 @@ export function mountTillWorkingOrderRoutes(
             revision: expected,
             operatorId: personId,
             expectedEdit: body.expectedEdit,
+            allergy: body.allergy,
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
             changedDishDiscounts,

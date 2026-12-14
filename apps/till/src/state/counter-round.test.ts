@@ -245,3 +245,32 @@ it("stops Pay if the same order was reopened during the read", async () => {
   expect(await paying).toBe(false);
   expect(check).not.toHaveBeenCalled();
 });
+
+it("checks Pay once against the remaining dishes and their chosen stations", async () => {
+  const store = new WorkingOrderStore();
+  store.loadFrom("order", [soup, pie]);
+  const api = new TillApi();
+  const preview = vi
+    .spyOn(api, "askSaleDeadEnds")
+    .mockResolvedValueOnce({
+      ...unavailable(["0", "Soup"], ["1", "Pie"]),
+      allergy: { snapshot: null, dishes: [] },
+    })
+    .mockResolvedValueOnce({ ...unavailable(), needsPreparation: false });
+  const check = vi.fn(async () => true);
+  expect(
+    await askCounterDeadEnds(api, store, "counter", {
+      step: "pay",
+      proceedWithoutAnswer: true,
+      clearInactiveChoices: false,
+      check,
+      open: async () => ({ removed: ["0"], choices: { "1": "here" } }),
+    }),
+  ).toBe(true);
+  expect(preview.mock.calls[1]?.[0]).toMatchObject({
+    lines: [{ menuItemId: "pie", makeAt: "here" }],
+  });
+  expect(check).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ needsPreparation: false, allergy: undefined }),
+  );
+});

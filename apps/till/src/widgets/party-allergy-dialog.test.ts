@@ -318,6 +318,39 @@ describe("A669 refreshed editor recovery", () => {
 });
 
 describe("A669 allergy dialog", () => {
+  it("opens Add allergies from the Counter check directly and returns a fresh dish assignment", async () => {
+    const line = { kind: "submitted", groupIndex: 0, lineIndex: 1 } as const;
+    const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
+      mode: "check",
+      scopeKey: "counter",
+      view: { partyId: null, snapshot: null, dishes: [{ ...view().dishes[0]!, line }] },
+    });
+    const results = confirmations(el);
+    await fill(el, "guest-0-who", "Red hat");
+    await click(el, '[data-guest="0"] [data-code="eggs"]');
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(0);
+    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Continue");
+    await click(el, '[data-tick="0:0"]');
+    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain(
+      "Continue anyway",
+    );
+    await click(el, "[data-primary]");
+    expect(results).toEqual([
+      {
+        scopeKey: "counter",
+        expectedPartyRevision: null,
+        patch: {
+          party: {
+            answer: "allergies",
+            guests: [{ who: "Red hat", allergens: { eggs: {} }, note: null }],
+          },
+          ticks: [{ line, guestIndex: 0 }],
+        },
+      },
+    ]);
+  });
+
   it("asks before sending and returns an explicit No allergies without mutating the view", async () => {
     const el = await mount();
     const results = confirmations(el);
@@ -382,9 +415,12 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.textContent).toContain("Egg sauce");
     expect(el.shadowRoot!.textContent).toContain("Mystery garnish");
     expect(el.shadowRoot!.querySelectorAll("[data-extra] input")).toHaveLength(0);
-    expect(el.shadowRoot!.querySelector('[data-extra="0:0"] wt-icon')!.getAttribute("name")).toBe(
-      "allergen-eggs",
-    );
+    const facts = el
+      .shadowRoot!.querySelector('[data-extra="0:0"]')!
+      .querySelector("wt-dish-facts")!;
+    expect(facts).toBeVisible();
+    await facts.updateComplete;
+    expect(facts.shadowRoot!.querySelector("wt-icon")!.getAttribute("name")).toBe("allergen-eggs");
     expect(el.shadowRoot!.querySelector('[data-extra="0:1"]')!.textContent).toContain(
       "Not reviewed",
     );
@@ -876,7 +912,7 @@ describe("A931 a clash carried by an extra", () => {
     const result = clash(el);
     expect(result.section).toBe(true);
     expect(result.reason).toContain("Seat 3");
-    expect(result.reason).toContain("Cereals containing gluten (Wheat)");
+    expect(result.reason).toContain("cereals containing gluten (Wheat)");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -884,7 +920,7 @@ describe("A931 a clash carried by an extra", () => {
     const el = await mountDish({ milk: {} }, []);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toContain("Milk");
+    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -901,7 +937,7 @@ describe("A931 a clash carried by an extra", () => {
     ]);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toContain("Milk");
+    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
     expect(result.primary).toBe("Send anyway");
   });
 

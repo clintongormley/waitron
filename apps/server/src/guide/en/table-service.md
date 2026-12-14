@@ -803,8 +803,9 @@ to pay, or **Send** to start preparation first if your counter offers it. Open t
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
-order is ready. Check **Eat here** or **Take away** if both are offered. If the kitchen has
-closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
+order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** asks about
+allergies, choose **None** or **Add allergies**. Enter each guest’s name and the allergens
+they avoid, then select their dishes. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
 When your counter takes payment after sending, you can add more dishes to the sent order. Use

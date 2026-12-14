@@ -120,15 +120,25 @@ export async function savePartyAllergy(
 
 export async function writePartyAllergy(
   tx: Transaction,
-  partyId: string,
+  owner: string | { orderId: string },
   input: unknown,
   operatorId: string,
 ): Promise<void> {
-  const [party] = await tx
-    .select({ state: parties.state })
-    .from(parties)
-    .where(eq(parties.id, partyId));
-  if (party === undefined || party.state !== "open") invalid("partyId");
+  const partyId = typeof owner === "string" ? owner : null;
+  const workingOrderId = typeof owner === "string" ? null : owner.orderId;
+  if (typeof owner === "string") {
+    const [party] = await tx
+      .select({ state: parties.state })
+      .from(parties)
+      .where(eq(parties.id, owner));
+    if (party?.state !== "open") invalid("partyId");
+  } else {
+    const [order] = await tx
+      .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, owner.orderId));
+    if (order?.status !== "open" || order.partyId !== null) invalid("orderId");
+  }
   if (!record(input) || (input.answer !== "none" && input.answer !== "allergies"))
     invalid("answer");
   if (!Array.isArray(input.guests) || (input.answer === "none" && input.guests.length !== 0))
@@ -136,7 +146,12 @@ export async function writePartyAllergy(
   const current = await tx
     .select()
     .from(partyAllergyGuests)
-    .where(eq(partyAllergyGuests.partyId, partyId));
+    .where(
+      eq(
+        typeof owner === "string" ? partyAllergyGuests.partyId : partyAllergyGuests.workingOrderId,
+        typeof owner === "string" ? owner : owner.orderId,
+      ),
+    );
   const known = new Set(current.map((g) => g.id));
   const seen = new Set<string>();
   const guests = input.guests.map((entry: unknown, position) => {
@@ -161,16 +176,18 @@ export async function writePartyAllergy(
       throw new AppError("allergy.invalid", { field: field("allergens") }, { reason: error.code });
     }
     const note = printable(entry.note, field("note"), 2000, false);
-    return { id: guestId, partyId, position, who, allergens, note };
+    return { id: guestId, partyId, workingOrderId, position, who, allergens, note };
   });
+  const table = typeof owner === "string" ? parties : workingOrders;
+  const id = typeof owner === "string" ? owner : owner.orderId;
   await tx
-    .update(parties)
+    .update(table)
     .set({
       allergyAnswer: input.answer,
       allergyAnsweredBy: operatorId,
       allergyAnsweredAt: nowIso(),
     })
-    .where(eq(parties.id, partyId));
+    .where(eq(table.id, id));
   for (const old of current)
     if (!seen.has(old.id))
       await tx.delete(partyAllergyGuests).where(eq(partyAllergyGuests.id, old.id));
@@ -181,7 +198,7 @@ export async function writePartyAllergy(
   }
   await recordActivity(tx, {
     kind: "party.allergy_answered",
-    subjectId: partyId,
+    subjectId: id,
     personId: operatorId,
     data: { answer: input.answer, guestCount: guests.length },
   });

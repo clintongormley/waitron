@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
@@ -547,19 +548,19 @@ export class TillTenderPay extends LitElement {
     return held?.visit === this.store.loadGeneration ? held?.answer : undefined;
   }
 
-  #checkBeforeTender(onProceed: () => void): void {
+  #checkBeforeTender(onProceed: (allergy?: AllergyPatch) => void): void {
     if (!this.isConnected || this.busy || this.#checkingTender || this.#reading) return;
     this.#checkingTender = true;
     this.#agreement = undefined;
-    const resolve = (proceed: boolean, answer?: LateSend) => {
+    const resolve = (proceed: boolean, answer?: LateSend, allergy?: AllergyPatch) => {
       this.#checkingTender = false;
       if (proceed && this.isConnected && !this.busy) {
         if (answer) this.#agreement = { visit: this.store.loadGeneration, answer };
-        onProceed();
+        onProceed(allergy);
       }
     };
     const event = new CustomEvent("check-before-tender", {
-      detail: { resolve },
+      detail: { resolve, direct: !this.#opensPaymentWindow() },
       bubbles: true,
       composed: true,
       cancelable: true,
@@ -756,9 +757,13 @@ export class TillTenderPay extends LitElement {
   }
 
   #openPaymentWindow(): void {
-    this.#checkBeforeTender(() => {
+    this.#checkBeforeTender((allergy) => {
       this.dispatchEvent(
-        new CustomEvent("counter-bill-pay", { detail: {}, bubbles: true, composed: true }),
+        new CustomEvent("counter-bill-pay", {
+          detail: allergy ? { allergy } : {},
+          bubbles: true,
+          composed: true,
+        }),
       );
     });
   }
