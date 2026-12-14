@@ -503,6 +503,7 @@ export class TillFindBillDialog extends LitElement {
                       data-full-invoice-instead
                       size="row"
                       check-position="none"
+                      chevron
                       .label=${t("invoice.full_instead")}
                       .hint=${t("full_invoice.make_hint")}
                       .disabled=${this.busy || this.unconfirmed}
@@ -517,6 +518,7 @@ export class TillFindBillDialog extends LitElement {
                       data-close-deferred
                       size="row"
                       check-position="none"
+                      chevron
                       .label=${t("deferred_close.title")}
                       .disabled=${this.busy}
                       @click=${() => this.#back({ deferred: true })}
@@ -530,6 +532,7 @@ export class TillFindBillDialog extends LitElement {
                       data-reopen-bill
                       size="row"
                       check-position="none"
+                      chevron
                       .label=${t("split.action")}
                       .disabled=${this.busy || this.unconfirmed}
                       @click=${() => this.#openPlaces()}

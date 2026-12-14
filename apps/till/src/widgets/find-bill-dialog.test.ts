@@ -245,6 +245,7 @@ describe("Find a bill", () => {
         expect(row.tagName, selector).toBe("WT-CHOICE-TILE");
         expect(row.getAttribute("check-position"), selector).toBe("none");
         expect(row.getAttribute("size"), selector).toBe("row");
+        expect(row.hasAttribute("chevron"), selector).toBe(true);
         expect(row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name"), selector).toBe(
           icon,
         );

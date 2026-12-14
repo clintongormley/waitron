@@ -497,6 +497,37 @@ test("a row-sized action is a 52px line-bordered row: a 20px primary icon, a bol
   expect(box.right - hint.getBoundingClientRect().right).toBe(15);
 });
 
+test("a row with chevron ends with a muted › after its hint, hidden from screen readers; a row without draws none", async () => {
+  await mount(
+    `<div>
+      <wt-choice-tile id="opens" size="row" check-position="none" label="Defer payment" hint="Account" chevron><wt-icon slot="leading" name="page" size="lg"></wt-icon></wt-choice-tile>
+      <wt-choice-tile id="acts" size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer" size="lg"></wt-icon></wt-choice-tile>
+    </div>`,
+  );
+  host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  const opens = host.querySelector("#opens")!;
+  expect(opens.hasAttribute("chevron")).toBe(true);
+  const button = opens.shadowRoot!.querySelector("button")!;
+  const chevrons = opens.shadowRoot!.querySelectorAll('wt-icon[name="chevron-right"]');
+  expect(chevrons).toHaveLength(1);
+  const chevron = chevrons[0] as HTMLElement;
+  expect(button.lastElementChild).toBe(chevron);
+  expect(chevron.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(chevron).color).toBe("rgb(90, 91, 92)");
+  expect(getComputedStyle(chevron).flexGrow).toBe("0");
+  expect(getComputedStyle(chevron).flexShrink).toBe("0");
+  const hint = opens.shadowRoot!.querySelector("[part=hint]")!.getBoundingClientRect();
+  const label = opens.shadowRoot!.querySelector("[part=label]")!.getBoundingClientRect();
+  const mark = chevron.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  expect(mark.left).toBeGreaterThanOrEqual(hint.right);
+  expect(hint.right).toBeGreaterThan(label.right);
+  expect(Math.abs(hint.top + hint.height / 2 - (label.top + label.height / 2))).toBeLessThan(2);
+  expect(box.right - mark.right).toBe(15);
+  const acts = host.querySelector("#acts")!;
+  expect(acts.shadowRoot!.querySelector('wt-icon[name="chevron-right"]')).toBeNull();
+});
+
 test("a 390px row-sized action with a long hint that has no spaces keeps its 20px icon and its label on one line, and wraps the hint inside the row", async () => {
   const tile = await mount(
     '<wt-choice-tile size="row" check-position="none" label="Print again" hint="KitchenReceiptPrinterWithAnExtraordinarilyLongNameAndNoSpacesAtAll"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',

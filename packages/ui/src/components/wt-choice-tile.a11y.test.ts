@@ -1,4 +1,5 @@
-import { afterEach, describe, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
+import { page } from "vitest/browser";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { cleanup, host } from "../test-helpers.js";
 import "./wt-choice-tile.js";
@@ -51,6 +52,17 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
       </div>`,
       theme,
     );
+    await expectNoA11yViolations(host);
+  });
+  test("a row that opens a further step keeps its label and hint as its name", async () => {
+    await mountThemed(
+      `<div>
+        <wt-choice-tile size="row" check-position="none" label="Reopen bill" hint="Table 4" chevron><wt-icon slot="leading" name="undo"></wt-icon></wt-choice-tile>
+      </div>`,
+      theme,
+    );
+    const button = host.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button")!;
+    await expect.element(page.elementLocator(button)).toHaveAccessibleName("Reopen bill Table 4");
     await expectNoA11yViolations(host);
   });
   test("large tiles", async () => {

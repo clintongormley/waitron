@@ -123,6 +123,11 @@ export class WtChoiceTile extends LitElement {
         text-align: start;
       }
 
+      [part="chevron"] {
+        flex: none;
+        color: var(--wt-color-text-muted);
+      }
+
       :host([size="row"]) ::slotted(wt-icon) {
         flex: none;
         inline-size: var(--wt-menu-row-icon-size);
@@ -250,6 +255,8 @@ export class WtChoiceTile extends LitElement {
    * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
+  /** Draws a › at a row's end, for a row that opens a further step. Rows only. */
+  @property({ type: Boolean, reflect: true }) chevron = false;
   @property({ attribute: "aria-expanded" }) override ariaExpanded: string | null = null;
 
   /** Whether a row's label takes more than one line, which CSS cannot tell from a hint that
@@ -344,6 +351,16 @@ export class WtChoiceTile extends LitElement {
         >${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}</span
       >
       ${checkPosition === "end" ? check : nothing}
+      ${
+        this.chevron && this.size === "row"
+          ? html`<wt-icon
+              part="chevron"
+              name="chevron-right"
+              size="lg"
+              aria-hidden="true"
+            ></wt-icon>`
+          : nothing
+      }
     </button>`;
   }
 }

@@ -94,6 +94,10 @@ describe("Fix my hours from a till-use question: the choices", () => {
       ["Change clock-in", "17:10", true],
       ["Add a separate shift", "", true],
     ]);
+    expect([...root(el).querySelectorAll("wt-choice-tile")].map((tile) => tile.chevron)).toEqual([
+      true,
+      true,
+    ]);
     expect(times(el)).toEqual([]);
     expect(send(el)).toBeNull();
     expect(root(el).querySelector("[data-cancel]")!.textContent!.trim()).toBe("Cancel");
@@ -518,11 +522,13 @@ describe("Fix my hours from a till-use question: the look", () => {
     await out!.updateComplete;
     const button = out!.shadowRoot!.querySelector("button")!;
     const hint = out!.shadowRoot!.querySelector('[part="hint"]')!;
+    const chevron = out!.shadowRoot!.querySelector('[part="chevron"]')!;
     const choice = getComputedStyle(button);
     expect({
       hostBorder: getComputedStyle(out!).borderTopWidth,
       hintOnLabelLine: !button.hasAttribute("data-hint-under"),
-      hintFromEnd: Math.round(box(button).right - box(hint).right),
+      hintBeforeChevron: Math.round(box(chevron).left - box(hint).right),
+      chevronFromEnd: Math.round(box(button).right - box(chevron).right),
       tillRowLabelColumn: getComputedStyle(tillRow).gridTemplateColumns.split(" ")[0],
       tillRowFill: getComputedStyle(tillRow).backgroundColor,
       choiceFill: choice.backgroundColor,
@@ -539,7 +545,8 @@ describe("Fix my hours from a till-use question: the look", () => {
       tillRowFill: "rgba(0, 0, 0, 0)",
       hostBorder: "0px",
       hintOnLabelLine: true,
-      hintFromEnd: Math.round(
+      hintBeforeChevron: Math.round(parseFloat(choice.columnGap)),
+      chevronFromEnd: Math.round(
         parseFloat(choice.paddingInlineEnd) + parseFloat(choice.borderRightWidth),
       ),
       choiceFill: getComputedStyle(probe).backgroundColor,
