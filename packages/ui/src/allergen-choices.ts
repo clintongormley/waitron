@@ -36,9 +36,6 @@ export const allergenGridStyles = css`
   .allergen-grid[data-single-column] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .allergen-fieldset[data-phone] .allergen-grid {
-    margin-inline: calc(-1 * var(--wt-space-3));
-  }
   .allergen-grid > .toggle-pill {
     position: relative;
     justify-content: flex-start;

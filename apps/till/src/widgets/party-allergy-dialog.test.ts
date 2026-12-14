@@ -424,15 +424,17 @@ describe("A669 allergy dialog", () => {
     });
   });
   it.each([
-    [390, 100, "en"],
-    [390, 100, "es"],
-    [360, 100, "en"],
-    [360, 100, "es"],
-    [320, 130, "en"],
-    [320, 130, "es"],
+    [480, 100, "en", 2],
+    [480, 100, "es", 2],
+    [390, 100, "en", 1],
+    [390, 100, "es", 1],
+    [360, 100, "en", 1],
+    [360, 100, "es", 1],
+    [320, 130, "en", 1],
+    [320, 130, "es", 1],
   ] as const)(
     "keeps allergen words and marks inside their pills at %i px, %i percent text, %s",
-    async (width, scale, locale) => {
+    async (width, scale, locale, columns) => {
       await pageAt(width, 844, scale);
       onTestFinished(resetPage);
       setLocale(locale);
@@ -441,7 +443,21 @@ describe("A669 allergy dialog", () => {
       const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
       await expect
         .poll(() => getComputedStyle(grid).gridTemplateColumns.split(" ").length)
-        .toBe(width === 320 ? 1 : 2);
+        .toBe(columns);
+      const guest = grid.closest(".guest")!;
+      const field = guest.querySelector("wt-input")!.getBoundingClientRect();
+      const note = guest.querySelector("wt-textarea")!.getBoundingClientRect();
+      const buttons = grid.getBoundingClientRect();
+      const dialog = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
+      expect(
+        guest.getBoundingClientRect().left - dialog.getBoundingClientRect().left,
+      ).toBeGreaterThanOrEqual(20);
+      expect(buttons.left).toBeCloseTo(field.left);
+      expect(buttons.right).toBeCloseTo(field.right);
+      expect(buttons.left).toBeCloseTo(note.left);
+      expect(buttons.right).toBeCloseTo(note.right);
       const layoutProblems: string[] = [];
       const checkPills = () => {
         for (const button of grid.querySelectorAll("button")) {
@@ -510,7 +526,7 @@ describe("A669 allergy dialog", () => {
       await click(el, '[data-kind="macadamia"]');
       await click(el, '[data-kind="wheat"]');
       const gluten = grid.querySelector('[data-code="gluten"]')!;
-      const afterGluten = width === 320 ? gluten : gluten.nextElementSibling!;
+      const afterGluten = columns === 1 ? gluten : gluten.nextElementSibling!;
       expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
       checkPills();
       expect(layoutProblems).toEqual([]);
