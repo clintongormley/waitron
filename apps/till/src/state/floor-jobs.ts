@@ -23,6 +23,8 @@ export interface FloorCollectionJob {
   name: string;
   station: ReadyAtStation;
   since: number;
+  /** The table's own row shows Not sent, so opening it from here opens the person's unsent dishes. */
+  notSent?: true;
 }
 
 export interface FloorOtherJob {
@@ -140,6 +142,10 @@ function jobMarks(
   return [...marks].map(([icon, name]) => ({ icon, name }));
 }
 
+export function showsNotSent({ kind, marks }: Pick<FloorOtherJob, "kind" | "marks">): boolean {
+  return kind === "not-sent" || marks.some(({ icon }) => icon === "floor-unsent");
+}
+
 export function compareOtherJobs(
   a: { kind: MapKind; dueBookingRow?: true },
   b: { kind: MapKind; dueBookingRow?: true },
@@ -192,7 +198,6 @@ export function floorJobs(
   now: number,
   counters: readonly CounterZoneSummary[] = [],
 ) {
-  const stations = floorCollectionJobs(tables);
   const counterJobs = counterPreparationJobs(counters, now);
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
   const listed = new Map(tables.map((table) => [table, listedKinds(table, kinds.get(table)!)]));
@@ -208,6 +213,7 @@ export function floorJobs(
     FLOOR_JOIN_SEPARATOR,
   );
   const other: FloorOtherJob[] = [];
+  const notSent = new Set<TableState>();
   for (const { table, name, value } of groups) {
     const group = members.get(value)!;
     const [top, ...rest] = MAP_PRECEDENCE.filter((kind) =>
@@ -218,6 +224,7 @@ export function floorJobs(
     const shown = group.length === 1 && table.today?.joinId == null ? shownName(table) : name;
     const row = otherJob(`table:${value}`, group, listed, top!, shown, now, marks);
     other.push(row);
+    if (showsNotSent(row)) for (const member of group) notSent.add(member);
     for (const member of group)
       if (dueBookingKeepsItsRow(member, row))
         other.push({
@@ -226,6 +233,9 @@ export function floorJobs(
         });
   }
   other.sort(compareOtherJobs);
+  const stations = floorCollectionJobs(tables).map((rows) =>
+    rows.map((job) => (notSent.has(job.table) ? { ...job, notSent: true as const } : job)),
+  );
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );

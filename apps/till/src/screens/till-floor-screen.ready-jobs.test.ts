@@ -145,6 +145,32 @@ it("lists ready jobs for the shown rooms and opens the table chosen", async () =
   expect(opened.mock.calls[0]![0].detail).toMatchObject({ tableId: "t8", seated: true });
 });
 
+it("opens a To collect row with the person's unsent dishes only when its table shows Not sent", async () => {
+  const unsent = {
+    billId: "wo-8",
+    billNumber: 1,
+    ownerId: "staff-1",
+    ownerName: "Ana",
+    lineCount: 1,
+    savedAt: "2026-09-30T19:59:00.000Z",
+  };
+  const el = await mountFloor([
+    table({ signals: [ready(["bar", "Bar", 1, ago(1)])] }),
+    table8({
+      party: party({ id: "v8", displayName: "Table 8", tableIds: ["t8"], unsentDrafts: [unsent] }),
+    }),
+  ]);
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+  for (const row of rows(el)) row.querySelector("button")!.click();
+  expect(rows(el).map((row) => row.dataset.jobTable)).toEqual(["t2", "t8", "t8"]);
+  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+    { tableId: "t2", seated: true },
+    { tableId: "t8", seated: true, draft: true },
+    { tableId: "t8", seated: true, draft: true },
+  ]);
+});
+
 it("counts time and judges a ready warning against its station's own threshold", async () => {
   setLocale("es");
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });

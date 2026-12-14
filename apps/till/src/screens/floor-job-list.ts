@@ -16,6 +16,7 @@ import {
 } from "../state/floor-job-actions.js";
 import {
   compareOtherJobs,
+  showsNotSent,
   type FloorCollectionJob,
   type FloorOtherJob,
   type floorJobs,
@@ -96,6 +97,7 @@ function readyRow(
   actions: RowActions,
   button: TemplateResult | typeof nothing,
   warning: boolean,
+  notSent: boolean,
 ): TemplateResult {
   const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
   const roomLabel = room ? html`<span class="floor-job-room"> · ${room}</span>` : nothing;
@@ -108,9 +110,10 @@ function readyRow(
     <button
       class="floor-job-open"
       data-floor-table=${table.id}
+      ?data-floor-draft=${notSent}
       type="button"
       aria-disabled=${actions.offline ? "true" : nothing}
-      @click=${() => actions.open(table)}
+      @click=${() => actions.open(table, notSent ? { draft: true } : undefined)}
     >
       ${jobTitle(title, time, roomLabel)}
       <span class="floor-job-detail">${detail}</span>
@@ -134,7 +137,7 @@ function tableRow(
   button: TemplateResult | typeof nothing,
 ): TemplateResult {
   const { table, kind, name, marks } = job;
-  const notSent = kind === "not-sent" || marks.some(({ icon }) => icon === "floor-unsent");
+  const notSent = showsNotSent(job);
   return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
     <button
       class="floor-job-open floor-job-table"
@@ -205,6 +208,7 @@ function collectionRows(
               )
             : nothing,
           minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
+          job.notSent === true,
         );
       },
     )}
