@@ -746,6 +746,14 @@ export class PurchaseForm extends LitElement {
 
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button
+            slot="cancel"
+            variant="secondary"
+            data-test="cancel"
+            ?disabled=${this.busy}
+            @click=${() => void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")}
+            >${t("action.cancel")}</wt-button
+          >
+          <wt-button
             variant=${s.variant}
             data-test="confirm"
             ?disabled=${s.unchanged || this.busy || Object.keys(validation).length > 0}

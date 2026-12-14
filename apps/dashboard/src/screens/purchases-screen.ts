@@ -215,14 +215,10 @@ export class PurchasesScreen extends LitElement {
   #closeForm(): void {
     const id = this.editingInvoice?.id;
     this.#endForm();
-    if (id !== undefined && this.#url.read("purchase") === id) {
-      if (!navigationGuardFor(window)?.hasPendingNavigation) {
-        this.#addressId = null;
-        this.#addressPending = false;
-        this.#editHistory.close(id);
-      }
-    }
-    if (id !== undefined && !this.#formOpener?.isConnected) this.#focusHeading();
+    if (id === undefined) return;
+    if (this.#url.read("purchase") === id && !navigationGuardFor(window)?.hasPendingNavigation)
+      this.#editHistory.close(id);
+    if (!this.#formOpener?.isConnected) this.#focusHeading();
   }
 
   async #onEdit(event: CustomEvent<EditPurchaseDetail>): Promise<void> {
@@ -267,7 +263,8 @@ export class PurchasesScreen extends LitElement {
   }
 
   async #afterWrite(completeWrite: () => boolean): Promise<void> {
-    if (completeWrite()) this.#closeForm();
+    // Let wt-close clear the address after the saved draft has released any leave question.
+    if (completeWrite()) this.formOpen = false;
     await this.#reload();
   }
 
@@ -422,11 +419,7 @@ export class PurchasesScreen extends LitElement {
         .fieldErrors=${this.formErrors}
         @create-purchase=${(e: CustomEvent<PurchaseInvoiceInput>) => void this.#onCreate(e)}
         @update-purchase=${(e: CustomEvent<UpdatePurchaseDetail>) => void this.#onUpdate(e)}
-        @wt-close=${() => {
-          // A programmatic close or successful save already changed the address.
-          if (this.formOpen) this.#closeForm();
-          else if (this.editingInvoice && !this.#formOpener?.isConnected) this.#focusHeading();
-        }}
+        @wt-close=${() => this.#closeForm()}
       ></dashboard-purchase-form>
     `;
   }

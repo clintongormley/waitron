@@ -197,7 +197,9 @@ describe("purchase addresses", () => {
     await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")?.open).toBe(true);
     const back = vi.spyOn(history, "back");
     onTestFinished(() => back.mockRestore());
-    await dialog.requestClose("cancel");
+    const cancel = form(el).shadowRoot!.querySelector("[data-test=cancel]");
+    expect(cancel).toBeTruthy();
+    await userEvent.click(cancel!);
     await expect.poll(() => location.pathname).toBe("/purchases");
     expect(back).not.toHaveBeenCalled();
     expect(form(el).open).toBe(false);
@@ -254,6 +256,33 @@ describe("purchase addresses", () => {
     await userEvent.click(retryRead(el));
     await expect.poll(() => form(el).invoice?.id).toBe("pi-1");
     expect(location.pathname).toBe(address);
+  });
+
+  it("waits for retry instead of opening a stale invoice from a failed refresh", async () => {
+    history.replaceState(null, "", "/purchases");
+    const liveData = new LiveData();
+    const api = Object.assign(
+      stubApi({
+        listPurchaseInvoices: vi
+          .fn()
+          .mockResolvedValueOnce(invoices)
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockResolvedValueOnce(invoices),
+      }),
+      { liveData },
+    );
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
+    await expect.poll(() => list(el)?.invoices).toEqual(invoices);
+    liveData.invalidate([{ type: "purchase_invoices", id: "pi-1" }]);
+    await expect.poll(() => readMessage(el)).toBe(t("purchase.load_error"));
+
+    history.pushState(null, "", address);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await el.updateComplete;
+    expect(form(el).open).toBe(false);
+    expect(location.pathname).toBe(address);
+    await userEvent.click(retryRead(el));
+    await expect.poll(() => form(el).invoice?.id).toBe("pi-1");
   });
 });
 
@@ -461,16 +490,28 @@ describe("purchases-screen", () => {
     expect(form(el).open).toBe(false);
   });
 
-  it("updates an invoice from the form's edit detail, then closes and reloads", async () => {
+  it("saves the invoice without reopening it when the refreshed list answers before Back", async () => {
+    history.replaceState(null, "", "/purchases");
     const api = stubApi();
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
     const patch = { ...createDetail(), header: { ...createDetail().header, note: "corrected" } };
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    onTestFinished(() => back.mockRestore());
+
+    emitFromChild(list(el)!, "edit-purchase", { id: "pi-1" });
+    await expect.poll(() => form(el).open).toBe(true);
     await updateThroughForm(el, "corrected");
+    await expect.poll(() => back.mock.calls.length).toBe(1);
     await flush(el);
     expect(api.updatePurchaseInvoice).toHaveBeenCalledWith("pi-1", patch);
-    expect(form(el).open).toBe(false);
     expect(api.listPurchaseInvoices).toHaveBeenCalledTimes(2);
+    expect(location.pathname).toBe("/purchases/purchase/pi-1");
+    expect(form(el).open).toBe(false);
+
+    back.mockRestore();
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/purchases");
   });
 
   it("asks in the shared delete dialog, then deletes the invoice and reloads", async () => {
