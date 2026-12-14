@@ -3496,11 +3496,13 @@ describe("till-app: signing out while a save is out", () => {
     await tap(el, "Beer");
     await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 50);
 
+    localStorage.removeItem("waitron.lastOperator.till-dev");
     emit(tableOrder(el)!, "logout");
     await flush(el);
     const signingIn = lock(el);
-    await signingIn.updateComplete;
-    signingIn.shadowRoot!.querySelector<HTMLElement>('[data-person="p2"]')!.click();
+    const nextPerson = () => signingIn.shadowRoot!.querySelector<HTMLElement>('[data-person="p2"]');
+    await vi.waitFor(() => expect(nextPerson()).not.toBeNull());
+    nextPerson()!.click();
     await signingIn.updateComplete;
     emit(signingIn.shadowRoot!.querySelector("till-numeric-pad")!, "wt-change", { value: "5555" });
     await signingIn.updateComplete;

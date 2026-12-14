@@ -7,12 +7,7 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
-import {
-  countedExtraText,
-  kitchenExtraLabel,
-  quantityText,
-  sentQuantityText,
-} from "./dish-format.js";
+import { kitchenExtraLabel, quantityText, sentQuantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
@@ -60,10 +55,7 @@ export interface SentPartStep {
 }
 
 /** An extra as a dish sheet's facts name it. */
-export interface SheetExtra {
-  name: string;
-  quantity: string;
-}
+export type SheetExtra = Parameters<typeof kitchenExtraLabel>[0];
 
 /** What a dish sheet's facts read of its dish: a sent row, or a dish not yet sent. */
 export type SheetDish<E extends SheetExtra> = Pick<
@@ -123,10 +115,7 @@ const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", 
 
 /** The dish's facts at the top of its sheet: its quantity and name, price, options, extras, note
  * and allergens, under who sent it where a group or station is given. */
-export function dishFacts<E extends SheetExtra>(
-  view: DishFactsView<E>,
-  extraLabel: (extra: E) => string = (extra) => countedExtraText(extra.name, extra.quantity),
-): TemplateResult {
+export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): TemplateResult {
   const { row, line } = view;
   const state = view.state ?? nothing;
   const caption = [view.group && sentByText(view.group), view.station]
@@ -135,7 +124,7 @@ export function dishFacts<E extends SheetExtra>(
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
-      const name = extraLabel(extra);
+      const name = kitchenExtraLabel(extra);
       const line = view.extraLine(extra);
       const said: (string | TemplateResult)[] = [
         ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),
@@ -245,7 +234,7 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
  * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const { part, change } = view;
-  const facts = dishFacts(view, kitchenExtraLabel);
+  const facts = dishFacts(view);
   if (part !== undefined) {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
     return html`${back}${facts}${parts(view, part)}`;

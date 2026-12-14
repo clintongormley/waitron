@@ -188,9 +188,7 @@ export function renderBasketDishRow(row: DishRow) {
             const listedExtra = listExtra(extra);
             return html`
               <div class="option">
-                <span class="name"
-                  >${lineDetails ? extra.name : orderExtraLabel(extra, sent || counterSent)}</span
-                >
+                <span class="name">${lineDetails ? extra.name : orderExtraLabel(extra)}</span>
                 ${lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
                 ${extraTotal(line, extra, listedExtra)}
                 ${
@@ -218,9 +216,7 @@ export function renderBasketDishRow(row: DishRow) {
         ${(line.notOfferedExtras ?? []).map(
           (extra, i) => html`
             <div class="option">
-              <span class="name"
-                >${orderExtraLabel(extra, sent || counterSent)}${notOfferedMarker()}</span
-              >
+              <span class="name">${orderExtraLabel(extra)}${notOfferedMarker()}</span>
               <span class="option-total"
                 >${formatMoney(extraGross(line, extra), currentLocale())}</span
               >

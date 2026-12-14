@@ -1899,7 +1899,8 @@ to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
-from Current orders. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
+from Current orders. The Counter basket and a parked dish's More sheet use each selected
+extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
 

@@ -122,17 +122,20 @@ const cheeseLine: TabLine = {
 
 async function openedRow(
   allergens: TillProduct["allergens"],
-  withCheese = false,
-  dish: TabLine = listed,
+  cheesePerDish = 0,
+  dishes: readonly [TabLine, ...TabLine[]] = [listed],
 ) {
+  const withCheese = cheesePerDish > 0;
+  const [dish, ...rest] = dishes;
   const store = new WorkingOrderStore();
   store.loadFrom(
     "wo-9",
     [
       {
-        workingOrderLineId: "l-1",
+        workingOrderLineId: dish.id,
         product: product(allergens, withCheese ? { offeredModifiers: toppings } : {}),
-        quantity: "1",
+        quantity: String(dishes.length),
+        ...(rest.length === 0 ? {} : { portionLineIds: dishes.map((portion) => portion.id) }),
         ...(withCheese
           ? {
               extras: [
@@ -141,7 +144,7 @@ async function openedRow(
                   productId: "cheese",
                   name: "Cheese",
                   price: "1.00",
-                  quantity: 1,
+                  quantity: cheesePerDish,
                 },
               ],
             }
@@ -154,7 +157,18 @@ async function openedRow(
   const storedLines: StoredLines = {
     orderId: "wo-9",
     revision: 4,
-    lines: withCheese ? [dish, cheeseLine] : [dish],
+    lines: withCheese
+      ? dishes.flatMap((portion) => [
+          portion,
+          {
+            ...cheeseLine,
+            id: `${portion.id}-cheese`,
+            lineNo: portion.lineNo + 1,
+            parentLineNo: portion.lineNo,
+            quantity: `${cheesePerDish}.000`,
+          },
+        ])
+      : dishes,
   };
   const { el } = await mountWidget<TillBasket>("till-basket", {
     store,
@@ -169,10 +183,10 @@ async function openedRow(
 
 async function openedSheet(
   allergens: TillProduct["allergens"],
-  withCheese = false,
-  dish: TabLine = listed,
+  cheesePerDish = 0,
+  dishes: readonly [TabLine, ...TabLine[]] = [listed],
 ) {
-  const row = await openedRow(allergens, withCheese, dish);
+  const row = await openedRow(allergens, cheesePerDish, dishes);
   return { row, more: await openUnsentMore(row) };
 }
 
@@ -192,9 +206,15 @@ it("names a parked dish's allergens in its ⋮ sheet, as its opened row does", a
 });
 
 it("names the allergens an extra adds in the parked dish's ⋮ sheet, as its opened row does", async () => {
-  const { row, more } = await openedSheet({ gluten: { kinds: ["wheat"] } }, true);
+  const { row, more } = await openedSheet({ gluten: { kinds: ["wheat"] } }, 1);
   expect(said(row)).toContain("Milk");
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)", "Milk"]);
+  expect(said(facts(more))).toBe("Cheese");
+});
+
+it("shows the extra count per dish in More for two matching parked dishes", async () => {
+  const { more } = await openedSheet({}, 2, [listed, { ...listed, id: "l-3", lineNo: 3 }]);
+  expect(said(facts(more))).toBe("2 × Cheese");
 });
 
 it("says a parked dish's allergens are not yet reviewed in its ⋮ sheet, as its opened row does", async () => {
@@ -205,10 +225,12 @@ it("says a parked dish's allergens are not yet reviewed in its ⋮ sheet, as its
 });
 
 it("says a parked dish's allergens are not yet reviewed in its ⋮ sheet, as its opened row does, even where its bill listing names some", async () => {
-  const { row, more } = await openedSheet(null, false, {
-    ...listed,
-    nutrition: { allergens: { gluten: {}, sulphites: {} }, dietaryDeclarations: ["no_meat"] },
-  });
+  const { row, more } = await openedSheet(null, 0, [
+    {
+      ...listed,
+      nutrition: { allergens: { gluten: {}, sulphites: {} }, dietaryDeclarations: ["no_meat"] },
+    },
+  ]);
   expect(said(row)).toContain(t("product_info.not_reviewed"));
   expect(row.querySelector('wt-icon[name^="allergen-"], wt-icon[name^="diet-"]')).toBeNull();
   expect(said(facts(more))).toContain(t("product_info.not_reviewed"));

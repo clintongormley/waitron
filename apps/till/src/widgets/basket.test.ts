@@ -374,7 +374,7 @@ describe("till-basket", () => {
     el.counterTicket = el.counterRound = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent?.trim()).toBe(
-      "Extra chupito ×2",
+      "2 × Extra chupito",
     );
   });
 

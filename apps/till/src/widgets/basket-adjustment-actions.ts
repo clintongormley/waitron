@@ -145,7 +145,7 @@ export function basketSavedRowMore(
       unitName: listed.unitName,
       extras: (line.extras ?? []).map((extra) => ({
         name: extra.name,
-        quantity: String(extra.quantity),
+        perDish: extra.quantity,
         extra,
       })),
     },
