@@ -564,20 +564,20 @@ it.each([
   const el = await mount({
     quiet: true,
     counter: true,
-    counterPay: true,
     way: "contribution",
     amount: "30",
     ownReceiptOffered: true,
     takesManualCard: true,
   });
   const confirmed = capture(el, "bill-pay-confirm");
-  await showCardQuote(el, "30.00");
-  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
+  const receiptBar = "[data-amount-receipt] wt-segmented-control";
   expect(segmentedButton(root(el), receiptBar, "part")?.getAttribute("aria-checked")).toBe("true");
   if (separate) {
     segmentedButton(root(el), receiptBar, "separate")!.click();
     await el.updateComplete;
   }
+  await click(el, "[data-amount-continue]");
+  await showCardQuote(el, "30.00");
   await click(el, "[data-quiet-pay-manual]");
   expect(button(el, "[data-pay-continue]").disabled).toBe(false);
   await click(el, "[data-pay-continue]");
@@ -590,16 +590,15 @@ it.each([
   ]);
 });
 
-it("explains why recording waits when the bill now needs a receipt choice", async () => {
+it("explains why recording waits when a Counter share now needs a receipt choice", async () => {
   const el = await mount({
     quiet: true,
     counter: true,
-    counterPay: true,
-    way: "contribution",
-    amount: "120",
+    way: "whole",
     ownReceiptOffered: true,
     takesManualCard: true,
   });
+  await splitAmong(el, 1);
   await showCardQuote(el, "120.00");
   await click(el, "[data-quiet-pay-manual]");
   expect(button(el, "[data-pay-continue]").disabled).toBe(false);

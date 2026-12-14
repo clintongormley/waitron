@@ -327,69 +327,104 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     ).toBe("");
   });
 
-  it("a Counter Pay that is not the Pay panel keeps reader.not_held's general message above the action", async () => {
-    const found = {
-      ...billRow({
-        workingOrderId: "wo-4",
-        partyId: "v-departed",
-        total: "30.00",
-        paid: "5.00",
-        stillOwed: "25.00",
-        state: "part-paid",
-        orderStatus: "placed",
-        collectionStatus: null,
-        invoiceNumber: "A/7",
-      }),
-      edit: {
-        billId: "wo-4",
-        editorVersion: 9,
-        editorId: null,
-        editorName: null,
-        draftId: null,
-        draftRevision: null,
-      },
-    };
-    const { el } = await mountTill(
-      onTill({
-        getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
-        findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-        listBills: vi.fn().mockResolvedValue(listPage([found])),
-        getFindBill: vi.fn().mockResolvedValue(found),
-        getBillBalance: vi
-          .fn()
-          .mockResolvedValue(
-            balanceOf({ status: "placed", total: "30.00", received: "5.00", outstanding: "25.00" }),
+  it.each(["printed", "parked"] as const)(
+    "shows the reader refusal on a %s bill from Find a bill",
+    async (kind) => {
+      const printed = kind === "printed";
+      const found = {
+        ...billRow({
+          workingOrderId: "wo-4",
+          partyId: printed ? "v-departed" : null,
+          total: "30.00",
+          paid: "5.00",
+          stillOwed: "25.00",
+          state: "part-paid",
+          orderStatus: printed ? "placed" : "open",
+          collectionStatus: null,
+          invoiceNumber: printed ? "A/7" : null,
+        }),
+        edit: {
+          billId: "wo-4",
+          editorVersion: 9,
+          editorId: null,
+          editorName: null,
+          draftId: null,
+          draftRevision: null,
+        },
+      };
+      const { el } = await mountTill(
+        onTill({
+          getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
+          findBillOptions: vi.fn().mockResolvedValue(billOptions),
+          listInvoiceCorrections: vi
+            .fn()
+            .mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+          listBills: vi.fn().mockResolvedValue(listPage([found])),
+          getFindBill: vi.fn().mockResolvedValue(found),
+          retrieveWorkingOrder: vi.fn().mockResolvedValue({
+            id: found.workingOrderId,
+            orderNumber: found.orderNumber,
+            zoneId: null,
+            label: found.label,
+            kitchenNote: {
+              scope: { workingOrderId: found.workingOrderId },
+              note: null,
+              revision: 0,
+              ownerRevision: 0,
+            },
+            discounts: [],
+            lines: [],
+          }),
+          getBillBalance: vi.fn().mockResolvedValue(
+            balanceOf({
+              status: "placed",
+              total: "30.00",
+              received: "5.00",
+              outstanding: "25.00",
+            }),
           ),
-        previewBillPayment: vi
-          .fn()
-          .mockResolvedValue({ ...wholeCard, applied: "25.00", charged: "25.00" }),
-        takeBillPayment: vi.fn().mockRejectedValue({ code: "reader.not_held", status: 409 }),
-      }),
-    );
-    await flush(el);
-    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-shell")!, "find-bill");
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
-    await flush(el);
-    expect(dialog(el)!.quiet).toBe(false);
+          previewBillPayment: vi
+            .fn()
+            .mockResolvedValue({ ...wholeCard, applied: "25.00", charged: "25.00" }),
+          takeBillPayment: vi.fn().mockRejectedValue({ code: "reader.not_held", status: 409 }),
+        }),
+      );
+      await flush(el);
+      emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-shell")!, "find-bill");
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
+        row: found,
+      });
+      await flush(el);
+      if (printed) {
+        expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+        await userEvent.click(await readyBillCharge(el));
+      } else {
+        expect(dialog(el)?.quiet).toBe(false);
+        await type(el, "amount", "25");
+        await choosePayMethod(el, "card");
+        await press(el, "[data-pay-continue]");
+        await press(el, "[data-pay-confirm]");
+      }
+      await flush(el);
 
-    await choosePayMethod(el, "card");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
-    await flush(el);
-
-    expect(sent()).toHaveLength(1);
-    expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
-    expect(sent()[0]).not.toHaveProperty("readerId");
-    expect(deviceSheet(el)).toBeNull();
-    expect(
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-        .error,
-    ).toBe(codeMessage("reader.not_held"));
-  });
+      expect(sent()).toHaveLength(1);
+      expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
+      if (printed) {
+        expect(sent()[0]).toHaveProperty("readerId", SECOND_READER.id);
+        await expect.poll(() => deviceSheetOpen(el)).toBe(true);
+        expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+      } else {
+        expect(sent()[0]).not.toHaveProperty("readerId");
+        expect(deviceSheet(el)).toBeNull();
+        expect(dialog(el)!.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
+          codeMessage("reader.not_held"),
+        );
+      }
+    },
+  );
 
   it("Charge names the reader the sheet shows, so a reader changed since is refused rather than charged", async () => {
     const takeBillPayment = vi

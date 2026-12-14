@@ -30,7 +30,6 @@ import type { CounterWaitingOrder } from "./api/orders-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { fill, setLocale, t } from "./i18n/t.js";
 import {
-  answerOwnReceipt,
   BAR_PRINTER,
   balanceOf,
   choosePayWay,
@@ -50,10 +49,12 @@ import {
   lock,
   press,
   resetBillPayDrafts,
+  reviewAmount,
   reviewItems,
   roleOf,
   SECOND_READER,
   shell,
+  splitAmong,
   stubApi,
   takenOf,
   invoiceOf,
@@ -297,12 +298,21 @@ it("persists the first Counter payment before opening the window, then offers th
       balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
     ),
     previewBillPayment: vi.fn().mockResolvedValue(cash("10.00", "10.00")),
-    takeBillPayment: vi.fn(async () =>
-      takenOf(
-        { applied: "10.00", tendered: "20.00", change: "10.00" },
-        { workingOrderId: id, total: "30.00", received: "10.00", outstanding: "20.00" },
-      ),
-    ),
+    takeBillPayment: vi.fn(async () => {
+      const payment = paymentOf({
+        kind: "contribution",
+        applied: "10.00",
+        tendered: "20.00",
+        change: "10.00",
+      });
+      return takenOf(payment, {
+        workingOrderId: id,
+        total: "30.00",
+        received: "10.00",
+        outstanding: "20.00",
+        payments: [payment],
+      });
+    }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
@@ -338,13 +348,14 @@ it("persists the first Counter payment before opening the window, then offers th
       text(
         segmentedButton(
           dialog(el)!.shadowRoot!,
-          "[data-pay-own-receipt] wt-segmented-control",
+          "[data-amount-receipt] wt-segmented-control",
           "part",
         ),
       ),
     )
     .toBe("Part payment");
-  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await reviewAmount(el);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await enterCash(el, "20");
   expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
     `Took ${money("20.00")} · give ${money("10.00")}`,
@@ -367,9 +378,15 @@ it("persists the first Counter payment before opening the window, then offers th
     submissionId: expect.any(String),
   });
   expect(dialog(el)!.balance).toMatchObject({ received: "10.00", outstanding: "20.00" });
-  expect(dialog(el)!.shadowRoot!.querySelector("[data-pay-taken]")?.textContent).toContain("10.00");
-  expect(dialog(el)!.shadowRoot!.querySelector('[name="method"][value="cash"]')).not.toBeNull();
-  expect(dialog(el)!.shadowRoot!.querySelector('[name="method"][value="card"]')).not.toBeNull();
+  const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen");
+  expect(paid).toMatchObject({
+    heading: "Paid",
+    sentence: `${money("10.00")} in cash`,
+    backLabel: t("tab.counter"),
+    backToTable: `Back to ${t("tab.counter")}`,
+  });
+  expect(paid?.next).toBe(`Pay the rest\u00a0· ${money("20.00")}`);
+  expect(paid?.payRest).toBe("Another amount");
   vi.mocked(api.previewBillPayment).mockResolvedValue(cash("20.00", "0.00"));
   vi.mocked(api.takeBillPayment).mockResolvedValue(
     takenOf(
@@ -384,11 +401,13 @@ it("persists the first Counter payment before opening the window, then offers th
       invoiceOf("30.00"),
     ),
   );
+  paid!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+  await flush(el);
+  expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
   await type(el, "amount", "20");
   await type(el, "tendered", "20");
-  await press(el, "[data-pay-continue]");
   expect(inDialog(el, '[name="guests"]')).toBeNull();
-  await press(el, "[data-pay-confirm]");
+  await takeBillPaymentFromDialog(el);
   const finalPayment = vi.mocked(api.takeBillPayment).mock.calls[1]![1];
   expect(finalPayment).toMatchObject({ amount: "20" });
   expect(finalPayment).not.toHaveProperty("guestCount");
@@ -1700,11 +1719,11 @@ it("hands over a Ready order only after cash and card together pay the full amou
   await type(el, "amount", "10");
   await type(el, "tendered", "10");
   await takeBillPaymentFromDialog(el);
-  await expect.poll(() => inDialog(el, "[data-pay-taken]")).not.toBeNull();
+  await expect.poll(() => inDialog(el, "till-paid-screen")).toBeVisible();
   expect(dialog(el)?.balance?.outstanding).toBe("25.00");
   expect(api.markCollected).not.toHaveBeenCalled();
+  await press(el, "[data-pay-rest]");
   await type(el, "amount", "25");
-  inDialog(el, 'input[name="method"][value="card"]')!.click();
   await takeBillPaymentFromDialog(el);
   await press(el, "[data-demo-reader-captured]");
   expect(vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request.method)).toEqual([
@@ -1877,8 +1896,10 @@ it("keeps the current Counter amount when the previous choice answers late", asy
   await choosePayWay(el, "contribution");
   await type(el, "amount", "12");
   const amount = () => text(inDialog(el, "[data-quiet-pay-amount]"));
-  await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-  await answerOwnReceipt(el, "no");
+  await expect
+    .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+    .toHaveProperty("value", "part");
+  await reviewAmount(el);
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   expect(amount()).toBe(money("12.00"));
   answer(cash("35.00", "0.00"));
@@ -3044,6 +3065,33 @@ async function dockedCounterPay(
   return { el, api, form, payPath, push };
 }
 
+it.each(["docked", "separate"])(
+  "opens and backs out of An amount on %s Counter Pay",
+  async (layout) => {
+    const { el, api, payPath } = await counterPayLayout(layout);
+    const amount = () => inDialog(el, "[data-amount-pay]");
+    const review = () => inDialog(el, "[data-amount-continue]");
+    await choosePayWay(el, "contribution");
+    expect(amount()).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
+    expect(review()?.disabled).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(amount).toBeNull();
+    expect(location.pathname).toBe(payPath);
+
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "10.25");
+    expect(text(inDialog(el, "[data-amount-remainder] strong"))).toBe(money("24.75"));
+    await press(el, "[data-amount-continue]");
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "amount-review"));
+    expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
+    history.back();
+    await expect.poll(amount).not.toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "10.25");
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  },
+);
+
 const counterRefundLink = '[data-payment-refund-ack="refund-1"]';
 
 it("docked Counter Refund goes Back to Pay and closes in place after reattaching Pay", async () => {
@@ -3230,8 +3278,7 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
         : { ...cash("35.00", "0.00"), charged: "35.00", change: null },
     ),
   });
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "35");
+  await splitAmong(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -3301,17 +3348,23 @@ it("docked handheld Back from Take the next returns to the remaining Counter bal
 });
 
 it("acknowledgment Back keeps Take the next open at the docked Counter", async () => {
-  const payment = paymentOf({ id: "counter-cash", applied: "2.00", tendered: "2.00" });
+  const payment = paymentOf({
+    id: "counter-cash",
+    kind: "share",
+    shareOf: 5,
+    applied: "7.00",
+    tendered: "7.00",
+  });
   const { el, api, payPath, acknowledgment, open, expectLinkFocused } = await counterPayWithRefund(
     "docked handheld",
     {
-      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("7.00", "0.00")),
       takeBillPayment: vi.fn(async () => {
         const previous = await api.getBillBalance("placed-order");
         const balance = {
           ...previous,
-          received: "2.00",
-          outstanding: "33.00",
+          received: "7.00",
+          outstanding: "28.00",
           payments: [...previous.payments, payment],
         };
         vi.mocked(api.getBillBalance).mockResolvedValue(balance);
@@ -3319,9 +3372,8 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
       }),
     },
   );
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "2");
-  await type(el, "tendered", "2");
+  await splitAmong(el, 5);
+  await type(el, "tendered", "7");
   await takeBillPaymentFromDialog(el);
   const paidPath = payPath.replace(/pay$/, "paid");
   await expect.poll(() => location.pathname).toBe(paidPath);
@@ -3331,7 +3383,7 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
   await expect.poll(() => location.pathname).toBe(paidPath);
   await expect.poll(acknowledgment).toBeNull();
   expect(inDialog(el, "[data-pay-next]")).toBeVisible();
-  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  expect(dialog(el)?.balance?.outstanding).toBe("28.00");
   await expectLinkFocused();
 
   const replace = vi.spyOn(history, "replaceState");
@@ -3345,7 +3397,7 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
   history.back();
   await expect.poll(() => location.pathname).toBe(payPath);
   await expect.poll(() => inDialog(el, "[data-pay-next]")).toBeNull();
-  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  expect(dialog(el)?.balance?.outstanding).toBe("28.00");
   expect(api.takeBillPayment).toHaveBeenCalledOnce();
 });
 
@@ -3505,8 +3557,7 @@ it("docked Counter Cash steps back from its confirmation, leaves on Back without
     await expect.poll(confirmation).not.toBeNull();
     expect(location.pathname).toBe(confirmPath);
   };
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "35");
+  await splitAmong(el, 1);
   push.mockClear();
   await openConfirmation();
   expect(push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname)).toEqual([
@@ -3537,11 +3588,12 @@ it("docked Counter Cash steps back from its confirmation, leaves on Back without
   expect(api.takeBillPayment).not.toHaveBeenCalled();
 });
 
-it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", async () => {
+it("replaces stale Counter Cash on Forward and skips its duplicate amount review", async () => {
   const { el } = await sentWaitingOrder(() => "no");
   const payPath = location.pathname;
   await choosePayWay(el, "contribution");
   await type(el, "amount", "20");
+  await reviewAmount(el);
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-cash]");
   history.back();
@@ -3554,14 +3606,21 @@ it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", a
   history.forward();
 
   await expect.poll(() => replace.mock.calls.length).toBe(1);
-  expect(location.pathname).toBe(payPath);
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "amount-review"));
   expect(inDialog(el, "[data-cash-pay]")).toBeNull();
-  expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "20");
+  history.back();
+  await expect
+    .poll(() => inDialog(el, 'wt-price-input[name="amount"]'))
+    .toHaveProperty("value", "20");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
   history.back();
   await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
   el.shadowRoot!.querySelector("wt-unsaved-changes")!
     .shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!
     .click();
+  await expect.poll(() => location.pathname).toBe(payPath);
+  expect(inDialog(el, '[data-quiet-pay-way="contribution"]')).not.toBeNull();
+  history.back();
   await expect.poll(() => Boolean(dialog(el))).toBe(false);
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });

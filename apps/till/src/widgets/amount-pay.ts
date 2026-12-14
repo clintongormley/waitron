@@ -11,12 +11,14 @@ import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   amountEntry,
   centeredAmountEntryStyles,
+  keypadAmountEntryStyles,
   typedAmountEntryStyles,
 } from "./till-amount-entry.js";
 
 export const amountPayStyles = css`
   ${centeredAmountEntryStyles}
   ${typedAmountEntryStyles}
+  ${keypadAmountEntryStyles(".amount-pay")}
 
   .amount-pay {
     --wt-amount-pay-text: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
@@ -37,6 +39,10 @@ export const amountPayStyles = css`
     margin: 0;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
+    text-align: center;
+  }
+
+  .amount-pay [data-capture-warning] {
     text-align: center;
   }
 
@@ -66,6 +72,12 @@ export const amountPayStyles = css`
     inline-size: 100%;
     max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
     margin-inline: auto;
+  }
+
+  @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .amount-pay > till-numeric-pad {
+      max-inline-size: none;
+    }
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {

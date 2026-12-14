@@ -4536,7 +4536,7 @@ export class TillApp extends LitElement {
           "contribution",
           this.#counterPayLines(),
           out.balance.outstanding,
-          { surface: "counter", billId: id, visit: session },
+          { surface: "counter", billId: id, visit: session, startAtAmount: true },
         );
         if (!readerMakesSlip) this.#offerShortCaptureSlip(open, out.slipPaymentId);
         return;
@@ -5110,7 +5110,12 @@ export class TillApp extends LitElement {
           billId: row.workingOrderId,
           visit: session,
           printed: true,
-          found: { expectedEdit: foundBillEdit(row), invoice: row },
+          startAtAmount: true,
+          found: {
+            expectedEdit: foundBillEdit(row),
+            label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+            invoice: row,
+          },
         });
         return;
       }
@@ -6568,6 +6573,13 @@ export class TillApp extends LitElement {
         : undefined;
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
+    const counterBack =
+      open.surface === "counter" && quiet ? t(open.found ? "find_bill.title" : "tab.counter") : "";
+    const openingBack =
+      counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
+    const counterBillName =
+      counterBack && (this.#counterBillName() ?? this.#store.label ?? t("tab.counter"));
+    const billName = open.found?.label ?? (this.#payItems.billName(open) || counterBillName);
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
@@ -6586,13 +6598,13 @@ export class TillApp extends LitElement {
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
-        .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
-        .billName=${this.#payItems.billName(open) ?? ""}
-        .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
+        .billName=${billName}
+        .openingBack=${openingBack}
+        .paidBack=${counterBack}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
         .otherCardMachines=${this.otherCardMachines}
@@ -10691,7 +10703,9 @@ export class TillApp extends LitElement {
         invoiceType: this.partyBills.find((bill) => bill.workingOrderId === open.billId)
           ?.invoiceType,
       });
-    if (!open.counterPayPanel || this.#hasLeftCounterOrder(open.billId, open.visit)) return "";
+    if (!quietPayOf(open) || open.visit !== this.#operatorSession) return "";
+    if (open.found !== undefined) return tablePayContext(open, edit, {}, false);
+    if (this.#hasLeftCounterOrder(open.billId, open.visit)) return "";
     return tablePayContext(open, edit, {}, false, {
       counterVisit: [open.visit, this.#store.loadGeneration, this.#store.revision],
     });
@@ -10786,7 +10800,10 @@ export class TillApp extends LitElement {
         open,
         asked.choice,
       );
-      const counterContext = open.counterPayPanel ? this.#billPayQuoteContext(open) : undefined;
+      const counterContext =
+        open.surface === "counter" && quietPayOf(open)
+          ? this.#billPayQuoteContext(open)
+          : undefined;
       const api = this.api;
       const session = this.#operatorSession;
       const visit = this.#orderVisit;
@@ -10807,7 +10824,7 @@ export class TillApp extends LitElement {
         return;
       }
       const paidEdit = readCounterEdit ? await counterItemsEditFor(api, open.billId) : expectedEdit;
-      if ((readCounterEdit || open.counterPayPanel) && !current()) {
+      if ((readCounterEdit || counterContext !== undefined) && !current()) {
         const now = this.#billPayingNow(open.id);
         if (now !== null) this.billPaying = { ...now, busy: false };
         return;
@@ -10817,7 +10834,7 @@ export class TillApp extends LitElement {
       if (now === null) return;
       const busy = quote !== undefined;
       if (
-        ((quote !== undefined || open.counterPayPanel) && !current()) ||
+        ((quote !== undefined || counterContext !== undefined) && !current()) ||
         (quote !== undefined && quote.request.context !== this.#billPayQuoteContext(now))
       )
         this.billPaying = { ...now, busy: false };

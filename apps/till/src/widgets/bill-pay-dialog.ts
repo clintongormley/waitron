@@ -245,6 +245,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) paidBack = "";
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
@@ -330,7 +331,6 @@ export class TillBillPayDialog extends LitElement {
     PayHistory,
     "enterPayChild" | "backFromPayChild" | "retirePayChild"
   >;
-  @property({ type: Boolean }) counterPay = false;
   /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
@@ -383,9 +383,7 @@ export class TillBillPayDialog extends LitElement {
     const child = this.askingSecondCard
       ? "second-card"
       : (this.#tenderChild() ??
-        (this.#opening
-          ? ((this.#separatePay ? this.amountStep : null) ?? this.#itemsChild())
-          : undefined));
+        (this.#opening ? (this.amountStep ?? this.#itemsChild()) : undefined));
     if (reason === "escape" && child) {
       this.#backFromChild(this.preview === null ? child : "confirm");
       return false;
@@ -584,6 +582,15 @@ export class TillBillPayDialog extends LitElement {
         this.method = offered[0] ?? "card";
     } else if (changed.has("takesCash")) this.method = this.takesCash ? "cash" : "card";
     if (changed.has("amount")) this.typedAmountValue = this.amount;
+    if (
+      changed.has("way") &&
+      this.quiet &&
+      this.counter &&
+      this.way === "contribution" &&
+      this.asked === null &&
+      !this.busy
+    )
+      this.#openAmount(this.amount);
     if (!this.quiet && changed.has("asked") && this.asked === null) this.ownReceipt = null;
     const reviewingItems = this.itemsReview && (this.#opening || this.showsRefundAcknowledgment);
     const billBefore = (changed.get("balance") as BillBalance | null | undefined)?.workingOrderId;
@@ -1022,7 +1029,9 @@ export class TillBillPayDialog extends LitElement {
       !this.scanning &&
       !this.nextOffered &&
       !this.confirmationLocked &&
-      (this.taken === null || (this.#leftTaken && this.#splitsOnScreen)) &&
+      (this.taken === null ||
+        (this.#leftTaken &&
+          (this.#splitsOnScreen || paidContribution(this.balance, this.taken) !== undefined))) &&
       this.preview === null &&
       !this.askingSecondCard
     );
@@ -1426,7 +1435,7 @@ export class TillBillPayDialog extends LitElement {
               this.balance === null ? undefined : includingTip(this.balance.outstanding),
               (way) => {
                 if (way !== this.chosenWay) this.#run.end();
-                if ((way === "share" || way === "contribution") && this.#splitsOnScreen) {
+                if (way === "contribution" || (way === "share" && this.#splitsOnScreen)) {
                   const agreed = this.tableTip.on(this.balance?.workingOrderId);
                   if (this.printedTableBill) this.#emit("pay-reopen", { way, agreed });
                   else this.openPartPayment({ way });
@@ -1500,9 +1509,9 @@ export class TillBillPayDialog extends LitElement {
     else this.#openAmount();
   }
 
-  #openAmount(): void {
+  #openAmount(value = ""): void {
     this.#chooseWay("contribution");
-    this.typedAmountValue = "";
+    this.typedAmountValue = value;
     this.ownReceipt = false;
     this.amountStep = "amount";
     this.quietTip = false;
@@ -1624,7 +1633,7 @@ export class TillBillPayDialog extends LitElement {
       ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom(new Map())),
       balance,
       billName: this.billName,
-      place: this.openingBack || this.tableName || t("action.back"),
+      place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(),
@@ -1655,10 +1664,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #paidContribution() {
-    return this.#splitsOnScreen &&
-      this.chosenWay === "contribution" &&
-      this.showsTaken &&
-      this.#owing()
+    return this.quiet && this.chosenWay === "contribution" && this.showsTaken && this.#owing()
       ? paidContribution(this.balance, this.taken)
       : undefined;
   }
@@ -1693,10 +1699,6 @@ export class TillBillPayDialog extends LitElement {
     this.quietEntry = true;
     this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
-  }
-
-  get #separatePay(): boolean {
-    return !this.counterPay || this.panelInset === 0;
   }
 
   get canTrackRefundAcknowledgment(): boolean {

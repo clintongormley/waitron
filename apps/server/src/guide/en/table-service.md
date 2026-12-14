@@ -1608,11 +1608,12 @@ On a printed table bill, **Split equally** and **An amount** ask you to confirm 
 before they take you to the payment. When you select only some dishes in **Items**, the review
 warns that the payment cancels the printed receipt or full invoice.
 
-On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. If the guest wants a separate document, change **Part payment** to the option beside
-it. It reads **Separate invoice** when the payment has full invoice details and **Separate receipt**
-otherwise. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
-payment, choose **Add a tip**.
+In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
+Counter’s reader takes less than the bill, or when you reopen a printed, part-paid table bill in
+**Find a bill**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
+choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
+and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
+For a card tip on this payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
 dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
@@ -1743,13 +1744,13 @@ was taken before trying again. If the card was charged, the till shows the payme
 
 **Continue with the next guest.** After a guest pays an equal share of a table's bill, on a phone
 or a till, **Paid** shows who has paid and who is next. Press **Next** for the next guest, or
-**Change the number of guests** if your group changes. After taking **An amount** on a table bill,
-check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose how to
-pay. Your browser's Back and Escape also take you to **Pay** for what's left. On **Paid**, choose
-**Another amount** to take another part payment. To leave Pay with the bill open, choose the table
-name at the top or use **Back to 4**, for example. After a part payment at the Counter,
-check **Still to pay**. On a phone, press **Take the next** to continue. If your group changes,
-change how many people are still to pay.
+**Change the number of guests** if your group changes. When an **An amount** payment leaves money
+owing, check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose
+how to pay. Your browser's Back and Escape also take you to **Pay** for what's left. On **Paid**,
+choose **Another amount** to take another part payment. To leave Pay with the bill open, use the
+button named for the place you came from, such as **Back to 4**. At the Counter, after an equal
+share, check **Still to pay**. On a phone, press **Take the next** to continue. If your group
+changes, change how many people are still to pay.
 After the final payment, choose the
 [document to give the guest](table-service.md#settlement-document). Finishing a table is a
 separate action after payment.

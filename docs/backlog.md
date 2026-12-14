@@ -746,7 +746,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
   to pay of the bill and optionally adds a tip, then hands it back or pays on the reader. Builds on
-  A739's payment window (An amount) and the bill payments design's tips. Not designed. The
+  the staff's shared An amount screen in Pay from a table or Counter order and the bill payments
+  design's tips. Not designed. The
   guest's 5, 10 or 15% card tip, or a total they type with the tip above the bill, is built under
   TILL-REDESIGN-1 on the whole bill, on each share of Split equally and on the dishes a guest pays
   for on Items, where a tip agreed on the whole bill is shared out.

@@ -670,7 +670,9 @@ describe("till-app: a part payer's own full invoice", () => {
     await flush(el);
     await choosePayWay(el, "contribution");
     await type(el, "amount", "10");
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+    await expect
+      .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+      .not.toBeNull();
     return el;
   }
 
@@ -685,13 +687,16 @@ describe("till-app: a part payer's own full invoice", () => {
     const separateLabel = () =>
       segmentedButton(
         dialog(el)!.shadowRoot!,
-        "[data-pay-own-receipt] wt-segmented-control",
+        "[data-amount-receipt] wt-segmented-control",
         "separate",
       )?.textContent?.trim();
     expect(separateLabel()).toBe("Separate receipt");
     await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
     await chooseGuest(el, "[data-full-invoice-instead]");
+    await backToAmount(el);
     await expect.poll(separateLabel).toBe("Separate invoice");
+    await reviewAmount(el);
 
     await takeCounterPart(el);
     expect(sent()).toHaveLength(1);
@@ -702,6 +707,7 @@ describe("till-app: a part payer's own full invoice", () => {
   it("on a Counter bill saved as a full invoice to Example Trading SL, Yes shows that invoice by default and sends only ownReceipt", async () => {
     const el = await counterAsked({ invoiceType: "F1", recipient: customer });
     await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
 

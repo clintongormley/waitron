@@ -28,6 +28,7 @@ import {
   offers,
   paymentOf,
   press,
+  reviewAmount,
   resetBillPayDrafts,
   stubApi as counterApi,
   takenOf,
@@ -466,25 +467,27 @@ async function takeawaySetMenuOnCounter(
   }
   /** Pays €4 in cash and reports the receipt choice Pay offered for that contribution. */
   async function toTakePart(): Promise<string | null> {
-    await choosePayWay(el, "contribution");
+    if (inDialog(el, "[data-amount-pay]") === null) await choosePayWay(el, "contribution");
     await type(el, "amount", "4");
-    const choice = () =>
+    const choice = (section: string) =>
       dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-        "[data-pay-own-receipt] wt-segmented-control",
+        `${section} wt-segmented-control`,
       )?.value ?? null;
     if (!dialog(el)!.quiet) {
       await type(el, "tendered", "4");
       await press(el, "[data-pay-continue]");
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      return choice();
+      return choice("[data-pay-own-receipt]");
     }
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    const selected = choice("[data-amount-receipt]");
+    await reviewAmount(el);
     await expect
       .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
       .toEqual({
         kind: "contribution",
         amount: "4",
       });
-    const selected = choice();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     const takes = vi.mocked(api.takeBillPayment).mock.calls.length;
     await takeCash(el, { tendered: "4" });
@@ -659,7 +662,8 @@ it.each([undefined, "F1/7"])(
     emit(counter(), "collect-card", {});
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flushCounter(el);
-    expect(dialog(el)!.quiet).toBe(false);
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "9.00");
     expect((await toTakePart()) !== null).toBe(invoiceNumber === undefined);
   },
 );

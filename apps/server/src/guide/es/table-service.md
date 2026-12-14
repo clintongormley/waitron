@@ -1707,11 +1707,12 @@ En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** t
 confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas solo algunos platos
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
-En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
-**Quedará por pagar**. Si el comensal quiere un documento por separado, cambia **Pago parcial**
-por la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos de factura
-completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado y elige
-efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
+En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
+el lector del mostrador cobra menos de lo debido o si abres una cuenta de mesa impresa y pagada en
+parte desde **Buscar cuenta**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
+**Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
+de factura completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado
+y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
@@ -1853,12 +1854,12 @@ como realizado.
 **Sigue con el siguiente comensal.** Cuando un comensal paga su parte igual de la cuenta de una
 mesa, en un teléfono o en una caja, **Pagado** muestra quién ha pagado y quién va después. Pulsa
 **Siguiente** para el siguiente comensal, o **Cambiar el número de comensales** si cambia el grupo.
-Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar** en **Pagado**.
+Si queda saldo tras cobrar **Una cantidad**, comprueba **Queda por pagar** en **Pagado**.
 Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. Atrás en el
 navegador y Escape también te llevan a **Cobrar** lo pendiente. En **Pagado**, para cobrar otro
-pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta abierta, pulsa
-el nombre de la mesa arriba o, por ejemplo, **Volver a 4**. Después de un pago parcial en
-Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
+pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta abierta, pulsa el
+botón con el nombre del lugar del que venías, por ejemplo **Volver a 4**. En Mostrador, tras cobrar
+una parte igual, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
 continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
 último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
 aparte, después del cobro.

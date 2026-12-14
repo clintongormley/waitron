@@ -98,7 +98,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
-import { setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -4673,6 +4673,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       orderStatus: "placed",
       collectionStatus: null,
       invoiceNumber: "A/7",
+      ...(partyId === "v-departed" ? { label: null } : {}),
     }),
     edit,
   });
@@ -4735,17 +4736,20 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
       expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
-      expect(dialog(el)).not.toBeNull();
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"]:checked')!.value,
-      ).toBe("contribution");
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"][value="items"]')!
-          .disabled,
-      ).toBe(true);
-      expect(text(dialog(el)!.shadowRoot!.querySelector("[data-pay-items-reason]"))).toBe(
-        t("bill_pay.items_barred_found"),
+      expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
+        "subtitle",
+        `${printedRow(partyId).label ?? "A/7"} · ${money("25.00")} to pay`,
       );
+      expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25.00");
+      const field = inDialog(el, 'wt-price-input[name="amount"]')!.getBoundingClientRect();
+      const keys = inDialog(el, "[data-amount-pay] till-numeric-pad")!.getBoundingClientRect();
+      expect(keys.left).toBeCloseTo(field.left, 0);
+      expect(keys.right).toBeCloseTo(field.right, 0);
+      emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
+      await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')?.disabled).toBe(true);
+      expect(text(inDialog(el, "[data-pay-items-reason]"))).toBe(t("bill_pay.items_barred_found"));
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "25.00");
       await takeCash(el, { tendered: "30" });
 
       expect(takeBillPayment).toHaveBeenCalledOnce();
@@ -4818,6 +4822,51 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
     ).toBe(false);
   });
 
+  it("keeps the Spanish Back label on one line after a part payment from Find a bill on a phone", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(390, 844);
+    const first = paymentOf({ id: "first", applied: "5.00", tendered: "5.00" });
+    const part = paymentOf({
+      id: "part",
+      kind: "contribution",
+      applied: "12.50",
+      tendered: "12.50",
+    });
+    const balance = balanceOf({
+      status: "placed",
+      total: "30.00",
+      received: "5.00",
+      outstanding: "25.00",
+      payments: [first],
+    });
+    const el = await findAndOpen("v-departed", {
+      smallScreen: true,
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("12.50", "0.00")),
+      takeBillPayment: vi.fn().mockResolvedValue(
+        takenOf(part, {
+          ...balance,
+          received: "17.50",
+          outstanding: "12.50",
+          payments: [first, part],
+        }),
+      ),
+    });
+    setLocale("es");
+    await type(el, "amount", "12.50");
+    await takeCash(el, { tendered: "12.50" });
+
+    expect(currentLocale()).toBe("es");
+    const bar = paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar");
+    const label = bar!.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+    expect(label.textContent).toBe(t("find_bill.title"));
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    expect(words.getClientRects()).toHaveLength(1);
+  });
+
   it("Find bill refuses to pay a printed table bill whose row carried no edit state", async () => {
     const selected = { ...printedRow("v-departed"), edit: null };
     const el = await findAndOpen("v-departed", {
@@ -4829,9 +4878,13 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
           balanceOf({ status: "placed", total: "30.00", received: "5.00", outstanding: "25.00" }),
         ),
     });
-    expect(dialog(el)).not.toBeNull();
-    await type(el, "tendered", "25");
-    await press(el, "[data-pay-continue]");
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    await reviewAmount(el);
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe(codeMessage("draft.out_of_date"));
+    expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
+    await press(el, "[data-quiet-pay-cash]");
 
     expect(api.previewBillPayment).not.toHaveBeenCalled();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
@@ -5909,9 +5962,13 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     expect(api.pay).toHaveBeenCalledOnce();
     expect(dialog(el)).not.toBeNull();
-    expect(shownBalance(el)).toEqual(balanceShows("120.00", "50.00", "70.00"));
+    expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
+      "subtitle",
+      `Ana · ${money("70.00")} to pay`,
+    );
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("120.00"));
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("50.00"));
+    expect(getComputedStyle(inDialog(el, "[data-capture-warning]")!).textAlign).toBe("center");
     expect(payRest(el)).not.toBeNull();
     const edge = counter(el)
       .shadowRoot!.querySelector(".basket-cell")!
@@ -6257,8 +6314,10 @@ describe("till-app: a partly paid order at the counter", () => {
       if (amount !== null) {
         await choosePayWay(el, "contribution");
         await type(el, "amount", amount);
-        // Part of the bill: its own-receipt question is answered on Pay, before Cash.
-        await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+        // The payer’s receipt is chosen on the amount screen, before Cash.
+        await expect
+          .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+          .not.toBeNull();
         await answerOwnReceipt(el, "no");
       }
       const tendered = amount ?? "70";
