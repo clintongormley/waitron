@@ -11,6 +11,21 @@ import { togglePill, type TogglePillOptions } from "./toggle-pill.js";
 type AllergenWithKinds = "gluten" | "nuts";
 
 export const allergenGridStyles = css`
+  .allergen-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .allergen-fieldset > legend {
+    margin-block-end: var(--wt-space-2);
+    padding: 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
+  }
   .allergen-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -18,7 +33,7 @@ export const allergenGridStyles = css`
   }
   .allergen-grid > .toggle-pill {
     justify-content: flex-start;
-    padding-inline: var(--wt-space-2);
+    column-gap: calc(var(--wt-space-1) / 2);
   }
   .allergen-grid > .toggle-pill > wt-icon {
     width: var(--wt-font-size-xl);
@@ -28,11 +43,17 @@ export const allergenGridStyles = css`
     margin-inline-start: auto;
   }
   .allergen-grid .toggle-pill[aria-pressed="false"] {
-    background: var(--wt-color-surface-sunken);
+    background: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
+    border-color: transparent;
   }
   .allergen-grid > .allergen-kinds {
     grid-column: 1 / -1;
     padding-inline-start: var(--wt-space-3);
+  }
+  @media (max-width: 360px) {
+    .allergen-grid > .toggle-pill {
+      padding-inline: var(--wt-space-1);
+    }
   }
 `;
 

@@ -143,20 +143,6 @@ export class TillPartyAllergyDialog extends LitElement {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
       }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        min-width: 0;
-      }
-      legend {
-        margin-block-end: var(--wt-space-2);
-        padding: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-transform: uppercase;
-      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -477,12 +463,21 @@ export class TillPartyAllergyDialog extends LitElement {
     const guest = this.draft.guests[index]!;
     const who = printable(guest.who);
     const allergens = guest.allergens;
-    const invalidKinds = Object.entries(allergens).some(
-      ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
-    );
+    const [missingKind] =
+      Object.entries(allergens).find(
+        ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
+      ) ?? [];
+    let allergenError = "";
+    if (missingKind) {
+      allergenError = fill(t("allergy.kind_missing"), {
+        allergen: allergenName(missingKind, currentLocale()),
+      });
+    } else if (!Object.keys(allergens).length) {
+      allergenError = t("allergy.allergen_missing");
+    }
     return {
       who: !who || who.length > 40 ? t("allergy.who_invalid") : "",
-      allergens: !Object.keys(allergens).length || invalidKinds ? t("allergy.avoid_invalid") : "",
+      allergens: allergenError,
       note: printable(guest.note ?? "").length > 2000 ? t("allergy.note_invalid") : "",
     };
   }
@@ -723,6 +718,7 @@ export class TillPartyAllergyDialog extends LitElement {
                 }}
               ></wt-input>
               <fieldset
+                class="allergen-fieldset"
                 tabindex="-1"
                 ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
                 aria-invalid=${errors.allergens ? "true" : "false"}
