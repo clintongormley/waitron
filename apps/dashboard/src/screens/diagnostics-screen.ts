@@ -17,6 +17,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLevel, DiagnosticsLog, Verbosity } from "../api/servers-api.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
+  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
@@ -26,6 +27,12 @@ const POLL_MS = 1500;
 const LINE_LIMIT = 200;
 /** The node auto-reverts after this window, so a raise always expires. */
 const WINDOW_MINUTES = 15;
+
+function sameReadFailure(a: unknown, b: unknown): boolean {
+  const [was, is] = [dashboardReadError(a), dashboardReadError(b)];
+  return was.message === is.message && was.unreachable === is.unreachable;
+}
+
 const LEVELS = ["error", "warn", "info", "all"] as const;
 
 @customElement("dashboard-diagnostics-screen")
@@ -141,9 +148,10 @@ export class DiagnosticsScreen extends LitElement {
   @state() private logReadError: { error: unknown } | null = null;
   readonly #logRead = new FirstListRead(this, () => !this.recent && this.logReadError === null);
 
-  /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
-   * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
-  #inFlight = false;
+  /** `#refresh` is driven by the interval, `#raise()` and Try again, and awaits two round trips; a
+   * call made while one is in flight shares it, so a slower OLDER response can never overwrite a
+   * newer one, and Try again settles when the read the person sees settles. */
+  #inFlight: Promise<void> | undefined;
 
   constructor() {
     super();
@@ -252,9 +260,16 @@ export class DiagnosticsScreen extends LitElement {
     `;
   }
 
-  async #refresh(passive = false): Promise<void> {
-    if (this.#inFlight) return;
-    this.#inFlight = true;
+  #refresh(passive = false): Promise<void> {
+    this.#inFlight ??= this.#read(passive).then((stale) => {
+      this.#inFlight = undefined;
+      if (stale && this.isConnected) void this.#refresh();
+    });
+    return this.#inFlight;
+  }
+
+  /** Resolves to whether the level changed while it read, so its answer was dropped. */
+  async #read(passive: boolean): Promise<boolean> {
     const level = this.level;
     try {
       const api = passive ? (this.api.background ?? this.api) : this.api;
@@ -262,21 +277,19 @@ export class DiagnosticsScreen extends LitElement {
         api.getRecentLogs(LINE_LIMIT, level),
         api.getVerbosity(),
       ]);
-      if (level !== this.level) return;
+      if (level !== this.level) return true;
       this.recent = recent;
       this.verbosity = verbosity;
       this.logReadError = null;
       if (this.#readErrorShown) this.#showError(null);
     } catch (error) {
       if (level === this.level) this.#showReadError(error);
-    } finally {
-      this.#inFlight = false;
-      if (this.isConnected && level !== this.level) void this.#refresh();
     }
+    return level !== this.level;
   }
 
-  /** If a refresh is already in flight the guard skips this one, so the header catches up on the next
-   * poll tick. */
+  /** A refresh already in flight is waited for instead, so the header catches up on the next poll
+   * tick. */
   async #raise(): Promise<void> {
     this.#showError(null);
     try {
@@ -292,10 +305,15 @@ export class DiagnosticsScreen extends LitElement {
     this.#readErrorShown = fromRead;
   }
 
-  /** A read's failure never replaces an action's message. */
+  /** Before any log is on screen the failed panel shows a read's failure, redrawn only when what it
+   * says changes; after, the error line does. A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    this.logReadError = { error };
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+    if (!this.recent) {
+      if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
+        this.logReadError = { error };
+    } else if (this.errorKey === null || this.#readErrorShown) {
+      this.#showError(codeOf(error), true);
+    }
   }
 
   #renderLog(): TemplateResult {
@@ -422,7 +440,7 @@ export class DiagnosticsScreen extends LitElement {
             : this.#logRead.render()
       }
       ${
-        this.errorKey && !(this.#readErrorShown && !this.recent)
+        this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
           : nothing
       }

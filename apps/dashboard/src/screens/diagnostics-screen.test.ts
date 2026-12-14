@@ -373,7 +373,7 @@ describe("diagnostics-screen", () => {
       await vi.advanceTimersByTimeAsync(1500);
       expect(calls()).toBe(1);
 
-      // Release the first response; the guard clears in its `finally`.
+      // Release the first response; the guard clears once it settles.
       first.resolve(empty);
       await vi.advanceTimersByTimeAsync(0);
 
@@ -391,17 +391,34 @@ describe("diagnostics-screen", () => {
     });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
-    expect(errorKey(el)).toBe("management_session.required");
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    expect(q(el, ".error")).toBeNull();
     const banner = q(el, "[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("management_session.required", "es-ES"));
     expect(banner).not.toContain("management_session.required");
   });
 
   it("falls back to server.internal when a rejected poll carries no code", async () => {
+    const getVerbosity = vi
+      .fn()
+      .mockResolvedValueOnce({ level: "info", revertsAt: null })
+      .mockRejectedValue({});
+    const api = stubApi({ getVerbosity });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    await expect.poll(() => errorKey(el), { timeout: 4000 }).toBe("server.internal");
+    await el.updateComplete;
+    expect(q(el, ".error")?.textContent).toBe(codeMessage("server.internal"));
+  });
+
+  it("names the log, with no error line, when the first read is rejected with no code", async () => {
     const api = stubApi({ getVerbosity: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
-    expect(errorKey(el)).toBe("server.internal");
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      t("diagnostics.load_error"),
+    );
+    expect(q(el, ".error")).toBeNull();
   });
 
   it("surfaces a rejected raise as a localised role=alert", async () => {
@@ -493,6 +510,48 @@ describe("diagnostics-screen messages across an outage", () => {
     await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
     expect(q(el, "[data-first-read-failed]")).toBeNull();
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+  });
+
+  it("moves focus to the heading when Try again is pressed during a poll that then loads the log", async () => {
+    const held = deferredLog();
+    const getRecentLogs = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(held.promise);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi({ getRecentLogs }),
+    });
+    await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
+    await expect.poll(() => getRecentLogs.mock.calls.length, { timeout: 4000 }).toBe(2);
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(getRecentLogs).toHaveBeenCalledTimes(2);
+    held.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: SEED });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+  });
+
+  it("leaves the screen undrawn while polls keep failing the same way", async () => {
+    vi.useFakeTimers();
+    try {
+      const getRecentLogs = vi.fn().mockRejectedValue({ code: "server.internal" });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+        api: stubApi({ getRecentLogs }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await el.updateComplete;
+      expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+      const render = vi.spyOn(el, "render");
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(1500);
+      await el.updateComplete;
+      expect(getRecentLogs).toHaveBeenCalledTimes(3);
+      expect(render).not.toHaveBeenCalled();
+      expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a raise's connection failure when the polls recover", async () => {
