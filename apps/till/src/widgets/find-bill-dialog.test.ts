@@ -97,6 +97,22 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
+  it("marks where a refusal makes room: the summary with no action rows, else the action rows alone", async () => {
+    const plain = await mount();
+    const root = plain.shadowRoot!;
+    expect(root.querySelector(".actions")).toBeNull();
+    expect([...root.querySelectorAll("[data-refusal-steps]")]).toEqual([
+      root.querySelector(".summary"),
+    ]);
+    cleanupWidgets();
+    const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
+    const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
+    const withActions = (await mount({ ...debt, deferred })).shadowRoot!;
+    expect([...withActions.querySelectorAll("[data-refusal-steps]")]).toEqual([
+      withActions.querySelector(".actions"),
+    ]);
+  });
+
   it("hides Defer payment while a payment of the bill is unanswered", async () => {
     const deferred = {
       bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },

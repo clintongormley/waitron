@@ -267,15 +267,17 @@ export class TillFindBillDialog extends LitElement {
 
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
     const reopen = bill.reopenElsewhere !== undefined && !this.unconfirmed;
+    const actions = saleId !== undefined || deferred || reopen;
+    // A refusal box makes room only under the first `data-refusal-steps`, so only one is marked.
     return html`<div class="body">
-      <div class="summary">
+      <div class="summary" ?data-refusal-steps=${!actions}>
         <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
         ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
         ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
       ${paymentSlipButton(this.paymentSlip)}
       ${
-        saleId === undefined && !deferred && !reopen
+        !actions
           ? nothing
           : html`<div class="actions" data-refusal-steps>
               ${
