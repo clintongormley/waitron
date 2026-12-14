@@ -146,7 +146,7 @@ export interface TableState {
   timingBand: TimingBand;
   waitingSince?: string;
   waitingStationName?: string;
-  /** The course of the dish that line belongs to, by its live name. */
+  /** The live name of the course of the dish behind `waitingSince`; for an extra, its dish's. */
   waitingCourseName?: string;
   today: TableToday;
   /** Merged from the enabled modules' floor annotators; `null` when none annotates the table. */

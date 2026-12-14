@@ -249,6 +249,17 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
     });
   });
 
+  it("marks the counter's tab list waiting long for a bill whose dish waits for the pass", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
+    const { venue } = await burgerAtGrill(true);
+    await withTransaction(db, async (tx) => {
+      const signals = await readBillSignals(tx, [venue.party.tabId], minutes(16));
+      expect(signals.get(venue.party.tabId)).toEqual([{ kind: "long_wait", band: "overdue" }]);
+    });
+  });
+});
+
+describe("the floor names the course of the late dish", () => {
   it("names the course of the dish whose extra waits longest", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const venue = await setupSplitExtrasVenue();
@@ -313,15 +324,6 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
       const row = await floorRow(tx, venue);
       expect(row).toMatchObject({ timingBand: "overdue", waitingStationName: "Grill" });
       expect(row).not.toHaveProperty("waitingCourseName");
-    });
-  });
-
-  it("marks the counter's tab list waiting long for a bill whose dish waits for the pass", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
-    const { venue } = await burgerAtGrill(true);
-    await withTransaction(db, async (tx) => {
-      const signals = await readBillSignals(tx, [venue.party.tabId], minutes(16));
-      expect(signals.get(venue.party.tabId)).toEqual([{ kind: "long_wait", band: "overdue" }]);
     });
   });
 });
