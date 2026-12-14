@@ -849,7 +849,7 @@ export class TillFloorScreen extends LitElement {
           table,
           this.#drawnAt,
           this.#fireDue(table),
-          this.#compactFloor,
+          this.useFloorFooter,
           this.reducedMotion,
           offline,
           this.tables,
