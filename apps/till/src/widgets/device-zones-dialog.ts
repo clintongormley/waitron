@@ -251,12 +251,7 @@ export class DeviceZonesDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("close-device-zones", { bubbles: true, composed: true }));
   }
   override updated(changed: PropertyValues<this>): void {
-    if (
-      this.open &&
-      !this.busy &&
-      (changed.has("refusal") || changed.get("busy") === true) &&
-      FIELDS.has(this.refusal?.field ?? "")
-    )
+    if (this.open && !this.busy && changed.has("refusal") && FIELDS.has(this.refusal?.field ?? ""))
       void this.#feedback.focus(this.renderRoot);
   }
 

@@ -416,6 +416,26 @@ describe("till-custom-item-dialog keyboard", () => {
     expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
   });
 
+  it("keeps a request refusal visible when a refreshed rate leaves the field invalid", async () => {
+    const { el } = await mountDialog({ takeaway: true });
+    const refusal = t("custom_item.order_sending");
+    el.addEventListener("custom-item-add", (event) => {
+      event.preventDefault();
+      el.refusal = refusal;
+    });
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    await choose(rateField(el)!, "21.00", el);
+    addButton(el).click();
+    await el.updateComplete;
+    expect(bottom(el)).toBe(refusal);
+
+    el.rates = ["0.00", "10.00"];
+    await el.updateComplete;
+    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(bottom(el)).toBe(refusal);
+  });
+
   it("Enter on the pad presses Add, which marks a missing rate and adds nothing", async () => {
     const { el, added } = await mountDialog({ takeaway: true });
     await userEvent.keyboard("Cake{Enter}12{Enter}");

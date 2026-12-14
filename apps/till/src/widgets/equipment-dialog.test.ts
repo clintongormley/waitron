@@ -208,8 +208,13 @@ describe("till-equipment-dialog", () => {
     ]);
     el.error = { code: "device.binding_invalid", field: "invoicePrinterId" };
     await el.updateComplete;
-    expect(combobox(el, "invoicePrinterId")!.invalid).toBe(true);
+    const field = combobox(el, "invoicePrinterId")!;
+    expect(field.invalid).toBe(true);
+    expect(field.disabled).toBe(true);
     expect(bottom(el)).toBe("");
+
+    el.answered(seen[0]!, { error: codeMessage("device.binding_invalid") });
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
   });
 
   it("omits repeated names and status for ordinary fixed and inherited choices", async () => {

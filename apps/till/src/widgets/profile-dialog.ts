@@ -60,12 +60,7 @@ export class TillProfileDialog extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (
-      this.open &&
-      !this.busy &&
-      (changed.has("notice") || changed.get("busy") === true) &&
-      this.#fieldError() !== ""
-    )
+    if (this.open && !this.busy && changed.has("notice") && this.#fieldError() !== "")
       void this.#feedback.focus(this.renderRoot);
   }
 

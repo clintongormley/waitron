@@ -125,16 +125,17 @@ it("reads destinations and closes with the default, then reports the completed w
   expect(el.shadowRoot!.querySelector("till-station-today-dialog")).toBeNull();
 });
 it.each(["closed", "inactive"])(
-  "refreshes a %s destination refusal and allows another attempt",
+  "refreshes a %s destination refusal, then focuses the field and allows another attempt",
   async (reason) => {
     let reads = 0;
+    let refresh!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => (refresh = resolve));
     const { el, calls } = await mount({}, (_path, init) =>
       init.method === "PUT"
         ? refused("station.destination_invalid", { reason })
-        : json({
-            destinations: ++reads === 1 ? destinations : [destinations[0]],
-            openDishCount: 0,
-          }),
+        : ++reads === 1
+          ? json({ destinations, openDishCount: 0 })
+          : pending,
     );
     act(el);
     const d = await dialog(el);
@@ -144,9 +145,11 @@ it.each(["closed", "inactive"])(
     await d.updateComplete;
     confirm(d);
     await expect.poll(() => reads).toBe(2);
-    await el.updateComplete;
-    await d.updateComplete;
-    expect(d.shadowRoot!.querySelector("wt-combobox")!.value).toBe("pass");
+    await expect.poll(() => d.shadowRoot!.querySelector("wt-combobox")!.disabled).toBe(true);
+    refresh(json({ destinations: [destinations[0]], openDishCount: 0 }));
+    const field = d.shadowRoot!.querySelector("wt-combobox")!;
+    await expect.poll(() => d.shadowRoot!.activeElement).toBe(field);
+    expect(field.value).toBe("pass");
     expect(d.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
       "That station cannot take the work now.",
     );

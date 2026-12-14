@@ -2342,8 +2342,12 @@ describe("switching the device's profile from More", () => {
     });
     emit(profileDialog(el)!, "profile-switch", { profileId: BAR.id });
     await flush(el);
-    expect(profileDialog(el)!.notice).toEqual({ code: "device_profile.not_admitted" });
-    expect(profileDialog(el)!.busy).toBe(false);
+    const dialog = profileDialog(el)!;
+    expect(dialog.notice).toEqual({ code: "device_profile.not_admitted" });
+    expect(dialog.busy).toBe(false);
+    await expect
+      .poll(() => dialog.shadowRoot!.activeElement)
+      .toBe(dialog.shadowRoot!.querySelector("wt-combobox"));
     expect(getTill).toHaveBeenCalledTimes(1);
   });
 
