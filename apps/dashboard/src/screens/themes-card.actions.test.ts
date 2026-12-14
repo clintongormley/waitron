@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type {
   WtButton,
   WtDeleteDialog,
@@ -264,6 +264,7 @@ describe("dashboard-themes-card actions", () => {
   });
 
   it("a venue theme's row opens the editor once from a later cell's blank space", async () => {
+    await page.viewport(1280, 800);
     const { el, edits } = await mount(four);
     const found = table(el);
     const { button: opener, click } = await rowBlankSpot(
