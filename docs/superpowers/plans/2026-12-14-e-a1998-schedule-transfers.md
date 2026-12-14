@@ -11,6 +11,8 @@ Claude reviewed the plan, and the watcher cleared it at 19:44 on 14 Dec 2026. Th
 
 The watcher cleared two wording changes at 20:00 on 14 Dec and refined them at 20:24. Use «quenda de pratos» for the no-course option and «rolda» for the Counter refusal shown when the till cannot read the order again after sending its round.
 
+The failure previews showed the shared Retry action in English. At 20:34 the watcher cleared the three Galician read labels in the shared UI catalogue for this cut, with a catalogue test and a translation review before release.
+
 ## Current design
 
 - Both screens follow [Current drawings](../../../DESIGN.md#current-drawings) and its [built-screen rule](../../../DESIGN.md#screens-with-no-approved-drawing) (owner, 7 Dec). Schedule keeps the till top bar (§14.2, owner, 26 Nov, carried into [Round 10](../specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811) on 2 Dec), edge-to-edge layout (owner, 7 Dec, #5432), sticky Back (watcher, 13 Dec, #5912) and [Counter label with a full spoken name](../../../DESIGN.md#top-bar-and-title-row) (watcher, 14 Dec, #6012).
@@ -46,4 +48,4 @@ The Lane E audit (`receipts/a1998/schedule-transfers/release-coverage.json`) on 
 
 The other 70 keys are missing in both languages. Main groups are problem reports (19), departure (11), Counter check (9), manager PIN (7), profile (6), account visit (5) and seven smaller groups (13).
 
-The updated audit found 64 refusal rows without Galician. Bill (15), adjustments (10), groups (6), fiscal (4), line recall (4) and menu periods (3) account for 42. The missing help lines are `help.more.equipment` and `help.more.profile`. Deferred payment help names the Dashboard page and export action in both current session-default languages. Update both labels when the Dashboard has Galician for those controls. Release work includes three shared read labels, four built-in role names and the guide-anchor and same-name role checks. The role check waits for Lane K’s Galician names.
+The updated audit found 64 refusal rows without Galician. Bill (15), adjustments (10), groups (6), fiscal (4), line recall (4) and menu periods (3) account for 42. The missing help lines are `help.more.equipment` and `help.more.profile`. Deferred payment help names the Dashboard page and export action in both current session-default languages. Update both labels when the Dashboard has Galician for those controls. Release work includes four built-in role names and the guide-anchor and same-name role checks. The role check waits for Lane K’s Galician names.

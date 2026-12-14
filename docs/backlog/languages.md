@@ -20,7 +20,7 @@ their full text.
   also has Galician help for transfers, deferred payment and refunds. Discounts and the other
   remaining topics are listed in the [schedule and transfers plan](../superpowers/plans/2026-12-14-e-a1998-schedule-transfers.md#remaining-work-for-watcher-placement).
   Replace both fallback page and export action names in deferred-payment help when Dashboard Sales & takings gains Galician.
-  Include «rolda» for a sent Counter round in the Galician wording review.
+  Include «rolda» for a sent Counter round and the three shared read labels in the Galician wording review.
   Check Counter-specific invoice limits, email-to-print fallback, bill payment and refund wording
   where those flows appear. Before offering Galician, match the till’s pairing instructions to the
   Dashboard’s device labels and run the [release checks in the till plan](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).

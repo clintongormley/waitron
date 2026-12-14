@@ -17,6 +17,14 @@ it.each(["es", "es-ES"])("uses Spanish read labels for %s", (locale) => {
   });
 });
 
+it("uses Galician read labels", () => {
+  expect(readStateCopy("gl-ES")).toEqual({
+    waiting: "Aínda agardando polo servidor…",
+    retry: "Téntao de novo",
+    unreachable: "Non se pode conectar co servidor.",
+  });
+});
+
 it.each(["en-GB", "und"])("uses English read labels for %s", (locale) => {
   expect(readStateCopy(locale)).toEqual({
     waiting: "Still waiting for the box…",
