@@ -57,6 +57,23 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
   await expect.element(save).toBeDisabled();
 });
 
+it("keeps the suggested rate and its percent sign at opposite ends of the box", async () => {
+  const { el } = await mount(undefined, async () => ({ ...initial, tipsEnabled: true }));
+  const first = page.getByRole("textbox", { name: "Suggested tip 1" });
+  await first.fill("10");
+  await page.getByRole("heading", { name: "Payments" }).click();
+  const control = el.shadowRoot!.querySelector("wt-price-input")!;
+  const field = control.getBoundingClientRect();
+  const unit = control.shadowRoot!.querySelector('[part="unit"]')!.getBoundingClientRect();
+  const amount = first.element();
+  const style = getComputedStyle(amount);
+  expect(style.textAlign).toBe("start");
+  expect(amount.getBoundingClientRect().left + parseFloat(style.paddingLeft)).toBeLessThan(
+    field.left + field.width / 4,
+  );
+  expect(unit.right - unit.width / 2).toBeGreaterThan(field.right - field.width / 4);
+});
+
 it("saves the decimal rates and fills the boxes from the saved answer", async () => {
   const savePaymentSettings = vi.fn().mockResolvedValue({
     ...initial,

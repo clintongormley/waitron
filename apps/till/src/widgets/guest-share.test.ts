@@ -540,6 +540,12 @@ describe("a guest's share on a phone", () => {
         expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(true);
         expect(panel(el).hasAttribute("data-crowded")).toBe(false);
         expect(percentHeights(el)).toEqual([tile, tile, tile]);
+        for (const choice of root(el).querySelectorAll("[data-guest-tip]")) {
+          const label = choice.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+          const hint = choice.shadowRoot!.querySelector('[part="hint"]')!.getBoundingClientRect();
+          expect(hint.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
+          expect(hint.left).toBeCloseTo(label.left, 0);
+        }
         const parts = [
           ...root(el).querySelectorAll<HTMLElement>(
             "h2, .venue, .when, wt-amount-block, [data-guest-share-tip], wt-choice-tile",

@@ -611,7 +611,9 @@ which bounds are required and applies the filter when it gets `wt-date-preset` o
 The guest's **Your bill** tip step and **Your share** both use `guestShareBody` and
 `guestShareHeading` from `apps/till/src/widgets/guest-share.ts`. Pass the share only when the
 amount belongs to a guest's part. Both steps use `PanelKeysFit` to fit their tiles above the foot.
-Percentages hand the tip back immediately. The agreed tile on a share stays marked as pressed.
+Each rate shows its amount below the percentage. In the crowded upright layout, place them on
+one line so every choice stays above the foot. Percentages hand the tip back immediately.
+The agreed tile on a share stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
 
 Use `wt-full-screen-panel` when your actions need to stay visible while the details scroll. Give

@@ -61,6 +61,20 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
   };
 }
 
+const stackedRateStyles = css`
+  .share [data-guest-tip]::part(button) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+  }
+  .share [data-guest-tip]::part(hint) {
+    flex: 0 0 100%;
+    max-inline-size: none;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+`;
+
 export const guestShareStyles = css`
   ${dotPartStyles}
   h2.share-heading {
@@ -140,6 +154,10 @@ export const guestShareStyles = css`
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
+    /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
+    [data-guest-share-step]:not([data-crowded]) {
+      ${stackedRateStyles}
+    }
     [data-guest-share-step][data-tight] .when {
       display: flex;
       flex-direction: column;
@@ -180,6 +198,7 @@ export const guestShareStyles = css`
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Other amount in a row of its own, so that its words keep room beside a typed tip. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    ${stackedRateStyles}
     .share {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -187,17 +206,6 @@ export const guestShareStyles = css`
     .share wt-choice-tile::part(button) {
       --wt-share-tile-padding: var(--wt-space-2);
       padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
-    }
-    .share [data-guest-tip]::part(button) {
-      flex-wrap: wrap;
-      align-content: center;
-      row-gap: 0;
-    }
-    .share [data-guest-tip]::part(hint) {
-      flex: 0 0 100%;
-      max-inline-size: none;
-      margin-inline-start: 0;
-      text-align: start;
     }
     .share .tips:has([data-guest-tip]:nth-of-type(4)) {
       grid-auto-flow: row;

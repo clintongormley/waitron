@@ -61,13 +61,16 @@ export class VenuePaymentsPanel extends LitElement {
       }
       .rate-fields wt-price-input::part(field) {
         display: grid;
+        grid-template-rows: minmax(0, 1fr);
         grid-template-columns: minmax(0, 1fr) max-content;
       }
       .rate-fields wt-price-input::part(amount) {
-        text-align: start;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        padding-inline: 0;
       }
       .rate-fields wt-price-input::part(unit) {
-        padding-inline: var(--wt-space-1);
+        padding-inline: 0;
       }
       .tips-hint {
         margin: var(--wt-space-1) 0 0;
@@ -287,7 +290,6 @@ export class VenuePaymentsPanel extends LitElement {
               label=${fill("venue_settings.tip_rate", { number: String(index + 1) })}
               hide-label
               fixed-unit
-              align-amount-end
               unit="%"
               variant="outlined"
               decimal-locale=${currentLocale()}
