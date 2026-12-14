@@ -2779,6 +2779,33 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(opacity(q(el, "ul.rows")!)).toBe(1);
   });
 
+  it.each([
+    ["en", 390],
+    ["es", 390],
+    ["en", 1440],
+  ] as const)(
+    "covers the whole first kept row with the floating panel (%s, %i px wide)",
+    async (locale, width) => {
+      const previous = { width: window.innerWidth, height: window.innerHeight };
+      await page.viewport(width, 844);
+      onTestFinished(() => page.viewport(previous.width, previous.height));
+      setLocale(locale);
+      const getBoxHealth = vi.fn().mockResolvedValue(health());
+      const getBoxNetwork = vi.fn().mockResolvedValue(NETWORK);
+      const api = stubApi({ getBoxHealth, getBoxNetwork });
+      const { el } = await mount(api);
+      getBoxHealth.mockRejectedValueOnce(unreachable);
+      getBoxNetwork.mockRejectedValueOnce(unreachable);
+      api.liveData.refresh();
+      await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+      await flush(el);
+      const first = q(el, "ul.rows > li")!.getBoundingClientRect();
+      const floating = notice(el)!.getBoundingClientRect();
+      expect(floating.top).toBeLessThanOrEqual(first.top);
+      expect(floating.bottom).toBeGreaterThanOrEqual(first.bottom);
+    },
+  );
+
   it("floats the panel from the top of the rows, below the line saying what Free freed", async () => {
     const getBoxHealth = vi.fn().mockResolvedValue(health());
     const api = stubApi({ getBoxHealth });

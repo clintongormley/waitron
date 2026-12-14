@@ -136,12 +136,20 @@ export const boxStatusStyles = css`
     margin: 0 0 var(--wt-space-4);
   }
   /* The panel floats from the top of the kept rows, leaving visible the time they were read. */
-  .health > [data-test="load-error"] {
+  .health:has(> [data-test="load-error"]) {
     position: relative;
+  }
+  .health > [data-test="load-error"] {
     margin: 0;
   }
+  .health:has(> [data-test="load-error"]) .rows > li:first-child {
+    anchor-name: --box-status-first-row;
+  }
+  /* Never shorter than the row it sits over, so no edge of that row shows below it. */
   .health > [data-test="load-error"] > .first-read-notice {
-    inset-block-start: 0;
+    inset-block-start: auto;
+    box-sizing: border-box;
+    min-block-size: anchor-size(--box-status-first-row block);
   }
   .health:has(> [data-test="load-error"]) > :not(.load-error) {
     opacity: var(--wt-opacity-disabled);
