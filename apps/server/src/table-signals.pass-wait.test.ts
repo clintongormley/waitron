@@ -211,6 +211,7 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
 
   it("gives the floor the wait and station of a dish in the worst band", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
+    vi.setSystemTime(new Date(minutes(2)));
     const { venue } = await burgerAtGrill(false);
     await withTransaction(db, async (tx) => {
       await tx
@@ -232,6 +233,12 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
           ],
         });
       }
+      vi.setSystemTime(new Date(minutes(16)));
+      expect(await floorRow(tx, venue)).toMatchObject({
+        timingBand: "overdue",
+        waitingSince: iso(2),
+        waitingStationName: "Grill",
+      });
       vi.setSystemTime(new Date(minutes(20)));
       expect(await floorRow(tx, venue)).toMatchObject({
         timingBand: "forgotten",

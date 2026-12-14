@@ -4,7 +4,6 @@ import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableSignal } from "@waitron/shared";
-import { TillApi } from "../api/client.js";
 import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -14,7 +13,6 @@ import {
   PHONE_FONT,
   resetPage,
 } from "../widgets/test-helpers.js";
-import { tableChips } from "./floor-table-indicators.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 
 const now = Date.parse("2026-11-28T12:00:00Z");
@@ -686,31 +684,6 @@ it("keeps opening the table and opening Pay on separate keyboard targets", async
     { tableId: "t4", seated: true },
     { tableId: "t4", seated: true, floorAction: { kind: "pay", partyId: "v1", billId: "wo-4" } },
   ]);
-});
-
-it("shows Late at the station's five-minute warning and keeps a wait without a station grey", async () => {
-  const wait = seated({
-    timingBand: "warm",
-    waitingSince: new Date(now - 5 * 60_000).toISOString(),
-    signals: [{ kind: "long_wait", band: "warm" }],
-  });
-  const api = new TillApi("", async () =>
-    Response.json([
-      { ...wait, waitingStationName: "Grill" },
-      { ...wait, id: "t5" },
-    ]),
-  );
-  const [grill, unassigned] = await api.getTablesState();
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    tables: [grill!],
-    zones: [zone],
-    useFloorFooter: true,
-    now,
-  });
-  expect(el.shadowRoot!.querySelector(".floor-job-heading")?.textContent).toBe("Late");
-  expect(el.shadowRoot!.querySelector(".floor-job-time")?.textContent).toBe("5 min");
-  expect(tableChips(grill!, now)).toMatchObject([{ text: "Late", tone: "warning" }]);
-  expect(tableChips(unassigned!, now)).toMatchObject([{ text: "Food on its way", tone: "muted" }]);
 });
 
 it("draws a late row amber, a forgotten one red and food on its way grey", async () => {

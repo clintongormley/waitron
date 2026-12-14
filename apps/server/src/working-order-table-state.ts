@@ -17,7 +17,6 @@ import {
   type TimingBand,
   type TableSignal,
   BAND_RANK,
-  classifyBand,
   rawCentsToDecimal,
   partyDisplayName,
   toScale,
@@ -34,8 +33,13 @@ import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
 import { readTableWarnings } from "./table-warnings.js";
-import { readPartySignals, tableSignals, type SeatedPartyFacts } from "./table-signals.js";
-import { parseUnservedLines, minutesSince } from "./working-order-station-queue.js";
+import {
+  floorWaitBand,
+  readPartySignals,
+  tableSignals,
+  type SeatedPartyFacts,
+} from "./table-signals.js";
+import { parseUnservedLines } from "./working-order-station-queue.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 
 /** The seated party a table belongs to, as the floor shows it. */
@@ -215,8 +219,7 @@ export async function listTablesWithState(
              json_group_array(distinct wo.id) filter (where wo.status = 'open') as open_bill_ids,
              -- Order-timing alerts: the wait start + thresholds of each unserved kitchen line whose
              -- ticket item was fired or requested, so a HELD one does not age here, and a
-             -- pass-controlled one ages from requested_at; one JSON object per line -- never a band
-             -- label, reduced with classifyBand/worstBand in JS below. A line never sent has no
+             -- pass-controlled one ages from requested_at; one JSON object per line. A line never sent has no
              -- ticket_items row and is excluded, same as a served one.
              --
              -- json_group_array returns JSON TEXT rather than a value the driver parses, so the
@@ -299,7 +302,7 @@ export async function listTablesWithState(
     let timingBand: TimingBand = "fresh";
     let waitingLine: ReturnType<typeof parseUnservedLines>[number] | undefined;
     for (const line of parseUnservedLines(r.tab_unserved_lines)) {
-      const band = classifyBand(nowMs - minutesSince(line.queuedAt, nowMs) * 60_000, nowMs, line);
+      const band = floorWaitBand(line, nowMs);
       if (
         BAND_RANK[band] > BAND_RANK[timingBand] ||
         (band === timingBand && waitingLine !== undefined && line.queuedAt < waitingLine.queuedAt)

@@ -32,14 +32,14 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("each station's own minutes across consumers", () => {
   it.each([
-    [1, "fresh", "fresh"],
-    [2, "warm", "fresh"],
-    [4, "overdue", "warm"],
-    [6, "forgotten", "overdue"],
-    [7, "forgotten", "forgotten"],
+    [1, "fresh", "fresh", "fresh", "fresh"],
+    [2, "warm", "fresh", "overdue", "fresh"],
+    [4, "overdue", "warm", "overdue", "overdue"],
+    [6, "forgotten", "overdue", "forgotten", "overdue"],
+    [7, "forgotten", "forgotten", "forgotten", "forgotten"],
   ] as const)(
     "classifies age %i by each station's own minutes, including an inactive station's work",
-    async (age, kitchenBand, barBand) => {
+    async (age, kitchenBand, barBand, kitchenFloor, barFloor) => {
       const v = await setupPartyVenue(suite.db);
       const now = Date.now();
       vi.spyOn(Date, "now").mockReturnValue(now);
@@ -72,17 +72,19 @@ describe("each station's own minutes across consumers", () => {
           .update(kitchenStations)
           .set({ active: false })
           .where(eq(kitchenStations.id, barId));
-        for (const [stationId, billId, band, thresholds] of [
+        for (const [stationId, billId, band, floorBand, thresholds] of [
           [
             kitchenId,
             a.tabId,
             kitchenBand,
+            kitchenFloor,
             { warmAfterMinutes: 2, overdueAfterMinutes: 4, forgottenAfterMinutes: 6 },
           ],
           [
             barId,
             b.tabId,
             barBand,
+            barFloor,
             { warmAfterMinutes: 3, overdueAfterMinutes: 5, forgottenAfterMinutes: 7 },
           ],
         ] as const) {
@@ -97,7 +99,7 @@ describe("each station's own minutes across consumers", () => {
           const signals = await readBillSignals(tx, [billId], now);
           expect
             .soft(signals.get(billId))
-            .toEqual(band === "fresh" ? [] : [{ kind: "long_wait", band }]);
+            .toEqual(floorBand === "fresh" ? [] : [{ kind: "long_wait", band: floorBand }]);
         }
         const overdue = await computeOverdueOrders(tx);
         expect.soft(overdue.map((row) => ({ id: row.orderId, band: row.band }))).toEqual(
@@ -110,8 +112,8 @@ describe("each station's own minutes across consumers", () => {
         );
       });
       for (const [tableId, band] of [
-        [first, kitchenBand],
-        [second, barBand],
+        [first, kitchenFloor],
+        [second, barFloor],
       ] as const) {
         const row = await floorRow(v, tableId);
         expect.soft(row.timingBand).toBe(band);
@@ -119,6 +121,30 @@ describe("each station's own minutes across consumers", () => {
       }
     },
   );
+
+  it("shows food on its way from five minutes only while the station's limit is later", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Grill");
+    const { tabId } = await seat(v, table);
+    await order(v, tabId, "Burger");
+    const now = Date.now();
+    const waitingSince = new Date(now - 5 * 60_000).toISOString();
+    await inTx(v, (tx) => tx.update(ticketItems).set({ queuedAt: waitingSince }));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    expect.soft(await floorRow(v, table)).toMatchObject({
+      timingBand: "overdue",
+      waitingSince,
+      signals: [{ kind: "long_wait", band: "overdue" }],
+    });
+    await inTx(v, (tx) => tx.update(kitchenStations).set({ warmAfterMinutes: 8 }));
+    expect.soft(await floorRow(v, table)).toMatchObject({
+      timingBand: "warm",
+      waitingSince,
+      signals: [{ kind: "long_wait", band: "warm" }],
+    });
+    clock.mockReturnValue(now - 1);
+    expect.soft(await floorRow(v, table)).toMatchObject({ timingBand: "fresh", signals: [] });
+  });
 
   it("a change to a station's minutes reclassifies its live work in every reader", async () => {
     const v = await setupPartyVenue(suite.db);
@@ -153,9 +179,9 @@ describe("each station's own minutes across consumers", () => {
     expect(await reads()).toEqual({
       queue: "warm",
       pass: ["warm"],
-      signals: [{ kind: "long_wait", band: "warm" }],
+      signals: [{ kind: "long_wait", band: "overdue" }],
       overdue: [],
-      floor: "warm",
+      floor: "overdue",
     });
     await inTx(v, (tx) =>
       tx
