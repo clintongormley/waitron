@@ -806,7 +806,10 @@ it("leaves the guest count and bill amount off a Spanish row with Snooze at phon
   }
 });
 
-it.each([[100, 16]] as const)(
+it.each([
+  [100, 16],
+  [130, 20.5],
+] as const)(
   "starts a row's words 50 px after its name, the name growing with the text size (%i, %s px)",
   async (scale, nameSize) => {
     try {
