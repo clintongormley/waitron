@@ -451,6 +451,7 @@ describe("till-app: Print the bill", () => {
     "bill.nothing_outstanding",
     "bill.overpaid",
     "device.forbidden_action",
+    "tab.not_open",
   ])("shows %s's own sentence and reads the bills again", async (code) => {
     const { el } = await openBill({
       endMeal: vi.fn().mockRejectedValue({ code, status: 409, workingOrderId: "wo-4" }),
