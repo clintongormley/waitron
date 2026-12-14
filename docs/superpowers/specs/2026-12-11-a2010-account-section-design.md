@@ -117,6 +117,8 @@ continue under the manager's session.
 
 ### 4. Kitchen screens
 
+**13 Dec 2026:** The kitchen device menu opens from ☰. [A2008 owner decision](../../developers/design-decisions.md#the-kitchen-device-header-station-pass-and-pass-display).
+
 - The ⋮ menu (A2008, `k12`) gains **You** at the top, second line "Clock in, your hours, PIN"
   ("Fichar, tus horas, PIN"), above Language. Not on a Pass display (view only).
 - You opens Find yourself as a centred panel over the board (`k2a`), then the PIN (`k2`), then the

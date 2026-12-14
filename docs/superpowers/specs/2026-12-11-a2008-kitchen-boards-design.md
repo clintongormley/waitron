@@ -145,6 +145,8 @@ menu as its last row where shown.
 
 ### 3.2 The ⋮ menu (`k2`, `k12`)
 
+**13 Dec 2026:** The kitchen device menu opens from ☰ on every board. [Owner decision](../../developers/design-decisions.md#the-kitchen-device-header-station-pass-and-pass-display).
+
 A 300 px menu under the ⋮ button with rows 52 px tall: Language (current value, chevron), Theme (current
 value), Text size (current value), Stations (a short summary: "2 controlled · 1 watched", "Kitchen · 1 watched"; opens the
 Stations panel, 3.13; only on a station screen whose profile allows more than one station), a divider, Help, About Waitron. Each value row opens its choices the way

@@ -1629,6 +1629,8 @@ loader and device-chooser setting. Add the board’s counts and a station action
 the Columns guide link to show Columns and handle its `open-columns` event with the existing
 Columns dialog. A dedicated Pass display supplies `viewOnly` and uses the default work columns.
 The till’s Station and Pass views use their normal Back and Columns controls.
+For the ☰ on a `wt-row-actions` trigger, place `screenMenuIcon` inside the row actions and include
+`screenMenuIconStyles` in the host’s styles. The till floor and the kitchen device header use both.
 
 In a Device profile, use `renderTillKitchenChoice` from
 `apps/dashboard/src/widgets/device-profile-kitchen.ts`. Pass the current board kind, its scope

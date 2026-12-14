@@ -372,7 +372,7 @@ el mismo orden; una sección se pliega tocando su cabecera.
 
 ## Ayuda en la pantalla de estación {#kitchen-help}
 
-En una pantalla de cocina, abre **⋮** al final de la fila superior. Usa **Idioma** o **Tema** para
+En una pantalla de cocina, abre **☰** al final de la fila superior. Usa **Idioma** o **Tema** para
 cambiar la presentación, o toca **Ayuda** para activarla. Aparecen marcas **?** en la primera
 tarjeta, donde se ofrece **Columnas**, en **Cambios en los pedidos** mientras haya cambios por leer, y en **Todo junto** o **Por
 estación** en una pantalla con más de una estación. En el pase aparecen también en el primer **Listo**. Toca una marca para leer una nota breve sobre esa parte; algunas notas enlazan

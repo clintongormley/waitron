@@ -29,6 +29,7 @@ import {
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
+import { screenMenuIcon } from "./screen-menu-icon.js";
 import { counterZoneAlertDot, floorZoneDot } from "./floor-zone-dot.js";
 import type { FloorCollectionJob } from "../state/floor-jobs.js";
 import { elapsedMinutes } from "../state/table-signals.js";
@@ -76,7 +77,7 @@ export function floorMoreSheet(
     focus-sheet
     label=${transferMoreLabel(count)}
   >
-    <wt-icon slot="trigger" aria-hidden="true" name="hamburger"></wt-icon>
+    ${screenMenuIcon}
     ${onBreak ? html`<span slot="trigger" data-break-dot ?data-has-count=${pending} aria-hidden="true"></span>` : nothing}
     ${transferMoreBadge(count)} ${contents}
   </wt-row-actions>`;

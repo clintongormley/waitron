@@ -4,6 +4,7 @@ import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
 import { floorZoneDotStyles } from "./floor-zone-dot.js";
+import { screenMenuIconStyles } from "./screen-menu-icon.js";
 
 export const floorZoneMarkStyles = css`
   ${floorZoneDotStyles}
@@ -292,10 +293,7 @@ export const floorBarStyles = css`
   .floor-bar .floor-menu::part(trigger) {
     min-inline-size: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
-  .floor-menu wt-icon[slot="trigger"] {
-    inline-size: var(--wt-font-size-xl);
-    block-size: var(--wt-font-size-xl);
-  }
+  ${screenMenuIconStyles}
   .floor-bar [slot="badge"] {
     inset-block-start: calc(-1 * var(--wt-space-1));
     inset-inline-end: calc(-1 * var(--wt-space-1));
