@@ -348,7 +348,7 @@ describe("Find Bills SQL paging", () => {
 
   it("an issued but unsettled projection retains received bill payments until settlement", async () => {
     const id = await parked(venue, "Croquettes");
-    await contribute(id, "4.00");
+    const paymentId = await contribute(id, "4.00");
     const saleId = randomUUID();
     const at = "2026-10-15T12:00:00.000Z";
     await inTx(venue, (tx) =>
@@ -378,7 +378,10 @@ describe("Find Bills SQL paging", () => {
       collectionStatus: null,
     });
     await inTx(venue, async (tx) => {
-      await tx.insert(tenders).values({ saleId, method: "cash", amount: 1000, settledAt: at });
+      await tx.insert(tenders).values([
+        { saleId, method: "cash", amount: 400, settledAt: at, billPaymentId: paymentId },
+        { saleId, method: "cash", amount: 600, settledAt: at },
+      ]);
       await tx.insert(saleSettlements).values({ saleId, settledAt: at });
     });
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
