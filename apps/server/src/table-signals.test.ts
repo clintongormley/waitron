@@ -1283,6 +1283,11 @@ describe("the counter's tab list", () => {
       forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),
       forgottenStationName: "Barra",
     });
+    await inTx(v, (tx) =>
+      tx.update(kitchenStations).set({ warmAfterMinutes: 3 }).where(eq(kitchenStations.id, bar)),
+    );
+    const changed = (await listHeldOrders({ db: v.db })).find((row) => row.id === counterBill);
+    expect(changed?.preparationTiming?.overdueAt).toBe(Date.parse("2026-12-05T10:09:00.000Z"));
     await makeReady(v, counterBill, "Caña");
     await queuedAgo(v, counterBill, 20);
 

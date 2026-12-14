@@ -329,6 +329,7 @@ function kitchenSignals(
 }
 
 export interface CounterPreparationTiming {
+  /** The floor's Late starts at the station's first warning (warmAfterMinutes). */
   overdueAt: number;
   forgottenAt: number;
   forgottenStationName: string;
