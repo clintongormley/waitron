@@ -214,45 +214,40 @@ async function heldKeys(
 }
 
 /**
- * The till row `ask.lineIds` names as one stand-in line, else `management.request_invalid` on
- * `lineIds`: each member a dish line of this bill bound to a whole, unmeasured portion, every one
- * of them in one filed group but for the cohort, holding the same discounts, with one note and
- * one course (plan D31) — or one extra of each such dish, the same extra on every one (D34). The
- * stand-in's extras are the members' extras, one per extra, each at the first member's extra's
- * line number; its served quantity is the members' sum and its kitchen facts the furthest
- * member's (D32).
+ * The till row `ask.lineIds` names as one stand-in line, else null: each member a dish line of
+ * this bill bound to a whole, unmeasured portion, every one of them in one filed group but for the
+ * cohort, holding the same discounts, with one note and one course (plan D31) — or one extra of
+ * each such dish, the same extra on every one (D34). The stand-in's extras are the members'
+ * extras, one per extra, each at the first member's extra's line number; its served quantity is
+ * the members' sum and its kitchen facts the furthest member's (D32).
  */
-export async function standInRow(
+export async function oneRowOf(
   tx: Transaction,
   orderId: string,
   ask: Pick<AdjustmentAsk, "lineId" | "lineIds" | "action">,
   rows: readonly Row[],
-): Promise<StandIn> {
+): Promise<StandIn | null> {
   const ids = ask.lineIds!;
-  // The till names only the rows it grouped, so a refusal here is a fault in Waitron or a row
-  // changed since the till last read the bill's lines or discounts.
   if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(ask.lineId!)) {
-    throw invalid("lineIds");
+    return null;
   }
   const named = ids.map((id) => rows.find((row) => row.id === id));
-  if (named.some((one) => one === undefined)) throw invalid("lineIds");
+  if (named.some((one) => one === undefined)) return null;
   const extrasRow = named[0]!.parentLineId !== null;
   // An extra is cancelled on its own only from its own line.
-  if (extrasRow && ask.action === "cancel") throw invalid("lineIds");
-  if (named.some((one) => (one!.parentLineId !== null) !== extrasRow)) throw invalid("lineIds");
+  if (extrasRow && ask.action === "cancel") return null;
+  if (named.some((one) => (one!.parentLineId !== null) !== extrasRow)) return null;
   const dishIds = extrasRow ? named.map((one) => one!.parentLineId!) : ids;
-  if (new Set(dishIds).size !== dishIds.length) throw invalid("lineIds");
+  if (new Set(dishIds).size !== dishIds.length) return null;
   const members = dishIds.map((id) => rows.find((row) => row.id === id)!);
   const whole = await readWholePortionLines(tx, dishIds);
-  if (dishIds.some((id) => !whole.has(id))) throw invalid("lineIds");
+  if (dishIds.some((id) => !whole.has(id))) return null;
   const groups = await readLockedLines(tx, orderId);
-  if (new Set(dishIds.map((id) => cohortFreeKey(groups, id))).size !== 1) {
-    throw invalid("lineIds");
-  }
-  if (new Set(await heldKeys(tx, rows, dishIds)).size !== 1) throw invalid("lineIds");
+  if (new Set(dishIds.map((id) => cohortFreeKey(groups, id))).size !== 1) return null;
+  if (new Set(await heldKeys(tx, rows, dishIds)).size !== 1) return null;
   // Filing groups dishes whatever their note or course; the till's row does not.
   if (new Set(members.map((member) => canonical([member.note, member.courseId]))).size !== 1) {
-    throw invalid("lineIds");
+    return null;
   }
 
   const dishes = members.sort((a, b) => a.lineNo - b.lineNo);
@@ -309,7 +304,7 @@ export async function standInRow(
       const standing = membersOf.get(id)!;
       return standing.length === asked.size && standing.every((one) => asked.has(one.id));
     });
-    if (extra === undefined) throw invalid("lineIds");
+    if (extra === undefined) return null;
     line = extra;
   }
   return {
@@ -321,6 +316,20 @@ export async function standInRow(
     lines,
     membersOf,
   };
+}
+
+/** {@link oneRowOf}, refusing as `management.request_invalid` on `lineIds` where it answers null. */
+export async function standInRow(
+  tx: Transaction,
+  orderId: string,
+  ask: Pick<AdjustmentAsk, "lineId" | "lineIds" | "action">,
+  rows: readonly Row[],
+): Promise<StandIn> {
+  const row = await oneRowOf(tx, orderId, ask, rows);
+  // The till names only the rows it grouped, so a refusal here is a fault in Waitron or a row
+  // changed since the till last read the bill's lines or discounts.
+  if (row === null) throw invalid("lineIds");
+  return row;
 }
 
 /**

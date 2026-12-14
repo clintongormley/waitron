@@ -5,6 +5,7 @@ import type { CheckedApprover } from "./adjustments-apply.js";
 import {
   orderedCancellationContext,
   readCancellationContext,
+  readRowContext,
   requireRowCancellationContext,
   type CancellationContext,
 } from "./line-cancel-context.js";
@@ -130,17 +131,7 @@ async function readRow(
   lineId: string,
   lineIds: readonly string[],
 ): Promise<CancellationContext | undefined> {
-  try {
-    return await readCancellationContext(tx, partyId, lineId, lineIds);
-  } catch (error) {
-    if (
-      !(error instanceof AppError) ||
-      error.code !== "management.request_invalid" ||
-      (error.params as { field?: string }).field !== "lineIds"
-    )
-      throw error;
-    return undefined;
-  }
+  return (await readRowContext(tx, partyId, lineId, lineIds))?.context;
 }
 
 /** Cancels every dish `ask` names; a refusal undoes them all with the caller's transaction. When the

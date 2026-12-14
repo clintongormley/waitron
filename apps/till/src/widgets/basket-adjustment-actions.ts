@@ -73,8 +73,8 @@ function dishDiscountTarget(
 }
 
 /** Cancel on an extra, whole, only on a line of one while its dish is with the kitchen: the server
- * cancels an extra on its own only from its own line (`standInRow`,
- * `apps/server/src/adjustments-apply.ts`). Its Discount is its dish's sheet's. */
+ * cancels an extra on its own only from its own line (`oneRowOf`,
+ * `apps/server/src/adjustment-rows.ts`). Its Discount is its dish's sheet's. */
 export function basketExtraActions(
   basket: EventTarget,
   dishName: string,
