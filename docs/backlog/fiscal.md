@@ -1427,9 +1427,10 @@ with nothing served there, is cancelled with its dishes kept on the bill, filing
 _2026-12-14 (A1986 follow-up 1): the cancel now accepts a table's bill with no receipt that holds
 money, filing nothing, and leaves it waiting; when the last money, card tip included, is refunded,
 the bill ends with no receipt ever issued (watcher, lane C `questions.md`, 13 December 22:49, option
-(a)). A Counter order with no receipt still refuses money held. While it waits, a cancelled bill
-takes no dishes, payments, Pay later, bill printing or advance, and the day close skips it. The till
-still says "This bill holds payments." for such a bill until its own pull request._
+(a)). An order still waiting for payment with no receipt (a pay-later Counter order, at the Counter
+or moved to a table) still refuses money held. While it waits, a cancelled bill takes no dishes or
+payments and issues no advance receipt, and the day close skips it. Once #5992 lands, its till says
+"This bill holds payments." for such a bill until the till's own pull request._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 

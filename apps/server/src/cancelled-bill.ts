@@ -13,7 +13,7 @@ export const CANCELLED = sql<boolean>`exists (select 1 from ${orderAmendments} a
     where cancelled.working_order_id = ${workingOrders}.id
       and cancelled.kind = 'order_cancelled')`.mapWith(Boolean);
 
-/** {@link CANCELLED} for one bill. One still `placed` waits for its guests' money to be given back. */
+/** {@link CANCELLED} for one bill. */
 export async function isCancelled(tx: Transaction, billId: string): Promise<boolean> {
   const [bill] = await tx
     .select({ cancelled: CANCELLED })

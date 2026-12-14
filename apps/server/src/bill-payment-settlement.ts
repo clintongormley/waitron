@@ -133,8 +133,8 @@ export async function latestHeldAcceptance(
   );
 }
 /**
- * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
- * invoice (neither before it nor from it), and the meal less the received money of this payment
+ * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill is not
+ * cancelled and has no invoice (neither before it nor from it), and the meal less the received money of this payment
  * and of the payments received by the time its row was written (each advance by what is left of
  * it) still leaves something owed. Which payments were received by then is read from the order the
  * database wrote them in, never from a clock ({@link receivedBefore}). A flagged payment that paid
