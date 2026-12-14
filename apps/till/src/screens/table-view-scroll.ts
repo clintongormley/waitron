@@ -1,25 +1,142 @@
 import type { LitElement } from "lit";
 import { areaTop, scrollAreaOf } from "../widgets/row-text.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
+import { openingTablePane } from "./table-order-foot-options.js";
+import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
+
+type Pane = "order" | "menu";
 
 export class TableViewScroll {
   /** While Order shows, how far the menu's top sat above the top of what scrolled it. */
   #browsingAbove?: number;
 
-  constructor(private readonly screen: LitElement) {}
+  constructor(
+    private readonly screen: TillTableOrderScreen,
+    private readonly options: {
+      view(): Pane;
+      setView(pane: Pane): void;
+      draft(): WorkingOrderStore | null;
+      bill(): PartyBill | undefined;
+      resized(): void;
+      opened(): void;
+      dispatch(type: string, detail: unknown): void;
+    },
+  ) {}
 
-  reset(): void {
-    this.#browsingAbove = undefined;
+  #orderBeforeWide = false;
+
+  returnToOrder(): void {
+    if (this.screen.wide) this.#orderBeforeWide = true;
   }
 
-  async showOrder(show: () => void, revealRows: () => boolean, above?: number): Promise<void> {
+  measure(wide: boolean): void {
+    const crossed = wide !== this.screen.wide;
+    const above = crossed
+      ? menuPlace(this.screen.renderRoot, scrollAreaOf(this.screen), this.screen.wide)
+      : undefined;
+    const carried =
+      crossed && this.options.view() === "menu"
+        ? { above, from: scrollAreaOf(this.screen) }
+        : undefined;
+    this.screen.wide = wide;
+    const noteOpen =
+      crossed &&
+      this.screen.renderRoot.querySelector("till-order-kitchen-note")?.editorOpen === true;
+    const reopen = !this.screen.wide && (this.#orderBeforeWide || noteOpen);
+    this.#orderBeforeWide =
+      this.screen.wide && (this.#orderBeforeWide || this.options.view() === "order");
+    void (this.screen.wide ? this.#showMenu() : reopen && this.showOrder(above));
+    void this.screen.updateComplete.then(() => {
+      if (carried !== undefined && this.options.view() === "menu")
+        carryBrowsingScroll(this.screen, this.screen.renderRoot, carried);
+      this.options.resized();
+    });
+  }
+
+  open(opened: boolean, switched: boolean, pickedOnOrder: boolean): void {
+    if (switched) {
+      if (this.screen.wide) this.options.setView("menu");
+      this.#browsingAbove = undefined;
+      this.#orderBeforeWide = false;
+    }
+    if (opened || switched) this.#openingPaneDue = !this.screen.wide && !pickedOnOrder;
+    if (opened && !this.screen.loading) {
+      // A table opened in short landscape needs its bill controls in reach first.
+      if (this.screen.activeTableId === undefined || !this.#shortWideHandheld())
+        this.options.opened();
+    }
+    if (!this.screen.loading && !this.screen.wide && this.#openingPaneDue) {
+      const pane = openingTablePane(this.screen, this.options.bill(), this.options.draft());
+      this.#openingPaneDue = pane === undefined;
+      this.options.setView(pane ?? "order");
+      this.#clearTopDue = pane === "order";
+      this.#reportOpeningMenu = !opened && pane === "menu";
+    }
+  }
+
+  reportOpeningMenu(): void {
+    if (this.#reportOpeningMenu) {
+      this.#reportOpeningMenu = false;
+      this.options.dispatch("table-pane", { pane: "menu", push: false });
+    }
+  }
+
+  clearTop(): void {
+    if (this.#clearTopDue) {
+      this.#clearTopDue = false;
+      void this.#clearOrderTopOnceDrawn();
+    }
+  }
+
+  get historyPane(): Pane {
+    return this.screen.wide || this.options.draft() === null ? "order" : this.options.view();
+  }
+
+  showHistoryPane(pane: Pane): Promise<void> {
+    this.#openingPaneDue = false;
+    if (this.screen.wide) return Promise.resolve();
+    return pane === "order" ? this.showOrder(undefined, false) : this.#showMenu(false);
+  }
+
+  requestPane(pane: Pane): void {
+    const apply = this.screen.dispatchEvent(
+      new CustomEvent("table-pane", {
+        detail: { pane, push: true },
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    if (apply) void this.showHistoryPane(pane);
+  }
+
+  #clearTopDue = false;
+  #openingPaneDue = false;
+  #reportOpeningMenu = false;
+
+  /** In short landscape, scrolling to the dishes can hide the bill and allergy controls. */
+  #shortWideHandheld(): boolean {
+    return this.screen.embedded && matchMedia(`${POS_WIDE} and ${LANDSCAPE_PHONE}`).matches;
+  }
+
+  #show(pane: Pane, report: boolean): void {
+    this.options.setView(pane);
+    if (report) this.options.dispatch("table-pane", { pane: this.historyPane, push: false });
+  }
+
+  async showOrder(above?: number, report = true): Promise<void> {
+    this.#openingPaneDue = false;
+    if (this.options.view() === "order") return;
     const root = this.screen.renderRoot as ShadowRoot;
     const scroller = scrollAreaOf(this.screen);
     this.#browsingAbove = above ?? menuAbove(root, menuBody(root) ?? scroller);
     const focused = root.activeElement;
-    show();
+    this.#show("order", report);
     scroller.scrollTop = 0;
     await this.screen.updateComplete;
-    if (revealRows()) {
+    if (!this.#shortWideHandheld()) {
       clearOrderTopOfDock(this.screen, root);
       revealLastNewRow(this.screen, root);
     }
@@ -28,11 +145,13 @@ export class TableViewScroll {
       root.querySelector<HTMLElement>("#draft-title")?.focus({ preventScroll: true });
   }
 
-  async showMenu(show: () => void): Promise<void> {
+  async #showMenu(report = true): Promise<void> {
+    this.#openingPaneDue = false;
+    if (this.options.view() === "menu") return;
     const above = this.#browsingAbove;
-    this.reset();
+    this.#browsingAbove = undefined;
     const from = scrollAreaOf(this.screen);
-    show();
+    this.#show("menu", report);
     await this.screen.updateComplete;
     const root = this.screen.renderRoot;
     if (carryBrowsingScroll(this.screen, root, { above, from }))
@@ -40,10 +159,15 @@ export class TableViewScroll {
   }
 
   /** The sent rows draw after the screen does, and only then have their height. */
-  async clearOrderTopOnceDrawn(canClear: () => boolean): Promise<void> {
+  async #clearOrderTopOnceDrawn(): Promise<void> {
     const root = this.screen.renderRoot;
     await root.querySelector<LitElement>("till-sent-orders")?.updateComplete;
-    if (canClear()) clearOrderTopOfDock(this.screen, root);
+    if (
+      this.options.view() === "order" &&
+      this.options.draft() !== null &&
+      !this.#shortWideHandheld()
+    )
+      clearOrderTopOfDock(this.screen, root);
   }
 }
 
