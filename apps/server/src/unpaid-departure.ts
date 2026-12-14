@@ -116,7 +116,6 @@ export async function recordUnpaidDeparture(
   if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-  // A cancelled bill owing nothing can still hold a card's tip to give back.
   if (await isCancelled(tx, req.billId))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
 
