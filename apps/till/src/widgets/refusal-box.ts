@@ -86,24 +86,9 @@ export const refusalBoxStyles = [
   `,
 ];
 
-/** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
-export const refusalRoomStyles = css`
-  .basket-cell[data-draft-pane]::after {
-    content: "";
-    display: block;
-  }
-  .basket-cell[data-draft-pane]::after,
-  [data-bill-actions] {
-    margin-block-end: var(--till-refusal-room, 0px);
-  }
-`;
-
-/** The lowest primary button shown in `steps`, or the lowest match for `buttons`. */
-const nextStepIn = (
-  steps: Element,
-  buttons = 'wt-button[variant="primary"]',
-): HTMLElement | undefined =>
-  [...matchesIn(steps, buttons)]
+/** The lowest primary button shown in `steps`. */
+const nextStepIn = (steps: Element): HTMLElement | undefined =>
+  [...matchesIn(steps, 'wt-button[variant="primary"]')]
     .filter((button) => button.checkVisibility())
     .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
 
@@ -111,12 +96,6 @@ const nextStepIn = (
 function scrollClear(step: HTMLElement | undefined, limit: number): void {
   const over = step ? step.getBoundingClientRect().bottom - limit : 0;
   if (over > 0) scrollAreaOf(step!).scrollBy({ top: over });
-}
-
-/** How much of the `room` left at the end of what `inside` scrolls in is scrolled into view. */
-function roomUsed(inside: Element, room: number): number {
-  const area = scrollAreaOf(inside);
-  return Math.max(0, area.scrollTop + area.clientHeight - (area.scrollHeight - room));
 }
 
 export function pageRefusal(
@@ -227,12 +206,9 @@ export class RefusalBox implements ReactiveController {
     }
     if (stack === null || foot === undefined) {
       style.removeProperty("--till-refusal-top");
-      this.#leaveRoom(style, foot !== undefined);
       this.#revealed = "";
       return;
     }
-    const dragging = foot.querySelector("till-drag-bin") !== null;
-    stack.style.visibility = dragging ? "hidden" : "";
     const height = stack.offsetHeight;
     const tokens = getComputedStyle(foot);
     const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
@@ -241,22 +217,11 @@ export class RefusalBox implements ReactiveController {
     const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
     stack.style.bottom = `${bottom}px`;
     style.setProperty("--till-refusal-top", `${bottom + height}px`);
-    style.setProperty("--till-refusal-room", `${height + gap + clear}px`);
     const shown = `${height} ${stack.textContent}`;
-    if (dragging || shown === this.#revealed) return;
+    if (shown === this.#revealed) return;
     this.#revealed = shown;
     scrollClear(this.#from?.nextStep(), innerHeight - bottom - height - clear);
   };
-
-  /** Takes away the room under the next step but for the part the page is scrolled into, so the
-   * box going moves nothing. */
-  #leaveRoom(style: CSSStyleDeclaration, footShown: boolean): void {
-    const room = parseFloat(style.getPropertyValue("--till-refusal-room"));
-    const step = footShown && room > 0 ? this.#from?.nextStep() : undefined;
-    const used = step ? roomUsed(step, room) : 0;
-    if (used > 0) style.setProperty("--till-refusal-room", `${used}px`);
-    else style.removeProperty("--till-refusal-room");
-  }
 
   /** The person changed a dish, their next action: what was refused before it goes, except what
    * became of a payment, which a dish does nothing about. */
@@ -392,8 +357,7 @@ export const refusalBox = (
 export class RefusalFoot implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #feet: string;
-  readonly #steps: string;
-  readonly #targets: string | undefined;
+  readonly #steps: string | undefined;
   readonly drawsLine: boolean;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
@@ -402,18 +366,16 @@ export class RefusalFoot implements ReactiveController {
   #unrevealed = false;
   unsent = false;
 
-  /** `steps` holds the screen's next step: the lowest primary button shown in it, or the lowest
-   * match for `targets`. */
+  /** `steps` holds the screen's next step, the lowest primary button shown in it, which a refusal
+   * scrolls clear of itself; without it nothing is scrolled. */
   constructor(
     host: ReactiveElement,
     feet: string,
-    steps: string,
-    { targets, drawsLine = false }: { targets?: string; drawsLine?: boolean } = {},
+    { steps, drawsLine = false }: { steps?: string; drawsLine?: boolean } = {},
   ) {
     this.#host = host;
     this.#feet = feet;
     this.#steps = steps;
-    this.#targets = targets;
     this.drawsLine = drawsLine;
     host.addController(this);
   }
@@ -465,7 +427,7 @@ export class RefusalFoot implements ReactiveController {
   #pressOnLine?: { event: Event; lines: readonly Refusal[] } | undefined;
 
   readonly #pressed = (event: Event): void => {
-    const root = this.#host.renderRoot;
+    const foot = this.#foot;
     const path = event.composedPath();
     if (this.#inWindowOver(path)) {
       this.#pressOnLine = undefined;
@@ -475,7 +437,8 @@ export class RefusalFoot implements ReactiveController {
       (node) =>
         node instanceof HTMLElement &&
         node.classList.contains("form-message") &&
-        node.getRootNode() === root,
+        foot !== undefined &&
+        composedContains(foot, node),
     );
     this.#pressOnLine = onLine ? { event, lines: this.#lines } : undefined;
     if (!onLine) this.#end(this.#lines);
@@ -526,8 +489,8 @@ export class RefusalFoot implements ReactiveController {
   }
 
   nextStep(): HTMLElement | undefined {
-    const steps = this.#shown(this.#steps);
-    return steps && nextStepIn(steps, this.#targets);
+    const steps = this.#steps === undefined ? undefined : this.#shown(this.#steps);
+    return steps && nextStepIn(steps);
   }
 
   sayUnsent(unsent: boolean): void {

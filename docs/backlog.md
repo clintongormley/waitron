@@ -494,8 +494,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
   red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
   with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
-  screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the order screen
-  and the box's pages) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
+  screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
+  Counter's order screens and the box's pages) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
   remain. Spec and full inventory:
   `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 

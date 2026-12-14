@@ -1,6 +1,6 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { refusalText } from "./widgets/pay-refusal.js";
-import { appRefusal } from "../test/order-refusal.js";
+import { appRefusal, appRefusals, appText } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -160,6 +160,16 @@ import {
 } from "../test/till-app-fixture.js";
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
+/** The first thing the app reads out as an alert: a red line in an order's foot, its box or band,
+ * or any other alert in its page. */
+const alertShown = (el: Element): Element | null =>
+  appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ??
+  el.shadowRoot!.querySelector('[role="alert"]');
+/** The recovery link a refusal carries, in an order's foot or in the app's page. */
+const recoveryLink = (el: Element): Element | null =>
+  appRefusals(el)
+    .map((refusal) => refusal.querySelector("a[data-recovery]"))
+    .find((link) => link !== null) ?? el.shadowRoot!.querySelector("a[data-recovery]");
 /** Every name on the menu grid but the Counter's custom item tile, which is no dish. */
 const DISH_NAMES = '.name:not([data-kind="custom_item"] *)';
 
@@ -982,7 +992,7 @@ describe("till-app", () => {
     await flush(el);
     expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("place.error"));
+    expect(alertShown(el)!.textContent).toContain(t("place.error"));
   });
 
   it("stops Pay when the question has no answer", async () => {
@@ -995,7 +1005,7 @@ describe("till-app", () => {
     await flush(el);
     expect(askSaleDeadEnds).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("sale.error"));
+    expect(alertShown(el)!.textContent).toContain(t("sale.error"));
   });
 
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
@@ -1599,9 +1609,7 @@ describe("till-app", () => {
         getLocales: vi.fn().mockRejectedValue(failure),
       });
       await flush(el);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-        t("boot.error"),
-      );
+      expect(alertShown(el)?.textContent).toContain(t("boot.error"));
       expect(openLocaleCache).not.toHaveBeenCalledWith("waitron-till-locale");
       expect(await (await cache.match(key))?.text()).toBe("es-ES");
     } finally {
@@ -1793,9 +1801,7 @@ describe("till-app", () => {
 
     const c = await toCounter(el);
     expect(c.products).toEqual([]);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      t("service_zone.load_error"),
-    );
+    expect(alertShown(el)?.textContent).toContain(t("service_zone.load_error"));
   });
 
   it("says in its own words that the device's profile has no zone left to order in", async () => {
@@ -1807,7 +1813,7 @@ describe("till-app", () => {
     expect(counter(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).not.toBeNull();
-    const alert = el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
+    const alert = alertShown(el)?.textContent;
     expect(alert).toContain(codeMessage("device_profile.no_service_zone"));
     expect(alert).not.toContain(t("service_zone.load_error"));
   });
@@ -1906,9 +1912,7 @@ describe("till-app", () => {
     expect(currentApi.getStationQueue).not.toHaveBeenCalled();
     expect(c.selectedServiceZoneId).toBe("zone-deli");
     expect(c.selectedMenuId).toBe("menu-deli");
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").not.toContain(
-      t("service_zone.load_error"),
-    );
+    expect(alertShown(el)?.textContent ?? "").not.toContain(t("service_zone.load_error"));
     expect(currentApi.listStations).toHaveBeenCalledTimes(stationReads + 1);
   });
 
@@ -1960,7 +1964,7 @@ describe("till-app", () => {
       await flush(el);
       expect(c.selectedServiceZoneId).toBe("zone-counter");
       expect(listZoneOffers).not.toHaveBeenCalled();
-      const refusal = el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
+      const refusal = alertShown(el)?.textContent;
       expect(refusal).toContain(t("service_zone.basket_active", locale));
       expect(refusal).not.toContain(t("service_zone.basket_active", "en"));
     },
@@ -2042,7 +2046,7 @@ describe("till-app", () => {
       expect(c).not.toBeNull();
       expect(counter(el)).not.toBeNull();
       expect((el as unknown as { staff: unknown[] }).staff).toEqual([]);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
       expect(rejections).toEqual([]);
     } finally {
       window.removeEventListener("unhandledrejection", onRejection);
@@ -2074,7 +2078,7 @@ describe("till-app", () => {
         await flush(el);
 
         expect(lock(el)).not.toBeNull();
-        const banner = el.shadowRoot!.querySelector('[role="alert"]');
+        const banner = alertShown(el);
         expect(banner).not.toBeNull();
         expect(banner!.textContent).toContain(t("boot.error"));
         expect(rejections).toEqual([]);
@@ -2654,7 +2658,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("card_reader.not_set_up"));
       expect(banner.textContent).not.toContain(t("sale.error"));
     });
@@ -2685,7 +2689,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(codeMessage("device.forbidden_action"));
       expect(banner.textContent).not.toContain(t("card_reader.not_set_up"));
     });
@@ -2715,7 +2719,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(pay).toHaveBeenCalledTimes(1);
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("card_reader.not_set_up"));
       await payCard(el, "sale").updateComplete;
       const card = payCard(el, "sale").shadowRoot!;
@@ -3071,7 +3075,7 @@ describe("till-app", () => {
     expect(enrolScreen(el)).not.toBeNull();
     expect(lock(el)).toBeNull();
     expect((el as unknown as { frontDoor?: string }).frontDoor).toBe("enrol");
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
     const opened = enrolScreen(el);
     const router = new ServerRouter({
       origin: BOX,
@@ -3175,7 +3179,7 @@ describe("till-app", () => {
     expect(lock(el)).not.toBeNull();
     expect(enrolScreen(el)).toBeNull();
     expect((el as unknown as { frontDoor?: string }).frontDoor).toBeUndefined();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("boots an ENROLLED till device onto the login screen and lands on the counter after login", async () => {
@@ -3204,7 +3208,7 @@ describe("till-app", () => {
       expect(lock(el)?.deviceId).toBe("till-dev");
       expect(lock(el)?.shadowRoot!.querySelector("[data-switch-device]")).toBeNull();
       expect(chooser(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
     },
   );
 
@@ -3319,7 +3323,7 @@ describe("till-app", () => {
       expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBeNull();
       expect(chooser(el)).toBeNull();
       expect(enrolScreen(el)).toBeNull();
-      expect(el.shadowRoot!.textContent).toContain(t("boot.error"));
+      expect(appText(el)).toContain(t("boot.error"));
     } finally {
       sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
     }
@@ -3724,7 +3728,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(tenderPay(el).stage).toBe("order");
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? "").toBe("");
+    expect(alertShown(el)?.textContent?.trim() ?? "").toBe("");
     expect(c.store.id).toBe(id);
     expect(c.store.lines).toEqual(lines);
     expect(api.listCounterWaiting).toHaveBeenCalledTimes(waitingReads);
@@ -3932,9 +3936,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(pay).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      codeMessage("sale.full_invoice_unavailable"),
-    );
+    expect(alertShown(el)?.textContent).toContain(codeMessage("sale.full_invoice_unavailable"));
     expect(ticket(el)).toBeNull();
   });
 
@@ -4509,7 +4511,7 @@ describe("till-app", () => {
     expect(currentApi.reprint).toHaveBeenCalledWith(workingOrderId);
     // A successful reprint stays on the ticket with no error banner (non-fiscal, non-fatal).
     expect(ticket(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   describe("reprint in another receipt language", () => {
@@ -4557,7 +4559,7 @@ describe("till-app", () => {
 
       expect(vi.mocked(currentApi.reprint).mock.calls).toEqual([[workingOrderId, "gl-ES"]]);
       expect(languageDialog(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
     });
 
     it("starts on the venue's language when the sale names none", async () => {
@@ -4632,9 +4634,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(currentApi.reprint).toHaveBeenCalledOnce();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-        t("reprint.error"),
-      );
+      expect(alertShown(el)!.textContent).toContain(t("reprint.error"));
     });
 
     it("closes the language question when the till locks, reprinting nothing", async () => {
@@ -4674,7 +4674,7 @@ describe("till-app", () => {
       );
     const checkedLanguage = (el: TillApp) =>
       languageDialog(el)!.shadowRoot!.querySelector<HTMLInputElement>("input:checked")!.value;
-    const alert = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+    const alert = (el: TillApp) => alertShown(el) as HTMLElement | null;
 
     async function choose(el: TillApp, language: string): Promise<void> {
       languageButton(el)!.click();
@@ -5346,7 +5346,7 @@ describe("till-app", () => {
     emit(ticket(el)!, "retry-receipt");
     await flush(el);
     expect(retryReceipt).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("keeps a refused F1 retry visible when a later status read recovers", async () => {
@@ -5377,14 +5377,10 @@ describe("till-app", () => {
     emit(ticket(el)!, "retry-receipt");
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      t("receipt.error"),
-    );
+    expect(alertShown(el)?.textContent).toContain(t("receipt.error"));
     await vi.advanceTimersByTimeAsync(5_000);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      t("receipt.error"),
-    );
+    expect(alertShown(el)?.textContent).toContain(t("receipt.error"));
     expect(
       ticket(el)!.shadowRoot!.querySelector("[data-test=retry-receipt]")?.hasAttribute("disabled"),
     ).toBe(false);
@@ -5409,7 +5405,7 @@ describe("till-app", () => {
       ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
     ).toContain(t("invoice.print_rechecking"));
     expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
     expect(currentApi.printReceipt).toHaveBeenCalledOnce();
   });
 
@@ -5541,9 +5537,7 @@ describe("till-app", () => {
     emit(ticket(el)!, "confirm-handover");
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      "No se pudo confirmar la entrega al cliente",
-    );
+    expect(alertShown(el)?.textContent).toContain("No se pudo confirmar la entrega al cliente");
     stream.event("change", '[{"type":"print_jobs"}]');
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
@@ -5555,13 +5549,11 @@ describe("till-app", () => {
     expect(
       ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
     ).not.toContain(t("invoice.print_rechecking"));
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      "No se pudo confirmar la entrega al cliente",
-    );
+    expect(alertShown(el)?.textContent).toContain("No se pudo confirmar la entrega al cliente");
     emit(ticket(el)!, "confirm-handover");
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
     expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
     expect(confirmReceiptHandover).toHaveBeenCalledTimes(2);
     expect(currentApi.recordSale).toHaveBeenCalledOnce();
@@ -5688,7 +5680,7 @@ describe("till-app", () => {
     refuse({ code: "connection.failed" });
     await flush(el);
     expect(ticket(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("fetches the F2 original print status before offering a document", async () => {
@@ -5890,7 +5882,7 @@ describe("till-app", () => {
         expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2);
         expect(part(el, "delivery-read-failed")).not.toBeNull();
         expect(deliveryLine(el)).toBe("Esperando a la impresora de oficina.");
-        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+        expect(alertShown(el)).toBeNull();
         await pass(el, 5_000);
         expect(getInvoiceDeliveries).toHaveBeenCalledTimes(3);
         expect(part(el, "delivery-read-failed")).toBeNull();
@@ -5994,7 +5986,7 @@ describe("till-app", () => {
       await pass(el, 0);
       const refusal = () => part(el, "delivery-refused")?.textContent?.trim();
       expect(refusal()).toBe(codeMessage("invoice_delivery.active"));
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
       expect(ticket(el)).not.toBeNull();
       expect(deliveryLine(el)).toBe("Enviando la factura.");
       expect(part(el, "receipt-instead")).toBeNull();
@@ -6069,7 +6061,7 @@ describe("till-app", () => {
         "El original está esperando para imprimirse.",
       );
       expect(part(el, "receipt-instead")).toBeNull();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
     });
 
     it("reads the status again once the receipt original is sent to print", async () => {
@@ -6105,7 +6097,7 @@ describe("till-app", () => {
       await flush(el);
       refuse({ code: "invoice_delivery.active" });
       await flush(el);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
       expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
     });
 
@@ -6319,7 +6311,7 @@ describe("till-app", () => {
         expect(message(el)).toBe("");
         expect(form(el)!.busy).toBe(false);
         expect(part(el, "delivery-refused")).toBeNull();
-        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+        expect(alertShown(el)).toBeNull();
         await send();
         expect(addressError(el)).toBe("");
         expect(message(el)).toBe(codeMessage("invoice_delivery.email_unavailable"));
@@ -6550,7 +6542,7 @@ describe("till-app", () => {
     await flush(el);
     expect(currentApi.openDrawer).toHaveBeenCalledTimes(1);
     expect(currentApi.openDrawer).toHaveBeenCalledWith();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("a handheld whose profile allows the drawer shows Open drawer, and it opens the drawer", async () => {
@@ -6657,7 +6649,7 @@ describe("till-app", () => {
     const dialog = overrideDialog(el);
     expect(dialog).not.toBeNull();
     expect(dialog!.error?.code).toBe("pin.throttled");
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("counts the approver's wait down in the drawer's PIN prompt after too many wrong PINs", async () => {
@@ -6747,7 +6739,7 @@ describe("till-app", () => {
 
       emit(ticket(el)!, "open-drawer");
       await flush(el);
-      const banner = el.shadowRoot!.querySelector('[role="alert"]');
+      const banner = alertShown(el);
       expect(banner).not.toBeNull();
       expect(banner!.textContent).toContain(message);
       expect(ticket(el)).not.toBeNull();
@@ -6762,7 +6754,7 @@ describe("till-app", () => {
     expect(currentApi.openDrawer).toHaveBeenCalledWith();
     expect(overrideDialog(el)).toBeNull();
     expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("a drawer open the till refuses itself while no box answers says so, asks no supervisor, and is not sent again when a box answers", async () => {
@@ -6788,7 +6780,7 @@ describe("till-app", () => {
       status: 503,
     });
     await flush(el);
-    const said = el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "";
+    const said = alertShown(el)?.textContent ?? "";
     expect(said).toContain(codeMessage("server.waiting_sales"));
     expect(said).not.toContain(t("drawer.error"));
     expect(wire).not.toHaveBeenCalled();
@@ -6816,7 +6808,7 @@ describe("till-app", () => {
     expect(dialog).not.toBeNull();
     expect(dialog!.authorizers).toEqual([{ personId: "sup-1", displayName: "Responsable" }]);
     // No error banner yet — the 403 is an expected branch, not a failure to surface.
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("override-confirm retries openDrawer with { personId, pin } and closes the dialog on success", async () => {
@@ -6837,7 +6829,7 @@ describe("till-app", () => {
 
     expect(openDrawer).toHaveBeenNthCalledWith(2, { personId: "sup-1", pin: "4321" });
     expect(overrideDialog(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("an approval PIN meant for something else never opens the drawer, which asked for none", async () => {
@@ -6939,7 +6931,7 @@ describe("till-app", () => {
         }
         await vi.advanceTimersByTimeAsync(0);
         expect(overrideDialog(el)).toBeNull();
-        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+        expect(alertShown(el)).toBeNull();
 
         await requestDrawer(el);
         expect(overrideDialog(el)?.authorizers).toEqual([approver]);
@@ -6971,7 +6963,7 @@ describe("till-app", () => {
 
         expect(drawerButton(el).disabled).toBe(true);
         expect(overrideDialog(el)).toBeNull();
-        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+        expect(alertShown(el)).toBeNull();
 
         expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
 
@@ -7023,7 +7015,7 @@ describe("till-app", () => {
     const dialog = overrideDialog(el);
     expect(dialog).not.toBeNull();
     expect(dialog!.error?.code).toBe("pin.invalid");
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it.each([
@@ -7049,7 +7041,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(overrideDialog(el)).toBeNull();
-      const banner = el.shadowRoot!.querySelector('[role="alert"]');
+      const banner = alertShown(el);
       expect(banner).not.toBeNull();
       expect(banner!.textContent).toContain(message);
     },
@@ -7067,7 +7059,7 @@ describe("till-app", () => {
     await flush(el);
     expect(overrideDialog(el)).toBeNull();
     expect(openDrawer).toHaveBeenCalledTimes(1); // only the initial direct attempt
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("drawer approval Escape keeps an unsubmitted PIN, then discards without another drawer request", async () => {
@@ -7098,7 +7090,7 @@ describe("till-app", () => {
     question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => overrideDialog(el)).toBeNull();
     expect(openDrawer).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
     expect(ticket(el)).not.toBeNull();
   });
 
@@ -7112,7 +7104,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(overrideDialog(el)).toBeNull();
-    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    const banner = alertShown(el);
     expect(banner).not.toBeNull();
     expect(banner!.textContent).toContain(t("drawer.error"));
   });
@@ -7146,9 +7138,7 @@ describe("till-app", () => {
 
       expect(strip.drawerBusy).toBe(false);
       expect(overrideDialog(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-        t("drawer.error"),
-      );
+      expect(alertShown(el)!.textContent).toContain(t("drawer.error"));
     } finally {
       vi.useRealTimers();
     }
@@ -7166,7 +7156,7 @@ describe("till-app", () => {
 
     emit(ticket(el)!, "reprint");
     await flush(el);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    const banner = alertShown(el);
     expect(banner).not.toBeNull();
     expect(banner!.textContent).toContain(t("reprint.error"));
     expect(ticket(el)).not.toBeNull();
@@ -7184,7 +7174,7 @@ describe("till-app", () => {
 
     emit(ticket(el)!, "reprint");
     await flush(el);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    const banner = alertShown(el);
     expect(banner!.textContent).toContain(codeMessage("receipt.no_printer"));
     expect(banner!.textContent).not.toContain(t("reprint.error"));
   });
@@ -7201,7 +7191,7 @@ describe("till-app", () => {
     emit(ticket(el)!, "print-receipt");
     await flush(el);
     expect(printReceipt).toHaveBeenCalledOnce();
-    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    const banner = alertShown(el);
     expect(banner!.textContent).toContain(t("document.no_receipt_printer"));
     expect(banner!.textContent).not.toContain(t("receipt.error"));
     expect(banner!.textContent).not.toContain(codeMessage("receipt.no_printer"));
@@ -7223,7 +7213,7 @@ describe("till-app", () => {
     emit(ticket(el)!, "print-receipt");
     await flush(el);
     expect(printReceipt).toHaveBeenCalledOnce();
-    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    const banner = alertShown(el);
     expect(banner!.textContent).toContain(codeMessage("invoice_delivery.receipt_unavailable"));
     expect(banner!.textContent).not.toContain(t("document.no_receipt_printer"));
   });
@@ -7590,9 +7580,7 @@ describe("till-app", () => {
     emit(c, "place-order", {});
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-      codeMessage("station.no_default"),
-    );
+    expect(alertShown(el)!.textContent!.trim()).toBe(codeMessage("station.no_default"));
   });
 
   it("place-order refused station.no_default naming its dishes says which dishes no station can make", async () => {
@@ -7610,7 +7598,7 @@ describe("till-app", () => {
     emit(c, "place-order", {});
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+    expect(alertShown(el)!.textContent!.trim()).toBe(
       fill(t("station.no_default_named"), { dishes: "Navajas, Almejas" }),
     );
   });
@@ -7692,9 +7680,9 @@ describe("till-app", () => {
     // The basket is the order as the other till left it, at its new revision.
     expect(c.store.lines.map((line) => line.quantity)).toEqual(["5"]);
     expect(c.store.revision).toBe(4);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.changed_elsewhere"));
-    expect(el.shadowRoot!.textContent).not.toContain("working_order.out_of_date");
+    expect(appText(el)).not.toContain("working_order.out_of_date");
   });
 
   it("an out-of-date save whose order has since closed says so, as a stale retrieve does", async () => {
@@ -7729,7 +7717,7 @@ describe("till-app", () => {
     emit(c, "park-order", {});
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.stale"));
     expect(currentApi.parkOrder).not.toHaveBeenCalled();
   });
@@ -8018,7 +8006,7 @@ describe("till-app", () => {
     expect(counter.store.lines[0]!.notOfferedExtras).toEqual([
       { productId: "p-milk", listId: "list-milk", name: "Leche extra", price: "0.75", quantity: 2 },
     ]);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.extra_not_offered"));
   });
 
@@ -8263,7 +8251,7 @@ describe("till-app", () => {
     emit(counter, "retrieve-order", { id: "wo-customised" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.extra_not_offered"));
     expect(banner.textContent).not.toContain(t("held.product_gone"));
   });
@@ -8277,7 +8265,7 @@ describe("till-app", () => {
       retrieveWorkingOrder: vi.fn().mockResolvedValue(milkOrder()),
     });
     const counter = await toCounter(el);
-    const banner = () => el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
+    const banner = () => alertShown(el)!.textContent!;
 
     emit(counter, "retrieve-order", { id: "wo-customised" });
     await flush(el);
@@ -8341,7 +8329,7 @@ describe("till-app", () => {
       retrieveWorkingOrder,
     });
     const counter = await toCounter(el);
-    const banner = () => el.shadowRoot!.querySelector('[role="alert"]')!.textContent;
+    const banner = () => alertShown(el)!.textContent;
 
     emit(counter, "retrieve-order", { id: "wo-both" });
     await flush(el);
@@ -8480,7 +8468,7 @@ describe("till-app", () => {
     emit(counter, "retrieve-order", { id: "wo-answered" });
     await flush(el);
 
-    expect.soft(el.shadowRoot!.textContent).toContain(t("held.options_changed"));
+    expect.soft(appText(el)).toContain(t("held.options_changed"));
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
     const opened = await openCounterLine(counter);
     await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-options]")!);
@@ -8530,7 +8518,7 @@ describe("till-app", () => {
     expect(counter.store.lines[0]!.options).toEqual([
       { listId: "list-punto", labelId: "label-medium" },
     ]);
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
 
     // Without that answer on the wire the server refuses the whole edit with
     // `options.label_required` — pinned by "refuses a quantity-only edit that names no answer for an
@@ -8630,8 +8618,8 @@ describe("till-app", () => {
     const line = counter.store.lines[0]!;
     expect(line.options).toBeUndefined();
     expect(line.optionSnapshots).toEqual([renamedDoneness]);
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.reread_failed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
+    expect(appText(el)).not.toContain(t("held.reread_failed"));
   });
 
   it("does not offer a withdrawn label as the retrieved line's answer, and does not ask again", async () => {
@@ -8645,7 +8633,7 @@ describe("till-app", () => {
 
     expect(counter.store.lines[0]!.options).toBeUndefined();
     expect(counter.store.lines[0]!.optionSnapshots).toEqual([frozenDoneness]);
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
   });
 
   it.each([
@@ -8654,7 +8642,7 @@ describe("till-app", () => {
   ])("asks to choose again for a list added since the order held $held", async ({ answers }) => {
     const { el } = await retrieveAnswered([donenessList, oatMilkList], answers);
 
-    expect(el.shadowRoot!.textContent).toContain(t("held.options_changed"));
+    expect(appText(el)).toContain(t("held.options_changed"));
   });
 
   it("saves only the answers that still match, leaving the server to keep the rest", async () => {
@@ -8662,7 +8650,7 @@ describe("till-app", () => {
       [donenessList, oatMilkList],
       [renamedDoneness, frozenMilk],
     );
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
 
     counter.store.setLineQuantity(0, "3");
     await el.updateComplete;
@@ -8824,7 +8812,7 @@ describe("till-app", () => {
       emit(counter, "retrieve-order", { id: "wo-answered" });
       await flush(el);
 
-      expect(el.shadowRoot!.textContent).toContain(t("held.options_changed"));
+      expect(appText(el)).toContain(t("held.options_changed"));
       const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
       const opened = await openCounterLine(counter);
       await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-options]")!);
@@ -8934,7 +8922,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(counter.store.lines[0]!.optionSnapshots).toEqual([renamedDoneness]);
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
   });
 
   it("asks to read the order again, not to choose again, when it cannot tell which lines were sent", async () => {
@@ -8953,8 +8941,8 @@ describe("till-app", () => {
     await flush(el);
 
     expect(counter.store.lines[0]!.optionSnapshots).toEqual([renamedDoneness]);
-    expect(el.shadowRoot!.textContent).toContain(t("held.reread_failed"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.options_changed"));
+    expect(appText(el)).toContain(t("held.reread_failed"));
+    expect(appText(el)).not.toContain(t("held.options_changed"));
   });
 
   it("a retry of the edited basket opens the recovered sale ticket", async () => {
@@ -8981,7 +8969,7 @@ describe("till-app", () => {
     expect(recordSale).toHaveBeenCalledTimes(2);
     expect(recordSale.mock.calls[1]).toEqual(recordSale.mock.calls[0]);
     expect(ticket(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("a refused payment of an edited basket leaves it intact and shows the error", async () => {
@@ -9003,9 +8991,9 @@ describe("till-app", () => {
     expect(ticket(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(2); // basket intact — café×2 retrieved + café×1 edit
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.error"));
-    expect(el.shadowRoot!.textContent).not.toContain("server.internal"); // never leaks the raw code
+    expect(appText(el)).not.toContain("server.internal"); // never leaks the raw code
   });
 
   it("shows sale.unconfirmed, basket kept, when the sale request got no answer", async () => {
@@ -9026,7 +9014,7 @@ describe("till-app", () => {
     expect(ticket(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(1);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.unconfirmed"));
   });
 
@@ -9048,7 +9036,7 @@ describe("till-app", () => {
     expect(ticket(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(2);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.unconfirmed"));
     expect(banner.textContent).not.toContain(t("sale.error"));
   });
@@ -9151,7 +9139,7 @@ describe("till-app", () => {
     emit(c, "park-order", { label: "Table 4" });
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(shown());
+    expect(alertShown(el)!.textContent!.trim()).toBe(shown());
   });
 
   it.each(["en-GB", "es-ES"])(
@@ -9171,12 +9159,8 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "park-order", { label: "Table 4" });
       await flush(el);
-      expect(el.shadowRoot!.querySelector("a[data-recovery]")?.getAttribute("href")).toBe(
-        "/recovery/fiscal-conflict",
-      );
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-        t("recovery.issuance_stopped"),
-      );
+      expect(recoveryLink(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+      expect(alertShown(el)!.textContent).toContain(t("recovery.issuance_stopped"));
     },
   );
 
@@ -9201,7 +9185,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(currentApi.parkOrder).toHaveBeenCalledOnce();
-      const shown = el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim();
+      const shown = alertShown(el)!.textContent!.trim();
       expect(shown).toBe(codeMessage(code, locale));
       expect(shown).not.toBe(codeMessage("server.internal", locale));
     },
@@ -9223,9 +9207,9 @@ describe("till-app", () => {
     expect(ticket(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(1); // basket intact — a failed park never loses the order
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.park_error"));
-    expect(el.shadowRoot!.textContent).not.toContain("working_order.rejected"); // never leaks the code
+    expect(appText(el)).not.toContain("working_order.rejected"); // never leaks the code
   });
 
   it("park single-flight: a second park-order while the first is pending parks EXACTLY ONCE", async () => {
@@ -9339,7 +9323,7 @@ describe("till-app", () => {
     emit(c, "park-order", { label: "Ana" });
     await flush(el);
     expect(c.store.lines).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("held.stale"));
+    expect(alertShown(el)!.textContent).toContain(t("held.stale"));
   });
 
   it("a label-only Hold reply after logout keeps the basket", async () => {
@@ -9378,9 +9362,7 @@ describe("till-app", () => {
     await flush(el);
     expect(currentApi.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(c.store.lines).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-      t("held.changed_elsewhere"),
-    );
+    expect(alertShown(el)!.textContent).toContain(t("held.changed_elsewhere"));
   });
 
   it.each([undefined, "Table 4"])(
@@ -9411,9 +9393,7 @@ describe("till-app", () => {
     expect(c.store.lines).toHaveLength(1);
     expect(c.store.label).toBe("Table 4");
     expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-      t("held.park_error"),
-    );
+    expect(alertShown(el)!.textContent).toContain(t("held.park_error"));
   });
 
   it("re-holding a clean retrieved order saves a typed label without sending lines", async () => {
@@ -9517,7 +9497,7 @@ describe("till-app", () => {
     expect(parkOrder).not.toHaveBeenCalled();
     expect(store.lines).toHaveLength(2); // basket intact (not cleared) so the operator can retry
     expect(counter(el)).not.toBeNull();
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.park_error"));
   });
 
@@ -9712,7 +9692,7 @@ describe("till-app", () => {
     expect(basket.querySelector("[data-draft-row]")!.textContent).toContain(
       t("basket.not_offered"),
     );
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("retrieve-order judges a line against the offer of the area the order was parked in, not the counter's", async () => {
@@ -9740,9 +9720,7 @@ describe("till-app", () => {
 
     expect(c.store.id).toBe(id);
     expect(c.store.lines).toHaveLength(0);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-      t("held.open_failed"),
-    );
+    expect(alertShown(el)!.textContent!.trim()).toBe(t("held.open_failed"));
   });
 
   it("retrieve-order says to try again, not that the order is gone, when the order's read fails for another reason", async () => {
@@ -9757,9 +9735,7 @@ describe("till-app", () => {
     emit(c, "retrieve-order", { id: "wo-1" });
     await discardBasketChanges(el);
 
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-      t("held.open_failed"),
-    );
+    expect(alertShown(el)!.textContent!.trim()).toBe(t("held.open_failed"));
     expect(c.store.lines).toHaveLength(1);
     expect(c.store.lines[0]!.product).toBe(coffee);
   });
@@ -9778,9 +9754,7 @@ describe("till-app", () => {
       emit(c, "retrieve-order", { id: "wo-1" });
       await discardBasketChanges(el);
 
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-        codeMessage(code),
-      );
+      expect(alertShown(el)!.textContent!.trim()).toBe(codeMessage(code));
       expect(c.store.lines).toHaveLength(1);
       expect(c.store.lines[0]!.product).toBe(coffee);
     },
@@ -9828,9 +9802,7 @@ describe("till-app", () => {
     expect(rejections).toEqual([]);
     expect(c.store.id).toBe(id);
     expect(c.store.lines).toHaveLength(0);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-      t("held.open_failed"),
-    );
+    expect(alertShown(el)!.textContent!.trim()).toBe(t("held.open_failed"));
   });
 
   it("retrieve-order judges a moved order by its new area when the area the held list names cannot be read", async () => {
@@ -9863,7 +9835,7 @@ describe("till-app", () => {
     ]);
     expect(c.store.id).toBe("wo-terrace");
     expect(c.store.lines.map((line) => line.notOffered)).toEqual([undefined]);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("retrieve-order reads the area's offer the held list names while the order is still being read", async () => {
@@ -9972,7 +9944,7 @@ describe("till-app", () => {
       menuItemId: "menu-item-cafe-0",
       unitPrice: "1.50",
     });
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.product_gone"));
     expect(counter(el)).not.toBeNull();
   });
@@ -10016,9 +9988,7 @@ describe("till-app", () => {
             await flush(el);
 
             expect(c.store.lines.map((line) => line.quantity)).toEqual(["1"]);
-            expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-              t("held.product_gone"),
-            );
+            expect(alertShown(el)!.textContent).toContain(t("held.product_gone"));
             await page.screenshot({
               path: `__screenshots__/a988-held-offer/${locale}-${theme}-${width}.png`,
             });
@@ -10053,9 +10023,7 @@ describe("till-app", () => {
     emit(c, "retrieve-order", { id: "wo-null" });
     await flush(el);
     expect(c.store.lines.map((line) => line.quantity)).toEqual(["1"]);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-      t("held.product_gone"),
-    );
+    expect(alertShown(el)!.textContent).toContain(t("held.product_gone"));
   });
 
   it("retrieve-order: refreshes the held-orders list after loading", async () => {
@@ -10105,9 +10073,9 @@ describe("till-app", () => {
     await discardBasketChanges(el);
 
     // non-fatal, translated banner — never the raw code
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.stale"));
-    expect(el.shadowRoot!.textContent).not.toContain("working_order.not_found");
+    expect(appText(el)).not.toContain("working_order.not_found");
     // the vanished order drops off the list on the recovery refresh
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
     expect(c.heldOrders).toEqual([]);
@@ -10133,9 +10101,9 @@ describe("till-app", () => {
     await flush(el);
 
     expect(currentApi.abandonWorkingOrder).toHaveBeenCalledWith("wo-1", null);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.stale"));
-    expect(el.shadowRoot!.textContent).not.toContain("working_order.not_open");
+    expect(appText(el)).not.toContain("working_order.not_open");
     // the recovery refresh runs even though the discard rejected, so the stale row drops off
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
     expect(c.heldOrders).toEqual([]);
@@ -10158,7 +10126,7 @@ describe("till-app", () => {
     emit(c, "discard-order", { id: "wo-1" });
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(shown());
+    expect(alertShown(el)!.textContent!.trim()).toBe(shown());
   });
 
   it.each([
@@ -10178,7 +10146,7 @@ describe("till-app", () => {
       emit(c, "discard-order", { id: "wo-1" });
       await flush(el);
 
-      const shown = el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim();
+      const shown = alertShown(el)!.textContent!.trim();
       expect(shown).toBe(codeMessage(code, locale));
       expect(shown).not.toBe(codeMessage("server.internal", locale));
     },
@@ -10197,11 +10165,11 @@ describe("till-app", () => {
     await flush(el);
 
     expect(currentApi.abandonWorkingOrder).toHaveBeenCalledWith("wo-1", null);
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.discard_holds_money"));
     expect(banner.textContent).not.toContain(t("held.stale"));
     expect(banner.textContent).not.toContain(codeMessage("bill.payments_received"));
-    expect(el.shadowRoot!.textContent).not.toContain("bill.payments_received");
+    expect(appText(el)).not.toContain("bill.payments_received");
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
     expect(c.heldOrders).toEqual([heldSummary]);
   });
@@ -10219,7 +10187,7 @@ describe("till-app", () => {
     emit(c, "discard-order", { id: "wo-1" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("held.stale"));
     expect(banner.textContent).not.toContain(t("held.discard_holds_money"));
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
@@ -10240,10 +10208,10 @@ describe("till-app", () => {
     emit(c, "discard-order", { id: "wo-1" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(codeMessage("order.payment_in_flight"));
     expect(banner.textContent).not.toContain(t("held.stale"));
-    expect(el.shadowRoot!.textContent).not.toContain("order.payment_in_flight");
+    expect(appText(el)).not.toContain("order.payment_in_flight");
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
   });
 
@@ -10261,10 +10229,10 @@ describe("till-app", () => {
     emit(c, "discard-order", { id: "wo-1" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(codeMessage("bill.refund_in_progress"));
     expect(banner.textContent).not.toContain(t("held.stale"));
-    expect(el.shadowRoot!.textContent).not.toContain("bill.refund_in_progress");
+    expect(appText(el)).not.toContain("bill.refund_in_progress");
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(2);
   });
 
@@ -10278,11 +10246,11 @@ describe("till-app", () => {
 
     emit(c, "retrieve-order", { id: "wo-1" }); // fails → held.stale banner
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(alertShown(el)).not.toBeNull();
 
     emit(c, "discard-order", { id: "wo-1" }); // succeeds → clears the banner
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("logout: calls logout, returns to lock, and KEEPS the basket", async () => {
@@ -12108,9 +12076,9 @@ describe("till-app", () => {
     expect(ticket(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(1); // basket intact — the sale in progress is not lost
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.error"));
-    expect(el.shadowRoot!.textContent).not.toContain("sale.rejected"); // never leaks the raw code
+    expect(appText(el)).not.toContain("sale.rejected"); // never leaks the raw code
   });
 
   /* A sale the FISCAL FILING refuses is permanent: the same basket rung up again builds the same
@@ -12129,11 +12097,11 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.refused"));
     // The retry message must NOT be what is shown — the whole point of the third key.
     expect(banner.textContent).not.toContain(t("sale.error"));
-    expect(el.shadowRoot!.textContent).not.toContain(code); // never leaks the raw code
+    expect(appText(el)).not.toContain(code); // never leaks the raw code
     // Same non-fatal handling as every other refusal: still on the counter, basket intact.
     expect(ticket(el)).toBeNull();
     expect(c.store.lines).toHaveLength(1);
@@ -12157,7 +12125,7 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "card", amount: "5", externalRef: "OP-4417" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.refused"));
   });
 
@@ -12171,7 +12139,7 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "confirm-payment", { method: "cash", amount: "5" });
       await flush(el);
-      return el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
+      return alertShown(el)!.textContent!;
     }
 
     async function payReader(refusal: object) {
@@ -12181,7 +12149,7 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "collect-card", {});
       await flush(el);
-      return el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
+      return alertShown(el)!.textContent!;
     }
 
     it.each([false, true])(
@@ -12200,13 +12168,8 @@ describe("till-app", () => {
         await el.updateComplete;
         emit(c, "collect-card", {});
         await flush(el);
-        expect(el.shadowRoot!.querySelector("a[data-recovery]")?.getAttribute("href")).toBe(
-          "/recovery/fiscal-conflict",
-        );
-        if (charged)
-          expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-            t("recovery.charged"),
-          );
+        expect(recoveryLink(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+        if (charged) expect(alertShown(el)!.textContent).toContain(t("recovery.charged"));
       },
     );
 
@@ -12223,12 +12186,8 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "confirm-payment", { method: "card", amount: "5", externalRef: "OP-4417" });
       await flush(el);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-        t("recovery.manual_card"),
-      );
-      expect(el.shadowRoot!.querySelector("a[data-recovery]")?.getAttribute("href")).toBe(
-        "/recovery/fiscal-conflict",
-      );
+      expect(alertShown(el)!.textContent).toContain(t("recovery.manual_card"));
+      expect(recoveryLink(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
     });
 
     it("a cash sale refused for a full disk says the sale was not recorded", async () => {
@@ -12297,7 +12256,7 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "confirm-payment", { method: "card", amount: "5", externalRef: "OP-4417" });
       await flush(el);
-      const text = el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
+      const text = alertShown(el)!.textContent!;
       expect(text).toContain(t("sale.disk_full_manual_card"));
       const refused = t("sale.refused");
       const cardAdvice = refused.slice(refused.lastIndexOf(". ") + 2);
@@ -12350,7 +12309,7 @@ describe("till-app", () => {
       await el.updateComplete;
       emit(c, "collect-card", {});
       await flush(el);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!).toContain(
+      expect(alertShown(el)!.textContent!).toContain(
         t("sale.clock_unusable_check").replace("{date}", "1 ene 2001"),
       );
     });
@@ -12453,7 +12412,7 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.error"));
     expect(banner.textContent).not.toContain(t("sale.refused"));
   });
@@ -12473,7 +12432,7 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("take_payment.not_permitted"));
     expect(banner.textContent).not.toContain(t("sale.error"));
     expect(ticket(el)).toBeNull();
@@ -12495,7 +12454,7 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.error"));
   });
 
@@ -12511,12 +12470,12 @@ describe("till-app", () => {
 
     emit(c, "confirm-payment", { method: "cash", amount: "5" }); // rejected → error banner
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(alertShown(el)).not.toBeNull();
 
     emit(c, "confirm-payment", { method: "cash", amount: "5" }); // retried → succeeds
     await flush(el);
     expect(ticket(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(alertShown(el)).toBeNull();
   });
 
   it("single-flight: a second confirm-payment while recordSale is pending files the sale EXACTLY ONCE", async () => {
@@ -12701,7 +12660,7 @@ describe("till-app", () => {
       expect(ticket(el)).toBeNull();
       expect(counter(el)).not.toBeNull();
       expect(c.store.lines).toHaveLength(1);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(alertShown(el)).toBeNull();
       expect((el as unknown as { cardOutcome?: CardOutcome }).cardOutcome).toEqual({
         outcome: "declined",
       });
@@ -12724,7 +12683,7 @@ describe("till-app", () => {
         expect(ticket(el)).toBeNull();
         expect(counter(el)).not.toBeNull();
         expect(c.store.lines).toHaveLength(1);
-        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+        expect(alertShown(el)).toBeNull();
         expect((el as unknown as { cardOutcome?: CardOutcome }).cardOutcome).toEqual({ outcome });
       },
     );
@@ -12840,9 +12799,9 @@ describe("till-app", () => {
       expect(ticket(el)).toBeNull();
       expect(counter(el)).not.toBeNull();
       expect(c.store.lines).toHaveLength(1);
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.error"));
-      expect(el.shadowRoot!.textContent).not.toContain("server.internal"); // never leaks the raw code
+      expect(appText(el)).not.toContain("server.internal"); // never leaks the raw code
     });
 
     it("a PERMANENT fiscal refusal surfaces sale.refused, not the retry message", async () => {
@@ -12859,7 +12818,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.refused"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(c.store.lines).toHaveLength(1); // basket intact, like every other refusal
@@ -12884,7 +12843,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("card_reader.not_set_up"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(c.store.lines).toHaveLength(1);
@@ -12908,10 +12867,10 @@ describe("till-app", () => {
       await flush(el);
 
       expect(pay).toHaveBeenCalledTimes(1);
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(codeMessage("device.profile_changed"));
       expect(banner.textContent).not.toContain(t("sale.error"));
-      expect(el.shadowRoot!.textContent).not.toContain("device.profile_changed");
+      expect(appText(el)).not.toContain("device.profile_changed");
       expect(c.store.lines).toHaveLength(1);
     });
 
@@ -12947,7 +12906,7 @@ describe("till-app", () => {
         await flush(el);
 
         expect(pay).toHaveBeenCalledTimes(1);
-        const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+        const banner = alertShown(el)!;
         expect(banner.textContent).toContain(t(says));
         await tenderPay(el).updateComplete;
         const card = tenderPay(el).shadowRoot!;
@@ -13006,7 +12965,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("take_payment.not_permitted"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(c.store.lines).toHaveLength(1);
@@ -13027,7 +12986,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(pay).toHaveBeenCalledOnce();
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.unconfirmed"));
       expect(banner.textContent).not.toContain(t("sale.error"));
     });
@@ -13045,7 +13004,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(pay).toHaveBeenCalled();
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.unconfirmed"));
     });
 
@@ -13611,9 +13570,9 @@ describe("till-app", () => {
 
       expect(tenderPay(el).stage).toBe("order"); // NOT advanced to collect — the place failed
       expect(ticket(el)).toBeNull();
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("place.error"));
-      expect(el.shadowRoot!.textContent).not.toContain("working_order.not_open"); // raw code never leaks
+      expect(appText(el)).not.toContain("working_order.not_open"); // raw code never leaks
     });
 
     it("a failed place keeps the counter, the order stage and the basket, showing a non-fatal error", async () => {
@@ -13633,9 +13592,9 @@ describe("till-app", () => {
       expect(tenderPay(el).stage).toBe("order"); // never advanced
       expect(counter(el)).not.toBeNull();
       expect(c.store.lines).toHaveLength(1); // basket intact
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("place.error"));
-      expect(el.shadowRoot!.textContent).not.toContain("working_order.rejected");
+      expect(appText(el)).not.toContain("working_order.rejected");
     });
 
     it.each([
@@ -13655,7 +13614,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(currentApi.placeOrder).toHaveBeenCalledOnce();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(shown());
+      expect(alertShown(el)!.textContent!.trim()).toBe(shown());
     });
 
     it.each(["en-GB", "es-ES"])(
@@ -13674,7 +13633,7 @@ describe("till-app", () => {
         emit(c, "place-order");
         await flush(el);
 
-        const shown = el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim();
+        const shown = alertShown(el)!.textContent!.trim();
         expect(shown).toBe(codeMessage("clock.unconfirmed", locale));
         expect(shown).not.toBe(codeMessage("server.internal", locale));
       },
@@ -13693,7 +13652,7 @@ describe("till-app", () => {
       emit(c, "place-order");
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("place.refused"));
       expect(banner.textContent).not.toContain(t("place.error"));
       expect(banner.textContent).not.toContain(t("sale.refused"));
@@ -13719,7 +13678,7 @@ describe("till-app", () => {
       expect(currentApi.placeOrder).not.toHaveBeenCalled();
       expect(tenderPay(el).stage).toBe("order"); // never advanced
       expect(c.store.lines).toHaveLength(1); // basket kept
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("place.error"));
       expect(banner.textContent).not.toContain(t("place.unconfirmed"));
     });
@@ -13742,7 +13701,7 @@ describe("till-app", () => {
       expect(currentApi.parkOrder).toHaveBeenCalled();
       expect(placeOrder).toHaveBeenCalled();
       expect(tenderPay(el).stage).toBe("order"); // never advanced — the place failed
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("place.unconfirmed"));
     });
 
@@ -13964,7 +13923,7 @@ describe("till-app", () => {
       open();
       await flush(el);
       expect(ticket(el)).toBeNull();
-      expect(el.shadowRoot!.textContent).toContain(t("find_bill.invoice_load_failed"));
+      expect(appText(el)).toContain(t("find_bill.invoice_load_failed"));
       expect(dialog.busy).toBe(false);
       open();
       await flush(el);
@@ -14739,9 +14698,9 @@ describe("till-app", () => {
       expect(ticket(el)).toBeNull();
       expect(counter(el)).not.toBeNull();
       expect(tenderPay(el).stage).toBe("collect"); // still awaiting collection
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.error"));
-      expect(el.shadowRoot!.textContent).not.toContain("working_order.not_placed");
+      expect(appText(el)).not.toContain("working_order.not_placed");
     });
 
     it("collect-order: a PERMANENT fiscal refusal surfaces sale.refused, not the retry message", async () => {
@@ -14762,7 +14721,7 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.refused"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(tenderPay(el).stage).toBe("collect"); // still awaiting collection
@@ -14782,7 +14741,7 @@ describe("till-app", () => {
         await flush(el);
         emit(counter(el)!, "collect-order", tender);
         await flush(el);
-        return el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
+        return alertShown(el)!.textContent!;
       }
 
       it("a cash collect refused for a full disk says the sale was not recorded", async () => {
@@ -14836,7 +14795,7 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("take_payment.not_permitted"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(tenderPay(el).stage).toBe("collect");
@@ -14861,7 +14820,7 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.payment_in_flight"));
       expect(banner.textContent).not.toContain(t("sale.error"));
       expect(tenderPay(el).stage).toBe("collect");
@@ -14887,7 +14846,7 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toBe(
         t("sale.over_simplified_limit").replace("{amount}", () =>
           formatMoney("3010.00", currentLocale()),
@@ -14917,7 +14876,7 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
 
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(
         codeMessage("department.operation_description_required"),
       );
@@ -14943,7 +14902,7 @@ describe("till-app", () => {
       expect(ticket(el)).toBeNull();
       expect(counter(el)).not.toBeNull();
       expect(tenderPay(el).stage).toBe("collect"); // still awaiting collection, basket kept
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("sale.unconfirmed"));
     });
 
@@ -16252,9 +16211,9 @@ describe("till-app", () => {
 
       expect(putLocale).toHaveBeenCalledWith("en-GB");
       expect(currentLocale()).toBe("es-ES"); // unchanged — the failed write never switched the UI
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(t("locale.save_failed"));
-      expect(el.shadowRoot!.textContent).not.toContain("locale.unsupported"); // never leaks the code
+      expect(appText(el)).not.toContain("locale.unsupported"); // never leaks the code
     });
 
     it("renders the language chooser in You alongside the API-backed counter", async () => {
@@ -17964,7 +17923,7 @@ describe("till-app follows a server move", () => {
 
     expect((el as unknown as { screen: string }).screen).toBe("lock");
     expect((el as unknown as { operatorPersonId: string }).operatorPersonId).toBe("");
-    expect(el.shadowRoot!.textContent).toContain(t("server.switched"));
+    expect(appText(el)).toContain(t("server.switched"));
     // Exactly two getTill: the initial boot + the one re-boot the move triggers. A doubled subscription
     // (a handler registered in both connectedCallback and willUpdate) would re-boot twice — this pins it.
     expect(api.getTill).toHaveBeenCalledTimes(2);
@@ -18825,8 +18784,7 @@ describe("a failed list refresh after a successful write", () => {
     notice(el, list).querySelector<HTMLElement>(".refresh-countdown")?.textContent?.trim() ?? "";
   const tryAgain = (el: TillApp, list: "held") =>
     notice(el, list).querySelector<HTMLElement>("wt-button[data-refresh-retry]");
-  const alertText = (el: TillApp) =>
-    el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "";
+  const alertText = (el: TillApp) => alertShown(el)?.textContent ?? "";
   const secondsLeft = (n: number) =>
     n === 1 ? t("refresh.retry_in_one") : t("refresh.retry_in").replace("{n}", String(n));
 
@@ -19609,10 +19567,10 @@ describe("a counter pay, place or hold refused for a reason the operator can act
         emit(c, type, detail);
         await flush(el);
 
-        const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+        const banner = alertShown(el)!;
         expect(banner.textContent).toContain(codeMessage(code));
         expect(banner.textContent).not.toContain(t(generic));
-        expect(el.shadowRoot!.textContent).not.toContain(code);
+        expect(appText(el)).not.toContain(code);
         expect(c.store.lines).toHaveLength(1);
       },
     );
@@ -19630,7 +19588,7 @@ describe("a counter pay, place or hold refused for a reason the operator can act
       await flush(el);
 
       expect(updateWorkingOrder).toHaveBeenCalledOnce();
-      const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+      const banner = alertShown(el)!;
       expect(banner.textContent).toContain(codeMessage(code));
       expect(banner.textContent).not.toContain(t("held.park_error"));
       expect(c.store.lines).toHaveLength(2);
@@ -19648,7 +19606,7 @@ describe("a counter pay, place or hold refused for a reason the operator can act
     emit(c, "collect-card", {});
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.payment_in_flight"));
     expect(banner.textContent).not.toContain(codeMessage("order.payment_in_flight"));
     expect(banner.textContent).not.toContain(t("sale.error"));
@@ -19670,7 +19628,7 @@ describe("a counter pay, place or hold refused for a reason the operator can act
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
-    const banner = el.shadowRoot!.querySelector('[role="alert"]')!;
+    const banner = alertShown(el)!;
     expect(banner.textContent).toContain(t("sale.error"));
     expect(banner.textContent).not.toContain(codeMessage("order.payment_in_flight"));
   });
@@ -19771,7 +19729,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
       "wt-toast[data-submitted-toast]",
     )!;
-  const alert = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+  const alert = (el: TillApp) => alertShown(el) as HTMLElement | null;
 
   async function counterWith(overrides: Record<string, unknown> = {}) {
     const mounted = await mountApp({
@@ -20941,7 +20899,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.recordSale).not.toHaveBeenCalled();
     expect(currentApi.pay).not.toHaveBeenCalled();
     expect(alert(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
-    expect(alert(el)!.classList.contains("error")).toBe(true);
+    expect(alert(el)!.classList.contains("form-message")).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-banner[data-bill-payments]")).toBeNull();
     expect(c.store.id).toBe("wo-1");
   });
@@ -21026,7 +20984,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(c.store.id).toBe("wo-1");
     expect(el.shadowRoot!.querySelector("wt-banner[data-bill-payments]")).toBeNull();
     expect(alert(el)).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("bill.pay_with_bill_payments"));
+    expect(appText(el)).not.toContain(t("bill.pay_with_bill_payments"));
     const totals = c.shadowRoot!.querySelector("[data-bill-totals]")!;
     expect(totals.querySelector("[data-bill-received]")!.textContent).toContain(t("paid.title"));
     expect(totals.querySelector("[data-bill-received]")!.textContent).toContain("€2.00");
@@ -21125,7 +21083,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     waitingLists(el)
       .find(({ orders }) => orders.some((order) => order.id === id))
       ?.shadowRoot?.querySelector<HTMLElement>(`[data-waiting-order="${id}"]`);
-  const alert = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+  const alert = (el: TillApp) => alertShown(el) as HTMLElement | null;
   const invoiceFirst = {
     zonePolicy: { serviceMode: "ticket_then_pay" },
     getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
@@ -22448,8 +22406,8 @@ it("shows a cash-sale ticket without technical clock notices", async () => {
   await toTicket(el);
   setLocale("en-GB");
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).not.toContain("Check the server's date and time");
-  expect(el.shadowRoot!.textContent).not.toContain("has not been verified");
+  expect(appText(el)).not.toContain("Check the server's date and time");
+  expect(appText(el)).not.toContain("has not been verified");
   expect(ticket(el)).not.toBeNull();
 });
 
@@ -23980,9 +23938,7 @@ describe("closed floor zone counter refusals", () => {
     expect(c.store.lines.map((line) => [line.product.id, line.quantity])).toEqual([
       [coffee.id, "2"],
     ]);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      codeMessage("service_zone.closed", "es"),
-    );
+    expect(alertShown(el)?.textContent).toContain(codeMessage("service_zone.closed", "es"));
     selectTab(el, "floor");
     await flush(el);
     expect(floor(el)!.zones[0]).toMatchObject({ closed: true });
@@ -24264,7 +24220,7 @@ describe("A737 Find a bill page", () => {
     });
     counter.store.addProduct(coffee, "2");
     emit(view, "find-bill-open", { row: billRow() });
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("held.stale")));
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.stale")));
     expect(pageOf(el)).toBe(view);
     expect(view.busy).toBe(false);
     expect(counter.store.lines[0]!.quantity).toBe("2");
@@ -24289,8 +24245,8 @@ describe("A737 Find a bill page", () => {
     });
     counter.store.addProduct(coffee, "2");
     emit(view, "find-bill-open", { row: billRow() });
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("held.open_failed")));
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.open_failed")));
+    expect(appText(el)).not.toContain(t("held.stale"));
     expect(view.busy).toBe(false);
     expect(ticket(el)).toBeNull();
     expect(counter.store.lines[0]!.quantity).toBe("2");
@@ -24359,7 +24315,7 @@ describe("A737 Find a bill page", () => {
     });
     const id = counter.store.id;
     emit(view, "find-bill-open", { row: billRow() });
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("held.stale")));
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.stale")));
     expect(pageOf(el)).toBe(view);
     expect(counter.store.id).toBe(id);
     expect(counter.store.lines).toEqual([]);
@@ -24410,7 +24366,7 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.id).toBe(id);
     expect(counter.store.lines[0]!.quantity).toBe("2");
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+    expect(appText(el)).not.toContain(t("held.stale"));
   });
   it("opens only from More as a page and Back preserves the counter basket", async () => {
     const { el, counter, view } = await open();
@@ -24843,9 +24799,7 @@ describe("A737 Find a bill page", () => {
     expect(getTransactionReceipt).not.toHaveBeenCalled();
     expect(refundView(el)).toBe(receipt);
     refuse(new TypeError("printer offline"));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain(t("refund_ack.print_failed")),
-    );
+    await vi.waitFor(() => expect(appText(el)).toContain(t("refund_ack.print_failed")));
     expect(receipt.busy).toBe(false);
     const print = receipt.shadowRoot!.querySelector<HTMLElement>("[data-refund-reprint]")!;
     expect(print.textContent!.trim()).toBe(t("refund_ack.print"));
@@ -24854,7 +24808,7 @@ describe("A737 Find a bill page", () => {
     await flush(el);
     expect(receipt.busy).toBe(false);
     expect(receipt.shadowRoot!.querySelector("[data-refund-reprint]")).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("refund_ack.print_failed"));
+    expect(appText(el)).not.toContain(t("refund_ack.print_failed"));
     emit(receipt, "refund-original");
     await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
     expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith("sale-1", {
@@ -24874,7 +24828,7 @@ describe("A737 Find a bill page", () => {
     emit(receipt, "reprint");
     await flush(el);
 
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("storage.disk_full"));
+    expect(appText(el)).toContain(codeMessage("storage.disk_full"));
     expect(refundView(el)).toBe(receipt);
     expect(receipt.busy).toBe(false);
   });
@@ -24892,8 +24846,8 @@ describe("A737 Find a bill page", () => {
     emit(receipt, "reprint");
     await flush(el);
 
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("receipt.no_printer"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("refund_ack.print_failed"));
+    expect(appText(el)).toContain(codeMessage("receipt.no_printer"));
+    expect(appText(el)).not.toContain(t("refund_ack.print_failed"));
   });
 
   it("Bill gate opens only the first transaction while its receipt is loading", async () => {
@@ -25017,9 +24971,7 @@ describe("A737 Find a bill page", () => {
       .mockResolvedValue(acknowledgment);
     const { el, view } = await open({ getTenderRefundAcknowledgment });
     emit(view, "find-transaction-open", { row: refundRow() });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain(t("refund_ack.load_failed")),
-    );
+    await vi.waitFor(() => expect(appText(el)).toContain(t("refund_ack.load_failed")));
     expect(pageOf(el)).toBe(view);
     expect(refundView(el)).toBeNull();
     emit(view, "find-transaction-open", { row: refundRow() });
@@ -25161,7 +25113,7 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.lines).toHaveLength(1);
     expect(collectOrder).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain(t("held.stale"));
+    expect(appText(el)).toContain(t("held.stale"));
   });
   it("an edited basket can stay or discard before a fresh held order replaces it", async () => {
     const retrieveWorkingOrder = vi.fn().mockResolvedValue({
@@ -25301,8 +25253,8 @@ describe("A737 Find a bill page", () => {
       await flush(el);
       expect(pageOf(el)).toBe(view);
       expect(counter.store.lines).toHaveLength(0);
-      expect(el.shadowRoot!.textContent).toContain(t(key));
-      expect(el.shadowRoot!.textContent).not.toContain(
+      expect(appText(el)).toContain(t(key));
+      expect(appText(el)).not.toContain(
         t(key === "held.stale" ? "held.open_failed" : "held.stale"),
       );
     },
@@ -26708,9 +26660,7 @@ describe("A737 post-invoice refund integration", () => {
         await vi.waitFor(() => expect(getRefundableTenders).toHaveBeenCalledTimes(reads + 1));
         expect(getRefundableTenders.mock.calls.at(-1)![0]).toBe("sale-1");
         expect(giveBack(el)).toBeNull();
-        await vi.waitFor(() =>
-          expect(el.shadowRoot!.textContent).toContain(t("tender_refund.refresh_failed")),
-        );
+        await vi.waitFor(() => expect(appText(el)).toContain(t("tender_refund.refresh_failed")));
         expect(ticket(el)!.result).toMatchObject({ invoiceNumber: "F-0001", total: "3.00" });
         expect(basket.store.lines[0]!.quantity).toBe("2");
       },
@@ -27062,9 +27012,7 @@ describe("request-device refusals keep their recovery instruction", () => {
       await flush(el);
       emit(ticket(el)!, "confirm-handover");
       await flush(el);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-        codeMessage("device.unauthorized", locale),
-      );
+      expect(alertShown(el)?.textContent).toContain(codeMessage("device.unauthorized", locale));
     },
   );
   it.each(["en-GB", "es-ES"] as const)(
@@ -27078,9 +27026,7 @@ describe("request-device refusals keep their recovery instruction", () => {
       emit(c, "wt-locale-selected", { code: locale === "en-GB" ? "es-ES" : "en-GB" });
       await flush(el);
       expect(currentLocale()).toBe(locale);
-      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-        codeMessage("device.unauthorized", locale),
-      );
+      expect(alertShown(el)?.textContent).toContain(codeMessage("device.unauthorized", locale));
     },
   );
 });
@@ -27235,8 +27181,6 @@ describe("a held counter line whose variant has sold out since it was held", () 
         note: "No sugar",
       },
     ]);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-      codeMessage("product.variant_unavailable"),
-    );
+    expect(alertShown(el)!.textContent).toContain(codeMessage("product.variant_unavailable"));
   });
 });

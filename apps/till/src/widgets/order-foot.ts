@@ -36,6 +36,22 @@ export interface OrderFoot {
   readonly onFinish?: () => void;
 }
 
+/** What the Counter's order draws in its foot bar. */
+export interface CounterFoot {
+  amount: string | null;
+  sendCount: number | null;
+  round?: boolean;
+  busy: boolean;
+  openMenu?: (() => void) | undefined;
+  /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
+  lines?: TemplateResult | typeof nothing;
+}
+
+/** Whether `foot` draws a foot bar. */
+export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: boolean): boolean =>
+  foot !== undefined &&
+  ((payOffered && foot.amount !== null) || foot.openMenu !== undefined || foot.sendCount !== null);
+
 /** For the shadow root `renderOrderFoot` draws into. */
 export const orderFootStyles = css`
   /* The frames' foot: 10 / 12 / 22 padding and 16 px text, on one row. A font or translation too

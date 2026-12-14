@@ -102,9 +102,7 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
-    new RefusalFoot(this, ".order-dock, .menu-sheet-footer", "[data-draft-pane]", {
-      targets: '[part~="entry"]',
-    });
+    this.#refusals = new RefusalFoot(this, ".order-dock, .menu-sheet-footer", { drawsLine: true });
     this.#band = new KeyboardBand(this, () => this.store, {
       grid: ".sale-grid",
       menu: ".menu-cell",
@@ -117,6 +115,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   readonly #band: KeyboardBand;
+  readonly #refusals: RefusalFoot;
 
   static override styles = counterScreenStyles;
 
@@ -799,7 +798,13 @@ export class TillCounterScreen extends LitElement {
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
-            ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
+            ${menuSheetFoot(
+              draftItems,
+              menuAmount,
+              () => void this.#showMenu(false),
+              undefined,
+              this.#refusals.lines,
+            )}`
           : nothing,
         footerHidden: this.weigher !== null,
       })}
@@ -916,6 +921,7 @@ export class TillCounterScreen extends LitElement {
                 round: roundLabel !== undefined,
                 busy: this.busy || this.orderInFlight,
                 openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
+                lines: this.#refusals.lines,
               }}
               .store=${this.store}
               .products=${this.products}

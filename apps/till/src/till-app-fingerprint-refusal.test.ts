@@ -363,6 +363,7 @@ it.each(["confirm-payment", "collect-order"])(
     await screen.updateComplete;
     await form.updateComplete;
     expect(banner(el)?.textContent).toContain(t("tender.tip_not_recorded"));
+    expect(banner(el)!.checkVisibility()).toBe(true);
     expect(leaveCoordinatorFor(form)!.isDirty([form])).toBe(true);
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(".tip-input")?.value,

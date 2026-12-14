@@ -1,3 +1,4 @@
+import { appRefusals } from "../test/order-refusal.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +30,9 @@ interface Menu {
   name: string;
   product: string;
 }
+/** The refusal the app reads out as an alert: the red line in an order's foot, or its box. */
+const alertShown = (el: Element) =>
+  appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 const BREAKFAST: Menu = { id: "desayunos", name: "Desayunos", product: "Tostada" };
 const LUNCH: Menu = { id: "almuerzo", name: "Almuerzo", product: "Menú del día" };
 const DINNER: Menu = { id: "cena", name: "Cena", product: "Croquetas" };
@@ -762,7 +766,7 @@ describe("period service at the counter", () => {
       listDefaultZoneOffers: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     await signIn(el);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(alertShown(el)).not.toBeNull();
     expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
     expect(counter(el).shadowRoot!.querySelector("[data-service-period]")).toBeNull();
   });
@@ -783,7 +787,7 @@ describe("period service at the counter", () => {
         await flush(el);
         emit(counter(el), "confirm-payment", { method: "cash", amount: "20" });
         await flush(el);
-        expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        expect(alertShown(el)?.textContent?.trim()).toBe(
           locale === "en-GB"
             ? "Desayunos is not available in the current period."
             : "Desayunos no está disponible en el periodo actual.",

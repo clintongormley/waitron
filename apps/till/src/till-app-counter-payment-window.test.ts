@@ -1,5 +1,6 @@
 import { openDialogs, pageEntry, pressBack, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -1806,7 +1807,7 @@ it("goes Back from the sent order when staff press Counter", async () => {
     new Error("Could not load another order"),
   );
   emit(counter, "pay-waiting-order", { id: "another-order" });
-  const notice = () => el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "";
+  const notice = () => appRefusal(el)?.textContent ?? "";
   await expect.poll(notice).toContain(t("waiting.pay_error"));
   const bar = counter
     .shadowRoot!.querySelector("till-basket")!
@@ -2405,14 +2406,14 @@ it.each(counterItemsPaidScenarios)(
             ?.shadowRoot?.querySelector(".tenders wt-button.pay");
         await expect.poll(cashControl).toBeTruthy();
         await userEvent.click(cashControl()!);
-        await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
+        await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
         expect(cashControl()).toBeTruthy();
         vi.mocked(api.listCounterWaiting).mockImplementation(readWaiting);
         screen.refreshFloorOrders?.();
         await expect.poll(() => foot("pay")).toBeTruthy();
       }
       await userEvent.click(foot("pay")!);
-      await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
+      await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
       expect(dialog(el)).toBeNull();
       if (!phone) {
         api.askSaleDeadEnds = vi
@@ -2459,7 +2460,7 @@ it.each(counterItemsPaidScenarios)(
         await expect.poll(() => sheet()?.querySelector("[data-allergy-none]")).toBeTruthy();
         await userEvent.click(sheet()!.querySelector("[data-allergy-none]")!);
         await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
-        await expect.poll(() => el.shadowRoot!.textContent).toContain(t("place.unconfirmed"));
+        await expect.poll(() => appText(el)).toContain(t("place.unconfirmed"));
         expect(lockedDuringSend).toBe(true);
         expect(screen.store.editsLocked).toBe(true);
       } else {
@@ -2535,7 +2536,7 @@ it.each(counterItemsPaidScenarios)(
           ]);
         await expect.poll(() => screen.store.revision).toBe(2);
         expect(screen.store.lines.map(({ product }) => product.name)).toEqual(["Beer", "Bravas"]);
-        expect(el.shadowRoot!.textContent).toContain(t("held.changed_elsewhere"));
+        expect(appText(el)).toContain(t("held.changed_elsewhere"));
         expect(
           screen.store.lines.find(({ product }) => product.name === "Bravas")?.workingOrderLineId,
         ).toBeUndefined();
@@ -2546,10 +2547,10 @@ it.each(counterItemsPaidScenarios)(
       await userEvent.click(foot("send")!);
       if (phone) {
         const message = "The round was sent, but the order could not be read again.";
-        await expect.poll(() => el.shadowRoot!.textContent).toContain(message);
+        await expect.poll(() => appText(el)).toContain(message);
         expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
         await userEvent.click(foot("pay")!);
-        expect(el.shadowRoot!.textContent).toContain(message);
+        expect(appText(el)).toContain(message);
         emit(screen, "pay-waiting-order", { id: left.workingOrderId });
       }
       await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);

@@ -1,18 +1,23 @@
-/** The app's refusals as a person sees them: the red lines in the order screen's foot, then what the
- * app draws in red in its own page (a band, the Counter's box, a screen's own error). */
+/** The app's refusals as a person sees them: the red lines in an order's foot, then what the app
+ * draws in red in its own page (a band, the Counter list's box, a screen's own error). */
 
-/** Every order screen in `root`, through the shadow roots of what it holds. */
+/** Every order screen, the table's or the Counter's, in `root`, through the shadow roots of what it
+ * holds. */
 export const orderScreens = (root: ParentNode): HTMLElement[] => [
-  ...deep(root, "till-table-order-screen"),
+  ...deep(root, "till-table-order-screen, till-counter-screen"),
 ];
 
+const FOOT_LINES =
+  "wt-foot-button-bar:is([data-order-foot-bar], [data-selection-foot]) > p.form-message, .menu-sheet-footer wt-foot-button-bar > p.form-message";
+
 /** Every red line in an order screen's foot (the dock, or the raised menu's foot) in `root`, through
- * shadow roots, those shown first. */
+ * shadow roots, those shown first. The Counter's order draws them above its other buttons while it
+ * shows no foot bar. */
 export function orderFootLines(root: ParentNode): HTMLElement[] {
   const lines = orderScreens(root).flatMap((order) => [
-    ...deep(
-      order.shadowRoot!,
-      "wt-foot-button-bar:is([data-order-foot-bar], [data-selection-foot]) > p.form-message, .menu-sheet-footer wt-foot-button-bar > p.form-message",
+    ...deep(order.shadowRoot!, FOOT_LINES),
+    ...[...(order.shadowRoot!.querySelector("till-tender-pay")?.shadowRoot?.children ?? [])].filter(
+      (line): line is HTMLElement => line.matches('p.form-message[slot="message"]'),
     ),
   ]);
   const shown = lines.filter((line) => line.checkVisibility());
@@ -45,7 +50,9 @@ function* deep(root: ParentNode, selector: string): Generator<HTMLElement> {
 export async function pressOrder(within: Element): Promise<void> {
   type Lit = Element & { updateComplete: Promise<unknown> };
   const order =
-    within.localName === "till-table-order-screen" ? within : orderScreens(within.shadowRoot!)[0]!;
+    within.localName === "till-table-order-screen" || within.localName === "till-counter-screen"
+      ? within
+      : orderScreens(within.shadowRoot!)[0]!;
   const spot = order.shadowRoot!.querySelector("wt-top-bar") ?? order;
   spot.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   await (within as Lit).updateComplete;

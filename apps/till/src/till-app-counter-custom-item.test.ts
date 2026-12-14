@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
@@ -488,7 +489,7 @@ describe("when the Counter may not take the custom item", () => {
     expect(
       counter().store.lines.map((line) => [line.product.name, line.product.unitPrice]),
     ).toEqual([["Birthday cake", "12.50"]]);
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
   });
 
   it("closes the window when the Counter moves on to collecting", async () => {
@@ -769,7 +770,7 @@ describe("reopening a parked order holding a custom item", () => {
     expect(line.custom).toBe(true);
     expect(line.notOffered).toBeUndefined();
     expect(line.product.name).toBe("Birthday cake");
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     const basket = counter().shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
     const rows = basket.shadowRoot!.querySelectorAll(".line");
@@ -1258,9 +1259,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     await askPin(el, counter());
     expect(approval(counter())).toBeNull();
     expect(windowOf(counter())).toBeNull();
-    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
-      t("custom_item.approvers_failed"),
-    );
+    expect(text(appRefusal(el))).toContain(t("custom_item.approvers_failed"));
   });
 
   it("Cancel in the PIN dialog opens nothing", async () => {
@@ -1593,9 +1592,7 @@ describe("a custom item's approval at Pay", () => {
       expect(el.shadowRoot!.querySelector("till-counter-screen")).toBeNull();
       refuse(NOT_PERMITTED);
       await flush(el, 6);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
-        t("custom_item.approval_off_screen"),
-      );
+      expect(text(appRefusal(el))).toContain(t("custom_item.approval_off_screen"));
       expect(store.customItemApproval).toBeUndefined();
       expect(recordSale).toHaveBeenCalledOnce();
     });
@@ -1890,11 +1887,11 @@ describe("a custom item's approval at Pay", () => {
         emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
         await flush(el, 6);
         expect(recordSale).not.toHaveBeenCalled();
-        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+        expect(text(appRefusal(el))).toContain(t("held.card_unanswered"));
         emit(counter(), "place-order");
         await flush(el, 6);
         expect(placeOrder).not.toHaveBeenCalled();
-        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+        expect(text(appRefusal(el))).toContain(t("held.card_unanswered"));
       },
     );
 
@@ -1971,7 +1968,7 @@ describe("a custom item's approval at Pay", () => {
       await flush(el, 8);
       expect(versions(counter())).toEqual([undefined, "v1"]);
       expect(counter().store.dirty).toBe(false);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+      expect(text(appRefusal(el))).toContain(t("held.card_unanswered"));
       tenderButton(counter(), "wt-button.retry").click();
       await flush(el, 6);
       expect(pay).toHaveBeenCalledTimes(2);
@@ -2104,7 +2101,7 @@ describe("a custom item's approval at Pay", () => {
         "Birthday cake",
         "Candles",
       ]);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
     });
 
     const definite = [
@@ -2127,9 +2124,7 @@ describe("a custom item's approval at Pay", () => {
         expect(stored.getTabLines).toHaveBeenCalled();
         expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1"]);
         expect(counter().store.editsLocked).toBe(false);
-        expect(text(el.shadowRoot!.querySelector(".error"))).not.toContain(
-          t("held.card_unanswered"),
-        );
+        expect(text(appRefusal(el))).not.toContain(t("held.card_unanswered"));
       },
     );
 
@@ -2146,7 +2141,7 @@ describe("a custom item's approval at Pay", () => {
         stored.getTabLines.mockRejectedValue({ code: "server.internal", status: 500 });
         await collect(el, counter());
         expect(counter().store.editsHeldFor).toBe("unread");
-        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+        expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
         await collect(el, counter());
         expect(pay).toHaveBeenCalledTimes(2);
       },
@@ -2163,7 +2158,7 @@ describe("a custom item's approval at Pay", () => {
       await collect(el, counter());
       expect(counter().store.editsHeldFor).toBe("card_unanswered");
       expect(stored.getTabLines).not.toHaveBeenCalled();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("sale.payment_in_flight"));
+      expect(text(appRefusal(el))).toContain(t("sale.payment_in_flight"));
       await collect(el, counter());
       expect(pay).toHaveBeenCalledTimes(3);
       expect(sentLines(pay, 2)).toEqual(sentLines(pay, 0));
@@ -2177,7 +2172,7 @@ describe("a custom item's approval at Pay", () => {
       counter().store.adoptLines(new Map([[0, { ...counter().store.lines[0]!, quantity: "2" }]]));
       await collect(el, counter());
       expect(pay).toHaveBeenCalledOnce();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+      expect(text(appRefusal(el))).toContain(t("held.card_unanswered"));
     });
 
     it.each(unanswered)(
@@ -2273,7 +2268,7 @@ describe("a custom item's approval at Pay", () => {
       });
       emit(counter(), "place-order");
       await flush(el, 8);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       expect(placeOrder).not.toHaveBeenCalled();
       expect(counter().store.editsLocked).toBe(true);
       expect(counter().store.addProduct(TOSTADA, "1")).toBeFalsy();
@@ -2300,13 +2295,13 @@ describe("a custom item's approval at Pay", () => {
       emit(counter(), "counter-bill-pay", {});
       await flush(el, 8);
       expect(api.parkOrder).toHaveBeenCalledOnce();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       expect(counter().store.editsLocked).toBe(true);
       counter().store.setLineQuantity(0, "2");
       expect(counter().store.lines[0]!.quantity).toBe("1");
       emit(counter(), "counter-bill-pay", {});
       await flush(el, 8);
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       emit(counter(), "park-order", { label: undefined });
       await flush(el, 8);
       expect(api.parkOrder).toHaveBeenCalledOnce();
@@ -2341,7 +2336,7 @@ describe("a custom item's approval at Pay", () => {
       await flush(el, 8);
       expect(updateWorkingOrder).not.toHaveBeenCalled();
       expect(api.parkOrder).toHaveBeenCalledOnce();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
     });
 
     it("a second failed read, after a switch to takeaway, keeps the basket locked, and a second Place saves nothing", async () => {
@@ -2407,7 +2402,7 @@ describe("a custom item's approval at Pay", () => {
         expect(updateWorkingOrder).not.toHaveBeenCalled();
         expect(api.parkOrder).toHaveBeenCalledOnce();
         expect(placeOrder).not.toHaveBeenCalled();
-        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+        expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       },
     );
 
@@ -2435,7 +2430,7 @@ describe("a custom item's approval at Pay", () => {
       emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
       await flush(el, 6);
       expect(recordSale).not.toHaveBeenCalled();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
     });
 
     it("a placed order's held basket marked as changed still takes a reader payment, which sends no lines", async () => {
@@ -2464,7 +2459,7 @@ describe("a custom item's approval at Pay", () => {
       emit(counter(), "collect-card", { readerId: "r-2" });
       await flush(el, 6);
       expect(pay).toHaveBeenCalledOnce();
-      expect(text(el.shadowRoot!.querySelector(".error"))).not.toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).not.toContain(t("held.reread_failed"));
     });
 
     it.each(["cash", "reader"] as const)(
@@ -2497,7 +2492,7 @@ describe("a custom item's approval at Pay", () => {
         await flush(el, 6);
         expect(recordSale).not.toHaveBeenCalled();
         expect(pay).not.toHaveBeenCalled();
-        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+        expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       },
     );
 
@@ -2537,7 +2532,7 @@ describe("a custom item's approval at Pay", () => {
       emit(counter(), "counter-bill-pay", {});
       await flush(el, 8);
       expect(update).toHaveBeenCalledOnce();
-      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       expect(counter().store.editsLocked).toBe(true);
       emit(counter(), "dining-change", { dining: "takeaway" });
       await flush(el, 8);

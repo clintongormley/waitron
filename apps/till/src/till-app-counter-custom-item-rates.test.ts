@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
@@ -423,7 +424,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     ]);
     expect(counter().store.dining).toBe("takeaway");
     expect(counter().store.revision).toBe(3);
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
   });
 
   it("asks two cakes rung apart one rate each, numbered, and switches with both", async () => {
@@ -500,7 +501,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     expect(counter().store.dining).toBe("eat_in");
     expect(counter().store.revision).toBe(2);
     expect(counter().store.lines[1]!.custom).toEqual(wine);
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
   });
 
   it("another refusal of the second switch is shown as any refusal is", async () => {
@@ -513,7 +514,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(switchDining).toHaveBeenCalledTimes(2);
     expect(counter().store.dining).toBe("eat_in");
-    expect(el.shadowRoot!.querySelector(".error")).not.toBeNull();
+    expect(appRefusal(el)).not.toBeNull();
   });
 });
 
@@ -607,7 +608,7 @@ describe("switching a table's bill to takeaway with a custom item whose rate nob
     await cancelRates(el, await ratesReady(el));
     expect(switchDining).toHaveBeenCalledOnce();
     expect(tableOrder(el).dining).toBe("eat_in");
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
   });
 });
 

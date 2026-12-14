@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillBalance } from "./api/payments-api.js";
@@ -212,7 +213,7 @@ it("a lost answer leaves the Counter saying so, and the retry sends one payment 
   );
 
   expect(posted).toHaveLength(1);
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("sale.unconfirmed"));
+  expect(text(appRefusal(el))).toContain(t("sale.unconfirmed"));
   expect(cashScreen(tender)).toBeNull();
 
   tender.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
@@ -234,7 +235,7 @@ it("cash is refused, not recorded against a new amount, when what is owed change
 
   expect(change).toBe(formatMoney(decimal("29.48"), currentLocale()));
   expect(posted).toEqual([]);
-  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("tender.owed_changed"));
+  expect(text(appRefusal(el))).toContain(t("tender.owed_changed"));
 });
 
 it.each([
@@ -250,7 +251,7 @@ it.each([
 
     expect(posted).toEqual([]);
     expect(read).toEqual([`/api/working-orders/${id}/payments`]);
-    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t(refusal));
+    expect(text(appRefusal(el))).toContain(t(refusal));
   },
 );
 

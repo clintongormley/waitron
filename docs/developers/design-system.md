@@ -712,11 +712,10 @@ On the Counter, pass `counter` with `headScrolls` and `round`, and give the head
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
 For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
-Use `refusalRoomStyles` with a `RefusalFoot` that keeps the floating box to leave space under the
-last action. Its options' `targets` selects the controls inside the third argument’s container to
-keep clear of the box. It defaults to primary buttons. On the Counter, pass the draft pane and its
-entry rows so the last dish stays in reach. A foot given `drawsLine: true` draws the red line
-instead and needs neither.
+A `RefusalFoot`'s `steps` option names the container holding the screen's next step: the lowest
+primary button shown in it is scrolled clear of the refusal. A foot given `drawsLine: true` draws
+the red line in its foot bar instead of the floating box; the table's and the Counter's orders do,
+and the Counter's order gives no `steps`, so a refusal leaves its dishes where they were scrolled.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.

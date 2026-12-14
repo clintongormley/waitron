@@ -1,3 +1,5 @@
+import { composedContains } from "@waitron/ui/src/tabbable.js";
+import { appRefusals } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -299,7 +301,8 @@ async function mount(box: { api: object }) {
 
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error[role=alert]");
+const banner = (el: TillApp) =>
+  appRefusals(el).find((refusal) => refusal.matches("[role=alert]")) ?? null;
 const tender = (el: TillApp) => counter(el).shadowRoot!.querySelector("till-tender-pay")!;
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
 
@@ -463,8 +466,13 @@ describe("an over-limit walk-up at the Counter", () => {
 
     const button = refusalFullInvoice(el)!;
     const { x, y, width, height } = button.getBoundingClientRect();
-    const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
-    expect(hit !== null && button.contains(hit)).toBe(true);
+    let hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x + width / 2, y + height / 2);
+      if (inner === null || inner === hit) break;
+      hit = inner;
+    }
+    expect(hit !== null && composedContains(button, hit)).toBe(true);
   });
 
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {

@@ -920,12 +920,10 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
-  readonly #refusals = new RefusalFoot(
-    this,
-    ".order-dock, .menu-sheet-footer",
-    "[data-bill-actions]",
-    { drawsLine: true },
-  );
+  readonly #refusals = new RefusalFoot(this, ".order-dock, .menu-sheet-footer", {
+    steps: "[data-bill-actions]",
+    drawsLine: true,
+  });
   get footRefusals() {
     return this.#refusals.lines;
   }

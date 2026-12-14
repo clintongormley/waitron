@@ -110,7 +110,7 @@ class TillCounterSections extends LitElement {
 export class TillCounterFloor extends LitElement {
   constructor() {
     super();
-    new RefusalFoot(this, "[data-nfc-refusal-foot]", ".new-order");
+    new RefusalFoot(this, "[data-nfc-refusal-foot]", { steps: ".new-order" });
     // The shell holds the zone cycle; it marks the event taken when it pages.
     const page = (direction: -1 | 1) =>
       !this.dispatchEvent(

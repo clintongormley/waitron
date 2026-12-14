@@ -1,6 +1,6 @@
 import { liveReadFixture } from "../test/live-connection.js";
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
-import { appRefusal, pressOrder, appText } from "../test/order-refusal.js";
+import { appRefusal, appRefusals, pressOrder, appText } from "../test/order-refusal.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import {
@@ -138,6 +138,9 @@ import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpe
 
 let api: TillApi;
 
+/** The refusal the app reads out as an alert: the red line in an order's foot, or its box. */
+const alertShown = (el: Element) =>
+  appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 const billLanguageLine = (el: TillApp) =>
   payInvoiceLine(el)?.shadowRoot?.querySelector("[data-pay-receipt-language]") ?? null;
 
@@ -6082,9 +6085,7 @@ describe("till-app: a partly paid order at the counter", () => {
     emit(counter(el), "confirm-payment", { method: "cash", amount: "120.00" });
     await flush(el);
 
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      t("bill.pay_with_bill_payments"),
-    );
+    expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
     expect(payRest(el)).toBeNull();
   });
 
@@ -6151,7 +6152,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(t("sale.error"));
+      expect(text(alertShown(el))).toBe(t("sale.error"));
     });
 
     it("refused because this is no longer the main server says so, in that refusal's words", async () => {
@@ -6165,7 +6166,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      const shown = text(el.shadowRoot!.querySelector('.error[role="alert"]'));
+      const shown = text(alertShown(el));
       expect(shown).toBe(codeMessage("fiscal.chain_handed_over"));
       expect(shown).not.toBe(t("sale.error"));
     });
@@ -6181,9 +6182,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-        t("held.changed_elsewhere"),
-      );
+      expect(text(alertShown(el))).toBe(t("held.changed_elsewhere"));
     });
 
     it("answered after the operator logged out opens no dialog and says nothing", async () => {
@@ -6227,9 +6226,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
 
     expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      t("bill.pay_with_bill_payments"),
-    );
+    expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
     payRest(el)!.click();
     await flush(el);
     expect(dialog(el)).not.toBeNull();

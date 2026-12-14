@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { chooseInvoiceFromTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import {
@@ -220,7 +221,7 @@ it.each(["identifierType", "identifierCountryCode", "unchanged"])(
     await flush(el);
     expect(placeOrder).toHaveBeenCalledTimes(1);
     expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("place.unconfirmed"));
+    expect(appRefusal(el)!.textContent).toContain(t("place.unconfirmed"));
     const next =
       field === "unchanged"
         ? recipient
@@ -482,7 +483,7 @@ it("parks the order and says so when Hold cannot save its full invoice", async (
   await flush(el);
   expect(setOrderInvoiceChoice).toHaveBeenCalledOnce();
   expect(counter(el).store.lineCount).toBe(0);
-  expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(t("invoice.held_unsaved"));
+  expect(appRefusal(el)!.textContent).toContain(t("invoice.held_unsaved"));
 });
 const tillWithReceiptLanguages = vi.fn().mockResolvedValue({
   ...till,
@@ -539,7 +540,7 @@ it("saves both a new order's full invoice and its receipt language on Hold, each
     [id, { revision: 1, language, expectedEdit: null }],
   ]);
   expect(counter(el).store.lineCount).toBe(0);
-  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(appRefusal(el)).toBeNull();
 });
 it("says both were lost when Hold can save neither the full invoice nor the receipt language", async () => {
   const refused = vi.fn().mockRejectedValue(new TypeError("Network down"));
@@ -557,9 +558,7 @@ it("says both were lost when Hold can save neither the full invoice nor the rece
   expect(refused).toHaveBeenCalledOnce();
   expect(setOrderReceiptLanguage).toHaveBeenCalledOnce();
   expect(counter(el).store.lineCount).toBe(0);
-  expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(
-    t("invoice.held_unsaved_with_receipt_language"),
-  );
+  expect(appRefusal(el)!.textContent).toContain(t("invoice.held_unsaved_with_receipt_language"));
 });
 it("offers no way back to a simplified invoice on the Counter's own full invoice screen", async () => {
   const el = await placeCounter({

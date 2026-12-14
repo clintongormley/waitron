@@ -1,3 +1,4 @@
+import { appRefusals } from "../test/order-refusal.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -677,9 +678,11 @@ it("adopts a moved bill's canonical party scope after a conflict", async () => {
   expect(store.kitchenNote).toBe("At the table");
   expect(store.kitchenNoteOwnerRevision).toBe(8);
   expect(heading(el).shadowRoot!.querySelector("wt-dialog")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent?.trim()).toBe(
-    t("held.changed_elsewhere"),
-  );
+  expect(
+    appRefusals(el)
+      .find((refusal) => refusal.matches("[role=alert]"))
+      ?.textContent?.trim(),
+  ).toBe(t("held.changed_elsewhere"));
 });
 it("a note editor is usable again after the bill changes canonical scope", async () => {
   const snapshot = {

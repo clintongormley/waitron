@@ -1,3 +1,4 @@
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { pressBack } from "../test/window-back.js";
@@ -367,7 +368,7 @@ const basket = (el: TillApp) => counter(el).shadowRoot!.querySelector<TillBasket
 const inBasket = (el: TillApp, selector: string) =>
   basket(el).shadowRoot!.querySelector<HTMLElement>(selector);
 const shell = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const approval = (el: TillApp) => approvalIn(el);
 
 async function press(el: TillApp, target: HTMLElement): Promise<void> {
@@ -2457,7 +2458,7 @@ describe("till-app: comping a stored counter order", () => {
                 : regionalLostReply[language];
             await vi.waitFor(() => expect(banner(el)?.textContent).toContain(lostReply));
             await flush(el);
-            expect(el.shadowRoot!.textContent).toContain(lostReply);
+            expect(appText(el)).toContain(lostReply);
             expect(send().disabled).toBe(false);
             await page.screenshot({
               path: `__screenshots__/a983-place-replay/lost-${language}-${theme}-${width}.png`,
@@ -2467,7 +2468,7 @@ describe("till-app: comping a stored counter order", () => {
             await vi.waitFor(() => expect(counter(el).stage).toBe("collect"));
             await flush(el);
             expect(banner(el)).toBeNull();
-            expect(el.shadowRoot!.textContent).not.toContain(t("place.error", language));
+            expect(appText(el)).not.toContain(t("place.error", language));
             await page.screenshot({
               path: `__screenshots__/a983-place-replay/placed-${language}-${theme}-${width}.png`,
             });
@@ -2608,7 +2609,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
       expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
       expect(banner(el)).toBeNull();
-      expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+      expect(appText(el)).not.toContain(t("held.stale"));
       expect(counter(el).store.lines).toHaveLength(0);
     });
   });
@@ -3819,7 +3820,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
     expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-9");
     expect(banner(el)).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+    expect(appText(el)).not.toContain(t("held.stale"));
     expect(counter(el).store.lines).toHaveLength(0);
     expect(counter(el).shadowRoot!.querySelector("till-counter-floor")).toBeNull();
     expect(counter(el).heldOrders).toEqual([]);
@@ -6919,16 +6920,19 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
   });
 
-  it("keeps the lost Send's own words over a refused dish", async () => {
+  it("keeps the lost Send's own words over a refused dish, until the next press", async () => {
     const el = await phoneCounter({
       placeOrder: vi.fn().mockRejectedValue(new TypeError("Network reply lost")),
     });
     emit(counter(el), "place-order");
     await flush(el);
     expect(counter(el).store.editsLocked).toBe(true);
+    emit(counter(el), "order-edit-refused");
+    await flush(el);
+    expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
     await tap(el, "Croquetas");
     expect(counter(el).store.lines).toHaveLength(2);
-    expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
+    expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
   });
 
   it("raises no refusal for a dish refused only while the order is sending", async () => {
@@ -7078,7 +7082,8 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     emit(counter(el), "custom-item-error", "custom_item.order_sending");
     await flush(el);
     const unlock = counter(el).store.lockEdits();
-    await tap(el, "Croquetas");
+    emit(counter(el), "order-edit-refused");
+    await flush(el);
     unlock();
     await flush(el);
     expect(banner(el)?.textContent).toContain(t("custom_item.order_sending"));

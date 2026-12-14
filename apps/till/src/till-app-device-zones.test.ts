@@ -1,3 +1,4 @@
+import { appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1275,7 +1276,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   const emit = (source: Element, type: string, detail?: unknown) =>
     source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   const alert = (el: TillApp) =>
-    el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? null;
+    appRefusals(el)
+      .find((refusal) => refusal.matches('[role="alert"]'))
+      ?.textContent?.trim() ?? null;
   async function requestZone(el: TillApp, zoneId: string) {
     await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
     emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
