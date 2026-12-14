@@ -692,6 +692,7 @@ it("sends nothing and keeps the window when staff keep the basket, and sends onc
 
   closeBy.Done(el);
   await flush(el);
+  await vi.waitFor(() => expect(question.open).toBe(true));
   await question.updateComplete;
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await flush(el);

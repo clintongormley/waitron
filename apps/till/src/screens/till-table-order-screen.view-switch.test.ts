@@ -1,3 +1,4 @@
+import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { storedDish, storedExtra } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
@@ -307,6 +308,24 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     const side = browsing(el)!.getBoundingClientRect();
     const pane = draftPane(el)!.getBoundingClientRect();
     expect(pane.left).toBeGreaterThanOrEqual(side.right);
+  });
+
+  it("returns to Order after a wide party action when the handheld narrows", async () => {
+    await resizeTestWindow(1280);
+    const { el, host } = await mount({ party: switcherParty });
+    host.style.width = "1280px";
+    await resized(el);
+    const finished = new Promise<void>((resolve) =>
+      el.addEventListener("finish-table", () => resolve(), { once: true }),
+    );
+    el.openFloorPartyAction("finish");
+    await finished;
+
+    await resizeTestWindow(799);
+    host.style.width = "799px";
+    await resized(el);
+    expect(shownView(el)).toBe("order");
+    expect(shown(draftPane(el))).toBe(true);
   });
 
   it("goes to Menu when a fresh wide Order narrows", async () => {
