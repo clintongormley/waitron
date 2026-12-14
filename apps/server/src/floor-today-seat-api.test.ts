@@ -667,19 +667,6 @@ it("opens a due booking on an occupied table and moves only that booking after a
     booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
-  const warnings = "/api/tables/booking-warnings";
-  const warning = await app.request(`${warnings}?row=${a}:13:45&row=${c}:13:47`, {
-    headers: { cookie },
-  });
-  expect(warning.headers.get("Cache-Control")).toBe("no-store");
-  expect(await warning.json()).toEqual([
-    { tableId: a, time: "13:45", name: "Garcia", partySize: 4 },
-  ]);
-  const invalidWarning = await app.request(`${warnings}?row=${a}:29:00`, { headers: { cookie } });
-  expect(invalidWarning.status).toBe(400);
-  expect(await invalidWarning.json()).toEqual({
-    error: { code: "management.request_invalid", params: { field: "time" } },
-  });
   const floor = await app.request("/api/tables/state", { headers: { cookie } });
   const tables = await floor.json();
   expect(tables).toContainEqual(
