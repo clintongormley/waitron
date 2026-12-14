@@ -359,7 +359,13 @@ it("successful writes clear drafts before a refused list refresh", async () => {
   q(screen, "[data-test=edit-save]")!.click();
   await expect.poll(() => modal(screen)).toBeNull();
   expect(unload()).toBe(false);
-  await expect.poll(() => q(screen, "[data-test=page-error]")).not.toBeNull();
+  await expect
+    .poll(
+      () =>
+        (q(screen, "[data-test=devices-table]") as HTMLElementTagNameMap["wt-data-table"] | null)
+          ?.readError?.unreachable,
+    )
+    .toBe(true);
 });
 it("newer delivered device input stays dirty against the captured successful write", async () => {
   let finish!: () => void;

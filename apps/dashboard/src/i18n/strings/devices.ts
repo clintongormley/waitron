@@ -8,6 +8,7 @@ export const catalanDevices = {
   "form.name_required": "Introdueix un nom",
   "devices.title": "Dispositius",
   "devices.no_devices": "Encara no hi ha cap dispositiu.",
+  "devices.load_failed": "No s’han pogut carregar els dispositius.",
   "devices.last_seen_never": "Mai",
   "devices.row_no_printer": "sense impressora",
   "devices.row_prints_to": "imprimeix a {printers}",

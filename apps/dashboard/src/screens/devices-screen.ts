@@ -1,6 +1,7 @@
 import { profileAllows } from "@waitron/layouts/src/device-profile.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
+import type { DashboardQueryName } from "../api/live-queries.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
@@ -55,6 +56,11 @@ import {
   renderPairProfileChoices,
 } from "../widgets/device-pairing-fields.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import {
@@ -72,6 +78,7 @@ import { devicesScreenStyles } from "./devices-screen.styles.js";
 import "../widgets/row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import {
+  isUnreachableReadError,
   registerCatalogue,
   tableNoMatches,
   type CardProviderPanel,
@@ -315,6 +322,7 @@ export class DevicesScreen extends LitElement {
     fieldFeedbackStyles,
     tickListStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     titleRowStyles,
     holdNoticeStyles,
@@ -398,13 +406,15 @@ export class DevicesScreen extends LitElement {
   @state() private checking = false;
   @state() private submitting = false;
   @state() private pairError: string | null = null;
+  @state() private choicesReadError: { error: unknown } | null = null;
   readonly #numberRead = new FirstListRead(
     this,
     () =>
       this.pairRequest !== null &&
       this.pairStep === "number" &&
       this.choices === null &&
-      this.pairError === null,
+      this.pairError === null &&
+      this.choicesReadError === null,
   );
   @state() private pairName = "";
   @state() private chosenProfileId = "";
@@ -442,6 +452,7 @@ export class DevicesScreen extends LitElement {
     });
   }
   @state() private errorKey: string | null = null;
+  @state() private listReadError: { error: unknown } | null = null;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   readonly #listRefusals = new ListRefusalActions(this, '[data-test="devices-table"]', () => {
@@ -654,44 +665,62 @@ export class DevicesScreen extends LitElement {
     void this.#load();
   }
 
-  async #load(): Promise<void> {
+  #load(): Promise<void> {
     this.#showError(null);
+    return this.#readAll();
+  }
+
+  /** With `onlyFailing`, Try again: re-reads only the reads that failed, keeping an action's message. */
+  async #readAll(onlyFailing = false): Promise<void> {
+    const again = (name: DashboardQueryName) => !onlyFailing || this.#queries.failing(name);
     await Promise.allSettled([
-      this.#watchDevices(),
-      this.#queries.watch("listStations", [], (value) => {
-        this.stations = value;
-      }),
-      this.#queries.watch("listDeviceProfiles", [], (value) => {
-        this.deviceProfiles = value;
-        this.profilesRead = true;
-      }),
-      this.#queries.watch("listPrinters", [], (value) => {
-        this.printers = value;
-        this.printerListsRead = new Set([...this.printerListsRead, "printers"]);
-      }),
-      this.#queries.watch("listPagePrinters", [], (value) => {
-        this.pagePrinters = value;
-        this.printerListsRead = new Set([...this.printerListsRead, "pages"]);
-      }),
-      this.#queries.watch("pairingMode", [], (value) => {
-        this.pairing = value;
-      }),
-      this.#queries.watch("joinRequests", ["device"], (value) => {
-        this.#applyJoins(value);
-      }),
+      again("listDevices") && this.#watchDevices(),
+      again("listStations") &&
+        this.#queries.watch("listStations", [], (value) => {
+          this.stations = value;
+        }),
+      again("listDeviceProfiles") &&
+        this.#queries.watch("listDeviceProfiles", [], (value) => {
+          this.deviceProfiles = value;
+          this.profilesRead = true;
+        }),
+      again("listPrinters") &&
+        this.#queries.watch("listPrinters", [], (value) => {
+          this.printers = value;
+          this.printerListsRead = new Set([...this.printerListsRead, "printers"]);
+        }),
+      again("listPagePrinters") &&
+        this.#queries.watch("listPagePrinters", [], (value) => {
+          this.pagePrinters = value;
+          this.printerListsRead = new Set([...this.printerListsRead, "pages"]);
+        }),
+      again("pairingMode") &&
+        this.#queries.watch("pairingMode", [], (value) => {
+          this.pairing = value;
+        }),
+      again("joinRequests") &&
+        this.#queries.watch("joinRequests", ["device"], (value) => {
+          this.#applyJoins(value);
+        }),
     ]);
     this.#initialRead = true;
     if (!this.#readErrorShown) this.#openLinkedDevice();
   }
 
   #watchDevices(): Promise<void> {
-    return this.#queries.watch("listDevices", [], (value) => {
-      const listed = new Set(value.map(({ id }) => id));
-      const gone = this.devices.filter(({ id }) => !listed.has(id));
-      this.devices = value;
-      this.devicesRead = true;
-      for (const { id } of gone) this.#deviceGone(id, true);
-    });
+    return this.#queries
+      .watch("listDevices", [], (value) => {
+        const listed = new Set(value.map(({ id }) => id));
+        const gone = this.devices.filter(({ id }) => !listed.has(id));
+        this.devices = value;
+        this.devicesRead = true;
+        this.listReadError = null;
+        for (const { id } of gone) this.#deviceGone(id, true);
+      })
+      .catch((error: unknown) => {
+        this.listReadError = { error };
+        throw error;
+      });
   }
 
   #showError(code: string | null, fromRead = false): void {
@@ -701,6 +730,9 @@ export class DevicesScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
+    // The list's slot is marked failing just before its own failure arrives here.
+    if (this.#queries.failing("listDevices") && this.listReadError === null)
+      this.listReadError = { error };
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
@@ -929,6 +961,7 @@ export class DevicesScreen extends LitElement {
     this.askedAgain = null;
     this.pairError = null;
     this.choices = null;
+    this.choicesReadError = null;
     if (
       request.pairingBy?.mine ||
       this.#matchedAsks.get(request.id)?.createdAt === request.createdAt
@@ -937,11 +970,20 @@ export class DevicesScreen extends LitElement {
       return;
     }
     this.pairStep = "number";
+    await this.#readChoices(request, epoch);
+  }
+
+  /** A refusal of the ask goes to the footer; trying again cannot bring back an ask that has gone. */
+  async #readChoices(request: JoinRequestRow, epoch: number): Promise<void> {
+    this.choicesReadError = null;
     try {
       const { choices } = await this.api.joinChallenge(request.id);
       if (epoch === this.#pairEpoch) this.choices = choices;
     } catch (error) {
-      if (epoch === this.#pairEpoch) this.pairError = codeOf(error);
+      if (epoch !== this.#pairEpoch) return;
+      if (isUnreachableReadError(error) || codeOf(error) === "server.internal")
+        this.choicesReadError = { error };
+      else this.pairError = codeOf(error);
     }
   }
 
@@ -1723,6 +1765,14 @@ export class DevicesScreen extends LitElement {
       }}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${this.devicesRead ? t("devices.no_devices") : ""}
+      .readError=${
+        this.#queries.failing("listDevices") && this.listReadError
+          ? {
+              ...dashboardReadError(this.listReadError.error, t("devices.load_failed")),
+              retry: () => this.#readAll(true),
+            }
+          : undefined
+      }
       @wt-filter-change=${(event: CustomEvent<{ filters: Record<string, unknown> }>) => {
         if (this.profileFilterId !== null && event.detail.filters.profile !== this.profileFilterId)
           void this.#url.write({ "devices-profile": null }, true);
@@ -1914,7 +1964,14 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderNumberStep(request: JoinRequestRow): TemplateResult {
-    if (this.choices === null) return this.pairError === null ? this.#numberRead.render() : html``;
+    if (this.choices === null) {
+      const epoch = this.#pairEpoch;
+      if (this.choicesReadError)
+        return dashboardReadNotice(this.choicesReadError.error, () =>
+          this.#readChoices(request, epoch),
+        );
+      return this.pairError === null ? this.#numberRead.render() : html``;
+    }
     return renderPairNumbers(
       request.label,
       this.choices,
@@ -2298,7 +2355,9 @@ export class DevicesScreen extends LitElement {
       <section data-test="devices-panel">${this.#renderDevicesTable()}</section>
 
       ${
-        this.errorKey && !this.#listRefusal
+        this.errorKey &&
+        !this.#listRefusal &&
+        !(this.#readErrorShown && this.#queries.failing("listDevices"))
           ? html`<p class="error" data-local-error role="alert" data-test="page-error">
               ${codeMessage(this.errorKey)}
             </p>`

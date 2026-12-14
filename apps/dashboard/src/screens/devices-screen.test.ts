@@ -643,16 +643,62 @@ describe("devices-screen", () => {
     );
   });
 
-  // #load's guard: a rejected initial load must become the error banner, never an unhandled rejection.
-  it("shows an error banner when the initial load is rejected (and never rejects)", async () => {
+  // #load's guard: a rejected initial load must become the table's panel, never an unhandled rejection.
+  it("shows the table's panel when the initial load is rejected (and never rejects)", async () => {
     const api = stubApi({ listDevices: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
     await flush(el);
 
-    const banner = q(el, "[role=alert]")?.textContent;
-    expect(banner).toContain(codeMessage("server.internal", "es-ES"));
-    expect(banner).not.toContain("server.internal");
+    const table = devicesTable(el);
+    await table.updateComplete;
+    expect(table.readError?.message).toBe(t("devices.load_failed", "es-ES"));
+    expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
     expect(deepText(el, ".empty .message")).not.toBe(t("devices.no_devices"));
+  });
+
+  it("draws a failed device list read as the table's panel, and Try again reads it again", async () => {
+    const api = stubApi({
+      listDevices: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(devices),
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    const table = devicesTable(el);
+    await vi.waitFor(() =>
+      expect(table.readError?.message).toBe(t("devices.load_failed", "es-ES")),
+    );
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
+    expect(q(el, "[data-test=page-error]")).toBeNull();
+    table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(dq(el.shadowRoot!, `[data-test=device-row-${devices[0]!.id}]`)).not.toBeNull(),
+    );
+    expect(api.listDevices).toHaveBeenCalledTimes(2);
+    expect(table.readError).toBeUndefined();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  });
+
+  it("one panel when the box cannot be reached, and Try again repeats only the failed reads", async () => {
+    const unreachable = { code: "connection.failed" };
+    const api = stubApi({
+      listDevices: vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValue(devices),
+      listStations: vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValue(stations),
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    const table = devicesTable(el);
+    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+    await flush(el);
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelectorAll("[data-stage=unreachable]")).toHaveLength(1);
+    expect(q(el, "[data-test=page-error]")).toBeNull();
+    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(table.readError).toBeUndefined());
+    expect(api.listDevices).toHaveBeenCalledTimes(2);
+    expect(api.listStations).toHaveBeenCalledTimes(2);
+    expect(api.listPrinters).toHaveBeenCalledTimes(1);
   });
 
   it("clears a failed load's message and lists the devices once the server answers again", async () => {
@@ -661,12 +707,10 @@ describe("devices-screen", () => {
       { liveData: new LiveData() },
     );
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-    await vi.waitFor(() =>
-      expect(text(el, "[role=alert]")).toBe(codeMessage("connection.failed", "es-ES")),
-    );
+    await vi.waitFor(() => expect(devicesTable(el).readError?.unreachable).toBe(true));
     vi.mocked(api.listDevices).mockResolvedValue(devices);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[role=alert]")).toBeNull());
+    await vi.waitFor(() => expect(devicesTable(el).readError).toBeUndefined());
     await flush(el);
     expect(dq(el.shadowRoot!, `[data-test=device-row-${devices[0]!.id}]`)).not.toBeNull();
   });
@@ -1673,7 +1717,13 @@ describe("the Edit dialog", () => {
         { liveData },
       );
       const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-      await vi.waitFor(() => expect(q(el, "[data-test=page-error]")?.textContent).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(
+          entry === "initial"
+            ? q(el, "[data-test=page-error]")?.textContent
+            : devicesTable(el).readError?.message,
+        ).toBeTruthy(),
+      );
       expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
       if (entry === "history") {
         history.pushState(null, "", "/devices/device/t1");
@@ -3059,9 +3109,8 @@ describe("the Edit dialog", () => {
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-    await vi.waitFor(() =>
-      expect(text(el, "[data-test=page-error]")).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(devicesTable(el).readError?.unreachable).toBe(true));
+    expect(devicesTable(el).rows.length).toBeGreaterThan(0);
     expect(api.updateDevice).toHaveBeenCalledTimes(1);
   });
 
@@ -4948,6 +4997,30 @@ describe("add a device", () => {
     expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
   });
 
+  it("shows a number fetch that cannot reach the box as the shared panel, and Try again fetches again", async () => {
+    const api = stubApi({
+      joinChallenge: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue({ choices: CHOICES }),
+    });
+    const el = await openAdd(api);
+    await openPair(el);
+
+    const modal = () => q(el, "[data-test=pair-modal]")!;
+    await vi.waitFor(() =>
+      expect(
+        modal().querySelector("[data-stage=unreachable] [data-first-read-retry]"),
+      ).not.toBeNull(),
+    );
+    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe("");
+    expect(q(el, "[data-choice]")).toBeNull();
+    await userEvent.click(modal().querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+    expect(api.joinChallenge).toHaveBeenCalledTimes(2);
+    expect(modal().querySelector("[data-first-read-failed]")).toBeNull();
+  });
+
   it("shows a refused number fetch in the Pair dialog", async () => {
     const api = stubApi({
       joinChallenge: vi.fn().mockRejectedValue({ code: "join_request.not_found" }),
@@ -6042,10 +6115,10 @@ describe("add a device", () => {
 
     vi.mocked(api.listDevices).mockRejectedValue({ code: "server.internal" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=page-error]")).not.toBeNull());
+    await vi.waitFor(() => expect(devicesTable(el).readError).toBeDefined());
     vi.mocked(api.listDevices).mockResolvedValue(devices);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=page-error]")).toBeNull());
+    await vi.waitFor(() => expect(devicesTable(el).readError).toBeUndefined());
     await flush(el);
 
     expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe(
@@ -6599,7 +6672,7 @@ describe("Delete", () => {
     await flush(el);
     expect(dialogOf(el)!.open).toBe(false);
     expect(rowOf(el, "d1")).toBeNull();
-    expect(pageError(el)).toBe(codeMessage("connection.failed"));
+    expect(devicesTable(el).readError?.unreachable).toBe(true);
     expect(api.deleteDevice).toHaveBeenCalledTimes(1);
   });
 
