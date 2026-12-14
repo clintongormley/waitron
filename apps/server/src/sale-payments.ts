@@ -18,6 +18,7 @@ import {
   listed,
   owing,
   readBillTenderLines,
+  refundsListedAgain,
   readReceiptPayments,
   type TenderRefund,
 } from "./receipt-payments.js";
@@ -178,7 +179,9 @@ export async function readSalePayments(
     given,
   );
   const advanceLines =
-    backedOut.length === 0 ? [] : await readBillTenderLines(tx, backedOut, given);
+    backedOut.length === 0
+      ? []
+      : await readBillTenderLines(tx, backedOut, await refundsListedAgain(tx, backedOut, given));
   return {
     tender: await readTenderBlock(tx, receiptId, receipt!.workingOrderId),
     ...own,

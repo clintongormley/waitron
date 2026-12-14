@@ -130,18 +130,26 @@ async function uncorrectedTenderRefunds(
     .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);
 }
 
+/** The refunds a receipt of the sales `ids` printed again lists under their tenders: each completed
+ * refund of a tender that no correction names, then each `settledRefunds` refund. */
+export async function refundsListedAgain(
+  tx: Transaction,
+  ids: readonly SaleId[],
+  settledRefunds: readonly TenderRefund[] = [],
+): Promise<TenderRefund[]> {
+  return [...(await uncorrectedTenderRefunds(tx, ids)), ...settledRefunds];
+}
+
 /** The payments of the sales `saleIds`, whose tenders were taken as bill payments, in the order
- * they were taken. Each completed refund of a tender that no correction names, then each
- * `settledRefunds` refund, is listed on its tender's payment, and taken off its amount; a payment
- * they give back whole is left off, as settling leaves off a bill payment given back whole
- * (`receivedHoldsMoney`). */
+ * they were taken. Each `givenBack` refund is listed on its tender's payment, and taken off its
+ * amount; a payment they give back whole is left off, as settling leaves off a bill payment given
+ * back whole (`receivedHoldsMoney`). */
 export async function readBillTenderLines(
   tx: Transaction,
   saleIds: SaleId | readonly SaleId[],
-  settledRefunds: readonly TenderRefund[] = [],
+  givenBack: readonly TenderRefund[] = [],
 ): Promise<BillTenderLine[]> {
   const ids = typeof saleIds === "string" ? [saleIds] : saleIds;
-  const givenBack = [...(await uncorrectedTenderRefunds(tx, ids)), ...settledRefunds];
   const rows = await tx
     .select({
       ...BILL_TENDER_COLUMNS,
@@ -239,7 +247,7 @@ export function owing(owed: Decimal): { owed?: string } {
 
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
- * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them, then its bill's
+ * bill payments, with the refunds {@link refundsListedAgain} names, then its bill's
  * received payments no tender names that still hold money, net of completed refunds, and owes
  * what its bill's {@link closedBillMoney} says; an issued, unsettled sale of an order lists its
  * bill's received payments that still hold money, net of completed refunds, and owes its amount
@@ -252,12 +260,14 @@ export async function readReceiptPayments(
   settled: boolean,
   settledRefunds: readonly TenderRefund[] = [],
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
-  if (workingOrderId === null) return listed(await readBillTenderLines(tx, saleId, settledRefunds));
+  const tenderLines = async () =>
+    readBillTenderLines(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds));
+  if (workingOrderId === null) return listed(await tenderLines());
   if (settled) {
     const closed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId);
     return {
       ...listed([
-        ...(await readBillTenderLines(tx, saleId, settledRefunds)),
+        ...(await tenderLines()),
         ...(await readReceivedPayments(tx, workingOrderId, true)).lines,
       ]),
       ...(closed === undefined ? {} : owing(centsToDecimal(closed.owed))),

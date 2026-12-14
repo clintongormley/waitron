@@ -2,7 +2,8 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it, vi } from "vitest";
 import {
   refunds as refundTable,
   billPayments,
@@ -619,5 +620,29 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
     expect(await read(await saleOf(tabId), tabId)).toEqual({
       payments: [expect.objectContaining({ method: "card", amount: "30.00", refunds: [] })],
     });
+  });
+
+  it("settling a bill reads no refunds of its brand-new tenders", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const texts: string[] = [];
+    const prepare = DatabaseSync.prototype.prepare;
+    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+      this: DatabaseSync,
+      text,
+    ) {
+      texts.push(text);
+      return prepare.call(this, text);
+    });
+    try {
+      await pay(tabId, "card", "30.00");
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(texts.some((text) => text.includes('"refunds"."tender_id" is not null'))).toBe(false);
+    expect(
+      texts.some((text) => text.includes('insert into "tenders"')),
+      "the settlement was captured",
+    ).toBe(true);
   });
 });
