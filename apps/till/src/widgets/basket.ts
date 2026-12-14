@@ -43,7 +43,7 @@ import { draftLinePrice } from "../state/draft-layout.js";
 import { RowQuantities } from "./row-quantities.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-import { dishesTarget, lineIdsOf, listedDishes, rowCancelling } from "./basket-listed-lines.js";
+import { dishesTarget, listedDishes, rowCancelling, stationMove } from "./basket-listed-lines.js";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
@@ -206,28 +206,11 @@ export class TillBasket extends LitElement {
 
   #lineStationMove(line: OrderLine) {
     if (!this.lineDetails || !this.store.lines.includes(line)) return null;
-    const listing = adjustableListing(this.store, this.stationMoveLines, this.orderInFlight);
-    const dishes =
-      listing === null
-        ? null
-        : listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
-    return listing !== null &&
-      dishes !== null &&
-      dishes.every(
-        (listed) =>
-          (listed.parentLineNo ?? null) === null &&
-          listed.movable &&
-          (listed.sentAt !== null || listed.firedAt !== null),
-      )
-      ? {
-          workingOrderId: listing.orderId,
-          lineId: dishes[0]!.id,
-          ...lineIdsOf(dishes),
-          name: this.#lineName(line),
-          stationId: dishes[0]!.stationId,
-          counter: true as const,
-        }
-      : null;
+    return stationMove(
+      line,
+      adjustableListing(this.store, this.stationMoveLines, this.orderInFlight),
+      this.#lineName(line),
+    );
   }
 
   /** The row's tools under its course, left out of the panel's layout when there are none. */

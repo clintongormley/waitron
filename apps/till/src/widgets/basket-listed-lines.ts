@@ -4,6 +4,7 @@ import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
 import { dishGross, extraGross } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
+import type { StoredLines } from "./basket.js";
 import { lineTotal } from "./price-was.js";
 
 /** The stored dishes a basket line stands for: every member of a retrieved row of identical
@@ -19,6 +20,30 @@ export function listedDishes(
 
 export const lineIdsOf = (dishes: readonly TabLine[]) =>
   dishes.length > 1 ? { lineIds: dishes.map((dish) => dish.id) } : {};
+
+export function stationMove(line: OrderLine, listing: StoredLines | null, name: string) {
+  const dishes =
+    listing === null
+      ? null
+      : listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
+  return listing !== null &&
+    dishes !== null &&
+    dishes.every(
+      (listed) =>
+        (listed.parentLineNo ?? null) === null &&
+        listed.movable &&
+        (listed.sentAt !== null || listed.firedAt !== null),
+    )
+    ? {
+        workingOrderId: listing.orderId,
+        lineId: dishes[0]!.id,
+        ...lineIdsOf(dishes),
+        name,
+        stationId: dishes[0]!.stationId,
+        counter: true as const,
+      }
+    : null;
+}
 
 /** A row of several portions is cancelled as one target over all of them. */
 export function dishesTarget(
