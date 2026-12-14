@@ -38,6 +38,8 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace, written } from "./testing/split-after-print-fixture.js";
+import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -1080,5 +1082,50 @@ describe("Print the bill's receipt", () => {
 
     expect(second).toEqual(first);
     expect(await jobsOf(first.saleId)).toHaveLength(1);
+  });
+});
+
+describe("a bill reopened in place", () => {
+  async function reopened(): Promise<Party> {
+    const party = await seatedWith(venue, "Small beer");
+    await printOrderForTest(deps(), venue.cfg, party.tabId, venue.operatorId);
+    const answer = await reopenInPlace(venue, party.tabId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return party;
+  }
+
+  it("Print the bill is refused bill.reopened, issuing nothing", async () => {
+    const party = await reopened();
+    const before = written(venue);
+
+    await expect(end(party)).rejects.toMatchObject({
+      code: "bill.reopened",
+      params: { workingOrderId: party.tabId },
+    });
+
+    expect(written(venue)).toEqual(before);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
+  it("issueUnpaidInvoice refuses bill.reopened, issuing nothing", async () => {
+    const party = await reopened();
+    const before = written(venue);
+
+    await expect(
+      inTx(venue, async (tx) =>
+        issueUnpaidInvoice(
+          tx,
+          venue.backend,
+          venue.cfg,
+          await priceForIssuance(tx, venue.clock, venue.backend, venue.cfg, party.tabId, {
+            asked: true,
+          }),
+          venue.operatorId,
+          testTradingAdmission(),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "bill.reopened", params: { workingOrderId: party.tabId } });
+
+    expect(written(venue)).toEqual(before);
   });
 });
