@@ -1429,6 +1429,10 @@ qué significa cada color y borde de las mesas.
 En el móvil o en la caja, con una ventana abierta en **Mesas**, o en el **Mostrador** cuando no se
 muestra **Pagado**, Atrás la cierra y te deja en la misma pantalla.
 
+Busca **Retraso** en ámbar para saber qué mesa o pedido de mostrador revisar. Aparece cuando un
+plato alcanza el límite de su estación (**Demora a partir de**). **Platos en camino** en gris
+indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
+
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
 preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En

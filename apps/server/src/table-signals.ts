@@ -13,6 +13,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import {
   classifyBand,
+  type StationThresholds,
   worstBand,
   compareStationNames,
   optionAnswersKey,
@@ -252,6 +253,16 @@ function stationCollection(
   return { dishes, items: stationItems.length > 0 ? allItems : null, stationItems };
 }
 
+// The floor reserves warm for “Food on its way”. Its amber Late starts at the
+// station's first warning, even when that comes before the grey interval.
+export function floorWaitBand(line: StationThresholds & { queuedAt: string }, nowMs: number) {
+  return classifyBand(Date.parse(line.queuedAt), nowMs, {
+    warmAfterMinutes: 5,
+    overdueAfterMinutes: line.warmAfterMinutes,
+    forgottenAfterMinutes: line.forgottenAfterMinutes,
+  });
+}
+
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
 function kitchenSignals(
   lines: readonly KitchenLine[],
@@ -302,12 +313,13 @@ function kitchenSignals(
     }
     signals.push({ kind: "ready", byStation });
   }
-  const band = worstBand(lines.map((line) => classifyBand(Date.parse(line.queuedAt), nowMs, line)));
+  const band = worstBand(lines.map((line) => floorWaitBand(line, nowMs)));
   if (band !== "fresh") signals.push({ kind: "long_wait", band });
   return signals;
 }
 
 export interface CounterPreparationTiming {
+  /** The floor's Late starts at the station's first warning (warmAfterMinutes). */
   overdueAt: number;
   forgottenAt: number;
   forgottenStationName: string;
@@ -327,10 +339,7 @@ function counterPreparationTiming(
         ? { forgottenAt, forgottenStationName: line.stationName }
         : { forgottenAt: timing.forgottenAt, forgottenStationName: timing.forgottenStationName };
     timing = {
-      overdueAt: Math.min(
-        timing?.overdueAt ?? Infinity,
-        queuedAt + line.overdueAfterMinutes * 60_000,
-      ),
+      overdueAt: Math.min(timing?.overdueAt ?? Infinity, queuedAt + line.warmAfterMinutes * 60_000),
       ...firstForgotten,
     };
   }

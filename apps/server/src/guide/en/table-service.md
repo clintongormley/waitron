@@ -1345,6 +1345,10 @@ colour and border means.
 On a phone or a till, with a window open on **Tables**, or on **Counter** when **Paid** is not
 showing, Back closes the window and keeps you on the same screen.
 
+Look for **Late** in amber to see which table or counter order to check. It appears when a dish
+reaches its station’s **Late after** time. Grey **Food on its way** means the table has waited
+at least five minutes and no dish is late.
+
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
 dot in either place means an order is late. Look under **Jobs** for the order number and

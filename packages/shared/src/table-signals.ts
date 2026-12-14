@@ -18,8 +18,8 @@ export type TableSignal =
   /** Ready food left to serve, counted as items at each station. */
   | { kind: "ready"; byStation: ReadyAtStation[] }
   /**
-   * The worst waiting band over dishes still to serve that were fired or are waiting for the pass,
-   * each against its own station; one waiting for the pass is timed from when it was asked for.
+   * On the floor, warm starts at five minutes and overdue at the station's first warning.
+   * A dish waiting for the pass ages from when it was asked for.
    */
   | { kind: "long_wait"; band: "warm" | "overdue" | "forgotten" }
   /**

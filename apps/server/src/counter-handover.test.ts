@@ -1044,7 +1044,7 @@ describe("GET /api/orders/counter-waiting", () => {
     expect(await waitingRow(id)).toMatchObject({
       sentAt: earlier,
       preparationTiming: {
-        overdueAt: Date.parse("2026-12-09T12:15:00Z"),
+        overdueAt: Date.parse("2026-12-09T12:10:00Z"),
         forgottenAt: Date.parse("2026-12-09T12:19:00Z"),
         forgottenStationName: "Cold bar",
       },

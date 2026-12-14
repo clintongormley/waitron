@@ -56,6 +56,7 @@ export interface OrderPreviewItem {
   extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }
 export interface CounterPreparationTiming {
+  /** The floor's Late starts at the station's first warning (warmAfterMinutes). */
   overdueAt: number;
   forgottenAt: number;
   forgottenStationName: string;

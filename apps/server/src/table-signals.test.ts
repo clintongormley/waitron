@@ -617,7 +617,7 @@ describe("the floor's attention signals", () => {
     await order(v, tabId, "Burger");
 
     await queuedAgo(v, tabId, 6);
-    expect((await floorRow(v, table2)).signals).toEqual([{ kind: "long_wait", band: "warm" }]);
+    expect((await floorRow(v, table2)).signals).toEqual([{ kind: "long_wait", band: "overdue" }]);
 
     await queuedAgo(v, tabId, 20);
     expect((await floorRow(v, table2)).signals).toEqual([{ kind: "long_wait", band: "forgotten" }]);
@@ -1279,10 +1279,15 @@ describe("the counter's tab list", () => {
       .finally(() => prepare.mockRestore());
     expect(statements.filter((statement) => statement.includes('"signal_dish"'))).toHaveLength(1);
     expect(preparing?.preparationTiming).toEqual({
-      overdueAt: Date.parse("2026-12-05T10:16:00.000Z"),
+      overdueAt: Date.parse("2026-12-05T10:11:00.000Z"),
       forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),
       forgottenStationName: "Barra",
     });
+    await inTx(v, (tx) =>
+      tx.update(kitchenStations).set({ warmAfterMinutes: 3 }).where(eq(kitchenStations.id, bar)),
+    );
+    const changed = (await listHeldOrders({ db: v.db })).find((row) => row.id === counterBill);
+    expect(changed?.preparationTiming?.overdueAt).toBe(Date.parse("2026-12-05T10:09:00.000Z"));
     await makeReady(v, counterBill, "Caña");
     await queuedAgo(v, counterBill, 20);
 
