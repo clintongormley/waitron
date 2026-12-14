@@ -9,7 +9,10 @@ import {
   MASTER_KEY,
   binding,
   clock,
+  fakeBox,
   instant,
+  observation,
+  observationKey,
   selected,
   selection,
 } from "../testing/recovery-hour-fixtures.js";
@@ -28,17 +31,9 @@ afterEach(() => {
   hosts.splice(0).forEach((host) => host.remove());
   vi.restoreAllMocks();
 });
-/** The box: a challenge, an internet reading, then each queued answer to `select` in turn. */
-function box(answers: unknown[] = [waiting, selected], decision: unknown = clock): Prepare {
-  return vi.fn(async (request: { proposal: unknown }) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge")
-      return { id: "challenge", boxInstantMs: instant, expiresInMs: 5000 };
-    if (action === "compare-clocks") return { id: "comparison", clock: decision };
-    if (action === "select") return answers.length > 1 ? answers.shift() : answers[0];
-    throw new Error("unexpected proposal");
-  });
-}
+/** The box, by default asking for a wait before it chooses the minute. */
+const box = (answers: unknown[] = [waiting, selected], decision?: unknown): Prepare =>
+  fakeBox(answers, decision);
 async function mount(prepare: Prepare, options: { locale?: string; parent?: HTMLElement } = {}) {
   const host = options.parent ?? document.createElement("main");
   applyTokens(host);
@@ -62,6 +57,67 @@ const text = (el: LitElement) => el.shadowRoot!.textContent!.replace(/\s+/g, " "
 const timer = (el: LitElement) => el.shadowRoot!.querySelector("[role=timer]")?.textContent?.trim();
 const actions = (prepare: Prepare) =>
   prepare.mock.calls.map(([r]) => (r.proposal as { action: string }).action);
+/** The box cannot check its time; after Confirm the time it refuses the minute as not later. */
+function refusedAfterConfirm(hold?: Promise<void>): Prepare {
+  let compared = 0;
+  return vi.fn(async (request: { proposal: unknown }) => {
+    const action = (request.proposal as { action: string }).action;
+    if (action === "clock-challenge")
+      return { id: "challenge", boxInstantMs: instant, expiresInMs: 5000 };
+    if (action === "compare-clocks") {
+      compared += 1;
+      if (compared > 1) await hold;
+      return { id: `comparison-${compared}`, clock: noInternet };
+    }
+    if (action === "select")
+      throw { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } };
+    throw new Error("unexpected proposal");
+  });
+}
+/**
+ * The box cannot check its time. After Confirm the time it answers `afterConfirm`: the minute
+ * refused as not later, or no second clock. After Check again it reads `again` and asks for a wait.
+ */
+function confirmThen(afterConfirm: "later" | "second-clock", again: unknown = clock): Prepare {
+  let compared = 0;
+  let selects = 0;
+  return vi.fn(async (request: { proposal: unknown }) => {
+    const action = (request.proposal as { action: string }).action;
+    if (action === "clock-challenge")
+      return { id: "challenge", boxInstantMs: instant, expiresInMs: 5000 };
+    if (action === "compare-clocks") {
+      compared += 1;
+      if (compared === 2 && afterConfirm === "second-clock")
+        return {
+          id: "comparison-2",
+          clock: {
+            ...noInternet,
+            usable: noInternet.usable.filter((r) => r.source === "box"),
+            secondClock: false,
+          },
+        };
+      return { id: `comparison-${compared}`, clock: compared > 2 ? again : noInternet };
+    }
+    if (action === "select") {
+      selects += 1;
+      if (selects === 1)
+        throw { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } };
+      return waiting;
+    }
+    throw new Error("unexpected proposal");
+  });
+}
+/** Focuses the clock question's own Confirm the time button and presses Enter on it. */
+async function pressConfirm(el: Entry) {
+  const confirm = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector<LitElement>("[data-test=confirm-time]");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await confirm.updateComplete;
+  confirm.shadowRoot!.querySelector("button")!.focus();
+  await userEvent.keyboard("{Enter}");
+}
 function events(el: HTMLElement, type: string) {
   const seen: unknown[] = [];
   el.addEventListener(type, (event) => seen.push((event as CustomEvent).detail));
@@ -141,6 +197,20 @@ describe("automatic restore", () => {
     });
     expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
     expect(text(el)).not.toContain("A-0CSQW");
+    expect(actions(prepare)).toEqual([
+      "clock-challenge",
+      "compare-clocks",
+      "select",
+      "clock-challenge",
+      "compare-clocks",
+      "select",
+    ]);
+    for (const [request] of prepare.mock.calls)
+      expect(request.context).toEqual({
+        selectedSourceId: selection.sourceId,
+        oldBoxGone: true,
+        soleRecovery: true,
+      });
   });
 
   it("draws no ticks, key field, venue details or step buttons", async () => {
@@ -158,27 +228,15 @@ describe("automatic restore", () => {
   });
 
   it("draws no invoices seen on this device, which the page shows itself", async () => {
-    const key = `waitron.invoiceEvidence.v1:${JSON.stringify([selection.taxId, selection.environment, "A-0CNNY"])}`;
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        taxpayerId: selection.taxId,
-        environment: selection.environment,
-        series: "A-0CNNY",
-        invoiceNumber: "A-0CNNY/9007199254740993",
-        issuedDate: "2026-10-16",
-        recordEvidence: "A".repeat(64),
-      }),
-    );
+    localStorage.setItem(observationKey, JSON.stringify(observation));
     try {
       fakeClock();
       const el = await mount(box());
       await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
       expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).toBeNull();
       expect(text(el)).not.toContain("9007199254740993");
     } finally {
-      localStorage.removeItem(key);
+      localStorage.removeItem(observationKey);
     }
   });
 
@@ -215,6 +273,36 @@ describe("automatic restore", () => {
     await vi.waitFor(() => expect(named).toEqual([{}]));
   });
 
+  it("a key refused after the wait stops the run", async () => {
+    fakeClock();
+    let challenges = 0;
+    const answers = box();
+    const prepare: Prepare = vi.fn(async (request) => {
+      if ((request.proposal as { action: string }).action === "clock-challenge") challenges += 1;
+      if (challenges > 1)
+        throw { code: "promotion.break_glass_invalid", params: { keyName: "2026-12-01 · QF7M" } };
+      return answers(request);
+    });
+    const el = await mount(prepare);
+    const refused = events(el, "recovery-key-refused");
+    const ready = events(el, "recovery-ready");
+    await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
+    vi.advanceTimersByTime(92_000);
+    await vi.waitFor(() => expect(refused).toEqual([{ keyName: "2026-12-01 · QF7M" }]));
+    const sent = prepare.mock.calls.length;
+    expect(actions(prepare)).toEqual([
+      "clock-challenge",
+      "compare-clocks",
+      "select",
+      "clock-challenge",
+    ]);
+    vi.advanceTimersByTime(120_000);
+    await el.updateComplete;
+    expect(prepare).toHaveBeenCalledTimes(sent);
+    expect(refused).toHaveLength(1);
+    expect(ready).toHaveLength(0);
+  });
+
   it("clear() stops the run", async () => {
     fakeClock();
     const prepare = box();
@@ -238,6 +326,32 @@ describe("automatic restore", () => {
     await Promise.resolve();
     expect(removed).toHaveBeenCalledTimes(goneSent);
     expect(goneReady).toHaveLength(0);
+  });
+
+  it("an entry cleared while it reports the chosen minute tells the page nothing is ready", async () => {
+    fakeClock();
+    let chosen = false;
+    const answers = box();
+    const prepare: Prepare = vi.fn(async (request) => {
+      const answer = await answers(request);
+      chosen = answer === selected;
+      return answer;
+    });
+    const el = await mount(prepare);
+    const ready = events(el, "recovery-ready");
+    let cleared = 0;
+    el.addEventListener("recovery-invalid", () => {
+      if (!chosen) return;
+      chosen = false;
+      cleared += 1;
+      el.clear();
+    });
+    await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
+    vi.advanceTimersByTime(92_000);
+    await vi.waitFor(() => expect(cleared).toBe(1));
+    await el.updateComplete;
+    expect(ready).toHaveLength(0);
+    expect(el.readCredentials()).toBeNull();
   });
 
   it("a failed step offers Try again", async () => {
@@ -282,6 +396,96 @@ describe("automatic restore", () => {
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
     expect(timer(el)).toBe("1:29");
+  });
+
+  it("Confirm the time pressed from the keyboard hands focus to the countdown that replaces it", async () => {
+    fakeClock();
+    const el = await mount(box([waiting, selected], noInternet));
+    await pressConfirm(el);
+    await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
+    const status = el.shadowRoot!.querySelector<HTMLElement>("[data-test=hour-wait] [role=status]");
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(status));
+    expect(status!.textContent!.trim()).toBe(
+      "The box needs a short wait to make new invoice numbers.",
+    );
+  });
+
+  it("Confirm the time refused hands focus to the Check again that replaces it", async () => {
+    const el = await mount(refusedAfterConfirm());
+    await pressConfirm(el);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=minute-not-later]")).not.toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(
+        el.shadowRoot!.querySelector("[data-test=compare]"),
+      ),
+    );
+  });
+
+  it.each([
+    ["a countdown", clock, "[data-test=hour-wait] [role=status]"],
+    ["the clock question again", noInternet, "[data-test=clock-confirm] [role=status]"],
+  ] as const)(
+    "Check again pressed from the keyboard hands focus to %s that replaces it",
+    async (_answer, again, selector) => {
+      fakeClock();
+      const el = await mount(confirmThen("later", again));
+      await pressConfirm(el);
+      const compare = el.shadowRoot!.querySelector<LitElement>("[data-test=compare]")!;
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(compare));
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(selector)),
+      );
+    },
+  );
+
+  it("Confirm the time answered with the wait for a second clock hands focus to that wait", async () => {
+    const el = await mount(confirmThen("second-clock"));
+    await pressConfirm(el);
+    const status = "[data-test=clock-wait] [role=status]";
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(status)).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(status)),
+    );
+  });
+
+  it("answering which time is correct hands focus to the Check again left", async () => {
+    const el = await mount(box([selected], { ...clock, disagreement: true }));
+    const choice = await vi.waitFor(() => {
+      const found = el.shadowRoot!.querySelector<HTMLElement>("[data-test=server-correct]");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await userEvent.click(choice);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(
+        el.shadowRoot!.querySelector("[data-test=compare]"),
+      ),
+    );
+  });
+
+  it("focus moved elsewhere while Confirm the time is answered stays there", async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    const el = await mount(refusedAfterConfirm(hold));
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    hosts.push(elsewhere);
+    await pressConfirm(el);
+    elsewhere.focus();
+    release();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=compare]")).not.toBeNull(),
+    );
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("an automatic entry leaves nothing unsaved", async () => {

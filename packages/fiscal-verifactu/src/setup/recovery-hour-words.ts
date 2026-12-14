@@ -317,7 +317,7 @@ const restoreWaitCa = {
   whyWait: "El servidor necessita una breu espera per crear els números de factura nous.",
   continuesIn: "La restauració comença sola d’aquí a",
 };
-const restoreWaitValencia = {
+export const restoreWaitValencia = {
   whyWait: "El servidor necessita una breu espera per a crear els números de factura nous.",
   continuesIn: "La restauració comença sola d’ací a",
 };

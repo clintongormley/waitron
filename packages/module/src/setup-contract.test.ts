@@ -1,8 +1,8 @@
-import type { SetupContribution } from "./setup-contract.js";
-
-type RecoveryContext = Parameters<NonNullable<SetupContribution["createRecovery"]>>[0];
+import { describe, expectTypeOf, it } from "vitest";
+import type { ModuleRecoveryContext } from "./setup-contract.js";
 
 describe("createRecovery's context", () => {
+  // Type checks only: `tsc --noEmit` fails on them, and on an unused `@ts-expect-error` directive.
   it("takes the page's ticks only with the page's master key", () => {
     const base = {
       locale: "en",
@@ -13,21 +13,24 @@ describe("createRecovery's context", () => {
         timeZone: "Europe/Madrid",
         taxId: "B12345678",
         environment: "preproduction" as const,
+        nodeId: "node-1",
         keyName: "key",
       },
-      binding: { operationId: "op", sourceId: "source", challenge: "c" },
+      binding: {
+        module: "fiscal-verifactu",
+        action: "restore",
+        eventId: "event",
+        sourceId: "source",
+        targetNodeId: "node-1",
+      },
       prepare: async () => undefined,
-    } as unknown as Omit<RecoveryContext, "masterKey" | "confirmed">;
+    };
     const confirmed = { oldBoxGone: true, soleRecovery: true };
-    const automatic: RecoveryContext = { ...base, masterKey: "key", confirmed };
-    const manual: RecoveryContext = { ...base };
-    // `tsc --noEmit` fails with "Unused '@ts-expect-error' directive" if the type ever accepts it.
+    expectTypeOf({ ...base, masterKey: "key", confirmed }).toExtend<ModuleRecoveryContext>();
+    expectTypeOf({ ...base, masterKey: "key" }).toExtend<ModuleRecoveryContext>();
+    expectTypeOf(base).toExtend<ModuleRecoveryContext>();
     // @ts-expect-error the ticks without the master key that authorises them
-    const unkeyed: RecoveryContext = { ...base, confirmed };
-    expect([automatic, manual, unkeyed].map((context) => context.confirmed !== undefined)).toEqual([
-      true,
-      false,
-      true,
-    ]);
+    const unkeyed: ModuleRecoveryContext = { ...base, confirmed };
+    void unkeyed;
   });
 });

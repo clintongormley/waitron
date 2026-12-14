@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { checkVenueStrings } from "./check-venue.js";
 import { clockWaitStrings } from "./clock-wait.js";
+import { deviceInvoicesWords } from "./device-invoices-words.js";
 import { firstHourStrings } from "./first-hour.js";
-import { promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
+import { promotionWords, recoveryHourStrings, restoreWaitWords } from "./recovery-hour-words.js";
 import { fiscalSetupStrings } from "./strings.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
@@ -30,6 +31,8 @@ function texts(): [string, string][] {
   collect(firstHourStrings, "firstHour", out);
   collect(recoveryHourStrings, "recoveryHour", out);
   collect(promotionWords, "promotion", out);
+  collect(restoreWaitWords, "restoreWait", out);
+  collect(deviceInvoicesWords, "deviceInvoices", out);
   collect(fiscalSetupStrings, "fiscalSetup", out);
   collect(MASTER_KEY_FIELD_WORDS, "masterKeyField", out);
   for (const locale of ["en", "es"] as const)
@@ -54,6 +57,8 @@ it("reads every table", () => {
     "firstHour.en.packLead",
     "recoveryHour.en.heading",
     "promotion.emergency.en.secondClockDo",
+    "restoreWait.es.whyWait",
+    "deviceInvoices.en.hint",
     "masterKeyField.es.elsewhere()",
   ])
     expect(paths).toContain(expected);

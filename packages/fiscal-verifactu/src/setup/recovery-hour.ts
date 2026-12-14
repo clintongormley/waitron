@@ -8,6 +8,10 @@ import {
   type MasterKeyChangeDetail,
   type MasterKeyInputCopy,
 } from "@waitron/ui";
+import {
+  readInvoiceEvidenceReport,
+  type InvoiceEvidence,
+} from "@waitron/fiscal/src/invoice-evidence.js";
 import "./device-invoices.js";
 import { countryNameFor } from "@waitron/country-packs";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
@@ -70,7 +74,7 @@ function focusNewAsk(host: HTMLElement, root: ShadowRoot, target: HTMLElement): 
   else focusNewScreen(root, target);
 }
 const isEmergency = (context: Context) => isPromotion(context) && context.scenario === "emergency";
-/** A restore whose page holds the ticks: this entry asks nothing and runs by itself. */
+/** A restore whose page holds the ticks and the key, so this entry starts by itself. */
 const isAutomaticRestore = (
   context: Context,
 ): context is RecoveryContext & { confirmed: NonNullable<RecoveryContext["confirmed"]> } =>
@@ -111,18 +115,7 @@ export class RecoveryHourEntry extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
-      dl:not(.details) {
-        display: grid;
-        gap: var(--wt-space-2);
-        margin-block: var(--wt-space-3);
-      }
-      dl:not(.details) dd {
-        margin: 0;
-      }
-      dl:not(.details) dt {
-        color: var(--wt-color-text-muted);
-      }
-      :host([automatic]) [data-test="remaining"] {
+      :host([restore-countdown]) [data-test="remaining"] {
         display: block;
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
@@ -157,9 +150,11 @@ export class RecoveryHourEntry extends LitElement {
   #seriesShown = false;
   #clockAsked = false;
   #clockAnswered = false;
-  /** The emergency step's problem and answer as last drawn, and whether focus was last inside it. */
+  /** The automatic step's problem and answer as last drawn, and whether focus was last inside it. */
   #clockShown = "";
   #focusInside = false;
+  /** The control in this step that last had focus, kept after focus falls from it. */
+  #focused?: Element;
   #confirmed = false;
   @state() private continued = false;
   #timeConfirmedBy?: "internet" | "person";
@@ -167,16 +162,25 @@ export class RecoveryHourEntry extends LitElement {
     return this.#timeConfirmedBy;
   }
   /**
-   * An emergency switch checks the clocks by itself when connected or given a new context. A
+   * An automatic entry checks the clocks by itself when connected or given a new context. A
    * `clear()` alone does not: the page clears a step it is about to discard.
    */
   #autoStart = false;
+  #observations: readonly InvoiceEvidence[] = [];
+  #observationsStale = true;
+  /** Another tab of this browser, such as the till, may keep an invoice while the review is open. */
+  #storageChanged = () => {
+    this.#observationsStale = true;
+    this.requestUpdate();
+  };
   constructor() {
     super();
     this.addEventListener("focusin", () => (this.#focusInside = true));
   }
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("storage", this.#storageChanged);
+    this.#observationsStale = true;
     this.#register();
     this.#autoStart = true;
     this.requestUpdate();
@@ -187,6 +191,17 @@ export class RecoveryHourEntry extends LitElement {
       this.clear();
       this.#autoStart = true;
       this.ownKeyAsked = false;
+      this.#observationsStale = true;
+    }
+    if (this.#observationsStale) {
+      this.#observationsStale = false;
+      this.#observations =
+        isPromotion(this.context) || isAutomaticRestore(this.context)
+          ? []
+          : readInvoiceEvidenceReport({
+              taxpayerId: this.context.selection.taxId,
+              environment: this.context.selection.environment,
+            });
     }
     if (
       this.refusedField === "nodeRecoverySecret" &&
@@ -195,7 +210,7 @@ export class RecoveryHourEntry extends LitElement {
       this.context.masterKey !== undefined
     )
       this.ownKeyAsked = true;
-    this.toggleAttribute("automatic", isAutomaticRestore(this.context));
+    this.toggleAttribute("restore-countdown", isAutomaticRestore(this.context));
     this.#register();
     if (this.#autoStart && this.isConnected && isAutomatic(this.context)) {
       this.#autoStart = false;
@@ -214,21 +229,26 @@ export class RecoveryHourEntry extends LitElement {
     const root = this.shadowRoot!;
     const heading = root.querySelector<HTMLElement>("[data-test=clock-heading]");
     const compare = root.querySelector<HTMLElement>("[data-test=compare]");
-    const answered = isEmergency(this.context) && this.#wait.answered;
+    const answered = isAutomatic(this.context) && this.#wait.answered;
     const clockShown = `${this.#wait.problem?.kind}:${answered}`;
     const fallen = focusFallen();
+    const removed = this.#focused !== undefined && !this.#focused.isConnected;
     if (heading && !this.#clockAsked) focusNewAsk(this, root, heading);
     else if (answered && !this.#clockAnswered) focusNewScreen(root, compare);
     // A change that removed what had focus in the step hands focus to what the step now offers.
     else if (
-      isEmergency(this.context) &&
-      clockShown !== this.#clockShown &&
+      isAutomatic(this.context) &&
+      (clockShown !== this.#clockShown || (isAutomaticRestore(this.context) && removed)) &&
       fallen &&
       this.#focusInside
     ) {
-      // An emergency step has no title, so with neither heading nor button the sentence that the
-      // venue cannot start takes focus.
-      const sentence = root.querySelector<HTMLElement>("[data-test=minute-in-use]");
+      // An automatic step has no title, so with neither heading nor button the sentence explaining
+      // what failed takes focus; on a restore, the first status sentence the step now shows.
+      const sentence = root.querySelector<HTMLElement>(
+        isAutomaticRestore(this.context)
+          ? "[data-test=check-venue] [role=status]"
+          : "[data-test=minute-in-use]",
+      );
       if (sentence) sentence.tabIndex = -1;
       const target = heading ?? compare ?? sentence;
       // A button drawn by this update has no inner button to take focus until it has drawn too.
@@ -240,8 +260,13 @@ export class RecoveryHourEntry extends LitElement {
     this.#clockAsked = heading !== null;
     this.#clockAnswered = answered;
     this.#clockShown = clockShown;
-    if (root.activeElement !== null) this.#focusInside = true;
-    else if (!fallen) this.#focusInside = false;
+    if (root.activeElement !== null) {
+      this.#focusInside = true;
+      this.#focused = root.activeElement;
+    } else if (!fallen) {
+      this.#focusInside = false;
+      this.#focused = undefined;
+    }
   }
   #register(): void {
     if (this.context !== undefined && isAutomaticRestore(this.context)) {
@@ -262,6 +287,7 @@ export class RecoveryHourEntry extends LitElement {
     }
   }
   override disconnectedCallback(): void {
+    window.removeEventListener("storage", this.#storageChanged);
     this.clear();
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -432,12 +458,13 @@ export class RecoveryHourEntry extends LitElement {
     );
   }
   #request(context: RecoveryContext) {
+    const statements = this.#statements;
     return {
       binding: { ...context.binding },
       context: {
         selectedSourceId: context.selection.sourceId,
-        oldBoxGone: this.#statements.oldBoxGone,
-        soleRecovery: this.#statements.soleRecovery,
+        oldBoxGone: statements.oldBoxGone,
+        soleRecovery: statements.soleRecovery,
       },
       nodeRecoverySecret: this.#key!,
     };
@@ -530,7 +557,8 @@ export class RecoveryHourEntry extends LitElement {
         this.busy = false;
         this.sending = undefined;
         this.#notify();
-        if (ready)
+        // A listener to that notice may have cleared this step.
+        if (ready && current())
           this.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
       }
     }
@@ -555,7 +583,7 @@ export class RecoveryHourEntry extends LitElement {
     const promote = isPromotion(context);
     const emergencyWords = isEmergency(context) ? emergencyClockWords[locale] : undefined;
     const emergency = emergencyWords !== undefined;
-    const quiet = emergency || isAutomaticRestore(context);
+    const quiet = isAutomatic(context);
     const baseWords = recoveryHourStrings[locale];
     const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[locale];
     const words = promote
@@ -574,6 +602,7 @@ export class RecoveryHourEntry extends LitElement {
           ] as const,
           ...(isAutomaticRestore(context) ? restoreWaitWords[locale] : {}),
         };
+    const observations = this.#observations;
     const zone = classifySavedTimeZone(promote ? context.timeZone : context.selection.timeZone);
     const displayZone = zone.kind === "valid" ? zone.timeZone : "UTC";
     const clock = this.comparison?.clock;
@@ -624,16 +653,14 @@ export class RecoveryHourEntry extends LitElement {
         ${
           promote || isAutomaticRestore(context)
             ? nothing
-            : html`<vf-device-invoices
-                .locale=${locale}
-                .taxId=${context.selection.taxId}
-                .environment=${context.selection.environment}
-              ></vf-device-invoices>`
-        }
-        ${
-          promote || quiet
-            ? nothing
             : html`${
+                  observations.length === 0
+                    ? nothing
+                    : html`<vf-device-invoices
+                        .locale=${locale}
+                        .observations=${observations}
+                      ></vf-device-invoices>`
+                }${
                   this.#pageKey !== undefined
                     ? nothing
                     : html`<wt-master-key-input

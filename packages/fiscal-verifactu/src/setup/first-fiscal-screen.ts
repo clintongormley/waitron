@@ -31,7 +31,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import { fileInputCopy } from "../file-input-copy.js";
 import { fiscalSetupLocale, fiscalSetupStrings, seriesPurposeLabel } from "./strings.js";
-import { hasDeviceInvoices } from "./device-invoices.js";
+import { readInvoiceEvidenceReport } from "@waitron/fiscal/src/invoice-evidence.js";
+import "./device-invoices.js";
 
 type Context = {
   status: string;
@@ -567,11 +568,11 @@ export const FISCAL_SETUP: SetupContribution = {
     return element;
   },
   createRecoveryEvidence({ locale, taxId, environment }) {
-    if (!hasDeviceInvoices({ taxId, environment })) return null;
+    const observations = readInvoiceEvidenceReport({ taxpayerId: taxId, environment });
+    if (observations.length === 0) return null;
     const element = document.createElement("vf-device-invoices");
     element.locale = locale;
-    element.taxId = taxId;
-    element.environment = environment;
+    element.observations = observations;
     return element;
   },
   createPromotion(context) {
