@@ -137,13 +137,16 @@ it("fits the Spanish held course and its actions on one line at 390 px", async (
   const fire = inside(el, '[data-group-fire="g3"]');
   const more = inside(el, '[data-group-more="g3"]');
   expect(title.textContent).toContain(mains.name);
-  const words = title.querySelector(".course-name")!.getBoundingClientRect();
+  const text = document.createRange();
+  text.selectNodeContents(title);
+  const words = text.getBoundingClientRect();
   const marker = title
     .closest("wt-course-heading")!
     .shadowRoot!.querySelector(".course-toggle > span")!
     .getBoundingClientRect();
   const fireBox = fire.getBoundingClientRect();
   expect(Math.min(fireBox.width, fireBox.height)).toBeGreaterThanOrEqual(44);
+  expect(words.height).toBeLessThan(fireBox.height / 2);
   expect(words.bottom).toBeGreaterThan(marker.top);
   expect(words.top).toBeLessThan(marker.bottom);
   expect(words.top).toBeGreaterThanOrEqual(fireBox.top);

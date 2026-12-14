@@ -1606,6 +1606,8 @@ async function openSetMenuDiscount(
   expect(
     order.getByRole("dialog", { name: "Discount a set menu", exact: true }).elements(),
   ).toHaveLength(1);
+  const heading = order.getByRole("heading", { name: "Discount a set menu", exact: true });
+  await expect.element(heading).toBeVisible();
   await userEvent.click(order.getByRole("button", { name: /Daily menu 2/ }));
   await flush(el);
   const sheet = () => el.shadowRoot!.querySelector("till-discount-sheet");
