@@ -508,10 +508,17 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     expect(recordCount()).toBe(before);
   });
 
-  it("no Pay later and no Print the bill, even with a dish on it owing more than it holds", async () => {
-    const { bill, before } = await withSentDish();
+  it.each([
+    ["with a dish on it owing more than it holds", "1.50", withSentDish],
+    [
+      "once printed",
+      "0.00",
+      async () => ({ ...(await waiting({ amount: "5.00" })), before: recordCount() }),
+    ],
+  ] as const)("no Pay later and no Print the bill, %s", async (_, owed, cancelledBill) => {
+    const { bill, before } = await cancelledBill();
     const kit = deferredCloseKit(venue, "");
-    const payLater = kit.close(await kit.requestFor(bill.tabId, "1.50", bill.partyId));
+    const payLater = kit.close(await kit.requestFor(bill.tabId, owed, bill.partyId));
     expect(await refusalOf(payLater)).toMatchObject({
       code: "deferred_close.ineligible",
       params: { workingOrderId: bill.tabId, reason: "void" },
