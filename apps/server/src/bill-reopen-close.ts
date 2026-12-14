@@ -18,8 +18,8 @@ import {
   enqueueReceiptReprint,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
+import { readReceiptVersion } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import { readSettledTicket } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -83,7 +83,7 @@ export async function closeReopenedBill(
 
 /**
  * Prints the bill a close just closed on `cfg`'s receipt printer: the correction it filed, or,
- * when it filed none, a copy of the bill's receipt. Refuses `receipt.no_printer` when no receipt
+ * when it filed none, a copy of the bill's latest version. Refuses `receipt.no_printer` when no receipt
  * printer resolves.
  */
 export async function printClosedBill(
@@ -99,8 +99,8 @@ export async function printClosedBill(
       .select({ id: sales.id })
       .from(sales)
       .where(eq(sales.workingOrderId, billId));
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, billId);
-    await enqueueReceiptReprint(tx, cfg, ticket, own!.id, undefined, personId);
+    const { saleId, ticket } = await readReceiptVersion(deps.backend, tx, cfg, billId, own!.id);
+    await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)

@@ -24,6 +24,7 @@ import {
   GIVE_AWAY_REASON,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
@@ -80,6 +81,23 @@ function jobs() {
   return inTx(venue, (tx) =>
     tx.select({ id: printJobs.id, receiptCopy: printJobs.receiptCopy }).from(printJobs),
   );
+}
+
+/** The receipts printed since `was`: whose sale each prints, and its lines, spaces collapsed. */
+async function ticketsSince(was: { id: string }[]) {
+  const rows = await inTx(venue, (tx) =>
+    tx
+      .select({ id: printJobs.id, saleId: printJobs.saleId, payload: printJobs.payload })
+      .from(printJobs),
+  );
+  return rows
+    .filter((job) => !was.some(({ id }) => id === job.id))
+    .map((job) => ({
+      saleId: job.saleId,
+      lines: withoutRules(printedLines(job.payload)).map((line) =>
+        line.trim().replace(/\s+/g, " "),
+      ),
+    }));
 }
 
 async function bill(billId: string) {
@@ -217,6 +235,26 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await reopeningsOf(party.tabId)).toEqual([
       expect.objectContaining({ closedHow: "printed", correctiveSaleId: null }),
     ]);
+  });
+
+  it("prints a bill closed unchanged after an earlier close filed a change as its latest version", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    ok(await close(party.tabId, "print"));
+    const [correction] = await correctivesOf(await ownSale(party.tabId));
+    await reopen(party.tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+
+    ok(await close(party.tabId, "print"));
+
+    expect(filed()).toEqual(was.filed);
+    const [ticket, ...more] = await ticketsSince(was.jobs);
+    expect(more).toEqual([]);
+    expect(ticket!.saleId).toBe(correction!.id);
+    expect(ticket!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+    );
   });
 
   it("files a dish added to a paid bill as one substitution of the receipt for staff who only take payments, settled again at its settled time, and prints it", async () => {
