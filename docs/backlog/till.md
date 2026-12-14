@@ -749,13 +749,11 @@ match the handheld design". Six boards approved the same evening; every decision
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
-  allergies (§5) and the joined receipt (§8). Add allergies before **Kitchen closed** on the
-  [preparation check](../superpowers/plans/2026-12-12-f-a1988-counter-check.md).
+  the joined receipt (§8).
 - Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§4) with dish grips, the dish sheet, the Counter's
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
-- **Risk:** reuse the [stored Counter answer](../superpowers/plans/2026-12-13-f-a1988-counter-allergies.md) on Send and later rounds (§5).
-  The joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
+- **Risk:** The joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
 ## A2043. The Counter and the zones on a phone

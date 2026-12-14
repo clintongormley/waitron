@@ -14,7 +14,7 @@ import {
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
 import { type PinAttempts, type Override, authorize } from "@waitron/identity";
-import type { ClosedZoneConfirmation, ServiceMode } from "@waitron/module";
+import type { AllergyPatch, ClosedZoneConfirmation, ServiceMode } from "@waitron/module";
 import { AppError, normalisePartyName, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
 import { eq, and, isNull, sql, isNotNull, gt, inArray } from "drizzle-orm";
 import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-capture.js";
@@ -149,6 +149,7 @@ export async function placeOrder(
 }
 
 interface CounterRoundRequest extends OrderEditAuthority {
+  allergy?: AllergyPatch;
   label?: string;
   operatorId: string;
   submissionId: string;
@@ -181,6 +182,7 @@ export function sendCounterRound(
       revision,
       expectedEdit,
       ...wire,
+      allergy: request.allergy,
       label: request.label,
       zoneConfirmation: request.zoneConfirmation,
     },
@@ -234,6 +236,11 @@ export function sendCounterRound(
               edits: [],
               removed: [],
               fresh: request.lines,
+              allergy: request.allergy && {
+                patch: request.allergy,
+                freshIndexes: request.lines.map((_, index) => index),
+                openingRetry: false,
+              },
               customItemConfirmation: request.customItemConfirmation,
             },
             operatorId,

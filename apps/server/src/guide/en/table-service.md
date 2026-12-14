@@ -807,13 +807,14 @@ to pay, or **Send** to start preparation first if your counter offers it. Open t
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
-order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** asks about
-allergies, choose **None** or **Add allergies**. Enter each guest’s name and the allergens
+order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** or **Send** asks
+about allergies, choose **None** or **Add allergies**. Enter each guest’s name and the allergens
 they avoid, then select their dishes. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
 When your counter takes payment after sending, you can add more dishes to the sent order. Use
-**Send** to send the new round to the kitchen.
+**Send** to send the new round to the kitchen. If you recorded a guest’s allergies earlier,
+select their new dishes when prompted.
 If you've just paid for some dishes, you can pick the next dish beside **Paid** on a wide till. On
 a phone, choose **Back to** the order number, then **Menu**. The paid dishes stay on their own bill.
 Send or remove the unsent dishes before taking the next payment.

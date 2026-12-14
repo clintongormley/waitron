@@ -239,6 +239,7 @@ export interface PlaceOrderResult {
 }
 
 export interface CounterRoundRequest {
+  allergy?: AllergyPatch;
   label?: string;
   submissionId: string;
   revision: number;
