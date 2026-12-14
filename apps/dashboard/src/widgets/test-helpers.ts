@@ -745,3 +745,35 @@ export async function openCustomDates(
   await el.updateComplete;
   await filter.updateComplete;
 }
+
+/** `selector`'s matches in `root`, looking inside each `dashboard-alert-row` there too, in the order
+ * they are drawn. */
+export function inAlertRows(root: ParentNode, selector: string): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(`${selector}, dashboard-alert-row`)].flatMap(
+    (found) =>
+      found.localName === "dashboard-alert-row" && !found.matches(selector)
+        ? inAlertRows(found.shadowRoot!, selector)
+        : [found],
+  );
+}
+
+/** The focused element in `root`, or inside the `dashboard-alert-row` focused there. */
+export function focusInAlertRows(root: ShadowRoot): Element | null {
+  const active = root.activeElement;
+  return active?.localName === "dashboard-alert-row"
+    ? focusInAlertRows(active.shadowRoot!)
+    : active;
+}
+
+/** The first of `inAlertRows`, or `null`. */
+export function firstInAlertRows(root: ParentNode, selector: string): HTMLElement | null {
+  return inAlertRows(root, selector)[0] ?? null;
+}
+
+/** What `node` shows, read inside each `dashboard-alert-row` in it too. */
+export function textInAlertRows(node: Node): string {
+  if (node instanceof Element && node.localName === "dashboard-alert-row")
+    return textInAlertRows(node.shadowRoot!);
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  return [...node.childNodes].map(textInAlertRows).join("");
+}

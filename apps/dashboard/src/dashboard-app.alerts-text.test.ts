@@ -1,12 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtToast } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, timesAcrossLines } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  firstInAlertRows,
+  mountWidget,
+  textInAlertRows,
+  timesAcrossLines,
+} from "./widgets/test-helpers.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import "./dashboard-app.js";
 import { setLocale } from "./i18n/t.js";
 import { stubShellApi, type ShellLocale } from "./testing/venue-logo-fixture.js";
 import type { AlertView } from "./api/servers-api.js";
+import { areaLabel } from "./widgets/alert-format.js";
 
 const station: AlertView = {
   key: "incident:s1",
@@ -104,28 +111,31 @@ it.each([
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
     expect(scroll.scrollLeft).toBe(0);
     const box = scroll.getBoundingClientRect();
-    for (const row of table.shadowRoot!.querySelectorAll("tbody tr")) {
-      const message = row.querySelector<HTMLElement>('[part="alert-message"]')!;
-      const action = row.lastElementChild!.querySelector("wt-button")!.getBoundingClientRect();
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    for (const [index, row] of [...table.shadowRoot!.querySelectorAll("tbody tr")].entries()) {
+      const message = firstInAlertRows(row, "[data-test=alert-words]")!;
+      const details = firstInAlertRows(row, "[data-test=alert-details]")!;
+      const action = firstInAlertRows(row, '[data-test="alert-handle"]')!
+        .shadowRoot!.querySelector("button")!
+        .getBoundingClientRect();
       expect(action.left).toBeGreaterThanOrEqual(box.left);
       expect(action.right).toBeLessThanOrEqual(box.right);
-      const range = document.createRange();
-      range.selectNodeContents(message);
-      const lines = [...range.getClientRects()];
+      const linesOf = (element: HTMLElement) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()];
+      };
+      expect(linesOf(details).length).toBeGreaterThan(0);
+      const lines = [...linesOf(message), ...linesOf(details)];
       expect(lines.length).toBeGreaterThan(1);
+      const shown = textInAlertRows(row);
       for (const line of lines) {
-        expect(line.left, message.textContent!).toBeGreaterThanOrEqual(box.left);
-        expect(line.right, message.textContent!).toBeLessThanOrEqual(action.left);
+        expect(line.left, shown).toBeGreaterThanOrEqual(box.left);
+        expect(line.right, shown).toBeLessThanOrEqual(box.right);
+        expect(line.bottom, shown).toBeLessThanOrEqual(action.top);
       }
-      const area = row.children[1]!;
-      const pinnedStart = row.lastElementChild!.getBoundingClientRect().left;
-      range.selectNodeContents(area);
-      const areaLines = [...range.getClientRects()];
-      expect(areaLines.length).toBeGreaterThan(0);
-      for (const line of areaLines) {
-        expect(line.left, area.textContent!).toBeGreaterThanOrEqual(box.left);
-        expect(line.right, area.textContent!).toBeLessThanOrEqual(pinnedStart);
-      }
+      expect(details.textContent).toContain(areaLabel(alerts[index]!.area));
     }
   },
 );

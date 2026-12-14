@@ -28,6 +28,8 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  firstInAlertRows,
+  focusInAlertRows,
   menuDocument,
   mountWidget,
   streamsOver,
@@ -9081,7 +9083,7 @@ describe("alerts in the shell", () => {
         const widget = bell(el) as AlertsBell;
         widget.open();
         await flush(el);
-        const item = () => widget.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-item]")!;
+        const item = () => firstInAlertRows(widget.shadowRoot!, "[data-test=alert-item]")!;
         expect(item().textContent).toContain("A card refund of €12.50 has been waiting");
         if (closeFirst) {
           widget
@@ -9204,9 +9206,9 @@ describe("alerts in the shell", () => {
     const { el } = await mountWithPopup();
     toastButton(el, "message").focus();
     toastButton(el, "message").click();
-    const focused = bell(el)!.shadowRoot!.activeElement;
+    const focused = focusInAlertRows(bell(el)!.shadowRoot!);
     expect(focused).not.toBeNull();
-    expect(focused!.closest("wt-row-actions")).not.toBeNull();
+    expect(bell(el)!.shadowRoot!.activeElement!.closest("wt-row-actions")).not.toBeNull();
     expect(focused!.tagName.toLowerCase()).toBe("wt-button");
   });
 
@@ -9242,7 +9244,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.click();
     expect(api.markIncidentHandled).toHaveBeenCalledWith("7");
     await vi.waitFor(() => expect(countOf(el)).toBe(0));
   });
@@ -9254,7 +9256,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.click();
     await vi.waitFor(() =>
       expect(bell(el)!.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
         codeMessage("alert.not_found"),
@@ -9276,17 +9278,13 @@ describe("alerts in the shell", () => {
     bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alerts-see-all]")!.click();
     await flush(el);
     const screen = el.shadowRoot!.querySelector("dashboard-alerts-screen")!;
-    await vi.waitFor(() =>
-      expect(
-        screen
-          .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-          .shadowRoot!.querySelector("[data-test=alert-handle]"),
-      ).not.toBeNull(),
-    );
-    screen
-      .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!
-      .click();
+    const handle = () =>
+      firstInAlertRows(
+        screen.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!,
+        "[data-test=alert-handle]",
+      );
+    await vi.waitFor(() => expect(handle()).not.toBeNull());
+    handle()!.click();
     await vi.waitFor(() => expect(countOf(el)).toBe(0));
   });
 
@@ -9334,7 +9332,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("dashboard-printers-screen")).not.toBeNull();
     expect(location.pathname).toBe("/printers");
@@ -9369,7 +9367,7 @@ describe("alerts in the shell", () => {
       el
         .shadowRoot!.querySelector("dashboard-orders-screen")
         ?.shadowRoot!.querySelector("dashboard-order-detail-dialog");
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
     await vi.waitFor(() => expect(getOrder).toHaveBeenCalledExactlyOnceWith(orderId));
     expect(orderDialog()!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     expect(location.pathname).toBe(`/orders/order/${orderId}/status/open`);
@@ -9381,11 +9379,12 @@ describe("alerts in the shell", () => {
     expect(location.pathname).toBe("/orders/status/open");
     bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alerts-see-all]")!.click();
     await flush(el);
-    const goTo = () =>
-      el
+    const goTo = () => {
+      const table = el
         .shadowRoot!.querySelector("dashboard-alerts-screen")
-        ?.shadowRoot!.querySelector("[data-test=open-alerts-table]")
-        ?.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]");
+        ?.shadowRoot!.querySelector("[data-test=open-alerts-table]")?.shadowRoot;
+      return table ? firstInAlertRows(table, "[data-test=alert-go-to]") : null;
+    };
     await vi.waitFor(() => expect(goTo()).not.toBeNull());
     goTo()!.click();
     await vi.waitFor(() =>
@@ -9421,7 +9420,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    const goTo = bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]")!;
+    const goTo = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
     expect(goTo.textContent!.trim()).toBe("Go to Box status");
     goTo.click();
     await flush(el);
@@ -9454,7 +9453,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.click();
     // main.ts reports an expired session before the request's promise rejects.
     window.dispatchEvent(
       new CustomEvent("waitron-session-invalid", {
@@ -9494,8 +9493,7 @@ describe("alerts in the shell", () => {
       await flush(el);
       await (bell(el) as AlertsBell).updateComplete;
     };
-    const handle = () =>
-      bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!;
+    const handle = () => firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!;
     await flush(el);
     current = [alert("1"), alert("2")];
     liveData.invalidate([{ type: "incidents" }]);
@@ -9558,7 +9556,7 @@ describe("alerts in the shell", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!.click();
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.click();
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(getMe).toHaveBeenCalledTimes(2));
     await flush(el);
@@ -9573,7 +9571,7 @@ describe("alerts in the shell", () => {
     await (bell(el) as AlertsBell).updateComplete;
     expect(bell(el)!.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     expect(
-      bell(el)!.shadowRoot!.querySelector("[data-test=alert-handle]")!.hasAttribute("loading"),
+      firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.hasAttribute("loading"),
     ).toBe(false);
   });
 

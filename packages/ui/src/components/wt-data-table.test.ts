@@ -5555,6 +5555,44 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
   });
 });
 
+const handleColumn = {
+  key: "handle",
+  label: "Actions",
+  pinned: "end" as const,
+  cell: () => html`<wt-button>Mark handled</wt-button>`,
+};
+const withHandle = (column: DataTableColumn<Row>) => ({
+  ...phoneList,
+  columns: [columns[0]!, columns[1]!, column],
+});
+const pinnedCells = (el: WtDataTable<Row>) =>
+  el.shadowRoot!.querySelectorAll('tbody tr[data-row-key="b"] td[data-pinned="end"]');
+
+test("leaves a pinned column marked for it out of a phone row, and pins it at the end of the wide table", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(withHandle({ ...handleColumn, hiddenOnPhone: true }));
+    expect(el.hasAttribute("phone-rows")).toBe(true);
+    expect(headers(el)).toEqual(["Name"]);
+    expect(el.shadowRoot!.querySelector("tbody wt-button")).toBeNull();
+    expect(pinnedCells(el)).toHaveLength(0);
+
+    await page.viewport(1000, 844);
+    await expect.poll(() => el.hasAttribute("phone-rows")).toBe(false);
+    await el.updateComplete;
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    expect(pinnedCells(el)).toHaveLength(1);
+    expect(pinnedCells(el)[0]!.querySelector("wt-button")).not.toBeNull();
+  });
+});
+
+test("keeps a pinned column without the mark beside a phone row's details", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(withHandle(handleColumn));
+    expect(headers(el)).toEqual(["Name", "Actions"]);
+    expect(pinnedCells(el)).toHaveLength(1);
+  });
+});
+
 test("a phone branch opens from its detail control while the row keeps its own action", async () => {
   await inWindow(390, 844, async () => {
     const rowClick = vi.fn();

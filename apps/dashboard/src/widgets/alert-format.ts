@@ -1,4 +1,4 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, type IncidentSource } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
 import {
@@ -6,6 +6,7 @@ import {
   filingIncidentCaseHref,
   filingScreenId,
 } from "@waitron/dashboard-modules";
+import "@waitron/ui/src/components/wt-button.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -117,6 +118,24 @@ export function streamAlertSuggestsDiagnostics(alert: Pick<AlertView, "code" | "
   );
 }
 
+/** Which buttons an alert offers, the same wherever it is drawn. */
+export type AlertButtons = {
+  /** Mark handled, for a recorded incident. */
+  incidentId: string | null;
+  /** Go to, the screen that fixes the alert. */
+  screen: string | null;
+  /** Go to Diagnostics, where `streamAlertSuggestsDiagnostics` holds. */
+  diagnostics: boolean;
+};
+
+export function alertButtons(alert: AlertView, canOpen: (screen: string) => boolean): AlertButtons {
+  return {
+    incidentId: incidentIdOf(alert),
+    screen: screenTargetOf(alert, canOpen),
+    diagnostics: canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert),
+  };
+}
+
 export type AlertDestination = { screen: string; orderId?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
@@ -124,6 +143,55 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
   return screen === "orders" && alert.area === "invoice_delivery" && typeof orderId === "string"
     ? { screen, orderId }
     : { screen };
+}
+
+function emitFrom(event: MouseEvent, name: string, detail: object): void {
+  event.stopPropagation();
+  (event.currentTarget as HTMLElement).dispatchEvent(
+    new CustomEvent(name, { bubbles: true, composed: true, detail }),
+  );
+}
+
+/** The buttons `alertButtons` gives an alert. Mark handled sends `wt-alert-handle` and keeps a menu
+ * open; Go to sends `wt-alert-go-to`. */
+export function alertButtonTemplates(
+  alert: AlertView,
+  { incidentId, screen, diagnostics }: AlertButtons,
+  busy: boolean,
+): TemplateResult {
+  return html`${
+    incidentId === null
+      ? nothing
+      : html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-handle"
+          data-keep-open
+          ?loading=${busy}
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-handle", { incidentId, key: alert.key })}
+          >${t("alerts.mark_handled")}</wt-button
+        >`
+  }${
+    screen === null
+      ? nothing
+      : html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-go-to"
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", alertDestination(alert, screen))}
+          >${goToLabel(screen)}</wt-button
+        >`
+  }${
+    diagnostics
+      ? html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-go-to-diagnostics"
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", { screen: "diagnostics" })}
+          >${goToLabel("diagnostics")}</wt-button
+        >`
+      : nothing
+  }`;
 }
 
 /** Invalidates rather than re-watching: while another observer (the bell or the Alerts screen) holds
@@ -148,6 +216,24 @@ export function sourceLabel(alert: Pick<AlertView, "source" | "deviceId" | "devi
   return label === key ? alert.source : label;
 }
 
+/** The job sources that are an area's own place, so naming them after that area would repeat it,
+ * even where a language words the two differently. */
+const SOURCE_AREAS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    fiscal_filing: "fiscal",
+    backup: "backup",
+  } satisfies Partial<Record<IncidentSource, string>>),
+);
+
+/** Where an alert came from, left empty when that is its area itself or reads as its area. */
+export function sourceBesideArea(
+  alert: Pick<AlertView, "area" | "source" | "deviceId" | "deviceName">,
+): string {
+  if (alert.source !== undefined && SOURCE_AREAS.get(alert.source) === alert.area) return "";
+  const label = sourceLabel(alert);
+  return label === areaLabel(alert.area) ? "" : label;
+}
+
 export function areaLabel(area: string): string {
   const key = `alerts.area.${area}`;
   const label = tKit(key);
@@ -167,6 +253,11 @@ export function severityLabel(severity: AlertView["severity"]): string {
 export function formatAlertTime(iso: string | null): string {
   if (iso === null) return "";
   return formatRecentMinute(iso, currentLocale());
+}
+
+/** `formatAlertTime` for text that can only be a string: no-break spaces keep it on one line. */
+export function unbrokenAlertTime(iso: string | null): string {
+  return formatAlertTime(iso).replaceAll(" ", "\u00a0");
 }
 
 /** A screen's navigation label, under its own name or with its hyphens as underscores. */

@@ -56,6 +56,7 @@ import {
   phoneRowColumns,
   phoneRowStyles,
   renderPhoneRow,
+  type PhoneRowColumn,
   type PhoneRowSummary,
 } from "./wt-data-table-phone-row.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
@@ -86,7 +87,7 @@ registerIcons({
     "M1 2l13 12 1-1L2 1z M2 8c.7-1 1.5-1.8 2.3-2.4l1.1 1.1A2.5 2.5 0 0 0 9.3 10l1.1 1.1c-.8.3-1.6.4-2.4.4-3 0-5-1-6-3.5z M8 4c3 0 5 1 7 4-.4.7-.9 1.3-1.5 1.8l-5.8-5.8z",
 });
 
-export interface DataTableColumn<Row> {
+export interface DataTableColumn<Row> extends PhoneRowColumn {
   /** The `actions` key is reserved for a pinned row-menu column. */
   key: string;
   label: string;

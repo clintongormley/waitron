@@ -1,6 +1,11 @@
 import { page } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  firstInAlertRows,
+  mountWidget,
+  textInAlertRows,
+} from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
 import { AlertsScreen } from "../screens/alerts-screen.js";
@@ -72,13 +77,13 @@ it.each(
   } as unknown as DashboardApi;
   try {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api }, theme);
+    const table = () => el.shadowRoot!.querySelector('[data-test="open-alerts-table"]')?.shadowRoot;
     await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector('[data-test="open-alerts-table"]')?.shadowRoot?.textContent,
-      ).toContain(alertMessage(incident.code, {})),
+      expect(textInAlertRows(table() ?? document.createElement("p"))).toContain(
+        alertMessage(incident.code, {}),
+      ),
     );
-    const table = el.shadowRoot!.querySelector('[data-test="open-alerts-table"]')!;
-    const message = table.shadowRoot!.querySelector<HTMLElement>('[part="alert-message"]')!;
+    const message = firstInAlertRows(table()!, '[part="alert-message"], [data-test="alert-item"]')!;
     expect(message.textContent).not.toContain(incident.code);
     expect(message.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(width);

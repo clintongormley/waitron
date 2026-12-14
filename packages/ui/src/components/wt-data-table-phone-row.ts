@@ -12,6 +12,11 @@ export interface TablePhoneRow {
   disclosure?: { label: string; detail?: Content; description?: string };
 }
 
+export interface PhoneRowColumn {
+  /** Leaves this `pinned: "end"` column out of a phone row, for a row whose summary draws its own controls. */
+  hiddenOnPhone?: true;
+}
+
 export type PhoneRowSummary<Row> = (
   row: Row,
   context: Parameters<DataTableColumn<Row>["cell"]>[1],
@@ -48,7 +53,7 @@ export function phoneRowColumns<Row>(
       label: label ?? first.label,
       cell: (row, context) => renderPhoneRow(summary(row, context)),
     },
-    ...rest.filter((column) => column.pinned === "end"),
+    ...rest.filter((column) => column.pinned === "end" && !column.hiddenOnPhone),
   ];
 }
 
