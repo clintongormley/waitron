@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fixDay, rotaShift } from "../../test/fix-my-hours-fixtures.js";
 import { emptyRow, type FixRow } from "./fix-my-hours-rows.js";
-import { rotaShiftFilled, rotaShiftRows } from "./fix-from-rota-shift.js";
+import { rotaShiftFilled, rotaShiftRows, windowRotaButtons } from "./fix-from-rota-shift.js";
 
 const asked = (starts: string, ends: string) => ({
   ...rotaShift(starts, ends),
@@ -100,5 +100,25 @@ describe("Fix my hours rows for a rota shift never clocked", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("binds the one pill to the shift's empty times, not an open shift's empty clock-out, and counts only those times as filled", () => {
+    const dinner = asked("2026-11-26T19:00", "2026-11-26T23:30");
+    const day = { ...fixDay([["in", "2026-11-26T19:00"]]), rotaShifts: [dinner] };
+    const rows = rotaShiftRows(day, dinner);
+    expect(shown(rows)).toEqual([
+      ["in", 0, "2026-11-26", "19:00", false, false],
+      ["out", 0, "2026-11-26", "", true, true],
+      ["in", 1, "2026-11-26", "", false, true],
+      ["out", 1, "2026-11-26", "", false, true],
+    ]);
+    expect(
+      windowRotaButtons(day, rows, dinner).map(({ range, in: start, out }) => [range, start, out]),
+    ).toEqual([["19:00–23:30", 2, 3]]);
+    expect(
+      windowRotaButtons(day, rows, undefined).map(({ in: start, out }) => [start, out]),
+    ).toEqual([[0, 1]]);
+    expect(rotaShiftFilled(typed(rows, { 1: "23:30", 2: "19:00" }))).toBe(false);
+    expect(rotaShiftFilled(typed(rows, { 2: "19:00", 3: "23:30" }))).toBe(true);
   });
 });

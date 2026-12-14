@@ -103,18 +103,29 @@ describe("Fix my hours from a rota shift never clocked", () => {
     ]);
   });
 
-  it("fills a shift starting after midnight on the next day, shows its pill pressed, and refuses its clock-in beside the field", async () => {
-    const night = rotaShift("2026-11-27T00:30", "2026-11-27T03:00");
+  it("fills the shift's empty times, not an open shift clocked in at the same time, and shows the pill pressed from them", async () => {
     const el = await mount({
-      workerDay: { ...clockedLunch(), rotaShifts: [night] },
-      rotaShift: asked(night),
+      workerDay: { ...fixDay([["in", "2026-11-26T19:00"]]), rotaShifts: [dinner] },
+      rotaShift: asked(dinner),
     });
-    const sent = watch(el);
+    expect(values(el).map(([, value]) => value)).toEqual(["19:00", "", "", ""]);
     await tap(el);
-    expect(values(el).map(([, value]) => value)).toEqual(["12:05", "15:30", "00:30", "03:00"]);
+    expect(values(el).map(([, value]) => value)).toEqual(["19:00", "", "19:00", "23:30"]);
+    expect(await pressed(pills(el)[0]!)).toBe("true");
+    await fill(el, "attendanceReason", "Forgot to clock in for dinner.");
+    expect(send(el).disabled).toBe(false);
+    await tap(el);
+    expect(values(el).map(([, value]) => value)).toEqual(["19:00", "", "", ""]);
+    expect(await pressed(pills(el)[0]!)).toBe("false");
+  });
+
+  it("refuses beside the field a clock-in typed after midnight for the shift, dated the next day", async () => {
+    const el = await mount({ workerDay: clockedLunch(), rotaShift: asked(dinner) });
+    const sent = watch(el);
+    await fill(el, "attendanceTime2", "00:30");
+    await fill(el, "attendanceTime3", "03:00");
     await time(el, 2).updateComplete;
     expect(time(el, 2).helpText).toBe("Fri 27 Nov");
-    expect(await pressed(pills(el)[0]!)).toBe("true");
     await fill(el, "attendanceReason", "Covered the night.");
     send(el).click();
     await el.updateComplete;

@@ -46,6 +46,7 @@ import {
 import {
   canSendFix,
   changedTimes,
+  clockInDateByDayStart,
   clockOutsPastNextShift,
   countedRows,
   emptyRow,
@@ -57,19 +58,12 @@ import {
   type FixRow,
   type TillUse,
 } from "./fix-my-hours-rows.js";
-import { rotaShiftFilled, rotaShiftRows } from "./fix-from-rota-shift.js";
-import {
-  rotaButtons,
-  rotaPillStyles,
-  rotaPills,
-  rotaPressed,
-  type RotaButton,
-} from "./fix-my-hours-rota.js";
+import { rotaShiftFilled, rotaShiftRows, windowRotaButtons } from "./fix-from-rota-shift.js";
+import { rotaPillStyles, rotaPills, rotaPressed, type RotaButton } from "./fix-my-hours-rota.js";
 import { nextDate } from "../record-dates.js";
 import type { TillUseChoice } from "./fix-from-till-use.js";
 import {
   showHiddenRefusal,
-  tillUseClockInDate,
   tillUseFields,
   tillUseFilled,
   tillUseRows,
@@ -122,6 +116,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ attribute: false }) missingKinds: ClockKind[] = [];
   /** The till use a question asks about: the window offers the choices that fit it first. */
   @property({ attribute: false }) tillUse?: TillUse;
+  /** The rota shift a question asks about: the window adds its empty times and offers its pill. */
   @property({ attribute: false }) rotaShift?: AskedRotaShift;
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
@@ -508,7 +503,8 @@ export class AttendanceCorrectionDialog extends LitElement {
         const fixDay = this.#fixDay();
         if (fixDay) {
           const asked = this.tillUse ?? this.rotaShift;
-          rows = withShiftDates(rows, fixDay.date, asked && tillUseClockInDate(fixDay.date, asked));
+          const newClockInDate = asked && clockInDateByDayStart(fixDay.date, asked);
+          rows = withShiftDates(rows, fixDay.date, newClockInDate);
           rows.forEach((candidate, i) => {
             const before = this.draft.rows[i]!;
             if (candidate.date !== before.date || candidate.time !== before.time)
@@ -821,10 +817,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             (choice) => void this.#tillUseGo(choice),
           )
         : html`${rotaPills(
-            rotaButtons(
-              this.rotaShift ? { ...worker, rotaShifts: [this.rotaShift] } : worker,
-              this.#baseline?.rows ?? [],
-            ),
+            windowRotaButtons(worker, this.#baseline?.rows ?? [], this.rotaShift),
             this.draft.rows,
             {
               locale: this.locale,

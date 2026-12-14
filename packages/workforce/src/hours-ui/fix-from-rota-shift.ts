@@ -1,8 +1,10 @@
-import type { AttendanceDayView } from "../attendance-contract.js";
-import { tillUseClockInDate } from "./fix-from-till-use-window.js";
+import type { AttendanceDayView, RotaShift } from "../attendance-contract.js";
+import { rotaButtons, rotaTimes, type RotaButton } from "./fix-my-hours-rota.js";
 import {
+  clockInDateByDayStart,
   emptyRow,
   fixMyHoursRows,
+  openedRows,
   withShiftDates,
   type AskedRotaShift,
   type FixRow,
@@ -14,7 +16,7 @@ import { validTime } from "./time.js";
 export function rotaShiftRows(day: AttendanceDayView, rotaShift: AskedRotaShift): FixRow[] {
   const rows = fixMyHoursRows(day, []);
   const dated = (all: FixRow[]) =>
-    withShiftDates(all, day.date, tillUseClockInDate(day.date, rotaShift));
+    withShiftDates(all, day.date, clockInDateByDayStart(day.date, rotaShift));
   if (!rows.some(({ original }) => original.at)) return dated(rows);
   const starts = Date.parse(rotaShift.startsAt);
   const after = rows.findIndex(
@@ -26,12 +28,32 @@ export function rotaShiftRows(day: AttendanceDayView, rotaShift: AskedRotaShift)
   return dated([...rows.slice(0, at), emptyRow("in", shift), emptyRow("out", shift), ...later]);
 }
 
+/** The indices, among the opened rows, of the empty clock-in and clock-out the window added for
+ * the rota shift: the one clock-in the window opens empty, and the clock-out of its shift. */
+function rotaShiftPair(rows: FixRow[]): { in: number; out: number } | undefined {
+  const opened = openedRows(rows);
+  const asked = (row: FixRow, kind: "in" | "out") =>
+    row.kind === kind && "missingKind" in row.target;
+  const clockIn = opened.findIndex((row) => asked(row, "in"));
+  const out = opened.findIndex((row) => asked(row, "out") && row.shift === opened[clockIn]?.shift);
+  return clockIn < 0 || out < 0 ? undefined : { in: clockIn, out };
+}
+
 /** Whether the rota shift's clock-in and clock-out both hold a time. */
 export function rotaShiftFilled(rows: FixRow[]): boolean {
-  const clockIn = rows.find(({ kind, target }) => kind === "in" && "missingKind" in target);
-  const out = rows.find(
-    ({ kind, shift, target }) =>
-      kind === "out" && shift === clockIn?.shift && "missingKind" in target,
-  );
-  return !!clockIn && !!out && validTime(clockIn.time) && validTime(out.time);
+  const pair = rotaShiftPair(rows);
+  const opened = openedRows(rows);
+  return !!pair && validTime(opened[pair.in]!.time) && validTime(opened[pair.out]!.time);
+}
+
+/** The window's Rota pills: from a rota-shift question, one pill, which fills only the empty times
+ * the window added for that shift; otherwise a pill per rota shift of the day. */
+export function windowRotaButtons(
+  day: Pick<AttendanceDayView, "date" | "rotaShifts">,
+  opened: FixRow[],
+  rotaShift: RotaShift | undefined,
+): RotaButton[] {
+  if (!rotaShift) return rotaButtons(day, opened);
+  const pair = rotaShiftPair(opened);
+  return pair ? [{ ...rotaTimes(rotaShift, day.date), ...pair }] : [];
 }
