@@ -1013,7 +1013,8 @@ describe("dashboard-app", () => {
 
     expect(getMe).toHaveBeenCalledOnce();
     expect(login(el)).toBeNull();
-    expect(brandBanner(el)).not.toBeNull();
+    expect(overview(el)).not.toBeNull();
+    expect(location.pathname).toBe("/overview");
   });
 
   it("puts the account menu on the right side of the authenticated banner", async () => {
@@ -2042,7 +2043,15 @@ describe("dashboard-app", () => {
   });
 
   it("opens the ordinary email step when signed out and following an old invitation link", async () => {
-    history.replaceState(null, "", "/account?token=t1&purpose=invitation#email=old%40example.test");
+    history.replaceState(
+      { external: "retained" },
+      "",
+      "/account?token=t1&purpose=invitation&keep=1#email=old%40example.test&view=keep",
+    );
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
     const api = signedOut();
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
@@ -2052,6 +2061,9 @@ describe("dashboard-app", () => {
         'wt-input[name="email"]',
       );
     expect(email?.value).toBe("");
+    expect(location.pathname + location.search + location.hash).toBe("/account?keep=1#view=keep");
+    expect(history.state).toMatchObject({ external: "retained" });
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("treats ANY probe rejection as not-logged-in, never an unhandled rejection", async () => {

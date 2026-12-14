@@ -1434,9 +1434,22 @@ export class DashboardApp extends LitElement {
     const googleCallback = url.searchParams.get("login") === "google";
     const returnPath = consumePermissionReturn(googleCallback);
     const preference = consumeGoogleLoginPreference(googleCallback);
+    const oldInvitation =
+      url.searchParams.get("purpose") === "invitation" && url.searchParams.has("token");
+    if (oldInvitation) {
+      url.searchParams.delete("token");
+      url.searchParams.delete("purpose");
+      const fragment = new URLSearchParams(url.hash.slice(1));
+      if (fragment.has("email")) {
+        fragment.delete("email");
+        url.hash = fragment.toString();
+      }
+    }
     if (googleCallback) {
       url.searchParams.delete("login");
       if (returnPath !== undefined) url.pathname = returnPath;
+    }
+    if (googleCallback || oldInvitation) {
       const guard = navigationGuardFor(window);
       if (guard) await guard.write(url, true);
       else history.replaceState(history.state, "", url);
