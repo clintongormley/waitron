@@ -9,6 +9,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   ChangeObserver,
+  pageTitleStyles,
   TableRequestController,
   belongsToComposition,
   type DataTableColumn,
@@ -49,6 +50,7 @@ export class HandoverIntervalsScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    pageTitleStyles,
     css`
       :host {
         display: block;
@@ -56,8 +58,10 @@ export class HandoverIntervalsScreen extends LitElement {
       }
       h1,
       h2 {
-        font-size: var(--wt-font-size-lg);
         margin: 0 0 var(--wt-space-4);
+      }
+      h2 {
+        font-size: var(--wt-font-size-lg);
       }
       .returned-invoices,
       dashboard-copied-bills-list {
