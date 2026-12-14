@@ -13,7 +13,6 @@ import {
 import type { Transaction } from "@waitron/db";
 import {
   classifyBand,
-  DEFAULT_STATION_THRESHOLDS,
   type StationThresholds,
   worstBand,
   compareStationNames,
@@ -256,21 +255,12 @@ function stationCollection(
 
 // The floor reserves warm for “Food on its way”. Its amber Late starts at the
 // station's first warning, even when that comes before the grey interval.
-export function floorWaitBand(
-  line: StationThresholds & { queuedAt: string; stationName: string | null },
-  nowMs: number,
-) {
-  return classifyBand(
-    Date.parse(line.queuedAt),
-    nowMs,
-    line.stationName === null
-      ? DEFAULT_STATION_THRESHOLDS
-      : {
-          warmAfterMinutes: 5,
-          overdueAfterMinutes: line.warmAfterMinutes,
-          forgottenAfterMinutes: line.forgottenAfterMinutes,
-        },
-  );
+export function floorWaitBand(line: StationThresholds & { queuedAt: string }, nowMs: number) {
+  return classifyBand(Date.parse(line.queuedAt), nowMs, {
+    warmAfterMinutes: 5,
+    overdueAfterMinutes: line.warmAfterMinutes,
+    forgottenAfterMinutes: line.forgottenAfterMinutes,
+  });
 }
 
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
