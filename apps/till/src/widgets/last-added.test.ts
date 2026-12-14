@@ -5,7 +5,7 @@ import type { OrderLine } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { TillLastAdded } from "./last-added.js";
 import { allergenLabel } from "@waitron/shared";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
 import {
   lastAddedCount,
@@ -95,6 +95,52 @@ it.each(["weight", "fractional"])(
     expect(store.lines[0]!.quantity).toBe("0.375");
   },
 );
+const nameText = (el: TillLastAdded) => {
+  const name = el.shadowRoot!.querySelector(".last-added-name")!.cloneNode(true) as HTMLElement;
+  for (const child of [...name.children]) child.remove();
+  return name.textContent!.trim();
+};
+async function mountNotOffered(quantity: string) {
+  const store = new WorkingOrderStore();
+  const unknownUnit = {
+    id: "",
+    staffName: "",
+    staffAbbreviation: "",
+    name: {},
+    abbreviation: {},
+    precision: 3,
+    hardwareUnit: null,
+  };
+  store.addProduct({ ...dish, unit: unknownUnit }, quantity);
+  store.lines[0]!.notOffered = true;
+  const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
+  return el;
+}
+it.each([
+  ["2", "2 × Staff soup"],
+  ["1", "Staff soup"],
+])("A1913 a dish no longer offered, %s of it, reads %s in Last added", async (quantity, text) => {
+  expect(nameText(await mountNotOffered(quantity))).toBe(text);
+});
+it("A1913 a set menu's dish sold by the unit reads by the shared form in Last added", async () => {
+  const { el, store } = await mount("1");
+  store.addProduct({ ...dish, name: "Set-menu soup" }, "2", { setMenu: { id: "daily" } });
+  await el.updateComplete;
+  expect(nameText(el)).toBe("2 × Set-menu soup");
+});
+it.each([
+  ["en", "0.5 kg Staff soup"],
+  ["es", "0,5 kg Staff soup"],
+])("A1913 a weighed dish reads its amount and unit before its name in %s", async (locale, text) => {
+  const previous = currentLocale();
+  setLocale(locale);
+  try {
+    const { el } = await mount("0.500", { ...dish, pricingUnit: "weight" });
+    expect(nameText(el)).toBe(text);
+  } finally {
+    setLocale(previous);
+  }
+});
 it("shows the number of repeated extras per dish on Last added", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(dish, "2", {
