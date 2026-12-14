@@ -50,8 +50,9 @@
 
 ## Finish line
 
-Dashboard search stops matching the old label. New profiles omit the flag. An otherwise valid profile write
-with the flag gets `device_profile.invalid` with `bad_capabilities`. Existing rows keep their stored list until
+Dashboard search stops matching the old label. New profiles omit the flag.
+An otherwise valid management API request to create, copy or update a profile with the flag
+gets `device_profile.invalid` with `bad_capabilities`. Existing rows keep their stored list until
 saved. The editor reads back only known flags and a normal Save writes that list. Duplicate copies
 only known flags, preserving their order and the source row. Station and Pass still open and enforce
 the same actions.
@@ -92,14 +93,14 @@ the same actions.
    and seed-change comparisons at 3963 and 3996.
 
 Update remaining fixtures and run every changed test file. Check `rg act-as-kds apps packages`
-for the frozen Madrid captures and tests of refusal, stored inputs and the absent switch. Check the
-selected packages and types in CI.
+for the frozen Madrid captures, the expected Madrid rows and tests of refusal, stored inputs
+and the absent switch. Check the selected packages and types in CI.
 
 ## Exclusions and size
 
 Keep shared permissions, fiscal assertions, Madrid captures and manifests intact. Keep the plain JSON
 column (`packages/db/src/schema/device-profiles.ts:47–57`), with no schema rebuild, venue reset or backfill.
-Duplicate and Demo seeding keep only known flags from saved lists, including older profiles
-(watcher, 14 Dec 20:39 and 20:58). Direct writes still reject unknown flags.
+Dashboard Duplicate filters the saved list before sending it. Demo seeding filters kitchen displays
+and active Waiter starter profiles. Both keep only known flags (watcher, 14 Dec 20:39 and 20:58).
 Delete A1849 from `docs/backlog.md` in the same PR. The search found 111 lines in `*.test.ts`
 under apps and packages. Estimate +4/−10 production, +120/−115 tests and +1/−1 test support.
