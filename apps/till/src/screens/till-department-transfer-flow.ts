@@ -1,0 +1,189 @@
+import { html, nothing } from "lit";
+import type { TillApi } from "../api/client.js";
+import type { TillLiveConnection } from "../api/live-connection.js";
+import type { ServiceZoneSummary } from "../api/menu-api.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import type { FloorRead } from "../state/floor-read.js";
+import type { LateSendPrompt } from "../widgets/late-send-prompts.js";
+import type { CounterListRefresh } from "./counter-list-refresh.js";
+import {
+  DepartmentTransferMonitor,
+  type TransferSnapshot,
+} from "../state/department-transfer-monitor.js";
+import { transferLocalCopy, type TransferEntry } from "../widgets/department-transfers.js";
+
+interface Options {
+  host: { api: TillApi; isConnected: boolean; requestUpdate(): void };
+  store: WorkingOrderStore;
+  floorRead: FloorRead;
+  counterListRefresh: CounterListRefresh;
+  presentLateSend(prompt: LateSendPrompt): void;
+  live(): TillLiveConnection | undefined;
+  operatorName(): string;
+  mayWatch(): boolean;
+  operatorSession(): number;
+  counterOrderShown(): boolean;
+  sourceTransferred(tabId: string): void;
+  counterBillName(): string | undefined;
+  serviceZones(): readonly ServiceZoneSummary[];
+  logout(): void;
+  inShell(): boolean;
+}
+
+export class TillDepartmentTransferFlow {
+  readonly #options: Options;
+  constructor(options: Options) {
+    this.#options = options;
+  }
+  #monitor?: DepartmentTransferMonitor;
+  #api?: TillApi;
+  #read = 0;
+  snapshot?: TransferSnapshot;
+  #queue: boolean | TransferEntry = false;
+  readonly #copies: { label: string; lines: OrderLine[] }[] = [];
+  get hasCopies() {
+    return this.#copies.length > 0;
+  }
+  keepCopy(store: WorkingOrderStore, label: string) {
+    this.#copies.push({ label, lines: store.lines.map((line) => structuredClone(line)) });
+    this.#options.host.requestUpdate();
+  }
+  stop(): void {
+    this.#read++;
+    this.#monitor?.stop();
+    this.#monitor = undefined;
+    this.#api = undefined;
+    if (this.snapshot !== undefined || this.#queue !== false) this.#options.host.requestUpdate();
+    this.snapshot = undefined;
+    this.#queue = false;
+  }
+  get #signedIn() {
+    return this.#options.host.isConnected && this.#options.operatorName() !== "";
+  }
+  sync(): void {
+    if (!this.#signedIn || !this.#options.mayWatch()) return this.stop();
+    if (this.#monitor !== undefined && this.#api === this.#options.host.api) return;
+    this.stop();
+    const monitor = new DepartmentTransferMonitor({
+      api: this.#options.host.api,
+      live: this.#options.live(),
+      currentSource: () => this.currentTabId,
+      changed: () => {
+        const previous = this.snapshot;
+        const next = monitor.snapshot;
+        this.snapshot = next;
+        this.#options.host.requestUpdate();
+        if (!this.#signedIn || !monitor.running) return;
+        const accepted = next.sent.filter(
+          (row) =>
+            row.status === "accepted" &&
+            row.currentDepartmentId !== row.sourceDepartmentId &&
+            !previous?.sent.some((old) => old.id === row.id && old.status === "accepted"),
+        );
+        for (const row of accepted) this.#options.sourceTransferred(row.tabId);
+        const received = previous?.incoming.some(
+          (old) => !next.incoming.some((row) => row.id === old.id),
+        );
+        if (accepted.length > 0 || received) void this.#refreshTransferViews();
+      },
+      onAccessLost: (code) => {
+        if (
+          code === "department_transfer.not_allowed" ||
+          code === "device.forbidden_action" ||
+          code === "authorization.not_permitted"
+        )
+          this.stop();
+        else this.#options.logout();
+      },
+    });
+    this.#api = this.#options.host.api;
+    this.#monitor = monitor;
+    monitor.watchDepartment();
+    monitor.start();
+  }
+
+  get currentTabId(): string | undefined {
+    return this.#options.counterOrderShown() &&
+      this.#options.store.persisted &&
+      !this.#options.store.kitchenNoteScopeKey.startsWith("party:")
+      ? this.#options.store.id
+      : undefined;
+  }
+
+  async #refreshTransferViews(): Promise<void> {
+    const read = ++this.#read;
+    const session = this.#options.operatorSession();
+    const api = this.#options.host.api;
+    const replaced = () =>
+      read !== this.#read ||
+      session !== this.#options.operatorSession() ||
+      api !== this.#options.host.api;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const tablesRead = this.#options.floorRead.startTablesRead();
+    try {
+      const tables = await api.getTablesState({ signal: limit.signal });
+      if (replaced()) return;
+      this.#options.floorRead.applyTables(tablesRead, tables);
+    } catch {
+      if (replaced()) return;
+    } finally {
+      limit.done();
+    }
+    if (replaced()) return;
+    await this.#options.counterListRefresh.refreshAfterTransfer(replaced);
+  }
+
+  get incoming() {
+    return this.snapshot?.receivingAllowed === true ? this.snapshot.incoming : undefined;
+  }
+  get actionable() {
+    const transfers = this.snapshot;
+    return (
+      transfers !== undefined &&
+      (transfers.receivingAllowed === undefined ||
+        transfers.error !== undefined ||
+        transfers.incoming.length > 0 ||
+        transfers.sent.some(({ status }) => status === "pending") ||
+        transfers.notifications.length > 0 ||
+        this.currentTabId !== undefined)
+    );
+  }
+  readonly open = (event: CustomEvent<TransferEntry | null>) => {
+    this.#queue = event.detail ?? true;
+    this.#options.host.requestUpdate();
+  };
+  renderCopy() {
+    const copy = this.#copies[0];
+    return copy && this.#options.inShell()
+      ? transferLocalCopy(copy, () => {
+          this.#copies.shift();
+          this.#options.host.requestUpdate();
+        })
+      : nothing;
+  }
+  renderQueue() {
+    return this.snapshot === undefined
+      ? nothing
+      : html`<till-department-transfers
+          .currentTabId=${this.currentTabId}
+          .currentTabLabel=${this.#options.counterBillName() ?? ""}
+          .serviceZones=${this.#options.serviceZones()}
+          @transfer-changed=${() => this.#monitor?.refresh()}
+          @refresh-transfers=${() => this.#monitor?.refresh()}
+          .api=${this.#options.host.api}
+          .snapshot=${this.snapshot}
+          .showLateSendPrompt=${this.#options.presentLateSend}
+          .open=${this.#queue !== false}
+          .entry=${typeof this.#queue === "object" ? this.#queue : undefined}
+          @close-transfers=${() => {
+            this.#queue = false;
+            this.#options.host.requestUpdate();
+          }}
+          @dismiss-transfer=${(event: CustomEvent<{ requestId: string }>) => {
+            event.stopPropagation();
+            this.#monitor?.dismiss(event.detail.requestId);
+          }}
+        ></till-department-transfers>`;
+  }
+}
