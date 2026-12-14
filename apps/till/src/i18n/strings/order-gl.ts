@@ -61,7 +61,7 @@ export const galicianOrderEntry = {
   "custom_item.nowhere": "A ningures",
   "custom_item.order_sending": "Non se engadiu o artigo porque o pedido se está enviando.",
   "custom_item.price": "Prezo",
-  "custom_item.price_invalid": "Introduce un prezo superior a cero, con dous decimais como máximo",
+  "custom_item.price_invalid": "Introduce un prezo superior a cero, con dous decimais como máximo.",
   "custom_item.rate": "IVE para levar",
   "custom_item.rate_required": "Escolle o IVE para levar",
   "custom_item.rates_none": "A zona fiscal do local non ten un tipo de IVE para levar.",

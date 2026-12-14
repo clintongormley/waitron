@@ -169,7 +169,7 @@ export class TillScheduleScreen extends LitElement {
       .form {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
+        align-items: flex-start;
         gap: var(--wt-space-3);
       }
 
@@ -432,7 +432,7 @@ export class TillScheduleScreen extends LitElement {
 
   #bottomMessage(feedback: FormFeedback, errors: Errors, fields: ReadonlySet<string>): string {
     const marked = new Set(Object.keys(errors).filter((key) => fields.has(key)));
-    return feedback.message(errors, marked, t("form.fix_fields"));
+    return feedback.message(errors, marked);
   }
 
   #submitCover(): void {
@@ -460,6 +460,7 @@ export class TillScheduleScreen extends LitElement {
       (error) => {
         this.coverRefusals = refusalFor(error, COVER_FIELDS);
         this.#coverFeedback.newRefusal();
+        if (!this.coverRefusals.refusal) this.#focusFirstInvalid(this.#coverFeedback, "cover");
       },
     );
   }
@@ -490,6 +491,8 @@ export class TillScheduleScreen extends LitElement {
       (error) => {
         this.absRefusals = refusalFor(error, ABSENCE_FIELDS);
         this.#absenceFeedback.newRefusal();
+        if (!this.absRefusals.refusal)
+          this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");
       },
     );
   }

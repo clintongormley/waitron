@@ -89,6 +89,8 @@ describe("A803 bill name draft", () => {
         expect(subtitle.textContent).toBe(bill);
         expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
         if (longBill) {
+          expect(title.textContent).toContain(t("table.name_panel_title"));
+          expect(titleText.getClientRects()).toHaveLength(1);
           const titleBounds = titleText.getBoundingClientRect();
           expect(
             Math.abs((titleBounds.left + titleBounds.right) / 2 - width / 2),
@@ -208,7 +210,7 @@ describe("A803 bill name draft", () => {
 
     expect(seen.named).toEqual([]);
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 
@@ -230,7 +232,7 @@ describe("A803 bill name draft", () => {
 
     expect(nativeInput(el).value).toBe("Desserts");
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(false);
 
     await type(el, "Desserts 2");

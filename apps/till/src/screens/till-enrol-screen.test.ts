@@ -122,7 +122,7 @@ it("asks only for a name — no key field, no profile picker, no binding picker"
   expect(query(el, "[data-submit]")!.hasAttribute("disabled")).toBe(false);
 });
 
-it("explains an attempted empty submission beside the field and once above the button, with no summary", async () => {
+it("explains an attempted empty submission beside the field with an empty footer", async () => {
   const join = vi.fn();
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
     api: stubApi({ join }),
@@ -133,7 +133,7 @@ it("explains an attempted empty submission beside the field and once above the b
   expect(join).not.toHaveBeenCalled();
   const field = query(el, "[data-name]")!;
   expect((field as HTMLElement & { error: string }).error).toBe(t("form.name_required"));
-  expect(bottomMessage(el)).toBe(t("form.fix_fields"));
+  expect(bottomMessage(el)).toBe("");
   expect(query(el, "wt-form-error-summary")).toBeNull();
   expect(submitButton(el).disabled).toBe(true);
   const native = field.shadowRoot!.querySelector("input")!;
@@ -159,7 +159,7 @@ it("re-checks the name as it is typed after a refused press, and the button work
   typeName(el, "");
   await el.updateComplete;
 
-  expect(bottomMessage(el)).toBe(t("form.fix_fields"));
+  expect(bottomMessage(el)).toBe("");
   expect(submitButton(el).disabled).toBe(true);
   expect(join).not.toHaveBeenCalled();
 });
@@ -635,7 +635,7 @@ it("shows a refusal and the name's own message together when the name is emptied
   expect((query(el, "[data-name]") as HTMLElement & { error: string }).error).toBe(
     t("form.name_required"),
   );
-  expect(bottomMessage(el)).toBe(`${codeMessage("device.join_full")} ${t("form.fix_fields")}`);
+  expect(bottomMessage(el)).toBe(codeMessage("device.join_full"));
 });
 
 it("falls back to the generic sentence for a rejection carrying no code at all", async () => {

@@ -14,6 +14,24 @@ it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
 });
 
+it.each([
+  ["en-GB", "That zone cannot receive the transfer.", "That table cannot receive the transfer."],
+  ["es-ES", "Esa zona no puede recibir el traspaso.", "Esa mesa no puede recibir el traspaso."],
+  ["ca-ES", "Aquesta zona no pot rebre el traspàs.", "Aquesta taula no pot rebre el traspàs."],
+  ["ca-ES-valencia", "Esta zona no pot rebre el traspàs.", "Esta taula no pot rebre el traspàs."],
+  ["gl-ES", "Esa zona non pode recibir o traspaso.", "Esa mesa non pode recibir o traspaso."],
+])("names the refused transfer destination in %s", (locale, zone, table) => {
+  expect(codeMessage("department_transfer.destination_invalid", locale, { field: "zoneId" })).toBe(
+    zone,
+  );
+  expect(codeMessage("department_transfer.destination_invalid", locale, { field: "tableId" })).toBe(
+    table,
+  );
+  expect(codeMessage("department_transfer.destination_invalid", locale)).not.toBe(
+    codeMessage("server.internal", locale),
+  );
+});
+
 it("explains an empty order in English and Spanish", () => {
   expect(codeMessage("sale.empty_basket", "en")).toBe("This order has no items.");
   expect(codeMessage("sale.empty_basket", "es")).toBe("Este pedido no tiene artículos.");

@@ -276,6 +276,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "A dish's station has stopped taking orders.",
     es: "La estación de un plato ya no admite pedidos.",
   },
+  "department_transfer.destination_invalid": {
+    en: "That destination cannot receive the transfer.",
+    es: "Ese destino no puede recibir el traspaso.",
+    "ca-ES": "Aquesta destinació no pot rebre el traspàs.",
+    "ca-ES-valencia": "Esta destinació no pot rebre el traspàs.",
+    "gl-ES": "Ese destino non pode recibir o traspaso.",
+  },
   "department_transfer.desk_unavailable": {
     en: "That department has no usable receiving desk.",
     es: "Ese departamento no tiene un mostrador receptor disponible.",
@@ -2027,6 +2034,23 @@ const FIGURES_UNCHECKED = {
     "Non se poden comprobar os importes que figuran no rexistro desta factura. Non se pode corrixir a factura.",
 };
 
+const TRANSFER_DESTINATION = {
+  zoneId: {
+    en: "That zone cannot receive the transfer.",
+    es: "Esa zona no puede recibir el traspaso.",
+    "ca-ES": "Aquesta zona no pot rebre el traspàs.",
+    "ca-ES-valencia": "Esta zona no pot rebre el traspàs.",
+    "gl-ES": "Esa zona non pode recibir o traspaso.",
+  },
+  tableId: {
+    en: "That table cannot receive the transfer.",
+    es: "Esa mesa no puede recibir el traspaso.",
+    "ca-ES": "Aquesta taula no pot rebre el traspàs.",
+    "ca-ES-valencia": "Esta taula no pot rebre el traspàs.",
+    "gl-ES": "Esa mesa non pode recibir o traspaso.",
+  },
+};
+
 /** Why `sale.correction_not_admitted` refused, by its `reason`. */
 const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string } & RegionalStaffText> = {
   unsupported: {
@@ -2333,6 +2357,7 @@ export function codeMessage(
   locale: string = currentLocale(),
   params?: {
     reason?: unknown;
+    field?: unknown;
     dining?: unknown;
     stationName?: unknown;
     dishName?: unknown;
@@ -2349,6 +2374,11 @@ export function codeMessage(
     invoiceNumbers?: unknown;
   },
 ): string {
+  if (
+    code === "department_transfer.destination_invalid" &&
+    (params?.field === "zoneId" || params?.field === "tableId")
+  )
+    return pickLocale(TRANSFER_DESTINATION[params.field], locale);
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
   if (code === "advance.taken_off_final_invoice") return takenOffMessage(locale, params);
   if (code === "invoice_correction.own_money_left")

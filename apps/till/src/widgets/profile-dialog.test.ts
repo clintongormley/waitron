@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -79,7 +79,8 @@ describe("till-profile-dialog", () => {
       el.notice = { code };
       await el.updateComplete;
       expect(picker(el).error).toBe(codeMessage(code));
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBe("");
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(picker(el)));
       expect(button(el, "profile-switch").disabled).toBe(false);
       await chooseOption(picker(el), "pr-counter");
       await el.updateComplete;

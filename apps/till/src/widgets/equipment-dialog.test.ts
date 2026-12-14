@@ -208,8 +208,13 @@ describe("till-equipment-dialog", () => {
     ]);
     el.error = { code: "device.binding_invalid", field: "invoicePrinterId" };
     await el.updateComplete;
-    expect(combobox(el, "invoicePrinterId")!.invalid).toBe(true);
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    const field = combobox(el, "invoicePrinterId")!;
+    expect(field.invalid).toBe(true);
+    expect(field.disabled).toBe(true);
+    expect(bottom(el)).toBe("");
+
+    el.answered(seen[0]!, { error: codeMessage("device.binding_invalid") });
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
   });
 
   it("omits repeated names and status for ordinary fixed and inherited choices", async () => {
@@ -543,9 +548,19 @@ describe("till-equipment-dialog", () => {
     el.error = { code: "reader.payment_in_progress" };
     await el.updateComplete;
 
-    expect(combobox(el, "cardReaderId")!.error).toBe(codeMessage("reader.payment_in_progress"));
+    const reader = combobox(el, "cardReaderId")!;
+    expect(reader.error).toBe(codeMessage("reader.payment_in_progress"));
     expect(combobox(el, "receiptPrinterId")!.error).toBe("");
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    await reader.updateComplete;
+    const field = reader.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!;
+    const scan = row(el, "card_terminal")!.querySelector<HTMLElement>("[data-equipment-scan]")!;
+    const error = reader.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+    const midpoint = (box: DOMRect) => box.top + box.height / 2;
+    expect(midpoint(field.getBoundingClientRect())).toBeCloseTo(
+      midpoint(scan.getBoundingClientRect()),
+    );
+    expect(error.getBoundingClientRect().right).toBeCloseTo(scan.getBoundingClientRect().right);
+    expect(bottom(el)).toBe("");
   });
 
   it.each([
@@ -555,7 +570,7 @@ describe("till-equipment-dialog", () => {
     ["cardReaderId", "device.binding_invalid"],
     ["invoicePrinterId", "device.binding_invalid"],
   ])(
-    "shows a refusal naming %s under that field, and the generic sentence at the bottom",
+    "shows a refusal naming %s under that field, and focuses it with an empty footer",
     async (field, code) => {
       const el = await mountDialog();
 
@@ -564,7 +579,8 @@ describe("till-equipment-dialog", () => {
 
       expect(combobox(el, field)!.error).toBe(codeMessage(code));
       expect(combobox(el, field)!.invalid).toBe(true);
-      expect(bottom(el)).toBe(t("form.fix_fields"));
+      expect(bottom(el)).toBe("");
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(combobox(el, field)));
     },
   );
 

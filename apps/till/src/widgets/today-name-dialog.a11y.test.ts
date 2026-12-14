@@ -83,7 +83,7 @@ describe.each(["light", "dark"] as const)("till-today-name-dialog a11y (%s theme
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-rename-save]")!.click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-input")!.error).toBe("Usa como máximo 40 caracteres");
+    expect(el.shadowRoot!.querySelector("wt-input")!.error).toBe("Usa como máximo 40 caracteres.");
     expect(saveButton(el).disabled).toBe(true);
     await expectNoA11yViolations(host);
   });

@@ -250,6 +250,11 @@ export class DeviceZonesDialog extends LitElement {
     this.#dispose();
     this.dispatchEvent(new CustomEvent("close-device-zones", { bubbles: true, composed: true }));
   }
+  override updated(changed: PropertyValues<this>): void {
+    if (this.open && !this.busy && changed.has("refusal") && FIELDS.has(this.refusal?.field ?? ""))
+      void this.#feedback.focus(this.renderRoot);
+  }
+
   override render() {
     const action = saveActionState(this.#scope);
     const refusal = this.refusal;
@@ -357,7 +362,7 @@ export class DeviceZonesDialog extends LitElement {
                 )
               : nothing
         }
-        <wt-form-actions .error=${this.#feedback.message(errors, marked, t("form.fix_fields"))}>
+        <wt-form-actions .error=${this.#feedback.message(errors, marked)}>
           <wt-button
             slot="cancel"
             data-zones-cancel

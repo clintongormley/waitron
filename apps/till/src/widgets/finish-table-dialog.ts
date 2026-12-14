@@ -238,6 +238,16 @@ export class TillFinishTableDialog extends LitElement {
       scope.commit(this.#baseline!);
     }
   }
+  override updated(changed: PropertyValues<this>): void {
+    if (
+      this.active &&
+      !this.#busy() &&
+      (changed.has("refusal") || changed.has("refusalField")) &&
+      this.refusalField !== null
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   #set(change: Partial<Draft>): void {
     if (!this.isConnected || !this.active || this.#busy() || this.confirmationLocked) return;
     if (
@@ -350,20 +360,11 @@ export class TillFinishTableDialog extends LitElement {
     const serverField = this.refusalCleared ? null : this.refusalField;
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
-    const invalidPreparation =
-      this.attempted && this.draft.choices.some((choice) => choice.preparationStarted === null);
     const disabled = this.#busy() || this.reasonsLoading || this.collectPending || !this.#valid();
     const collecting = this.#collecting();
     const cancelling = this.#busy() && !collecting;
     const title = t("finish_table.unserved").replace("{n}", () => quantityText(count));
-    const message = [
-      invalidReason || invalidNote || invalidPreparation || serverField !== null
-        ? t("form.fix_fields")
-        : "",
-      serverField === null && !this.refusalCleared ? this.refusal : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const message = serverField === null && !this.refusalCleared ? this.refusal : "";
     const content = html`<wt-full-screen-panel body-label=${title}>
       <section slot="header">
         <wt-top-bar

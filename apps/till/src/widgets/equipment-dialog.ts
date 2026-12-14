@@ -3,7 +3,13 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { parseEquipmentCode } from "@waitron/shared";
-import { baseStyles, canFilm, draftScopeFor, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  canFilm,
+  draftScopeFor,
+  focusFirstInvalid,
+  saveActionState,
+} from "@waitron/ui";
 import { alternativeDividerStyles } from "@waitron/ui/src/alternative-divider.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -158,17 +164,6 @@ export class TillEquipmentDialog extends LitElement {
       .context {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
-      }
-
-      .choose {
-        display: flex;
-        align-items: flex-end;
-        gap: var(--wt-space-2);
-      }
-
-      .choose wt-combobox {
-        flex: 1;
-        min-width: 0;
       }
 
       .scanning {
@@ -553,6 +548,16 @@ export class TillEquipmentDialog extends LitElement {
     }
   }
 
+  protected override updated(changed: PropertyValues): void {
+    if (
+      this.open &&
+      !this.saving &&
+      (changed.has("error") || changed.get("saving") === true) &&
+      this.#refusedField() !== null
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   #emit<T>(type: string, detail?: T): void {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
@@ -583,7 +588,7 @@ export class TillEquipmentDialog extends LitElement {
       return t(this.nfcMessage);
     if (this.saveUnanswered) return codeMessage("server.internal");
     if (this.error === null) return "";
-    return this.#refusedField() === null ? codeMessage(this.error.code) : t("form.fix_fields");
+    return this.#refusedField() === null ? codeMessage(this.error.code) : "";
   }
 
   #unheldDefaultReader(equipment: RoleEquipment): EquipmentItem | null {
@@ -680,30 +685,30 @@ export class TillEquipmentDialog extends LitElement {
           : nothing
       }
       ${context === null ? nothing : html`<span class="context" data-equipment-context>${context}</span>`}
-      <div class="choose">
-        <wt-combobox
-          name=${row.field}
-          search="auto"
-          hide-label
-          label=${label}
-          ?preserve-order=${row.role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
-          inherited-suffix=${t("inherit.suffix")}
-          searchPlaceholder=${t("form.combobox_search")}
-          noResultsLabel=${t("form.combobox_no_results")}
-          .options=${options}
-          .value=${live(value)}
-          ?disabled=${this.saving}
-          .error=${error}
-          .invalid=${error !== ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.#onPick(equipment, event.detail.value);
-          }}
-        ></wt-combobox>
+      <wt-combobox
+        name=${row.field}
+        search="auto"
+        hide-label
+        label=${label}
+        ?preserve-order=${row.role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
+        inherited-suffix=${t("inherit.suffix")}
+        searchPlaceholder=${t("form.combobox_search")}
+        noResultsLabel=${t("form.combobox_no_results")}
+        .options=${options}
+        .value=${live(value)}
+        ?disabled=${this.saving}
+        .error=${error}
+        .invalid=${error !== ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          this.#onPick(equipment, event.detail.value);
+        }}
+      >
         ${
           row.scan !== null &&
           (canFilm() || this.nfcPermission === "granted" || this.nfcPermission === "prompt")
             ? html`<wt-button
+                slot="help"
                 data-equipment-scan
                 variant="secondary"
                 ?disabled=${this.saving}
@@ -713,7 +718,7 @@ export class TillEquipmentDialog extends LitElement {
               >`
             : nothing
         }
-      </div>
+      </wt-combobox>
     </div>`;
   }
 

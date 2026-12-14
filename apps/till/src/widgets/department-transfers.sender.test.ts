@@ -299,28 +299,20 @@ it.each([
           .disabled,
       ).toBe(false),
     );
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
-          .error,
-      ).not.toBe(""),
-    );
     const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=destinationDepartmentId]",
     )!;
+    const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+      "wt-form-actions[data-transfer-actions]",
+    )!;
+    const namesChoice = departmentId === "restaurant";
+    await expect
+      .poll(() => [field.error, actions.error])
+      .toEqual(namesChoice ? [message, ""] : ["", message]);
     expect(field.label).toBe(label);
     expect(field.shadowRoot!.textContent).toContain("Restaurant");
-    if (departmentId === "restaurant") {
-      expect(field.error).toBe(message);
-      if (locale !== "en")
-        expect(field.error).toContain(t("tab.counter").toLocaleLowerCase(locale));
-    } else {
-      expect(field.error).toBe("");
-      expect(
-        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
-          .error,
-      ).toBe(message);
-    }
+    if (namesChoice && locale !== "en")
+      expect(field.error).toContain(t("tab.counter").toLocaleLowerCase(locale));
   },
 );
 

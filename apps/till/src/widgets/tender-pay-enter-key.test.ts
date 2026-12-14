@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { PARTY_NAME_MAX } from "@waitron/shared";
+import { t } from "../i18n/t.js";
 import { userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -60,6 +62,24 @@ it("Enter in the hold-label field parks the order under that label", async () =>
   const enter = await typeAndPressEnter(el, ".label-input", "Table 7");
   expect(parked).toHaveBeenCalledWith({ label: "Table 7" });
   expect(enter.defaultPrevented).toBe(true);
+});
+
+it("keeps a name that is too long beside the Hold field, with no footer error", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(coffee, "1");
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+  const parked = vi.fn();
+  el.addEventListener("park-order", parked);
+  click(el, ".hold");
+  await el.updateComplete;
+  await typeAndPressEnter(el, ".label-input", "a".repeat(PARTY_NAME_MAX + 1));
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector<HTMLElementTagNameMap["wt-input"]>(".label-input")!.error).toBe(
+    t("table.name_too_long"),
+  );
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+  expect(parked).not.toHaveBeenCalled();
 });
 
 it("Enter in the card operation-number field confirms the card tender with that reference", async () => {

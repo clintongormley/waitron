@@ -91,7 +91,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         const confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
         confirm.click();
         await el.updateComplete;
-        expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
+        expect(root.querySelector("wt-form-actions")!.error).toBe("");
         const message = root.querySelector("fieldset [role=alert]")!;
         const lastAnswer = message.previousElementSibling!;
         const gap = message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom;

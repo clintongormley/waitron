@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
 import { userEvent } from "vitest/browser";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
@@ -98,7 +98,7 @@ it("hiding the starting zone requires an explicit visible replacement and explai
   await userEvent.click(save(el)!);
   expect(saved).toEqual([]);
   expect(el.shadowRoot!.querySelector("[data-start-error]")!.textContent).toContain("Choose");
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+  expect(bottom(el)).toBe("");
   expect(save(el)!.disabled).toBe(true);
   await userEvent.click(input(el, "starting-zone", "room")!);
   expect(save(el)!.disabled).toBe(false);
@@ -135,8 +135,10 @@ it("a write refusal keeps edits and permits retry without editing", async () => 
   el.refusal = { code: "device_zones.changed", field: "selectedZoneIds" };
   await el.updateComplete;
   expect(input(el, "starting-zone", "room")!.checked).toBe(true);
+  expect(zonesError(el).textContent).toBe(codeMessage("device_zones.changed"));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(input(el, "shown-zone", "bar")));
   expect(save(el)!.disabled).toBe(false);
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+  expect(bottom(el)).toBe("");
   await userEvent.click(save(el)!);
   expect(saved).toHaveLength(2);
   expect(saved[1]).toEqual(saved[0]);
@@ -149,17 +151,17 @@ const startError = (el: HTMLElement) =>
 const bottom = (el: HTMLElement) => el.shadowRoot!.querySelector("wt-form-actions")!.error;
 const invalid = codeMessage("device_zones.invalid");
 
-it("a refusal naming the zones goes beside them, the bottom asks for corrections, and choosing a start leaves it", async () => {
+it("a refusal naming the zones goes beside them, the footer stays empty, and choosing a start leaves it", async () => {
   const { el } = await mount();
   el.refusal = { code: "device_zones.invalid", field: "selectedZoneIds" };
   await el.updateComplete;
   expect(zonesError(el).hidden).toBe(false);
   expect(zonesError(el).textContent).toBe(invalid);
   expect(startError(el).hidden).toBe(true);
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   await userEvent.click(input(el, "starting-zone", "room")!);
   expect(zonesError(el).textContent).toBe(invalid);
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   await userEvent.click(input(el, "shown-zone", "bar")!);
   expect(zonesError(el).hidden).toBe(true);
   expect(bottom(el)).toBe("");
@@ -172,10 +174,10 @@ it("a refusal naming the starting zone goes beside it, and changing which zones 
   expect(startError(el).hidden).toBe(false);
   expect(startError(el).textContent).toBe(invalid);
   expect(zonesError(el).hidden).toBe(true);
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   await userEvent.click(input(el, "shown-zone", "room")!);
   expect(startError(el).textContent).toBe(invalid);
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   await userEvent.click(input(el, "shown-zone", "room")!);
   await userEvent.click(input(el, "starting-zone", "room")!);
   expect(startError(el).hidden).toBe(true);
@@ -206,13 +208,14 @@ it("a refusal naming a field the dialog does not show stays at the bottom throug
   expect(bottom(el)).toBe("");
 });
 
-it("a refusal naming no field and a field failing its own check show together, the refusal first", async () => {
+it("a request refusal stays in the footer when a zone has its own error", async () => {
   const { el } = await mount();
   await userEvent.click(input(el, "shown-zone", "bar")!);
   await userEvent.click(save(el)!);
   el.refusal = { code: "device_zones.changed" };
   await el.updateComplete;
-  expect(bottom(el)).toBe(`${codeMessage("device_zones.changed")} ${t("form.fix_fields")}`);
+  expect(bottom(el)).toBe(codeMessage("device_zones.changed"));
+  expect(startError(el).textContent).toBe(t("device_zones.choose_start"));
 });
 
 it("a refreshed scope preserves dirty choices and refuses a newly forbidden zone", async () => {

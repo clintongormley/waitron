@@ -175,7 +175,7 @@ describe("till-today-name-dialog", () => {
     await el.updateComplete;
 
     expect(seen.named).toEqual([]);
-    expect(field(el).error).toBe("Use at most 40 characters");
+    expect(field(el).error).toBe("Use at most 40 characters.");
     expect(bottom(el).error).toBe("");
     expect(save(el).disabled).toBe(true);
 
@@ -213,7 +213,7 @@ describe("till-today-name-dialog", () => {
       refusal: { code: "management.request_invalid", field: "name" },
     });
 
-    expect(field(el).error).toBe("Use at most 40 characters");
+    expect(field(el).error).toBe("Use at most 40 characters.");
     expect(bottom(el).error).toBe("");
   });
 

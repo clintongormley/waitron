@@ -74,7 +74,8 @@ describe.each(["light", "dark"] as const)("zones dialog a11y (%s)", (theme) => {
             )!,
           );
           await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-zones-save]")!);
-          expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+          expect(el.shadowRoot!.querySelector("[data-start-error]")!.checkVisibility()).toBe(true);
+          expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
         }
         if (state === "refusal") {
           el.refusal = { code: "device_zones.changed", field: "selectedZoneIds" };

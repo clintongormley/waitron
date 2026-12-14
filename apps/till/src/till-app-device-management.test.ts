@@ -2340,10 +2340,17 @@ describe("switching the device's profile from More", () => {
       getTill,
       switchDeviceProfile: vi.fn().mockRejectedValue({ code: "device_profile.not_admitted" }),
     });
-    emit(profileDialog(el)!, "profile-switch", { profileId: BAR.id });
+    const dialog = profileDialog(el)!;
+    const field = dialog.shadowRoot!.querySelector("wt-combobox")!;
+    await chooseOption(field, BAR.id);
+    await userEvent.click(
+      dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-switch]")!,
+    );
     await flush(el);
-    expect(profileDialog(el)!.notice).toEqual({ code: "device_profile.not_admitted" });
-    expect(profileDialog(el)!.busy).toBe(false);
+    expect(profileDialog(el)).toBe(dialog);
+    expect(dialog.notice).toEqual({ code: "device_profile.not_admitted" });
+    expect(dialog.busy).toBe(false);
+    await expect.poll(() => dialog.shadowRoot!.activeElement).toBe(field);
     expect(getTill).toHaveBeenCalledTimes(1);
   });
 

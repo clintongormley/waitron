@@ -514,10 +514,7 @@ export class TillEnrolScreen extends LitElement {
 
   #renderName(): TemplateResult {
     const nameError = this.attempted && this.name === "" ? t("form.name_required") : "";
-    const bottom = [
-      ...(this.errorCode === "" ? [] : [codeMessage(this.errorCode)]),
-      ...(nameError === "" ? [] : [t("form.fix_fields")]),
-    ].join(" ");
+    const bottom = this.errorCode === "" ? "" : codeMessage(this.errorCode);
     return html`
       <h1 class="title">${t("device.join_name_title")}</h1>
       <p class="hint">

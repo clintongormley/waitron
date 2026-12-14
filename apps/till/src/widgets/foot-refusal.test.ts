@@ -1075,9 +1075,9 @@ const zones = [
 
 const seen = (node: Element) => node.checkVisibility({ visibilityProperty: true });
 
-describe("a long form's summary", () => {
+describe("short dialog field errors", () => {
   it.each(sizes)(
-    "at %i×%i on Zones is not drawn over the zones field's own error, which shows in full",
+    "at %i×%i on Zones keeps the field error visible and pressable with no floating summary",
     async (width, height) => {
       await viewport(width, height);
       const { el } = await mountWidget<HTMLElementTagNameMap["till-device-zones-dialog"]>(
@@ -1098,7 +1098,7 @@ describe("a long form's summary", () => {
       );
       el.refusal = { code: "device_zones.invalid", field: "selectedZoneIds" };
       await el.updateComplete;
-      await expect.poll(() => deepAll(el, "till-foot-refusal").length).toBe(1);
+      await el.shadowRoot!.querySelector("wt-form-actions")!.updateComplete;
       await frames(4);
       const own = el.shadowRoot!.querySelector<HTMLElement>("[data-zones-error]")!;
       expect(own.textContent).toBe(codeMessage("device_zones.invalid"));
@@ -1108,7 +1108,7 @@ describe("a long form's summary", () => {
     },
   );
 
-  it("on Custom item at 390 is drawn where no field's own error lies under it", async () => {
+  it("keeps Custom item's field error visible with no floating summary", async () => {
     await viewport(390, 844);
     const { el } = await mountWidget<HTMLElementTagNameMap["till-custom-item-dialog"]>(
       "till-custom-item-dialog",
@@ -1130,10 +1130,14 @@ describe("a long form's summary", () => {
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
-    const box = await shownBox(el);
+    await el.updateComplete;
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      "wt-price-input[name=price]",
+    )!;
+    await field.updateComplete;
+    expect(field.error).not.toBe("");
     await frames(4);
-    expect(box.textContent!.trim()).toBe(t("form.fix_fields"));
-    expect(seen(box)).toBe(true);
+    expect(deepAll(el, "till-foot-refusal").filter(seen)).toEqual([]);
   });
 });
 

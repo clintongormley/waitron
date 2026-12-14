@@ -2708,7 +2708,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(note).not.toBeNull();
     expect(note!.required).toBe(true);
     expect(note!.error).toBe(codeMessage("adjustment.note_required"));
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(note));
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     emit(note!, "wt-change", { value: "Guests left" });
     await flush(el);
     expect(note!.error).toBe("");
@@ -2752,7 +2753,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = finishDialog(el)!;
     const field = dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!;
     expect(field.error).toBe(codeMessage("adjustment_reason.not_found"));
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(field));
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     emit(field, "wt-change", { value: "r-cancel" });
     await flush(el);
     expect(field.error).toBe("");

@@ -2348,7 +2348,8 @@ long for a hint, a field that starts filled in, or a control with no text box (o
 2026-11-03). Give its question-mark button a localized `aria-label`. Place it in the
 `help` slot of a `wt-input`, `wt-textarea`, `wt-combobox`, `wt-price-input`, `wt-number-stepper` or
 `wt-file-input`, which puts it beside the field box, outside the box, so it never sits in the
-control's own click area.
+control's own click area. Hardware puts its Scan button in the `wt-combobox` `help` slot so
+the field error spans the reader choice and the button.
 
 #### The boxed field
 

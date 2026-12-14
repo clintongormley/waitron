@@ -301,7 +301,7 @@ describe("till-party-name-dialog", () => {
 
     expect(seen.named).toEqual([]);
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 
@@ -322,7 +322,7 @@ describe("till-party-name-dialog", () => {
     });
 
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(false);
 
     await type(el, "Ana B");

@@ -146,7 +146,7 @@ describe("till-custom-item-dialog Add", () => {
     expect(nameField(el).error).toBe("");
     expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
     expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(true);
     await pressPad(el, "0");
     expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
@@ -159,7 +159,7 @@ describe("till-custom-item-dialog Add", () => {
     expect(addButton(el).disabled).toBe(false);
     await typeName(el, "   ");
     expect(nameField(el).error).toBe(t("custom_item.name_required"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(true);
     expect(added).toEqual([]);
   });
@@ -288,7 +288,7 @@ describe("till-custom-item-dialog errors", () => {
     expect(bottom(el)).toBe("");
   });
 
-  it("refuses a name over 60 characters under the field, with one message at the bottom", async () => {
+  it("refuses a name over 60 characters under the field, with an empty footer", async () => {
     const { el, added } = await mountDialog();
     await typeName(el, "x".repeat(61));
     await pressPad(el, "5");
@@ -296,7 +296,7 @@ describe("till-custom-item-dialog errors", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(nameField(el).error).toBe(t("custom_item.name_too_long"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(true);
     expect(addButton(el).variant).toBe("primary");
     await typeName(el, "x".repeat(60));
@@ -325,7 +325,7 @@ describe("till-custom-item-dialog errors", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(nameField(el).error).toBe(t("custom_item.name_invalid"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
   });
 
   it("refuses a price with more than two decimals under the price", async () => {
@@ -336,7 +336,7 @@ describe("till-custom-item-dialog errors", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     padKey(el, "backspace").click();
     await el.updateComplete;
     expect(priceField(el).error).toBe("");
@@ -414,6 +414,26 @@ describe("till-custom-item-dialog keyboard", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+  });
+
+  it("keeps a request refusal visible when a refreshed rate leaves the field invalid", async () => {
+    const { el } = await mountDialog({ takeaway: true });
+    const refusal = t("custom_item.order_sending");
+    el.addEventListener("custom-item-add", (event) => {
+      event.preventDefault();
+      el.refusal = refusal;
+    });
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    await choose(rateField(el)!, "21.00", el);
+    addButton(el).click();
+    await el.updateComplete;
+    expect(bottom(el)).toBe(refusal);
+
+    el.rates = ["0.00", "10.00"];
+    await el.updateComplete;
+    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(bottom(el)).toBe(refusal);
   });
 
   it("Enter on the pad presses Add, which marks a missing rate and adds nothing", async () => {

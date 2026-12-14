@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "../till-app.js";
 
@@ -21,14 +22,16 @@ it.each(["light", "dark"] as const)(
     const pad = root.querySelector("till-numeric-pad")!;
     await userEvent.click(pad.shadowRoot!.querySelector<HTMLButtonElement>('[data-key="0"]')!);
     const amount = root.querySelector('wt-price-input[name="amount"]')!;
-    expect(amount.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    const input = amount.shadowRoot!.querySelector("input")!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
     const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
       'wt-button[data-cash-action="save"]',
     )!;
     expect(save.disabled).toBe(true);
-    await expect
-      .poll(() => root.querySelector("[data-cash-feedback]")?.textContent?.trim())
-      .not.toBe("");
+    const explanation = amount.shadowRoot!.querySelector("[data-error]")!;
+    expect(explanation.textContent).toBe(t("drawer_entry.amount_error"));
+    expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(explanation.id);
+    expect(root.querySelector("[data-cash-feedback]")?.textContent?.trim()).toBe("");
     await expectNoA11yViolations(host);
   },
 );

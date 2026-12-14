@@ -77,16 +77,18 @@ it("opens on the default when no destination is preferred", async () => {
   });
   expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("pass");
 });
-it("replaces a vanished selection with the default and keeps the field refusal with a correction above the buttons", async () => {
-  const el = await mount({ selected: "bar", refusal: "station.destination_invalid" });
+it("replaces a vanished selection with the default and focuses the refused field with no footer error", async () => {
+  const el = await mount({ selected: "bar" });
+  el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.focus();
+  el.refusal = "station.destination_invalid";
   el.destinations = [destinations[0]!];
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector("wt-combobox")!;
   expect(field.value).toBe("pass");
   expect(field.error).toBe("That station cannot take the work now.");
-  expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-    "Some fields are not valid.",
-  );
+  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field));
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.disabled,
   ).toBe(false);
@@ -110,7 +112,7 @@ it("a busy dialog keeps its action colour and refuses a duplicate host press", a
   expect(heard).toEqual([]);
 });
 
-it("clears a rejected destination's field and summary on a different choice", async () => {
+it("clears a rejected destination's field on a different choice", async () => {
   const el = await mount({ refusal: "station.destination_invalid" });
   const field = el.shadowRoot!.querySelector("wt-combobox")!;
   field.dispatchEvent(
