@@ -1871,7 +1871,7 @@ describe("the card readers' load failure", () => {
       "Couldn't load your card readers. You don't have permission to do that",
     ],
     ["gl-ES", "server.internal", UNKNOWN_EN],
-    ["gl-ES", "connection.timed_out", "Can't reach the box."],
+    ["gl-ES", "connection.timed_out", readStateCopy("gl-ES").unreachable],
     [
       "ca-ES",
       "authorization.not_permitted",
