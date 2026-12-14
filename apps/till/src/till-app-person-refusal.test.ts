@@ -522,12 +522,11 @@ describe("the till through its real client", () => {
     emit(el.shadowRoot!.querySelector("till-table-order-screen")!, "logout");
     await vi.waitFor(() => expect(server.sentTo("DELETE /api/session")).toHaveLength(1));
     const luisSignIn = server.hold("POST /api/session");
-    await keyIn(el, LUIS, LUIS_PIN);
+    const signingIn = signIn(el, server, LUIS, LUIS_PIN);
     await luisSignIn.sent;
     const luisAnswered = server.requests.length;
     luisSignIn.answer();
-    await vi.waitFor(() => expect(shellOf(el)).not.toBeNull());
-    await vi.waitFor(() => expect(server.requests.length).toBeGreaterThan(luisAnswered));
+    await signingIn;
     setLocale("es");
     chooseLocale(el);
     await vi.waitFor(() => expect(server.sentTo("PUT /api/session/locale")).toHaveLength(1));
