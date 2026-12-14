@@ -378,6 +378,9 @@ be found is solid teal from the start.
 - **Loading:** the label stays and a small spinner leads it; the button ignores presses but keeps
   focus. In the order screen's foot, Send's spinner takes its room from Send's own side padding (4px
   while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026).
+- **Narrow side padding:** on a screen up to 440 px wide, the Fire button («Marchar») in a sent
+  held course's heading keeps 8 px at each side, so the course title and Fire share one line at
+  390 px in Spanish (A1984, #5990, landed 14 Dec 2026).
 - **Card actions** on the dashboard stay secondary at rest and take a teal or red accent only on
   hover, with a fixed minimum width so a row of them reads as one set.
 
