@@ -754,7 +754,11 @@ it("Back from the calendar-day editor stays in My hours", async () => {
   const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
   await vi.waitFor(() => expect(day()?.shadowRoot?.querySelector("[data-close]")).toBeTruthy());
   await expect.poll(() => location.pathname).toBe(parent + "/window/1");
+  const closed = new Promise((resolve) =>
+    day()!.addEventListener("attendance-day-close", resolve, { once: true }),
+  );
   await pressBack(f.el);
+  await closed;
   await settledAt(index, parent);
   expect(day()).toBeNull();
   expect(screen(f.el)).not.toBeNull();
