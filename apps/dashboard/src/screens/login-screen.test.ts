@@ -960,7 +960,7 @@ describe("login-screen", () => {
     expect(field(el, "password")).toBeTruthy();
     const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
     expect(notice).toContain("pending@example.test");
-    expect(notice).toContain("Enter it in Password.");
+    expect(notice).toContain("Enter it in the Password field.");
   });
 
   it("cancels account setup and returns to a blank email form", async () => {

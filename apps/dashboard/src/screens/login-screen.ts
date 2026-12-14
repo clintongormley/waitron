@@ -131,6 +131,14 @@ export class LoginScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
+      wt-form-actions.reset-resend {
+        margin-top: calc(-1 * var(--wt-space-1));
+      }
+
+      .reset-acknowledgement {
+        color: var(--wt-color-text-muted);
+      }
+
       .notice {
         color: var(--wt-color-text);
       }
@@ -1537,7 +1545,11 @@ export class LoginScreen extends LitElement {
                         <h1>${t("login.password_heading")}</h1>
                         ${
                           this.recovery === "sent"
-                            ? html`<p data-test="reset-sent" role="status">
+                            ? html`<p
+                                class="reset-acknowledgement"
+                                data-test="reset-sent"
+                                role="status"
+                              >
                                 ${fill("login.reset_sent", { email: this.email })}
                               </p>`
                             : nothing
@@ -1578,7 +1590,7 @@ export class LoginScreen extends LitElement {
                             ${
                               this.recovery === null
                                 ? nothing
-                                : html` <wt-form-actions stacked>
+                                : html` <wt-form-actions class="reset-resend" stacked>
                                     <wt-button
                                       variant="link"
                                       data-test="resend-reset"

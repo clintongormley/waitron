@@ -23,7 +23,7 @@ Put “Send a new temporary password” and its countdown below the sign-in acti
 Design rule change: the Dashboard’s temporary password goes in the sign-in Password field. The credential change form keeps d4’s card and fields. Pending sets password and PIN. Active changes only the password, keeping a manager-set PIN. Drop both code-entry links.
 Use `apps/dashboard/src/api/account-api.ts` and `/management-api/session` in `apps/server/src/management-account-routes.ts`.
 In `apps/dashboard/src/i18n/{strings.ts,strings/sign-in-shell.ts}`, replace the reset acknowledgement and hint in English, Spanish, Catalan and Valencian.
-“If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in Password.” / “Si hay una cuenta de Waitron para {email}, recibirás una contraseña temporal. Introdúcela en el campo Contraseña.” Hint “Get a temporary password by email.” / “Recibe una contraseña temporal por correo.”
+“If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in the Password field.” / “Si hay una cuenta de Waitron para {email}, recibirás una contraseña temporal. Introdúcela en el campo Contraseña.” Hint “Get a temporary password by email.” / “Recibe una contraseña temporal por correo.”
 Issue at mail claim in the existing keyed hash slots. Expire invitations at 24 hours and resets at ten minutes. Only the newest
 temporary password works for the account. Keep email-change proofs and the not-yet-converted PIN recovery path separate.
 

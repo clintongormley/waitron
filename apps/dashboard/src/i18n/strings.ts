@@ -2088,7 +2088,7 @@ export const en = {
   "login.reset_by_email": "I’ve forgotten my password",
   "login.reset_by_email_hint": "Get a temporary password by email.",
   "login.reset_sent":
-    "If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in Password.",
+    "If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in the Password field.",
   "login.repeat_password": "Type it again",
   "login.save_password": "Save password",
   "login.resend_temporary_password": "Send a new temporary password",
