@@ -228,9 +228,19 @@ export async function requireBillEditor(
 ): Promise<BillEditState> {
   const wanted = parseBillEditExpected(expected);
   if (wanted.billId !== billId) throw invalid("expectedEdit.billId");
+  const edit = await refuseOtherEditor(tx, billId, operatorId);
+  requireExpectedState(edit, wanted);
+  return edit;
+}
+
+/** Refuses `draft.taken_over` while someone other than `operatorId` is editing the bill. */
+export async function refuseOtherEditor(
+  tx: Transaction,
+  billId: string,
+  operatorId: string,
+): Promise<BillEditState> {
   const edit = await readBillEditState(tx, billId);
   if (edit.editorId !== null && edit.editorId !== operatorId) throw editorConflict(edit);
-  requireExpectedState(edit, wanted);
   return edit;
 }
 

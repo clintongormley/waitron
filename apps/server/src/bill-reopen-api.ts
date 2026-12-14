@@ -5,6 +5,7 @@ import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { refuseOtherEditor } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
@@ -13,6 +14,7 @@ import {
   printClosedBill,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
 import type { Logger } from "./logger.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
@@ -105,6 +107,9 @@ export function mountBillReopenApi(
         async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
           const bill = await requireRevisionOf(tx, id, expectedRevision);
+          // As Print the bill does: closing would strand dishes still being entered.
+          await refuseOtherEditor(tx, id, session.personId);
+          await assertBillHasNoUnsent(tx, id);
           const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
             personId: session.personId,
           });

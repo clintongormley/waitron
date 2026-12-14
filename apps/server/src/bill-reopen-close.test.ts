@@ -26,6 +26,7 @@ import {
 import { readBillEditState } from "./bill-editing.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { readBillUnsent } from "./bill-unsent.js";
 import { readIssuedSales } from "./sale-due.js";
 import { TradingAdmission } from "./trading-admission.js";
 import {
@@ -43,6 +44,7 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
+import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
   collect,
   placedIssuedBill,
@@ -826,6 +828,49 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await reopeningsOf(party.tabId)).toEqual([expect.objectContaining({ closedAt: null })]);
   });
 
+  for (const how of ["unchanged", "print", "email"])
+    it(`refuses ${how} while the operator's own dishes are not yet sent, filing nothing and leaving them to send`, async () => {
+      const party = await printedBill("Tarta");
+      printedAll();
+      await reopen(party.tabId);
+      await unsentDish(party, venue.operatorId);
+      const was = filed();
+
+      expect(refusal(await close(party.tabId, how, { app: emailing(), ...emailBody() }))).toEqual({
+        status: 409,
+        code: "bill.unsent_dishes",
+        params: { billId: party.tabId },
+      });
+
+      expect(filed()).toEqual(was);
+      expect(await unsentOn(party.tabId)).toEqual([
+        { personId: venue.operatorId, name: expect.any(String), quantity: "1.000" },
+      ]);
+      expect(await reopeningsOf(party.tabId)).toEqual([
+        expect.objectContaining({ closedAt: null }),
+      ]);
+    });
+
+  it("refuses a bill someone else is editing, filing nothing and leaving their dishes", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    await unsentDish(party, venue.adminId);
+    const was = filed();
+
+    expect(refusal(await close(party.tabId, "print"))).toEqual({
+      status: 409,
+      code: "draft.taken_over",
+      params: expect.objectContaining({ billId: party.tabId, ownerId: venue.adminId }),
+    });
+
+    expect(filed()).toEqual(was);
+    expect(await unsentOn(party.tabId)).toEqual([
+      { personId: venue.adminId, name: expect.any(String), quantity: "1.000" },
+    ]);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
   it("refuses a bill that is not reopened", async () => {
     const party = await printedBill("Tarta");
     expect(refusal(await close(party.tabId, "unchanged"))).toEqual({
@@ -856,6 +901,35 @@ function emailsOf(saleId: string) {
       .from(invoiceDeliveries)
       .where(eq(invoiceDeliveries.saleId, saleId)),
   );
+}
+
+const emailBody = () => ({ recipient: "guest@example.test", requestKey: randomUUID() });
+
+/** Saves one Tarta, not sent, in `ownerId`'s draft on the party's bill. */
+async function unsentDish(party: Party, ownerId: string) {
+  await inTx(venue, (tx) =>
+    saveDraft(tx, party.partyId, ownerId, {
+      billId: party.tabId,
+      draftId: null,
+      revision: 0,
+      lines: [
+        {
+          menuItemId: venue.offerFor("Tarta"),
+          quantity: "1",
+          options: [],
+          extras: [],
+          note: null,
+          courseId: null,
+          makeAt: null,
+        },
+      ],
+    }),
+  );
+}
+
+/** Who has dishes not yet sent on the bill, and how many. */
+function unsentOn(billId: string) {
+  return inTx(venue, (tx) => readBillUnsent(tx, billId));
 }
 
 /** Cancels every dish on the reopened bill, as a supervisor. */
