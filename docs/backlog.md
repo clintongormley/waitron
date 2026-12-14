@@ -1335,8 +1335,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
   menu preview, the set menu editor and the list of menus to copy dishes from. Access roles, the
   Floor plan editor and Box status still need retry controls.
-  After a successful **Try again**, Products, the alerts bell, Purchases, the Modifiers **Used by**
-  window and the till's Department transfers keep keyboard focus off the page body. Check the other Dashboard panels for the same loss.
+  After a successful **Try again**, the shared panel moves keyboard focus to the window's heading,
+  the till's top bar title or the screen's heading wherever Try again's handler returns the read.
+  Retries that only send an event still drop focus to the page body: shared delete previews, Hours,
+  attendance questions, Hours approvals, and the till's Hours and lock screen.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill
