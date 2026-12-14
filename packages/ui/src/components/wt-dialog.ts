@@ -2,10 +2,12 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "../base-styles.js";
+import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
+import type { WtTopBar } from "./wt-top-bar.js";
 import "./wt-button.js";
 import "./wt-icon.js";
 import {
@@ -645,6 +647,15 @@ export class WtDialog extends LitElement {
     this.open = false;
     this.reportedCloseGeneration = this.openingGeneration;
     this.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  }
+
+  /** With no heading of its own, the first top bar or heading inside it is this window's heading. */
+  focusHeading(): void {
+    const heading =
+      (this.heading ? this.renderRoot.querySelector<HTMLElement>("h2") : null) ??
+      this.querySelector<HTMLElement>("wt-top-bar, h1, h2, h3");
+    if (heading?.localName === "wt-top-bar") (heading as WtTopBar).focusHeading();
+    else if (heading) focusAsHeading(heading);
   }
 
   /** The browser hands focus back to what had it at opening, or, once this dialog has been put back

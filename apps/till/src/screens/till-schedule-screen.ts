@@ -305,10 +305,10 @@ export class TillScheduleScreen extends LitElement {
     return scheduleWindow(new Date(), WINDOW_DAYS);
   }
 
-  #retry(): void {
-    if (!this.isConnected || this.reloading) return;
+  #retry(): Promise<void> | undefined {
+    if (!this.isConnected || this.reloading) return undefined;
     this.failed = new Map();
-    void this.#reload();
+    return this.#reload();
   }
 
   async #reload(): Promise<void> {

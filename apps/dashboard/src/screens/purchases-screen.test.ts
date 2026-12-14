@@ -372,6 +372,22 @@ describe("purchases-screen", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it("moves focus from a Try again not pressed to the heading when the list loads by itself", async () => {
+    const liveData = new LiveData();
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(invoices);
+    const api = Object.assign(stubApi({ listPurchaseInvoices: read }), { liveData });
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(readPanel(el)).not.toBeNull());
+    retryRead(el).focus();
+    liveData.refresh();
+    await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
+    expect(root.activeElement).toBe(root.querySelector("h1"));
+  });
+
   it.each(["answers", "fails", "is dropped because the screen left the page"])(
     "waits on Try again for a refresh already in flight, which %s",
     async (end) => {

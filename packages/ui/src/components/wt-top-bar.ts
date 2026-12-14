@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import { focusAsHeading } from "../heading-focus.js";
 import "./wt-button.js";
 import "./wt-icon.js";
 
@@ -120,6 +121,11 @@ export class WtTopBar extends LitElement {
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
+
+  focusHeading(): void {
+    const heading = this.renderRoot.querySelector<HTMLElement>("h2");
+    if (heading) focusAsHeading(heading);
+  }
 
   private back(event: Event): void {
     event.stopPropagation();

@@ -24,7 +24,7 @@ export interface ReasonPicker {
   noteError: string;
   onReason(reasonId: string): void;
   onNote(note: string): void;
-  onRetry(): void;
+  onRetry(): unknown;
   under?: unknown;
   /** Offers every reason, Discount ones included, rather than only the Cancel ones. */
   every?: boolean;
@@ -80,7 +80,7 @@ export function reasonPicker(picker: ReasonPicker) {
             ${firstReadNotice(
               picker.reasonsFailure,
               () => {
-                if (!picker.disabled && !picker.reasonsLoading) picker.onRetry();
+                if (!picker.disabled && !picker.reasonsLoading) return picker.onRetry();
               },
               true,
               picker.disabled || picker.reasonsLoading,

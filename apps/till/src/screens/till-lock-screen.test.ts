@@ -795,6 +795,29 @@ describe("till-lock-screen", () => {
     expect(el.shadowRoot!.textContent).not.toContain("server.internal");
   });
 
+  it("moves keyboard focus to Find yourself's heading once its retried list loads", async () => {
+    let visitStaff = 0;
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/session/visit/staff")
+        return ++visitStaff === 1
+          ? Response.json({ error: { code: "server.internal" } }, { status: 500 })
+          : Response.json([ana, ben]);
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await vi.waitFor(() => expect(query(el, ".someone-else")).not.toBeNull());
+    click(el, ".someone-else");
+    await vi.waitFor(() => expect(query(el, "[data-first-read-retry]")).not.toBeNull());
+    (query(el, "[data-first-read-retry]") as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    const bar = query(el, "wt-top-bar")!;
+    await vi.waitFor(() =>
+      expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+    );
+    expect(visitStaff).toBe(2);
+  });
+
   it("reveals the PIN pad for the tapped person, showing their name", async () => {
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });

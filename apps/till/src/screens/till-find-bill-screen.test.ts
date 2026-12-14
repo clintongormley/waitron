@@ -3213,3 +3213,65 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     await resetPage();
   }
 });
+
+it.each([
+  ["its own Try again when the unpaid bills fail again", true],
+  ["the screen's heading when the unpaid bills load", false],
+])(
+  "with corrections failed too, Enter on the unpaid bills' Try again leaves focus on %s",
+  async (_case, failAgain) => {
+    let bills = true;
+    const source = owedSource([departed], () => bills);
+    const answer = source.fetcher.getMockImplementation()!;
+    source.fetcher.mockImplementation(async (url, init) =>
+      new URL(String(url), location.origin).pathname === "/api/invoice-corrections"
+        ? json({ error: { code: "server.internal" } }, 500)
+        : answer(url, init),
+    );
+    const { el } = await mount(source);
+    const root = el.shadowRoot!;
+    const owedRetry = () =>
+      root.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]");
+    await vi.waitFor(() => {
+      expect(owedRetry()).not.toBeNull();
+      expect(root.querySelector("[data-corrections-error] [data-first-read-retry]")).not.toBeNull();
+    });
+    bills = failAgain;
+    owedRetry()!.focus();
+    await userEvent.keyboard("{Enter}");
+    if (failAgain) {
+      await vi.waitFor(() => expect(requests(source.fetcher, "/api/bills")).toHaveLength(2));
+      await vi.waitFor(() => expect(root.activeElement).toBe(owedRetry()));
+    } else {
+      const bar = topBar(el);
+      await vi.waitFor(() =>
+        expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+      );
+    }
+  },
+);
+
+it("moves keyboard focus to the screen's heading once the retried search choices load", async () => {
+  let calls = 0;
+  const source = findBillApi(async (url) =>
+    url.pathname.endsWith("options") && ++calls === 1
+      ? json({ error: { code: "server.internal" } }, 500)
+      : json(
+          url.pathname.endsWith("options")
+            ? billOptions
+            : url.pathname === "/api/bills"
+              ? listPage()
+              : { ...listPage([transactionRow()]), dates: resolvedDates },
+        ),
+  );
+  const { el } = await mount(source);
+  const retry = () =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-options-error] [data-first-read-retry]");
+  await vi.waitFor(() => expect(retry()).not.toBeNull());
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  const bar = topBar(el);
+  await vi.waitFor(() =>
+    expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+  );
+});

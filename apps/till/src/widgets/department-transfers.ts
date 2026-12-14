@@ -31,6 +31,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { orderCountStyles, orderCounts } from "./order-counts.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -473,15 +474,11 @@ export class TillDepartmentTransfers extends LitElement {
     const element =
       this.renderRoot.querySelector<HTMLElement>(target) ??
       this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]");
-    // A heading is focusable only while it holds this focus, so the dialog never opens on one.
-    if (element instanceof HTMLHeadingElement) {
-      element.tabIndex = -1;
-      element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
-    }
     // A field this render enabled enables its inner control only in its own next update.
-    void Promise.resolve((element as Partial<LitElement> | null)?.updateComplete).then(() =>
-      element?.focus(),
-    );
+    void Promise.resolve((element as Partial<LitElement> | null)?.updateComplete).then(() => {
+      if (element instanceof HTMLHeadingElement) focusAsHeading(element);
+      else element?.focus();
+    });
   }
 
   override disconnectedCallback(): void {

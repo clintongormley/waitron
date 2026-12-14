@@ -301,7 +301,7 @@ export class TillFindBillScreen extends LitElement {
     if (error?.page === "list")
       return html`<section class="strip-error" data-owed-error>
         <h2>${label("unpaid_and_counter_orders")}</h2>
-        ${firstReadNotice(error.view, () => void this.#loadOwed(), true)}
+        ${firstReadNotice(error.view, () => this.#loadOwed(), true)}
       </section>`;
     if (this.owed.length === 0) return nothing;
     const owed = this.owed.filter((row) => row.partyId !== null);
@@ -377,7 +377,7 @@ export class TillFindBillScreen extends LitElement {
         this.correctionsError
           ? html`<section class="strip-error" data-corrections-error>
               ${count === 0 ? html`<h2>${label("corrections")}</h2>` : nothing}
-              ${firstReadNotice(this.correctionsError, () => void this.#loadCorrections(), count === 0)}
+              ${firstReadNotice(this.correctionsError, () => this.#loadCorrections(), count === 0)}
             </section>`
           : nothing
       }
@@ -700,7 +700,7 @@ export class TillFindBillScreen extends LitElement {
     const failure =
       error &&
       html`<div class="read-error" data-list-error>
-        ${firstReadNotice(error.view, () => void this.#read(error.page === "more"), error.page === "list")}
+        ${firstReadNotice(error.view, () => this.#read(error.page === "more"), error.page === "list")}
       </div>`;
     if (error?.page === "list") return failure;
     if (this.listLoading === "list")
@@ -749,7 +749,7 @@ export class TillFindBillScreen extends LitElement {
     if (!options)
       return this.optionsError
         ? html`<div class="read-error" data-options-error>
-            ${firstReadNotice(this.optionsError, () => void this.#loadOptions(), true)}
+            ${firstReadNotice(this.optionsError, () => this.#loadOptions(), true)}
           </div>`
         : html`<p class="state" role="status">${label("loading")}</p>`;
     return html`${

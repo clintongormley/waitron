@@ -155,6 +155,8 @@ export class PurchasesScreen extends LitElement {
     else if (this.#queries.failing("listPurchaseInvoices")) await this.#reload();
   }
 
+  /** A list that loads by itself, as live data does, takes the panel away from a Try again that
+   * holds focus without being pressed. */
   #keepRetryFocus(): void {
     if (
       !this.#queries.failing("listPurchaseInvoices") &&

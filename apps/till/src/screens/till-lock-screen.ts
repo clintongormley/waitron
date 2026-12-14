@@ -514,7 +514,7 @@ export class TillLockScreen extends LitElement {
         search: (value) => (this.visitSearch = value),
         choose: (person) => this.#select(person),
         back: () => void this.#closeVisitPicker(),
-        retry: () => void this.#findYourself(),
+        retry: () => this.#findYourself(),
       });
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()

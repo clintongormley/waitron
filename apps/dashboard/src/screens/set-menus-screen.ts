@@ -418,7 +418,7 @@ export class SetMenusScreen extends LitElement {
     if (!this.loadError) return nothing;
     return dashboardReadNotice(
       this.loadError.error,
-      () => void this.#load(),
+      () => this.#load(),
       t("menus.set_menu_sources_load_error"),
     );
   }

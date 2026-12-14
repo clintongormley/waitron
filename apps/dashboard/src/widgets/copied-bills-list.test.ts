@@ -312,3 +312,18 @@ it("a failed read is retried from the table", async () => {
   expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
   expect(root.querySelector('[role="alert"]')).toBeNull();
 });
+
+it("moves keyboard focus from the table's Try again to the page heading once the list loads", async () => {
+  const api = stubApi({
+    listCopiedBills: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" }),
+  });
+  const el = await mount(api);
+  const heading = el.parentNode!.insertBefore(document.createElement("h1"), el);
+  table(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(rowOf(el, "asking")).not.toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+});

@@ -253,9 +253,9 @@ export class MyScheduleScreen extends LitElement {
     this.failed = failed;
   }
 
-  #retry(): void {
+  #retry(): Promise<void> {
     this.failed = new Map();
-    void this.#load();
+    return this.#load();
   }
 
   #window(): { from: string; to: string } {
