@@ -1,5 +1,6 @@
-import { page } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { type WtTextarea, currentContentLanguages, setContentLanguages } from "@waitron/ui";
@@ -8,6 +9,7 @@ import {
   choiceSelected,
   cleanupWidgets,
   expectNoA11yViolations,
+  expectSlidesAway,
   mountWidget,
 } from "./test-helpers.js";
 import { TillBasket } from "./basket.js";
@@ -1115,6 +1117,25 @@ async function reopenedPicker(el: TillBasket) {
 }
 const variantTile = (picker: TillModifierPicker, id: string) =>
   picker.shadowRoot!.querySelector<HTMLElement>(`#variant-${id}`)!;
+
+it("closes a reopened line's details at once on Escape, and they slide away", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(productAsVariant(sizedCoffee, sizes[1]!), "1");
+  const { el } = await mountWidget<TillBasket>("till-basket", {
+    store,
+    lineDetails: true,
+    readOrderSheetInsets: () => ({ start: 200, end: 0 }),
+  });
+  el.style.setProperty("--wt-duration-move", "9s");
+  const picker = await reopenedPicker(el);
+  const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+  await endSlideOf(picker);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(picker.inert || !picker.isConnected).toBe(true));
+  await expectSlidesAway(picker);
+});
 
 it("opens the details of a line whose only question was its variant on that variant", async () => {
   const store = new WorkingOrderStore();
