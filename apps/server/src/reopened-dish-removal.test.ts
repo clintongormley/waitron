@@ -193,7 +193,7 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
     expect([kitchenItemCount(steak.id), kitchenItemCount(extra.id)]).toEqual([0, 0]);
   });
 
-  it("refuses moving the bill's last live dish while it holds money, as with no other dish", async () => {
+  it("refuses moving the bill's last live dish while it holds money, counting all the money it holds against the dishes left", async () => {
     const alone = await reopenedServed("Octopus");
     const expected = refusal(await moveToNewBill(alone, (await dish(alone.tabId, "Octopus")).id));
     expect(expected).toMatchObject({ status: 409, code: "bill.received_exceeds_total" });
@@ -203,8 +203,9 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
     const answer = await moveToNewBill(party, (await dish(party.tabId, "Octopus")).id);
 
     expect(refusal(answer)).toEqual({
-      ...expected,
-      params: JSON.parse(JSON.stringify(expected.params).replaceAll(alone.tabId, party.tabId)),
+      status: 409,
+      code: "bill.received_exceeds_total",
+      params: { workingOrderId: party.tabId, excess: "38.00" },
     });
     expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
       "Tarta",
@@ -226,11 +227,11 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
 });
 
 describe("Pay for items on a reopened bill holding a dish taken wholly off", () => {
-  it("refuses paying for the bill's last live dish, as with no other dish", async () => {
+  it("refuses paying for the bill's last live dish as reopened, as with no other dish", async () => {
     const alone = await reopenedServed("Octopus");
     const octopus = await dish(alone.tabId, "Octopus");
     const expected = refusal(await payForItem(alone, octopus.id, "20.00"));
-    expect(expected).toMatchObject({ status: 409, code: "bill.all_items_chosen" });
+    expect(expected).toMatchObject({ status: 409, code: "bill.reopened" });
 
     const party = await reopenedServed("Tarta", "Octopus");
     ok(await cancelAll(party.tabId, "Tarta"));
@@ -239,15 +240,15 @@ describe("Pay for items on a reopened bill holding a dish taken wholly off", () 
     expect(refusal(answer)).toEqual({ ...expected, params: { workingOrderId: party.tabId } });
   });
 
-  it("refuses paying for the kept dish as a dish no longer on the bill", async () => {
+  it("refuses paying for the kept dish as reopened", async () => {
     const party = await reopenedServed("Tarta", "Octopus");
     ok(await cancelAll(party.tabId, "Tarta"));
     const tarta = await dish(party.tabId, "Tarta");
 
     expect(refusal(await payForItem(party, tarta.id, "1.00"))).toEqual({
-      status: 400,
-      code: "tab.line_not_found",
-      params: { tabId: party.tabId, lineId: tarta.id },
+      status: 409,
+      code: "bill.reopened",
+      params: { workingOrderId: party.tabId },
     });
   });
 });

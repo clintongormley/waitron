@@ -370,7 +370,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect(revisionOf(venue, party.partyId)).toBe(stale + 1);
   });
 
-  it("is still refused a move to a table, a merge, a whole move and Pay for items", async () => {
+  it("is still refused a move to a table, a merge and a whole move, and Pay for items as reopened", async () => {
     ok(await reopenInPlace(venue, party.other));
     const { id: tableId } = await inTx(venue, (tx) =>
       createTable(tx, { label: "Free table", zoneId: venue.zoneId }),
@@ -407,7 +407,7 @@ describe("a bill reopened in a party Finish table closed", () => {
           tendered: "10.00",
         }),
       ),
-    ).toEqual(refused);
+    ).toEqual({ status: 409, code: "bill.reopened", params: { workingOrderId: party.reopened } });
     expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
     expect(filedNow(venue)).toEqual(filed);
   });
