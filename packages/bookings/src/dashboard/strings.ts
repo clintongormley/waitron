@@ -22,6 +22,7 @@ const en = {
   "booking.date": "Date",
   "booking.new": "Add booking",
   "booking.edit": "Edit booking",
+  "booking.edit_unavailable": "This booking can no longer be edited.",
   "booking.time": "Time",
   "booking.party_size": "Party size",
   "booking.party_decrease": "Decrease party size",
@@ -104,6 +105,7 @@ const en = {
   "action.cancel": "Cancel",
   "action.save": "Save",
   "action.edit": "Edit",
+  "action.close": "Close",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -118,6 +120,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.date": "Fecha",
   "booking.new": "Añadir reserva",
   "booking.edit": "Editar reserva",
+  "booking.edit_unavailable": "Esta reserva ya no se puede editar.",
   "booking.time": "Hora",
   "booking.party_size": "Comensales",
   "booking.party_decrease": "Reducir el número de comensales",
@@ -200,14 +203,15 @@ const es: Record<keyof typeof en, string> = {
   "action.cancel": "Cancelar",
   "action.save": "Guardar",
   "action.edit": "Editar",
+  "action.close": "Cerrar",
 };
 
 export const BOOKINGS_STRINGS = { en, es, "ca-ES": { "nav.bookings": "Reserves" } };
 
 export const BOOKINGS_CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   "booking.not_found": {
-    en: "That booking could not be found",
-    es: "No se ha encontrado esa reserva",
+    en: "That booking could not be found.",
+    es: "No se ha encontrado esa reserva.",
   },
   "booking.invalid": {
     en: "Check the party size, from 1 to 999, and the contact name",

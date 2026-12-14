@@ -58,9 +58,8 @@ reserva el personal descuenta el pago de la cuenta de la mesa en lugar de volver
 ([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
-En **Reservas**, busca la reserva y elige **Registrar un pago**. En el móvil, abre el menú de la fila
-y elige **Registrar un pago…**. Puedes registrar un pago mientras la reserva tenga el estado
-**Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
+En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
+móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
 en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Ticket**, o **Factura completa**
 con el nombre, el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
 

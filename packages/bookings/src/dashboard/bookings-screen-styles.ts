@@ -1,0 +1,96 @@
+import { css } from "lit";
+
+export const bookingsScreenStyles = css`
+  :host {
+    display: block;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    margin-bottom: var(--wt-space-4);
+  }
+  .title {
+    margin: 0;
+    color: var(--wt-color-text);
+  }
+  .picker {
+    display: block;
+    margin-bottom: var(--wt-space-4);
+    max-width: var(--wt-date-field-max-width);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-3);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    flex-wrap: wrap;
+  }
+  .details {
+    display: flex;
+    align-items: baseline;
+    gap: var(--wt-space-3);
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .time {
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+  }
+  .name {
+    color: var(--wt-color-text);
+  }
+  .party,
+  .table,
+  .status {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    flex-wrap: wrap;
+  }
+  wt-data-table::part(booking-payment-line) {
+    display: block;
+  }
+  wt-data-table::part(booking-payment-word) {
+    white-space: nowrap;
+  }
+  .seat-prompt {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    margin-top: var(--wt-space-2);
+  }
+  .payments {
+    margin-top: var(--wt-space-3);
+    padding-top: var(--wt-space-3);
+    border-top: 1px solid var(--wt-color-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+  }
+  .payment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    flex-wrap: wrap;
+  }
+  .payment-line {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    min-width: 0;
+  }
+  .whole {
+    white-space: nowrap;
+  }
+`;

@@ -35,12 +35,10 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       listBookings: async () => [booking],
     } as unknown as BookingApi;
     host.append(el);
-    if (width === 390) {
-      await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
-      await expect.element(page.getByRole("button", { name: "Record a payment…" })).toBeVisible();
-    } else {
-      await expect.element(page.getByRole("button", { name: "Record a payment" })).toBeVisible();
-    }
+    if (width === 390) await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Record a payment…", exact: true }))
+      .toBeVisible();
     await expectNoA11yViolations(host);
   });
 });

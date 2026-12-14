@@ -3,7 +3,18 @@ import { subscribeLocale, QueryController } from "@waitron/dashboard-kit";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { ChangeObserver, baseStyles, pageTitleStyles, rowActionTail } from "@waitron/ui";
+import {
+  ChangeObserver,
+  DialogEntryHistory,
+  UrlStateController,
+  baseStyles,
+  itemEditLink,
+  leftToBrowser,
+  navigationGuardFor,
+  pageTitleStyles,
+  rowActionTail,
+} from "@waitron/ui";
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -32,9 +43,11 @@ import {
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney, isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName } from "./strings.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { bookingHref, bookingsPath } from "./bookings-address.js";
+import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
@@ -86,6 +99,8 @@ function paymentLine(payment: BookingPayment): TemplateResult {
   })}`;
 }
 
+type BookingLinkRefusal = "missing" | "unavailable";
+
 @customElement("dashboard-bookings-screen")
 export class BookingsScreen extends LitElement {
   static override styles = [
@@ -94,102 +109,12 @@ export class BookingsScreen extends LitElement {
     phoneRowLayoutStyles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
+    ListRefusalActions.styles,
+    bookingsScreenStyles,
     css`
-      :host {
-        display: block;
-      }
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
-      }
-      .title {
-        margin: 0;
-        color: var(--wt-color-text);
-      }
-      .picker {
-        display: block;
-        margin-bottom: var(--wt-space-4);
-        max-width: var(--wt-date-field-max-width);
-      }
-      .list {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        flex-wrap: wrap;
-      }
-      .details {
-        display: flex;
-        align-items: baseline;
-        gap: var(--wt-space-3);
-        min-width: 0;
-        flex-wrap: wrap;
-      }
-      .time {
-        font-weight: var(--wt-font-weight-bold);
-        color: var(--wt-color-text);
-      }
-      .name {
-        color: var(--wt-color-text);
-      }
-      .party,
-      .table,
-      .status {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .controls {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        flex-wrap: wrap;
-      }
-      wt-data-table::part(booking-payment-line) {
-        display: block;
-      }
-      wt-data-table::part(booking-payment-word) {
-        white-space: nowrap;
-      }
-      .seat-prompt {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-top: var(--wt-space-2);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
-      }
-      .payments {
-        margin-top: var(--wt-space-3);
-        padding-top: var(--wt-space-3);
-        border-top: 1px solid var(--wt-color-border);
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-      .payment {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        flex-wrap: wrap;
-      }
-      .payment-line {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        min-width: 0;
-      }
-      .whole {
-        white-space: nowrap;
       }
     `,
   ];
@@ -220,6 +145,14 @@ export class BookingsScreen extends LitElement {
   @state() private tables: DashboardTable[] = [];
   @state() private date = today();
   @state() private formOpen = false;
+  @state() private linkRefusal: BookingLinkRefusal | null = null;
+  #editAddress: { id: string; date: string | null; pending: boolean } | null = null;
+  #started = false;
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), bookingsPath);
+  readonly #history = new DialogEntryHistory(this.#url, "booking");
+  readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
+    this.linkRefusal = null;
+  });
   /** Null for a create. */
   @state() private editingBooking: Booking | null = null;
   readonly #layout = new PhoneRowLayout(this, (focused) =>
@@ -245,10 +178,12 @@ export class BookingsScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#started = true;
     void this.#init();
   }
 
   override disconnectedCallback(): void {
+    this.#started = false;
     this.#clearFirstRead();
     super.disconnectedCallback();
   }
@@ -282,7 +217,10 @@ export class BookingsScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+    if (this.errorKey === null || this.#readErrorShown) {
+      if (this.bookingsDate !== this.date) this.#listRefusal.clear();
+      this.#showError(codeOf(error), true);
+    }
   }
 
   /** Bookings load first because `#load()` clears `errorKey`, which would hide a table-load failure. */
@@ -355,6 +293,7 @@ export class BookingsScreen extends LitElement {
         (value) => {
           this.bookings = value;
           this.bookingsDate = date;
+          this.#resolveAddress();
         },
       )
       .finally(() => {
@@ -364,26 +303,96 @@ export class BookingsScreen extends LitElement {
 
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    this.#listRefusal.clear();
+    if (this.#editAddress?.pending) {
+      this.#editAddress = null;
+      void this.#url.write({ date: null, booking: null }, true);
+    }
     this.date = event.detail.value;
     void this.#load();
   }
 
-  #openForm(): void {
-    if (!this.#readErrorShown) this.#showError(null);
+  #focusHeading(): void {
+    void this.updateComplete.then(() => {
+      if (this.isConnected && !this.formOpen) this.renderRoot.querySelector("h1")?.focus();
+    });
+  }
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "bookings") return;
+    const id = this.#url.read("booking");
+    const date = this.#url.read("date");
+    if (id === null) {
+      if (this.#editAddress) {
+        this.#editAddress = null;
+        this.formOpen = false;
+      }
+      return;
+    }
+    if (this.#editAddress?.id === id && this.#editAddress.date === date) return;
+    this.#editAddress = { id, date, pending: true };
+    if (date === null || !isCalendarDate(date)) {
+      this.#refuseAddress("missing");
+      return;
+    }
+    if (date !== this.date) {
+      this.date = date;
+      if (this.#started) void this.#load();
+    }
+    this.#resolveAddress();
+  }
+
+  #resolveAddress(): void {
+    const address = this.#editAddress;
+    if (
+      !address?.pending ||
+      address.date !== this.bookingsDate ||
+      this.#queries.failing("bookings")
+    )
+      return;
+    address.pending = false;
+    const found = this.bookings.find((b) => b.id === address.id);
+    if (found?.status === "booked") this.#openForm(found);
+    else this.#refuseAddress(found ? "unavailable" : "missing");
+  }
+
+  #refuseAddress(reason: BookingLinkRefusal): void {
+    this.#editAddress = null;
+    this.formOpen = false;
+    this.linkRefusal = reason;
+    void this.#url.write({ date: null, booking: null }, true);
+    this.#focusHeading();
+  }
+
+  #openForm(booking: Booking | null = null): void {
+    this.#listRefusal.clear();
+    if (booking || !this.#readErrorShown) this.#showError(null);
     this.tableRefusal = null;
     this.formRefusal = null;
-    this.editingBooking = null;
+    this.editingBooking = booking;
     this.formOpen = true;
   }
 
-  #onEdit(id: string): void {
+  #closeForm(): void {
+    this.formOpen = false;
+    const id = this.editingBooking?.id;
+    if (id === undefined || this.#url.read("booking") !== id) return;
+    if (!this.#history.owns(id)) this.#focusHeading();
+    if (!navigationGuardFor(window)?.hasPendingNavigation) {
+      this.#history.close(id, ["date"]);
+      this.#restoreAddress();
+    }
+  }
+
+  async #onEdit(id: string): Promise<void> {
     const found = this.bookings.find((b) => b.id === id);
-    if (found === undefined) return;
-    this.#showError(null);
-    this.editingBooking = found;
-    this.tableRefusal = null;
-    this.formRefusal = null;
-    this.formOpen = true;
+    if (found?.status !== "booked") return;
+    if (this.#url.read("dashboard") !== "bookings") {
+      this.#openForm(found);
+      return;
+    }
+    await this.#history.writeStep(id, { date: found.bookingDate }, { start: true });
+    this.#restoreAddress();
   }
 
   async #onCreate(event: CustomEvent<BookingInput>): Promise<void> {
@@ -420,7 +429,7 @@ export class BookingsScreen extends LitElement {
     try {
       await this.api.updateBooking(event.detail.id, event.detail.patch);
       written = true;
-      if (write.succeeded()) this.formOpen = false;
+      if (write.succeeded()) this.#closeForm();
       await this.#reload();
     } catch (error) {
       if (written) this.#showReadError(error);
@@ -436,6 +445,7 @@ export class BookingsScreen extends LitElement {
   /** With no table assigned and none to offer, seating could only fail with
    * `booking.table_required`, so that is shown at once rather than after a round trip. */
   #onSeatClick(b: Booking): void {
+    this.#listRefusal.clear();
     if (b.tableId !== null) {
       void this.#seat(b.id);
       return;
@@ -489,6 +499,7 @@ export class BookingsScreen extends LitElement {
   }
 
   async #lifecycle(op: (id: string) => Promise<void>, id: string): Promise<void> {
+    this.#listRefusal.clear();
     if (this.busy) return;
     this.busy = true;
     this.#showError(null);
@@ -509,6 +520,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #openPayment(b: Booking): void {
+    this.#listRefusal.clear();
     this.#showError(null);
     this.paymentRefusal = null;
     this.paymentBooking = b;
@@ -542,6 +554,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #openEmail(bookingId: string, payment: BookingPayment): void {
+    this.#listRefusal.clear();
     if (this.emailing !== null) return;
     this.#emailOpening += 1;
     this.emailRefusal = undefined;
@@ -601,7 +614,7 @@ export class BookingsScreen extends LitElement {
           variant="secondary"
           data-test=${`record-payment-${b.id}`}
           @click=${() => this.#openPayment(b)}
-          >${t("payment.record")}</wt-button
+          >${t("payment.record")}…</wt-button
         >
         <wt-button
           size="sm"
@@ -621,8 +634,14 @@ export class BookingsScreen extends LitElement {
           size="sm"
           variant="ghost"
           data-test=${`edit-${b.id}`}
-          @click=${() => this.#onEdit(b.id)}
-          >${t("action.edit")}</wt-button
+          href=${bookingHref(b.bookingDate, b.id)}
+          data-own-click
+          @click=${(event: MouseEvent) => {
+            if (leftToBrowser(event)) return;
+            event.preventDefault();
+            void this.#onEdit(b.id);
+          }}
+          >${t("action.edit")}…</wt-button
         >
       </div>`;
     }
@@ -664,9 +683,17 @@ export class BookingsScreen extends LitElement {
                 @click=${() => void this.#lifecycle((id) => this.api.markNoShow(id), b.id)}
                 >${t("booking.no_show")}</wt-button
               >
-              <wt-button icon="menu-edit" @click=${() => this.#onEdit(b.id)}
-                >${t("action.edit")}…</wt-button
-              >`
+              ${itemEditLink({
+                test: `phone-edit-${b.id}`,
+                href: bookingHref(b.bookingDate, b.id),
+                disabled: false,
+                content: `${t("action.edit")}…`,
+                open: (link) => {
+                  const menu = link.closest("wt-row-actions")!;
+                  menu.hide();
+                  void this.#onEdit(b.id);
+                },
+              })}`
           : b.status === "seated"
             ? html`<wt-button
                 icon="menu-finish"
@@ -727,7 +754,8 @@ export class BookingsScreen extends LitElement {
       .columns=${columns}
       .phoneRow=${phoneRow}
       .rowKey=${(b: Booking) => b.id}
-      .rowClick=${(b: Booking) => this.#onEdit(b.id)}
+      .rowHref=${(b: Booking) => bookingHref(b.bookingDate, b.id)}
+      .rowClick=${(b: Booking) => void this.#onEdit(b.id)}
       .rowClickLabel=${(b: Booking) => `${t("action.edit")}: ${b.contactName}`}
       .rowActivation=${(b: Booking) => (b.status === "booked" ? "click" : "none")}
     ></wt-data-table>`;
@@ -833,6 +861,12 @@ export class BookingsScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const linkRefusal =
+      this.linkRefusal === "missing"
+        ? codeMessage("booking.not_found")
+        : this.linkRefusal === "unavailable"
+          ? t("booking.edit_unavailable")
+          : null;
     const answered = this.bookingsDate === this.date;
     const ordered = answered ? this.#ordered() : [];
     const phoneSeating = this.#layout.narrow
@@ -856,6 +890,7 @@ export class BookingsScreen extends LitElement {
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
       ></wt-input>
 
+      ${this.#listRefusal.render(linkRefusal, t("action.close"))}
       <div class="list">
         ${
           answered
@@ -879,7 +914,7 @@ export class BookingsScreen extends LitElement {
       ${
         phoneSeating
           ? this.#phoneSeatDialog(phoneSeating)
-          : this.errorKey
+          : this.errorKey && !this.linkRefusal
             ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
             : nothing
       }
@@ -894,7 +929,7 @@ export class BookingsScreen extends LitElement {
         .error=${this.formRefusal === null ? "" : codeMessage(this.formRefusal)}
         @create-booking=${(e: CustomEvent<BookingInput>) => void this.#onCreate(e)}
         @update-booking=${(e: CustomEvent<UpdateBookingDetail>) => void this.#onUpdate(e)}
-        @wt-close=${() => (this.formOpen = false)}
+        @wt-close=${() => this.#closeForm()}
       ></dashboard-booking-form>
 
       <dashboard-booking-payment-dialog

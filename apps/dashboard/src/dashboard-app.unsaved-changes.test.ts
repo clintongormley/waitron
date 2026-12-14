@@ -1867,6 +1867,70 @@ describe("a Structure tab product row's Edit product link under the app's link r
   });
 });
 
+it("keeps or discards a booking draft on Back and returns focus to Edit", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1280, 900);
+  const day = new Date().toISOString().slice(0, 10);
+  const address = `/bookings/date/${day}/booking/bk-late`;
+  const booking = {
+    id: "bk-late",
+    bookingDate: day,
+    bookingTime: "20:00:00",
+    partySize: 4,
+    contactName: "Morgan",
+    contactPhone: null,
+    notes: null,
+    tableId: null,
+    tableLabel: null,
+    tableName: null,
+    tabId: null,
+    status: "booked",
+    createdBy: "p1",
+    createdAt: "2026-08-19T10:00:00.000Z",
+    payments: [],
+  };
+  const m = await mount(
+    {
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["booking.manage", "venue.view"],
+        modules: ["bookings"],
+      }),
+    },
+    async <T>(url: string) => (url.startsWith("/management-api/bookings?") ? [booking] : []) as T,
+  );
+  await navigationGuardFor(window)!.write("/bookings");
+  const root = m.app.shadowRoot!.querySelector("dashboard-bookings-screen")!.shadowRoot!;
+  const edit = () => root.querySelector<HTMLElement>("[data-test=edit-bk-late]");
+  await expect.poll(edit).not.toBeNull();
+  await userEvent.click(edit()!);
+  await expect.poll(() => location.pathname).toBe(address);
+  const form = root.querySelector("dashboard-booking-form")!;
+  await expect.poll(() => form.open).toBe(true);
+  const name = form.shadowRoot!.querySelector<WtInput>('[name="contact-name"]')!;
+  await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Morgan and guests");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(location.pathname).toBe(address);
+  expect(form.open).toBe(true);
+  expect(name.value).toBe("Morgan and guests");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe("/bookings");
+  await expect.poll(() => form.open).toBe(false);
+  await expect.poll(() => root.activeElement).toBe(edit());
+});
+
 describe("Options browser history", () => {
   async function editOption() {
     const base = "/options/list/cooking";
