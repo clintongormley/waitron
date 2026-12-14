@@ -40,7 +40,7 @@ export const pinCirclesStyles = css`
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--wt-font-size-md);
+    gap: calc(var(--wt-font-size-md) + var(--wt-space-1));
     min-block-size: calc(var(--wt-font-size-md) + var(--wt-space-2) + var(--wt-space-3));
     padding-block: var(--wt-space-2) var(--wt-space-3);
   }

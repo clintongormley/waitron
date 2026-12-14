@@ -862,6 +862,10 @@ describe("drawn as a step inside a sheet", () => {
 
     for (const digit of "2345") await press(digit);
     expect(dots(el)).toBe(5);
+    const [first, second] = [...root(el).querySelectorAll("[data-pin-dot]")].map((dot) =>
+      dot.getBoundingClientRect(),
+    );
+    expect(second!.left - first!.right).toBeCloseTo(18, 1);
     await press("backspace");
     expect(dots(el)).toBe(4);
     await press("clear");

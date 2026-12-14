@@ -94,6 +94,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-auto-rows: var(--wt-till-keypad-row-height);
         gap: var(--wt-till-keypad-gap, var(--wt-space-2));
+        border-radius: var(--wt-action-radius, var(--wt-radius-md));
       }
 
       .key {
