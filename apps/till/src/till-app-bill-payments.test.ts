@@ -7708,6 +7708,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await dialog(el)!.keep!.reread();
     await flush(el);
     expect(paidScreen(el)).toBeNull();
+    expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
     earlier.resolve(balanceOf({ received: "40.00", outstanding: "80.00", payments: [payment] }));
     await read;
     await flush(el);
