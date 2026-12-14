@@ -2051,7 +2051,7 @@ a guest allergy warning uses the full row for its details, with Undo below. The 
 at 19 px extra bold.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
-amount field. A centred entry (`centered: true`) hides the field's own label: render its `label` part, the
+amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
 muted line above the field, and add `centeredAmountEntryStyles`. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`
 keeps the key's resting border on touchscreens without hover. A window holding it takes

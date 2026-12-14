@@ -198,7 +198,8 @@ export function amountEntry(options: AmountEntryOptions) {
   };
   return {
     /* A centred field hides its own label, so the screen draws this line above it. The field still
-       carries the same name, so the line is kept from a screen reader to be read only once. */
+       carries the same name, so the line is hidden from a screen reader, which would otherwise read
+       the name again. */
     label: options.centered
       ? html`<p data-amount-entry-label aria-hidden="true">${options.label}</p>`
       : nothing,

@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe("till clocking integration", () => {
   it.each(["clock-in", "attendance-questions"] as const)(
-    "%s keeps a compact foot bar flush with the phone edges",
+    "%s keeps a compact foot bar flush with the phone edges and its body placed as its frame draws it",
     async (screen) => {
       const f = await clockApp();
       Object.assign(f.host.style, {
