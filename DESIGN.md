@@ -640,16 +640,22 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
     line with its amount for one dish (`2 × Cheese`, `0.25 kg Water`);
   - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
     **Extras** heading (`Extras` / `Extras`);
-  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed.
+  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed;
+  - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
+    its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
+    Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
+    keeps its amount column. Paper trims its amounts with `trimQuantityForDisplay`
+    (`packages/orders-sales/src/receipt-lines.ts`).
 
   Where a list gives the amount a column of its own (Items, the priced review, Paid's dishes still
   owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
   takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
-  Cheese, reads `2 × Cheese`. Other screens and paper still write their own forms and move to it:
-  Last added's count for a dish no longer offered or a set menu's dish sold by the unit
-  (`Paella ×2`), a set menu's count in Items Pay, and the extras on an ordinary set menu's bill,
-  which show the name alone (A1913, #5993, #6011).
+  Cheese, reads `2 × Cheese`. Other screens and receipts still write their own forms and move to
+  it: Last added's count for a dish no longer offered or a set menu's dish sold by the unit
+  (`Paella ×2`), a set menu's count in Items Pay, the extras on an ordinary set menu's bill, which
+  show the name alone, and receipts (`0,350 kg Pescado`, an extra as `x2`) (A1913, #5993, #6011,
+  #6079).
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
