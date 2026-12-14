@@ -10411,8 +10411,7 @@ export class TillApp extends LitElement {
         sentAt > (this.#sendEndedAt.get(billId) ?? 0)
       ) {
         const payment = receivedContribution(balance, taken);
-        const dialog = this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
-        if (payment && dialog?.showsTaken) taken = settledTaken(payment, taken);
+        if (payment) taken = settledTaken(payment, taken);
       }
       this.billPaying = { ...now, balance, taken };
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);

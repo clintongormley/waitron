@@ -7703,9 +7703,24 @@ describe("till-app: a bill payment on the card reader", () => {
   it("keeps the next guest's amount when the last guest's reader contribution confirms late", async () => {
     const { el, confirm } = await lateContribution();
     await type(el, "amount", "25");
+    const amount = inDialog(el, 'wt-price-input[name="amount"]')!;
+    const field = amount.shadowRoot!.querySelector("input")!;
+    field.focus();
     await confirm(1);
     expect(paidScreen(el)).toBeNull();
-    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25");
+    expect(field.matches(":focus")).toBe(true);
+    expect(amount).toHaveProperty("value", "25");
+    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+  });
+
+  it("does not jump to Paid on a later update after the next guest clears their amount", async () => {
+    const { el, confirm } = await lateContribution();
+    await type(el, "amount", "25");
+    await confirm(1);
+    await type(el, "amount", "");
+    await confirm(2);
+    expect(paidScreen(el)).toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "");
   });
 
   it("shows a card still at the reader as in progress with its amount held on the bill, prints no slip, and reads the bill again", async () => {
