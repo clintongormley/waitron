@@ -452,7 +452,6 @@ export class DevicesScreen extends LitElement {
     });
   }
   @state() private errorKey: string | null = null;
-  @state() private listReadError: { error: unknown } | null = null;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   readonly #listRefusals = new ListRefusalActions(this, '[data-test="devices-table"]', () => {
@@ -708,19 +707,13 @@ export class DevicesScreen extends LitElement {
   }
 
   #watchDevices(): Promise<void> {
-    return this.#queries
-      .watch("listDevices", [], (value) => {
-        const listed = new Set(value.map(({ id }) => id));
-        const gone = this.devices.filter(({ id }) => !listed.has(id));
-        this.devices = value;
-        this.devicesRead = true;
-        this.listReadError = null;
-        for (const { id } of gone) this.#deviceGone(id, true);
-      })
-      .catch((error: unknown) => {
-        this.listReadError = { error };
-        throw error;
-      });
+    return this.#queries.watch("listDevices", [], (value) => {
+      const listed = new Set(value.map(({ id }) => id));
+      const gone = this.devices.filter(({ id }) => !listed.has(id));
+      this.devices = value;
+      this.devicesRead = true;
+      for (const { id } of gone) this.#deviceGone(id, true);
+    });
   }
 
   #showError(code: string | null, fromRead = false): void {
@@ -730,9 +723,6 @@ export class DevicesScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    // The list's slot is marked failing just before its own failure arrives here.
-    if (this.#queries.failing("listDevices") && this.listReadError === null)
-      this.listReadError = { error };
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
@@ -1663,6 +1653,7 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderDevicesTable(): TemplateResult {
+    const listFailure = this.#queries.failure("listDevices");
     const profileFor = (device: DeviceRow) =>
       this.deviceProfiles.find(({ id }) => id === device.deviceProfileId);
     const equipment = deviceEquipmentList(
@@ -1766,9 +1757,9 @@ export class DevicesScreen extends LitElement {
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${this.devicesRead ? t("devices.no_devices") : ""}
       .readError=${
-        this.#queries.failing("listDevices") && this.listReadError
+        listFailure
           ? {
-              ...dashboardReadError(this.listReadError.error, t("devices.load_failed")),
+              ...dashboardReadError(listFailure.error, t("devices.load_failed")),
               retry: () => this.#readAll(true),
             }
           : undefined
@@ -1967,8 +1958,10 @@ export class DevicesScreen extends LitElement {
     if (this.choices === null) {
       const epoch = this.#pairEpoch;
       if (this.choicesReadError)
-        return dashboardReadNotice(this.choicesReadError.error, () =>
-          this.#readChoices(request, epoch),
+        return dashboardReadNotice(
+          this.choicesReadError.error,
+          () => this.#readChoices(request, epoch),
+          t("devices.numbers_load_failed"),
         );
       return this.pairError === null ? this.#numberRead.render() : html``;
     }

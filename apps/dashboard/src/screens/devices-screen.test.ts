@@ -715,6 +715,19 @@ describe("devices-screen", () => {
     expect(dq(el.shadowRoot!, `[data-test=device-row-${devices[0]!.id}]`)).not.toBeNull();
   });
 
+  it("the list's panel follows the latest failure, not the first", async () => {
+    const api = Object.assign(
+      stubApi({ listDevices: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    await vi.waitFor(() => expect(devicesTable(el).readError?.unreachable).toBe(true));
+    vi.mocked(api.listDevices).mockRejectedValue({ code: "server.internal" });
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(devicesTable(el).readError?.unreachable).toBe(false));
+    expect(devicesTable(el).readError?.message).toBe(t("devices.load_failed", "es-ES"));
+  });
+
   it("falls back to server.internal when the rejected load carries no code", async () => {
     const api = stubApi({ listStations: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
@@ -5015,6 +5028,30 @@ describe("add a device", () => {
     );
     expect(await bottomOf(el, "[data-test=pair-actions]")).toBe("");
     expect(q(el, "[data-choice]")).toBeNull();
+    await userEvent.click(modal().querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+    expect(api.joinChallenge).toHaveBeenCalledTimes(2);
+    expect(modal().querySelector("[data-first-read-failed]")).toBeNull();
+  });
+
+  it("says the numbers could not be loaded when their fetch fails on the box, and Try again fetches again", async () => {
+    const api = stubApi({
+      joinChallenge: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue({ choices: CHOICES }),
+    });
+    const el = await openAdd(api);
+    await openPair(el);
+
+    const modal = () => q(el, "[data-test=pair-modal]")!;
+    await vi.waitFor(() =>
+      expect(modal().querySelector("[data-first-read-failed]")).not.toBeNull(),
+    );
+    expect(
+      modal().querySelector("[data-first-read-failed] [role=alert]")!.textContent!.trim(),
+    ).toBe(t("devices.numbers_load_failed", "es-ES"));
+    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe("");
     await userEvent.click(modal().querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
     expect(api.joinChallenge).toHaveBeenCalledTimes(2);
