@@ -19,6 +19,8 @@ import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared"
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
+import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
@@ -455,6 +457,9 @@ export async function giveBack(
     };
   }
 
+  for (const workingOrderId of (await resolveTransactionScope(tx, saleId)).workingOrderIds)
+    if (await isReopenedIn(tx, null, workingOrderId))
+      throw new AppError("bill.reopened", { workingOrderId });
   const { plan, rights, refundOf, paidOn } = await planWithRights(
     tx,
     deps,

@@ -74,6 +74,7 @@ import { readRefundableTenders } from "./tender-refund-balance.js";
 import { REASONS, takeawayRates } from "./testing/adjustment-venue.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -4423,5 +4424,21 @@ describe("the give-back answer: a cancellation", () => {
     );
     expect(whole.status, JSON.stringify(whole.json)).toBe(200);
     expect(correctionPart(whole)).toMatchObject({ state: "completed", cancellation: true });
+  });
+});
+
+describe("POST …/give-back on a bill reopened in place", () => {
+  it("refuses, writing nothing", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "34.00" }]);
+    const body = await giveBody(saleId, ask("goodwill", "5.00"));
+    const reopened = await reopenInPlace(venue, b.billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const before = effects();
+
+    const answer = await give(saleId, body);
+
+    expectRefusedUnwritten(answer, "bill.reopened", before);
+    expect(answer.status).toBe(409);
   });
 });
