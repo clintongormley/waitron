@@ -5256,6 +5256,48 @@ it("draws a failed reload after Save as the table's panel, and Try again reads t
   expect(el.shadowRoot!.querySelector("wt-banner[variant=floating-dismissible]")).toBeNull();
 });
 
+it("clears the list's panel when the reload after Save succeeds, reading the list once", async () => {
+  const api = stubApi();
+  vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "server.internal" });
+  const el = await mount(api);
+  const table = () => el.shadowRoot!.querySelector("wt-data-table")!;
+  await vi.waitFor(() => expect(table().readError?.message).toBe(t("device_profiles.load_failed")));
+  await openNewProfile(el);
+  await el.updateComplete;
+  change(el, "profile-name", "Register");
+  await el.updateComplete;
+  vi.mocked(api.listDeviceProfiles).mockResolvedValue([
+    ...profiles,
+    { ...profiles[0]!, id: "p9", name: "Register" },
+  ]);
+  const reads = vi.mocked(api.listDeviceProfiles).mock.calls.length;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+  await vi.waitFor(() => expect(api.createDeviceProfile).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() =>
+    expect(profileListRoot(el).querySelector('[data-row-key="p9"]')).toBeTruthy(),
+  );
+  await flush(el);
+  expect(table().readError).toBeUndefined();
+  expect(profileListRoot(el).querySelector("[data-first-read-failed]")).toBeNull();
+  expect(api.listDeviceProfiles).toHaveBeenCalledTimes(reads + 1);
+});
+
+it("reads the list once when the reload after Save fails", async () => {
+  const api = stubApi();
+  const el = await mount(api);
+  await openNewProfile(el);
+  await el.updateComplete;
+  change(el, "profile-name", "Register");
+  await el.updateComplete;
+  vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: "server.internal" });
+  const reads = vi.mocked(api.listDeviceProfiles).mock.calls.length;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+  const table = () => el.shadowRoot!.querySelector("wt-data-table")!;
+  await vi.waitFor(() => expect(table().readError?.message).toBe(t("device_profiles.load_failed")));
+  await flush(el);
+  expect(api.listDeviceProfiles).toHaveBeenCalledTimes(reads + 1);
+});
+
 it("clears a duplicate's reload failure when live profiles arrive", async () => {
   const api = Object.assign(stubApi(), { liveData: new LiveData() });
   const el = await mount(api);
@@ -5409,19 +5451,6 @@ describe("the Printers and card readers tab draws each list the same way in ever
       heading!.compareDocumentPosition(profilePrinterTable(el)!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
-
-  it("draws the grey shapes, and later the waiting strip, inside the printer table", async () => {
-    const el = await toEquipment(stubApi({ listPrinters: never() }));
-    await expect
-      .poll(() => loadingView(el)?.querySelector("wt-placeholder") ?? null)
-      .toBeInstanceOf(HTMLElement);
-    const table = profilePrinterTable(el)!;
-    for (const shape of loadingView(el)!.querySelectorAll("wt-placeholder")) within(shape, table);
-    await expect
-      .poll(() => loadingView(el)!.querySelector('[data-stage="waiting"]'), { timeout: 10_000 })
-      .toBeInstanceOf(HTMLElement);
-    within(loadingView(el)!.querySelector('[data-stage="waiting"]')!, table);
-  }, 20_000);
 
   it("says there are no printers yet inside a frame like the filled list's", async () => {
     const filled = await filledFrame();

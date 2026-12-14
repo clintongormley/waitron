@@ -1905,9 +1905,7 @@ export class DeviceProfilesScreen extends LitElement {
     const opened = this.#opened;
     const active = () => this.isConnected && opened === this.#opened;
     const turn = ++this.#saveTurn;
-    let resultTurn = turn;
     this.saving = true;
-    let written = false;
     try {
       const saved =
         id !== null
@@ -1928,30 +1926,19 @@ export class DeviceProfilesScreen extends LitElement {
               printerLists,
               ...extrasArg,
             );
-      written = true;
       if (!active()) return;
       scope?.commit(submitted);
       if (!(await this.#saveReaders(saved, submitted, readers, readerScope, active, turn))) return;
       if (scope?.isDirty() || readerScope?.isDirty()) this.#keepEditing(saved, submitted);
       else this.#closeEditor();
-      resultTurn = this.#saveTurn;
-      const profiles = await this.api.listDeviceProfiles();
-      if (this.isConnected && resultTurn === this.#saveTurn && (this.mode === "list" || active()))
-        this.profiles = profiles;
+      // A failure shows as the list's own panel, with Try again.
+      await this.#watchProfiles().catch(() => {});
     } catch (error) {
-      if (
-        !this.isConnected ||
-        resultTurn !== this.#saveTurn ||
-        (this.mode === "editor" && !active())
-      )
+      if (!this.isConnected || turn !== this.#saveTurn || (this.mode === "editor" && !active()))
         return;
-      // Read again as the list's own read, so a failure shows its panel with Try again.
-      if (written) void this.#watchProfiles().catch(() => {});
-      else {
-        const refused = this.#refusedField(error);
-        if (refused === null) this.#showError(codeOf(error));
-        else this.#showFieldRefusal(refused);
-      }
+      const refused = this.#refusedField(error);
+      if (refused === null) this.#showError(codeOf(error));
+      else this.#showFieldRefusal(refused);
     } finally {
       if (turn === this.#saveTurn) this.saving = false;
     }
