@@ -1,6 +1,6 @@
 import { deliveryColumns } from "../test/drain-fixtures.js";
 import { refusedReceiptCredit } from "../test/refused-credit-fixture.js";
-import { placedBill, reopenBill } from "../test/reopened-bill-fixture.js";
+import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";

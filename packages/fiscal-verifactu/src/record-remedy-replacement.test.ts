@@ -28,7 +28,7 @@ import {
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js";
 import { refusedReceiptCredit } from "../test/refused-credit-fixture.js";
-import { placedBill, reopenBill } from "../test/reopened-bill-fixture.js";
+import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";

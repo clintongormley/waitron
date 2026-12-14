@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { billReopenings, workingOrders, type Database } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
-import type { SeededNode } from "../src/testing/seed.js";
+import type { SeededNode } from "./seed.js";
 
 /** A placed bill of the node, for a sale to name as its own. */
 export async function placedBill(db: Database, node: SeededNode): Promise<string> {
