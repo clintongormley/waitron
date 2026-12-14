@@ -564,7 +564,6 @@ it.each([
   const el = await mount({
     quiet: true,
     counter: true,
-    counterPay: true,
     way: "contribution",
     amount: "30",
     ownReceiptOffered: true,
@@ -594,7 +593,6 @@ it("explains why recording waits when the bill now needs a receipt choice", asyn
   const el = await mount({
     quiet: true,
     counter: true,
-    counterPay: true,
     way: "contribution",
     amount: "120",
     ownReceiptOffered: true,

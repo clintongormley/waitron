@@ -330,7 +330,6 @@ export class TillBillPayDialog extends LitElement {
     PayHistory,
     "enterPayChild" | "backFromPayChild" | "retirePayChild"
   >;
-  @property({ type: Boolean }) counterPay = false;
   /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
@@ -383,9 +382,7 @@ export class TillBillPayDialog extends LitElement {
     const child = this.askingSecondCard
       ? "second-card"
       : (this.#tenderChild() ??
-        (this.#opening
-          ? ((this.#separatePay ? this.amountStep : null) ?? this.#itemsChild())
-          : undefined));
+        (this.#opening ? (this.amountStep ?? this.#itemsChild()) : undefined));
     if (reason === "escape" && child) {
       this.#backFromChild(this.preview === null ? child : "confirm");
       return false;
@@ -1426,7 +1423,7 @@ export class TillBillPayDialog extends LitElement {
               this.balance === null ? undefined : includingTip(this.balance.outstanding),
               (way) => {
                 if (way !== this.chosenWay) this.#run.end();
-                if ((way === "share" || way === "contribution") && this.#splitsOnScreen) {
+                if (way === "contribution" || (way === "share" && this.#splitsOnScreen)) {
                   const agreed = this.tableTip.on(this.balance?.workingOrderId);
                   if (this.printedTableBill) this.#emit("pay-reopen", { way, agreed });
                   else this.openPartPayment({ way });
@@ -1693,10 +1690,6 @@ export class TillBillPayDialog extends LitElement {
     this.quietEntry = true;
     this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
-  }
-
-  get #separatePay(): boolean {
-    return !this.counterPay || this.panelInset === 0;
   }
 
   get canTrackRefundAcknowledgment(): boolean {

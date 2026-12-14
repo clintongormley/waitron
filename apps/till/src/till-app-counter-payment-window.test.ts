@@ -50,10 +50,12 @@ import {
   lock,
   press,
   resetBillPayDrafts,
+  reviewAmount,
   reviewItems,
   roleOf,
   SECOND_READER,
   shell,
+  splitAmong,
   stubApi,
   takenOf,
   invoiceOf,
@@ -338,13 +340,14 @@ it("persists the first Counter payment before opening the window, then offers th
       text(
         segmentedButton(
           dialog(el)!.shadowRoot!,
-          "[data-pay-own-receipt] wt-segmented-control",
+          "[data-amount-receipt] wt-segmented-control",
           "part",
         ),
       ),
     )
     .toBe("Part payment");
-  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await reviewAmount(el);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await enterCash(el, "20");
   expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
     `Took ${money("20.00")} · give ${money("10.00")}`,
@@ -1877,8 +1880,10 @@ it("keeps the current Counter amount when the previous choice answers late", asy
   await choosePayWay(el, "contribution");
   await type(el, "amount", "12");
   const amount = () => text(inDialog(el, "[data-quiet-pay-amount]"));
-  await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-  await answerOwnReceipt(el, "no");
+  await expect
+    .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+    .toHaveProperty("value", "part");
+  await reviewAmount(el);
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   expect(amount()).toBe(money("12.00"));
   answer(cash("35.00", "0.00"));
@@ -3044,6 +3049,33 @@ async function dockedCounterPay(
   return { el, api, form, payPath, push };
 }
 
+it.each(["docked", "separate"])(
+  "opens and backs out of An amount on %s Counter Pay",
+  async (layout) => {
+    const { el, api, payPath } = await counterPayLayout(layout);
+    const amount = () => inDialog(el, "[data-amount-pay]");
+    const review = () => inDialog(el, "[data-amount-continue]");
+    await choosePayWay(el, "contribution");
+    expect(amount()).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
+    expect(review()?.disabled).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(amount).toBeNull();
+    expect(location.pathname).toBe(payPath);
+
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "10.25");
+    expect(text(inDialog(el, "[data-amount-remainder] strong"))).toBe(money("24.75"));
+    await press(el, "[data-amount-continue]");
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "amount-review"));
+    expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
+    history.back();
+    await expect.poll(amount).not.toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "10.25");
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  },
+);
+
 const counterRefundLink = '[data-payment-refund-ack="refund-1"]';
 
 it("docked Counter Refund goes Back to Pay and closes in place after reattaching Pay", async () => {
@@ -3230,8 +3262,7 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
         : { ...cash("35.00", "0.00"), charged: "35.00", change: null },
     ),
   });
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "35");
+  await splitAmong(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -3505,8 +3536,7 @@ it("docked Counter Cash steps back from its confirmation, leaves on Back without
     await expect.poll(confirmation).not.toBeNull();
     expect(location.pathname).toBe(confirmPath);
   };
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "35");
+  await splitAmong(el, 1);
   push.mockClear();
   await openConfirmation();
   expect(push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname)).toEqual([
@@ -3537,11 +3567,12 @@ it("docked Counter Cash steps back from its confirmation, leaves on Back without
   expect(api.takeBillPayment).not.toHaveBeenCalled();
 });
 
-it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", async () => {
+it("replaces stale Counter Cash on Forward and skips its duplicate amount review", async () => {
   const { el } = await sentWaitingOrder(() => "no");
   const payPath = location.pathname;
   await choosePayWay(el, "contribution");
   await type(el, "amount", "20");
+  await reviewAmount(el);
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-cash]");
   history.back();
@@ -3554,14 +3585,21 @@ it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", a
   history.forward();
 
   await expect.poll(() => replace.mock.calls.length).toBe(1);
-  expect(location.pathname).toBe(payPath);
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "amount-review"));
   expect(inDialog(el, "[data-cash-pay]")).toBeNull();
-  expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "20");
+  history.back();
+  await expect
+    .poll(() => inDialog(el, 'wt-price-input[name="amount"]'))
+    .toHaveProperty("value", "20");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
   history.back();
   await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
   el.shadowRoot!.querySelector("wt-unsaved-changes")!
     .shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!
     .click();
+  await expect.poll(() => location.pathname).toBe(payPath);
+  expect(inDialog(el, '[data-quiet-pay-way="contribution"]')).not.toBeNull();
+  history.back();
   await expect.poll(() => Boolean(dialog(el))).toBe(false);
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });

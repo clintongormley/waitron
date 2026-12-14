@@ -6586,7 +6586,6 @@ export class TillApp extends LitElement {
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
-        .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}

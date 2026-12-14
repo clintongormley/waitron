@@ -6257,8 +6257,10 @@ describe("till-app: a partly paid order at the counter", () => {
       if (amount !== null) {
         await choosePayWay(el, "contribution");
         await type(el, "amount", amount);
-        // Part of the bill: its own-receipt question is answered on Pay, before Cash.
-        await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+        // The payer’s receipt is chosen on the amount screen, before Cash.
+        await expect
+          .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+          .not.toBeNull();
         await answerOwnReceipt(el, "no");
       }
       const tendered = amount ?? "70";

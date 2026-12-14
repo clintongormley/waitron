@@ -28,6 +28,7 @@ import {
   offers,
   paymentOf,
   press,
+  reviewAmount,
   resetBillPayDrafts,
   stubApi as counterApi,
   takenOf,
@@ -470,7 +471,7 @@ async function takeawaySetMenuOnCounter(
     await type(el, "amount", "4");
     const choice = () =>
       dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-        "[data-pay-own-receipt] wt-segmented-control",
+        "[data-amount-receipt] wt-segmented-control, [data-pay-own-receipt] wt-segmented-control",
       )?.value ?? null;
     if (!dialog(el)!.quiet) {
       await type(el, "tendered", "4");
@@ -478,13 +479,14 @@ async function takeawaySetMenuOnCounter(
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
       return choice();
     }
+    const selected = choice();
+    await reviewAmount(el);
     await expect
       .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
       .toEqual({
         kind: "contribution",
         amount: "4",
       });
-    const selected = choice();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     const takes = vi.mocked(api.takeBillPayment).mock.calls.length;
     await takeCash(el, { tendered: "4" });
