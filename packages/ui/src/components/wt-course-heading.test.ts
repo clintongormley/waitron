@@ -39,6 +39,24 @@ it("keeps the course title and its separate action reachable when the title can 
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });
 
+it("keeps the fold mark beside the first line of a wrapping course title", async () => {
+  const el = (await mount(
+    '<wt-course-heading style="width: 280px"><span style="display: inline-flex; width: 100%">Sharing plates, drinks and desserts held for the next course</span><button slot="end">Fire</button></wt-course-heading>',
+  )) as WtCourseHeading;
+  el.expanded = true;
+  await el.updateComplete;
+
+  const range = document.createRange();
+  range.selectNodeContents(el.firstElementChild!);
+  const titleLines = [...range.getClientRects()].filter((box) => box.width > 0);
+  expect(titleLines.length).toBeGreaterThan(1);
+  const first = titleLines[0]!;
+  const triangle = heading(el).querySelector('[aria-hidden="true"]')!.getBoundingClientRect();
+  expect(triangle.top).toBeLessThan(first.bottom);
+  expect(triangle.bottom).toBeGreaterThan(first.top);
+  expect(triangle.right).toBeLessThan(first.left);
+});
+
 it("takes the heading level it is given", async () => {
   const el = (await mount(
     '<wt-course-heading level="4">Mains</wt-course-heading>',

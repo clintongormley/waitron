@@ -63,7 +63,8 @@ export class WtCourseHeading extends LitElement {
         letter-spacing: inherit;
         text-transform: inherit;
         text-align: start;
-        display: block;
+        display: flex;
+        align-items: first baseline;
         width: 100%;
         position: relative;
         cursor: pointer;
@@ -79,7 +80,8 @@ export class WtCourseHeading extends LitElement {
       }
 
       .course-toggle > span {
-        margin-inline-end: var(--wt-space-2);
+        /* Reserve the word space that flex drops before the slotted title. */
+        margin-inline-end: calc(var(--wt-space-2) + var(--wt-space-1));
       }
 
       .course-toggle:focus-visible {
