@@ -1728,9 +1728,16 @@ it("accepts the rota shift's local start date for the whole day and approves bot
     { target: { missingKind: "in" as const }, at: startsAt, offsetMinutes: 60 },
     { target: { missingKind: "out" as const }, at: endsAt, offsetMinutes: 60 },
   ];
-  const request = (date: string) =>
-    command({ action: "request", questionId, date, reason: "Worked overnight", changes });
-  await expect(send(await request("2026-01-07"))).rejects.toMatchObject({
+  const request = (date: string, times = changes) =>
+    command({ action: "request", questionId, date, reason: "Worked overnight", changes: times });
+  await expect(
+    send(
+      await request("2026-01-04", [
+        { target: { missingKind: "in" }, at: "2026-01-04T08:00:00Z", offsetMinutes: 60 },
+        { target: { missingKind: "out" }, at: "2026-01-04T12:00:00Z", offsetMinutes: 60 },
+      ]),
+    ),
+  ).rejects.toMatchObject({
     code: "correction.invalid",
     params: { reason: "target_scope" },
   });
@@ -1738,30 +1745,37 @@ it("accepts the rota shift's local start date for the whole day and approves bot
   const result = await send(value);
   expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
   await send(await command({ action: "approve", itemId: value.commandId }), manager);
-  const day = await run((tx) => api.readAttendanceDay(tx, { personId, date: "2026-01-06" }));
+  const day = await workDay("2026-01-06");
   expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([150]);
 });
 
-it("accepts a whole-day clock-out while the rota clock-in is waiting without duplicating it", async () => {
-  const questionId = await question();
-  await send(
-    await command({
-      action: "request",
-      questionId,
-      reason: "Forgot",
-      changes: [{ target: { missingKind: "in" }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 }],
-    }),
-  );
-  await send(
-    await wholeDayRequest(questionId, [
+it.each([true, false])(
+  "approves the missing dinner clock-out with the start pending (also correct lunch %s)",
+  async (editLunch) => {
+    await clock("2026-01-05T12:00:00Z");
+    await clockEnd("2026-01-05T15:00:00Z");
+    const [lunch] = await readRecordedEntries(suite.db, { personId });
+    const questionId = await question();
+    const start = await send(
+      await command({
+        action: "request",
+        questionId,
+        reason: "Forgot",
+        changes: [{ target: { missingKind: "in" }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 }],
+      }),
+    );
+    const value = await wholeDayRequest(questionId, [
+      ...(editLunch ? [retime(lunch!.entryId, "2026-01-05T12:05:00Z")] : []),
       { target: { missingKind: "out" }, at: "2026-01-05T23:30:00Z", offsetMinutes: 0 },
-    ]),
-  );
-  expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
-  expect((await suite.db.select().from(timeEntries)).map((e) => e.missingEntryKind).sort()).toEqual(
-    ["in", "out"],
-  );
-});
+    ]);
+    await send(value);
+    expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
+    await send(await command({ action: "approve", itemId: start.entryIds[0]! }), manager);
+    await send(await command({ action: "approve", itemId: value.commandId }), manager);
+    const day = await workDay();
+    expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([editLunch ? 175 : 180, 390]);
+  },
+);
 
 it("the clock-out alone answers a rota question whose clock-in request already waits, leaving one clock-in request", async () => {
   const questionId = await question();

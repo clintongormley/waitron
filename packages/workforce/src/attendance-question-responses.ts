@@ -16,7 +16,11 @@ export function answerForQuestion(
   entries: readonly TimeEntryRecord[],
   commands: readonly AttendanceResponseReceipt[],
   items: readonly CorrectionItem[],
-): { resolvedByEntryId: string | null; missingKinds: ("in" | "out")[] } {
+): {
+  resolvedByEntryId: string | null;
+  missingKinds: ("in" | "out")[];
+  pendingTime?: TimeEntryRecord;
+} {
   const related = commands.filter(
     (c) => c.questionId === question.id && c.personId === question.personId,
   );
@@ -77,6 +81,7 @@ export function answerForQuestion(
     };
   }
   const covered = new Map<string, string>();
+  let pendingTime: TimeEntryRecord | undefined;
   for (const command of related) {
     if (command.action !== "request") continue;
     for (const id of command.entryIds) {
@@ -85,6 +90,8 @@ export function answerForQuestion(
       if (!entry || !item || !standing(item)) continue;
       const kind = entry.extension?.missingEntryKind;
       if (kind) covered.set(kind, id);
+      if ((kind === "in" || kind === "out") && item.status === "waiting-manager")
+        pendingTime = entry;
     }
   }
   const missingKinds = question.missingKinds.filter((kind) => !covered.has(kind));
@@ -96,6 +103,7 @@ export function answerForQuestion(
           ? question.resolvedByEntryId
           : null,
     missingKinds,
+    pendingTime,
   };
 }
 export async function reconcileAttendanceResponses(

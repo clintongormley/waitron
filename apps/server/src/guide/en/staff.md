@@ -346,7 +346,6 @@ shows that day's times: change any that are wrong and fill in any you missed. If
 break, fill in its empty **Break end**. If you forgot to clock a whole break, choose **Add a break**
 under that shift's clock-out and enter when it started and ended. On a day with a rota shift, **Rota**
 fills in that shift's times; select it again to put back the times the window showed when it opened.
-If Waitron asks about a shift that started after midnight, **Fix my hours** opens the day it started.
 If you’ve already sent one time for approval, fill in just the missing time.
 Say why, then choose **Send for approval**. Open the same day to see the request. If the dashboard
 says your hours changed, close the editor and choose **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your

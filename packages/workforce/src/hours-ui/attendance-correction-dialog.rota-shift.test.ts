@@ -15,7 +15,11 @@ afterEach(cleanup);
 
 const lunch = rotaShift("2026-11-26T12:00", "2026-11-26T15:30");
 const dinner = rotaShift("2026-11-26T19:00", "2026-11-26T23:30");
-const asked = (shift: ReturnType<typeof rotaShift>) => ({ ...shift, dayStarts: "05:00" });
+const asked = (shift: ReturnType<typeof rotaShift>, businessDay = "2026-11-26") => ({
+  ...shift,
+  businessDay,
+  dayStarts: "05:00",
+});
 const clockedLunch = () => ({
   ...fixDay([
     ["in", "2026-11-26T12:05"],
@@ -121,7 +125,7 @@ describe("Fix my hours from a rota shift never clocked", () => {
 
   it("fills a night shift on its own date and counts it before the later recorded shift", async () => {
     const night = rotaShift("2026-11-26T00:30", "2026-11-26T03:00");
-    const el = await mount({ workerDay: clockedLunch(), rotaShift: asked(night) });
+    const el = await mount({ workerDay: clockedLunch(), rotaShift: asked(night, "2026-11-25") });
     expect(values(el).map(([, value]) => value)).toEqual(["", "", "12:05", "15:30"]);
     await tap(el);
     expect(await pressed(pills(el)[0]!)).toBe("true");
@@ -188,4 +192,85 @@ describe("Fix my hours from a rota shift never clocked", () => {
     expect(sent).toEqual([]);
     expect(time(el, 2).error).toBe("A new shift can’t start after midnight.");
   });
+});
+
+it("offers one clock-out if the requested clock-in has been approved", async () => {
+  const el = await mount({
+    workerDay: fixDay([["in", "2026-11-26T19:00"]]),
+    rotaShift: asked(dinner),
+    missingKinds: ["out"],
+  });
+  expect(values(el)).toEqual([
+    ["Clocked in", "19:00"],
+    ["Clocked out", ""],
+  ]);
+  await tap(el);
+  expect(values(el)).toEqual([
+    ["Clocked in", "19:00"],
+    ["Clocked out", "23:30"],
+  ]);
+});
+
+it("does not claim zero worked minutes for an outstanding clock-out with no recorded start", async () => {
+  const el = await mount({
+    workerDay: fixDay([]),
+    rotaShift: asked(dinner),
+    missingKinds: ["out"],
+  });
+  await tap(el);
+  expect(el.shadowRoot!.querySelector(".preview")?.textContent).toBeUndefined();
+});
+
+it.each([
+  [dinner, "00:30", "2026-11-26T23:30:00.000Z"],
+  [rotaShift("2026-11-26T19:00", "2026-11-27T03:00"), "23:30", "2026-11-26T22:30:00.000Z"],
+] as const)(
+  "dates a clock-out for %o by the edited time %s with the start pending",
+  async (shift, value, at) => {
+    const el = await mount({
+      workerDay: fixDay([]),
+      rotaShift: asked(shift),
+      missingKinds: ["out"],
+    });
+    await fill(el, "attendanceTime0", value);
+    await fill(el, "attendanceReason", "Left at a different time.");
+    const sent = watch(el);
+    await userEvent.click(send(el));
+    expect(sent[0]!.detail.changes[0]!.at).toBe(at);
+  },
+);
+
+it.each([true, false])(
+  "never moves a pre-midnight start to the next evening (end pending %s)",
+  async (pending) => {
+    const night = rotaShift("2026-11-26T00:30", "2026-11-26T03:00");
+    const el = await mount({
+      workerDay: fixDay([]),
+      rotaShift: asked(night, "2026-11-25"),
+      missingKinds: pending ? ["in"] : [],
+    });
+    await tap(el);
+    await fill(el, "attendanceTime0", "23:50");
+    await fill(el, "attendanceReason", "Started early.");
+    const sent = watch(el);
+    send(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(time(el, 0).error).toBe("The shift can’t start before the work date.");
+  },
+);
+
+it("leaves a later shift open when filling the night shift's outstanding clock-out", async () => {
+  const night = rotaShift("2026-11-26T00:30", "2026-11-26T03:00");
+  const el = await mount({
+    workerDay: fixDay([["in", "2026-11-26T12:05"]]),
+    rotaShift: asked(night, "2026-11-25"),
+    missingKinds: ["out"],
+  });
+  await tap(el);
+  expect(values(el)).toEqual([
+    ["Clocked out", "03:00"],
+    ["Clocked in", "12:05"],
+    ["Clocked out", ""],
+  ]);
 });

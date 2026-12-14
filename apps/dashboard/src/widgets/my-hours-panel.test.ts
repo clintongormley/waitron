@@ -620,7 +620,7 @@ it("opens a rota-shift question's Fix my hours on its day with that shift's Rota
   expect([editor.workerDay?.date, editor.missingKinds, editor.rotaShift]).toEqual([
     "2026-01-05",
     [],
-    { ...shift, dayStarts: "05:00" },
+    { ...shift, businessDay: "2026-01-05", dayStarts: "05:00" },
   ]);
   await editor.updateComplete;
   await page.elementLocator(editor).getByRole("button", { name: "Rota 19:00–23:30" }).click();

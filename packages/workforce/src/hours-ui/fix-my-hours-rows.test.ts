@@ -410,7 +410,7 @@ describe("Fix my hours rows", () => {
         day: evening,
         missingKinds: [],
         initialChanges: [],
-        rotaShift: { ...shift, dayStarts: "05:00" },
+        rotaShift: { ...shift, businessDay: "2026-11-26", dayStarts: "05:00" },
       });
       const unread = {
         missingKinds: [],
@@ -447,6 +447,7 @@ describe("Fix my hours rows", () => {
           startsOffsetMinutes: 60,
           endsAt: "2026-11-27T02:00:00.000Z",
           endsOffsetMinutes: 60,
+          businessDay: "2026-11-26",
           dayStarts: "05:00",
         },
       });
@@ -471,6 +472,7 @@ describe("Fix my hours rows", () => {
             startsOffsetMinutes: 60,
             endsAt: "2026-11-27T02:00:00.000Z",
             endsOffsetMinutes: 60,
+            businessDay: "2026-11-26",
             dayStarts: "05:00",
           },
         });

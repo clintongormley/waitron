@@ -450,6 +450,7 @@ export async function requestCorrectionGroup(
   inputs: readonly CorrectionRequestInput[],
   mode: "request" | "propose",
   fullDay = false,
+  pendingTime?: TimeEntryRecord,
 ): Promise<string[]> {
   if (!fullDay && inputs.length === 1)
     return [await requestCorrection(tx, inputs[0]!, mode === "propose")];
@@ -475,14 +476,10 @@ export async function requestCorrectionGroup(
   const first = prepared[0]!;
   if (!fullDay && !isMissingPair(prepared.map((p) => p.change))) correctionInvalid("invalid_group");
   const entries = await readRecordedEntries(tx, { personId: first.change.personId });
-  if (
-    !correctionGroupCanApply(
-      entries,
-      prepared.map((p) => p.change),
-      fullDay,
-    )
-  )
-    correctionInvalid("invalid_group");
+  // Check the two ends of the rota shift together, but append only the newly requested times.
+  const changes = prepared.map((p) => p.change);
+  if (pendingTime) changes.push(pendingTime);
+  if (!correctionGroupCanApply(entries, changes, fullDay)) correctionInvalid("invalid_group");
   const ids: string[] = [];
   for (const [index, { entry }] of prepared.entries())
     ids.push((await appendToChain(tx, { nodeId: inputs[index]!.nodeId }, entry)).id);

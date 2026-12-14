@@ -9,7 +9,7 @@ import {
   type AskedRotaShift,
   type FixRow,
 } from "./fix-my-hours-rows.js";
-import { storedAttendanceTime, validTime } from "./time.js";
+import { validTime } from "./time.js";
 
 /** Insert only times still asked for. The other end can already be waiting for approval. */
 export function rotaShiftRows(
@@ -19,6 +19,14 @@ export function rotaShiftRows(
 ): FixRow[] {
   const recorded = fixMyHoursRows(day, []);
   const rows = recorded.some(({ original }) => original.at) ? recorded : [];
+  if (missing.length === 1 && missing[0] === "out") {
+    const open = rows.find((row) => row.kind === "out" && row.optional);
+    const start = rows.find((row) => row.kind === "in" && row.shift === open?.shift);
+    if (open && start && Date.parse(start.original.at) < Date.parse(rotaShift.endsAt)) {
+      open.optional = false;
+      return rows;
+    }
+  }
   const starts = Date.parse(rotaShift.startsAt);
   const after = rows.findIndex(
     ({ kind, original }) => kind === "in" && Date.parse(original.at) > starts,
@@ -29,8 +37,9 @@ export function rotaShiftRows(
   const added = [];
   if (!missing.length || missing.includes("in")) added.push(emptyRow("in", shift));
   if (!missing.length || missing.includes("out")) {
-    const end = storedAttendanceTime(rotaShift.endsAt, rotaShift.endsOffsetMinutes);
-    added.push(emptyRow("out", shift, false, end.slice(0, 10)));
+    const out = emptyRow("out", shift);
+    if (!added.length) out.rotaStart = rotaTimes(rotaShift, day.date).starts.time;
+    added.push(out);
   }
   return withShiftDates(
     [...rows.slice(0, at), ...added, ...later],

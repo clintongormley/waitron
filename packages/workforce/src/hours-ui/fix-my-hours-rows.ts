@@ -14,6 +14,8 @@ export interface FixRow extends TimeDraft {
   kind?: ClockKind;
   shift?: number;
   optional?: boolean;
+  /** Date a lone clock-out against the rota start while the clock-in awaits approval. */
+  rotaStart?: string;
   /** The number of the break the worker added in the window that this time is part of. */
   added?: number;
 }
@@ -61,20 +63,14 @@ export function fixMyHoursRows(
   return withShiftDates(rows, day.date);
 }
 
-/** The date a new clock-in's time falls on by the venue's business day: a time before the day's
- * start belongs to the morning after the work date, any other time to the work date. */
 export function clockInDateByDayStart(
   workDate: string,
   asked: TillUse | AskedRotaShift,
 ): (time: string) => string {
   const { dayStarts } = asked;
-  // A night rota already opened the following calendar date.
-  if (
-    "startsAt" in asked &&
-    storedAttendanceTime(asked.startsAt, asked.startsOffsetMinutes).slice(11, 16) < dayStarts
-  )
-    return () => workDate;
-  return (time) => (validTime(time) && time < dayStarts ? nextDate(workDate) : workDate);
+  const businessDay = "businessDay" in asked ? asked.businessDay : workDate;
+  return (time) =>
+    !validTime(time) ? workDate : time < dayStarts ? nextDate(businessDay) : businessDay;
 }
 
 /** A clock-in, and any recorded time still as recorded, keeps its recorded date, and a new clock-in
@@ -90,20 +86,21 @@ export function withShiftDates(
     if (row.shift !== start?.shift) start = undefined;
     const wall = wallTime(row.original);
     const recorded = wall.slice(0, 10);
+    const startTime = start?.time ?? row.rotaStart;
     const fromStart =
       row.kind !== "in" &&
       row.time !== wall.slice(11, 16) &&
-      start?.shift === row.shift &&
-      validTime(start!.time) &&
+      startTime &&
+      validTime(startTime) &&
       validTime(row.time);
     const date =
       row.kind === "in"
         ? recorded || newClockInDate?.(row.time) || workDate
         : fromStart
-          ? row.time < start!.time
-            ? nextDate(start!.date)
-            : start!.date
-          : recorded || start?.date || row.date || workDate;
+          ? row.time < startTime
+            ? nextDate(start?.date ?? workDate)
+            : (start?.date ?? workDate)
+          : recorded || start?.date || workDate;
     const dated = { ...row, date };
     if (row.kind === "in") start = dated;
     return dated;
@@ -225,6 +222,7 @@ export interface FixMyHoursOpening {
 }
 
 export interface AskedRotaShift extends RotaShift {
+  businessDay: string;
   /** The venue's wall-clock time, "HH:MM", at which the question's business day starts. */
   dayStarts: string;
 }
@@ -249,7 +247,14 @@ export function fixMyHoursOpening(
   if (day && day.date === date && subject?.kind === "rota-shift" && prompt.day) {
     const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = subject;
     const dayStarts = questionDayStarts(prompt.day, prompt.timeZone);
-    const rotaShift = { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes, dayStarts };
+    const rotaShift = {
+      startsAt,
+      startsOffsetMinutes,
+      endsAt,
+      endsOffsetMinutes,
+      businessDay: prompt.day.businessDay,
+      dayStarts,
+    };
     const missingKinds = prompt.missingKinds.length === 1 ? prompt.missingKinds : [];
     return { day, missingKinds, initialChanges: [], rotaShift };
   }

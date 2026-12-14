@@ -327,7 +327,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       // Fix my hours has no date field, so it says what failed rather than which date to enter.
       if (newClockIn) {
         errors[index]!.date = this.#t(
-          this.managerDay ? "hours.new_shift_date" : "hours.new_shift_after_midnight",
+          this.managerDay
+            ? "hours.new_shift_date"
+            : row.date < date
+              ? "hours.before_work_date"
+              : "hours.new_shift_after_midnight",
         );
       } else if (row.date !== recordedDate(view, row.target)) {
         errors[index]!.date = this.#t(
@@ -517,7 +521,6 @@ export class AttendanceCorrectionDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  /** Fills the pair with the rota's times or, when it already holds them, puts back the opened ones. */
   #rota(button: RotaButton): void {
     const opened = rotaPressed(this.draft.rows, button) ? this.#baseline?.rows : undefined;
     for (const [index, rota] of [
@@ -722,8 +725,10 @@ export class AttendanceCorrectionDialog extends LitElement {
       ({ date, time, offset }, index) =>
         counted.includes(this.draft.rows[index]!) && (date || time || offset),
     );
+    const unpairedRotaTime =
+      this.rotaShift && [...this.#shifts().values()].some((indices) => indices.length === 1);
     const workerMinutes =
-      worker && all?.length && !timesInvalid
+      worker && all?.length && !timesInvalid && !unpairedRotaTime
         ? previewDayMinutes(worker, dayEditorRows(worker, all))
         : undefined;
     const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row) && row.kind === "out");
