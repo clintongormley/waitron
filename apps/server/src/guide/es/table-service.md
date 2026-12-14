@@ -1478,7 +1478,7 @@ marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por 
 con retraso u olvidada nombra el pase, como **Principales · Retraso 12 min**. Los iconos grises
 pequeños al final de la fila son las otras tareas de la mesa, y la **Leyenda** del mapa nombra
 los iconos **En espera** y **Sin enviar**. Una reserva pendiente en una mesa con otra tarea tiene
-su propia fila, al final de **Tareas**. Una mesa con platos en **Para recoger** muestra aquí su siguiente tarea. Comprueba el
+su propia fila, al final de **Tareas**. Una mesa con platos en **Para recoger** muestra aquí su siguiente tarea, si tiene otra. Comprueba el
 pase en una fila de **Marchar** y toca **Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
 el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa

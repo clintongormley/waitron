@@ -1394,7 +1394,7 @@ In **Jobs**, each table has one row: its name and its most urgent job. A late or
 names the course, such as **Mains · Late 12 min**. Small grey icons at the end of the row are the
 table's other jobs, and the **Key** on the map names the **Held** and **Not sent** icons. A due booking on
 a table with another job keeps its own row, at the bottom of **Jobs**. A table with dishes under
-**To collect** shows its next job here. Check the course on a **Fire** row, then tap **Fire** to send those
+**To collect** shows its next job here, if it has one. Check the course on a **Fire** row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.

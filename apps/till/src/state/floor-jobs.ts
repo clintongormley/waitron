@@ -23,7 +23,7 @@ export interface FloorCollectionJob {
   name: string;
   station: ReadyAtStation;
   since: number;
-  /** The table's own row shows Not sent, so opening it from here opens the person's unsent dishes. */
+  /** Set when the table's own row shows Not sent, so this row opens the table as that row does. */
   notSent?: true;
 }
 
