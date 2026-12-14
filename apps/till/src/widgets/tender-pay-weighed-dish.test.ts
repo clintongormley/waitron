@@ -1,8 +1,10 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget, pickerCancel } from "./test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, mountWidget, pickerCancel } from "./test-helpers.js";
 import { TillTenderPay } from "./tender-pay.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
@@ -61,11 +63,14 @@ const query = (el: TillTenderPay, selector: string) => el.shadowRoot!.querySelec
 const click = (el: TillTenderPay, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 
-async function openPicker(store: WorkingOrderStore): Promise<{
+async function openPicker(
+  store: WorkingOrderStore,
+  props: Partial<TillTenderPay> = {},
+): Promise<{
   el: TillTenderPay;
   picker: TillModifierPicker;
 }> {
-  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store, ...props });
   store.emit("product-selected", hamWithVariants);
   await el.updateComplete;
   await type(el, "0.250");
@@ -99,6 +104,22 @@ it("cancelling the weighed dish's picker rings nothing and returns to idle", asy
   expect(query(el, "till-modifier-picker")).toBeNull();
   expect(store.lines).toHaveLength(0);
   expect(query(el, ".pay")).not.toBeNull();
+});
+
+it("Escape closes the weighed dish's options beside the order column at once, ringing nothing, and they slide away", async () => {
+  const store = new WorkingOrderStore();
+  const { el, picker } = await openPicker(store, {
+    readOrderSheetInsets: () => ({ start: 200, end: 0 }),
+  });
+  el.style.setProperty("--wt-duration-move", "9s");
+  const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+  await endSlideOf(picker);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(picker.inert || !picker.isConnected).toBe(true));
+  await expectSlidesAway(picker);
+  expect(store.lines).toHaveLength(0);
 });
 
 it("a second confirm from the picker before it closes rings the weighed dish once", async () => {
