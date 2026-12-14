@@ -1,10 +1,25 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { floor, mountApp, shell, table, till, toFloor, zone } from "../test/party-app-fixture.js";
+import {
+  api as apiStub,
+  emit,
+  floor,
+  flush,
+  mountApp,
+  shell,
+  table,
+  till,
+  toFloor,
+  zone,
+} from "../test/party-app-fixture.js";
 import type { TableState } from "./api/floor-api.js";
-import { blurAll, pageAt, resetPage } from "./widgets/test-helpers.js";
+import type { TillProduct } from "./api/menu-api.js";
+import type { CounterWaitingOrder } from "./api/orders-api.js";
+import type { TillApp } from "./till-app.js";
+import type { TillShell } from "./widgets/till-shell.js";
+import { blurAll, pageAt, resetPage, startCounterBasket } from "./widgets/test-helpers.js";
 
 // The page's own padding reads the tokens from the document, where main.ts applies them.
 beforeEach(() => applyTokens(document.documentElement));
@@ -44,10 +59,45 @@ const longList = [
   ),
 ];
 
-/** The whole till, signed in and showing All zones on a page of this size. */
-async function allZones(width: number, height: number, tables: TableState[]) {
+interface Venue {
+  /** The device's counters, named for their ids, after its seating areas. */
+  counters?: readonly string[];
+  /** The device's seating areas, in the device's own order. */
+  seating?: readonly string[];
+  /** The zones the device has chosen, when not every zone it lists. */
+  chosen?: readonly string[];
+  api?: Record<string, unknown>;
+}
+
+/** What a counter's menu read answers, and when: `hold` keeps every read waiting until it settles,
+ * `refuse` fails each read with it. */
+const menuReads: { hold?: Promise<void>; refuse?: unknown } = {};
+afterEach(() => {
+  delete menuReads.hold;
+  delete menuReads.refuse;
+});
+
+/** The whole till at this size, signed in and showing the floor. */
+async function venue(
+  width: number,
+  height: number,
+  tables: TableState[],
+  { counters = [], seating = zones.map(({ id }) => id), chosen, api = {} }: Venue = {},
+) {
   await pageAt(width, height);
   const phone = width < 640;
+  const fixture =
+    counters.length === 0
+      ? deviceZonesFixture([], seating)
+      : deviceZonesFixture(counters, seating, null);
+  const named = {
+    ...fixture,
+    zones: fixture.zones.map((listed) => ({
+      ...listed,
+      name: zones.find(({ id }) => id === listed.id)?.name ?? listed.name,
+    })),
+    selectedZoneIds: chosen ?? fixture.selectedZoneIds,
+  };
   const { el } = await mountApp(
     {
       getTill: vi.fn(async () => ({
@@ -56,18 +106,41 @@ async function allZones(width: number, height: number, tables: TableState[]) {
         capabilities: ["take-orders", "hand-over-orders"],
       })),
       getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor: "pos" })),
-      getDeviceZones: vi.fn(async () =>
-        deviceZonesFixture(
-          [],
-          zones.map(({ id }) => id),
-        ),
-      ),
-      listZones: vi.fn(async () => zones),
+      getDeviceZones: vi.fn(async () => named),
+      listZones: vi.fn(async () => [
+        ...zones,
+        ...counters.map((id, at) => ({
+          ...zone,
+          id,
+          name: id,
+          displayOrder: 10 + at,
+          serviceMode: "prepay" as const,
+        })),
+      ]),
       getTablesState: vi.fn(async () => tables),
+      ...api,
     },
     { smallScreen: phone },
   );
+  const menus = apiStub.listZoneOffers;
+  apiStub.listZoneOffers = vi.fn(async (zoneId: string) => {
+    await menuReads.hold;
+    if (menuReads.refuse !== undefined) throw menuReads.refuse;
+    const offers = await menus(zoneId);
+    return { ...offers, context: { ...offers.context, zoneId } };
+  });
   el.parentElement!.id = "app";
+  return el;
+}
+
+/** The whole till, signed in and showing All zones on a page of this size. */
+async function allZones(
+  width: number,
+  height: number,
+  tables: TableState[],
+  counters: readonly string[] = [],
+) {
+  const el = await venue(width, height, tables, { counters });
   await toFloor(el);
   floor(el)!.setAllZones!(true);
   await vi.waitFor(() => {
@@ -230,4 +303,469 @@ it("the plan that slid off towards All zones is never back at rest before All zo
   restyled.disconnect();
   expect(Math.min(...places)).toBeGreaterThan(300);
   expect(screen.allZones).toBe(true);
+});
+
+const counterScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen");
+const counterList = (el: TillApp) =>
+  counterScreen(el)?.shadowRoot?.querySelector("till-counter-floor") ?? null;
+/** What the page shows: a counter's list by its zone, All zones, or the room on the map. */
+function shown(el: TillApp): string | undefined {
+  const list = counterList(el);
+  if (list) return list.zoneId;
+  const screen = floor(el);
+  if (!screen) return undefined;
+  return screen.allZones ? ALL : screen.shadowRoot!.querySelector("wt-floor-map")?.fitKey;
+}
+const ALL = "All zones";
+const bar = (el: TillApp) => shell(el).shadowRoot!;
+const arrowOf = (el: TillApp, side: "previous" | "next") =>
+  bar(el).querySelector<HTMLButtonElement>(`button[data-page-${side}]`);
+const arrowNames = (el: TillApp) =>
+  sides.map((side) => arrowOf(el, side)?.getAttribute("aria-label") ?? null);
+const dotsOf = (el: TillApp) => [...bar(el).querySelectorAll("[data-zone-dot]")];
+
+async function settle(el: TillApp): Promise<void> {
+  await flush(el, 6);
+  await (shell(el) as TillShell).updateComplete;
+}
+
+async function openCounter(el: TillApp, zoneId: string): Promise<void> {
+  emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
+  await vi.waitFor(() => expect(shown(el)).toBe(zoneId));
+  await settle(el);
+}
+
+/** Picks the room in the zone chooser, from the floor or a counter's list. */
+async function openRoom(el: TillApp, zoneId: string): Promise<void> {
+  bar(el).querySelector<HTMLButtonElement>(`[data-floor-zone="${zoneId}"]`)!.click();
+  await vi.waitFor(() => expect(shown(el)).toBe(zoneId));
+  await settle(el);
+}
+
+/** A touch swipe `travel` px across that starts on `start`, at (`x`, `y`) or its middle. */
+async function swipe(el: TillApp, start: Element, travel: number, at?: { x: number; y: number }) {
+  const { left, right, top, bottom } = box(start);
+  const { x, y } = at ?? { x: (left + right) / 2, y: (top + bottom) / 2 };
+  const pointer = (target: EventTarget, type: string, clientX: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX,
+        clientY: y,
+      }),
+    );
+  pointer(start, "pointerdown", x);
+  pointer(window, "pointermove", x + travel / 2);
+  pointer(window, "pointermove", x + travel);
+  pointer(window, "pointerup", x + travel);
+  await settle(el);
+}
+
+/** The innermost element drawn at the middle of `host`, through its shadow roots. */
+function drawnInside(host: Element): Element {
+  const { left, right, top, bottom } = box(host);
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  let hit = host;
+  while (hit.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (inner === null || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
+
+const mapAtRest = (el: TillApp) => {
+  const content = floor(el)!
+    .shadowRoot!.querySelector("wt-floor-map")!
+    .shadowRoot!.querySelector<HTMLElement>(".map-content")!;
+  return [content.getAnimations().length, getComputedStyle(content).transform];
+};
+
+const waitingOrder = (zoneId: string): CounterWaitingOrder => ({
+  items: [],
+  id: "wo-1",
+  orderNumber: 11,
+  label: null,
+  status: "settled",
+  openedAt: "2026-10-01T10:00:00.000Z",
+  settledAt: "2026-10-01T10:01:00.000Z",
+  readyAt: null,
+  zoneId,
+  collectedAt: null,
+  total: "18.00",
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+  canHandOver: true,
+  serviceMode: null,
+  movableDishes: [],
+});
+
+const espresso: TillProduct = {
+  id: "espresso",
+  menuItemId: "menu-item-espresso",
+  name: "Espresso",
+  pricingUnit: "each",
+  unitPrice: "1.50",
+  category: null,
+  allergens: null,
+  menuId: "cat-default",
+  menuName: "Carta",
+};
+
+const twoCounters = { counters: ["c1", "c2"] } as const;
+
+it("at 390×844 a counter's list draws the paging dots between New order and the bar, with arrows to the pages either side", async () => {
+  const el = await venue(390, 844, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c1");
+  const newOrder = box(counterList(el)!.shadowRoot!.querySelector(".new-order wt-button")!);
+  const foot = box(bar(el).querySelector("[data-floor-bar]")!);
+  const dots = dotsOf(el);
+  expect(dots.map((dot) => dot.hasAttribute("data-current"))).toEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+  ]);
+  expect(arrowNames(el)).toEqual(["Previous: Patio", "Next: c2"]);
+  const [previous, next] = sides.map((side) => arrowOf(el, side)!);
+  for (const button of [previous!, next!]) {
+    const { width, height, left, right, top, bottom } = box(button);
+    expect([width, height]).toEqual([44, 44]);
+    expect(top).toBeGreaterThanOrEqual(newOrder.bottom);
+    expect(bottom).toBeLessThanOrEqual(foot.top);
+    expect(bar(el).elementFromPoint((left + right) / 2, (top + bottom) / 2)).toSatisfy(
+      (hit: Element) => button.contains(hit),
+    );
+  }
+  expect(box(previous!).right).toBeLessThanOrEqual(box(dots[0]!).left);
+  expect(box(next!).left).toBeGreaterThanOrEqual(box(dots.at(-1)!).right);
+  expect(box(previous!).left).toBeCloseTo(12);
+  expect(box(next!).right).toBeCloseTo(390 - 12);
+
+  await userEvent.click(next!);
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+  await vi.waitFor(() => expect(arrowNames(el)).toEqual(["Previous: c1", `Next: ${ALL}`]));
+  await userEvent.click(arrowOf(el, "next")!);
+  await vi.waitFor(() => expect(shown(el)).toBe(ALL));
+
+  await openCounter(el, "c1");
+  await userEvent.click(arrowOf(el, "previous")!);
+  await vi.waitFor(() => expect(shown(el)).toBe("z3"));
+});
+
+it("a touch swipe on the empty space of a counter's list pages, and one that starts on a row or on New order does not", async () => {
+  const el = await venue(390, 844, free, {
+    ...twoCounters,
+    api: { listCounterWaiting: vi.fn(async () => [waitingOrder("c1")]) },
+  });
+  await toFloor(el);
+  await openCounter(el, "c1");
+  const list = counterList(el)!;
+  const area = list.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  expect(getComputedStyle(area).touchAction).toBe("pan-y");
+  const row = await vi.waitFor(() => {
+    const found = list.shadowRoot!.querySelector("till-counter-waiting");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await row.updateComplete;
+  const newOrder = list.shadowRoot!.querySelector(".new-order wt-button")!;
+  for (const start of [drawnInside(row), drawnInside(newOrder)]) {
+    await swipe(el, start, -120);
+    expect(shown(el)).toBe("c1");
+  }
+
+  const x = box(area).left + box(area).width / 2;
+  const y = box(area).bottom - 20;
+  const empty = list.shadowRoot!.elementFromPoint(x, y)!;
+  expect(row.contains(empty) || area.contains(empty)).toBe(true);
+  expect(row.contains(empty)).toBe(false);
+  await swipe(el, empty, -120, { x, y });
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+  await swipe(el, counterList(el)!.shadowRoot!.querySelector(".list")!, 120, {
+    x,
+    y,
+  });
+  await vi.waitFor(() => expect(shown(el)).toBe("c1"));
+});
+
+it("the counter's order screen, after New order, draws no paging dots", async () => {
+  const el = await venue(390, 844, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c1");
+  expect(dotsOf(el)).toHaveLength(6);
+  await startCounterBasket(el);
+  await vi.waitFor(() => expect(counterScreen(el)!.hasAttribute("data-counter-floor")).toBe(false));
+  await settle(el);
+  expect(bar(el).querySelector(".floor-zone-dots")).toBeNull();
+  expect(arrowNames(el)).toEqual([null, null]);
+});
+
+it("a page into a counter refused because the basket has items leaves the room at rest, with the refusal's own words", async () => {
+  const el = await venue(390, 844, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c2");
+  await startCounterBasket(el);
+  counterScreen(el)!.store.addProduct(espresso, "1");
+  await openRoom(el, "z3");
+  expect(arrowNames(el)[1]).toBe("Next: c1");
+
+  await userEvent.click(arrowOf(el, "next")!);
+  await settle(el);
+  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Could not change zones because the basket has items.",
+  );
+  expect(shown(el)).toBe("z3");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+});
+
+it("a page into a counter whose menus fail to load leaves the room at rest, with the load refusal's words", async () => {
+  const el = await venue(390, 844, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z3");
+  menuReads.refuse = new TypeError("Failed to fetch");
+
+  await userEvent.click(arrowOf(el, "next")!);
+  await settle(el);
+  expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
+    "Could not load menus for this zone",
+  );
+  expect(shown(el)).toBe("z3");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+});
+
+it("two quick pages from the last room count from the room still shown, so the first counter's list opens once", async () => {
+  const el = await venue(390, 844, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z3");
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  let opened = 0;
+  const watch = new MutationObserver((changes) => {
+    for (const { addedNodes } of changes)
+      for (const node of addedNodes)
+        if (node instanceof Element && node.matches("till-counter-screen")) opened += 1;
+  });
+  watch.observe(el.shadowRoot!, { childList: true, subtree: true });
+  onTestFinished(() => watch.disconnect());
+
+  await userEvent.click(arrowOf(el, "next")!);
+  await settle(el);
+  await userEvent.click(arrowOf(el, "next")!);
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.map(([zoneId]) => zoneId)).toEqual([
+    "c1",
+    "c1",
+  ]);
+  expect(shown(el)).toBe("z3");
+  release();
+  await vi.waitFor(() => expect(shown(el)).toBe("c1"));
+  await settle(el);
+  expect(shown(el)).toBe("c1");
+  expect(opened).toBe(1);
+});
+
+it("pages only through the zones the device has chosen", async () => {
+  const el = await venue(390, 844, free, { ...twoCounters, chosen: ["z1", "z3", "c1"] });
+  await toFloor(el);
+  await openCounter(el, "c1");
+  expect(dotsOf(el)).toHaveLength(4);
+  expect(arrowNames(el)).toEqual(["Previous: Patio", `Next: ${ALL}`]);
+});
+
+it("two counters and no seating area page between the two, with no All zones", async () => {
+  const el = await venue(390, 844, [], { ...twoCounters, seating: [] });
+  await toFloor(el);
+  await openCounter(el, "c1");
+  expect(dotsOf(el)).toHaveLength(2);
+  expect(arrowNames(el)).toEqual(["Previous: c2", "Next: c2"]);
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+});
+
+it("one counter alone draws no paging line", async () => {
+  const el = await venue(390, 844, [], { counters: ["c1"], seating: [] });
+  await toFloor(el);
+  await openCounter(el, "c1");
+  expect(bar(el).querySelector(".floor-zone-dots")).toBeNull();
+  expect(arrowNames(el)).toEqual([null, null]);
+});
+
+it("runs the seating areas in their own display order on the counter's loop and chooser, as on the floor's", async () => {
+  const el = await venue(390, 844, free, { ...twoCounters, seating: ["z3", "z1", "z2"] });
+  await toFloor(el);
+  const chooserOrder = () =>
+    [...bar(el).querySelectorAll("[data-floor-zone]")].map((row) =>
+      row.getAttribute("data-floor-zone"),
+    );
+  await openRoom(el, "z3");
+  expect(arrowNames(el)).toEqual(["Previous: Bar", "Next: c1"]);
+  expect(chooserOrder()).toEqual(["z1", "z2", "z3"]);
+  await openCounter(el, "c1");
+  expect(arrowNames(el)).toEqual(["Previous: Patio", "Next: c2"]);
+  expect(chooserOrder()).toEqual(["z1", "z2", "z3"]);
+  await openCounter(el, "c2");
+  await userEvent.click(arrowOf(el, "next")!);
+  await vi.waitFor(() => expect(shown(el)).toBe(ALL));
+  await settle(el);
+  expect(arrowNames(el)).toEqual(["Previous: c2", "Next: Terrace"]);
+});
+
+it("at 1024×768 a counter's list draws its dots without arrows, and Right opens the next counter", async () => {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c1");
+  const dots = dotsOf(el);
+  expect(dots).toHaveLength(6);
+  expect(box(dots[0]!.parentElement!).height).toBeGreaterThan(0);
+  expect(sides.map((side) => arrowOf(el, side)?.checkVisibility() ?? false)).toEqual([
+    false,
+    false,
+  ]);
+  await blurAll();
+  await userEvent.keyboard("{ArrowRight}");
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+});
+
+it("at 1024×768 a counter's menus that arrive after Left has paged back to the room leave the room shown", async () => {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c1");
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  await blurAll();
+  await userEvent.keyboard("{ArrowRight}");
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c2");
+  expect(shown(el)).toBe("c1");
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await vi.waitFor(() => expect(shown(el)).toBe("z3"));
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("z3");
+  expect(counterScreen(el)).toBeNull();
+});
+
+it("at 1024×768 a room picked in the zone chooser while a counter's menus load stays shown when they arrive", async () => {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z3");
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+
+  await openRoom(el, "z1");
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("z1");
+  expect(counterScreen(el)).toBeNull();
+});
+
+/** The till on its first room at 1024×768, its slides lasting a minute so a test ends them itself. */
+async function slowSlides() {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z1");
+  el.style.setProperty("--wt-duration-page", "60000ms");
+  floor(el)!.reducedMotion = false;
+  await settle(el);
+  const content = () =>
+    floor(el)!
+      .shadowRoot!.querySelector("wt-floor-map")!
+      .shadowRoot!.querySelector<HTMLElement>(".map-content")!;
+  const finishSlides = async () => {
+    for (const slide of content().getAnimations()) slide.finish();
+    // A finished animation's `finish` event, which runs what the slide opens, fires a frame later.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await settle(el);
+  };
+  return { el, finishSlides };
+}
+
+it("at 1024×768 a second Left while the first room slides towards All zones opens the last counter, the room back at rest", async () => {
+  const { el, finishSlides } = await slowSlides();
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c2");
+
+  await finishSlides();
+  expect(shown(el)).toBe("z1");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+  release();
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+});
+
+it("at 1024×768 a counter's menus that arrive while Left slides the room towards All zones open nothing", async () => {
+  const { el, finishSlides } = await slowSlides();
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(counterScreen(el)).toBeNull();
+  await finishSlides();
+  expect(shown(el)).toBe(ALL);
+});
+
+it("at 1024×768 a counter's menus that arrive after Right has brought a sliding room back open nothing", async () => {
+  const { el, finishSlides } = await slowSlides();
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await userEvent.keyboard("{ArrowRight}");
+  await settle(el);
+
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(counterScreen(el)).toBeNull();
+  await finishSlides();
+  expect(shown(el)).toBe("z1");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+});
+
+it("at 1024×768 a counter chosen while Left slides the room towards All zones opens once its menus arrive after the slide", async () => {
+  const { el, finishSlides } = await slowSlides();
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await finishSlides();
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("c1");
 });

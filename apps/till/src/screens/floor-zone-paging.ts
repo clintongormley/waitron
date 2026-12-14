@@ -64,33 +64,44 @@ export const floorZonePagingStyles = css`
 /** All zones' place in the zone cycle; zone ids never take this form. */
 export const ALL_ZONES_KEY = "*all-zones";
 
-/** The zone cycle: All zones first where the zone sheet offers it, then the zones of `tabs` that
- * seat guests; counters stay out. */
+/** A page of the zone cycle; a counter's opens its list rather than a plan. */
+export interface ZonePage extends ZoneTab {
+  counter?: true;
+}
+
+/** The zone cycle: All zones first where the zone sheet offers it and a zone of `tabs` seats guests,
+ * then those zones, then `counters`. */
 export function zoneCycle(
   tabs: readonly ZoneTab[],
   zones: readonly FloorZone[],
   offerAllZones: boolean,
-): ZoneTab[] {
+  counters: readonly { id: string; name: string }[],
+): ZonePage[] {
   const rooms = tabs.filter(({ key }) => seatsGuests(zones.find(({ id }) => id === key)));
-  return offerAllZones && rooms.length > 0
-    ? [{ key: ALL_ZONES_KEY, name: t("floor.all_zones") }, ...rooms]
-    : rooms;
+  return [
+    ...(offerAllZones && rooms.length > 0
+      ? [{ key: ALL_ZONES_KEY, name: t("floor.all_zones") }]
+      : []),
+    ...rooms,
+    ...counters.map(({ id, name }) => ({ key: id, name, counter: true as const })),
+  ];
 }
 
-/** The key of the page `direction` steps to from `key`'s; undefined for none. */
-function zoneStep(
-  rooms: readonly ZoneTab[],
+/** The page `direction` steps to from `key`'s; undefined for none. */
+export function zoneStep(
+  rooms: readonly ZonePage[],
   key: string | undefined,
   direction: -1 | 1,
-): string | undefined {
+): ZonePage | undefined {
   const at = rooms.findIndex((room) => room.key === key);
-  return at < 0 ? undefined : wrappedRoom(rooms, at, direction)?.key;
+  return at < 0 ? undefined : wrappedRoom(rooms, at, direction);
 }
 
 /** Slides the plans as the zone cycle pages: a page the map draws only as a name opens once the plan
  * on screen has slid off, unless a page the other way brings that plan back first or one the same
  * way opens the page after it, and the plan any other page opens slides in from the side it comes
- * from. */
+ * from. A counter's list opens only once its menu has loaded, and may be refused, so a page to a
+ * counter brings the plan back to rest. */
 export class ZonePageSlide implements ReactiveController {
   #enter: -1 | 0 | 1 = 0;
   /** What the last slide away opens; stale unless the map says one is under way. */
@@ -99,26 +110,44 @@ export class ZonePageSlide implements ReactiveController {
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly select: (key: string | null) => void,
+    private readonly openCounter: (zoneId: string) => void,
+    /** Runs as a page to anything but a counter is taken, before any slide that opens it ends. */
+    private readonly chose: () => void,
   ) {
     host.addController(this);
   }
 
-  /** Pages `direction` along `rooms` from `shown`, the key of the page on screen; false when there is
-   * nowhere to go. */
-  page(rooms: readonly ZoneTab[], shown: string | undefined, direction: -1 | 1): boolean {
+  /** Pages `direction` along `rooms` from `shown`, the key of the page on screen: true when a plan
+   * pages, "counter" when a counter's list is asked for instead, and false when there is nowhere to
+   * go. */
+  page(
+    rooms: readonly ZonePage[],
+    shown: string | undefined,
+    direction: -1 | 1,
+  ): boolean | "counter" {
     const next = zoneStep(rooms, shown, direction);
     if (next === undefined) return false;
     const map = this.#map();
-    if (map?.slideBack(direction)) return true;
+    if (map?.slideBack(direction)) {
+      this.chose();
+      return true;
+    }
     const after =
       map?.slidingAway === direction ? zoneStep(rooms, this.#opening, direction) : undefined;
-    const room = direction < 0 ? map?.swipeZones?.previous : map?.swipeZones?.next;
     // Of two pages, the one after the page being opened is the one on screen: its plan slides on off.
-    if (after !== undefined && after !== shown) this.#open(after, direction);
+    const target = after !== undefined && after.key !== shown ? after : next;
+    if (target.counter) {
+      if (target === after) map?.slideBack(direction === 1 ? -1 : 1);
+      this.openCounter(target.key);
+      return "counter";
+    }
+    this.chose();
+    const room = direction < 0 ? map?.swipeZones?.previous : map?.swipeZones?.next;
+    if (target === after) this.#open(after.key, direction);
     else if (map && room?.tables.length === 0) {
-      this.#opening = next;
-      map.slideAway(direction, () => this.#select(next));
-    } else this.#open(next, direction);
+      this.#opening = next.key;
+      map.slideAway(direction, () => this.#select(next.key));
+    } else this.#open(next.key, direction);
     return true;
   }
 
@@ -141,13 +170,15 @@ export class ZonePageSlide implements ReactiveController {
   }
 }
 
-/** Pages from All zones by a pan that starts on its background, not on a card or a control. */
+/** Pages by a pan that starts on the background of the element `watched` finds, not on a card or a
+ * control. */
 export class AllZonesPaging implements ReactiveController {
   #gestures?: Gestures;
   #on?: HTMLElement;
 
   constructor(
-    private readonly host: ReactiveControllerHost & HTMLElement,
+    host: ReactiveControllerHost,
+    private readonly watched: () => HTMLElement | null | undefined,
     private readonly page: (direction: -1 | 1) => void,
   ) {
     host.addController(this);
@@ -158,7 +189,7 @@ export class AllZonesPaging implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const screen = this.host.shadowRoot?.querySelector<HTMLElement>("[data-all-zones-paging]");
+    const screen = this.watched() ?? undefined;
     if (screen === this.#on) return;
     this.hostDisconnected();
     if (!screen) return;
@@ -188,7 +219,7 @@ const PAN_STARTS_ELSEWHERE =
 /** The paging dots between arrows to the rooms either side of the one shown; All zones is first in
  * `rooms`. */
 export function floorZoneDots(
-  rooms: readonly ZoneTab[],
+  rooms: readonly ZonePage[],
   activeKey: string | undefined,
   allZones: boolean,
   page: (direction: -1 | 1) => void,
@@ -212,7 +243,30 @@ export function floorZoneDots(
     }`;
 }
 
-export function floorPagingDirection(event: KeyboardEvent): -1 | 0 | 1 {
+/** Pages on Left and Right while `host` is shown and the key is not someone else's. */
+export class ZonePageKeys implements ReactiveController {
+  constructor(
+    private readonly host: ReactiveControllerHost & HTMLElement,
+    private readonly page: (direction: -1 | 1) => unknown,
+  ) {
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.host.ownerDocument.addEventListener("keydown", this.#onKey);
+  }
+
+  hostDisconnected(): void {
+    this.host.ownerDocument.removeEventListener("keydown", this.#onKey);
+  }
+
+  readonly #onKey = (event: KeyboardEvent): void => {
+    const direction = floorPagingDirection(event);
+    if (direction && floorAcceptsPaging(this.host) && this.page(direction)) event.preventDefault();
+  };
+}
+
+function floorPagingDirection(event: KeyboardEvent): -1 | 0 | 1 {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
     return 0;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return 0;
@@ -232,7 +286,7 @@ export function floorPagingDirection(event: KeyboardEvent): -1 | 0 | 1 {
   return event.key === "ArrowLeft" ? -1 : 1;
 }
 
-export function floorAcceptsPaging(host: HTMLElement): boolean {
+function floorAcceptsPaging(host: HTMLElement): boolean {
   if (!host.checkVisibility()) return false;
   let node: Node | null = host;
   while (node !== null) {

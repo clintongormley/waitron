@@ -747,7 +747,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 
 The owner, 13 December 2026, 16:49–17:15, on an Android phone: a preproduction box's Counter
 ("Mostrador") and the demo venue. It changes A1988-2 PRs 2, 3 and 6
-(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and two 9 December decisions of the
+(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and 9 December decisions of the
 A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each fault on main first.
 
 **The Counter's order screen**
@@ -775,9 +775,6 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 **Zones**
 
-- **Counters join the swipe loop:** All zones, the seating areas, then the counters, with the dots and
-  arrows on a counter's page too. The owner's "yes" reverses the 9 December line "counters are not in
-  it" (DESIGN.md, Zone list and All zones); change that line in the PR that builds it.
 - **All zones on a phone gets Map and List.** List is today's page. Map shows the counter cards, then
   each seating area's map, one under another; where there is no room, an area becomes one tile with
   its name, in its most urgent status's colour. Owner: "maybe on a phone we retain the map/list choice

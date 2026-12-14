@@ -10,6 +10,7 @@ import {
   drillControls,
   floorBarTable,
   floorControls,
+  pageFromCounter,
   floorMoreRow,
   measureFloorControls,
   type CounterFloorContext,
@@ -538,6 +539,14 @@ export class TillShell extends LitElement {
             ?inert=${hasDrill}
             @floor-footer-update=${() => this.requestUpdate()}
             @counter-ticket-change=${() => this.requestUpdate()}
+            @zone-page=${(event: CustomEvent<{ direction: -1 | 1 }>) => {
+              if (
+                pageFromCounter(this, event.detail.direction, (type, detail) =>
+                  this.#emit(type, detail),
+                )
+              )
+                event.preventDefault();
+            }}
           >
             <slot @slotchange=${() => this.requestUpdate()}></slot>
           </main>

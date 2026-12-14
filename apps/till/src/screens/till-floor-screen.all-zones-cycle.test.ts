@@ -8,6 +8,7 @@ import "./till-floor-screen.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 
 function zone(id: string, name: string, displayOrder: number): FloorZone {
   return {
@@ -78,6 +79,21 @@ async function mount(
 }
 
 afterEach(cleanupWidgets);
+
+const seating = zones.filter(({ serviceMode }) => serviceMode === "table_tab");
+const counterCards: CounterZoneSummary[] = [
+  { id: "c1", name: "Front", ready: [], preparing: 0, parked: 0 },
+  { id: "c2", name: "Window", ready: [], preparing: 0, parked: 0 },
+];
+/** The counters the shell is asked to open, and whether the shell itself asked. */
+function countersOpened(el: TillFloorScreen): unknown[] {
+  const shell = el.closest("till-shell")!;
+  const opened: unknown[] = [];
+  shell.addEventListener("counter-zone-selected", (event) =>
+    opened.push({ ...(event as CustomEvent).detail, fromShell: event.target === shell }),
+  );
+  return opened;
+}
 
 const ALL = "All zones";
 /** What the screen shows: All zones, or the zone the map is showing. */
@@ -196,8 +212,8 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     });
   }
 
-  it("names All zones on the arrows and the swipe preview next to it, and never a counter", async () => {
-    const el = await mount({ selectedZoneId: "z1" });
+  it("names All zones and the counters on the arrows and the swipe previews", async () => {
+    const el = await mount({ selectedZoneId: "z1", zones: seating, counterCards });
     const swipes = mapOf(el).swipeZones;
     expect([swipes?.previous?.name, swipes?.next?.name]).toEqual([ALL, "Bar"]);
     expect(swipes?.previous?.tables).toEqual([]);
@@ -207,21 +223,88 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     el.allZones = true;
     await el.updateComplete;
     await el.closest("till-shell")!.updateComplete;
-    expect(arrow(controlsOf(el), "previous")?.getAttribute("aria-label")).toBe("Previous: Patio");
+    expect(arrow(controlsOf(el), "previous")?.getAttribute("aria-label")).toBe("Previous: Window");
     expect(arrow(controlsOf(el), "next")?.getAttribute("aria-label")).toBe("Next: Terrace");
     el.allZones = false;
     el.selectedZoneId = "z3";
     await el.updateComplete;
+    await el.closest("till-shell")!.updateComplete;
     const last = mapOf(el).swipeZones;
-    expect([last?.previous?.name, last?.next?.name]).toEqual(["Bar", ALL]);
+    expect([last?.previous?.name, last?.next?.name]).toEqual(["Bar", "Front"]);
+    expect(last?.next?.tables).toEqual([]);
+    expect(arrow(controlsOf(el), "next")?.getAttribute("aria-label")).toBe("Next: Front");
   });
 
-  it("Left and Right on a counter change nothing, since counters are not in the cycle", async () => {
+  for (const way of ["arrow", "key", "swipe"] as const) {
+    it(`by ${way}, next from the last room opens the first counter's list, with the room left at rest`, async () => {
+      await resizeTestWindow(390, 844);
+      const el = await mount({ selectedZoneId: "z3", zones: seating, counterCards });
+      const opened = countersOpened(el);
+      const slideAway = vi.spyOn(mapOf(el), "slideAway");
+      if (way === "swipe") {
+        await swipeOn(el, background(el), -120);
+        // Left to the map, the room slides back from where the finger let go.
+        expect(contentOf(mapOf(el)).getAnimations()).toHaveLength(1);
+        await settled(el);
+      } else await step(el, 1, way);
+      expect(opened).toEqual([{ zoneId: "c1", counterFloor: true, fromShell: true }]);
+      expect([shown(el), el.allZones]).toEqual(["z3", false]);
+      expect(slideAway).not.toHaveBeenCalled();
+      expect(contentOf(mapOf(el)).getAnimations()).toEqual([]);
+      expect(contentOf(mapOf(el)).style.transform).toBe("");
+      expect(getComputedStyle(contentOf(mapOf(el))).transform).toBe("none");
+    });
+  }
+
+  it("previous from All zones opens the last counter's list", async () => {
+    await resizeTestWindow(390, 844);
+    const el = await mount({ allZones: true, zones: seating, counterCards });
+    const opened = countersOpened(el);
+    await step(el, -1, "key");
+    expect(opened).toEqual([{ zoneId: "c2", counterFloor: true, fromShell: true }]);
+    expect(shown(el)).toBe(ALL);
+  });
+
+  it("with All zones not offered, next from the last room opens the first counter's list", async () => {
+    await resizeTestWindow(390, 844);
+    const el = await mount({ selectedZoneId: "z3", zones: seating, counterCards }, false);
+    expect(arrow(controlsOf(el), "next")?.getAttribute("aria-label")).toBe("Next: Front");
+    const opened = countersOpened(el);
+    await step(el, 1, "arrow");
+    expect(opened).toEqual([{ zoneId: "c1", counterFloor: true, fromShell: true }]);
+    el.selectedZoneId = "z1";
+    await el.updateComplete;
+    await el.closest("till-shell")!.updateComplete;
+    expect(arrow(controlsOf(el), "previous")?.getAttribute("aria-label")).toBe("Previous: Window");
+  });
+
+  it("counts All zones, the rooms and the counters in the paging dots", async () => {
+    const el = await mount({ selectedZoneId: "z2", zones: seating, counterCards });
+    const dots = document.createElement("div");
+    document.body.append(dots);
+    try {
+      render(el.pagingDots(), dots);
+      const all = [...dots.querySelectorAll("[data-zone-dot]")];
+      expect(all.map((dot) => dot.hasAttribute("data-current"))).toEqual([
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+      ]);
+    } finally {
+      dots.remove();
+    }
+  });
+
+  it("a counter that reaches the floor as a zone stays out of the cycle: Left and Right never reach it", async () => {
     const shownZones: string[] = [];
     const el = await mount({
       selectedZoneId: "counter",
       onZoneShown: ({ id }) => shownZones.push(id),
     });
+    const opened = countersOpened(el);
     expect(shownZones).toEqual(["counter"]);
     (document.activeElement as HTMLElement | null)?.blur();
     for (const key of ["{ArrowRight}", "{ArrowLeft}"]) {
@@ -230,6 +313,15 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
       expect(el.allZones).toBe(false);
       expect(shownZones).toEqual(["counter"]);
     }
+    el.selectedZoneId = "z3";
+    await el.updateComplete;
+    const seen: (string | undefined)[] = [];
+    for (let press = 0; press < 8; press++) {
+      await step(el, 1, "key");
+      seen.push(shown(el));
+    }
+    expect(seen).toEqual([ALL, "z1", "z2", "z3", ALL, "z1", "z2", "z3"]);
+    expect(opened).toEqual([]);
   });
 
   it("counts All zones as the first of the paging dots", async () => {
