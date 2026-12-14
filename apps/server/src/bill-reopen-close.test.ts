@@ -1,13 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import {
-  billReopenings,
-  invoiceDeliveries,
-  printJobs,
-  sales,
-  workingOrders,
-} from "@waitron/db";
+import { billReopenings, invoiceDeliveries, printJobs, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
@@ -303,6 +297,36 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await owing(party.tabId)).toEqual({ amountDue: "48.00", owed: "30.00" });
   });
 
+  it("prints the payments a placed bill took on the correction it files, and what it still owes", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "18.00");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = await jobs();
+
+    ok(await close(party.tabId, "print"));
+
+    const [ticket] = await ticketsSince(was);
+    expect(ticket!.lines.slice(ticket!.lines.indexOf("TOTAL 48,00 €"))).toEqual(
+      expect.arrayContaining(["Efectivo 18,00 €", "Pendiente 30,00 €"]),
+    );
+  });
+
+  it("prints the payments of a paid bill on the correction it files", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "28.00");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = await jobs();
+
+    ok(await close(party.tabId, "print"));
+
+    const [ticket] = await ticketsSince(was);
+    expect(ticket!.lines.slice(ticket!.lines.indexOf("TOTAL 48,00 €"))).toContain(
+      "Efectivo 28,00 €",
+    );
+  });
+
   it("settles a placed bill the close leaves paid in full", async () => {
     const party = await printedBill("Tarta", "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
@@ -506,6 +530,39 @@ describe("A reopened bill, closed", () => {
     expect(ticket!.saleId).toBe(party.correctionId);
     expect(ticket!.lines).toEqual(
       expect.arrayContaining(["DUPLICADO", "1 Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+    );
+  });
+
+  it("reprints as its receipt was filed once a correction by differences took every dish off", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    const [dish] = await dishesOf(venue, party.tabId);
+    ok(
+      await cancelItemHttp(
+        venue.db,
+        venue.app,
+        venue.supervisorTill,
+        party.tabId,
+        dish!.lineNo,
+        "1",
+        {
+          reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+        },
+      ),
+    );
+    ok(await close(party.tabId, "print"));
+    expect(await correctivesOf(receiptId)).toEqual([
+      { id: expect.any(String), restatesSaleId: null },
+    ]);
+    const was = await jobs();
+
+    ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${party.tabId}/reprint`, {}));
+
+    const [ticket] = await ticketsSince(was);
+    expect(ticket!.saleId).toBe(receiptId);
+    expect(ticket!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Tarta de queso 18,00", "TOTAL 18,00 €"]),
     );
   });
 

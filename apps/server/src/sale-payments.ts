@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import {
+  billReopenings,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   ownCorrectivesOf,
@@ -131,6 +132,13 @@ export async function readSalePayments(
   settled: boolean,
 ): Promise<Pick<TillSaleResult, "tender" | "payments" | "owed">> {
   const saleId = brandSaleId(sale.id);
+  const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
+  if (bill !== undefined) {
+    return {
+      tender: await readTenderBlock(tx, bill.saleId, bill.workingOrderId),
+      ...(await readReceiptPayments(tx, bill.saleId, bill.workingOrderId, bill.settled)),
+    };
+  }
   const receiptId =
     sale.counterpartyTaxId === null || sale.correctsSaleId !== null
       ? saleId
@@ -162,4 +170,29 @@ export async function readSalePayments(
     ...own,
     ...listed([...(own.payments ?? []), ...advanceLines]),
   };
+}
+
+/** For a correction a reopened bill's close filed, that bill and its own sale, which hold the
+ * bill's payments, and whether that sale is settled. */
+async function reopenedBillFiling(
+  tx: Transaction,
+  correctionId: SaleId,
+): Promise<{ workingOrderId: string; saleId: SaleId; settled: boolean } | undefined> {
+  const [bill] = await tx
+    .select({
+      workingOrderId: billReopenings.workingOrderId,
+      saleId: sales.id,
+      settlementId: saleSettlements.id,
+    })
+    .from(billReopenings)
+    .innerJoin(sales, eq(sales.workingOrderId, billReopenings.workingOrderId))
+    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .where(eq(billReopenings.correctiveSaleId, correctionId));
+  return bill === undefined
+    ? undefined
+    : {
+        workingOrderId: bill.workingOrderId,
+        saleId: brandSaleId(bill.saleId),
+        settled: bill.settlementId !== null,
+      };
 }

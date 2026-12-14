@@ -17,17 +17,25 @@ export async function receiptVersionOf(
   workingOrderId: string,
   saleId: string,
 ): Promise<SaleId> {
+  return (await reopenedVersionOf(tx, workingOrderId, saleId)) ?? brandSaleId(saleId);
+}
+
+async function reopenedVersionOf(
+  tx: Transaction,
+  workingOrderId: string,
+  saleId: string,
+): Promise<SaleId | undefined> {
   const [reopened] = await tx
     .select({ id: billReopenings.id })
     .from(billReopenings)
     .where(eq(billReopenings.workingOrderId, workingOrderId))
     .limit(1);
-  if (reopened === undefined) return brandSaleId(saleId);
+  if (reopened === undefined) return undefined;
   return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
 }
 
 /** The receipt a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints: the sale
- * {@link receiptVersionOf} names, and that version's ticket. */
+ * {@link receiptVersionOf} names, and that version's ticket, as filed once the bill was reopened. */
 export async function readReceiptVersion(
   backend: FiscalBackend,
   tx: Transaction,
@@ -35,10 +43,12 @@ export async function readReceiptVersion(
   workingOrderId: string,
   ownSaleId: string,
 ): Promise<{ saleId: SaleId; ticket: TillSaleResult }> {
-  const saleId = await receiptVersionOf(tx, workingOrderId, ownSaleId);
-  const ticket =
-    saleId === ownSaleId
-      ? await readSettledTicket(backend, tx, cfg, workingOrderId)
-      : await readTransactionReceipt(backend, tx, cfg, saleId);
-  return { saleId, ticket };
+  const version = await reopenedVersionOf(tx, workingOrderId, ownSaleId);
+  // A reopened bill's dishes are no longer those its receipt filed: print what was filed.
+  if (version !== undefined)
+    return { saleId: version, ticket: await readTransactionReceipt(backend, tx, cfg, version) };
+  return {
+    saleId: brandSaleId(ownSaleId),
+    ticket: await readSettledTicket(backend, tx, cfg, workingOrderId),
+  };
 }
