@@ -15,9 +15,9 @@ their full text.
   sources and the remaining work for setup, dashboard and till.
 
 - **Galician for Point of Sale (A1998):** held orders, order entry, Counter order handling, Station
-  and Pass have staged wording. Continue from Pay and Find a bill through Hours and drawer. Include
-  the Counter’s full-invoice action, refund order label, email-to-print fallback and bill-payment
-  instruction with Pay. Before offering Galician, match the till’s pairing instructions to the
+  and Pass have staged wording. Continue from Pay and Find a bill through Hours and drawer. Pay and
+  corrections also cover the Counter’s invoice limits, email-to-print fallback, bill payment and
+  refund wording. Before offering Galician, match the till’s pairing instructions to the
   Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
 
