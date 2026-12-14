@@ -55,8 +55,8 @@ export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<Sa
 }
 
 /**
- * The completed refunds a full invoice made from the receipt `receiptId` lists, from the receipt's
- * payments or an advance's it took off: those of the receipt's corrections and its replacement's
+ * The completed refunds of corrections that a full invoice made from the receipt `receiptId` lists,
+ * from the receipt's payments or an advance's it took off: those of the receipt's corrections and its replacement's
  * (`ownCorrectivesOf`), and those of every filed correction of each of `advanceIds`, the advances
  * the receipt backed out, its full invoice's included. Once the receipt is made a full invoice,
  * every correction of it that gives money back is filed against that invoice or its replacement
