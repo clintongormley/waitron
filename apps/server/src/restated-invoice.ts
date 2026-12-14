@@ -9,7 +9,6 @@ import {
 } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
-  AppError,
   basisPointsToDecimal,
   centsToDecimal,
   decimal,
@@ -18,6 +17,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { receiptGrosses } from "@waitron/core";
+import { takeOffAdded, unusable, type AddedRow } from "./added-rows.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import "./errors.js";
 
@@ -26,9 +26,8 @@ type StoredLine = typeof saleLines.$inferSelect;
 /** The corrected bill a restatement prints. */
 export interface RestatedInvoice {
   /** Every line of the invoice, at its quantity, then each line a version added naming no line of
-   * it, unless later lines naming no line of the invoice, linked in `sale_line_dishes` to one of its
-   * dish lines, took all of it off; such a line comes off those rows oldest first, each down to
-   * nothing before the next. `discount` is what the versions whose give-back named
+   * it, unless later lines naming no line of the invoice took all of it off, as `takeOffAdded`
+   * takes them off. `discount` is what the versions whose give-back named
    * dishes gave back off its own price (its gross less any divided set menu's share it
    * carries), from 0 up to that price; `setMenuPartTaken` is what they gave back off that share,
    * from 0 up to it, which a document prints with the set menu. `baseTaken` is the base those
@@ -57,8 +56,8 @@ type PrintedVersion = Pick<
  * versions from the invoice up to `sale`, never a later one. Refused with
  * `sale.correction_history_unusable` when a counted row names a line not on the invoice, a
  * deduction line is reversed other than by one row with its rate and its gross and base negated, a
- * line naming no line of the invoice that does not add a dish but is linked to added rows' dish
- * lines takes off more than is left of them, adds money or takes off base with no gross, or the
+ * line naming no line of the invoice that does not add a dish takes off more than is left of the
+ * added rows charging what it charges, adds money or takes off base with no gross, or the
  * gross of the lines not reversed, less discounts, set-menu shares taken and reductions, is not
  * `sale`'s restated total.
  */
@@ -171,8 +170,7 @@ export async function readRestatedInvoice(
   const reversed = new Map<string, { rate: number; gross: number; base: number }[]>();
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
-  const added: { line: StoredLine; gross: number; taken: number; baseTaken: number }[] = [];
-  const addedFor = new Map<string, number[]>();
+  const added: (AddedRow & { charged: number })[] = [];
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
     const grosses = receiptGrosses(own, corrective.vatBreakdown);
@@ -202,39 +200,24 @@ export async function readRestatedInvoice(
       ]);
     }
     // A line naming no row that adds a dish prints as a row. Any other comes off the rows versions
-    // added for its dish lines, oldest first, each down to nothing before the next; with no such
-    // row it stays in the reduction as goodwill.
+    // added that charge what it charges (`takeOffAdded`); with no such row it stays in the reduction
+    // as goodwill.
     for (const row of own) {
       if (row.correctsLineId !== null) continue;
       const gross = decimalToCents(grosses.get(row.id)!);
-      const dishLines = dishLinesOf.get(row.id) ?? [];
+      const entry = {
+        row,
+        dishLineIds: dishLinesOf.get(row.id) ?? [],
+        gross,
+        base: row.lineTotal,
+        quantity: row.quantity,
+      };
       if (row.quantity > 0 && gross >= 0) {
         reduce(row.vatRate, gross, row.lineTotal);
-        for (const dish of dishLines)
-          addedFor.set(dish, [...(addedFor.get(dish) ?? []), added.length]);
-        added.push({ line: row, gross, taken: 0, baseTaken: 0 });
-        continue;
+        added.push({ ...entry, charged: gross });
+      } else if (takeOffAdded(added, entry)) {
+        reduce(row.vatRate, gross, row.lineTotal);
       }
-      const charged = [...new Set(dishLines.flatMap((dish) => addedFor.get(dish) ?? []))]
-        .sort((a, b) => a - b)
-        .map((at) => added[at]!);
-      let left = -gross;
-      let baseLeft = -row.lineTotal;
-      if (charged.length === 0 || (left === 0 && baseLeft === 0)) continue;
-      reduce(row.vatRate, gross, row.lineTotal);
-      let last: (typeof added)[number] | undefined;
-      for (const entry of charged) {
-        const take = Math.min(entry.gross - entry.taken, left);
-        if (take <= 0) continue;
-        entry.taken += take;
-        left -= take;
-        last = entry;
-        if (left === 0) break;
-        baseLeft -= entry.line.lineTotal - entry.baseTaken;
-        entry.baseTaken = entry.line.lineTotal;
-      }
-      if (left !== 0 || last === undefined) unusable();
-      last.baseTaken += baseLeft;
     }
     if (namedNoDish.has(corrective.id)) continue;
     for (const row of own) {
@@ -288,14 +271,14 @@ export async function readRestatedInvoice(
       baseTaken: centsToDecimal(base),
     };
   });
-  for (const { line, gross, taken, baseTaken } of added) {
-    if (taken !== 0 && taken === gross) continue;
-    remaining += gross - taken;
+  for (const { row, charged, gross, base } of added) {
+    if (charged !== 0 && gross === 0) continue;
+    remaining += gross;
     rows.push({
-      line,
-      discount: centsToDecimal(taken),
+      line: row,
+      discount: centsToDecimal(charged - gross),
       setMenuPartTaken: ZERO,
-      baseTaken: centsToDecimal(baseTaken),
+      baseTaken: centsToDecimal(row.lineTotal - base),
     });
   }
   const reductions = [...reduced]
@@ -328,8 +311,4 @@ const ZERO = centsToDecimal(0);
 
 function clamp(cents: number, most: number): number {
   return Math.min(Math.max(cents, 0), most);
-}
-
-function unusable(): never {
-  throw new AppError("sale.correction_history_unusable", {});
 }

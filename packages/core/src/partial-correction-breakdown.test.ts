@@ -51,6 +51,8 @@ const clock: TrustedClock = {
 type InvoiceLine = [rate: string, quantity: string, base: string, gross: string | undefined];
 
 // The invoice: 10% 10.00/1.00; 21% 12.00/2.52.
+const NOT_REOPENED = { closesReopening: false };
+
 const INVOICE: InvoiceLine[] = [
   ["10.00", "2", "10.00", "11.00"],
   ["21.00", "1", "10.00", "12.10"],
@@ -762,22 +764,37 @@ describe("an invoice that takes an advance off (example 8)", () => {
 
   it("checks €3.00 against the meal's figures, -2.72/-0.28, not the rest's -2.73/-0.27", () => {
     expect(() =>
-      checkPartialCorrectionHistory(three, split("-2.72", "-0.28"), history(lines)),
+      checkPartialCorrectionHistory(three, split("-2.72", "-0.28"), history(lines), NOT_REOPENED),
     ).not.toThrow();
     expect(() =>
-      checkPartialCorrectionHistory(three, split("-2.73", "-0.27"), history(lines)),
+      checkPartialCorrectionHistory(three, split("-2.73", "-0.27"), history(lines), NOT_REOPENED),
     ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
   });
 
   it("refuses a dish the advance already took, from the last line back", () => {
     expect(() =>
-      checkPartialCorrectionHistory(take([6, "-1.05"]), split("-0.95", "-0.10"), history(lines)),
+      checkPartialCorrectionHistory(
+        take([6, "-1.05"]),
+        split("-0.95", "-0.10"),
+        history(lines),
+        NOT_REOPENED,
+      ),
     ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
     expect(() =>
-      checkPartialCorrectionHistory(take([4, "-0.16"]), split("-0.14", "-0.02"), history(lines)),
+      checkPartialCorrectionHistory(
+        take([4, "-0.16"]),
+        split("-0.14", "-0.02"),
+        history(lines),
+        NOT_REOPENED,
+      ),
     ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
     expect(() =>
-      checkPartialCorrectionHistory(take([4, "-0.15"]), split("-0.13", "-0.02"), history(lines)),
+      checkPartialCorrectionHistory(
+        take([4, "-0.15"]),
+        split("-0.13", "-0.02"),
+        history(lines),
+        NOT_REOPENED,
+      ),
     ).not.toThrow();
   });
 
@@ -785,18 +802,23 @@ describe("an invoice that takes an advance off (example 8)", () => {
     const unusable = expect.objectContaining({ code: "sale.correction_history_unusable" });
     const one = take([0, "-1.05"]);
     expect(() =>
-      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(lines, [])),
+      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(lines, []), NOT_REOPENED),
     ).toThrow(unusable);
     const noGross = new Map([...lines, ["dish-3", { ...dish, lineGross: null }]]);
     expect(() =>
-      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(noGross)),
+      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(noGross), NOT_REOPENED),
     ).toThrow(unusable);
     const advanceNoGross = new Map([
       ...lines,
       ["advance", { ...lines.get("advance")!, lineGross: null }],
     ]);
     expect(() =>
-      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(advanceNoGross)),
+      checkPartialCorrectionHistory(
+        one,
+        split("-0.95", "-0.10"),
+        history(advanceNoGross),
+        NOT_REOPENED,
+      ),
     ).toThrow(unusable);
   });
 
@@ -863,10 +885,10 @@ describe("an invoice whose advance's deduction was re-split", () => {
 
   it("checks a cent given back as VAT, within what the deduction left of the meal's base and VAT", () => {
     expect(() =>
-      checkPartialCorrectionHistory(cent("0.00"), split("0.00", "-0.01"), history),
+      checkPartialCorrectionHistory(cent("0.00"), split("0.00", "-0.01"), history, NOT_REOPENED),
     ).not.toThrow();
     expect(() =>
-      checkPartialCorrectionHistory(cent("-0.01"), split("-0.01", "0.00"), history),
+      checkPartialCorrectionHistory(cent("-0.01"), split("-0.01", "0.00"), history, NOT_REOPENED),
     ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
   });
 });
@@ -912,9 +934,9 @@ describe("an invoice an earlier correction took more base or VAT from than it ho
       ["-0.01", "0.00"],
       ["0.01", "-0.02"],
     ] as const)
-      expect(() => checkPartialCorrectionHistory(cent(base), split(base, tax), tookBase)).toThrow(
-        unusable,
-      );
+      expect(() =>
+        checkPartialCorrectionHistory(cent(base), split(base, tax), tookBase, NOT_REOPENED),
+      ).toThrow(unusable);
   });
 
   it("cannot read such a history for a correction closing a reopened bill either", () => {
@@ -944,8 +966,8 @@ describe("an invoice an earlier correction took more base or VAT from than it ho
       ["0.00", "-0.01"],
       ["-0.01", "0.00"],
     ] as const)
-      expect(() => checkPartialCorrectionHistory(cent(base), split(base, tax), tookTax)).toThrow(
-        unusable,
-      );
+      expect(() =>
+        checkPartialCorrectionHistory(cent(base), split(base, tax), tookTax, NOT_REOPENED),
+      ).toThrow(unusable);
   });
 });

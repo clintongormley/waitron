@@ -1,17 +1,23 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
-  earlierCorrectionsOf,
   receiptGrosses,
   restate,
+  storedFigures,
   storedLineFacts,
   type RecordSaleLine,
 } from "@waitron/core";
-import { billReopenings, saleLineDishes, saleLines, sales, type Transaction } from "@waitron/db";
+import {
+  billReopenings,
+  correctivesOf,
+  saleLineDishes,
+  saleLines,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend, TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
 import { baseFromGross } from "@waitron/menu";
 import {
-  AppError,
   basisPointsToDecimal,
   centsToDecimal,
   decimal,
@@ -26,7 +32,9 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
-import { filedLines, priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
+import { productKey, takeOffAdded, unusable } from "./added-rows.js";
+import { withReceiptListPrices } from "./receipt-lines.js";
+import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 
 type StoredLine = typeof saleLines.$inferSelect;
@@ -41,7 +49,8 @@ export interface ReopenedBillChange {
   split: VatBreakdownLine[];
   /** By line, the dish lines `linkSaleDishes` links it to; none for a line naming a receipt row. */
   identities: { dishLineIds: string[] }[];
-  /** Whether closing files a correction: some line, or a split that differs at any rate. */
+  /** Whether closing files a correction: a split that differs at some rate, or lines at a rate
+   * that come to nothing there. */
   changed: boolean;
 }
 
@@ -101,11 +110,13 @@ interface Draft {
  * Rows are matched by the dish lines they are linked to; a set menu's own row, which is linked to
  * none, by name. A row of the invoice charged less is named by a line taking the difference; a row
  * an earlier reopening added is lowered, and anything charged more or for the first time is added,
- * by a line naming none. The invoice's advances are left as they are.
+ * by a line naming none. Where a rate's split moved though no row is charged differently, the rows
+ * whose base moved are taken off and charged again as priced. The invoice's advances are left as
+ * they are.
  *
  * Throws a plain `Error` for a bill not reopened, and for one whose invoice is no longer its own
  * sale, whose rows carry no dish links. Refuses `sale.correction_history_unusable` when corrections
- * took more off than the rows they match ever charged.
+ * took off what no row they match charged (`takeOffAdded`), or more than it ever charged.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
@@ -118,7 +129,7 @@ export async function changeSinceLastClose(
     asked: true,
   });
   const closed = await readClosed(tx, correctsSaleId);
-  const drafts = draftsOf(slotsOf(closed, invoice));
+  const slots = slotsOf(closed, invoice);
 
   const { total, vatBreakdown } = restate(invoice.priced, {
     total: negateDecimal(closed.figures.total),
@@ -129,6 +140,10 @@ export async function changeSinceLastClose(
     })),
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
+  let drafts = draftsOf(slots, new Set());
+  // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
+  const bare = new Set([...rates].filter((rate) => !drafts.some((draft) => draft.rate === rate)));
+  if (bare.size > 0) drafts = draftsOf(slots, bare);
   const split = [
     ...vatBreakdown,
     // Core wants a group at every rate a line holds, though its lines there come to nothing.
@@ -151,7 +166,7 @@ export async function changeSinceLastClose(
     })),
     split,
     identities: drafts.map(({ dishLineIds }) => ({ dishLineIds })),
-    changed: drafts.length > 0 || split.length > 0,
+    changed: split.length > 0,
   };
 }
 
@@ -192,10 +207,14 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, invoiceId));
-  const { corrections } = await earlierCorrectionsOf(tx, invoiceId);
+  // The invoice is the bill's own sale (`invoiceReopened`), never a replacement.
+  const corrections = await tx
+    .select({ id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .from(sales)
+    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
   const figures = corrections.reduce(
-    (sum, correction) => restate(sum, figuresOf(correction)),
-    figuresOf(invoice!),
+    (sum, correction) => restate(sum, storedFigures(correction)),
+    storedFigures(invoice!),
   );
   const saleIds = [invoiceId, ...corrections.map(({ id }) => id)];
   const rows = await tx
@@ -209,9 +228,12 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
   const links = await tx
     .select({ row: saleLineDishes.saleLineId, dish: saleLineDishes.dishLineId })
     .from(saleLineDishes)
-    .innerJoin(saleLines, eq(saleLines.id, saleLineDishes.saleLineId))
-    .innerJoin(sales, eq(sales.id, saleLines.saleId))
-    .where(inArray(sales.id, saleIds));
+    .where(
+      inArray(
+        saleLineDishes.saleLineId,
+        sql`(select value from json_each(${JSON.stringify(rows.map(({ line }) => line.id))}))`,
+      ),
+    );
   for (const { row, dish } of links) dishLines.set(row, [...(dishLines.get(row) ?? []), dish]);
 
   const bySale = groupBy(rows, ({ line }) => line.saleId);
@@ -238,7 +260,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
         named.base += charged.base;
         named.part += line.setMenuPart ?? 0;
       } else if (line.quantity > 0) added.push(charged);
-      else takeOffAdded(added, charged);
+      else if (!takeOffAdded(added, charged)) unusable();
     }
   }
   return {
@@ -246,32 +268,6 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added,
   };
-}
-
-/** Counts the line `off`, taking money off naming no row of the receipt, against the rows added for
- * the same dish lines, oldest first, as `readRestatedInvoice` prints it. */
-function takeOffAdded(added: readonly ChargedRow[], off: ChargedRow): void {
-  const from = added.filter(({ row, dishLineIds }) =>
-    off.dishLineIds.length === 0
-      ? dishLineIds.length === 0 && productKey(row) === productKey(off.row)
-      : dishLineIds.some((id) => off.dishLineIds.includes(id)),
-  );
-  let gross = -off.gross;
-  let base = -off.base;
-  let quantity = -off.quantity;
-  for (const entry of from) {
-    const take = Math.min(entry.gross, gross);
-    if (take <= 0) continue;
-    const taken = take === gross ? base : entry.base;
-    const fewer = Math.min(entry.quantity, quantity);
-    entry.gross -= take;
-    entry.base -= taken;
-    entry.quantity -= fewer;
-    gross -= take;
-    base -= taken;
-    quantity -= fewer;
-  }
-  if (gross !== 0) throw unusable();
 }
 
 /** The closed bill's rows and the priced ones, in the slots they share: dish lines charged on one
@@ -286,7 +282,7 @@ function slotsOf(
     for (const id of ids) groupOf.set(id, known === undefined ? ids[0]! : groupOf.get(known)!);
   };
   for (const { dishLineIds } of [...closed.receipt, ...closed.added]) join(dishLineIds);
-  const priced = filedLines(invoice).slice(0, invoice.priced.lines.length);
+  const priced = withReceiptListPrices(invoice.priced.lines, invoice.identities);
   const dishesOf = invoice.identities.map((identity) => identity.dishLineIds ?? []);
   for (const ids of dishesOf) join(ids.filter((id) => !groupOf.has(id)));
 
@@ -339,36 +335,31 @@ function sharesOf(
   }));
 }
 
-/** What tells one row of a dish from another: the dish's own row and each of its extras'. */
-function productKey(row: {
-  productId?: string | null;
-  name: string;
-  variantName?: string | null;
-}): string {
-  return JSON.stringify([row.productId ?? null, row.name, row.variantName ?? null]);
-}
-
 /** The change lines of `slots`: the receipt's rows charged less in their order, then added rows
- * charged less, then what is charged more or for the first time in the bill's order. */
-function draftsOf(slots: readonly Slot[]): Draft[] {
+ * charged less, then what is charged more or for the first time in the bill's order. A slot at one
+ * of `regroup`'s rates charged the same but on rows whose base differs is taken off whole and
+ * charged again. */
+function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>): Draft[] {
   const named: { lineNo: number; draft: Draft }[] = [];
   const lowered: Draft[] = [];
   const raised: { lineNo: number; draft: Draft }[] = [];
   for (const slot of slots) {
     const now = sum(slot.priced);
     const was = sum([...slot.receipt, ...slot.added]);
-    if (was.gross < 0) throw unusable();
-    if (now.gross > was.gross) {
+    if (was.gross < 0) unusable();
+    const regrouped = regroup.has(slot.rate) && now.gross === was.gross && now.base !== was.base;
+    if (now.gross > was.gross || regrouped) {
       const raises =
-        was.gross === 0
+        was.gross === 0 || regrouped
           ? slot.priced.filter(({ gross }) => gross > 0).map((share) => addedDraft(slot, share))
           : [raiseDraft(slot, now.gross - was.gross, now.base - was.base)];
       for (const draft of raises) raised.push({ lineNo: slot.priced[0]!.line.lineNo, draft });
-      continue;
+      if (!regrouped) continue;
     }
-    let gross = was.gross - now.gross;
-    let base = was.base - now.base;
-    let fewer = quantityOf(slot.added) - quantityOf(slot.priced);
+    const kept = regrouped ? { gross: 0, base: 0, part: 0 } : now;
+    let gross = was.gross - kept.gross;
+    let base = was.base - kept.base;
+    let fewer = quantityOf(slot.added) - (regrouped ? 0 : quantityOf(slot.priced));
     const take = (entry: ChargedRow) => {
       const off = Math.min(entry.gross, gross);
       const baseOff = off === entry.gross ? entry.base : base;
@@ -405,7 +396,7 @@ function draftsOf(slots: readonly Slot[]): Draft[] {
             // The row's own, as every correction of an amount shows it, never the dishes returned.
             quantity: thousandthsToDecimal(-entry.row.quantity),
             correctsLineId: entry.row.id,
-            setMenuPart: partOff(entry, off, now.part),
+            setMenuPart: partOff(entry, off, kept.part),
           },
         },
       });
@@ -435,17 +426,26 @@ function partOff(entry: ChargedRow, off: number, partNow: number): Decimal | nul
   return part === 0 ? null : centsToDecimal(-part);
 }
 
-/** A dish charged for the first time, as the bill prices it. */
-function addedDraft(slot: Slot, share: PricedShare): Draft {
-  const { lineNo, parentLineNo, lineGross, lineTotal, vatRate, setMenuPart, ...facts } = share.line;
+/** Where a line made from the priced row `line` sits, and the facts of that row it keeps. */
+function fromPriced(slot: Slot, line: RecordSaleLine) {
+  const { lineNo, parentLineNo, lineGross, lineTotal, vatRate, setMenuPart, ...facts } = line;
   void [lineGross, lineTotal, vatRate, setMenuPart];
-  const { gross, base, quantity, listGross, dishLineIds } = share;
   return {
     rate: slot.rate,
-    gross,
-    base,
     source: `priced:${lineNo}`,
     parent: parentLineNo == null ? null : `priced:${parentLineNo}`,
+    facts,
+  };
+}
+
+/** A dish charged for the first time, as the bill prices it. */
+function addedDraft(slot: Slot, share: PricedShare): Draft {
+  const { facts, ...at } = fromPriced(slot, share.line);
+  const { gross, base, quantity, listGross, dishLineIds } = share;
+  return {
+    ...at,
+    gross,
+    base,
     dishLineIds,
     line: {
       ...facts,
@@ -460,15 +460,14 @@ function addedDraft(slot: Slot, share: PricedShare): Draft {
 
 /** A dish already charged, charged `gross` more: one line of the difference. */
 function raiseDraft(slot: Slot, gross: number, base: number): Draft {
-  const [share] = slot.priced;
-  const added = addedDraft(slot, share!);
+  const { facts, ...at } = fromPriced(slot, slot.priced[0]!.line);
   return {
-    ...added,
+    ...at,
     gross,
     base: clamp(base, gross),
     dishLineIds: slot.priced.flatMap(({ dishLineIds }) => dishLineIds),
     line: {
-      ...added.line,
+      ...facts,
       quantity: "1",
       priceQuantity: "1",
       unitName: null,
@@ -522,22 +521,4 @@ function quantityOf(entries: readonly { quantity: number }[]): number {
 
 function clamp(cents: number, most: number): number {
   return Math.min(Math.max(cents, 0), most);
-}
-
-function figuresOf(row: {
-  total: number;
-  vatBreakdown: readonly { rate: string; base: string; tax: string }[];
-}): { total: Decimal; vatBreakdown: VatBreakdownLine[] } {
-  return {
-    total: centsToDecimal(row.total),
-    vatBreakdown: row.vatBreakdown.map((group) => ({
-      rate: decimal(group.rate),
-      base: decimal(group.base),
-      tax: decimal(group.tax),
-    })),
-  };
-}
-
-function unusable(): AppError<"sale.correction_history_unusable"> {
-  return new AppError("sale.correction_history_unusable", {});
 }

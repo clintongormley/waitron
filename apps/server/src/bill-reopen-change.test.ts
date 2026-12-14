@@ -553,6 +553,41 @@ describe("extras and rows priced together", () => {
     ]);
   });
 
+  it("keeps what a later reopening took off an added extra on the extra, not its dish", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await reopen(billId);
+    const { Soup } = await addSpecDishesToFullMenu(current.spec);
+    await run((tx) =>
+      addTabRound(tx, current.spec.venue.cfg, billId, [
+        { menuItemId: Soup, quantity: "1", extras: [current.spec.bread] },
+      ]),
+    );
+    const first = await closedRestating(billId, receiptId);
+    await reopen(billId);
+    await discount(billId, null);
+    const second = await closedRestating(billId, first.saleId);
+    expect(second.lines).toEqual([
+      line("Rice pot", "-1", "10.00", "-1.00", "-1.10", { of: "Rice pot" }),
+      line("Soup", "-1", "10.00", "-0.54", "-0.60", { dishes: ["Soup"] }),
+      line("Bread", "-1", "10.00", "-0.13", "-0.15", { dishes: ["Soup"], under: "Soup" }),
+    ]);
+    const printed = await run(async (tx) => {
+      const [sale] = await tx.select().from(sales).where(eq(sales.id, second.saleId));
+      return readRestatedInvoice(tx, sale!);
+    });
+    expect(
+      printed!.rows.map(({ line, discount, baseTaken }) => [line.name, discount, baseTaken]),
+    ).toEqual([
+      ["Rice pot", "1.10", "1.00"],
+      ["Soup", "0.60", "0.54"],
+      ["Bread", "0.15", "0.13"],
+    ]);
+
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+  });
+
   it("charges only the free coffee when the receipt's two rows of coffee price as one", async () => {
     const { billId } = await taken(["Cortado", "3"]);
     const free = (await linesOfBill(billId))[2]!.id;
@@ -690,6 +725,33 @@ describe("a rate whose rows are grouped differently", () => {
       lines: [line("Toast", "1", "10.00", "5.01", "5.50", { dishes: ["Toast"] })],
       restated: { total: "20.25", split: [["10.00", "18.42", "1.83"]] },
     });
+  });
+
+  it("takes the row off and adds the rows it is priced as now when only its rate's split moved", async () => {
+    const { billId } = await taken("Rice pot", ["Nibble", "3"]);
+    const receiptId = await print(billId);
+    await reopen(billId);
+    const nibbles = (await linesOfBill(billId)).slice(1);
+    for (const [index, { id }] of nibbles.entries())
+      await setLine(id, { listUnitPriceGross: 200 + index });
+    const nibble = line("Nibble", "1", "10.00", "1.14", "1.25", { dishes: ["Nibble"] });
+    expect(await change(billId)).toMatchObject({
+      total: "0.00",
+      lines: [
+        line("Nibble", "-3", "10.00", "-3.41", "-3.75", { of: "Nibble" }),
+        nibble,
+        nibble,
+        nibble,
+      ],
+      split: [{ rate: "10.00", base: "0.01", tax: "-0.01" }],
+      changed: true,
+    });
+    expect(await closedRestating(billId, receiptId)).toMatchObject({
+      total: "0.00",
+      restated: { total: "14.75", split: [["10.00", "13.42", "1.33"]] },
+    });
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
   });
 });
 

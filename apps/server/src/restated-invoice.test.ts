@@ -876,6 +876,20 @@ describe("readRestatedInvoice", () => {
     });
   });
 
+  it("reads no row for a row linked to no dish, added and then taken off on a line of the same product linked to none", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    await goodwill(invoice, "2.20", [COFFEE]);
+    const takenOff = await goodwill(invoice, "-2.20", [COFFEE_OFF]);
+    expect(discountsAndReductions(await read(takenOff))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [],
+      total: "9.00",
+    });
+  });
+
   it("reads no row for a dish added on two reopenings and then taken off in full on one line", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     const coffee = await dishLine();

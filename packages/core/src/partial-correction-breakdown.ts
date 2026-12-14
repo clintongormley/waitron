@@ -195,7 +195,7 @@ export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
   breakdown: readonly VatBreakdownLine[],
   history: PartialCorrectionHistory,
-  { closesReopening = false }: { closesReopening?: boolean } = {},
+  { closesReopening }: { closesReopening: boolean },
 ): void {
   const isDeduction = (id: string | null) => {
     const line = id === null ? undefined : history.invoiceLines.get(id);
@@ -209,8 +209,8 @@ export function checkPartialCorrectionHistory(
       ...reversedEarlier.map((row) => row.correctsLineId!),
       ...reversals.map((line) => line.correctsLineId!),
     ],
-    // Owner, 2026-12-13 (A1950 rule 2, "Yes, build way 1"): a reopened bill's advance keeps its own row.
-    closesReopening,
+    // A reopened bill's advance keeps its own row (owner, 2026-12-13, A1950 rule 2: "Yes, build way 1").
+    { closesReopening },
   );
   // Per invoice line, the gross earlier corrections took; null when one stored none.
   const taken = new Map<string, number | null>(
@@ -289,6 +289,7 @@ export function checkPartialCorrectionHistory(
     if (unlinked) continue;
     const original = atRate[0]!;
     // The original includes advances added back. The prior amounts sum advances and earlier corrections.
+    // Called on a reopened bill too, for its refusal of a history that took more than the invoice holds.
     const expected = correctionBaseAtRate(
       basisPointsToDecimal(rate),
       {
@@ -301,7 +302,7 @@ export function checkPartialCorrectionHistory(
       },
       centsToDecimal(gross),
     );
-    // Owner, 2026-12-13 (A1950 rule 1): "drop the check for reopened bills".
+    // Not for a reopened bill (owner, 2026-12-13, A1950 rule 1: "drop the check for reopened bills").
     if (closesReopening) continue;
     if (compareDecimal(expected, centsToDecimal(-dishBase)) !== 0) refuse();
   }
@@ -309,14 +310,14 @@ export function checkPartialCorrectionHistory(
 
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
- * a deduction line takes off at its rate is added back to the invoice's split, and what it
- * takes from the meal, unless it is one of `reversed` or `advancesTakeNothing` is set, counts as
- * taken already (`deductionsTaken`).
+ * a deduction line takes off at its rate is added back to the invoice's split, and what it takes
+ * from the meal counts as taken already (`deductionsTaken`), unless it is one of `reversed`. On a
+ * correction closing a reopened bill no deduction line takes anything.
  */
 function mealOf(
   history: PartialCorrectionHistory,
   reversed: readonly string[],
-  advancesTakeNothing: boolean,
+  { closesReopening }: { closesReopening: boolean },
 ): {
   offAtRate: Map<number, { base: number; tax: number }>;
   taken: TakenCents[];
@@ -335,7 +336,7 @@ function mealOf(
   }
   const meal = lines.filter(([, line]) => !isDeductionLine(line));
   if (meal.some(([, line]) => line.lineGross === null && offAtRate.has(line.vatRate))) unusable();
-  if (advancesTakeNothing) return { offAtRate, taken: [] };
+  if (closesReopening) return { offAtRate, taken: [] };
   return {
     offAtRate,
     taken: deductionsTaken(

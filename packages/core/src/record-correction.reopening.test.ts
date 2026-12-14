@@ -21,7 +21,7 @@ import {
   workingOrderId,
   type SaleId,
 } from "@waitron/shared";
-import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleLine } from "./record-sale.js";
 
@@ -31,19 +31,7 @@ const suite = useVenueDb({
 });
 
 const AT = "2026-03-01T11:00:00.000Z";
-const clock: RecordCorrectionInput["clock"] = {
-  now: () => ({
-    instant: new Date("2026-03-01T13:00:00Z"),
-    offsetMinutes: 60,
-    confident: true,
-    confidence: "anchored",
-    anchorAgeSeconds: 0,
-  }),
-  anchor: () => {
-    throw new Error("Unused clock anchor");
-  },
-  currentAnchor: () => null,
-};
+const clock = clockAt("2026-03-01T13:00:00Z", 60);
 
 let backend: FakeFiscalBackend;
 let seed: Awaited<ReturnType<typeof seedTaxpayer>>;

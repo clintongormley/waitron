@@ -32,7 +32,7 @@ import { publishWorkingMenu } from "./publish-menu.js";
 import { setupSetMenuSpecVenue, specDeps, type SpecVenue } from "./set-menu-spec-fixture.js";
 import { offerProducts } from "./zone-offers.js";
 
-/** Each dish with its gross price and its takeaway VAT rate: every bill here is taken away. */
+/** Each dish with its gross price and its takeaway VAT rate; `taken` makes a bill taken away. */
 const DISHES = [
   ["Rice pot", "11.00", "10.00"],
   ["House wine", "5.50", "10.00"],
