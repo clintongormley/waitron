@@ -452,6 +452,14 @@ export class TillPresentedPayDialog extends LitElement {
     this.#emit("presented-pay", detail);
   }
 
+  #hadTenderStep = false;
+  override updated(): void {
+    const tenderStep = this.renderRoot.querySelector("[data-presented-pay-step]") !== null;
+    if (tenderStep === this.#hadTenderStep) return;
+    this.#hadTenderStep = tenderStep;
+    this.#emit("presented-pay-step-change");
+  }
+
   override render() {
     const locked =
       this.confirmation !== undefined && this.#unanswered.shown
@@ -472,6 +480,11 @@ export class TillPresentedPayDialog extends LitElement {
       ${trackDialog()}
       .panelInset=${this.panelInset}
       ?data-pay-docked=${this.panelInset > 0}
+      ?data-presented-pay-step=${
+        this.open &&
+        locked === null &&
+        (this.#cash.shown || this.manualOpen || this.#demoReader.open)
+      }
       .open=${this.open}
       .fullScreen=${locked === null}
       .ariaLabel=${locked === null ? t("action.pay") : ""}

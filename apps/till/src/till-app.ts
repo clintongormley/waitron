@@ -6933,6 +6933,7 @@ export class TillApp extends LitElement {
       @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
       @presented-pay=${(event: CustomEvent<PresentedPayDetail>) => void this.#presentedTender.pay(event.detail)}
       @presented-pay-resend=${() => void this.#presentedTender.resend()}
+      @presented-pay-step-change=${this.#navigation.collectionChanged}
       @presented-pay-parts=${() => {
         if (!canPayInParts || this.submitting || this.#presentedNow(open.id) === null) return;
         this.#closePresented(open.id);

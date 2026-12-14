@@ -1812,8 +1812,8 @@ Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisió
 **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método, y no cobran nada. Desde
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
 conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
-para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve allí a la pantalla
-anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
+para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
+Esc te devuelven a **Cobrar** al momento y no cobran nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
 con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
 momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás**, el botón Atrás

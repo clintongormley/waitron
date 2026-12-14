@@ -2498,6 +2498,47 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
+  it.each(["empty Cash", "typed Cash", "Other card machine", "the demo reader"])(
+    "browser Back from %s on a presented table bill first returns to Pay",
+    async (step) => {
+      const demo = step === "the demo reader";
+      const manual = step === "Other card machine";
+      const { el } = await openPresented(
+        demo ? { getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)) } : {},
+        demo ? { cardProvider: "simulator", activeReaders: [] } : {},
+      );
+      const pay = await pageEntry(/\/payment\/pay$/);
+      const choice = demo ? "card" : manual ? "manual" : "cash";
+      const field = manual ? 'wt-input[name="externalRef"]' : 'wt-price-input[name="tendered"]';
+      await userEvent.click(inPresented(el, `[data-quiet-pay-${choice}]`)!);
+      const child = demo ? "[data-demo-reader-captured]" : field;
+      await expect.poll(() => inPresented(el, child)).not.toBeNull();
+      if (step === "typed Cash" || manual) {
+        emit(inPresented(el, field)!, "wt-change", { value: manual ? "OP-7" : "150" });
+        await presented(el)!.updateComplete;
+      }
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await settledAt(pay.index + 1, `${pay.pathname}/window/1`);
+
+      await pressBack(el);
+      if (manual) {
+        await expect.poll(() => question.open).toBe(true);
+        await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
+      }
+      await expect
+        .poll(() => presented(el)?.shadowRoot!.querySelector(`[data-quiet-pay-${choice}]`))
+        .toBeTruthy();
+      expect(question.open).toBe(false);
+      await settledAt(pay.index, pay.pathname);
+      expect(api.collectOrder).not.toHaveBeenCalled();
+      expect(api.pay).not.toHaveBeenCalled();
+
+      await pressBack(el);
+      await expect.poll(() => presented(el)).toBeNull();
+      await settledAt(pay.index - 1, pay.pathname.replace(/\/payment\/pay$/, ""));
+    },
+  );
+
   it("the presented Cash screen sends €90 once for an €80.52 bill", async () => {
     const { el } = await openPresented({
       getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, outstanding: "80.52" }]),
@@ -7046,14 +7087,14 @@ describe("the document choice on a handheld", () => {
     });
     const paid = await pageEntry(/\/payment\/receipt$/);
     await openDelivery(el);
-    expect(inChoice(el, '[data-test="print-receipt"]')).not.toBeNull();
+    await expect.poll(() => inChoice(el, '[data-test="print-receipt"]')).not.toBeNull();
     await settledAt(paid.index + 1, paid.pathname + "/window/1");
     await pressBack(el);
     await settledAt(paid.index, paid.pathname);
-    expect(inChoice(el, "[data-paid-delivery]")).not.toBeNull();
+    await expect.poll(() => inChoice(el, "[data-paid-delivery]")).not.toBeNull();
     await pressBack(el);
     await expect.poll(() => location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
-    expect(documentChoice(el)).toBeNull();
+    await expect.poll(() => documentChoice(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
   });
 

@@ -1707,8 +1707,8 @@ If a confirmation opens, use **Back** to return to **Cash**. From
 review, **Pay** or the same guest's share, wherever you chose the method, and takes nothing. From
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
 keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
-the same screen for the whole bill, and its one press takes the payment. **Back** there returns to
-the previous screen at once and takes nothing. In **Find a bill**, **Cash** or **Collect** on a
+the same screen for the whole bill, and its one press takes the payment. **Back**, your browser’s
+Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill**, **Cash** or **Collect** on a
 bill still owed opens the same screen for what it still owes. **Back** or Escape returns at once and
 takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back**, your browser's Back or Escape returns
