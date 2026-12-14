@@ -414,6 +414,7 @@ Elige un trabajador y una fecha, o busca el día en la lista de horas. Haz clic 
 o con el botón central, en **Abrir jornada para proponer un cambio** para ver ese día en
 **Horas** en otra pestaña. Usa el mismo atajo en **Detalles** para abrir la jornada con la
 solicitud seleccionada.
+Usa el mismo atajo en **Editar** dentro de la jornada para abrir el editor en **Horas** en otra pestaña.
 
 Si tu cuenta tiene una dirección de correo y tu local usa su propio servidor de correo, recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes

@@ -27,6 +27,7 @@ import {
   dayAddressRefusal,
   dayAddressRequest,
   dayReadRefusal,
+  ownDayRefusal,
 } from "../state/manager-day-address.js";
 import {
   clearedDayAddress,
@@ -40,7 +41,6 @@ import {
   currentItem,
   finishedDayCurrent,
   firstName,
-  hoursText,
   onApprovalEvents,
   personName,
   settleCommand,
@@ -270,10 +270,11 @@ export class HoursApprovalScreen extends LitElement {
       if (!this.#atDay(day) || !this.lookups) return;
     }
     if (personId === null && date === null && requestId === null) return;
+    const ownDay = ownDayRefusal(personId, this.lookups.viewer.personId);
     if (this.#blocked || this.#editor.open) {
       this.#clearDay(day);
-    } else if (personId === this.lookups.viewer.personId) {
-      this.#refuseAddress(day, hoursText(currentLocale(), "hours.cannot_approve_own"));
+    } else if (ownDay) {
+      this.#refuseAddress(day, ownDay);
     } else {
       const refusal = dayAddressRefusal(personId, date, this.lookups.people);
       if (refusal) this.#refuseAddress(day, refusal);
