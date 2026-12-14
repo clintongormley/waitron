@@ -218,7 +218,8 @@ export const profileEquipmentStyles = css`
     justify-items: center;
   }
   [data-test="printer-assignments"],
-  .printer-frame {
+  .printer-frame,
+  [data-test="no-profile-readers"] {
     inline-size: max-content;
     min-inline-size: min(100%, var(--wt-modal-standard-width));
     max-inline-size: 100%;

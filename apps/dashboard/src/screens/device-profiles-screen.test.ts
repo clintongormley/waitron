@@ -5341,6 +5341,21 @@ describe("the Printers and card readers tab draws each list the same way in ever
     within(sentence()!, frame);
   });
 
+  for (const width of [1280, 390])
+    it(`centres no card readers under the printer list, as wide as its frame (${width} px)`, async () => {
+      await page.viewport(width, 900);
+      onTestFinished(() => page.viewport(1280, 900));
+      const el = await toEquipment(stubApi());
+      const readers = () => el.shadowRoot!.querySelector("[data-test=no-profile-readers]");
+      const printers = () => el.shadowRoot!.querySelector("[data-test=no-printers]");
+      await vi.waitFor(() => expect(readers()?.querySelector(".empty-read-message")).toBeTruthy());
+      await vi.waitFor(() => expect(printers()).not.toBeNull());
+      const box = readers()!.getBoundingClientRect();
+      const frame = printers()!.getBoundingClientRect();
+      expect(box.left).toBeCloseTo(frame.left);
+      expect(box.width).toBeCloseTo(frame.width);
+    });
+
   it("says there are no card readers as the shared empty sentence, unframed like the switches", async () => {
     const el = await toEquipment(stubApi());
     const sentence = () =>
