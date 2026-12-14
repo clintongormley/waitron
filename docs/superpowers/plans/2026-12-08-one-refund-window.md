@@ -850,16 +850,16 @@ courses' shares as taken and the raise as separate lines; money and VAT match fr
 decides how the latest version prints it.)
 
 (2026-12-14, PR 2a-ii-c, as built, where it differs from the text below: the close takes no
-`printerId` and refuses a body naming one, printing on the till's own receipt printer as Print the
-bill does; it checks no party revision, because it finds the bill's open reopening first, so a
-party check there could never refuse; and, as Print the bill does, it refuses while someone else is
+`printerId` and refuses a body naming one, printing on the till's own receipt printer; like Print
+the bill, it takes no printer from the request; it checks the bill's revision (`expectedRevision`),
+not the party's, so its body carries no party revision; and, as Print the bill does, it refuses while someone else is
 editing the bill or dishes on it are not yet sent. Copies and emails go through
 `apps/server/src/receipt-version.ts`: the latest version, then each correction by differences filed
 after it, each as filed (the watcher, lane L `questions.md`, 14 December 06:45); a raised set-menu
 extra prints as filed, a line of its own. A corrected receipt's payments come from
 `readSalePayments` (`apps/server/src/sale-payments.ts`). `set_menu.dish_on_reopened_bill` is
 retired. Left for PR 3 (Reopen on the till, 3-i-a to 3-ii), still reading the bill's own sale: the till's switch to a receipt, the
-dashboard invoice PDF, the order detail's status and reprint list, email retry,
+dashboard invoice PDF, the order detail's status and reprint list, the dashboard's email retry,
 `GET /api/sales/:id/receipt`, `/receipt/retry` and `/receipt/handover`. No till control calls
 close-reopened yet.)
 
@@ -1298,7 +1298,7 @@ rest of frame 7 is PR 4b-ii. Pieces: §3's table. Words: spec §5.
 
 **Files:**
 - Modify: `apps/till/src/api/floor-api.ts` (`PartyBill` fields from Task 2a.6; `reopenBill(billId,
-  {expectedRevision, approver?})`, `closeReopenedBill(billId, {how, expectedRevision, printerId?,
+  {expectedRevision, approver?})`, `closeReopenedBill(billId, {how, expectedRevision,
   recipient?, requestKey?})`); `apps/till/src/screens/table-bill-controls.ts:20-33` (`owes()`) and
   `:163-168` (the dot)
 - Test: `apps/till/src/api/client.test.ts`, `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`

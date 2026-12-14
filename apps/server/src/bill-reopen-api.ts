@@ -89,7 +89,8 @@ export function mountBillReopenApi(
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const how = CLOSE_HOW[requireEnum(body.how, "how", ["unchanged", "print", "email"])];
-      // The close prints on the till's own receipt printer, as Print the bill does.
+      // The close prints on the till's own receipt printer; like Print the bill, it takes no printer
+      // from the request.
       if (body.printerId !== undefined)
         throw new AppError("management.request_invalid", { field: "printerId" });
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
