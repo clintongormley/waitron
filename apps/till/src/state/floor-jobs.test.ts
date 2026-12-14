@@ -55,7 +55,7 @@ it("groups shared jobs once and includes a reserved table in the free count", ()
 
   expect(jobs.stations[0]?.map(({ name }) => name)).toEqual(["4 and 5"]);
   expect(jobs.other.map(({ kind, name, marks }) => [kind, name, marks])).toEqual([
-    ["table-warning", "4 and 5", ["floor-held"]],
+    ["table-warning", "4 and 5", [{ icon: "floor-held", name: "Held" }]],
     ["reserved", "6", []],
   ]);
   expect(jobs.calm.map(({ id }) => id)).toEqual(["t8"]);
@@ -135,7 +135,11 @@ it("gives a table one entry: its most urgent job, its course, and its other jobs
       course: "Mains",
       text: "Late",
       time: "12 min",
-      marks: ["floor-timer", "floor-unsent", "floor-held"],
+      marks: [
+        { icon: "floor-timer", name: "Take the order" },
+        { icon: "floor-unsent", name: "Not sent" },
+        { icon: "floor-held", name: "Held" },
+      ],
     }),
   ]);
 });
@@ -166,7 +170,7 @@ it("gives a joined party one entry, led by the job of the member that has waited
     course: "Mains",
     time: "23 min",
     since: Date.parse(at(23)),
-    marks: ["floor-clear"],
+    marks: [{ icon: "floor-clear", name: "Clear the table" }],
   });
   expect(entry?.table.id).toBe("t5");
 });

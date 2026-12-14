@@ -1,6 +1,6 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { formMessage, formMessageStyles, type ZoneTab } from "@waitron/ui";
+import { formMessage, formMessageStyles, visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -141,10 +141,14 @@ function tableRow(
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-name">${name}</span>
-      <span class="floor-job-words">${jobWords(job)}</span>
-      <span class="floor-job-marks">
-        ${marks.map((icon) => html`<wt-icon name=${icon} aria-hidden="true"></wt-icon>`)}
-      </span>
+      <span class="floor-job-words">${jobWords(job)}</span
+      ><span class="floor-job-marks"
+        >${marks.map(
+          ({ icon, name: mark }) =>
+            html`<wt-icon name=${icon} aria-hidden="true"></wt-icon
+              ><span class="visually-hidden">, ${mark}</span>`,
+        )}</span
+      >
     </button>
     ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`}
   </li>`;
@@ -683,6 +687,9 @@ export const floorJobListStyles = css`
   }
   .floor-job-marks wt-icon {
     color: var(--wt-color-text-muted);
+  }
+  .floor-job-marks .visually-hidden {
+    ${visuallyHiddenStyles}
   }
   .floor-job-title {
     display: block;

@@ -1138,6 +1138,29 @@ describe("one row per table", () => {
     expect(rows[0]!.getBoundingClientRect().height).toBe(rows[1]!.getBoundingClientRect().height);
   });
 
+  it("names the row's icons to a screen reader, in the Key's words where the Key has a line", async () => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [
+        seated(
+          {
+            timingBand: "overdue",
+            waitingSince: minutesAgo(12),
+            waitingCourseName: "Mains",
+            condition: "needs_clearing",
+            signals: [{ kind: "held", count: 1 }],
+          },
+          { unsentDrafts: [draft] },
+        ),
+      ],
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+    });
+    await expect
+      .element(el.shadowRoot!.querySelector<HTMLElement>(".floor-job-open"))
+      .toHaveAccessibleName("4 Mains · Late 12 min , Not sent , Clear the table , Held");
+  });
+
   it("says only the state and its time when the late dish has no course", async () => {
     const rows = await mountRows([{ timingBand: "forgotten", waitingSince: minutesAgo(23) }]);
     expect(rows[0]!.querySelector(".floor-job-words")!.textContent!.trim()).toBe(

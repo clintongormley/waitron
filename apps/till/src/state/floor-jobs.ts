@@ -14,6 +14,7 @@ import {
   mapKinds,
   type MapKind,
 } from "./floor-look.js";
+import { KEY_ICONS } from "./floor-key.js";
 import { FLOOR_JOIN_SEPARATOR, shownName } from "./floor-today.js";
 import { elapsedMinutes, groupTables, signalOf } from "./table-signals.js";
 
@@ -34,7 +35,16 @@ export interface FloorOtherJob {
   /** The course a late or forgotten entry is about, when its dish has one. */
   course?: string;
   /** The table's other jobs, drawn as small icons at the row's end. */
-  marks: FloorCueIcon[];
+  marks: FloorJobMark[];
+}
+
+/**
+ * A small icon on a row, named in the Key's words, or by its job's words without the time where the
+ * Key has no line for it.
+ */
+export interface FloorJobMark {
+  icon: FloorCueIcon;
+  name: string;
 }
 
 function timeOf(station: ReadyAtStation): number {
@@ -110,13 +120,29 @@ function dueBookingKeepsItsRow(member: TableState, row: FloorOtherJob): boolean 
   return member.nextReservation?.due === true && (row.kind !== "reserved" || row.table !== member);
 }
 
+function jobMarks(
+  kinds: readonly MapKind[],
+  members: (kind: MapKind) => TableState[],
+  now: number,
+): FloorJobMark[] {
+  const marks = new Map<FloorCueIcon, string>();
+  for (const kind of kinds) {
+    const icon = kindCue(kind, members(kind), now)?.icon;
+    if (!icon || marks.has(icon)) continue;
+    const key = KEY_ICONS.find((row) => row.icon === icon)?.label;
+    const words = floorJob(kind, members(kind), now)?.text ?? kindWords(kind, members(kind), now);
+    marks.set(icon, key === undefined ? words : t(key));
+  }
+  return [...marks].map(([icon, name]) => ({ icon, name }));
+}
+
 function otherJob(
   members: readonly TableState[],
   kinds: ReadonlyMap<TableState, MapKind[]>,
   kind: MapKind,
   name: string,
   now: number,
-  marks: FloorCueIcon[] = [],
+  marks: FloorJobMark[] = [],
 ): FloorOtherJob {
   const withKind = members.filter((member) => kinds.get(member)!.includes(kind));
   const [table] = withKind
@@ -167,7 +193,7 @@ export function floorJobs(
       group.some((member) => listed.get(member)!.includes(kind)),
     );
     const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
-    const marks = [...new Set(rest.flatMap((kind) => kindCue(kind, has(kind), now)?.icon ?? []))];
+    const marks = jobMarks(rest, has, now);
     const shown = table.party === null ? shownName(table) : (table.party.name ?? name);
     const row = otherJob(group, listed, top!, shown, now, marks);
     other.push(row);
