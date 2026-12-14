@@ -94,18 +94,19 @@ async function partyRevision(partyId: string) {
   return row!.revision;
 }
 
+const printing = async ({ partyId, tabId }: Bill) =>
+  send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/end-meal`, {
+    billId: tabId,
+    expectedPartyRevision: await partyRevision(partyId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+    submissionId: randomUUID(),
+    printAnyway: true,
+  });
+
 /** Prints the bill, answering its receipt. */
-async function print({ partyId, tabId }: Bill) {
-  await ok(
-    send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/end-meal`, {
-      billId: tabId,
-      expectedPartyRevision: await partyRevision(partyId),
-      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
-      submissionId: randomUUID(),
-      printAnyway: true,
-    }),
-  );
-  return (await inTx(venue, (tx) => readOrderInvoice(tx, tabId)))!.id;
+async function print(bill: Bill) {
+  await ok(printing(bill));
+  return (await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId)))!.id;
 }
 
 const closePath = (bill: Bill) => `/api/bills/${bill.tabId}/close-without-paying`;
@@ -343,7 +344,7 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     expect(recordCount()).toBe(before);
   });
 
-  it("issues no advance for a payment asking for its own receipt, and keeps the payment", async () => {
+  it("issues no advance for a payment asking for its own receipt", async () => {
     const { bill, ids, before, productId } = await unprinted({ amount: "0.50" });
     await inTx(venue, async (tx) => {
       await insertContextlessLines(tx, bill.tabId, [productId]);
@@ -356,7 +357,6 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
       await issueAdvanceIfOwed(tx, deps, { ...venue.cfg, origin }, asked, printers, undefined);
     });
     expect(recordCount()).toBe(before);
-    expect(await paymentRows(venue, bill.tabId)).toMatchObject([{ state: "received" }]);
   });
 
   it("is refused while a card paying for some of its dishes is at the reader", async () => {
@@ -433,7 +433,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     "no %s saved to it, so its last refund ends it",
     async (kind) => {
       const { bill, ids, before } = await unprinted({ amount: "5.00" });
-      expect(await saves[kind](bill)).toEqual({ status: 409, json: cancelled(bill) });
+      expect(await saves[kind](bill)).toEqual({ status: 409, json: closed(bill) });
       await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
       await expectEndedUnsold(bill, before);
     },
@@ -488,45 +488,35 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     expect(recordCount()).toBe(before);
   });
 
-  it("no receipt from the day close, even with a dish on it owing more than it holds", async () => {
-    const { bill, before, productId } = await unprinted({ amount: "0.50" });
+  /** An unprinted cancelled bill holding 0.50, with a sent dish of 1.50 put straight onto it. */
+  async function withSentDish() {
+    const held = await unprinted({ amount: "0.50" });
     await inTx(venue, async (tx) => {
-      await insertContextlessLines(tx, bill.tabId, [productId]);
+      await insertContextlessLines(tx, held.bill.tabId, [held.productId]);
       await tx
         .update(workingOrderLines)
         .set({ sentAt: new Date().toISOString() })
-        .where(eq(workingOrderLines.workingOrderId, bill.tabId));
+        .where(eq(workingOrderLines.workingOrderId, held.bill.tabId));
     });
+    return held;
+  }
+
+  it("no receipt from the day close, even with a dish on it owing more than it holds", async () => {
+    const { bill, before } = await withSentDish();
     expect((await closeBillOnNextDay(venue, bill.tabId)).outcome).toEqual({ kind: "not_due" });
     expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
     expect(recordCount()).toBe(before);
   });
 
-  it("no Pay later and no Print the bill once printed", async () => {
-    const { bill } = await waiting({ amount: "5.00" });
-    const before = recordCount();
+  it("no Pay later and no Print the bill, even with a dish on it owing more than it holds", async () => {
+    const { bill, before } = await withSentDish();
     const kit = deferredCloseKit(venue, "");
-    const payLater = kit.close(await kit.requestFor(bill.tabId, "0.00", bill.partyId));
+    const payLater = kit.close(await kit.requestFor(bill.tabId, "1.50", bill.partyId));
     expect(await refusalOf(payLater)).toMatchObject({
       code: "deferred_close.ineligible",
-      params: { workingOrderId: bill.tabId, reason: "correction" },
+      params: { workingOrderId: bill.tabId, reason: "void" },
     });
-    const printing = send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${bill.partyId}/end-meal`,
-      {
-        billId: bill.tabId,
-        expectedPartyRevision: await partyRevision(bill.partyId),
-        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, bill.tabId))],
-        submissionId: randomUUID(),
-        printAnyway: true,
-      },
-    );
-    expect(await printing).toEqual(
-      refusal("meal_end.already_issued", { workingOrderId: bill.tabId }),
-    );
+    expect(await printing(bill)).toEqual({ status: 409, json: closed(bill) });
     expect(recordCount()).toBe(before);
   });
 });

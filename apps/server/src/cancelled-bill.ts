@@ -23,8 +23,7 @@ export async function isCancelled(tx: Transaction, billId: string): Promise<bool
 }
 
 export async function refuseCancelledBill(tx: Transaction, billId: string): Promise<void> {
-  if (await isCancelled(tx, billId))
-    throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
+  if (await isCancelled(tx, billId)) throw new AppError("tab.not_open", { tabId: billId });
 }
 
 /** Ends a cancelled bill holding no money, leaving its table a bill. */
