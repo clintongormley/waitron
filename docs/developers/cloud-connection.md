@@ -480,8 +480,9 @@ local restore; later changes are absent from that snapshot.
 
 If the snapshot's database holds bucket settings, choosing **Restore this snapshot** first checks
 the old server's bucket. If the old server wrote to it in the last ten minutes, or that could not
-be checked, the restore stops and the page asks you to tick **The old server is switched off for
-good.** Tick it only when that is true, then choose **Restore this snapshot** again.
+be checked, the restore stops and the page shows **The old box may still be working**. Tick
+**The old box is switched off for good.** only when that is true, then choose **Restore this
+snapshot** again.
 
 If the restore is refused, your safety confirmations stay ticked for that approval so you can
 retry. Leaving the page or changing the approved snapshot clears them.
