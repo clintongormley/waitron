@@ -2796,6 +2796,22 @@ describe("couldn't-load panels across the page's reads", () => {
     );
   });
 
+  it("keeps the alerts' own panel in full colour while the page's panel floats over the greyed rows", async () => {
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const api = stubApi({
+      getBoxHealth,
+      listAlerts: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mount(api);
+    await expect.poll(() => retryOf(alertsPanel(el))).toBeTruthy();
+    getBoxHealth.mockRejectedValueOnce({ code: "server.internal" });
+    api.liveData.refresh();
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    expectFloatsOverGreyedRows(el);
+    expect(retryOf(alertsPanel(el))).toBeTruthy();
+    expect(opacity(alertsPanel(el)!)).toBe(1);
+  });
+
   it("keeps a refused press's line beside the one panel when the box cannot be reached, and Try again recovers", async () => {
     const getBoxHealth = vi.fn().mockResolvedValue(health());
     const getBoxNetwork = vi.fn().mockResolvedValue(NETWORK);
