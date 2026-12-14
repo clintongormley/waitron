@@ -135,7 +135,8 @@ export const boxStatusStyles = css`
   .load-error {
     margin: 0 0 var(--wt-space-4);
   }
-  /* The panel floats from the top of the kept rows, leaving visible the time they were read. */
+  /* Positioned here, not on the panel's wrapper: anchor-size() reads only an anchor inside the
+     panel's containing block. */
   .health:has(> [data-test="load-error"]) {
     position: relative;
   }
@@ -145,7 +146,8 @@ export const boxStatusStyles = css`
   .health:has(> [data-test="load-error"]) .rows > li:first-child {
     anchor-name: --box-status-first-row;
   }
-  /* Never shorter than the row it sits over, so no edge of that row shows below it. */
+  /* The panel floats from the top of the kept rows, leaving visible the time they were read.
+     Where anchor-size() is supported, it is never shorter than the row it sits over. */
   .health > [data-test="load-error"] > .first-read-notice {
     inset-block-start: auto;
     box-sizing: border-box;
