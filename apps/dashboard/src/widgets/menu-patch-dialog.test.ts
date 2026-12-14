@@ -2856,7 +2856,7 @@ for (const [width, height] of [
   [1280, 700],
   [390, 844],
 ] as const)
-  it(`shows the whole focus ring of a variant's heading reached from its dish's link, at ${width}×${height}`, async () => {
+  it(`shows the focused variant heading without a ring after following its dish's link, at ${width}×${height}`, async () => {
     const before = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(width, height);
     try {
@@ -2878,10 +2878,8 @@ for (const [width, height] of [
       expect(focused.textContent!.trim()).toBe("Large");
       expect(el.shadowRoot!.activeElement).toBe(focused);
       expect(focused.matches(":focus-visible")).toBe(true);
-      const style = getComputedStyle(focused);
-      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-      expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
-      expect(focused.getBoundingClientRect().top - reach).toBeGreaterThanOrEqual(
+      expect(getComputedStyle(focused).outlineStyle).toBe("none");
+      expect(focused.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         scroller.getBoundingClientRect().top,
       );
     } finally {
