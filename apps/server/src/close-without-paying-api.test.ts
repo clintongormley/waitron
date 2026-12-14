@@ -16,6 +16,7 @@ import {
   parties,
   printJobs,
   readLiveSeriesIdTx,
+  refunds,
   saleSettlements,
   sales,
   ticketItems,
@@ -1431,7 +1432,7 @@ describe("closing it", () => {
       });
     });
 
-    it("10.00 off the bill and 6.00 paid: refused, naming the discount, writing nothing and giving nothing back", async () => {
+    it("10.00 off the bill and 6.00 paid: refused, naming the discount, writing nothing; the 6.00 is not overpaid, so giving it back as overpaid is refused", async () => {
       const bill = await soupServed();
       await hold({ workingOrderId: bill.tabId, ...amountOff(1000) });
       await payCash(bill, "6.00");
@@ -1454,11 +1455,24 @@ describe("closing it", () => {
         },
       });
       const filed = await filedSaleIds();
-      expect(await giveBack(bill, "6.00")).toMatchObject({
+      const refundsBefore = await venue.db.$count(refunds);
+      expect(await giveBack(bill, "6.00")).toEqual({
         status: 409,
-        body: { error: { code: "working_order.not_open" } },
+        body: {
+          error: {
+            code: "bill.overpaid_changed",
+            params: { workingOrderId: bill.tabId, overpaid: "0.00" },
+          },
+        },
       });
-      expect(await balanceOf(bill)).toMatchObject({ received: "6.00", overpaid: "0.00" });
+      expect(await balanceOf(bill)).toMatchObject({
+        status: "placed",
+        total: "8.00",
+        received: "6.00",
+        outstanding: "2.00",
+        overpaid: "0.00",
+      });
+      expect(await venue.db.$count(refunds)).toBe(refundsBefore);
       expect(await filedSaleIds()).toEqual(filed);
     });
   });
