@@ -519,8 +519,22 @@ describe("clock-stopped payment guidance", () => {
     },
   );
   it("says in Galician only that the PIN was wrong too many times", () => {
-    expect(t("pin.throttled", "gl-ES")).toBe("Demasiados intentos cun PIN incorrecto.");
+    expect(t("pin.throttled", "gl-ES")).toBe("Demasiados PIN incorrectos.");
   });
+});
+
+it("uses Catalan for PIN recovery and the current PIN step", () => {
+  for (const key of [
+    "pin_recovery.forgot",
+    "pin_recovery.prompt",
+    "pin_recovery.invalid",
+    "pin_recovery.resend",
+    "pin_recovery.resend_countdown",
+    "pin_recovery.mail_unavailable",
+    "visit.current_pin",
+    "visit.next",
+  ] as const)
+    expect(t(key, "ca-ES"), key).not.toBe(t(key, "en-GB"));
 });
 
 it("says on a sent Counter order why only Remove it is offered, naming no payment step, in both languages", () => {

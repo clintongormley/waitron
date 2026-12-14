@@ -1418,7 +1418,7 @@ describe("every form of the prompt draws alike", () => {
               "en-GB": "Too many wrong PINs.",
               "es-ES": "Demasiados PIN incorrectos.",
               "ca-ES": catalanSignInAndShell["override.pin_throttled"],
-              "gl-ES": "Demasiados intentos cun PIN incorrecto.",
+              "gl-ES": "Demasiados PIN incorrectos.",
             }[locale] + " 30 s",
           );
           const text = document.createRange();

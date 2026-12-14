@@ -74,12 +74,12 @@ export class TillPinRecoveryScreen {
       };
       if (reason === "account_action.invalid") this.#codeError = t("pin_recovery.invalid");
       else if (step !== "complete" && reason === "account_action.rate_limited")
-        this.#codeError = codeMessage(reason);
-      else
-        this.#error =
-          reason === "account_action.delivery_unavailable"
-            ? t("pin_recovery.mail_unavailable")
-            : codeMessage(reason ?? "server.internal");
+        this.#codeError = t("pin_recovery.too_many");
+      else if (reason === "account_action.delivery_unavailable") {
+        const message = t("pin_recovery.mail_unavailable");
+        if (step === "complete") this.#error = message;
+        else this.#codeError = message;
+      } else this.#error = codeMessage(reason ?? "server.internal");
       if (retryAfterSeconds && retryAfterSeconds > 0) wait.start(retryAfterSeconds);
       if (step === "complete" && reason === "account_action.invalid") {
         this.#code = undefined;

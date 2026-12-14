@@ -7,6 +7,13 @@ import { offlineCatalan, offlineGalician, offlineValencian } from "../offline-st
 import type { StringKey } from "../strings.js";
 
 export const catalanRecovery = {
+  "pin_recovery.forgot": "Has oblidat el PIN?",
+  "pin_recovery.prompt": "Escriu el codi del correu",
+  "pin_recovery.resend": "Envia un codi nou",
+  "pin_recovery.resend_countdown": "Envia un codi nou d’aquí a {seconds} s",
+  "pin_recovery.invalid": "El codi és incorrecte o ja no és vàlid.",
+  "pin_recovery.mail_unavailable": "No s’ha pogut enviar el correu de recuperació.",
+  "pin_recovery.too_many": "Massa intents.",
   ...catalanBoxTimeWords,
   ...offlineCatalan,
   "trust.title": "Connecta aquest dispositiu de manera segura",
@@ -179,6 +186,7 @@ export const valencianRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianRecovery = {
+  "pin_recovery.too_many": "Demasiados intentos.",
   ...galicianBoxTimeWords,
   ...offlineGalician,
   "trust.title": "Conecta este dispositivo de forma segura",
