@@ -2743,7 +2743,8 @@ describe("couldn't-load panels across the page's reads", () => {
   const retryOf = (node: Element | null) =>
     node?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
   const unreachableText = () => readStateCopy(currentLocale()).unreachable;
-  const notice = (el: BoxStatusScreen) => panel(el)?.querySelector<HTMLElement>(".first-read-notice") ?? null;
+  const notice = (el: BoxStatusScreen) =>
+    panel(el)?.querySelector<HTMLElement>(".first-read-notice") ?? null;
   const opacity = (node: Element) => Number(getComputedStyle(node).opacity);
   /** DESIGN.md "Couldn't load": over content already on screen the panel floats, with a shadow,
    * and the content kept under it is greyed. */
@@ -2753,8 +2754,12 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(getComputedStyle(floating).boxShadow).not.toBe("none");
     const rows = q(el, "ul.rows")!;
     const at = floating.getBoundingClientRect();
-    expect(at.top).toBeLessThan(rows.getBoundingClientRect().bottom);
-    expect(at.bottom).toBeGreaterThan(q(el, "[data-test=legend]")!.getBoundingClientRect().top);
+    // Over the first rows, leaving the time they were read uncovered.
+    expect(at.top).toBeGreaterThanOrEqual(
+      q(el, "[data-test=legend]")!.getBoundingClientRect().bottom,
+    );
+    expect(at.top).toBeLessThanOrEqual(rows.getBoundingClientRect().top);
+    expect(at.bottom).toBeGreaterThan(rows.getBoundingClientRect().top);
     for (const kept of [q(el, "[data-test=legend]")!, rows, q(el, "[data-test=fillers]")!])
       expect(opacity(kept)).toBeLessThan(1);
   };

@@ -771,10 +771,10 @@ export class BoxStatusScreen extends LitElement {
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
     return html`<div class="health">
-      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
+      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       ${
         this.freedBytes === null
           ? nothing

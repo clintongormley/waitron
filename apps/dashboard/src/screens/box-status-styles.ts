@@ -135,11 +135,13 @@ export const boxStatusStyles = css`
   .load-error {
     margin: 0 0 var(--wt-space-4);
   }
-  .health {
-    position: relative;
-  }
+  /* The panel floats from the top of the kept rows, leaving visible the time they were read. */
   .health > [data-test="load-error"] {
+    position: relative;
     margin: 0;
+  }
+  .health > [data-test="load-error"] > .first-read-notice {
+    inset-block-start: 0;
   }
   .health:has(> [data-test="load-error"]) > :not(.load-error) {
     opacity: var(--wt-opacity-disabled);
