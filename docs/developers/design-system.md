@@ -1157,7 +1157,7 @@ during a `slideAway` the same way, so the room or name it follows leaves from wh
 rest, `done` never runs, and it returns true; otherwise it does nothing and returns false.
 `slidingAway` is the `direction` of a `slideAway` under way, else 0: the till reads it so that a key or
 arrow the same way opens the page after the one being opened. The till calls `slideAway` from a map to All zones or to a zone its `swipeZones` gives no tables, such as one
-shown as a list, and `slideIn` on every other page that opens a map. All zones and a list do not slide
+shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
 Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
 arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowStyles` from
@@ -1166,13 +1166,13 @@ gives them a `display`, named by `pagePrevious` and `pageNext` with `{zone}` sta
 The till draws them at phone width on every floor page (a room's map, a zone shown as a list and All
 zones) and on a counter's list, at the two ends of its paging dots line above the bottom bar
 (`floorZoneDots` in `apps/till/src/screens/floor-zone-paging.ts`); a wider till draws the dots
-alone. The pages run All zones, the seating areas, then the device's counters, and wrap round
-(`zoneCycle` and `zoneStep`). `AllZonesPaging(host, watched, page)` pages on a sideways swipe that
+alone. The pages run All zones (where the device has a seating area), the seating areas, then the device's counters, and wrap round
+(`zoneCycle` and `zoneStep`). `ZonePageSwipe(host, watched, page)` pages on a sideways swipe that
 starts on the background of the element `watched()` returns, not on a control, row, card or sheet;
 that element needs `touch-action: pan-y`. `ZonePageKeys(host, page)` pages on Left and Right while
 `host` is shown and not inert and the focus is outside a text field, menu, dialog or table; it takes
-the key only when `page` returns true. A counter's list sends a cancellable `zone-page` event
-(`detail` -1 or 1), and the shell takes it with `pageFromCounter`
+the key when `page` returns a truthy value (the floor's `"counter"` included). A counter's list sends a cancellable `zone-page` event
+(`detail.direction` -1 or 1), and the shell takes it with `pageFromCounter`
 (`apps/till/src/widgets/floor-bar.ts`).
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
 fitted view then draws the room lower or smaller, only when a table would

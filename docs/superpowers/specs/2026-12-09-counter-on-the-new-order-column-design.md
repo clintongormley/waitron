@@ -304,7 +304,7 @@ Board 4.
     A zero is muted.
   - A tap on the card opens that counter's list.
 - **The swipe and arrow loop** (A1977) starts at **All zones**, then the rooms in order, and wraps.
-  Counters are not in the loop (they have no map); they are reached from the zone list or their card.
+  Counters are not in the loop (they have no map); they are reached from the zone list or their card. (13 December 2026, owner, A2043: counters join the loop after the seating areas; `docs/superpowers/plans/2026-12-14-a2043-2-counter-loop.md`.)
 
 ## 8. The number and the receipt: two joined tickets
 

@@ -749,7 +749,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 
 The owner, 13 December 2026, 16:49–17:15, on an Android phone: a preproduction box's Counter
 ("Mostrador") and the demo venue. It changes A1988-2 PRs 2, 3 and 6
-(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and two 9 December decisions of the
+(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and 9 December decisions of the
 A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each fault on main first.
 
 **The Counter's order screen**
