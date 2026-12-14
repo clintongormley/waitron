@@ -1146,30 +1146,39 @@ describe("servers screen at phone width", () => {
       },
     ],
   };
-  it("keeps the Spanish spare box port together at 390 px", async () => {
-    await page.viewport(390, 844);
-    setLocale("es-ES");
-    const contactUrl = "https://back-office.waitron.local:8443";
-    const { el, host } = await mountWidget<ServersScreen>("dashboard-servers-screen", {
-      api: stubApi({
-        listServers: vi.fn().mockResolvedValue({
-          ...phoneListing,
-          nodes: [phoneListing.nodes[0]!, { ...phoneListing.nodes[1]!, contactUrl }],
+  it.each([
+    ["en-GB", 1],
+    ["es-ES", 2],
+  ])(
+    "keeps the spare box port together and fits the standing at 390 px (%s)",
+    async (locale, maxLines) => {
+      await page.viewport(390, 844);
+      setLocale(locale);
+      const contactUrl = "https://back-office.waitron.local:8443";
+      const { el, host } = await mountWidget<ServersScreen>("dashboard-servers-screen", {
+        api: stubApi({
+          listServers: vi.fn().mockResolvedValue({
+            ...phoneListing,
+            nodes: [phoneListing.nodes[0]!, { ...phoneListing.nodes[1]!, contactUrl }],
+          }),
         }),
-      }),
-    });
-    host.style.width = "356px";
-    await flush(el);
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
-    const address = inTable(el, `address-${STANDBY}`)!;
-    const portText = [...address.childNodes].find((node) => node.textContent?.endsWith("8443"))!;
-    const port = document.createRange();
-    port.selectNodeContents(portText);
-    port.setStart(portText, port.endOffset - 4);
-    expect(port.getClientRects()).toHaveLength(1);
-    expect(inTable(el, `self-${SELF}`)?.matches('wt-lozenge[tone="neutral"]')).toBe(true);
-  });
+      });
+      host.style.width = "356px";
+      await flush(el);
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+      const address = inTable(el, `address-${STANDBY}`)!;
+      const portText = [...address.childNodes].find((node) => node.textContent?.endsWith("8443"))!;
+      const port = document.createRange();
+      port.selectNodeContents(portText);
+      port.setStart(portText, port.endOffset - 4);
+      expect(port.getClientRects()).toHaveLength(1);
+      const role = document.createRange();
+      role.selectNodeContents(inTable(el, `role-${STANDBY}`)!);
+      expect(role.getClientRects().length).toBeLessThanOrEqual(maxLines);
+      expect(inTable(el, `self-${SELF}`)?.matches('wt-lozenge[tone="neutral"]')).toBe(true);
+    },
+  );
 
   it.each(["en-GB", "es-ES"])(
     "keeps addresses, standing and menus on screen at 300 px with larger text (%s)",

@@ -21,7 +21,7 @@ export function serverAddress(row: ServerRow): string {
   return row.contactUrl === "" ? t("servers.no_address") : row.contactUrl;
 }
 
-function addressCell(row: ServerRow) {
+function addressCell(row: ServerRow, wrap = false) {
   return webAddress(row.contactUrl)
     ? html`<a
         part="table-text-link"
@@ -29,7 +29,13 @@ function addressCell(row: ServerRow) {
         target="_blank"
         rel="noopener noreferrer"
         ><span part="server-address server-link-address" data-test=${`address-${row.nodeId}`}
-          >${row.contactUrl}</span
+          >${
+            wrap
+              ? row.contactUrl
+                  .split(/(?<=[/.-])/)
+                  .map((chunk, index) => (index === 0 ? chunk : html`<wbr />${chunk}`))
+              : row.contactUrl
+          }</span
         ></a
       >`
     : html`<span
@@ -109,7 +115,7 @@ export function serverTableCell(row: ServerRow, spare: SpareFollowView | null) {
 
 export function serverPhoneRow(row: ServerRow, spare: SpareFollowView | null) {
   return {
-    title: addressCell(row),
+    title: addressCell(row, true),
     end: standingLabel(row),
     detail: html`${selfLabel(row)}${serverUpdates(row, spare)}`,
   };

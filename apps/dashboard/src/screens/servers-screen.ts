@@ -182,6 +182,8 @@ export class ServersScreen extends LitElement {
         margin-block: calc(-1 * var(--wt-space-1)) calc(1px - var(--wt-space-1));
       }
       wt-data-table::part(phone-row-end) {
+        flex: none;
+        max-inline-size: 42%;
         text-align: end;
         text-wrap: wrap;
       }
