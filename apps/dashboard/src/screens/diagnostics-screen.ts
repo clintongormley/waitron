@@ -150,7 +150,7 @@ export class DiagnosticsScreen extends LitElement {
 
   /** `#refresh` is driven by the interval, `#raise()` and Try again, and awaits two round trips; a
    * call made while one is in flight shares it, so a slower OLDER response can never overwrite a
-   * newer one, and Try again settles when the read the person sees settles. */
+   * newer one, and Try again settles when the read in flight settles. */
   #inFlight: Promise<void> | undefined;
 
   constructor() {
