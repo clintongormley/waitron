@@ -13,6 +13,10 @@ import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
 import { packFullDate, packDate } from "../widgets/recovery-pack-words.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = { url: string; number: number; madeAt: string };
@@ -34,6 +38,7 @@ function withKeyName(
 export class RecoveryPackCard extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -133,10 +138,13 @@ export class RecoveryPackCard extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
+  /** Set while the Backups screen shows its own failed read, so the page shows one failed-load panel. */
+  @property({ type: Boolean }) hideReadFailure = false;
 
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
   @state() private failed = false;
+  @state() private readError: unknown = undefined;
   @state() private made: MadePack | null = null;
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
@@ -144,8 +152,9 @@ export class RecoveryPackCard extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
+    (error) => {
       this.failed = true;
+      this.readError = error;
     },
   );
   /** How many statuses the dialog has handed over; a read started before the latest is dropped. */
@@ -160,13 +169,13 @@ export class RecoveryPackCard extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated && this.canManage) this.#watch();
+    if (this.hasUpdated && this.canManage) void this.#watch();
   }
 
   override willUpdate(changes: PropertyValues): void {
     if (changes.has("canManage") || changes.has("api")) {
       this.#forget();
-      if (this.canManage && this.api && this.isConnected) this.#watch();
+      if (this.canManage && this.api && this.isConnected) void this.#watch();
     }
     if (this.openRequested && this.canManage && this.api) {
       this.openRequested = false;
@@ -211,9 +220,14 @@ export class RecoveryPackCard extends LitElement {
     this.api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
   }
 
-  #watch(): void {
-    if (!this.canManage) return;
-    this.#queries
+  /** Reads the status again after a failed read; with none, does nothing. */
+  retryRead(): Promise<void> {
+    return this.failed ? this.#watch() : Promise.resolve();
+  }
+
+  #watch(): Promise<void> {
+    if (!this.canManage) return Promise.resolve();
+    return this.#queries
       .watchSent(
         "getRecoveryPackStatus",
         [],
@@ -291,11 +305,9 @@ export class RecoveryPackCard extends LitElement {
       <h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>
       <p>${t("recovery_pack.intro")}</p>
       ${
-        this.failed
-          ? html`<div class="line warn">
-              <p class="error" role="alert" data-test="pack-load-failed">
-                ${t("recovery_pack.load_failed")}
-              </p>
+        this.failed && !this.hideReadFailure
+          ? html`<div data-test="pack-load-failed">
+              ${dashboardReadNotice(this.readError, () => this.retryRead(), t("recovery_pack.load_failed"))}
             </div>`
           : nothing
       }
@@ -314,16 +326,6 @@ export class RecoveryPackCard extends LitElement {
                   this.dialog?.show(this.status!, "check");
                 }}
                 >${t("backup_check.heading")}</wt-button
-              >`
-            : nothing
-        }
-        ${
-          this.failed
-            ? html`<wt-button
-                data-test="pack-retry"
-                variant="secondary"
-                @click=${() => this.reload()}
-                >${t("recovery_pack.retry")}</wt-button
               >`
             : nothing
         }

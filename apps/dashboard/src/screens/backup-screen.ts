@@ -34,6 +34,8 @@ import "@waitron/ui/src/components/wt-number-stepper.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { alertMessage } from "../i18n/alerts.js";
+import type { StreamSettingsPanel } from "./stream-settings-panel.js";
+import type { RecoveryPackCard } from "./recovery-pack-card.js";
 import "./stream-settings-panel.js";
 import "./recovery-pack-card.js";
 import "../widgets/backup-settings-evidence.js";
@@ -59,6 +61,10 @@ import {
   type CustomBucket,
 } from "./backup-destination-model.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 
 /** Mirrors the configuration export route's floor (`apps/server/src/configuration-export-api.ts`);
  * the server stays the authority. */
@@ -147,6 +153,7 @@ export class BackupScreen extends LitElement {
     baseStyles,
     fieldFeedbackStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     css`
       :host {
@@ -500,6 +507,13 @@ export class BackupScreen extends LitElement {
     } catch (error) {
       this.refreshErrorKey = codeOf(error);
     }
+  }
+
+  #retryReads(): Promise<unknown> {
+    const parts = this.renderRoot.querySelectorAll<StreamSettingsPanel | RecoveryPackCard>(
+      "dashboard-stream-settings, dashboard-recovery-pack-card",
+    );
+    return Promise.all([this.#load(), ...[...parts].map((part) => part.retryRead())]);
   }
 
   get #retentionInvalid(): boolean {
@@ -981,13 +995,14 @@ export class BackupScreen extends LitElement {
 
   override render(): TemplateResult {
     const s = this.status;
-    const alertKey = this.errorKey ?? this.refreshErrorKey;
+    const readFailed = !s && ![null, "authorization.not_permitted"].includes(this.refreshErrorKey);
+    const alertKey = this.errorKey ?? (readFailed ? null : this.refreshErrorKey);
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
+      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${readFailed} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${s ? this.#renderBody(s) : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
+      ${s ? this.#renderBody(s) : readFailed ? dashboardReadNotice({ code: this.refreshErrorKey }, () => this.#retryReads()) : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
       ${alertKey ? html`<p class="error" data-local-error role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence
@@ -1004,6 +1019,7 @@ export class BackupScreen extends LitElement {
               </section>`
             : html`<dashboard-stream-settings
                   .api=${this.api}
+                  .hideReadFailure=${readFailed}
                   @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
                 ></dashboard-stream-settings>
                 ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`

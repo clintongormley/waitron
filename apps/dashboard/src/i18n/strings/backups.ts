@@ -225,7 +225,6 @@ export const catalanBackups = {
   "recovery_pack.download": "Descarrega el PDF",
   "recovery_pack.print": "Obre per imprimir",
   "recovery_pack.load_failed": "No s’ha pogut llegir l’estat del paquet de recuperació.",
-  "recovery_pack.retry": "Torna-ho a provar",
   "recovery_pack.row.master_key": "Clau mestra",
   "recovery_pack.master_key_in": "{name}, al paquet {number}",
   "recovery_pack.master_key_none": "Encara cap",

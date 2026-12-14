@@ -26,6 +26,10 @@ import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 
 type Field = keyof StreamBucketBody;
 
@@ -89,11 +93,12 @@ function stateKey(status: StreamStatusView): StringKey {
 interface Failure {
   code: string;
   reason: string | null;
+  error: unknown;
 }
 
 function failureOf(error: unknown): Failure {
   const reason = (error as { params?: Record<string, unknown> }).params?.reason;
-  return { code: codeOf(error), reason: typeof reason === "string" ? reason : null };
+  return { code: codeOf(error), reason: typeof reason === "string" ? reason : null, error };
 }
 
 /** The bucket copy on the Backups screen: the bucket settings, Test, and how current the copy is. */
@@ -107,6 +112,7 @@ export class StreamSettingsPanel extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -177,6 +183,8 @@ export class StreamSettingsPanel extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  /** Set while the Backups screen shows its own failed read, so the page shows one failed-load panel. */
+  @property({ type: Boolean }) hideReadFailure = false;
 
   readonly #queries = new DashboardQueries(
     this,
@@ -281,6 +289,11 @@ export class StreamSettingsPanel extends LitElement {
     this.#resetForm();
     this.#clearMessages();
     super.disconnectedCallback();
+  }
+
+  /** Reads the settings again after a failed read; with none, does nothing. */
+  retryRead(): Promise<void> {
+    return this.readFailure === null ? Promise.resolve() : this.#load();
   }
 
   async #load(): Promise<void> {
@@ -490,9 +503,13 @@ export class StreamSettingsPanel extends LitElement {
         ${
           this.readFailure === null
             ? nothing
-            : html`<p class="error" role="alert" data-test="read-failure">
-                ${this.#failureText(this.readFailure)}
-              </p>`
+            : s === undefined && this.readFailure.code !== "authorization.not_permitted"
+              ? this.hideReadFailure
+                ? nothing
+                : dashboardReadNotice(this.readFailure.error, () => this.retryRead())
+              : html`<p class="error" role="alert" data-test="read-failure">
+                  ${this.#failureText(this.readFailure)}
+                </p>`
         }
       </section>
     `;

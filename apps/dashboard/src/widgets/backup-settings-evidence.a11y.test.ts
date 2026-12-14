@@ -53,9 +53,9 @@ const ANSWERS: Record<string, () => Promise<BackupSettingsEvidence>> = {
 };
 /** The selector that shows each state has finished drawing. */
 const READY: Record<string, string> = {
-  reading: "[role=status]",
+  reading: "[data-test=loading]",
   refused: "[data-test=evidence-refused]",
-  failed: "[data-test=evidence-failed]",
+  failed: "[data-first-read-failed]",
 };
 
 const wide = Object.keys(ANSWERS).map((state) => ({ state, locale: "en-GB", width: 1280 }));

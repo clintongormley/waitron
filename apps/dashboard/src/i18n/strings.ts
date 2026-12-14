@@ -2009,7 +2009,6 @@ export const en = {
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
   "recovery_pack.load_failed": "The recovery pack's state could not be read.",
-  "recovery_pack.retry": "Try again",
   "recovery_pack.row.master_key": "Master key",
   "recovery_pack.master_key_in": "{name}, in pack {number}",
   "recovery_pack.master_key_none": "None yet",
@@ -2984,9 +2983,7 @@ export const en = {
     "Choosing the destinations in the form below and using “{apply}” saves new settings.",
   "backup_evidence.choices":
     "“{read_again}” reads these facts again and changes nothing; it does not turn backups on. “{stop}” closes this panel and sends nothing.",
-  "backup_evidence.reading": "Reading what the box recorded…",
-  "backup_evidence.failed":
-    "Waitron could not read these facts from the box. “{read_again}” tries once more; nothing was changed.",
+  "backup_evidence.failed": "What the box recorded could not be loaded.",
   "backup_evidence.not_permitted":
     "This account can no longer manage the box, so these facts cannot be shown. Signing in as an administrator signs you out here first.",
   "backup_evidence.read_again": "Read again",
@@ -7434,7 +7431,6 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
   "recovery_pack.load_failed": "No se ha podido leer el estado del paquete de recuperación.",
-  "recovery_pack.retry": "Volver a intentarlo",
   "recovery_pack.row.master_key": "Clave maestra",
   "recovery_pack.master_key_in": "{name}, en el paquete {number}",
   "recovery_pack.master_key_none": "Ninguna todavía",
@@ -8435,9 +8431,7 @@ export const es: Record<StringKey, string> = {
     "Elegir los destinos en el formulario de abajo y usar «{apply}» guarda ajustes nuevos.",
   "backup_evidence.choices":
     "«{read_again}» vuelve a leer estos datos y no cambia nada; no activa las copias. «{stop}» cierra este panel y no envía nada.",
-  "backup_evidence.reading": "Leyendo lo que ha registrado el servidor…",
-  "backup_evidence.failed":
-    "Waitron no ha podido leer estos datos del servidor. «{read_again}» lo intenta otra vez; no se ha cambiado nada.",
+  "backup_evidence.failed": "No se ha podido cargar lo que ha registrado el servidor.",
   "backup_evidence.not_permitted":
     "Esta cuenta ya no puede gestionar el servidor, así que no se pueden mostrar estos datos. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "backup_evidence.read_again": "Leer de nuevo",

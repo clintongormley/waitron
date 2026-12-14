@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -435,7 +436,10 @@ describe("backup-screen", () => {
     });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+    expect(q(el, "[data-local-error]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();
     const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
     expect(panel).not.toBeNull();
@@ -1041,11 +1045,80 @@ describe("the status watcher's read alerts", () => {
     const api = failFirstRead();
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
 
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
     expect(alertText(el)).toBeUndefined();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+  });
+
+  it("offers Try again when the first status read fails, and moves focus to the heading once it loads", async () => {
+    const answer = deferred<BackupStatusView>();
+    const getBackupStatus = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(answer.promise);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getBackupStatus }),
+    });
+    await flush(el);
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      codeMessage("server.internal"),
+    );
+    expect(q(el, "[data-local-error]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(getBackupStatus).toHaveBeenCalledTimes(2);
+    answer.resolve(OFF);
+    await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  });
+
+  it("shows one failed-load panel when the status, bucket copy and recovery pack reads all fail, and Try again reads all three", async () => {
+    const down = { code: "connection.failed" };
+    const api = stubApi({
+      getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
+      getStreamSettings: vi
+        .fn()
+        .mockRejectedValueOnce(down)
+        .mockResolvedValue({
+          isPrimary: true,
+          configured: false,
+          bucket: null,
+          status: { state: "off" },
+          recoveryKeySet: false,
+          keyFingerprint: null,
+        }),
+      getRecoveryPackStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(NO_PACK),
+    });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api,
+      canManage: true,
+    });
+    await flush(el);
+    const card = () => q(el, "dashboard-recovery-pack-card")!.shadowRoot!;
+    const panels = () =>
+      [el.shadowRoot!, panelOf(el), card()].flatMap((root) => [
+        ...root.querySelectorAll("[data-first-read-failed]"),
+      ]);
+    await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1));
+    await flush(el);
+    expect(panels()).toEqual([q(el, "[data-first-read-failed]")]);
+    expect(panelOf(el).querySelector("[role=alert]")).toBeNull();
+    expect(card().querySelector("[role=alert]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+    await flush(el);
+    expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
+    expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+    expect(panels()).toEqual([]);
+    expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
+    expect(card().querySelector("[data-test=pack-status]")).not.toBeNull();
   });
 
   it("keeps a refused Apply's alert through a later refresh", async () => {

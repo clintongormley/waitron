@@ -6,7 +6,8 @@ import { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import type { RecoveryPackDialog } from "../widgets/recovery-pack-dialog.js";
@@ -235,6 +236,14 @@ async function settle(el: RecoveryPackCard): Promise<void> {
 
 function words(node: Element | null | undefined): string {
   return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+function failedWords(el: RecoveryPackCard): string {
+  return words(
+    el.shadowRoot!.querySelector(
+      "[data-test=pack-load-failed] [data-first-read-failed] [role=alert]",
+    ),
+  );
 }
 
 /** The master key name inside `node`, and whether it can wrap: staff match it against the printed pack. */
@@ -470,13 +479,38 @@ describe("reading the status", () => {
     const api = stubApi(STATES["up to date"]);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
     const el = await mount(api);
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-load-failed]"))).toBe(
-      t("recovery_pack.load_failed"),
-    );
+    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
     expect(el.shadowRoot!.querySelector("[data-test=pack-status]")).toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=pack-retry]")!.click();
+    expect(el.shadowRoot!.querySelector("[data-test=pack-retry]")).toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await settle(el);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
+    expect(line(el)).toContain(
+      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
+    );
+  });
+
+  it("names the recovery pack's state when its read is refused", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mount(api);
+    expect(failedWords(el)).toBe(t("recovery_pack.load_failed"));
+  });
+
+  it("leaves a failed read to the Backups screen while it shows its own", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
+    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
+      api: api as unknown as DashboardApi,
+      canManage: true,
+      hideReadFailure: true,
+    });
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
+    await el.retryRead();
+    await settle(el);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
     expect(line(el)).toContain(
       fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
     );
@@ -1016,9 +1050,7 @@ describe("making a pack", () => {
     );
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).not.toBeNull();
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-load-failed]"))).toBe(
-      t("recovery_pack.load_failed"),
-    );
+    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
   });
 });
 

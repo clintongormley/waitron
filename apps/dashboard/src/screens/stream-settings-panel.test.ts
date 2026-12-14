@@ -1054,6 +1054,32 @@ describe("stream-settings-panel: once set up", () => {
     expect(q(el, "wt-input")).toBeNull();
   });
 
+  it("offers Try again when the first read of the settings fails, and reads them again", async () => {
+    const getStreamSettings = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(OFF);
+    const { el } = await mount(stubApi({ getStreamSettings }));
+    expect(text(el, "[data-first-read-failed] [role=alert]")).toBe(codeMessage("server.internal"));
+    expect(q(el, "[data-test=read-failure]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => q(el, "wt-input")).not.toBeNull();
+    expect(getStreamSettings).toHaveBeenCalledTimes(2);
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+  });
+
+  it("leaves a first read's failure to the Backups screen while it shows its own", async () => {
+    const api = stubApi({
+      getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mount(api, { hideReadFailure: true });
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    expect(q(el, "[data-test=read-failure]")).toBeNull();
+    el.hideReadFailure = false;
+    await flush(el);
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+  });
+
   it("fits a phone's width with the copy on", async () => {
     await page.viewport(390, 844);
     try {

@@ -16,6 +16,9 @@ import { codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 
 const PARTS: Readonly<Record<string, StringKey>> = {
   not_json: "backup_evidence.part.not_json",
@@ -107,6 +110,9 @@ export class BackupSettingsEvidenceDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: contents;
@@ -164,7 +170,11 @@ export class BackupSettingsEvidenceDialog extends LitElement {
   @property({ attribute: false }) api!: Pick<DashboardApi, "getBackupSettingsEvidence">;
   @state() private evidence: BackupSettingsEvidence | null = null;
   @state() private reading = false;
-  @state() private failure: "refused" | "failed" | null = null;
+  @state() private failure: "refused" | { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.open && this.evidence === null && this.reading && this.failure === null,
+  );
   #opened = false;
   #generation = 0;
 
@@ -197,15 +207,16 @@ export class BackupSettingsEvidenceDialog extends LitElement {
     const current = () =>
       this.isConnected && this.open && generation === this.#generation && api === this.api;
     this.reading = true;
-    this.failure = null;
+    if (this.failure === "refused") this.failure = null;
     try {
       const evidence = await api.getBackupSettingsEvidence();
       if (!current()) return;
       this.evidence = evidence;
+      this.failure = null;
     } catch (error) {
       if (!current()) return;
       this.evidence = null;
-      this.failure = codeOf(error) === "authorization.not_permitted" ? "refused" : "failed";
+      this.failure = codeOf(error) === "authorization.not_permitted" ? "refused" : { error };
     } finally {
       if (generation === this.#generation) this.reading = false;
     }
@@ -367,7 +378,7 @@ export class BackupSettingsEvidenceDialog extends LitElement {
           ? html`<ol>
               ${e.failures.map((item, index) => this.#failure(item, e.failures[index + 1], e))}
             </ol>`
-          : html`<p>${t("backup_evidence.no_failures")}</p>`
+          : emptyReadMessage(t("backup_evidence.no_failures"))
       }
       <h3>${t("backup_evidence.now_heading")}</h3>
       ${this.#recordNow(e)}
@@ -387,19 +398,13 @@ export class BackupSettingsEvidenceDialog extends LitElement {
       return html`<p class="error" role="alert" data-test="evidence-refused">
         ${t("backup_evidence.not_permitted")}
       </p>`;
-    return html`${
-      this.failure === "failed"
-        ? html`<p class="error" role="alert" data-test="evidence-failed">
-            ${fill("backup_evidence.failed", { read_again: t("backup_evidence.read_again") })}
-          </p>`
-        : nothing
-    }
-    ${
-      !this.evidence && this.reading
-        ? html`<p role="status">${t("backup_evidence.reading")}</p>`
-        : nothing
-    }
-    ${this.evidence ? this.#facts(this.evidence) : nothing}`;
+    if (this.failure !== null)
+      return dashboardReadNotice(
+        this.failure.error,
+        () => this.#read(),
+        t("backup_evidence.failed"),
+      );
+    return this.evidence ? this.#facts(this.evidence) : this.#firstRead.render();
   }
   override render() {
     return html`<wt-dialog
@@ -427,13 +432,15 @@ export class BackupSettingsEvidenceDialog extends LitElement {
                 @click=${() => this.#signIn()}
                 >${t("staff.sign_in_as_admin")}</wt-button
               >`
-            : html`<wt-button
-                variant="primary"
-                data-test="evidence-read-again"
-                ?loading=${this.reading}
-                @click=${() => void this.#read()}
-                >${t("backup_evidence.read_again")}</wt-button
-              >`
+            : this.failure === null
+              ? html`<wt-button
+                  variant="primary"
+                  data-test="evidence-read-again"
+                  ?loading=${this.reading}
+                  @click=${() => void this.#read()}
+                  >${t("backup_evidence.read_again")}</wt-button
+                >`
+              : nothing
         }
       </wt-form-actions>
     </wt-dialog>`;

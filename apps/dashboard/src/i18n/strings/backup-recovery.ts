@@ -139,9 +139,7 @@ export const catalanBackupRecovery = {
     "Si tries les destinacions al formulari de sota i prems «{apply}», es desaran els ajustos nous.",
   "backup_evidence.choices":
     "«{read_again}» torna a llegir aquestes dades sense canviar res ni activar les còpies. «{stop}» tanca aquest tauler sense enviar res.",
-  "backup_evidence.reading": "S’està llegint el registre del servidor…",
-  "backup_evidence.failed":
-    "Waitron no ha pogut llegir aquestes dades del servidor. «{read_again}» ho torna a provar. No s’ha canviat res.",
+  "backup_evidence.failed": "No s’ha pogut carregar el que ha registrat el servidor.",
   "backup_evidence.not_permitted":
     "Aquest compte ja no té permís per gestionar el servidor i les dades no es poden mostrar. Si inicies sessió com a administrador, primer es tancarà la sessió actual.",
   "backup_evidence.read_again": "Torna a llegir",
@@ -235,8 +233,7 @@ export const valencianBackupRecovery = {
     "Si tries les destinacions en el formulari de baix i prems «{apply}», es guardaran els ajustos nous.",
   "backup_evidence.choices":
     "«{read_again}» torna a llegir estes dades sense canviar res ni activar les còpies. «{stop}» tanca este tauler sense enviar res.",
-  "backup_evidence.failed":
-    "Waitron no ha pogut llegir estes dades del servidor. «{read_again}» ho torna a provar. No s’ha canviat res.",
+  "backup_evidence.failed": "No s’ha pogut carregar el que ha registrat el servidor.",
   "backup_evidence.not_permitted":
     "Este compte ja no té permís per a gestionar el servidor i les dades no es poden mostrar. Si inicies sessió com a administrador, primer es tancarà la sessió actual.",
   "backup_evidence.stop": "Para",
