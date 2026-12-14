@@ -11,6 +11,7 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
 import {
@@ -18,7 +19,7 @@ import {
   enqueueReceiptReprint,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
-import { readReceiptVersion } from "./receipt-version.js";
+import { readReceiptVersion, receiptVersionOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -111,6 +112,28 @@ export async function printClosedBill(
     await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),
     correctiveSaleId,
     { personId },
+  );
+}
+
+/**
+ * Emails the bill a close just closed to `request.recipient`, as the till's receipt email does
+ * ({@link requestEmailDelivery}): the correction it filed, or, when it filed none, the bill's
+ * latest version. Refuses `invoice_delivery.email_unavailable` when this box cannot send it now.
+ */
+export async function emailClosedBill(
+  tx: Transaction,
+  billId: string,
+  correctiveSaleId: SaleId | null,
+  request: Parameters<typeof requestEmailDelivery>[2],
+): Promise<void> {
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  await requestEmailDelivery(
+    tx,
+    correctiveSaleId ?? (await receiptVersionOf(tx, billId, own!.id)),
+    request,
   );
 }
 

@@ -565,7 +565,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "print-receipt",
     ],
     basis:
-      'Take-orders or any payment action, as Reopen; print-receipt as well to print it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing" and "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing"',
+      'Take-orders or any payment action, as Reopen; print-receipt as well to print or email it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing" and "refuses Email on a reopened bill on a till without print-receipt, filing nothing"',
     routes: ["POST /api/working-orders/:id/close-reopened"],
   },
   {
@@ -1649,7 +1649,11 @@ describe("the person's permission and the profile's action are both needed", () 
   });
 
   /** Closes the reopened bill as the till that just read it, `how` as the till asks. */
-  async function closeReopened(cookie: string, billId: string, how: "unchanged" | "print") {
+  async function closeReopened(
+    cookie: string,
+    billId: string,
+    how: "unchanged" | "print" | "email",
+  ) {
     const [bill] = await suite.db
       .select({ revision: workingOrders.revision })
       .from(workingOrders)
@@ -1715,6 +1719,20 @@ describe("the person's permission and the profile's action are both needed", () 
     const refused = await closeReopened(cookie, billId, "print");
 
     expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("receipt"));
+    expect(await statusOfBill(billId)).toBe("open");
+    expect(reopenWrites()).toEqual(before);
+  });
+
+  it("refuses Email on a reopened bill on a till without print-receipt, filing nothing", async () => {
+    const { cookie } = await signIn(["take-cash"]);
+    const billId = await changedReopenedBill();
+    const before = reopenWrites();
+
+    const refused = await closeReopened(cookie, billId, "email");
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(
+      forbidden("invoice_delivery"),
+    );
     expect(await statusOfBill(billId)).toBe("open");
     expect(reopenWrites()).toEqual(before);
   });

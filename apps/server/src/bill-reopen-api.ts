@@ -3,11 +3,16 @@ import { eq } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
-import { readRawJsonBody } from "@waitron/server-kit";
+import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
-import { closeReopenedBill, printClosedBill, type ReopenCloseHow } from "./bill-reopen-close.js";
+import {
+  closeReopenedBill,
+  emailClosedBill,
+  printClosedBill,
+  type ReopenCloseHow,
+} from "./bill-reopen-close.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
 import type { Logger } from "./logger.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
@@ -18,6 +23,7 @@ import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
   parseOverrideField,
+  requireRecipient,
   requireRevision,
   requireUuidId,
 } from "./till-request-fields.js";
@@ -86,6 +92,16 @@ export function mountBillReopenApi(
       if (how === undefined) throw new AppError("management.request_invalid", { field: "how" });
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
       if (how === "printed") assertProfileAction(session.device, "print-receipt", "receipt");
+      // As the till's receipt email (`POST /api/sales/:id/deliveries`) asks.
+      if (how === "emailed")
+        assertProfileAction(session.device, "print-receipt", "invoice_delivery");
+      const email =
+        how === "emailed"
+          ? {
+              recipient: requireRecipient(body.recipient),
+              requestKey: requireBodyUuid(body.requestKey, "requestKey"),
+            }
+          : undefined;
       const answer = await withIssuanceTransaction(
         deps.db,
         async (tx) => {
@@ -96,6 +112,12 @@ export function mountBillReopenApi(
           });
           if (how === "printed")
             await printClosedBill(tx, deps, cfg, id, correctiveSaleId, session.personId);
+          if (email !== undefined)
+            await emailClosedBill(tx, id, correctiveSaleId, {
+              ...email,
+              personId: session.personId,
+              transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+            });
           return readBill(tx, cfg, id, bill.partyId);
         },
         log,
@@ -121,6 +143,7 @@ export function mountBillReopenApi(
 const CLOSE_HOW = new Map<string, ReopenCloseHow>([
   ["unchanged", "unchanged"],
   ["print", "printed"],
+  ["email", "emailed"],
 ]);
 
 /** The bill `id`'s party, once its revision is `expectedRevision`. */

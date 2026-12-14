@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { billReopenings, invoiceDeliveries, printJobs, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -66,12 +67,30 @@ const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params
 async function close(
   billId: string,
   how: string,
-  { revision }: { revision?: number } = {},
+  {
+    revision,
+    app = venue.app,
+    ...more
+  }: { revision?: number; app?: Hono; recipient?: string; requestKey?: string } = {},
 ): Promise<Answer> {
-  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+  return send(app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
     how,
     expectedRevision: revision ?? (await billRevisionOf(venue, billId)),
+    ...more,
   });
+}
+
+/** The till's routes on a box that can send email now. */
+const emailing = () => venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+/** Closes the bill's reopening with Email, to a guest's address. */
+function closeByEmail(billId: string, requestKey = randomUUID(), app = emailing()) {
+  return close(billId, "email", { app, recipient: "guest@example.test", requestKey });
+}
+
+/** Marks every print job done, so that an email of a printed receipt may follow. */
+function printedAll() {
+  venue.db.run(sql`update print_jobs set status = 'done'`);
 }
 
 /** What a close may add to: sales and records. */
@@ -475,6 +494,117 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await statusOf(venue, party.tabId)).toBe("open");
   });
 
+  it("emails an unchanged bill's receipt, filing nothing", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    printedAll();
+    await reopen(party.tabId);
+    const was = { filed: filed(), jobs: (await jobs()).length };
+
+    ok(await closeByEmail(party.tabId));
+
+    expect({ filed: filed(), jobs: (await jobs()).length }).toEqual(was);
+    expect(await emailsOf(receiptId)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "emailed", correctiveSaleId: null }),
+    ]);
+  });
+
+  it("files a changed bill and emails the correction, printing nothing", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    const receiptId = await ownSale(party.tabId);
+    printedAll();
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = { filed: filed(), jobs: (await jobs()).length };
+
+    ok(await closeByEmail(party.tabId));
+
+    const correctives = await correctivesOf(receiptId);
+    expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: receiptId }]);
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect((await jobs()).length).toBe(was.jobs);
+    expect(await emailsOf(correctives[0]!.id)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
+    expect(await emailsOf(receiptId)).toEqual([]);
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "emailed", correctiveSaleId: correctives[0]!.id }),
+    ]);
+  });
+
+  it("sends one email when the same Email close is sent again", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    printedAll();
+    await reopen(party.tabId);
+    const requestKey = randomUUID();
+    const revision = await billRevisionOf(venue, party.tabId);
+    const app = emailing();
+    ok(
+      await close(party.tabId, "email", {
+        app,
+        revision,
+        recipient: "guest@example.test",
+        requestKey,
+      }),
+    );
+
+    expect(
+      refusal(
+        await close(party.tabId, "email", {
+          app,
+          revision,
+          recipient: "guest@example.test",
+          requestKey,
+        }),
+      ),
+    ).toEqual({
+      status: 409,
+      code: "working_order.out_of_date",
+      params: { workingOrderId: party.tabId, revision: await billRevisionOf(venue, party.tabId) },
+    });
+    expect(await emailsOf(receiptId)).toHaveLength(1);
+  });
+
+  it("refuses Email without an address or a request key, leaving the bill reopened", async () => {
+    const party = await printedBill("Tarta");
+    printedAll();
+    await reopen(party.tabId);
+    const app = emailing();
+    const was = filed();
+
+    expect(refusal(await close(party.tabId, "email", { app, requestKey: randomUUID() }))).toEqual({
+      status: 400,
+      code: "management.request_invalid",
+      params: { field: "recipient" },
+    });
+    expect(
+      refusal(await close(party.tabId, "email", { app, recipient: "guest@example.test" })),
+    ).toEqual({ status: 400, code: "management.request_invalid", params: { field: "requestKey" } });
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
+  it("refuses Email while this box cannot send email, filing nothing and leaving the bill reopened", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    printedAll();
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = filed();
+
+    expect(refusal(await closeByEmail(party.tabId, randomUUID(), venue.app))).toEqual({
+      status: 409,
+      code: "invoice_delivery.email_unavailable",
+      params: {},
+    });
+    expect(filed()).toEqual(was);
+    expect(await reopeningsOf(party.tabId)).toEqual([expect.objectContaining({ closedAt: null })]);
+  });
+
   it("refuses a bill that is not reopened", async () => {
     const party = await printedBill("Tarta");
     expect(refusal(await close(party.tabId, "unchanged"))).toEqual({
@@ -487,7 +617,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   it("refuses a way of closing it does not take", async () => {
     const party = await printedBill("Tarta");
     await reopen(party.tabId);
-    for (const how of ["email", "printed", undefined])
+    for (const how of ["emailed", "printed", undefined])
       expect(refusal(await close(party.tabId, how as string))).toEqual({
         status: 400,
         code: "management.request_invalid",
