@@ -180,6 +180,18 @@ describe("a sent dish's unit on staff screens", () => {
       const { id } = await createUnit(tx, PORTION, "es");
       await assignProductUnit(tx, v.productId("Flan"), id);
       await assignProductUnit(tx, v.productId("Water"), id);
+      const [each] = await tx
+        .insert(units)
+        .values({
+          staffName: "Each",
+          staffAbbreviation: "pcs",
+          seedKey: "each",
+          name: { en: "Each" },
+          abbreviation: { en: "pcs", es: "ud" },
+          precision: 0,
+        })
+        .returning({ id: units.id });
+      await assignProductUnit(tx, v.productId("Tarta"), each!.id);
       const list = await createExtraList(
         tx,
         {
@@ -194,6 +206,12 @@ describe("a sent dish's unit on staff screens", () => {
               preselected: false,
               price: "1.00",
               portion: "0.5",
+            },
+            {
+              productId: v.productId("Tarta"),
+              maxQuantity: 2,
+              preselected: false,
+              price: "1.00",
             },
           ],
         },
@@ -210,7 +228,15 @@ describe("a sent dish's unit on staff screens", () => {
         {
           menuItemId: v.item("Burger"),
           quantity: "2",
-          extras: [{ listId, picks: [{ productId: v.productId("Water"), quantity: 1 }] }],
+          extras: [
+            {
+              listId,
+              picks: [
+                { productId: v.productId("Water"), quantity: 1 },
+                { productId: v.productId("Tarta"), quantity: 2 },
+              ],
+            },
+          ],
         },
         { menuItemId: v.item("Flan"), quantity: "1.5" },
       ],
@@ -222,10 +248,16 @@ describe("a sent dish's unit on staff screens", () => {
       quantity: "1.000",
       unitName: words,
     });
+    const counted = bill.find((line) => line.name === "Tarta");
+    expect(counted).toMatchObject({ quantity: "4.000" });
+    expect(counted).not.toHaveProperty("unitName");
     const current = await inTx(v, (tx) => readCurrentOrders(tx, seat.partyId));
     expect(current.groups[0]!.rows.find((row) => row.name === "Burger")).toMatchObject({
       quantity: "2.000",
-      extras: [{ name: "Water", quantity: "1.000", amount: "0.500", unitName: words }],
+      extras: [
+        { name: "Water", quantity: "1.000", amount: "0.500", unitName: words },
+        { name: "Tarta", quantity: "4.000", perDish: 2 },
+      ],
     });
     const [order] = await inTx(v, (tx) => listStationQueue(tx, grill));
     expect(order!.items[0]!.modifiers[0]).toMatchObject({ amount: "0.500", unitName: words });
@@ -236,7 +268,7 @@ describe("a sent dish's unit on staff screens", () => {
     });
     const made = await readMadeHereItems(suite.db, new Set(lines.map((line) => line.id)));
     expect(made).toMatchObject([
-      { name: "Burger", extras: [{ name: "Water", unitName: words }] },
+      { name: "Burger", extras: [{ name: "Water", unitName: words }, { name: "Tarta" }] },
       { name: "Flan", unitName: words },
     ]);
   });
