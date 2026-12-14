@@ -244,7 +244,6 @@ export class RecoveryHourEntry extends LitElement {
     else if (!fallen) this.#focusInside = false;
   }
   #register(): void {
-    // The page's own draft holds an automatic restore's ticks.
     if (this.context !== undefined && isAutomaticRestore(this.context)) {
       this.#scope?.dispose();
       this.#scope = undefined;
@@ -619,9 +618,6 @@ export class RecoveryHourEntry extends LitElement {
       if (ownLabel !== timeZoneLabel(locale, displayZone, now))
         zoneNote = emergencyWords.zoneNote(ownLabel);
     }
-    // On an emergency switch or an automatic restore the page's own progress says the time is
-    // being checked and then that it was confirmed, so the step draws something only while it asks
-    // the person or counts down.
     // An automatic restore leaves a refused key to its page, which asked for it.
     if (
       (quiet && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting))) ||

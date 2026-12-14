@@ -28,37 +28,45 @@ export interface InitialSetupActions {
 }
 export interface SetupContribution {
   readonly module: string;
-  createRecovery?(context: {
-    locale: string;
-    selection: RecoveryKeySelection & {
-      sourceId: string;
-      country: string;
-      fiscalTerritory: string;
-      timeZone: string;
-    };
-    binding: RecoveryOperationBinding;
-    prepare(request: ModuleRecoveryPreparationRequest): Promise<unknown>;
-    boxAddress?: string;
-    /**
-     * The master key the page already asked for, which also authorises this recovery. The entry
-     * then draws no key field, sends this key as `nodeRecoverySecret`, and leaves a refusal of it
-     * to the page, which sees it from `prepare` or from its own request. Once the entry's
-     * `refusedField` is `nodeRecoverySecret` (the copy wants another master key as its authority),
-     * the entry asks for that key itself and sends the one typed there.
-     */
-    masterKey?: string;
-    /**
-     * The page's own ticks, given with `masterKey`. Present, the entry asks nothing: it checks the
-     * clocks and chooses the minute by itself from connection, sends these with every request, and
-     * keeps no draft of its own. It then dispatches `recovery-ready` once the minute is chosen, or
-     * `recovery-key-refused` (`{ keyName?: string }`) when the box refuses the key, and stops.
-     */
-    confirmed?: { oldBoxGone: boolean; soleRecovery: boolean };
-  }): ModuleRecoveryEntry;
+  createRecovery?(context: ModuleRecoveryContext): ModuleRecoveryEntry;
   createPromotion?(context: ModulePromotionContext): ModulePromotionEntry;
   create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }
 
+export type ModuleRecoveryContext = {
+  locale: string;
+  selection: RecoveryKeySelection & {
+    sourceId: string;
+    country: string;
+    fiscalTerritory: string;
+    timeZone: string;
+  };
+  binding: RecoveryOperationBinding;
+  prepare(request: ModuleRecoveryPreparationRequest): Promise<unknown>;
+  boxAddress?: string;
+} & (
+  | {
+      /**
+       * The master key the page already asked for, which also authorises this recovery. The entry
+       * then draws no key field, sends this key as `nodeRecoverySecret`, and leaves a refusal of it
+       * to the page, which sees it from `prepare` or from its own request. Once the entry's
+       * `refusedField` is `nodeRecoverySecret` (the copy wants another master key as its authority),
+       * the entry asks for that key itself and sends the one typed there.
+       */
+      masterKey?: string;
+      confirmed?: undefined;
+    }
+  | {
+      /**
+       * The page's own ticks. Present, the entry asks nothing: it checks the
+       * clocks and chooses the minute by itself from connection, sends these with every request, and
+       * keeps no draft of its own. It then dispatches `recovery-ready` once the minute is chosen, or
+       * `recovery-key-refused` (`{ keyName?: string }`) when the box refuses the key, and stops.
+       */
+      masterKey: string;
+      confirmed: { oldBoxGone: boolean; soleRecovery: boolean };
+    }
+);
 export interface RecoveryKeySelection {
   readonly taxId: string;
   readonly environment: "production" | "preproduction";

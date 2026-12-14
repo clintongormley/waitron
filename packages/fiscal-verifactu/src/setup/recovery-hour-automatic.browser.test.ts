@@ -101,6 +101,22 @@ describe("automatic restore", () => {
     expect(text(es)).toContain("La restauración empieza sola en 1:32");
   });
 
+  it("draws the countdown in the large bold figure", async () => {
+    fakeClock();
+    const el = await mount(box());
+    await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
+    const probe = document.createElement("span");
+    probe.style.fontSize = "var(--wt-font-size-xl)";
+    probe.style.fontWeight = "var(--wt-font-weight-bold)";
+    el.parentElement!.append(probe);
+    const want = getComputedStyle(probe);
+    const drawn = getComputedStyle(el.shadowRoot!.querySelector("[data-test=remaining]")!);
+    expect(drawn.display).toBe("block");
+    expect(drawn.fontSize).toBe(want.fontSize);
+    expect(drawn.fontWeight).toBe(want.fontWeight);
+    expect(drawn.fontSize).not.toBe(getComputedStyle(el).fontSize);
+  });
+
   it("tells the page once when the minute is chosen, and draws no series", async () => {
     fakeClock();
     const prepare = box();
