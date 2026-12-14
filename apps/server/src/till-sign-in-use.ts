@@ -47,17 +47,19 @@ export async function recordSignIn(
 }
 
 /** A PIN login's sign-in counts as till use unless the till will ask the person to clock in: the
- * person's answer there decides it (`POST /api/session/till-use`). */
+ * person's answer there decides it (`POST /api/session/till-use`). Answers whether it held the
+ * record back. */
 export async function recordLoginSignIn(
   recorder: AttendanceRecorder,
   tx: Transaction,
   device: DeviceBinding,
   session: SignedIn,
-): Promise<void> {
+): Promise<boolean> {
   const at = await openedAt(tx, session.sessionId);
   if (profileAllows(device, "clock-in")) {
     const { state } = await readTillClockState(tx, session, new Date(at));
-    if (signInClockAction(state) === "in") return;
+    if (signInClockAction(state) === "in") return true;
   }
   await record(recorder, tx, session, at);
+  return false;
 }

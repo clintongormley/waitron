@@ -95,14 +95,16 @@ export function mountTillSessionRoutes(
                 checked,
                 visitExpiresAt: visit ? visitDeadline() : undefined,
               });
-              if (!visit && deps.attendance !== undefined)
-                await recordLoginSignIn(deps.attendance, tx, current, {
+              const tillUseDeferred =
+                !visit &&
+                deps.attendance !== undefined &&
+                (await recordLoginSignIn(deps.attendance, tx, current, {
                   sessionId: opened.id,
                   personId: opened.personId,
-                });
+                }));
               const dashboardEnrolled =
                 !visit && (await hasDashboardEnrollment(tx, opened.personId));
-              return { ...opened, dashboardEnrolled };
+              return { ...opened, dashboardEnrolled, tillUseDeferred };
             });
             pinThrottle.clear(device.deviceId, personId);
             return opened;
@@ -123,6 +125,7 @@ export function mountTillSessionRoutes(
         locale: session.locale,
         ...(visit ? { visit: true } : {}),
         ...(session.dashboardEnrolled ? { dashboardEnrolled: true } : {}),
+        ...(session.tillUseDeferred ? { tillUseDeferred: true } : {}),
       });
     });
   app.post("/api/session", signIn(false));

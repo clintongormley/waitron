@@ -165,6 +165,39 @@ describe("PIN sign-in as till use", () => {
   });
 });
 
+describe("the PIN login reply's tillUseDeferred", () => {
+  async function reply(api: Hono, route = "/api/session") {
+    const opened = await api.request(route, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ personId: OPERATOR, pin: "1234" }),
+    });
+    expect(opened.status).toBe(200);
+    return ((await opened.json()) as { tillUseDeferred?: unknown }).tillUseDeferred;
+  }
+
+  it("is true when the login held the till-use record back", async () => {
+    expect(await reply(app())).toBe(true);
+    expect(await activity()).toEqual([]);
+  });
+
+  it("is absent when the login recorded the sign-in", async () => {
+    await clock(["clockIn", "2026-10-14T08:00:00.000Z"]);
+    expect(await reply(app())).toBeUndefined();
+    expect(await activity()).toHaveLength(1);
+  });
+
+  it("is absent on a till whose profile does not offer clocking in", async () => {
+    await allowClockIn(false);
+    expect(await reply(app())).toBeUndefined();
+  });
+
+  it("is absent for a visit and with workforce off", async () => {
+    expect(await reply(app(), "/api/session/visit")).toBeUndefined();
+    expect(await reply(app(null))).toBeUndefined();
+  });
+});
+
 describe("POST /api/session/till-use", () => {
   it("records the session's stored opening time, and a second call changes nothing", async () => {
     const api = app();
