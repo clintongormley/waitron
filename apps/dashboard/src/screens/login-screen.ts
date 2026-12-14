@@ -823,9 +823,10 @@ export class LoginScreen extends LitElement {
     }
   }
 
-  #showResetForm(): void {
+  #showResetForm(code = ""): void {
     if (this.step !== "reset-sent") this.#clearSecrets();
-    this.resetCode = "";
+    this.errorKey = null;
+    this.resetCode = code;
     this.attempted = false;
     this.step = "reset-sent";
     this.#focusField("reset-code");
@@ -1287,7 +1288,9 @@ export class LoginScreen extends LitElement {
 
   #methodActions(primary: TemplateResult, message: string) {
     return html`${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}
-    ${haveInvitationCode(this.busy, () => this.#showInvitationForm())}`;
+      <wt-form-actions stacked>
+        ${haveInvitationCode(this.busy, () => this.#showInvitationForm())}
+      </wt-form-actions>`;
   }
 
   #privacyLink() {
@@ -1666,7 +1669,10 @@ export class LoginScreen extends LitElement {
                               resend: () => void this.#requestPasswordReset(),
                               changeAccount: () =>
                                 invitation ? this.#resetLoginForm() : this.#cancelLogin(),
-                              openInvitation: () => this.#showInvitationForm(),
+                              switchCodeForm: () =>
+                                invitation
+                                  ? this.#showResetForm(this.resetCode)
+                                  : this.#showInvitationForm(),
                             })}`
                         : nothing
         }

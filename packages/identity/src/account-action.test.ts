@@ -228,6 +228,10 @@ describe("management account actions", () => {
         personId,
         session: { token: expect.any(String) },
       });
+      expect(
+        suite.db.get(sql`select used_at from account_actions
+        where person_id=${personId} and purpose='invitation' and created_at=${now.toISOString()}`),
+      ).toEqual({ used_at: beforeExpiry.toISOString() });
       await expect(redeem(email, "654321", beforeExpiry)).resolves.toBeNull();
     });
 

@@ -873,7 +873,7 @@ describe("Management API staff + session routes", () => {
     });
     expect(completion.status).toBe(200);
     expect(await completion.json()).toEqual({ personId: staffId, authenticated: true });
-    expect(completion.headers.get("set-cookie")).toMatch(/^waitron_management_session=/);
+    expect(completion.headers.get("set-cookie")).toMatch(/^waitron_management_session=[^;]+;/);
   });
 
   it("answers a known address's reset request while another transaction holds the write lock", async () => {

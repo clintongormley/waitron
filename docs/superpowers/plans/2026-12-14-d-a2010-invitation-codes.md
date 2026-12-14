@@ -31,7 +31,10 @@ no usable link. Claude reviewed the plan and the watcher cleared this split on 1
   the newest code against its address and consumes it on completion. Use the existing five-attempt,
   30-minute redemption block per address and invitation purpose across both surfaces. A resend,
   including Users resend, leaves the attempt count in force. Users resend sends a fresh
-  code when its existing send cooldown permits, even during the 30-minute block on typing codes. `management-account-routes.ts`
+  code when its existing send cooldown permits, even during the 30-minute block on typing codes.
+  During the one-minute send cooldown, Users says it held back the resend because one was already
+  requested. The Server cooldown case checks that the first resend is delivered and the second is held back and `staff-screen.test.ts`
+  checks the words the manager sees. `management-account-routes.ts`
   completes `{purpose: "invitation", email, code, password, pin}` with the existing activation and
   session. Both forms use the existing neutral request and 60-second cooldown. Pending gets an
   invitation. Active gets a reset. Keep email-change links and the schema.
@@ -39,8 +42,7 @@ no usable link. Claude reviewed the plan and the watcher cleared this split on 1
   deadline. SMTP keeps roles and privacy and names **Have a code?** with the venue’s Dashboard
   address as text. `account-api.ts`, `login-screen.ts` and `login-recovery-form.ts` open that form
   from sign-in or the neutral reset acknowledgement, retain set-up and passkey behavior, and offer
-  **Send a new code**. Old links require a fresh invitation code through this control or the
-  existing Users resend. Update EN/ES staff, email and data-protection guides. Keep the remaining
+  **Send a new code**. An invitee with an expired code can request a fresh code here. A manager can resend it from Users. Update EN/ES staff, email and data-protection guides. Keep the remaining
   cuts in `docs/backlog.md`.
 - **Test first.** `account-action.test.ts` proves latest-only, the expiry boundary, single use and
   purpose/attempt isolation. `management-api.accounts-and-receipt-config.test.ts` proves the neutral
@@ -69,13 +71,18 @@ Estimate +30–90 product and +90–150 test lines before removals.
   `till-account-routes.ts`. The paired responses add an invitation-step marker beside the name and
   id. `till-pin-recovery-routes.ts` resolves the selected id to email, requests an `invitation` for
   Pending people and shares the Dashboard invitation attempt limit. Resend keeps each surface’s
-  existing cooldown. Reuse the flow from `device-session-api.ts`, `till-lock-screen.ts` and
-  `till-pin-recovery-screen.ts` within the lock screen’s size limit. Opening accepts the mailed
-  code. Only **Send a new code** issues another. Check on the sixth digit. At Save, recheck,
+  existing cooldown. Reuse `device-session-api.ts` and add a mode to `TillPinRecoveryScreen` in
+  `till-pin-recovery-screen.ts`. Put the invitation steps and request handling in that screen.
+  The roster selection in `till-lock-screen.ts` opens that mode. The 5a-1 base has 810 lines
+  there (`wc -l apps/till/src/screens/till-lock-screen.ts`), so the small dispatch fits within its
+  1,000-line limit. Recheck at 5b. If the file needs space, move the existing PIN template from
+  `#renderPin` into a sibling function and keep its handlers in the lock screen.
+  Opening the invitation mode accepts the mailed code without sending another.
+  Only **Send a new code** issues another. Check on the sixth digit. At Save, recheck,
   consume, verify email and reuse the Pending PIN activation from `staff.ts` in one transaction.
   Return to ordinary sign-in. The person can set a Dashboard password later and keep their PIN.
   Leave Users’ Reset PIN for Active accounts, kitchen and Pass outside this cut. Name the paired
-  till in SMTP wording.
+  till in SMTP wording and ask the watcher to queue the Cloud wording change.
 - **Test first.** `till-api.sign-in.test.ts` proves both paired rosters, device/profile limits and
   real till sign-in. `till-api.session-pin.test.ts` proves the shared attempt limit and refusal
   after a manager sets the first PIN, even after code check. `till-lock-screen.test.ts` follows both

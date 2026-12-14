@@ -62,6 +62,7 @@ export const catalanSignInAndShell = {
   "login.reset_by_email_hint": "Rep un codi per correu per triar una contrasenya nova.",
   "login.check_email": "Comprova el correu",
   "login.have_code": "Tens un codi?",
+  "login.use_password_reset_code": "Fes servir un codi de restabliment",
   "login.reset_sent": "Si hi ha un compte per a {email}, rebràs un correu amb un codi.",
   "login.reset_code": "Codi",
   "login.reset_code_required": "Introdueix el codi de sis dígits",

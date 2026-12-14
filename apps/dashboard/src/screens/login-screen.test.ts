@@ -1371,6 +1371,25 @@ describe("login-screen", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("centres Have a code? beneath the fields on sign-in and Check your email", async () => {
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    const checkCentre = (fieldName: string) => {
+      const fieldBox = field(el, fieldName).getBoundingClientRect();
+      const link = el.shadowRoot!.querySelector<HTMLElement>("[data-test=have-code]")!;
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      const textBox = text.getBoundingClientRect();
+      expect(
+        Math.abs(textBox.x + textBox.width / 2 - fieldBox.x - fieldBox.width / 2),
+      ).toBeLessThan(2);
+    };
+    checkCentre("email");
+    await openPassword(el, "bea@x.com");
+    click(el, "reset-by-email");
+    await flush(el);
+    checkCentre("reset-code");
+  });
+
   it("sets up the invited account from sign-in without requesting another code", async () => {
     const completeInvitationByCode = vi
       .fn()
@@ -1400,22 +1419,54 @@ describe("login-screen", () => {
     expect(api.requestPasswordReset).not.toHaveBeenCalled();
   });
 
-  it("carries the address and resend countdown into invitation setup after a neutral reset", async () => {
+  it("carries the address, visible code and resend countdown into invitation setup after a neutral reset", async () => {
     const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await openPassword(el, "bea@x.com");
     click(el, "reset-by-email");
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=have-code]")).not.toBeNull();
+    await userEvent.fill(page.getByRole("textbox", { name: t("login.reset_code") }), "012345");
     click(el, "have-code");
     await flush(el);
 
     expect(field(el, "email").value).toBe("bea@x.com");
+    expect(field(el, "reset-code").shadowRoot!.querySelector("input")!.value).toBe("012345");
     const resend = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
       "[data-test=resend-reset]",
     )!;
     expect(resend.shadowRoot!.querySelector("button")!.disabled).toBe(true);
     expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("bea@x.com");
+  });
+
+  it("takes a password reset code requested from invitation setup without sending another", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    click(el, "have-code");
+    await flush(el);
+    input(el, "email", "bea@x.com");
+    await el.updateComplete;
+    click(el, "resend-reset");
+    await flush(el);
+    input(el, "reset-code", "012345");
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector("[data-test=use-password-reset-code]")).not.toBeNull();
+    click(el, "use-password-reset-code");
+    await flush(el);
+    expect(field(el, "new-pin")).toBeNull();
+    expect(field(el, "reset-code").shadowRoot!.querySelector("input")!.value).toBe("012345");
+    input(el, "new-password", "a replacement password");
+    input(el, "repeat-password", "a replacement password");
+    pressEnter(el, "repeat-password");
+    await flush(el);
+
+    expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("bea@x.com");
+    expect(api.completePasswordResetByCode).toHaveBeenCalledExactlyOnceWith({
+      email: "bea@x.com",
+      code: "012345",
+      password: "a replacement password",
+    });
   });
 
   it("checks the repeated password before asking the box to redeem the email code", async () => {

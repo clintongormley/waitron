@@ -55,7 +55,7 @@ puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol d
 entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni códigos para
 restablecer la contraseña. Guarda los nombres y datos de contacto por separado.
 
-Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona el código más reciente. Si un reintento indica que no ha cambiado nada, espera un minuto.
+Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona el código más reciente. Waitron limita los reenvíos de invitaciones a uno por minuto.
 
 Para configurar tu cuenta, abre el panel desde una red que pueda acceder a tu servidor.
 Selecciona **¿Tienes un código?** e introduce tu correo y los seis dígitos de la invitación.

@@ -2250,7 +2250,11 @@ describe("account email outcome messages", () => {
       await vi.waitFor(() =>
         expect(
           el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
-        ).toBe(t(key)),
+        ).toBe(
+          key === "staff.invitation_throttled"
+            ? "No se ha enviado otra invitación porque ya se solicitó una en el último minuto."
+            : t(key),
+        ),
       );
     }
   });

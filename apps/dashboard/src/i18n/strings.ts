@@ -1882,7 +1882,7 @@ export const en = {
   "staff.invitation_reset_throttled":
     "The login was reset. Invitations already delivered no longer work. If a new invitation does not arrive, check Email settings and send it again after a minute.",
   "staff.invitation_throttled":
-    "Nothing changed and no new invitation was sent. Wait a minute before trying again.",
+    "Waitron could not send another invitation because one was requested in the last minute.",
   "profile.email_sent":
     "The confirmation email is on its way. Enter the code from your new address to confirm it.",
   "profile.email_captured":
@@ -2089,6 +2089,7 @@ export const en = {
   "login.reset_by_email_hint": "Get a code by email to choose a new password.",
   "login.check_email": "Check your email",
   "login.have_code": "Have a code?",
+  "login.use_password_reset_code": "Use a password reset code",
   "login.reset_sent": "If there is an account for {email}, you’ll receive an email with a code.",
   "login.reset_code": "Code",
   "login.reset_code_required": "Enter the six-digit code",
@@ -7309,7 +7310,7 @@ export const es: Record<StringKey, string> = {
   "staff.invitation_reset_throttled":
     "Se ha restablecido el acceso. Las invitaciones ya recibidas dejan de funcionar. Si no llega una nueva, revisa Correo y vuelve a enviarla pasado un minuto.",
   "staff.invitation_throttled":
-    "No ha cambiado nada ni se ha enviado otra invitación. Espera un minuto antes de volver a intentarlo.",
+    "No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "profile.email_sent":
     "La confirmación está en camino. Introduce el código que llegue a tu nueva dirección para confirmarla.",
   "profile.email_captured":
@@ -7524,6 +7525,7 @@ export const es: Record<StringKey, string> = {
   "login.reset_by_email_hint": "Recibe un código por correo para elegir una contraseña nueva.",
   "login.check_email": "Revisa tu correo",
   "login.have_code": "¿Tienes un código?",
+  "login.use_password_reset_code": "Usar un código de restablecimiento",
   "login.reset_sent": "Si hay una cuenta para {email}, recibirás un correo con un código.",
   "login.reset_code": "Código",
   "login.reset_code_required": "Introduce el código de seis dígitos",

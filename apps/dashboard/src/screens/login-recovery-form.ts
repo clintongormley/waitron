@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import { autofillUsername, submitOnEnter } from "@waitron/ui";
 import { fill, passwordVisibility, t } from "../i18n/t.js";
 
@@ -20,7 +21,7 @@ export function loginRecoveryForm(input: {
   submit: () => void;
   resend: () => void;
   changeAccount: () => void;
-  openInvitation: () => void;
+  switchCodeForm: () => void;
 }) {
   const field = (
     name: CodeField,
@@ -37,7 +38,7 @@ export function loginRecoveryForm(input: {
       autocomplete=${name === "email" ? "username" : name === "new-pin" ? "off" : visibility ? "new-password" : "one-time-code"}
       ?disabled=${input.invitation && input.busy}
       .passwordVisibility=${visibility}
-      .value=${input.values[name]}
+      .value=${live(input.values[name])}
       error=${input.errors[name] ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
@@ -93,8 +94,18 @@ export function loginRecoveryForm(input: {
         @click=${input.changeAccount}
         >${t(input.invitation ? "action.cancel" : "login.change_email")}</wt-button
       >
+      ${
+        input.invitation
+          ? html`<wt-button
+              variant="link"
+              data-test="use-password-reset-code"
+              ?disabled=${input.busy || !input.canResend}
+              @click=${input.switchCodeForm}
+              >${t("login.use_password_reset_code")}</wt-button
+            >`
+          : haveInvitationCode(input.busy, input.switchCodeForm)
+      }
     </wt-form-actions>
-    ${input.invitation ? nothing : haveInvitationCode(input.busy, input.openInvitation)}
   `;
 }
 

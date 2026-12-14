@@ -153,7 +153,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.invitation_reset_throttled":
     "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració a Correu electrònic i torna a enviar-la al cap d’un minut.",
   "staff.invitation_throttled":
-    "No s’ha canviat res ni s’ha enviat una invitació nova. Espera un minut i torna-ho a provar.",
+    "No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
   "staff.data_copy_not_permitted":
     "Només un administrador pot descarregar les dades d’una altra persona i aquest compte ja no ho permet. Inicia la sessió com a administrador per descarregar les dades de {name}. Primer es tancarà aquesta sessió.",

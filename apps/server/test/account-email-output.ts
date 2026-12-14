@@ -5,8 +5,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Set up your Waitron account",
-      text: "Hello Ann O'Brien <&> \"Lewis\",\n\nUse this link to set up your account:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nThis single-use link expires at 8 Sep 2026 12:30 UTC.\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
-      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p><a href="https://dashboard.example.test/account?token=fixture&amp;next=&#39;profile&#39;">Set up your account</a></p>\n\n<p>This single-use link expires at 8 Sep 2026 12:30 UTC.</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
+      text: 'Hello Ann O\'Brien <&> "Lewis",\nOn your Dashboard, choose Have a code? and enter this code.\nhttps://dashboard.example.test\nCode: 123456\nExpires: 9 Sep 2026 12:00 UTC\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>On your Dashboard, choose Have a code? and enter this code.</p>\n<p>https://dashboard.example.test</p>\n<p>Code: 123456</p>\n<p>Expires: 9 Sep 2026 12:00 UTC</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },
@@ -38,8 +38,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Configura tu cuenta de Waitron",
-      text: "Hola Ann O'Brien <&> \"Lewis\",\n\nUsa este enlace para configurar tu cuenta:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nEste enlace de un solo uso caduca el 8 sep 2026 12:30 UTC.\nSi no esperabas este correo, puedes ignorarlo.\nAviso de privacidad\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
-      html: '<p>Hola Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p><a href="https://dashboard.example.test/account?token=fixture&amp;next=&#39;profile&#39;">Configura tu cuenta</a></p>\n\n<p>Este enlace de un solo uso caduca el 8 sep 2026 12:30 UTC.</p>\n<p>Si no esperabas este correo, puedes ignorarlo.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
+      text: 'Hola Ann O\'Brien <&> "Lewis",\nEn tu panel de gestión, selecciona ¿Tienes un código? e introdúcelo.\nhttps://dashboard.example.test\nCódigo: 123456\nCaduca: 9 sep 2026 12:00 UTC\nSi no esperabas este correo, puedes ignorarlo.\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Hola Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>En tu panel de gestión, selecciona ¿Tienes un código? e introdúcelo.</p>\n<p>https://dashboard.example.test</p>\n<p>Código: 123456</p>\n<p>Caduca: 9 sep 2026 12:00 UTC</p>\n<p>Si no esperabas este correo, puedes ignorarlo.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },
