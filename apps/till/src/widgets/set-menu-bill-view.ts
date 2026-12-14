@@ -30,6 +30,10 @@ const money = (amount: BillDish["amount"] | string) => formatMoney(amount, curre
 const savedIds = (dishes: readonly BillDish[]) =>
   dishes.flatMap(({ lineIds = [], extraIds = [] }) => [...lineIds, ...extraIds]);
 const menuDishes = (menu: BillMenu) => menu.places.flatMap(({ dishes }) => dishes);
+// The hidden measure keeps the menu's included and unfilled rows indented under its name.
+const emptyQuantity = html`<span class="quantity" aria-hidden="true"
+  >${rowQuantity("", false)}</span
+>`;
 
 @customElement("till-set-menu-bill-view")
 export class TillSetMenuBillView extends LitElement {
@@ -137,7 +141,13 @@ export class TillSetMenuBillView extends LitElement {
       ? discountsUnder(this.discounts, savedIds([dish]), false, dish.extraIds)
       : nothing;
     return html`<div class=${!included ? "row" : "row plate"} data-bill-dish>
-        ${!included ? html`<span class="quantity">${rowQuantity(dishQuantity(dish), dish.unitName !== undefined)}</span>` : nothing}
+        ${
+          included
+            ? emptyQuantity
+            : html`<span class="quantity"
+                >${rowQuantity(dishQuantity(dish), dish.unitName !== undefined)}</span
+              >`
+        }
         <span class="name"
           >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
         >
@@ -160,6 +170,7 @@ export class TillSetMenuBillView extends LitElement {
         { length: Math.max(0, term.count - dishes.length) },
         () => html`
           <div class="row plate free">
+            ${emptyQuantity}
             <span class="name"
               >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
             >

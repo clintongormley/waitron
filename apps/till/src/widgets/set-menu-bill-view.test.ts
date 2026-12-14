@@ -124,7 +124,8 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     const price = other!.querySelector(".amount")!;
     const nameStart = name.getBoundingClientRect().left;
     expect(menu.getBoundingClientRect().left).toBe(nameStart);
-    expect(plate!.querySelector(".name")!.getBoundingClientRect().left).toBeGreaterThan(nameStart);
+    const indent = plate!.querySelector(".name")!.getBoundingClientRect().left - nameStart;
+    expect(indent).toBeGreaterThan(0);
     expect(getComputedStyle(name).fontSize).toBe("15px");
     expect(getComputedStyle(name).fontWeight).toBe("500");
     expect(getComputedStyle(price).fontWeight).toBe("400");
@@ -135,6 +136,20 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
     expect(getComputedStyle(options).fontWeight).toBe("400");
+
+    const bill = el.bill!;
+    el.bill = {
+      ...bill,
+      other: [{ ...bill.other[0]!, quantity: decimal("250"), unitName: { en: "ml" } }],
+    };
+    await el.updateComplete;
+    const left = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().left;
+    const menuStart = left("[data-bill-menu] > .row .name");
+    expect(left("[data-bill-dish]:not(.plate) .name")).toBe(menuStart);
+    expect([
+      left("[data-bill-dish].plate .name") - menuStart,
+      left(".free .name") - menuStart,
+    ]).toEqual([indent, indent]);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
