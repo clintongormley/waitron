@@ -1229,16 +1229,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   bill's total with no guest's place: "Table 4 · bill €73.20". Pay the rest after that always shows the
   whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec).
   The guest's words win over every drawing and the spec (owner, 13 Dec, A2035, #5939): the last tip
-  choice is "Other amount" («Otro importe»), the foot says "Done" («Listo») and "No tip" («Sin
-  propina»), and where no tip is offered the guest's one button is "Done" («Listo»); no button says
-  "hand back to your waiter" in any language. The guest's share (`ba` 2), upright: "Done" (teal, off
-  until a tip is chosen) above "No tip", each full width, as on Pay. Held sideways (#5719, owner,
-  13 Dec): the venue's name, "Your share", the table's line and the share on the left half; "Leave a
-  tip?" over the three percentages across, each over its amount, with "Other amount" in a full-width
-  row under them, on the right half; the foot side by side, "No tip" at the left and "Done" at the
-  right. On an upright phone, where the tips do not fit above the foot without scrolling, in this
-  order: the tiles go from 64 to 56 px; the venue's name goes and the tiles shrink to as little as
-  44 px; the table's name is cut to one line ending in "…", over the guest number and the bill,
+  choice is "Other amount" («Otro importe»), declining is "No tip" («Sin propina»), and where no tip
+  is offered the guest's one button is "Done" («Listo»); no button says "hand back to your waiter"
+  in any language. Suggested tips: `mockups/2026-12-13-tip-rates/` G1–G5 (owner, 13 Dec, A2045,
+  #5997; spec `2026-12-13-a2045-tip-rates-design.md`). A tap on a suggested tip finishes: neither
+  the tip page nor the guest's share has Done. The tip page (G2, sideways G4) uses the share's
+  layout: the venue, "Your bill", the table and the total in large type, the tiles under "Leave a
+  tip?", and a small teal Back at the foot. The share's (`ba` 2) foot holds "No tip" alone; Skip
+  shows only on the bill and the share. Each tile shows its percentage over its amount. The venue's
+  one to three rates come smallest first, then "Other amount" in a full-width row, which shows a
+  typed tip beside its words; Other amount's keypad keeps Done, with Back centred under it. Other
+  amount is offered on any positive total that can take a tip, alone when every rate rounds to
+  €0.00 (watcher, 14 Dec 03:38). A table's agreed rate shows highlighted and is announced as
+  "pressed", with no label, even when the venue's list no longer has it (watcher, 14 Dec 02:18 and
+  02:46). Held sideways (#5719, owner, 13 Dec): the venue's name, "Your share", the table's line and
+  the share on the left half; "Leave a tip?" over the rates across, with "Other amount" in a
+  full-width row under them, on the right half; four tiles sit in two rows of two. On an upright
+  phone, where the tips do not fit above the foot without scrolling, in this order: the tiles go
+  from 64 to 56 px; the venue's name goes, the tiles shrink to as little as 44 px and each amount
+  sits beside its percentage; the table's name is cut to one line ending in "…", over the guest number and the bill,
   which always show in full; and where the guest number and the bill need both lines, the table's
   name is not shown (screen readers still hear it). On an upright phone, when Pay's choices don't fit
   above the buttons, Pay keeps `ah` 2's order and sizes (56 px ways, 52 px Charge and Cash) and
@@ -1474,8 +1483,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Approved 1 Dec; `p1`'s columns again 5 Dec; on a phone, the shared row of
   "Dashboard lists on a phone" (above) replaces `p3`'s table (10 Dec).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
-  `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`.
-  Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov; Tips 4 Dec.
+  `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`;
+  the Payments card's suggested tips `mockups/2026-12-13-tip-rates/` S1–S3 (spec
+  `2026-12-13-a2045-tip-rates-design.md`, #5997): each rate's box has the number at its start and
+  "%" at its end, and the box at fault is also outlined in red (watcher, 14 Dec 02:18).
+  Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov; Tips 4 Dec; suggested tips
+  13 Dec.
 - **Languages card and Translations:** `mockups/2026-11-28-languages-split/` `2`–`9`. Spec:
   `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov.
 - **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
