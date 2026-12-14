@@ -682,7 +682,7 @@ it.each([
 it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
   const locale = "ca-ES-valencia";
   expect(tillText("equipment.scan_not_available", locale)).toBe(
-    "Este equipament no està disponible en este dispositiu.",
+    "L’equipament no està disponible en este dispositiu.",
   );
   expect(tillText("equipment.free_to_choose", locale)).toBe("Disponible per a triar");
   expect(tillText("device_sheet.caption", locale)).toContain("repetix si cal");

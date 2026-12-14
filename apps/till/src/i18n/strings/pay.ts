@@ -508,7 +508,7 @@ export const valencianPay = {
   "equipment.free_to_choose": "Disponible per a triar",
   "equipment.nfc_not_ours": "No s’ha pogut llegir este adhesiu com a equipament de Waitron.",
   "equipment.no_pickup_role": "Esta impressora no té cap funció assignada en agafar-la.",
-  "equipment.scan_not_available": "Este equipament no està disponible en este dispositiu.",
+  "equipment.scan_not_available": "L’equipament no està disponible en este dispositiu.",
   "equipment.scan_not_ours": "Este adhesiu no és d’equipament de Waitron.",
   "equipment.scan_not_printer": "Este adhesiu no és d’una impressora.",
   "equipment.scan_not_reader": "Este adhesiu no és d’un lector de targetes.",
