@@ -13,6 +13,7 @@ import {
   thousandthsToDecimal,
   contentLanguageCode,
   type Decimal,
+  formatQuantityName,
   perDishOptionQuantity,
   partyTablesName,
   type TicketGrouping,
@@ -83,9 +84,9 @@ export function extraLabel(
   locale: string,
   unitName?: string,
 ): string {
-  if (unitName !== undefined) return `${name} ${kitchenQuantityText(quantity, locale)} ${unitName}`;
+  if (unitName !== undefined) return `${kitchenQuantityText(quantity, locale)} ${unitName} ${name}`;
   const perDish = perDishOptionQuantity(quantity, dishQuantity);
-  return perDish > 1 ? `${name} x${perDish}` : name;
+  return perDish > 1 ? formatQuantityName(String(perDish), name) : name;
 }
 /**
  * Display numbers identify paper across reorders; positions order its group sections.

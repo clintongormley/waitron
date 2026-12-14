@@ -673,7 +673,7 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
   });
 
   // Fails if the fire ticket or the reprint ignores the venue's grouping setting.
-  it("prints Steak x3 as one 3 x entry under combined and three 1 x entries under separate, leaving the bill alone", async () => {
+  it("prints Steak x3 as one 3 × entry under combined and three 1 × entries under separate, leaving the bill alone", async () => {
     const v = await setupVenue();
     const steaksOn = (ticket: string) =>
       ticketLines(ticket).filter((text) => text.includes(DISHES.steak.kitchen));
@@ -688,7 +688,7 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
         .from(workingOrderLines)
         .where(eq(workingOrderLines.workingOrderId, tabId))
         .orderBy(asc(workingOrderLines.lineNo));
-    const three = (qty: string) => expect.stringMatching(new RegExp(`^${qty} .*x K-STEAK$`));
+    const three = (qty: string) => expect.stringMatching(new RegExp(`^${qty} × K-STEAK$`));
 
     const first = await seated(v);
     await submit(v, first.partyId, [{ release: "fire", lines: [line(v, "steak", "3")] }]);
@@ -748,7 +748,7 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
     });
     const hake = (quantity: string): GroupLine => ({ menuItemId: sold.hake, quantity });
     const ofDish = (ticket: string, kitchenName: string) =>
-      ticketLines(ticket).filter((text) => text.endsWith(`x ${kitchenName}`));
+      ticketLines(ticket).filter((text) => text.endsWith(` ${kitchenName}`));
 
     const first = await seated(v);
     await submit(v, first.partyId, [
@@ -764,9 +764,9 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
       },
     ]);
     const combined = (await printed(v)).at(-1)!;
-    expect(ofDish(combined, "K-HAKE")).toEqual(["350 g x K-HAKE", "350 g x K-HAKE"]);
-    expect(ofDish(combined, "K-STEAK")).toEqual([expect.stringMatching(/^2 .*x K-STEAK$/)]);
-    expect(ofDish(combined, "K-HAM")).toEqual(["0.375 kg x K-HAM"]);
+    expect(ofDish(combined, "K-HAKE")).toEqual(["350 g K-HAKE", "350 g K-HAKE"]);
+    expect(ofDish(combined, "K-STEAK")).toEqual([expect.stringMatching(/^2 × K-STEAK$/)]);
+    expect(ofDish(combined, "K-HAM")).toEqual(["0.375 kg K-HAM"]);
 
     await inTx((tx) => setStationPrinting(tx, { ticketGrouping: "separate" }));
     const second = await seated(v);
@@ -774,16 +774,16 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
       { release: "fire", lines: [hake("350"), line(v, "steak", "2")] },
     ]);
     const separate = (await printed(v)).at(-1)!;
-    expect(ofDish(separate, "K-HAKE")).toEqual(["350 g x K-HAKE"]);
+    expect(ofDish(separate, "K-HAKE")).toEqual(["350 g K-HAKE"]);
     expect(ofDish(separate, "K-STEAK")).toEqual([
-      expect.stringMatching(/^1 .*x K-STEAK$/),
-      expect.stringMatching(/^1 .*x K-STEAK$/),
+      expect.stringMatching(/^1 × K-STEAK$/),
+      expect.stringMatching(/^1 × K-STEAK$/),
     ]);
   });
 
   // Fails if identical lines of one group print as separate entries under the default.
   it.each(["fire", "hold"] as const)(
-    "prints three separate Steak lines as one 3 x entry by default (%s)",
+    "prints three separate Steak lines as one 3 × entry by default (%s)",
     async (release) => {
       const v = await setupVenue();
       const s = await seated(v);
@@ -796,7 +796,7 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
       expect(steaks.map((row) => row.quantity)).toEqual([1000, 1000, 1000]);
       const ticket = ticketLines((await printed(v)).at(-1)!);
       expect(ticket.filter((text) => text.includes(DISHES.steak.kitchen))).toEqual([
-        expect.stringMatching(/^3 .*x K-STEAK$/),
+        expect.stringMatching(/^3 × K-STEAK$/),
       ]);
     },
   );
@@ -931,8 +931,8 @@ describe("Fire now on one held dish", () => {
     expect(await firedTicketLineIds(s.partyId)).toEqual([...steaks, ...extras].sort());
     const tickets = (await printed(v)).slice(beforePrint);
     const corrections = tickets.filter((ticket) => ticket.includes("HOLD CHANGED")).join("\n");
-    expect(corrections).toContain("-2 x K-STEAK");
-    expect(corrections).toContain("-2 x K-PEPPER");
+    expect(corrections).toContain("-2 × K-STEAK");
+    expect(corrections).toContain("-2 × K-PEPPER");
     const fires = tickets.filter((ticket) => ticket.includes("*** FIRE ***"));
     expect(fires.filter((ticket) => ticket.includes("K-STEAK"))).toHaveLength(1);
     expect(fires.filter((ticket) => ticket.includes("K-PEPPER"))).toHaveLength(1);

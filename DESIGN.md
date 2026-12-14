@@ -646,7 +646,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
   takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
-  Cheese, reads `2 × Cheese`. Other screens and paper still write their own forms and move to it:
+  Cheese, reads `2 × Cheese`. Other screens still write their own forms and move to it:
   Last added's count for a dish no longer offered or a set menu's dish sold by the unit
   (`Paella ×2`), a set menu's count in Items Pay, and the extras on an ordinary set menu's bill,
   which show the name alone (A1913, #5993, #6011).

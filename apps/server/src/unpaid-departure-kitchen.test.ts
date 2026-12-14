@@ -465,7 +465,7 @@ describe("unpaid departure stops kitchen work", () => {
         .from(printJobs)
         .where(eq(printJobs.printerId, printerId));
       expect(job).toBeDefined();
-      expect(decodeTicket(job!.payload)).toContain("1 x BURG");
+      expect(decodeTicket(job!.payload)).toContain("1 × BURG");
       expect(
         await inTx(venue, (tx) =>
           runAgentOnce({
@@ -842,7 +842,7 @@ describe("unpaid departure stops kitchen work", () => {
       expect(slips).toHaveLength(stops ? 1 : 0);
       if (stops) {
         expect(slips[0]).toContain("OLIV");
-        expect(slips[0]).not.toContain("1 x PIZZA");
+        expect(slips[0]).not.toContain("1 × PIZZA");
       }
     },
   );
@@ -878,9 +878,9 @@ describe("unpaid departure stops kitchen work", () => {
       .filter((job) => !before.has(job.id))
       .map((job) => decodeTicket(job.payload));
     expect(slips).toHaveLength(1);
-    expect(slips[0]).toContain("1 x PIZZA");
-    expect(slips[0]!.split("\n").filter((line) => /^[0-9.,]+ x /.test(line))).toEqual([
-      "1 x PIZZA",
+    expect(slips[0]).toContain("1 × PIZZA");
+    expect(slips[0]!.split("\n").filter((line) => /^[0-9.,]+ × /.test(line))).toEqual([
+      "1 × PIZZA",
     ]);
     expect(slips[0]).not.toContain("HOLD");
   });
@@ -1000,7 +1000,7 @@ describe("unpaid departure stops kitchen work", () => {
         .filter((job) => !before.has(job.id))
         .map((job) => decodeTicket(job.payload));
       expect(slips).toHaveLength(1);
-      expect(slips[0]).toContain("1 x BURG");
+      expect(slips[0]).toContain("1 × BURG");
       await expect(serve(order.partyId, line!.id, "1")).rejects.toMatchObject({
         code: "party.not_open",
       });
@@ -1061,7 +1061,7 @@ describe("unpaid departure stops kitchen work", () => {
       .map((job) => decodeTicket(job.payload))
       .join("\n");
     expect(slips).not.toContain("OLIV");
-    expect(slips).not.toContain("3 x PIZZA");
+    expect(slips).not.toContain("3 × PIZZA");
     expect(slips).not.toContain("HOLD");
     expect(
       await venue.db

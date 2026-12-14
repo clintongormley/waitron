@@ -133,7 +133,7 @@ describe("a dish's extras children", () => {
       )
         .filter((job) => !beforeJobs.some((before) => before.id === job.id))
         .map((job) => decodeTicket(job.payload));
-      expect(changedJobs.join("\n")).toContain("+0.150 su x Ham");
+      expect(changedJobs.join("\n")).toContain("+0.150 su Ham");
       const rows = await tx.execute<{
         quantity: number;
         price_quantity: number;
@@ -165,7 +165,7 @@ describe("a dish's extras children", () => {
       )
         .filter((job) => !beforeNoteJobs.some((before) => before.id === job.id))
         .map((job) => decodeTicket(job.payload));
-      expect(noteJobs.join("\n")).toContain("+0.450 su x Ham");
+      expect(noteJobs.join("\n")).toContain("+0.450 su Ham");
     });
   });
 

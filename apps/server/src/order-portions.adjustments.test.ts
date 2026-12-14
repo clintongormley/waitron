@@ -3150,7 +3150,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     const result = await work();
     const jobs = (await inTx(venue, (tx) => tx.select().from(printJobs)))
       .filter((job) => !before.has(job.id))
-      .map((job) => printedLines(job.payload).filter((line) => / x /.test(line)));
+      .map((job) => printedLines(job.payload).filter((line) => / × /.test(line)));
     return { result, jobs };
   }
 
@@ -3274,7 +3274,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     };
   }
 
-  it("A803 portions: cancelling 2 of a row of three fired burgers removes the last two, records one cancel of 2 on the row's first portion, and prints one VOID 2 x BURG slip, as one line of three does", async () => {
+  it("A803 portions: cancelling 2 of a row of three fired burgers removes the last two, records one cancel of 2 on the row's first portion, and prints one VOID 2 × BURG slip, as one line of three does", async () => {
     const grouped = await groupedBill(burgerRow("3"));
     const portions = await portionsBill(burgerRow("3"));
     const [line] = await dishesNamed(grouped.billId, "Burger");
@@ -3293,7 +3293,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     );
 
     expect(today.jobs).toHaveLength(1);
-    expect(today.jobs[0]!.join("\n")).toContain("2 x BURG");
+    expect(today.jobs[0]!.join("\n")).toContain("2 × BURG");
     expect(row.jobs).toEqual(today.jobs);
     expect(await dishesNamed(portions.billId, "Burger")).toEqual([members[0]]);
     expect(await cancelRecord(portions.billId, members)).toEqual({
@@ -3352,7 +3352,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
       );
 
       expect(today.jobs).toHaveLength(1);
-      expect(today.jobs[0]!.join("\n")).toContain("2 x BURG");
+      expect(today.jobs[0]!.join("\n")).toContain("2 × BURG");
       expect(row.jobs).toEqual(today.jobs);
       expect(await dishesNamed(portions.billId, "Burger")).toEqual([members[0]]);
       const events = await inTx(venue, (tx) =>
@@ -3725,9 +3725,9 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
   });
 
   it.each([
-    { ticketGrouping: "combined", hold: false, burgerLines: ["3 x BURG"] },
-    { ticketGrouping: "separate", hold: false, burgerLines: ["1 x BURG", "1 x BURG", "1 x BURG"] },
-    { ticketGrouping: "separate", hold: true, burgerLines: ["1 x BURG", "1 x BURG", "1 x BURG"] },
+    { ticketGrouping: "combined", hold: false, burgerLines: ["3 × BURG"] },
+    { ticketGrouping: "separate", hold: false, burgerLines: ["1 × BURG", "1 × BURG", "1 × BURG"] },
+    { ticketGrouping: "separate", hold: true, burgerLines: ["1 × BURG", "1 × BURG", "1 × BURG"] },
   ] as const)(
     "Finish table keeps per-dish cancellations and prints one $ticketGrouping slip (held=$hold)",
     async ({ ticketGrouping, hold, burgerLines }) => {

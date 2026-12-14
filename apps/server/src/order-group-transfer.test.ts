@@ -123,15 +123,15 @@ describe("permanent group numbers on kitchen work", () => {
     const before = (await printed(v)).length;
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, into.tabId));
     const paper = (await printed(v)).slice(before).join("\n");
-    expect(paper).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n1 x K-STEAK");
-    expect(paper).toContain("GROUP 1 · Terrace 7 · MAINS\n1 x K-STEAK");
-    expect(paper).not.toContain("2 x K-STEAK");
+    expect(paper).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n1 × K-STEAK");
+    expect(paper).toContain("GROUP 1 · Terrace 7 · MAINS\n1 × K-STEAK");
+    expect(paper).not.toContain("2 × K-STEAK");
     const beforeMove = (await printed(v)).length;
     await move(v, into.partyId, [{ lineId: b.lineIds[0]!, quantity: "1" }], { groupId: a.id });
     const corrections = (await printed(v)).slice(beforeMove);
     expect(corrections).toHaveLength(2);
-    expect(corrections[0]).toContain("GROUP 1 · Terrace 7 · MAINS\n-1 x K-STEAK");
-    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n+1 x K-STEAK");
+    expect(corrections[0]).toContain("GROUP 1 · Terrace 7 · MAINS\n-1 × K-STEAK");
+    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n+1 × K-STEAK");
     const next = await submit(v, into.partyId, [{ release: "hold", lines: [line(v, "flan")] }]);
     expect(next.groups[0]).toMatchObject({ displayNumber: 2, numberPartyId: into.partyId });
     expect(next.groups[0]).not.toHaveProperty("numberPartyLabel");
@@ -191,7 +191,7 @@ describe("permanent group numbers on kitchen work", () => {
     expect(paper[0]).toContain("HOLD CHANGED");
     expect(paper[0]).toContain("GROUP 5 · DESSERTS\n");
     expect(paper[0]).not.toMatch(/^GROUP 3\b/m);
-    expect(paper[0]).toContain("+1 x K-FLAN");
+    expect(paper[0]).toContain("+1 × K-FLAN");
   });
 
   it("reprints permanent numbers in the changed firing order", async () => {
@@ -204,9 +204,9 @@ describe("permanent group numbers on kitchen work", () => {
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, s.tabId));
 
     const paper = (await printed(v)).slice(before).join("\n");
-    expect(paper).toContain("GROUP 5 · DESSERTS\n2 x K-FLAN");
-    expect(paper).toContain("GROUP 3 · STARTERS\n4 x K-OCTO");
-    expect(paper).toContain("GROUP 4 · MAINS\n2 x K-STEAK");
+    expect(paper).toContain("GROUP 5 · DESSERTS\n2 × K-FLAN");
+    expect(paper).toContain("GROUP 3 · STARTERS\n4 × K-OCTO");
+    expect(paper).toContain("GROUP 4 · MAINS\n2 × K-STEAK");
     expect(paper.indexOf("GROUP 5 · DESSERTS\n")).toBeLessThan(
       paper.indexOf("GROUP 3 · STARTERS\n"),
     );
@@ -229,8 +229,8 @@ describe("permanent group numbers on kitchen work", () => {
     const paper = (await printed(v)).slice(before).filter((p) => p.includes("K-FLAN"));
     expect(paper).toHaveLength(1);
     expect(paper[0]).toContain("GROUP 5 · DESSERTS\n");
-    expect(paper[0]).toContain("GROUP 5 · DESSERTS\n2 x K-FLAN");
-    expect(paper[0]).toContain("GROUP 3 · STARTERS\n4 x K-OCTO");
+    expect(paper[0]).toContain("GROUP 5 · DESSERTS\n2 × K-FLAN");
+    expect(paper[0]).toContain("GROUP 3 · STARTERS\n4 × K-OCTO");
     expect(paper[0]!.indexOf("GROUP 5 · DESSERTS\n")).toBeLessThan(
       paper[0]!.indexOf("GROUP 3 · STARTERS\n"),
     );
@@ -578,10 +578,10 @@ describe("a group split across bills of its party", () => {
       [
         ...(await billHead(v, s, s.tabId)),
         "GROUP 4 · MAINS",
-        `1 x ${DISHES.steak.kitchen}`,
-        `1 x ${DISHES.fish.kitchen}`,
+        `1 × ${DISHES.steak.kitchen}`,
+        `1 × ${DISHES.fish.kitchen}`,
       ],
-      [...(await billHead(v, s, checkId)), "GROUP 4 · MAINS", `1 x ${DISHES.steak.kitchen}`],
+      [...(await billHead(v, s, checkId)), "GROUP 4 · MAINS", `1 × ${DISHES.steak.kitchen}`],
     ]);
     const fired = sortedByBill(await dishTickets(s.partyId, v.productId.steak), s.tabId);
     expect(fired).toMatchObject([

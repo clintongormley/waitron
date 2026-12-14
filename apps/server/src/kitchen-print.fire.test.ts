@@ -201,7 +201,7 @@ describe("show the rest of the order", () => {
     const firstAt = (id: string) =>
       printedLines(result.first.find((job) => job.printerId === id)!.payload);
     expect(firstAt(result.grillPrinter).join(" ")).toContain(kitchenTicketWords("en").alsoOnOrder);
-    expect(firstAt(result.grillPrinter)).toContain(`1 x Chips — Fryer`);
+    expect(firstAt(result.grillPrinter)).toContain(`1 × Chips — Fryer`);
     expect(firstAt(result.fryerPrinter).join(" ")).not.toContain(
       kitchenTicketWords("en").alsoOnOrder,
     );
@@ -212,9 +212,9 @@ describe("show the rest of the order", () => {
     const grillReprint = printedLines(
       result.reprinted.find((job) => job.printerId === result.grillPrinter)!.payload,
     );
-    expect(grillReprint).toContain(`1 x Chips — Fryer`);
-    expect(grillReprint).toContain(`1 x Salad — Cold`);
-    expect(grillReprint).toContain(`1 x Dessert — Pastry ${kitchenTicketWords("en").onHold}`);
+    expect(grillReprint).toContain(`1 × Chips — Fryer`);
+    expect(grillReprint).toContain(`1 × Salad — Cold`);
+    expect(grillReprint).toContain(`1 × Dessert — Pastry ${kitchenTicketWords("en").onHold}`);
     expect(grillReprint.join(" ").match(/Also on this order/g)).toHaveLength(1);
     expect(grillReprint.filter((entry) => entry.includes("Chips — Fryer"))).toHaveLength(1);
     expect(grillReprint.join(" ")).not.toContain("Water");

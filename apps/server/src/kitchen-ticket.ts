@@ -16,6 +16,7 @@ import {
 } from "@waitron/printing";
 import {
   conjunctionList,
+  formatQuantityName,
   partyTablesName,
   stringToThousandths,
   thousandthsToDecimal,
@@ -207,8 +208,10 @@ export function kitchenQuantityText(qty: number | string, locale: string): strin
   return formatDecimalInput(String(qty).replace(/\.0+$/, ""), locale);
 }
 
-function itemLine(item: KitchenTicketItem, locale: string): string {
-  return `${kitchenQuantityText(item.qty, locale)}${item.unit ? ` ${item.unit}` : ""} x ${item.name}`;
+/** What comes before a dish's name: `2 × ` for a counted dish, `0,5 kg ` for a measured one. */
+function quantityPrefix(item: Pick<KitchenTicketItem, "qty" | "unit">, locale: string): string {
+  const amount = kitchenQuantityText(item.qty, locale);
+  return item.unit ? `${amount} ${item.unit} ` : formatQuantityName(amount, "");
 }
 
 /**
@@ -299,8 +302,8 @@ function emitItem(
   const text = (s: string, indent: number): void => {
     for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
   };
-  const prefix = `${sign}${kitchenQuantityText(item.qty, locale)}${item.unit ? ` ${item.unit}` : ""} x `;
-  text(`${sign}${itemLine(item, locale)}`, prepareText(prefix).length);
+  const prefix = `${sign}${quantityPrefix(item, locale)}`;
+  text(`${prefix}${item.name}`, prepareText(prefix).length);
   for (const modifier of item.modifiers ?? []) text(`  + ${modifier}`, 4);
   for (const ref of item.crossRefs ?? []) text(`  > ${ref}`, 4);
   if (item.note !== undefined && item.note !== "") {
@@ -539,7 +542,7 @@ export function formatKitchenTicket(
     const { alsoOnOrder: heading, onHold: held } = kitchenTicketWords(alsoOnOrder.locale);
     emitMarkedHeading(b, `-- ${heading} --`);
     for (const item of alsoOnOrder.items) {
-      const prefix = `${kitchenQuantityText(item.qty, alsoOnOrder.locale)}${item.unit ? ` ${item.unit}` : ""} x `;
+      const prefix = quantityPrefix(item, alsoOnOrder.locale);
       const line = `${prefix}${item.name} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
       for (const part of wrapText(prepareText(line), columns, prepareText(prefix).length)) {
         b.line(part);
