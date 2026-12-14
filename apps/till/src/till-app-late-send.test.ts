@@ -1680,6 +1680,17 @@ const heldOmelette = {
   ],
 };
 
+function numberedCheck(snapshot: unknown, dishes: unknown[] = []) {
+  return vi.fn().mockResolvedValue({
+    sends: true,
+    needsPreparation: true,
+    numbered: true,
+    stations: [],
+    deadEnds: [],
+    allergy: { snapshot, dishes },
+  });
+}
+
 /** Signs in at the counter under Breakfast; `held` retrieves `heldOmelette` first. Then adds
  * `products` from the Breakfast menu; nothing is marked yet. */
 async function counterBasket(
@@ -1748,22 +1759,16 @@ const integratedCard = () => ({
 });
 
 describe("counter pay", () => {
+  const party = {
+    answer: "allergies",
+    guests: [{ who: "May", allergens: { milk: {} }, note: null }],
+  };
   it.each([".pay", ".pay-card"])(
     "saves None before a zero-due Counter payment via %s",
     async (button) => {
       const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
       const el = await counterBasket(
-        {
-          parkOrder,
-          askSaleDeadEnds: vi.fn().mockResolvedValue({
-            sends: true,
-            needsPreparation: true,
-            numbered: true,
-            stations: [],
-            deadEnds: [],
-            allergy: { snapshot: null, dishes: [] },
-          }),
-        },
+        { parkOrder, askSaleDeadEnds: numberedCheck(null) },
         { products: [] },
       );
       const screen = counterScreen(el);
@@ -1800,15 +1805,7 @@ describe("counter pay", () => {
       { line: { kind: "working", id: "wol-omelette" }, guestIndex: 0 },
       { line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 },
     ];
-    emit(screen, "counter-bill-pay", {
-      allergy: {
-        party: {
-          answer: "allergies",
-          guests: [{ who: "May", allergens: { milk: {} }, note: null }],
-        },
-        ticks,
-      },
-    });
+    emit(screen, "counter-bill-pay", { allergy: { party, ticks } });
     await flush(el, 10);
     const saved = api.updateWorkingOrder!.mock.calls[0]![1];
     expect(
@@ -1823,28 +1820,9 @@ describe("counter pay", () => {
 
   it("saves the assigned guest on a numbered Counter order before opening Pay", async () => {
     const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
-    const el = await counterBasket({
-      parkOrder,
-      askSaleDeadEnds: vi.fn().mockResolvedValue({
-        sends: true,
-        needsPreparation: true,
-        numbered: true,
-        stations: [],
-        deadEnds: [],
-        allergy: {
-          snapshot: null,
-          dishes: [
-            {
-              name: "Omelette",
-              quantity: "1",
-              allergens: null,
-              extras: [],
-              line: { kind: "submitted", groupIndex: 0, lineIndex: 0 },
-            },
-          ],
-        },
-      }),
-    });
+    const line = { kind: "submitted", groupIndex: 0, lineIndex: 0 };
+    const dish = { name: "Omelette", quantity: "1", allergens: null, extras: [], line };
+    const el = await counterBasket({ parkOrder, askSaleDeadEnds: numberedCheck(null, [dish]) });
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
@@ -1852,8 +1830,8 @@ describe("counter pay", () => {
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
     await flush(el, 3);
     const patch = {
-      party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} }, note: null }] },
-      ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+      party,
+      ticks: [{ line, guestIndex: 0 }],
     };
     emit(sheet.querySelector("till-party-allergy-dialog")!, "allergy-confirm", { patch });
     await flush(el, 3);
@@ -2350,37 +2328,32 @@ const savedLateSends = () =>
   api.updateWorkingOrder!.mock.calls.map(([, request]) => request.lateSend);
 
 describe("counter pay of a partly paid order", () => {
-  it("offers only the new dish to the saved guest on returning to Pay", async () => {
-    const line = { kind: "submitted", groupIndex: 0, lineIndex: 1 };
-    const dish = { name: "Coffee", quantity: "1", allergens: {}, extras: [], line };
+  const parked = { kind: "working", id: "wol-omelette" };
+  const added = { kind: "submitted", groupIndex: 0, lineIndex: 1 };
+
+  async function payWithSavedGuest(addCoffee: boolean) {
+    const omelette = { name: "Omelette", quantity: "1", allergens: {}, extras: [], line: parked };
+    const coffee = { ...omelette, name: "Coffee", line: added };
+    const snapshot = {
+      answer: "allergies",
+      guests: [{ id: "g", who: "May", allergens: { milk: {} }, note: null }],
+      ticks: addCoffee ? [{ guestId: "g", workingLineId: parked.id, draftLineId: null }] : [],
+      revision: 1,
+    };
+    const dishes = addCoffee ? [omelette, coffee] : [omelette];
     const el = await counterBasket(
-      billPayment({
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
-          sends: true,
-          needsPreparation: true,
-          numbered: true,
-          stations: [],
-          deadEnds: [],
-          allergy: {
-            snapshot: {
-              answer: "allergies",
-              guests: [{ id: "g", who: "May", allergens: { milk: {} }, note: null }],
-              ticks: [{ guestId: "g", workingLineId: "wol-omelette", draftLineId: null }],
-              revision: 1,
-            },
-            dishes: [
-              { ...dish, name: "Omelette", line: { kind: "working", id: "wol-omelette" } },
-              dish,
-            ],
-          },
-        }),
-      }),
-      { products: ["Coffee"], held: true },
+      billPayment({ askSaleDeadEnds: numberedCheck(snapshot, dishes) }),
+      { products: addCoffee ? ["Coffee"] : [], held: true },
     );
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
     const editor = windowOf(el)?.shadowRoot?.querySelector("till-party-allergy-dialog")?.shadowRoot;
+    return { el, editor };
+  }
+
+  it("offers only the new dish to the saved guest on returning to Pay", async () => {
+    const { el, editor } = await payWithSavedGuest(true);
     expect(editor?.textContent).toContain("May");
     expect(editor?.textContent).toContain("Coffee");
     expect(editor?.textContent).not.toContain("Omelette");
@@ -2390,38 +2363,13 @@ describe("counter pay of a partly paid order", () => {
     editor!.querySelector<HTMLElement>("[data-primary]")!.click();
     await flush(el, 10);
     expect(api.updateWorkingOrder!.mock.calls[0]![1].allergy).toEqual({
-      ticks: [{ line, guestIndex: 0 }],
+      ticks: [{ line: added, guestIndex: 0 }],
     });
     expect(billPayDialog(el)).not.toBeNull();
   });
 
   it("offers an unassigned parked dish to a saved guest", async () => {
-    const line = { kind: "working", id: "wol-omelette" };
-    const el = await counterBasket(
-      billPayment({
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
-          sends: true,
-          needsPreparation: true,
-          numbered: true,
-          stations: [],
-          deadEnds: [],
-          allergy: {
-            snapshot: {
-              answer: "allergies",
-              guests: [{ id: "g", who: "May", allergens: { milk: {} }, note: null }],
-              ticks: [],
-              revision: 1,
-            },
-            dishes: [{ line, name: "Omelette", quantity: "1", allergens: {}, extras: [] }],
-          },
-        }),
-      }),
-      { products: [], held: true },
-    );
-    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
-    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-    await flush(el, 6);
-    const editor = windowOf(el)?.shadowRoot?.querySelector("till-party-allergy-dialog")?.shadowRoot;
+    const { editor } = await payWithSavedGuest(false);
     expect(editor?.textContent).toContain("Omelette");
     expect(editor?.textContent).toContain("May");
   });
@@ -2429,14 +2377,7 @@ describe("counter pay of a partly paid order", () => {
   it("goes straight to bill payment when the numbered order already answered None", async () => {
     const el = await counterBasket(
       billPayment({
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
-          sends: true,
-          needsPreparation: true,
-          numbered: true,
-          stations: [],
-          deadEnds: [],
-          allergy: { snapshot: { answer: "none", guests: [], ticks: [] }, dishes: [] },
-        }),
+        askSaleDeadEnds: numberedCheck({ answer: "none", guests: [], ticks: [] }),
       }),
       { products: [], held: true },
     );
