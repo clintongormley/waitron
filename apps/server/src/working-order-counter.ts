@@ -3,7 +3,6 @@ import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
-  billReopenings,
   withTransaction,
   workingOrders,
   workingOrderLines,
@@ -603,8 +602,6 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
         beforeRestore: workingOrders.beforeRestore,
-        // Joined, not a subquery per row: `history-read-plans.test.ts` pins this read's plan.
-        reopened: sql<boolean>`max(${billReopenings.id} is not null)`.mapWith(Boolean),
         readyAt: sql<
           string | null
         >`max(case when ${ticketItems.state} = 'ready' then ${ticketItems.readyAt} end)`,
@@ -614,10 +611,6 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       .from(workingOrders)
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-      .leftJoin(
-        billReopenings,
-        and(eq(billReopenings.workingOrderId, workingOrders.id), isNull(billReopenings.closedAt)),
-      )
       .where(inArray(workingOrders.id, waitingIds))
       .groupBy(workingOrders.id)
       .orderBy(workingOrders.openedAt, workingOrders.orderNumber);
@@ -714,7 +707,8 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
+        // A placed or settled bill holds no open reopening: reopening a bill sets it open.
+        ...(isUnansweredCopy({ ...row, reopened: false }) ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;

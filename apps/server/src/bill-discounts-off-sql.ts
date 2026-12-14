@@ -55,8 +55,8 @@ function scopeOf(scope: PendingScope | undefined): SQL {
 
 /**
  * Every open or placed bill that holds a pending discount and has no sale or is reopened, in
- * `scope` or venue-wide, worked out once by `workOutHeldBill`: the bills, and the working-out,
- * whose discounts the bill's owed figure (`storedOrderFigures`) takes off.
+ * `scope` or venue-wide, worked out once by `workOutHeldBill`, as `storedOrderFigures` works them
+ * out.
  */
 export async function readPendingOff(tx: Transaction, scope?: PendingScope): Promise<PendingOff> {
   // Starting from discounts bounds both joins to the bills and lines they name.
