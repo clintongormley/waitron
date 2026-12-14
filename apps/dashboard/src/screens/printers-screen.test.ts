@@ -5602,7 +5602,11 @@ it("opens a draggable printer row link and Close returns to its tab", async () =
   });
   await flush(el);
   const row = q(el, "[data-test=printer-row-p1]")!.closest("tr")!;
-  const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
+  const links = [
+    ...row.querySelectorAll<HTMLAnchorElement>(
+      'a[href]:not([aria-hidden="true"], dashboard-row-actions a)',
+    ),
+  ];
   expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
     ["/printers/view/printers/printer/p1", `${t("printers.open")}: Kitchen`],
   ]);
@@ -12379,7 +12383,9 @@ describe("Print test page in a printer's row menu", () => {
     });
     const menu = q(el, sel("print-test-page-p1"))!.closest("dashboard-row-actions")!;
     expect(
-      [...menu.querySelectorAll<HTMLElement>("wt-button")].map((button) => button.dataset.test),
+      [...menu.querySelectorAll<HTMLElement>("a[href], wt-button")].map(
+        (action) => action.dataset.test,
+      ),
     ).toEqual(["edit-printer-p1", "print-test-page-p1", "delete-printer-p1"]);
     expect(text(el, sel("print-test-page-p1"))).toBe(t("printers.print_test_page"));
     expect(isDisabled(el, "print-test-page-p1")).toBe(false);
@@ -12596,8 +12602,8 @@ describe("portable printers, their QR label and their NFC sticker", () => {
     [
       ...q(el, `[data-test="print-test-page-${id}"]`)!
         .closest("dashboard-row-actions")!
-        .querySelectorAll<HTMLElement>("wt-button"),
-    ].map((button) => button.dataset["test"]!.replace(`-${id}`, ""));
+        .querySelectorAll<HTMLElement>("a[href], wt-button"),
+    ].map((action) => action.dataset["test"]!.replace(`-${id}`, ""));
   async function mountPrinters(rows: Printer[]): Promise<PrintersScreen> {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({ listPrinters: vi.fn().mockResolvedValue(rows) }),
@@ -15192,7 +15198,7 @@ describe("one table for every printer", () => {
     rowOf(el, id).querySelector("dashboard-row-actions") as
       (HTMLElement & { label: string }) | null;
   const menuLabels = (el: PrintersScreen, id: string) =>
-    [...menuIn(el, id)!.querySelectorAll("wt-button")].map((b) => b.textContent!.trim());
+    [...menuIn(el, id)!.querySelectorAll("a[href], wt-button")].map((b) => b.textContent!.trim());
   const modal = (el: PrintersScreen) => q(el, "[data-test=printer-details-modal]")!;
   const inDetails = (el: PrintersScreen, sel: string) => deepQuery(modal(el), sel);
 
@@ -17871,7 +17877,9 @@ describe("Putting a printer on every station", () => {
     const { el } = await mounted();
     const menu = q(el, sel("every-station-p1"))!.closest("dashboard-row-actions")!;
     expect(
-      [...menu.querySelectorAll<HTMLElement>("wt-button")].map((button) => button.dataset.test),
+      [...menu.querySelectorAll<HTMLElement>("a[href], wt-button")].map(
+        (action) => action.dataset.test,
+      ),
     ).toEqual(["edit-printer-p1", "print-test-page-p1", "every-station-p1", "delete-printer-p1"]);
     expect(text(el, sel("every-station-p1"))).toBe(t("printers.every_station_dialog"));
   });
