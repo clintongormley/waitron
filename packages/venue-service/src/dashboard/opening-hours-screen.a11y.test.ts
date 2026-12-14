@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, onTestFinished, test } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { calendarRadios } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -180,9 +180,26 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     ],
     ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", false],
     ["the Year selection", "/opening-hours/view/year", "opening-hours-year", true],
+    [
+      "the Month selection on today's special day",
+      "/opening-hours/view/month/month/2026-12",
+      "opening-hours-month",
+      true,
+      true,
+    ],
     ["the Month selection", "/opening-hours/view/month/month/2026-12", "opening-hours-month", true],
     ["the Week selection", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", true],
-  ] as const)("%s", async (_state, path, view, selecting) => {
+  ] as const)("%s", async (_state, path, view, selecting, specialToday?: boolean) => {
+    if (view === "opening-hours-month" && selecting) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(specialToday ? "2026-12-14T12:00:00Z" : "2026-11-12T12:00:00Z"));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const before = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      onTestFinished(() => page.viewport(...before));
+    }
     setLocale("en");
     history.replaceState(null, "", path);
     const wrapper = await mountThemed("<div></div>", theme);
@@ -215,9 +232,14 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       expect(date.checked).toBe(true);
       if (view === "opening-hours-month") {
         const tile = date.closest("label")!;
+        expect(tile.getAttribute("aria-current")).toBe(specialToday ? "date" : null);
+        expect(date.value).toBe(specialToday ? "2026-12-14" : "2026-12-01");
         expect(getComputedStyle(tile.querySelector(".track")!).opacity).toBe("1");
-        expect(getComputedStyle(tile).borderTopColor).not.toBe("transparent");
-        expect(getComputedStyle(tile).boxShadow).toContain(getComputedStyle(tile).borderTopColor);
+        const style = getComputedStyle(tile);
+        const teal = theme === "light" ? "rgb(0, 115, 146)" : "rgb(113, 207, 235)";
+        const purple = theme === "light" ? "rgb(126, 63, 184)" : "rgb(195, 155, 240)";
+        expect(style.borderTopColor).toBe(specialToday ? purple : teal);
+        expect(style.boxShadow).toContain(teal);
       }
       expect(screen.shadowRoot!.querySelector("[data-test=selection-bar]")).not.toBeNull();
     }
