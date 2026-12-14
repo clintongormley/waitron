@@ -143,11 +143,8 @@ import {
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { diag } from "./diagnostics.js";
 import { TillProblemReport } from "./problem-report.js";
-import {
-  canRequestTransfer,
-  DepartmentTransferMonitor,
-  type TransferSnapshot,
-} from "./state/department-transfer-monitor.js";
+import { canRequestTransfer } from "./state/department-transfer-monitor.js";
+import { TillDepartmentTransferFlow } from "./screens/till-department-transfer-flow.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import { rememberOfflineLocale } from "./offline-locale.js";
 import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
@@ -271,7 +268,6 @@ import "./screens/till-table-order-screen.js";
 import { TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
-import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
@@ -776,7 +772,7 @@ export class TillApp extends LitElement {
       this.#unansweredPayments.size > 0 ||
       this.#unansweredWholePayments.size > 0 ||
       this.#unansweredRefund !== null ||
-      this.transferLocalCopies.length > 0 ||
+      this.#transfers.hasCopies ||
       this.#requestsOut()
     );
   }
@@ -859,137 +855,10 @@ export class TillApp extends LitElement {
     this.#pauseLive();
   };
 
-  #departmentTransfers?: DepartmentTransferMonitor;
-  #transferApi?: TillApi;
-  #transferViewRead = 0;
   /** What a change this app sent answered about its rooms, which a handheld's floor may not be
    * mounted to be told. */
   @state() private floorCarried: ReadonlyMap<string, CarriedRevision> = new Map();
   #counterRetrievals = new Map<object, string>();
-  @state() private transferSnapshot?: TransferSnapshot;
-  @state() private transferQueue: boolean | TransferEntry = false;
-  @state() private transferLocalCopies: { label: string; lines: OrderLine[] }[] = [];
-
-  #keepTransferLocalCopy(store: WorkingOrderStore, label: string): void {
-    this.transferLocalCopies = [
-      ...this.transferLocalCopies,
-      {
-        label,
-        lines: store.lines.map((line) => structuredClone(line)),
-      },
-    ];
-  }
-
-  #stopDepartmentTransfers(): void {
-    this.#transferViewRead++;
-    this.#departmentTransfers?.stop();
-    this.#departmentTransfers = undefined;
-    this.#transferApi = undefined;
-    this.transferSnapshot = undefined;
-    this.transferQueue = false;
-  }
-
-  #syncDepartmentTransfers(): void {
-    if (
-      !this.isConnected ||
-      this.operatorName === "" ||
-      this.#loginPending ||
-      this.deviceMode ||
-      !this.permissions.includes("payment.take")
-    ) {
-      this.#stopDepartmentTransfers();
-      return;
-    }
-    if (this.#departmentTransfers !== undefined && this.#transferApi === this.api) return;
-    this.#stopDepartmentTransfers();
-    const monitor = new DepartmentTransferMonitor({
-      api: this.api,
-      live: this.#live,
-      currentSource: () => this.#currentTransferTabId(),
-      changed: () => {
-        const previous = this.transferSnapshot;
-        const next = monitor.snapshot;
-        this.transferSnapshot = next;
-        if (!this.isConnected || this.operatorName === "" || !monitor.running) return;
-        const accepted = next.sent.filter(
-          (row) =>
-            row.status === "accepted" &&
-            row.currentDepartmentId !== row.sourceDepartmentId &&
-            !previous?.sent.some((old) => old.id === row.id && old.status === "accepted"),
-        );
-        for (const row of accepted) {
-          for (const [read, tabId] of this.#counterRetrievals)
-            if (tabId === row.tabId) this.#counterRetrievals.delete(read);
-          if (this.activeTabId === row.tabId) {
-            const draft = this.#tableDraft();
-            if (draft !== null && draft.lines.length > 0)
-              this.#keepTransferLocalCopy(draft, this.#orderPartyTitle());
-            this.#resetPartylessDraft();
-            this.#forgetParty();
-            if (this.#tableMenuActive()) this.#returnToFloor();
-          }
-          if (this.#store.persisted && this.#store.id === row.tabId) {
-            if (this.#store.dirty || this.#basketPayload() !== this.#basketBaseline)
-              this.#keepTransferLocalCopy(this.#store, this.#counterBillName() ?? "");
-            this.#stationChoices.dismiss();
-            this.#counterSends++;
-            this.#clearBasket();
-            this.counterLines = null;
-            this.collectFlow = undefined;
-          }
-        }
-        const received = previous?.incoming.some(
-          (old) => !next.incoming.some((row) => row.id === old.id),
-        );
-        if (accepted.length > 0 || received) void this.#refreshTransferViews();
-      },
-      onAccessLost: (code) => {
-        if (
-          code === "department_transfer.not_allowed" ||
-          code === "device.forbidden_action" ||
-          code === "authorization.not_permitted"
-        )
-          this.#stopDepartmentTransfers();
-        else void this.#onLogout();
-      },
-    });
-    this.#transferApi = this.api;
-    this.#departmentTransfers = monitor;
-    monitor.watchDepartment();
-    monitor.start();
-  }
-
-  #currentTransferTabId(): string | undefined {
-    if (this.#tableMenuActive() || this.drill !== undefined) return undefined;
-    return this.#activeTab() === "counter" &&
-      this.stage === "order" &&
-      this.#store.persisted &&
-      !this.#store.kitchenNoteScopeKey.startsWith("party:")
-      ? this.#store.id
-      : undefined;
-  }
-
-  async #refreshTransferViews(): Promise<void> {
-    const read = ++this.#transferViewRead;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const replaced = () =>
-      read !== this.#transferViewRead || session !== this.#operatorSession || api !== this.api;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const tablesRead = this.#floorRead.startTablesRead();
-    try {
-      const tables = await api.getTablesState({ signal: limit.signal });
-      if (replaced()) return;
-      this.#floorRead.applyTables(tablesRead, tables);
-    } catch {
-      if (replaced()) return;
-    } finally {
-      limit.done();
-    }
-    if (replaced()) return;
-    await this.#counterListRefresh.refreshAfterTransfer(replaced);
-  }
-
   smallScreen: boolean | undefined;
   #deviceKind: DeviceKind = "pos";
 
@@ -1226,7 +1095,7 @@ export class TillApp extends LitElement {
     window.addEventListener("pageshow", this.#resumeLive);
     this.addEventListener("hold-reload", this.#onHoldReload);
     void this.sessionActivity.start();
-    this.#syncDepartmentTransfers();
+    this.#transfers.sync();
     this.#equipmentFlow.syncNfc();
     this.#tableSplit.resumeRefusalReads();
   }
@@ -1253,7 +1122,7 @@ export class TillApp extends LitElement {
     this.#documentDelivery.stopDeliveryReread();
     this.#customerChange.close();
     this.#stopPendingReread();
-    this.#stopDepartmentTransfers();
+    this.#transfers.stop();
     this.#partylessScope?.dispose();
     this.#partylessScope = undefined;
     this.#partylessUnsubscribe?.();
@@ -3401,7 +3270,7 @@ export class TillApp extends LitElement {
       this.#tableSplit.endSplitRefusalReads();
     }
     if (changed.has("api") || changed.has("operatorName") || changed.has("permissions"))
-      this.#syncDepartmentTransfers();
+      this.#transfers.sync();
     if (
       changed.has("formFactor") ||
       changed.has("capabilities") ||
@@ -3468,7 +3337,7 @@ export class TillApp extends LitElement {
   async #startBoot(from: KitchenScreenKind | undefined, chooseDevice: boolean): Promise<void> {
     this.#menuOffers.forgetZoneOffers();
     this.#ownTime.stopClocking();
-    this.#stopDepartmentTransfers();
+    this.#transfers.stop();
     this.#battery?.stop();
     this.#equipmentFlow.stopPinScreenPoll();
     this.#kitchenSetupPoll.stop();
@@ -3764,7 +3633,7 @@ export class TillApp extends LitElement {
       );
       this.#giveBackSession = new GiveBackSession(this.#tenderRefundScope, this.api);
     }
-    this.#stopDepartmentTransfers();
+    this.#transfers.stop();
     this.#ownTime.stopClocking();
     this.#ownTime.clearClockAccessLost();
     this.#ownTime.clearClockedOut();
@@ -3907,7 +3776,7 @@ export class TillApp extends LitElement {
     if (tableToResume === undefined) this.#tableDraftFlow.resume();
     if (switched) this.#deviceSettings.endProfileSwitch();
     this.permissions = permissions;
-    this.#syncDepartmentTransfers();
+    this.#transfers.sync();
     this.errorKey =
       offerLoadFailed === false || (this.formFactor === "till" && this.deviceZonesUnread)
         ? !this.#counterPlacement.hasPlaceEditLock()
@@ -6191,7 +6060,7 @@ export class TillApp extends LitElement {
   #recordProfileSwitch(session: number): void {
     if (session === this.#operatorSession) {
       this.#ownTime.stopClocking();
-      this.#stopDepartmentTransfers();
+      this.#transfers.stop();
     }
     this.#equipmentFlow.invalidateReads();
   }
@@ -7877,6 +7746,51 @@ export class TillApp extends LitElement {
     this.lateSendWindow = prompt;
   };
 
+  readonly #transfers = new TillDepartmentTransferFlow({
+    host: this,
+    store: this.#store,
+    floorRead: this.#floorRead,
+    counterListRefresh: this.#counterListRefresh,
+    presentLateSend: this.#presentLateSend,
+    live: () => this.#live,
+    operatorName: () => this.operatorName,
+    mayWatch: () =>
+      !this.#loginPending && !this.deviceMode && this.permissions.includes("payment.take"),
+    operatorSession: () => this.#operatorSession,
+    counterOrderShown: () => {
+      if (this.#tableMenuActive() || this.drill !== undefined) return false;
+      return this.#activeTab() === "counter" && this.stage === "order";
+    },
+    sourceTransferred: (sourceId) => {
+      for (const [read, tabId] of this.#counterRetrievals)
+        if (tabId === sourceId) this.#counterRetrievals.delete(read);
+      if (this.activeTabId === sourceId) {
+        const draft = this.#tableDraft();
+        if (draft !== null && draft.lines.length > 0)
+          this.#transfers.keepCopy(draft, this.#orderPartyTitle());
+        this.#resetPartylessDraft();
+        this.#forgetParty();
+        if (this.#tableMenuActive()) this.#returnToFloor();
+      }
+      if (this.#store.persisted && this.#store.id === sourceId) {
+        if (this.#store.dirty || this.#basketPayload() !== this.#basketBaseline)
+          this.#transfers.keepCopy(this.#store, this.#counterBillName() ?? "");
+        this.#stationChoices.dismiss();
+        this.#counterSends++;
+        this.#clearBasket();
+        this.counterLines = null;
+        this.collectFlow = undefined;
+      }
+    },
+    counterBillName: () => this.#counterBillName(),
+    serviceZones: () => this.deviceZoneSelection?.zones ?? this.profileServiceZones,
+    logout: () => void this.#onLogout(),
+    inShell: () => this.#inShell(),
+  });
+  private get transferSnapshot() {
+    return this.#transfers.snapshot;
+  }
+
   /** A Pay path awaits this before its `finally`, so `submitting` stays set while the managers are
    * read: a second Pay tap meanwhile cannot open the late-send window under the PIN dialog. */
   async #askLateSendApproval(
@@ -9407,7 +9321,7 @@ export class TillApp extends LitElement {
     this.#clearTenderRefundSession();
     this.#ownTime.stopClocking();
     this.#readerPayments.clear();
-    this.#stopDepartmentTransfers();
+    this.#transfers.stop();
     this.#resetPartylessDraft();
     this.leave.forceReset();
     this.#tableDraftFlow.forgetCandidateScope();
@@ -11863,8 +11777,7 @@ export class TillApp extends LitElement {
   }
 
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
-    const transfers =
-      this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming : undefined;
+    const transfers = this.#transfers.incoming;
     if (tab === "counter") {
       const bill = this.#menuOffers.currentCounterSetMenuBill;
       const copies = this.#menuOffers.counterOffers.ordering(bill);
@@ -11902,7 +11815,7 @@ export class TillApp extends LitElement {
         .counterFloor=${this.showCounterFloor}
         .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
-        .canTransfer=${canRequestTransfer(this.#currentTransferTabId(), this.transferSnapshot?.sent)}
+        .canTransfer=${canRequestTransfer(this.#transfers.currentTabId, this.transferSnapshot?.sent)}
         .live=${this.#live}
         .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
         .tables=${this.tables}
@@ -12636,16 +12549,8 @@ export class TillApp extends LitElement {
     const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const conflicts = this.billEditConflicts;
-    const transferCopy = this.transferLocalCopies[0];
     return html`
-      ${this.leave.confirmation()}
-      ${
-        transferCopy && this.#inShell()
-          ? transferLocalCopy(transferCopy, () => {
-              this.transferLocalCopies = this.transferLocalCopies.slice(1);
-            })
-          : nothing
-      }
+      ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
       ${this.#waitingKitchenNote.renderWaitingKitchenNote()}
       ${this.#ownTime.renderAttendanceEditors()} ${this.#ownTime.renderClockOut()}
       ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
@@ -13231,19 +13136,9 @@ export class TillApp extends LitElement {
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
-                          .floorTransferActionable=${
-                            transfers !== undefined &&
-                            (transfers.receivingAllowed === undefined ||
-                              transfers.error !== undefined ||
-                              transfers.incoming.length > 0 ||
-                              transfers.sent.some(({ status }) => status === "pending") ||
-                              transfers.notifications.length > 0 ||
-                              this.#currentTransferTabId() !== undefined)
-                          }
-                          @open-transfers=${(event: CustomEvent<TransferEntry | null>) => {
-                            this.transferQueue = event.detail ?? true;
-                          }}
-                          .transferCount=${transfers?.receivingAllowed === true ? transfers.incoming.length : undefined}
+                          .floorTransferActionable=${this.#transfers.actionable}
+                          @open-transfers=${this.#transfers.open}
+                          .transferCount=${this.#transfers.incoming?.length}
                           .loadLocales=${this.#loadLocales}
                           @screen-select=${(
                             e: CustomEvent<{ screen: BuiltInScreen; counterFloor?: boolean }>,
@@ -13270,30 +13165,8 @@ export class TillApp extends LitElement {
                           }}
                         >
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
-                          ${
-                            this.transferSnapshot === undefined
-                              ? nothing
-                              : html`<till-department-transfers
-                                  .currentTabId=${this.#currentTransferTabId()}
-                                  .currentTabLabel=${this.#counterBillName() ?? ""}
-                                  .serviceZones=${this.deviceZoneSelection?.zones ?? this.profileServiceZones}
-                                  @transfer-changed=${() => this.#departmentTransfers?.refresh()}
-                                  @refresh-transfers=${() => this.#departmentTransfers?.refresh()}
-                                  .api=${this.api}
-                                  .snapshot=${this.transferSnapshot}
-                                  .showLateSendPrompt=${this.#presentLateSend}
-                                  .open=${this.transferQueue !== false}
-                                  .entry=${typeof this.transferQueue === "object" ? this.transferQueue : undefined}
-                                  @close-transfers=${() => (this.transferQueue = false)}
-                                  @dismiss-transfer=${(
-                                    event: CustomEvent<{ requestId: string }>,
-                                  ) => {
-                                    event.stopPropagation();
-                                    this.#departmentTransfers?.dismiss(event.detail.requestId);
-                                  }}
-                                ></till-department-transfers>`
-                          }
-                          ${this.#renderDrawerDialog()} ${this.#activeTabBody(openingScreen)}
+                          ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
+                          ${this.#activeTabBody(openingScreen)}
                           ${this.#findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
