@@ -463,7 +463,9 @@ Motion is functional only. A notice fades over 400ms. Rows in reorderable tables
 900ms, and urgency pulses at the two speeds above. Changing zone on the till's floor slides the plans
 over `--wt-duration-page` (400ms) for a whole width, and a swipe let go carries on from where the
 finger left it; a zone picked from the zone list changes at once, as does every change with reduced
-motion.
+motion. Paging into a counter opens its list once it has loaded, with no slide; paging away from a
+counter's list changes at once (the A2043-2 plan, cleared by the watcher 14 Dec 2026; not an owner
+decision).
 
 A till sheet comes in over `--wt-duration-move` (150ms), fast then slowing (`ease-out`), and the
 frost fades in with it:
@@ -1154,8 +1156,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
   Later words win for the zone sheet: the Counter entry, board `c4`; and for `key.html`, at every
   width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9. The two zone arrows
-  stand at the ends of the paging dots, above the bottom bar, on every floor page, not halfway up
-  the map (owner, 10 Dec). Splitting a table (`split.html`) has no "T8 takes…",
+  stand at the ends of the paging dots, above the bottom bar, on every floor page and on a
+  counter's list, not halfway up the map (owner, 10 Dec; the counter's list, 13 Dec 2026, A2043). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
   "+€x" for a paid addition (owner, 11 Dec).
 - **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; not yet: one row per table in the jobs list):**
@@ -1373,7 +1375,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     muted, then the dot of its most urgent late order, in line with the seating areas' dots.
     All zones gives each counter a card (name with ›, its alert's dot, Ready with the
     ready orders' numbers and names, Preparing, Parked, a zero muted). The swipe and arrow loop
-    starts at All zones, then the rooms; counters are not in it.
+    runs All zones, the seating areas, then the counters, and wraps round. A counter's list draws
+    the floor's paging dots above its bottom bar, under New order, with the two arrows at their
+    ends on a phone and the dots alone on a wide till; its order screen draws neither (owner,
+    13 Dec 2026, A2043). On a phone the list's foot is New order on its white band, then a grey
+    strip with the dots and arrows, then the bottom bar (owner, 14 Dec 2026, "As built").
   - **Paper** (`c5`): on a counter paid first with numbered tickets, one piece of paper: the
     number slip, a partial cut, then the receipt, unchanged, its Veri\*Factu QR at its top. The slip prints alone at Send on a counter paid
     afterwards, and when the receipt is emailed.
