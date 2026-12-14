@@ -1,4 +1,4 @@
-import type { FloorMapFill, FloorMapOutline, FloorMapPulse } from "@waitron/ui";
+import type { FloorCueIcon, FloorMapFill, FloorMapOutline, FloorMapPulse } from "@waitron/ui";
 import type { StringKey } from "../i18n/strings.js";
 import type { MapKind } from "./floor-look.js";
 
@@ -35,6 +35,12 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
     kinds: ["fire", "unavailable", "table-warning"],
   },
   { fill: "danger", label: "floor.forgotten", pulse: "forgotten", kinds: ["forgotten"] },
+];
+
+/** The small grey icons at the end of a floor list row, each in the words of the job it marks. */
+export const KEY_ICONS: readonly { icon: FloorCueIcon; label: StringKey }[] = [
+  { icon: "floor-held", label: "floor.job_held" },
+  { icon: "floor-unsent", label: "floor.job_not_sent" },
 ];
 
 export const KEY_BORDERS: readonly KeyBorder[] = [

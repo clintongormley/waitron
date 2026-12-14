@@ -43,7 +43,27 @@ const rowSaying = (el: TillFloorKey, words: string) =>
     (row) => (row.lastElementChild as HTMLElement).innerText.split("\n")[0] === words,
   )!;
 
+const icons = (el: TillFloorKey) =>
+  [...root(el).querySelectorAll('[data-floor-key-group="icons"] [data-floor-key-icon]')].map(
+    (item) => [item.querySelector("wt-icon")!.getAttribute("name"), text(item)],
+  );
+
 describe("till-floor-key", () => {
+  it("ends with one Icons line saying what a list row's small grey icons mean", async () => {
+    const { el, host } = await mountWidget<TillFloorKey>("till-floor-key", {});
+    host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+    await openKey(el);
+    expect(icons(el)).toEqual([
+      ["floor-held", "Held"],
+      ["floor-unsent", "Not sent"],
+    ]);
+    const line = root(el).querySelector('[data-floor-key-group="icons"]')!;
+    const items = [...line.querySelectorAll("[data-floor-key-icon]")];
+    expect(items[0]!.getBoundingClientRect().top).toBe(items[1]!.getBoundingClientRect().top);
+    for (const item of items)
+      expect(getComputedStyle(item.querySelector("wt-icon")!).color).toBe("rgb(7, 8, 9)");
+  });
+
   it("shows a Key button and no sheet until it is pressed", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     expect(text(keyButton(el))).toBe("Key");
@@ -116,6 +136,7 @@ describe("till-floor-key", () => {
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colours",
       "Borders",
+      "Icons",
     ]);
     expect(rowsOf(el, "colours").map(text)).toEqual([
       "Free",
@@ -143,6 +164,11 @@ describe("till-floor-key", () => {
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colores",
       "Bordes",
+      "Iconos",
+    ]);
+    expect(icons(el)).toEqual([
+      ["floor-held", "En espera"],
+      ["floor-unsent", "Sin enviar"],
     ]);
     const colours = rowsOf(el, "colours").map(text);
     expect(colours).toContain("Ocupada, sin tareas");
