@@ -1400,7 +1400,7 @@ export class BoxStatusScreen extends LitElement {
           ? this.networkState === "failed"
             ? this.#boxUnreachable()
               ? nothing
-              : html`<div data-test="network-load-error">
+              : html`<div class="load-error" data-test="network-load-error">
                   ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
                 </div>`
             : this.#networkRead.render("box-network-loading", !this.#healthPending)

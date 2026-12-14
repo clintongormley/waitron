@@ -63,7 +63,7 @@ export const catalanBoxStatus = {
   "box_status.network.disconnected": "Sense connexió",
   "box_status.network.no_address": "No s’ha indicat l’adreça",
   "box_status.network.not_reported": "Sense dades",
-  "box_status.network.failed": "No s’ha pogut llegir l’estat de la xarxa.",
+  "box_status.network.failed": "No s’ha pogut carregar la xarxa.",
   "box_status.network.guide": "Guia de xarxa",
   "box_status.legend":
     "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
