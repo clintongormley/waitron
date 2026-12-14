@@ -324,15 +324,9 @@ export interface TableState {
   }[];
   pendingToServe: number;
   readyToServe: number;
-  /**
-   * The worst age band across the unserved lines fired to, or waiting for the pass at, a kitchen
-   * station (not made here) of every bill of the party's family that is not abandoned, paid ones
-   * included (a held dish does not age here); `"fresh"` for a free table. Only the REDUCED band is
-   * sent, not the per-line ages and thresholds, so the floor cannot re-derive it locally: it is
-   * fixed until the next `getTablesState` fetch.
-   */
+  /** The floor alert for the worst kitchen wait, fixed until the next getTablesState read. */
   timingBand: TimingBand;
-  /** The oldest dish in `timingBand`, when it is warmer than fresh. */
+  /** The oldest dish in the kitchen's worst band. */
   waitingSince?: string;
   waitingStationName?: string;
   /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
@@ -411,8 +405,23 @@ export class FloorApi extends InvoiceDeliveryApi {
     return this.#request<FloorZone[]>("/api/zones", "GET", undefined, options.signal);
   }
   /** The live-floor occupancy read-model → `GET /api/tables/state`, one row per active table. */
-  getTablesState(options: ReadOptions = {}): Promise<TableState[]> {
-    return this.#request<TableState[]>("/api/tables/state", "GET", undefined, options.signal);
+  async getTablesState(options: ReadOptions = {}): Promise<TableState[]> {
+    const tables = await this.#request<TableState[]>(
+      "/api/tables/state",
+      "GET",
+      undefined,
+      options.signal,
+    );
+    // A station calls its warm threshold “Late after”. The floor uses overdue for amber Late
+    // and reserves warm for Food on its way when the wait has no station.
+    for (const table of tables) {
+      if (table.waitingStationName === undefined || table.timingBand !== "warm") continue;
+      table.timingBand = "overdue";
+      for (const signal of table.signals) {
+        if (signal.kind === "long_wait" && signal.band === "warm") signal.band = "overdue";
+      }
+    }
+    return tables;
   }
   moveDelivery(sourceId: string, orderId: string, targetId: string): Promise<void> {
     return this.#request(`/api/tables/${sourceId}/move-delivery`, "POST", { orderId, targetId });

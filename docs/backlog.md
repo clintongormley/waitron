@@ -486,9 +486,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   A1974 PR 3; it changes how bills move.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
-- **The floor's Late does not match the kitchen's "Late after" setting (found reviewing A1974 PR 2,
-  #5888).** With "Late after 5" set, the floor still shows "Food on its way" at 5 minutes.
-
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   menus that slide back out when closed, menu sections that say what they hold, and no
   table-shortcut band. Drawn and approved; the plan is in the detail.
