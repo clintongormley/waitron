@@ -1,0 +1,23 @@
+# C125-4b-2 · Till schedule and department wording
+
+## Reuse search
+
+- `rg -n '"(schedule|department_transfer)\.' apps/till/src/i18n` finds **El meu horari** and **traspàs/compte** in `strings/sign-in.ts` and `strings/floor.ts`. Keep those entries and use their terms on the screens. Fill the missing keys through the typed catalogue, `t()` and the existing Valencian → Catalan fallback. `help-strings.ts` owns the transfers menu explanation.
+- `rg -n 'formatScheduledShift|formatDateRange|hoursText|absenceKindName' apps/till/src packages/workforce/src/hours-ui apps/dashboard/src` finds the shared shift and date formatters and the existing attendance author wording. Keep them. Workforce and Venue Service supply the refusal codes that the till words in `codes.ts`. Check the Dashboard's absence terms with Lane K for consistency. The till reads its own schedule labels, so it needs no Dashboard import.
+
+## Result and current design
+
+Staff can preview My schedule, including shift cover and time off, and Department transfers, including requests, incoming tabs and refusal messages, in both languages under [C125 stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). The owner chose Catalan and Valencian together on 30 November. Lane H owns Equipment and kitchen. Lane K owns Dashboard and enabling the languages. Trading, saved names and permissions keep their present behaviour.
+
+- **My schedule.** [Current drawings](../../../DESIGN.md#current-drawings) and [Layout](../../../DESIGN.md#layout) use the built screen and [one-of-each Round 10](../specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811), with the owner's 7 December full-width decision and the watcher's 13 December sticky bar (#5912). No separate schedule frame is listed.
+- **Department transfers.** Keep the built list and forms. Failed reads use `option-F.png` version A, [Couldn't load](../../../DESIGN.md#couldnt-load), approved 7 December. The 13 December #5913 implementation records the transfer-specific placement and Save rules.
+- **Pieces used.** `screens/till-schedule-screen.ts` keeps `wt-top-bar`, its lists, `wt-combobox`, `wt-input`, `wt-button` and `wt-form-actions`. `widgets/department-transfers.ts` keeps `wt-dialog`, its lists, `wt-combobox`, `wt-textarea`, `wt-button`, `wt-form-actions` and `order-counts.ts`. Both keep `widgets/first-read-notice.ts` and their existing field and form refusals. Use `formatScheduledShift`, `formatDateRange` and `formatRecentMinute` for dates and times, and the existing quantity, tab and product formatters for transfer details.
+
+## Build and verify
+
+1. In `scripts/staff-catalogues.test.ts`, add Catalan and inherited Valencian parity for the `schedule.*`, `department_transfer.*` and `help.more.transfers` text. Cover existing till messages for swap, missing shift, overlapping absence and department refusals in `codes.ts`. Run `pnpm exec vitest run scripts/staff-catalogues.test.ts` and see the missing wording before editing catalogues.
+2. In `till-schedule-screen.test.ts`, first reproduce English fallback on a rendered absence kind/status and keep the overnight shift assertion. In `department-transfers.sender.test.ts`, first reproduce fallback on the receiving-desk refusal and check the chosen venue department name stays visible. Compare visible copy with the expected regional words, independent of the lookup under test. Run both with `pnpm --filter @waitron/till exec vitest run`, in both staged locales, restoring the locale after each case.
+3. Add missing wording in `apps/till/src/i18n/strings/schedule-and-transfers.ts`, wire it in `strings.ts`, and fill `help-strings.ts` and `codes.ts`. Follow shift, time-off, account and transfer terms already in the product and record sources for new terms. Keep the existing refusal placements and describe what failed. Rerun parity and Chromium checks.
+4. Capture both screens in both locales, themes and phone/wide layouts for Lane P. Seed people assigned to built-in roles and to custom **Personal** and **Responsable** roles in a disposable venue. Check sign-in, approval/admin and staff/schedule pickers for person names and eligibility, and My hours author labels for what the person did. Record any displayed role-name collision as a release failure for Lane K. See the [earlier Till plan](2026-12-08-h-c125-4b-till-languages.md). Update `docs/backlog.md` and `docs/backlog/languages.md` with what is staged. Finish and land after the picture review and current-head CI.
+
+Expected size is 105–180 added wording and wiring lines and 30–65 added test lines, plus the backlog notes.
