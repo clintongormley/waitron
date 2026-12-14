@@ -12,7 +12,7 @@ function retryIn(root: ParentNode, ...panels: string[]): HTMLElement | null {
   );
 }
 
-/** When the focused Try again in `panel` is gone, focus moves to the same panel's Try again drawn
+/** When focus has left the Try again in `panel`, focus moves to the same panel's Try again drawn
  * in its place; else to the page panel's Try again if that panel took over the still-failing read;
  * from the page's panel, to a Try again left in the alerts' or network's own panel; otherwise to its
  * section's heading, or the page's when that is gone. */
