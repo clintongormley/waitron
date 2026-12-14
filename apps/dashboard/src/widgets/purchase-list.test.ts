@@ -67,7 +67,7 @@ describe("purchase-list", () => {
       "[data-test=edit-pi-1]",
     )!;
     expect(trigger.variant).toBe("secondary");
-    const inner = trigger.shadowRoot!.querySelector("button")!;
+    const inner = trigger.shadowRoot!.querySelector("a")!;
     const primary = tokenColour(trigger.shadowRoot!, "--wt-color-primary");
     const primaryText = tokenColour(trigger.shadowRoot!, "--wt-color-primary-text");
     const red = dangerColour(trigger.shadowRoot!);
@@ -188,19 +188,29 @@ describe("purchase-list", () => {
     const actions = vi.fn();
     el.addEventListener("edit-purchase", actions);
     el.addEventListener("delete-purchase", actions);
-    const openPurchase = row.querySelector("button.row-activate")!;
+    const openPurchase = row.querySelector("a.row-activate")!;
+    expect(openPurchase?.getAttribute("href")).toBe("/purchases/purchase/b");
     expect(openPurchase).toHaveAccessibleName(
       `${t("action.edit", "es-ES")}: Westfield Distribution Ltd`,
     );
     await userEvent.click(openPurchase);
     expect(actions).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: "edit-purchase", detail: { id: "b" } }),
+      expect.objectContaining({
+        type: "edit-purchase",
+        detail: expect.objectContaining({ id: "b" }),
+      }),
+    );
+    expect(menu.querySelector("a[data-test=edit-b]")?.getAttribute("href")).toBe(
+      "/purchases/purchase/b",
     );
     for (const event of ["edit", "delete"]) {
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       await userEvent.click(menu.querySelector(`[data-test=${event}-b]`)!);
       expect(actions).toHaveBeenLastCalledWith(
-        expect.objectContaining({ type: `${event}-purchase`, detail: { id: "b" } }),
+        expect.objectContaining({
+          type: `${event}-purchase`,
+          detail: expect.objectContaining({ id: "b" }),
+        }),
       );
     }
     expect(actions).toHaveBeenCalledTimes(3);
@@ -215,11 +225,31 @@ describe("purchase-list", () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice({ id: "pi-42" })],
     });
-    const detail = new Promise<{ id: string }>((resolve) =>
-      el.addEventListener("edit-purchase", (e) => resolve((e as CustomEvent).detail)),
-    );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-42]")!.click();
-    expect((await detail).id).toBe("pi-42");
+    const edit = el.shadowRoot!.querySelector("[data-test=edit-pi-42]")!;
+    const link = edit.shadowRoot!.querySelector("a")!;
+    expect(link?.getAttribute("href")).toBe("/purchases/purchase/pi-42");
+    const opened: unknown[] = [];
+    el.addEventListener("edit-purchase", (event) => opened.push((event as CustomEvent).detail));
+    await userEvent.click(link);
+    expect(opened).toEqual([expect.objectContaining({ id: "pi-42" })]);
+  });
+
+  it("leaves Ctrl-click on wide Edit to the browser", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+    const open = vi.fn();
+    el.addEventListener("edit-purchase", open);
+    const click = new MouseEvent("click", {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      ctrlKey: true,
+    });
+    edit.dispatchEvent(click);
+    expect(open).not.toHaveBeenCalled();
+    expect(click.defaultPrevented).toBe(false);
   });
 
   function del(el: PurchaseList, id: string): HTMLElement {

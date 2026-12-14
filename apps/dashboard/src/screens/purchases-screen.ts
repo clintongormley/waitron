@@ -1,7 +1,13 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  DialogEntryHistory,
+  UrlStateController,
+  baseStyles,
+  navigationGuardFor,
+  pageTitleStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -21,6 +27,8 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/purchase-list.js";
+import type { EditPurchaseDetail } from "../widgets/purchase-list.js";
+import { dashboardPath } from "../navigation.js";
 import "../widgets/purchase-form.js";
 import {
   purchaseRefusalErrors,
@@ -76,11 +84,17 @@ export class PurchasesScreen extends LitElement {
   #latestReload: Promise<void> | undefined;
   @state() private formOpen = false;
   #formOpening = {};
+  #formOpener: HTMLElement | null = null;
+  #addressId: string | null = null;
+  #addressPending = false;
+  #requestedEdit?: { invoice: PurchaseInvoice; opener?: HTMLElement };
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #editHistory = new DialogEntryHistory(this.#url, "purchase");
   @state() private editingInvoice: PurchaseInvoice | null = null;
   @state() private readError: unknown;
-  @state() private deleteRefusalKey: string | null = null;
+  @state() private listRefusalKey: string | null = null;
   readonly #listRefusal = new ListRefusalActions(this, "dashboard-purchase-list", () => {
-    this.deleteRefusalKey = null;
+    this.listRefusalKey = null;
   });
   @state() private formErrors: PurchaseFormErrors = {};
   @state() private deleting: PurchaseInvoice | null = null;
@@ -95,6 +109,7 @@ export class PurchasesScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#formOpening = {};
+    this.#requestedEdit = undefined;
     super.disconnectedCallback();
   }
 
@@ -111,7 +126,7 @@ export class PurchasesScreen extends LitElement {
       current.supplierName === asked.supplierName
     )
       return;
-    if (this.deleteError !== null) this.deleteRefusalKey = this.deleteError;
+    if (this.deleteError !== null) this.listRefusalKey = this.deleteError;
     this.deleting = null;
   }
 
@@ -125,6 +140,7 @@ export class PurchasesScreen extends LitElement {
     this.#latestReload = this.#queries
       .watch("listPurchaseInvoices", [], (value) => {
         this.invoices = value;
+        this.#restoreAddress();
       })
       .catch(() => {});
     return this.#latestReload;
@@ -147,23 +163,85 @@ export class PurchasesScreen extends LitElement {
       this.renderRoot.querySelector("h1")?.focus();
   }
 
-  #openForm(): void {
-    this.#formOpening = {};
-    this.#listRefusal.clear();
-    this.formErrors = {};
-    this.editingInvoice = null;
-    this.formOpen = true;
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "purchases") return;
+    const id = this.#url.read("purchase");
+    if (id !== this.#addressId) {
+      this.#addressId = id;
+      this.#addressPending = id !== null;
+      if (id === null) this.#endForm();
+    }
+
+    // Only an arriving address resolves against the list. Later refreshes leave its draft alone.
+    if (id === null || !this.#addressPending) return;
+    const requested = this.#requestedEdit;
+    if (requested?.invoice.id === id) {
+      this.#addressPending = false;
+      this.#openForm(requested.invoice, requested.opener);
+      return;
+    }
+    if (this.invoices === undefined || this.#queries.failing("listPurchaseInvoices")) return;
+    this.#addressPending = false;
+    const invoice = this.invoices.find((item) => item.id === id);
+    if (invoice) this.#openForm(invoice);
+    else {
+      this.#endForm();
+      this.listRefusalKey = "purchase.not_found";
+      void this.#url.write({ purchase: null }, true);
+      this.#focusHeading();
+    }
   }
 
-  #onEdit(event: CustomEvent<{ id: string }>): void {
-    event.stopPropagation();
-    const invoice = this.invoices?.find((i) => i.id === event.detail.id);
-    if (invoice === undefined) return;
+  #focusHeading(): void {
+    void this.updateComplete.then(() => {
+      if (this.isConnected && !this.formOpen) this.renderRoot.querySelector("h1")?.focus();
+    });
+  }
+
+  #openForm(invoice: PurchaseInvoice | null = null, opener?: HTMLElement): void {
     this.#formOpening = {};
+    this.#formOpener = opener ?? null;
     this.#listRefusal.clear();
     this.formErrors = {};
     this.editingInvoice = invoice;
     this.formOpen = true;
+  }
+
+  #endForm(): void {
+    this.#formOpening = {};
+    this.formOpen = false;
+  }
+
+  #closeForm(): void {
+    const id = this.editingInvoice?.id;
+    this.#endForm();
+    if (id !== undefined && this.#url.read("purchase") === id) {
+      if (!navigationGuardFor(window)?.hasPendingNavigation) {
+        this.#addressId = null;
+        this.#addressPending = false;
+        this.#editHistory.close(id);
+      }
+    }
+    if (id !== undefined && !this.#formOpener?.isConnected) this.#focusHeading();
+  }
+
+  async #onEdit(event: CustomEvent<EditPurchaseDetail>): Promise<void> {
+    event.stopPropagation();
+    const { id, opener } = event.detail;
+    const invoice = this.invoices?.find((item) => item.id === id);
+    if (invoice === undefined) return;
+    if (this.#url.read("dashboard") !== "purchases" || this.#addressId === id) {
+      this.#addressPending = false;
+      this.#openForm(invoice, opener);
+      return;
+    }
+    const requested = { invoice, opener };
+    this.#requestedEdit = requested;
+    await this.#editHistory.push(id, [], true);
+    if (this.#requestedEdit === requested) {
+      this.#restoreAddress();
+      this.#requestedEdit = undefined;
+    }
   }
 
   async #onCreate(event: CustomEvent<PurchaseInvoiceInput>): Promise<void> {
@@ -189,7 +267,7 @@ export class PurchasesScreen extends LitElement {
   }
 
   async #afterWrite(completeWrite: () => boolean): Promise<void> {
-    if (completeWrite()) this.formOpen = false;
+    if (completeWrite()) this.#closeForm();
     await this.#reload();
   }
 
@@ -305,11 +383,11 @@ export class PurchasesScreen extends LitElement {
         >
       </div>
       ${this.#listRefusal.render(
-        this.deleteRefusalKey === null ? null : codeMessage(this.deleteRefusalKey),
+        this.listRefusalKey === null ? null : codeMessage(this.listRefusalKey),
         t("action.close"),
       )}
       ${
-        readFailed && this.deleteRefusalKey === null
+        readFailed && this.listRefusalKey === null
           ? html`<div class="load-error" data-test="load-error">
               ${dashboardReadNotice(this.readError, () => this.#retry(), t("purchase.load_error"))}
             </div>`
@@ -326,7 +404,7 @@ export class PurchasesScreen extends LitElement {
               : html`<dashboard-purchase-list
                   .invoices=${invoices}
                   .narrow=${this.#layout.narrow}
-                  @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
+                  @edit-purchase=${(e: CustomEvent<EditPurchaseDetail>) => void this.#onEdit(e)}
                   @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
                 ></dashboard-purchase-list>`
             : html`<wt-card data-test="no-invoices"
@@ -337,6 +415,7 @@ export class PurchasesScreen extends LitElement {
 
       <dashboard-purchase-form
         .open=${this.formOpen}
+        .opener=${this.#formOpener}
         .invoice=${this.editingInvoice}
         .invoices=${invoices ?? []}
         .busy=${this.busy}
@@ -344,8 +423,9 @@ export class PurchasesScreen extends LitElement {
         @create-purchase=${(e: CustomEvent<PurchaseInvoiceInput>) => void this.#onCreate(e)}
         @update-purchase=${(e: CustomEvent<UpdatePurchaseDetail>) => void this.#onUpdate(e)}
         @wt-close=${() => {
-          this.#formOpening = {};
-          this.formOpen = false;
+          // A programmatic close or successful save already changed the address.
+          if (this.formOpen) this.#closeForm();
+          else if (this.editingInvoice && !this.#formOpener?.isConnected) this.#focusHeading();
         }}
       ></dashboard-purchase-form>
     `;

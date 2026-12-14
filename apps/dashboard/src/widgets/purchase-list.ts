@@ -1,7 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, rowActionTail } from "@waitron/ui";
+import { baseStyles, leftToBrowser, rowActionTail } from "@waitron/ui";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -12,10 +12,17 @@ import {
   phoneRowJoined,
   type PhoneRowSummary,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { phoneRowLayoutStyles } from "@waitron/ui/src/phone-row-layout.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
+import { purchaseAddress } from "../navigation.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
+
+export interface EditPurchaseDetail {
+  id: string;
+  opener?: HTMLElement;
+}
 
 @customElement("dashboard-purchase-list")
 export class PurchaseList extends LitElement {
@@ -95,18 +102,23 @@ export class PurchaseList extends LitElement {
             align="end"
             label=${`${t("purchase.actions")}: ${inv.supplierInvoiceNumber}`}
           >
-            <wt-button
-              icon="menu-edit"
-              data-test=${`edit-${inv.id}`}
-              @click=${() => this.#emit("edit-purchase", inv.id)}
-              >${t("action.edit_dialog")}</wt-button
-            >
+            ${itemEditLink({
+              test: `edit-${inv.id}`,
+              href: purchaseAddress(inv.id),
+              disabled: false,
+              content: t("action.edit_dialog"),
+              open: (link) => {
+                const menu = link.closest("wt-row-actions")!;
+                menu.hide();
+                this.#edit(inv.id, menu);
+              },
+            })}
             ${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
                 variant="danger"
                 data-test=${`delete-${inv.id}`}
-                @click=${() => this.#emit("delete-purchase", inv.id)}
+                @click=${(event: Event) => this.#onDelete(event, inv.id)}
                 >${t("action.delete_dialog")}</wt-button
               >`,
             ])}
@@ -129,25 +141,27 @@ export class PurchaseList extends LitElement {
       .columns=${columns}
       .phoneRow=${phoneRow}
       .rowKey=${(inv: PurchaseInvoice) => inv.id}
-      .rowClick=${(inv: PurchaseInvoice) => this.#emit("edit-purchase", inv.id)}
+      .rowHref=${(inv: PurchaseInvoice) => purchaseAddress(inv.id)}
+      .rowClick=${(inv: PurchaseInvoice, opener: HTMLElement) => this.#edit(inv.id, opener)}
       .rowClickLabel=${(inv: PurchaseInvoice) => `${t("action.edit")}: ${inv.supplierName}`}
     ></wt-data-table>`;
   }
 
-  #emit(name: "edit-purchase" | "delete-purchase", id: string): void {
+  #edit(id: string, opener: HTMLElement): void {
     this.dispatchEvent(
-      new CustomEvent<{ id: string }>(name, { detail: { id }, bubbles: true, composed: true }),
+      new CustomEvent<EditPurchaseDetail>("edit-purchase", {
+        detail: { id, opener },
+        bubbles: true,
+        composed: true,
+      }),
     );
-  }
-
-  #onEdit(event: Event, id: string): void {
-    event.stopPropagation();
-    this.#emit("edit-purchase", id);
   }
 
   #onDelete(event: Event, id: string): void {
     event.stopPropagation();
-    this.#emit("delete-purchase", id);
+    this.dispatchEvent(
+      new CustomEvent("delete-purchase", { detail: { id }, bubbles: true, composed: true }),
+    );
   }
 
   override render() {
@@ -179,7 +193,14 @@ export class PurchaseList extends LitElement {
                     class="card-action accent-primary"
                     data-test=${`edit-${inv.id}`}
                     aria-label=${`${editLabel} ${inv.supplierInvoiceNumber}`}
-                    @click=${(e: Event) => this.#onEdit(e, inv.id)}
+                    href=${purchaseAddress(inv.id)}
+                    data-own-click
+                    @click=${(event: MouseEvent) => {
+                      if (leftToBrowser(event)) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      this.#edit(inv.id, event.currentTarget as HTMLElement);
+                    }}
                     >${editLabel}</wt-button
                   >
                   <wt-button

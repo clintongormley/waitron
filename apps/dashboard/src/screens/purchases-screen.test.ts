@@ -183,6 +183,80 @@ async function updateThroughForm(el: PurchasesScreen, note: string): Promise<voi
 
 afterEach(cleanupWidgets);
 
+describe("purchase addresses", () => {
+  const address = "/purchases/purchase/pi-1";
+
+  it("opens a copied purchase over the list and closes to Purchases in place", async () => {
+    history.replaceState(null, "", address);
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi(),
+    });
+    await expect.poll(() => form(el).invoice?.supplierInvoiceNumber).toBe("F-2026/001");
+    expect(list(el)?.invoices).toEqual(invoices);
+    const dialog = form(el).shadowRoot!.querySelector("wt-dialog")!;
+    await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")?.open).toBe(true);
+    const back = vi.spyOn(history, "back");
+    onTestFinished(() => back.mockRestore());
+    await dialog.requestClose("cancel");
+    await expect.poll(() => location.pathname).toBe("/purchases");
+    expect(back).not.toHaveBeenCalled();
+    expect(form(el).open).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+  });
+
+  it("pushes one step for wide Edit and returns focus on Back", async () => {
+    history.replaceState(null, "", "/purchases");
+    const { el, host } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi(),
+    });
+    host.style.inlineSize = "1280px";
+    const edit = () => list(el)?.shadowRoot?.querySelector<HTMLElement>("[data-test=edit-pi-1]");
+    await expect.poll(edit).toBeTruthy();
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    await userEvent.click(edit()!);
+    expect(location.pathname).toBe(address);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(form(el).open).toBe(true);
+    history.back();
+    await expect.poll(() => form(el).open).toBe(false);
+    await expect.poll(() => list(el)?.shadowRoot?.activeElement).toBe(edit());
+    expect(location.pathname).toBe("/purchases");
+  });
+
+  it("clears a missing purchase after a successful list read", async () => {
+    history.replaceState(null, "", "/purchases/purchase/missing");
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi(),
+    });
+    await expect.poll(() => location.pathname).toBe("/purchases");
+    expect(list(el)?.invoices).toEqual(invoices);
+    expect(form(el).open).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-banner[role=alert]")?.message).toBe(
+      codeMessage("purchase.not_found"),
+    );
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+  });
+
+  it("keeps a copied address through a refused list read and opens it after retry", async () => {
+    history.replaceState(null, "", address);
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi({
+        listPurchaseInvoices: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockResolvedValueOnce(invoices),
+      }),
+    });
+    await expect.poll(() => readMessage(el)).toBe(t("purchase.load_error"));
+    expect(location.pathname).toBe(address);
+    expect(form(el).open).toBe(false);
+    await userEvent.click(retryRead(el));
+    await expect.poll(() => form(el).invoice?.id).toBe("pi-1");
+    expect(location.pathname).toBe(address);
+  });
+});
+
 describe("purchases-screen", () => {
   it("loads and lists the invoices on connect", async () => {
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
