@@ -7,6 +7,7 @@ import {
   baseStyles,
   pageTitleStyles,
   bottomMessage,
+  tickListStyles,
   focusFirstInvalid,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -24,7 +25,13 @@ import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { oldBoxQuestion } from "./old-box-question.js";
+import {
+  OldBoxLine,
+  oldBoxQuestion,
+  oldBoxSentence,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
 
 export type CloudField = "oldBoxGone" | "masterKey" | RecoveryEntryField;
 
@@ -42,6 +49,8 @@ export class SetupCloudRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    tickListStyles,
+    oldBoxStyles,
     css`
       :host {
         display: block;
@@ -89,6 +98,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @state() private reviewing = false;
   @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxLine = new OldBoxLine();
   #approvalBinding?: string;
   #returnChoiceFocus = false;
 
@@ -133,9 +143,17 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
+    if (
+      this.#oldBoxLine.sync(
+        this.#asksOldBoxNow,
+        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+      )
+    )
+      this.feedback.attempted = false;
   }
 
   override updated(changed: PropertyValues<this>): void {
+    this.#oldBoxLine.focus(this.shadowRoot!);
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -183,6 +201,11 @@ export class SetupCloudRestoreScreen extends LitElement {
     return this.liveSince !== undefined || this.liveUnknown;
   }
 
+  /** The question is on the screen: it is drawn only beside an approved snapshot. */
+  get #asksOldBoxNow(): boolean {
+    return this.view?.state === "approved" && Boolean(this.view.point) && this.#askingOldBox;
+  }
+
   get #oldBoxUnanswered(): boolean {
     return this.#askingOldBox && !this.oldBoxGone;
   }
@@ -203,9 +226,10 @@ export class SetupCloudRestoreScreen extends LitElement {
       )
         return;
       this.feedback.press();
+      this.#oldBoxLine.press();
       if (this.#incomplete) {
         this.feedback.dismiss("refusal");
-        void this.feedback.focus(this.shadowRoot!);
+        void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
         return;
       }
     }
@@ -261,21 +285,24 @@ export class SetupCloudRestoreScreen extends LitElement {
           : this.feedback.attempted && this.masterKey === ""
             ? t("restore.master_key_missing")
             : undefined;
-    const bottom = bottomMessage(
-      this.#shows(this.invalidField)
-        ? null
-        : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
-      approved
-        ? invalidFieldsMessage(
-            [
-              keyError,
-              acknowledgeInvalid,
-              refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
-              refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
-            ].filter(Boolean).length + this.recoveryInvalidCount,
-          )
-        : "",
-      approved && this.reviewNeeded ? t("restore.review_first") : null,
+    const bottom = this.#oldBoxLine.line(
+      oldBoxSentence({ liveSince: this.liveSince, liveUnknown: this.liveUnknown }),
+      bottomMessage(
+        this.#shows(this.invalidField)
+          ? null
+          : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
+        approved
+          ? invalidFieldsMessage(
+              [
+                keyError,
+                acknowledgeInvalid,
+                refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+                refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
+              ].filter(Boolean).length + this.recoveryInvalidCount,
+            )
+          : "",
+        approved && this.reviewNeeded ? t("restore.review_first") : null,
+      ),
     );
     return html`
       <h1>${t("cloud_restore.heading")}</h1>

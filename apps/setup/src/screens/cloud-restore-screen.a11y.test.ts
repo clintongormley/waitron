@@ -133,7 +133,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
         },
         theme,
       );
-      expect(el.shadowRoot!.querySelector("[data-test=live-warning]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=old-box-heading]")).not.toBeNull();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
       await expectNoA11yViolations(host);
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();

@@ -7,6 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
+  tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
   type WtMasterKeyInput,
@@ -37,7 +38,13 @@ import "./recovery-copy.js";
 import { invalidFieldsMessage, passwordVisibility, t, format } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { oldBoxQuestion } from "./old-box-question.js";
+import {
+  OldBoxLine,
+  oldBoxQuestion,
+  oldBoxSentence,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
 
 export interface RestoredVenue {
   legalName: string;
@@ -77,6 +84,8 @@ export class SetupRestoreBucketScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    tickListStyles,
+    oldBoxStyles,
     actionsStyles,
     css`
       :host {
@@ -116,6 +125,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private previewLiveSince?: string;
   @state() private previewLiveUnknown = false;
   private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxLine = new OldBoxLine();
   #baseline?: BucketCopy;
   #scope?: DraftScope<BucketCopy>;
 
@@ -177,10 +187,18 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.venueConfirmed =
         this.venue !== undefined && this.request?.venueConfirmed === this.venue.taxId;
     }
+    if (
+      this.#oldBoxLine.sync(
+        this.#askingOldBox,
+        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+      )
+    )
+      this.feedback.attempted = false;
   }
 
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
+    this.#oldBoxLine.focus(this.shadowRoot!);
     if (changed.has("request") && this.request !== undefined) this.#fillMasterKey();
     if (changed.has("invalidField") && this.#refusalUnder(this.#shownRefusal) !== undefined) {
       void focusFirstInvalid(this.shadowRoot!);
@@ -285,8 +303,9 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   #restore(): void {
     this.feedback.press("refusal");
+    this.#oldBoxLine.press();
     if (this.#incomplete) {
-      void this.feedback.focus(this.shadowRoot!);
+      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
@@ -411,10 +430,17 @@ export class SetupRestoreBucketScreen extends LitElement {
         refused !== "venueConfirmed" &&
         !fieldErrors.has(refused as BucketLocationField),
     ].filter(Boolean).length;
-    const bottom = bottomMessage(
-      this.#shows(this.invalidField) ? null : (shownRefusal ?? null),
-      invalidFieldsMessage(marked + this.recoveryInvalidCount),
-      this.reviewNeeded ? t("restore.review_first") : null,
+    const oldBox = {
+      liveSince: this.previewLiveSince ?? (this.#sourceChanged ? undefined : this.liveSince),
+      liveUnknown: this.previewLiveUnknown || (!this.#sourceChanged && this.liveUnknown),
+    };
+    const bottom = this.#oldBoxLine.line(
+      oldBoxSentence(oldBox),
+      bottomMessage(
+        this.#shows(this.invalidField) ? null : (shownRefusal ?? null),
+        invalidFieldsMessage(marked + this.recoveryInvalidCount),
+        this.reviewNeeded ? t("restore.review_first") : null,
+      ),
     );
     return html`
       <h1>${t("restore_bucket.heading")}</h1>
@@ -454,8 +480,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       </label>
       ${acknowledgeInvalid ? html`<p class="error" id="acknowledge-error">${t("restore_bucket.acknowledge_missing")}</p>` : nothing}
       ${oldBoxQuestion({
-        liveSince: this.previewLiveSince ?? (this.#sourceChanged ? undefined : this.liveSince),
-        liveUnknown: this.previewLiveUnknown || (!this.#sourceChanged && this.liveUnknown),
+        ...oldBox,
         checked: this.oldBoxGone,
         invalid: this.feedback.attempted && this.#oldBoxUnanswered,
         refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,

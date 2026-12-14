@@ -7,6 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
+  tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
   type WtMasterKeyInput,
@@ -22,7 +23,13 @@ import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } 
 import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { oldBoxQuestion } from "./old-box-question.js";
+import {
+  OldBoxLine,
+  oldBoxQuestion,
+  oldBoxSentence,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
 import {
   SetupApi,
   type ApiError,
@@ -50,6 +57,8 @@ export class SetupRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    tickListStyles,
+    oldBoxStyles,
     actionsStyles,
     css`
       :host {
@@ -89,6 +98,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private previewKeyName?: string;
 
   private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxLine = new OldBoxLine();
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
@@ -144,10 +154,18 @@ export class SetupRestoreScreen extends LitElement {
       this.oldBoxGone = this.request.oldBoxGone;
       this.#scope?.changed();
     }
+    if (
+      this.#oldBoxLine.sync(
+        this.#askingOldBox,
+        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+      )
+    )
+      this.feedback.attempted = false;
   }
 
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
+    this.#oldBoxLine.focus(this.shadowRoot!);
     if (changed.has("request") && this.request !== undefined)
       this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!.fill(
         this.request.masterKey,
@@ -242,10 +260,11 @@ export class SetupRestoreScreen extends LitElement {
 
   #restore(): void {
     this.feedback.press("refusal");
+    this.#oldBoxLine.press();
     this.previewRefusal = undefined;
     const file = this.file;
     if (file === undefined || this.#incomplete) {
-      void this.feedback.focus(this.shadowRoot!);
+      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
@@ -281,20 +300,26 @@ export class SetupRestoreScreen extends LitElement {
     );
     const acknowledgement = t("restore.acknowledge");
     const lastWord = acknowledgement.lastIndexOf(" ") + 1;
-    const bottom = bottomMessage(
-      this.feedback.shows("refusal") && this.invalidField === undefined
-        ? (this.errorMessage ?? null)
-        : null,
-      invalidFieldsMessage(
-        [
-          fileError,
-          keyError,
-          this.feedback.attempted && !this.acknowledged,
-          this.feedback.attempted && this.#oldBoxUnanswered,
-          refused !== undefined && refused !== "file" && refused !== "masterKey",
-        ].filter(Boolean).length + this.recoveryInvalidCount,
+    const bottom = this.#oldBoxLine.line(
+      oldBoxSentence({
+        liveSince: this.#askingOldBox ? this.liveSince : undefined,
+        liveUnknown: this.#askingOldBox && this.liveUnknown,
+      }),
+      bottomMessage(
+        this.feedback.shows("refusal") && this.invalidField === undefined
+          ? (this.errorMessage ?? null)
+          : null,
+        invalidFieldsMessage(
+          [
+            fileError,
+            keyError,
+            this.feedback.attempted && !this.acknowledged,
+            this.feedback.attempted && this.#oldBoxUnanswered,
+            refused !== undefined && refused !== "file" && refused !== "masterKey",
+          ].filter(Boolean).length + this.recoveryInvalidCount,
+        ),
+        this.reviewNeeded ? t("restore.review_first") : null,
       ),
-      this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
       <h1>${t("restore.heading")}</h1>

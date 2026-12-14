@@ -1,23 +1,43 @@
-import { html, nothing, type TemplateResult } from "lit";
-import { localTime, t } from "../i18n/t.js";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { tickListRows } from "@waitron/ui";
+import { format, localTime, t } from "../i18n/t.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
 export function oldBoxProblem(): string {
   return t("old_box.problem");
 }
 
-function when(iso: string): TemplateResult {
-  const local = localTime(iso, "absolute");
-  if (local === null) return html`${iso}`;
-  return html`<time datetime=${iso}>${local}</time> (${iso})`;
+/** The question's own look; a screen adds it beside `tickListStyles`. */
+export const oldBoxStyles = css`
+  .old-box-question {
+    margin-block-end: var(--wt-space-5);
+    scroll-margin-block-start: var(--wt-space-2);
+    scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
+  }
+  .old-box-question h2 {
+    margin: var(--wt-space-5) 0 var(--wt-space-2);
+    font-size: var(--wt-font-size-lg);
+  }
+`;
+
+/** What the box found, for the page's red line; null when it asked nothing. */
+export function oldBoxSentence(opts: {
+  liveSince: string | undefined;
+  liveUnknown: boolean;
+}): string | null {
+  if (opts.liveSince !== undefined)
+    return format("old_box.wrote_at", {
+      time: localTime(opts.liveSince, "absolute") ?? opts.liveSince,
+    });
+  return opts.liveUnknown ? t("old_box.unchecked") : null;
 }
 
 /**
  * The server refused because the old server may still be writing to its bucket
  * (`restore.stream_source_live`, `liveSince`) or because that could not be checked
- * (`restore.stream_source_unchecked`, `liveUnknown`). Renders the explanation and the one checkbox
- * that lets the owner go on; nothing when neither is set. Rendered inside the calling screen's
- * shadow root, so that screen's `fieldStyles`/`errorStyles` apply.
+ * (`restore.stream_source_unchecked`, `liveUnknown`). Renders the one required tick that lets the
+ * owner go on; nothing when neither is set. What the box found goes on the screen's red line
+ * (`oldBoxSentence`). The calling screen includes `tickListStyles`.
  */
 export function oldBoxQuestion(opts: {
   liveSince: string | undefined;
@@ -30,27 +50,110 @@ export function oldBoxQuestion(opts: {
   onChange: (checked: boolean) => void;
 }): TemplateResult | typeof nothing {
   if (opts.liveSince === undefined && !opts.liveUnknown) return nothing;
-  const error = opts.invalid ? oldBoxProblem() : opts.refusal;
-  return html`<p class="error" role="alert" data-test="live-warning">
-      ${
-        opts.liveSince !== undefined
-          ? html`${t("old_box.wrote_at")} ${when(opts.liveSince)}.`
-          : t("old_box.unchecked")
-      }
-      ${t("old_box.consequence")}
-    </p>
-    <label class="field">
-      <input
-        name="old-server-gone"
-        type="checkbox"
-        required
-        data-test="old-box-gone"
-        aria-invalid=${error === undefined ? "false" : "true"}
-        aria-describedby=${error === undefined ? nothing : "old-box-gone-error"}
-        .checked=${opts.checked}
-        @change=${(e: Event) => opts.onChange((e.currentTarget as HTMLInputElement).checked)}
-      />
-      ${t("old_box.gone")}
-    </label>
-    ${error === undefined ? nothing : html`<p class="error" id="old-box-gone-error">${error}</p>`}`;
+  const heading = t("old_box.heading");
+  return html`<div class="old-box-question">
+    <h2 tabindex="-1" data-test="old-box-heading">${heading}</h2>
+    <fieldset class="tick-list tick-list-full-size">
+      <legend>${heading}</legend>
+      ${tickListRows({
+        name: "old-server-gone",
+        inputIdPrefix: "old-box-",
+        rows: [
+          {
+            id: "gone",
+            label: t("old_box.gone"),
+            description: t("old_box.consequence"),
+            required: true,
+            error: opts.invalid ? oldBoxProblem() : opts.refusal,
+          },
+        ],
+        getSelected: () => new Set(opts.checked ? ["gone"] : []),
+        change: (selected) => opts.onChange(selected.has("gone")),
+      })}
+    </fieldset>
+  </div>`;
+}
+
+/** Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot. */
+function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
+  const row = root.querySelector("wt-form-actions")?.getBoundingClientRect().height ?? 0;
+  block.style.setProperty("--tick-list-footer-height", `${row}px`);
+}
+
+/**
+ * After a press that focused the unanswered tick, brings its whole row, the error under it
+ * included, into view above the button row: focus alone does not scroll a box already on screen.
+ */
+export function revealOldBoxTick(root: ShadowRoot): void {
+  const block = root.querySelector<HTMLElement>(".old-box-question");
+  const box = block?.querySelector("[data-test=old-box-gone]");
+  if (!block || !box || root.activeElement !== box) return;
+  clearButtonRow(root, block);
+  box.closest("li")!.scrollIntoView({ block: "nearest" });
+}
+
+/**
+ * Moves focus to the question's heading, for when the question first appears, and brings the
+ * whole question into view above the screen's button row, which stays held at the foot of the
+ * screen and would otherwise cover the tick. The screen may still be filling in (the drive list
+ * arrives later), so the question is brought back into view as the screen grows, until the
+ * heading loses focus or the person scrolls or types.
+ */
+export function focusOldBoxQuestion(root: ShadowRoot): void {
+  const block = root.querySelector<HTMLElement>(".old-box-question");
+  if (!block) return;
+  const heading = block.querySelector<HTMLElement>("[data-test=old-box-heading]")!;
+  heading.focus({ preventScroll: true });
+  const show = () => {
+    clearButtonRow(root, block);
+    block.scrollIntoView({ block: "nearest" });
+  };
+  const settling = new ResizeObserver(show);
+  const stop = () => {
+    settling.disconnect();
+    heading.removeEventListener("blur", stop);
+    for (const type of ["wheel", "touchstart", "keydown"]) removeEventListener(type, stop, true);
+  };
+  heading.addEventListener("blur", stop);
+  for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, stop, true);
+  settling.observe(root.host);
+}
+
+/**
+ * Which answer a screen's red line gives while the question shows: what the box found, until a
+ * press, or a refusal, made while the question showed has an answer of its own.
+ */
+export class OldBoxLine {
+  #shown = false;
+  #answered = false;
+  #appeared = false;
+
+  /**
+   * Call from `willUpdate`. Returns true when the question has just appeared, which is a refusal
+   * the person has not pressed against yet.
+   */
+  sync(shown: boolean, refused: boolean): boolean {
+    const appeared = shown && !this.#shown;
+    this.#shown = shown;
+    if (appeared) this.#answered = false;
+    if (shown && refused) this.#answered = true;
+    this.#appeared ||= appeared && !this.#answered;
+    return appeared;
+  }
+
+  press(): void {
+    if (this.#shown) this.#answered = true;
+  }
+
+  /** The red line: `sentence` while the question shows and nothing newer answers. */
+  line<T>(sentence: string | null, other: T): T | string {
+    return this.#shown && (!this.#answered || !other) && sentence !== null ? sentence : other;
+  }
+
+  /** Call from `updated`: focuses the question once after it appeared. */
+  focus(root: ShadowRoot): void {
+    if (!this.#appeared) return;
+    this.#appeared = false;
+    focusOldBoxQuestion(root);
+  }
 }

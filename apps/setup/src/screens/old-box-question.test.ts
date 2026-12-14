@@ -1,7 +1,8 @@
 import { render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
-import { setLocale } from "../i18n/t.js";
-import { oldBoxProblem, oldBoxQuestion } from "./old-box-question.js";
+import { page } from "vitest/browser";
+import { localTime, setLocale } from "../i18n/t.js";
+import { oldBoxProblem, oldBoxQuestion, oldBoxSentence } from "./old-box-question.js";
 
 const hosts: HTMLElement[] = [];
 
@@ -24,6 +25,7 @@ function mount(opts: Partial<Parameters<typeof oldBoxQuestion>[0]> = {}): HTMLEl
 }
 
 const text = (node: Element): string => node.textContent!.replace(/\s+/g, " ").trim();
+const label = (host: HTMLElement) => text(host.querySelector("label .name")!).replace(/\*$/, "");
 
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
@@ -33,27 +35,100 @@ afterEach(() => {
 
 it("asks about the old server in English by default", () => {
   const host = mount();
-  expect(text(host.querySelector("[data-test=live-warning]")!)).toBe(
-    "Whether the old box is still writing to its backup location could not be checked. If it is still running, two boxes would sell from the same records, and that cannot be undone. Switch it off for good before you go on.",
+  expect(text(host.querySelector("[data-test=old-box-heading]")!)).toBe(
+    "The old box may still be working",
   );
-  expect(text(host.querySelector("label")!)).toBe("The old box is switched off for good.");
+  expect(text(host.querySelector("legend")!)).toBe("The old box may still be working");
+  expect(label(host)).toBe("The old box is switched off for good.");
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(oldBoxProblem());
   expect(oldBoxProblem()).toBe("Confirm that the old box is switched off for good.");
+  const box = host.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
+  expect(box.name).toBe("old-server-gone");
+  expect(box.required).toBe(true);
+  expect(host.querySelector(".required")!.getAttribute("aria-hidden")).toBe("true");
+});
+
+it("draws nothing when the box asked nothing", () => {
+  const host = mount({ liveUnknown: false });
+  expect(host.textContent!.trim()).toBe("");
+  expect(oldBoxSentence({ liveSince: undefined, liveUnknown: false })).toBeNull();
+});
+
+it("names the time in the page's date format, without the ISO time", () => {
+  const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
+  const sentence = oldBoxSentence({ liveSince, liveUnknown: false });
+  expect(sentence).toBe(
+    `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
+  );
+  expect(sentence).not.toMatch(/T\d/);
+  expect(sentence).toContain("12 Dec 2026 20:14");
+});
+
+it("keeps a time it cannot read as the box sent it", () => {
+  expect(oldBoxSentence({ liveSince: "not a time", liveUnknown: false })).toBe(
+    "The old box wrote to its backup location at not a time.",
+  );
+});
+
+it("says the box could not check", () => {
+  expect(oldBoxSentence({ liveSince: undefined, liveUnknown: true })).toBe(
+    "The box could not check whether the old box still writes to its backup location.",
+  );
+});
+
+it("gives the tick its reason and no instruction", async () => {
+  const host = mount({ invalid: false, liveSince: "2026-12-12T19:14:00.000Z", liveUnknown: false });
+  expect(text(host.querySelector("#old-box-gone-description")!)).toBe(
+    "If two boxes sell, it cannot be undone.",
+  );
+  expect(host.textContent).not.toContain("Switch it off for good");
+  expect(host.textContent).not.toContain("backup location");
+  await expect
+    .element(page.getByRole("checkbox", { name: "The old box is switched off for good." }))
+    .toHaveAccessibleDescription("If two boxes sell, it cannot be undone.");
+  expect(host.querySelector("[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+});
+
+it("an unanswered question marks the tick invalid with its own line", () => {
+  const host = mount({ invalid: true });
+  const box = host.querySelector("[data-test=old-box-gone]")!;
+  expect(text(host.querySelector("#old-box-gone-error")!)).toBe(
+    "Confirm that the old box is switched off for good.",
+  );
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+  expect(box.getAttribute("aria-describedby")).toBe("old-box-gone-description old-box-gone-error");
+});
+
+it("reports a tick and an untick", () => {
+  const onChange = vi.fn();
+  const host = mount({ onChange });
+  const box = host.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
+  box.click();
+  expect(onChange).toHaveBeenLastCalledWith(true);
+  hosts.splice(0).forEach((h) => h.remove());
+  const ticked = mount({ onChange, checked: true });
+  const tickedBox = ticked.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
+  expect(tickedBox.checked).toBe(true);
+  tickedBox.click();
+  expect(onChange).toHaveBeenLastCalledWith(false);
 });
 
 it("asks about the old server in Spanish", () => {
   setLocale("es-ES");
-  const host = mount({ liveSince: "2026-09-29T10:15:00.000Z", liveUnknown: false });
-  const warning = text(host.querySelector("[data-test=live-warning]")!);
-  expect(
-    warning.startsWith(
-      "El servidor anterior escribió en su ubicación de la copia de seguridad el ",
-    ),
-  ).toBe(true);
-  expect(warning).toContain("(2026-09-29T10:15:00.000Z).");
-  expect(warning).toContain("Apágalo para siempre antes de continuar.");
-  expect(text(host.querySelector("label")!)).toBe(
-    "El servidor anterior está apagado para siempre.",
+  const liveSince = "2026-09-29T10:15:00.000Z";
+  const host = mount({ liveSince, liveUnknown: false });
+  expect(text(host.querySelector("[data-test=old-box-heading]")!)).toBe(
+    "Puede que el servidor anterior siga funcionando",
+  );
+  expect(oldBoxSentence({ liveSince, liveUnknown: false })).toBe(
+    `El servidor anterior escribió en su ubicación de la copia de seguridad el ${localTime(liveSince, "absolute")}.`,
+  );
+  expect(oldBoxSentence({ liveSince: undefined, liveUnknown: true })).toBe(
+    "El servidor no ha podido comprobar si el anterior sigue escribiendo en su ubicación de la copia de seguridad.",
+  );
+  expect(label(host)).toBe("El servidor anterior está apagado para siempre.");
+  expect(text(host.querySelector("#old-box-gone-description")!)).toBe(
+    "Si venden dos servidores, no se puede deshacer.",
   );
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(
     "Confirma que el servidor anterior está apagado para siempre.",
@@ -65,21 +140,25 @@ it("writes the time the old server wrote in the wizard's language", () => {
   const iso = new Date(2026, 8, 29, 10, 15).toISOString();
   vi.setSystemTime(new Date(iso));
   setLocale("es-ES");
-  const host = mount({ liveSince: iso, liveUnknown: false });
-  expect(text(host.querySelector("time")!)).toBe("29 sep 2026 10:15");
+  expect(oldBoxSentence({ liveSince: iso, liveUnknown: false })).toContain("29 sep 2026 10:15.");
 });
 
 it.each([
-  ["ca-ES", "seva"],
-  ["ca-ES-valencia", "seua"],
-])("introduces the date with a complete label in %s", (locale, its) => {
+  ["ca-ES", "seva", "Pot ser que el servidor anterior encara funcioni"],
+  ["ca-ES-valencia", "seua", "Pot ser que el servidor anterior encara funcione"],
+])("introduces the date with a complete sentence in %s", (locale, its, heading) => {
   const iso = "2026-12-01T10:00:00.000Z";
   setLocale(locale);
   const host = mount({ liveSince: iso, liveUnknown: false });
-  const time = host.querySelector("time")!;
-  expect(time.dateTime).toBe(iso);
-  expect(text(host.querySelector("[data-test=live-warning]")!)).toContain(
-    `Data i hora en què el servidor anterior va escriure dades a la ${its} ubicació de la còpia de seguretat: ${text(time)} (${iso}).`,
+  expect(text(host.querySelector("[data-test=old-box-heading]")!)).toBe(heading);
+  expect(oldBoxSentence({ liveSince: iso, liveUnknown: false })).toBe(
+    `El servidor anterior va escriure a la ${its} ubicació de la còpia de seguretat el ${localTime(iso, "absolute")}.`,
+  );
+  expect(oldBoxSentence({ liveSince: undefined, liveUnknown: true })).toBe(
+    `El servidor no ha pogut comprovar si l’anterior continua escrivint a la ${its} ubicació de la còpia de seguretat.`,
+  );
+  expect(text(host.querySelector("#old-box-gone-description")!)).toBe(
+    "Si venen dos servidors, no es pot desfer.",
   );
 });
 
@@ -93,7 +172,7 @@ it("shows the server's refusal under the checkbox and points the checkbox at it"
   );
   const box = host.querySelector("[data-test=old-box-gone]")!;
   expect(box.getAttribute("aria-invalid")).toBe("true");
-  expect(box.getAttribute("aria-describedby")).toBe("old-box-gone-error");
+  expect(box.getAttribute("aria-describedby")).toBe("old-box-gone-description old-box-gone-error");
 });
 
 it("says the question is unanswered rather than repeating the server's refusal", () => {

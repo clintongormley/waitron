@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "../i18n/t.js";
+import { localTime, setLocale } from "../i18n/t.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -49,10 +49,10 @@ async function bottomOf(el: SetupRestoreBucketScreen): Promise<string> {
 function fieldMessages(el: SetupRestoreBucketScreen): string[] {
   return [
     ...el.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>(
-      "p.error[id$='-error'], wt-input, wt-combobox",
+      ".error[id$='-error'], wt-input, wt-combobox",
     ),
   ]
-    .map((node) => (node instanceof HTMLParagraphElement ? node.textContent! : node.error!).trim())
+    .map((node) => (node.matches(".error") ? node.textContent! : node.error!).trim())
     .filter((message) => message !== "");
 }
 /** The shared field's own control, which carries its invalid state. */
@@ -191,8 +191,61 @@ describe("SetupRestoreBucketScreen", () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveUnknown: true,
     });
-    expect(q(el, "[data-test=live-warning]")!.textContent).toContain("could not be checked");
+    expect(await bottomOf(el)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
     expect(q(el, "[data-test=old-box-gone]")).not.toBeNull();
+  });
+
+  it("moves focus to the old-box question when it appears", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    el.liveUnknown = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
+  });
+
+  it("when the question appears at Review the red line holds the box's sentence and the tick shows no error", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
+    fillBucket(el);
+    tick(el, "[data-test=acknowledge]");
+    await el.updateComplete;
+    const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
+    const copy = q<HTMLElement & { api: object; updateComplete: Promise<unknown> }>(
+      el,
+      "setup-recovery-copy",
+    )!;
+    Object.assign(copy.api, {
+      previewBucketRestore: async () => {
+        throw { code: "restore.stream_source_live", params: { lastChangeAt: liveSince } };
+      },
+    });
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+    expect(await bottomOf(el)).toBe(
+      `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
+    );
+    expect(q(el, "#old-box-gone-error")).toBeNull();
+    expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
+  });
+
+  it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+      liveUnknown: true,
+    });
+    fillBucket(el);
+    tick(el, "[data-test=acknowledge]");
+    await el.updateComplete;
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it("opens the bucket with the master key from a pack without a bucket code", async () => {
@@ -228,7 +281,9 @@ describe("SetupRestoreBucketScreen", () => {
       "setup-restore-bucket-screen",
       { liveSince: "2026-09-23T11:58:00.000Z" },
     );
-    expect(q(el, "[data-test=live-warning]")!.textContent).toContain("2026-09-23T11:58:00.000Z");
+    expect(await bottomOf(el)).toBe(
+      `The old box wrote to its backup location at ${localTime("2026-09-23T11:58:00.000Z", "absolute")}.`,
+    );
     fillBucket(el);
     tick(el, "[data-test=acknowledge]");
     await el.updateComplete;
@@ -255,17 +310,17 @@ describe("SetupRestoreBucketScreen", () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveSince: "not a time",
     });
-    expect(q(el, "[data-test=live-warning]")!.textContent).toContain("at not a time.");
-    expect(q(el, "[data-test=live-warning] time")).toBeNull();
+    expect(await bottomOf(el)).toBe("The old box wrote to its backup location at not a time.");
   });
 
-  it("shows a readable time with the exact one beside it", async () => {
+  it("shows a readable time without the exact one beside it", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
-    const time = q(el, "[data-test=live-warning] time")!;
-    expect(time.getAttribute("datetime")).toBe("2026-09-23T11:58:00.000Z");
-    expect(time.textContent).toContain("2026");
+    const line = await bottomOf(el);
+    expect(line).toContain(localTime("2026-09-23T11:58:00.000Z", "absolute")!);
+    expect(line).toContain("2026");
+    expect(line).not.toContain("2026-09-23T11:58:00.000Z");
   });
 
   it("comes back from a refusal with the owner's entries kept", async () => {
@@ -311,7 +366,7 @@ describe("SetupRestoreBucketScreen", () => {
       expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe("other-bucket"),
     );
     await el.updateComplete;
-    expect(q(el, "[data-test=live-warning]")).toBeNull();
+    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
     expect(q(el, "[data-test=venue]")).toBeNull();
     const outcome = requested(host);
     await reviewed(el);
@@ -517,12 +572,14 @@ describe("SetupRestoreBucketScreen", () => {
   });
 
   describe("messages above Restore (design-system.md, Forms)", () => {
-    it("says nothing and leaves Restore working before the first press", async () => {
+    it("says only what the box found and leaves Restore working before the first press", async () => {
       const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
         venue: VENUE,
         liveUnknown: true,
       });
-      expect(await bottomOf(el)).toBe("");
+      expect(await bottomOf(el)).toBe(
+        "The box could not check whether the old box still writes to its backup location.",
+      );
       expect(fieldMessages(el)).toEqual([]);
       expect(q(el, "wt-form-error-summary")).toBeNull();
       expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(false);

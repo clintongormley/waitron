@@ -4828,7 +4828,7 @@ describe("restore from my bucket", () => {
     input.click();
     await screen.updateComplete;
     expect(screen.shadowRoot!.querySelector(`#${box}-error`)).toBeNull();
-    expect(input.getAttribute("aria-invalid")).toBe("false");
+    expect(input.getAttribute("aria-invalid")).toBe(box === "old-box-gone" ? null : "false");
   });
 
   it("says the server rejected the details, naming no field, when its request check names none", async () => {
@@ -4984,6 +4984,61 @@ describe("restoring a backup file whose old server may still be running", () => 
     file: driveChoice(DRIVE_BACKUP),
     masterKey: "k",
   };
+
+  it("at a phone's height shows the whole question above the held buttons when it appears and after an unanswered press", async () => {
+    const previous = [innerWidth, innerHeight];
+    try {
+      await page.viewport(390, 844);
+      const restore = vi.fn().mockRejectedValueOnce({
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: new Date(2026, 11, 12, 20, 14).toISOString() },
+        status: 409,
+      });
+      const el = await mountSetupApp(
+        stubApi({ restore, listRestoreDrives: fakeDriveList(DRIVE_BACKUP) }),
+      );
+      restoreRequest(el, backup);
+      await flush(el);
+      await flush(el);
+      const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+      await vi.waitFor(() =>
+        expect(screen.shadowRoot!.querySelector("setup-drive-backups")!.file).toBeDefined(),
+      );
+      await screen.updateComplete;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const root = screen.shadowRoot!;
+      const heading = root.querySelector<HTMLElement>("[data-test=old-box-heading]")!;
+      expect(root.activeElement).toBe(heading);
+      const actions = root.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+        "wt-form-actions",
+      )!;
+      await actions.updateComplete;
+      const row = actions.getBoundingClientRect();
+      const line = actions.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+      const block = root.querySelector(".old-box-question")!.getBoundingClientRect();
+      expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      expect(block.bottom).toBeLessThanOrEqual(row.top);
+      expect(row.bottom).toBeLessThanOrEqual(innerHeight);
+      expect(line.top).toBeGreaterThanOrEqual(row.top);
+      expect(line.bottom).toBeLessThanOrEqual(innerHeight);
+
+      root.querySelector<HTMLElement>("[data-test=restore]")!.click();
+      await screen.updateComplete;
+      await actions.updateComplete;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const box = root.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
+      expect(root.activeElement).toBe(box);
+      const error = root.querySelector("#old-box-gone-error")!.getBoundingClientRect();
+      const held = actions.getBoundingClientRect();
+      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      expect(error.bottom).toBeLessThanOrEqual(held.top);
+      expect(held.bottom).toBeLessThanOrEqual(innerHeight);
+    } finally {
+      await page.viewport(previous[0]!, previous[1]!);
+    }
+  });
 
   it.each([
     [
@@ -5738,7 +5793,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     const screen = await cloudScreen(el);
     expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual(expected);
     expect(screen.errorMessage).toBeUndefined();
-    expect(screen.shadowRoot!.querySelector("[data-test=live-warning]")).not.toBeNull();
+    expect(screen.shadowRoot!.querySelector("[data-test=old-box-heading]")).not.toBeNull();
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     expect(restoreFromCloud.mock.calls).toEqual([
