@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  printJobs,
   captureError,
   diningTables,
   ticketItems,
@@ -1493,6 +1494,18 @@ describe("MOVED notices", () => {
     const route = ["De: Table bill move source", "A:  The window group"];
     const billSlip = ["*** MOVIDO ***", `Pedido ${movedOrder}`, ...route];
     expect(moveSlips()).toEqual([billSlip]);
+    const [job] = await v.db.select().from(printJobs).where(eq(printJobs.printerId, printerId));
+    expect(job!.reprintDocument).toMatchObject({
+      version: 1,
+      builder: "moved_slip",
+      timeZone: "Europe/Madrid",
+      input: {
+        fromNumber: String(movedOrder),
+        fromText: "Table bill move source",
+        toText: "The window group",
+        locale: "es-ES",
+      },
+    });
 
     const leaving = await commandFor(v, source.partyId);
     const receiving = await revisionOf(v, partyId!);

@@ -66,6 +66,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { payment, rollSamples } from "./testing/print-job-samples.js";
+import { formatPaymentSlip } from "./payment-slip.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -956,6 +958,57 @@ describe("the print queue's resend to another printer", () => {
       .from(receiptReprints)
       .where(eq(receiptReprints.printJobId, jobId));
     expect(audit).toMatchObject({ saleId, personId: venue.adminId });
+  });
+
+  it.each(rollSamples)(
+    "offers and lays out $builder on narrower paper",
+    async ({ kind, render, ...document }) => {
+      const source = await printerAt(at80);
+      const target = await printerAt(at58);
+      const { jobId } = await inTx(venue, (tx) =>
+        enqueuePrintJob(tx, source, render(at80), kind, {
+          reprintDocument: { version: 1, ...document },
+        }),
+      );
+      await setJob(jobId, exhausted);
+      const listing = await printApi().request("/management-api/print-jobs", {
+        headers: { cookie: venue.adminDashboard },
+      });
+      const jobs = (await listing.json()) as { id: string }[];
+      expect(jobs.find((job) => job.id === jobId)).toMatchObject({
+        canResend: true,
+        reprintRule: "any",
+        reprintPrinterIds: expect.arrayContaining([target]),
+      });
+      const response = await resend(jobId, target);
+      expect(response.status).toBe(202);
+      const copy = await jobRow(((await response.json()) as { jobId: string }).jobId);
+      expect(copy.payload).toEqual(render(at58));
+      expect(opensDrawer(copy.payload)).toBe(false);
+    },
+  );
+
+  it("lays out a payment slip again after the original printer changes roll", async () => {
+    const source = await printerAt(at80);
+    const { jobId } = await inTx(venue, (tx) =>
+      enqueuePrintJob(
+        tx,
+        source,
+        formatPaymentSlip({ ...payment, printer: at80 }),
+        "payment_slip",
+        {
+          reprintDocument: { version: 1, builder: "payment_slip", input: payment },
+        },
+      ),
+    );
+    await setJob(jobId, { status: "done" });
+    await inTx(venue, (tx) => updatePrinter(tx, source, at58));
+    const response = await resend(jobId);
+    expect(response.status).toBe(202);
+    const copy = await jobRow(((await response.json()) as { jobId: string }).jobId);
+    expect(
+      Buffer.from(copy.payload!).equals(formatPaymentSlip({ ...payment, printer: at58 })),
+    ).toBe(true);
   });
 
   it("answers a printout's or a printer's refusal as a conflict", async () => {

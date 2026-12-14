@@ -301,6 +301,12 @@ it("keeps a bill refund's payment reference when the bill is later invoiced", as
   expect(job).toMatchObject({ kind: "document", saleId: null, tenderRefundId: id });
   expect(decodeTicket(job.payload)).toContain("REFUND ACKNOWLEDGMENT");
   expect(decodeTicket(job.payload)).not.toContain("The original invoice is unchanged");
+  expect(job.reprintDocument).toMatchObject({
+    version: 1,
+    builder: "tender_refund",
+    input: reference,
+    language: "en-GB",
+  });
   expect(after.audits).toEqual(jobs.audits);
   expect(await immutable()).toEqual(before);
   await inTx(venue, async (tx) => {
@@ -334,6 +340,12 @@ it("prints the stored English language and offered Spanish without changing the 
   expect(decodeTicket(job.payload)).toContain("REFUND ACKNOWLEDGMENT");
   expect(decodeTicket(job.payload)).toContain("The original invoice is unchanged");
   expect(decodeTicket(job.payload)).toContain("2.30");
+  expect(job.reprintDocument).toMatchObject({
+    version: 1,
+    builder: "tender_refund",
+    language: "en-GB",
+    input: { parent: "sale", refund: { id: row.id, tipAmount: "0.30" } },
+  });
   expect(decodeTicket(job.payload)).toContain("Total refunded");
   expect(decodeTicket(job.payload)).toContain("Tip refunded");
   expect((await print(second.id, { language: "es-ES" })).status).toBe(200);

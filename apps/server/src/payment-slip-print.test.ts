@@ -122,6 +122,19 @@ it("a bill payment's slip shows no amount owed", async () => {
   await printedPaymentSlip(billId, paid);
   const jobs = (await venue.db.select().from(printJobs)).slice(before);
   expect(jobs).toHaveLength(1);
+  expect(jobs[0]!.reprintDocument).toMatchObject({
+    version: 1,
+    builder: "payment_slip",
+    input: {
+      invoiceLocale: "es-ES",
+      amount: "10.00",
+      charged: "10.00",
+      tip: "0.00",
+      issuer: { venueName: expect.any(String) },
+      orderNumber: expect.any(Number),
+      paidAt: expect.any(String),
+    },
+  });
   const text = decodeTicket(jobs[0]!.payload);
   expect(text).toContain(receiptLabelsFor("es-ES").paymentHeading);
   expect(text).toContain("10,00");

@@ -319,6 +319,7 @@ async function jobsOn(printerId: string) {
       id: printJobs.id,
       kind: printJobs.kind,
       payload: printJobs.payload,
+      reprintDocument: printJobs.reprintDocument,
       printoutKind: printJobs.printoutKind,
     })
     .from(printJobs)
@@ -463,6 +464,21 @@ describe("POST /management-api/reports/categories/print", () => {
     expect(jobs).toHaveLength(before + 1);
     const job = jobs.find((j) => j.id === body.jobId)!;
     expect(job.printoutKind).toBe("report");
+    expect(job.reprintDocument).toMatchObject({
+      version: 1,
+      builder: "category_sales",
+      input: {
+        from: DAY1,
+        to: DAY2,
+        extrasIntoDish: false,
+        locale: "en-GB",
+        report: {
+          mode: "current",
+          linesWithoutGross: 1,
+          tree: expect.arrayContaining([expect.objectContaining({ name: "Beverages" })]),
+        },
+      },
+    });
     expect(job.kind).toBe("document");
     // CLAUDE.md §5: a document job never carries a drawer pulse.
     expect(opensDrawer(new Uint8Array(job.payload!))).toBe(false);

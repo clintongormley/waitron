@@ -628,6 +628,14 @@ describe("a MOVED slip per order per station", () => {
       ...dishes,
       "",
     ];
+    const [dessertMove] = (
+      await db.select().from(printJobs).where(eq(printJobs.printerId, desserts))
+    ).slice(dessertsBefore);
+    expect(dessertMove!.reprintDocument).toMatchObject({
+      version: 1,
+      builder: "moved_slip",
+      input: { stationName: "Postres", partyName: "Ana", items: [{ name: "FLAN" }] },
+    });
     const grillSlips = (await printedBy(grill)).slice(grillBefore);
     const dessertsSlips = (await printedBy(desserts)).slice(dessertsBefore);
     expect(grillSlips.map((text) => text.split("\n"))).toEqual(

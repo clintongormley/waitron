@@ -1,3 +1,4 @@
+import type { PrintJobDocument } from "./print-job-document.js";
 import {
   type Transaction,
   workingOrderLines,
@@ -176,20 +177,23 @@ export async function enqueuePartyNameChange(
     ].sort((a, b) => Number(headers.get(a)!.orderNumber) - Number(headers.get(b)!.orderNumber));
     const tableLabel =
       [...new Set(visible.flatMap((id) => headers.get(id)!.tableLabel ?? []))].join(" · ") || null;
-    const bytes = formatPartyNameChangeSlip(
-      {
-        locale: language,
-        stationNames: route.stationIds.map((id) => stations.get(id)!.name),
-        tableLabel,
-        orderNumbers: visible.map((id) => headers.get(id)!.orderNumber),
-        ...change,
-        at,
-      },
-      route.printers[0]!,
+    const input = {
+      locale: language,
+      stationNames: route.stationIds.map((id) => stations.get(id)!.name),
+      tableLabel,
+      orderNumbers: visible.map((id) => headers.get(id)!.orderNumber),
+      ...change,
+      at,
+    };
+    const reprintDocument: PrintJobDocument = {
+      version: 1,
+      builder: "party_name",
+      input,
       timeZone,
-    );
+    };
+    const bytes = formatPartyNameChangeSlip(input, route.printers[0]!, timeZone);
     for (const printer of route.printers)
-      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
+      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice", { reprintDocument });
   }
 }
 
@@ -324,34 +328,37 @@ async function printKitchenNoteChanges(
         ? first.tableLabel
         : [...new Set(visible.flatMap((id) => headers.get(id)!.tableLabel ?? []))].join(" · ") ||
           null;
-    const bytes = formatKitchenNoteChangeSlip(
-      {
-        locale: language,
-        stations: route.stationIds.map((id) => ({
-          stationName: stations.get(id)!.name,
-          items: arrangeTicketItems(
-            byStation
-              .get(id)!
-              .sort(byGroupThenLine)
-              .map((entry) => entry.item),
-            stations.get(id)!.ticketGrouping,
-            language,
-          ),
-        })),
-        tableLabel: label,
-        orderNumber: first.orderNumber,
-        orderNumbers:
-          visible.length === 1 ? undefined : visible.map((id) => headers.get(id)!.orderNumber),
-        party: partyName === null ? undefined : { name: partyName, locale: language },
-        at,
-        orderNoteChange: change,
-        takeAway: visible.every((id) => headers.get(id)!.takeAway),
-      },
-      route.printers[0]!,
+    const input = {
+      locale: language,
+      stations: route.stationIds.map((id) => ({
+        stationName: stations.get(id)!.name,
+        items: arrangeTicketItems(
+          byStation
+            .get(id)!
+            .sort(byGroupThenLine)
+            .map((entry) => entry.item),
+          stations.get(id)!.ticketGrouping,
+          language,
+        ),
+      })),
+      tableLabel: label,
+      orderNumber: first.orderNumber,
+      orderNumbers:
+        visible.length === 1 ? undefined : visible.map((id) => headers.get(id)!.orderNumber),
+      party: partyName === null ? undefined : { name: partyName, locale: language },
+      at,
+      orderNoteChange: change,
+      takeAway: visible.every((id) => headers.get(id)!.takeAway),
+    };
+    const reprintDocument: PrintJobDocument = {
+      version: 1,
+      builder: "kitchen_note",
+      input,
       timeZone,
-    );
+    };
+    const bytes = formatKitchenNoteChangeSlip(input, route.printers[0]!, timeZone);
     for (const printer of route.printers)
-      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
+      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice", { reprintDocument });
   }
 }
 /** A change to unfired work on HOLD paper: quantity `added` or `removed`, or cancelled. */

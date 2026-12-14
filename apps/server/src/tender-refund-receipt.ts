@@ -16,6 +16,7 @@ import { formatInvoiceNumber, latestVersionOf, replacementOrSelf } from "@waitro
 import { AppError, addDecimal, decimal, saleId as brandSaleId } from "@waitron/shared";
 import { esc, labelAmountLines, prepareText, wrapText, type EscSetting } from "@waitron/printing";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { slipIssuerLines } from "./payment-slip.js";
 import { receiptDateTime } from "./receipt-dates.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { formatMoney } from "./receipt-money.js";
@@ -160,7 +161,7 @@ export function formatTenderRefundAcknowledgment(
   };
   text(heading.refundHeading);
   if (acknowledgment.parent === "sale") text(heading.refundNotice);
-  text(`${acknowledgment.issuer.venueName} · ${acknowledgment.issuer.nif}`);
+  for (const line of slipIssuerLines(acknowledgment.issuer, labels.nif, printer)) text(line);
   if (acknowledgment.issuer.domicile !== undefined) text(acknowledgment.issuer.domicile);
   if (acknowledgment.parent === "sale") row(labels.refundReference, acknowledgment.invoiceNumber);
   else text(`${labels.reference} ${acknowledgment.paymentReference}`);

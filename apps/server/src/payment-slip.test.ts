@@ -313,6 +313,7 @@ describe("payment slip printer layout", () => {
         printer,
       }),
     );
+    if (printer.paperWidth === "58mm") expect(lines).toContain("NIF: B12345678");
     const columns = printer.paperWidth === "58mm" ? 30 : 42;
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(columns);
     expect(lines).toContain(`Cobrado${" ".repeat(columns - 13)}1,50 €`);

@@ -33,6 +33,7 @@ import {
   readTenderRefundAcknowledgment,
   formatTenderRefundAcknowledgment,
 } from "./tender-refund-receipt.js";
+import type { PrintJobDocument } from "./print-job-document.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import "./errors.js";
 
@@ -213,13 +214,20 @@ export function mountTenderRefundApi(
         if (acknowledgment.printQueued) return;
         const printer = await resolveReceiptPrinter(tx, cfg.origin);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
+        const reprintDocument: PrintJobDocument = {
+          version: 1,
+          builder: "tender_refund",
+          input: acknowledgment,
+          language: language ?? locale,
+        };
         const payload = formatTenderRefundAcknowledgment(
           acknowledgment,
-          language ?? locale,
+          reprintDocument.language,
           printer,
         );
         const job = await enqueuePrintJob(tx, printer.id, payload, null, {
           tenderRefundId: id,
+          reprintDocument,
         });
         if (acknowledgment.parent === "sale")
           await tx.insert(receiptReprints).values({

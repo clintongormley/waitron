@@ -205,12 +205,8 @@ venue at commit `30c1c1c564` with 250 bills a day and seed 1.
 
 <a id="reprint-kitchen-tickets-and-other-printouts-laid-out-again-for-any-printer"></a>
 
-## Reprint the remaining printouts laid out again for the chosen printer
+## A4 layouts and full invoice delivery status
 
-- **Payment slips.** The till can print a fresh slip. Print queue can resend the saved slip on its original printer.
-- **Category sales pages.** Reports can print a fresh page on another printer. Print queue can resend the saved page on its original printer.
-- **Tender refund acknowledgments.** Print queue can centre the saved printout on a printer at least as wide. Laying it out on narrower paper is open.
-- **Other kitchen notices and collection tickets.** Reprint slips for moves between bills or tables, party-name changes and kitchen-note changes, and collection tickets on another roll printer.
 - **A4.** Decide whether kitchen tickets, payment slips and reports need an A4 layout.
 
 - A billed full invoice opened from a refund’s original or an open correction cannot load its delivery status. The till opens it without the bill ID and the transaction route refuses billed sales.

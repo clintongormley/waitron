@@ -213,6 +213,18 @@ it("names paid but unserved work in the current saved venue zone", async () => {
   const out = await rename(p.partyId, "Ann");
   expect(out).toHaveLength(1);
   expect(printedLines(out[0]!.payload)).toContain("21:30");
+  expect(out[0]!.reprintDocument).toMatchObject({
+    version: 1,
+    builder: "party_name",
+    timeZone: "Asia/Tokyo",
+    input: {
+      before: null,
+      after: "Ann",
+      tableLabel: "Table 4",
+      locale: "es-ES",
+      at: expect.any(String),
+    },
+  });
 });
 
 it("lists only the bills represented at each printer and excludes an inactive printer", async () => {

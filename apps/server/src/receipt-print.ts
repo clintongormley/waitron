@@ -30,6 +30,7 @@ import type { EscSetting } from "@waitron/printing";
 import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/layouts";
 import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
 import { readKitchenLanguage } from "./kitchen-language.js";
+import type { PrintJobDocument } from "./print-job-document.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -412,8 +413,10 @@ export async function enqueueCollectionTicket(
   const printer = await printers("receipt");
   if (printer === undefined) return;
   const language = await readKitchenLanguage(tx);
-  const bytes = formatOrderNumberSlip({ orderNumber, language }, printer);
-  await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket");
+  const input = { orderNumber, language };
+  const reprintDocument: PrintJobDocument = { version: 1, builder: "collection_ticket", input };
+  const bytes = formatOrderNumberSlip(input, printer);
+  await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket", { reprintDocument });
 }
 
 export async function enqueueReceiptReprint(

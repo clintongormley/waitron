@@ -49,6 +49,7 @@ import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
 import { requirePeriod, requireRange } from "@waitron/server-kit";
+import type { PrintJobDocument } from "./print-job-document.js";
 import { formatCategorySalesPage } from "./category-sales-page.js";
 import { toLanguage } from "./personal-data-export-api.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
@@ -679,8 +680,11 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           c.req.header("Accept-Language"),
           deps.venueLocale,
         );
-        const payload = formatCategorySalesPage({ ...req, report, locale, printer });
-        return enqueuePrintJob(tx, printerId, payload, "report");
+        const { from, to, extrasIntoDish } = req;
+        const input = { from, to, extrasIntoDish, report, locale };
+        const reprintDocument: PrintJobDocument = { version: 1, builder: "category_sales", input };
+        const payload = formatCategorySalesPage({ ...input, printer });
+        return enqueuePrintJob(tx, printerId, payload, "report", { reprintDocument });
       });
       return c.json(queued, 202);
     }),
