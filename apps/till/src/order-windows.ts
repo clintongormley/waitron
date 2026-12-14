@@ -40,7 +40,6 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** Pay's own step already accounts for the phase window, except when Cash replaces collection. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",

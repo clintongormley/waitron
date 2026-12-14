@@ -2498,46 +2498,52 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it.each(["empty Cash", "typed Cash", "Other card machine", "the demo reader"])(
-    "browser Back from %s on a presented table bill first returns to Pay",
-    async (step) => {
-      const demo = step === "the demo reader";
-      const manual = step === "Other card machine";
-      const { el } = await openPresented(
-        demo ? { getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)) } : {},
-        demo ? { cardProvider: "simulator", activeReaders: [] } : {},
-      );
-      const pay = await pageEntry(/\/payment\/pay$/);
-      const choice = demo ? "card" : manual ? "manual" : "cash";
-      const field = manual ? 'wt-input[name="externalRef"]' : 'wt-price-input[name="tendered"]';
-      await userEvent.click(inPresented(el, `[data-quiet-pay-${choice}]`)!);
-      const child = demo ? "[data-demo-reader-captured]" : field;
-      await expect.poll(() => inPresented(el, child)).not.toBeNull();
-      if (step === "typed Cash" || manual) {
-        emit(inPresented(el, field)!, "wt-change", { value: manual ? "OP-7" : "150" });
-        await presented(el)!.updateComplete;
-      }
-      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-      await settledAt(pay.index + 1, `${pay.pathname}/window/1`);
+  it.each([
+    ["empty Cash", "browser Back"],
+    ["typed Cash", "browser Back"],
+    ["Other card machine", "browser Back"],
+    ["the demo reader", "browser Back"],
+    ["typed Cash", "the Back arrow"],
+    ["Other card machine", "the Back arrow"],
+  ])("%s on a presented table bill returns to Pay with %s", async (step, back) => {
+    const demo = step === "the demo reader";
+    const manual = step === "Other card machine";
+    const { el } = await openPresented(
+      demo ? { getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)) } : {},
+      demo ? { cardProvider: "simulator", activeReaders: [] } : {},
+    );
+    const pay = await pageEntry(/\/payment\/pay$/);
+    const choice = demo ? "card" : manual ? "manual" : "cash";
+    const field = manual ? 'wt-input[name="externalRef"]' : 'wt-price-input[name="tendered"]';
+    await userEvent.click(inPresented(el, `[data-quiet-pay-${choice}]`)!);
+    const child = demo ? "[data-demo-reader-captured]" : field;
+    await expect.poll(() => inPresented(el, child)).not.toBeNull();
+    if (step === "typed Cash" || manual) {
+      emit(inPresented(el, field)!, "wt-change", { value: manual ? "OP-7" : "150" });
+      await presented(el)!.updateComplete;
+    }
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await settledAt(pay.index + 1, `${pay.pathname}/window/1`);
 
-      await pressBack(el);
-      if (manual) {
-        await expect.poll(() => question.open).toBe(true);
-        await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
-      }
-      await expect
-        .poll(() => presented(el)?.shadowRoot!.querySelector(`[data-quiet-pay-${choice}]`))
-        .toBeTruthy();
-      expect(question.open).toBe(false);
-      await settledAt(pay.index, pay.pathname);
-      expect(api.collectOrder).not.toHaveBeenCalled();
-      expect(api.pay).not.toHaveBeenCalled();
+    if (back === "browser Back") await pressBack(el);
+    else
+      await userEvent.click(inPresented(el, "wt-top-bar")!.shadowRoot!.querySelector("wt-button")!);
+    if (manual) {
+      await expect.poll(() => question.open).toBe(true);
+      await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
+    }
+    await expect
+      .poll(() => presented(el)?.shadowRoot!.querySelector(`[data-quiet-pay-${choice}]`))
+      .toBeTruthy();
+    expect(question.open).toBe(false);
+    await settledAt(pay.index, pay.pathname);
+    expect(api.collectOrder).not.toHaveBeenCalled();
+    expect(api.pay).not.toHaveBeenCalled();
 
-      await pressBack(el);
-      await expect.poll(() => presented(el)).toBeNull();
-      await settledAt(pay.index - 1, pay.pathname.replace(/\/payment\/pay$/, ""));
-    },
-  );
+    await pressBack(el);
+    await expect.poll(() => presented(el)).toBeNull();
+    await settledAt(pay.index - 1, pay.pathname.replace(/\/payment\/pay$/, ""));
+  });
 
   it("the presented Cash screen sends €90 once for an €80.52 bill", async () => {
     const { el } = await openPresented({
