@@ -1350,7 +1350,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
   month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
   library picker and filtered results, the Rota without active areas, Hours approvals and filing
-  case history use the shared empty sentence. Convert the remaining first reads and empty lists by area.
+  case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
+  Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
+  the shared shapes, sentence and panel. Convert the remaining first reads and empty lists in the
+  shell, box and equipment screens, trading, people and venue screens, and the other modules.
   Card readers, the Venue tab, Translations, the Menus editor, Box status and the till's Department transfers each use one retry for reads
   that lose the box connection together. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
