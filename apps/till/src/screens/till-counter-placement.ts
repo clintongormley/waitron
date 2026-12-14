@@ -1,5 +1,5 @@
 import type { AllergyPatch } from "@waitron/module";
-import { checkCounterOrder } from "./counter-order-check.js";
+import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { LateSend } from "../api/drafts-api.js";
@@ -569,6 +569,7 @@ export class TillCounterPlacement {
     clearInactiveChoices = false,
     lateSend?: LateSend,
     closedZoneId?: string,
+    repeat?: RoundAnswer,
   ): Promise<void> {
     const options = this.options;
     if (options.placing() || options.refuseUnreadBasket(false) || options.refuseOverLimit(true))
@@ -579,8 +580,9 @@ export class TillCounterPlacement {
       (!options.canAddCounterRound() || options.submitting() || !hasCounterAdditions(options.store))
     )
       return;
+    let checked: RoundAnswer | undefined;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.place(false, false, false, joinedAgreement(lateSend, confirmed), zoneId);
+      this.place(false, false, false, joinedAgreement(lateSend, confirmed), zoneId, checked);
     options.setPlacing(true);
     options.noteSend();
     const session = options.operatorSession();
@@ -602,9 +604,11 @@ export class TillCounterPlacement {
         },
         lateSend,
         clearInactiveChoices,
-        (patch) => {
+        (patch, preview) => {
           allergy = patch;
+          if (round) checked = { patch, preview };
         },
+        repeat,
       );
     const basketLines = [...options.store.lines];
     if (!refusalRetry) options.say(undefined);
@@ -813,11 +817,11 @@ export class TillCounterPlacement {
       void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
     if (refreshed !== undefined)
       await options.afterVersionRefusal(refreshed, retried, () =>
-        this.place(true, false, false, lateSend, closedZoneId),
+        this.place(true, false, false, lateSend, closedZoneId, checked),
       );
     if (recheck) {
       options.say("place.error");
-      await this.place(retried, true, inactiveChoice, lateSend, closedZoneId);
+      await this.place(retried, true, inactiveChoice, lateSend, closedZoneId, checked);
     }
   }
 

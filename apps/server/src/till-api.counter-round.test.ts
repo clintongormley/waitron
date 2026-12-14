@@ -124,7 +124,7 @@ it("assigns the first allergy answer before firing a later round and matches it 
     json: { code: "submission.id_reused" },
   });
   const next = await roundRequest(venue, id);
-  next.lines[0]!.quantity = "2";
+  next.lines.push({ menuItemId: venue.offerFor("House salad"), quantity: "2" });
   expect(
     await postRound(venue, id, {
       ...next,
@@ -133,13 +133,16 @@ it("assigns the first allergy answer before firing a later round and matches it 
   ).toMatchObject({
     json: { code: "allergy.invalid" },
   });
-  expect((await postRound(venue, id, { ...next, allergy: { ticks } })).status).toBe(200);
+  const secondDish = [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 }];
+  expect((await postRound(venue, id, { ...next, allergy: { ticks: secondDish } })).status).toBe(
+    200,
+  );
   const snapshot = await withTransaction(venue.db, (tx) =>
     VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }),
   );
   expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(
     (await orderLines(venue, id))
-      .slice(2)
+      .filter((_, index) => index === 2 || index >= 4)
       .map((line) => line.id)
       .sort(),
   );

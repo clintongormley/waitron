@@ -2434,9 +2434,10 @@ it.each(counterItemsPaidScenarios)(
             needsPreparation: true,
             numbered: false,
             deadEnds: [],
-            stations: [],
+            stations: [{ id: "hot", name: "Hot kitchen", open: true }],
             allergy: { snapshot: null, dishes: [] },
           });
+        sendCounterRound.mockRejectedValueOnce({ code: "route.station_inactive" });
         let lockedDuringSend = false;
         sendCounterRound.mockImplementationOnce(async () => {
           lockedDuringSend = screen.store.editsLocked;
@@ -2503,8 +2504,11 @@ it.each(counterItemsPaidScenarios)(
         emit(screen, "pay-waiting-order", { id: left.workingOrderId });
       }
       await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);
-      expect(sendCounterRound).toHaveBeenCalledTimes(2);
-      if (!phone) expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);
+      expect(sendCounterRound).toHaveBeenCalledTimes(phone ? 2 : 3);
+      if (!phone) {
+        expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);
+        expect(sendCounterRound.mock.calls[1]).toEqual(sendCounterRound.mock.calls[2]);
+      }
       expect(sendCounterRound).toHaveBeenLastCalledWith(
         left.workingOrderId,
         expect.objectContaining({

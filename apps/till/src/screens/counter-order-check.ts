@@ -10,6 +10,8 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import { diningShown } from "../widgets/dining-choice.js";
 
+export type RoundAnswer = { patch: AllergyPatch; preview: string };
+
 export async function checkCounterOrder(
   options: CounterPlacementOptions,
   step: "pay" | "place" | "edit",
@@ -17,11 +19,13 @@ export async function checkCounterOrder(
   carry: (agreement: LateSend) => void,
   lateSend?: LateSend,
   clearInactive = false,
-  carryAllergy?: (patch: AllergyPatch) => void,
+  carryAllergy?: (patch: AllergyPatch, preview: string) => void,
+  repeat?: RoundAnswer,
 ) {
   const { store } = options;
   const round = step === "edit";
   let previous: SendCheck | undefined;
+  let preview = "";
   let removed: boolean;
   do {
     removed = false;
@@ -62,7 +66,11 @@ export async function checkCounterOrder(
                     !allergy.snapshot?.ticks.some((tick) => tick.workingLineId === line.id)),
               )
             : undefined;
-        const askAllergy = allergy && (!allergy.snapshot?.answer || unassigned?.length);
+        // A refusal can send the same round back through routing. Dish positions only
+        // mean the same thing while the box still shows the same dishes and guests.
+        if (round && allergy) preview = JSON.stringify(allergy);
+        const reuse = round && allergy && repeat?.preview === preview ? repeat.patch : undefined;
+        const askAllergy = !reuse && allergy && (!allergy.snapshot?.answer || unassigned?.length);
         if (askName || dining || late || askAllergy) {
           const n = newOrderItems(
             store.lines.filter((line) => !round || line.workingOrderLineId === undefined),
@@ -114,13 +122,14 @@ export async function checkCounterOrder(
             if (!current() || store.editsHeldFor || check.dining !== store.dining) return false;
           }
         } else if (previous) return false;
+        if (reuse) carryAllergy?.(reuse, preview);
         return (await customRates.basketRatesChosen(store, options.rates.ask)) && current();
       },
     });
     if (!current()) return false;
     if (proceed && previous?.patch && carryAllergy) {
       if (previous.label) store.label = previous.label;
-      carryAllergy(previous.patch);
+      carryAllergy(previous.patch, preview);
       return true;
     }
     if (proceed && previous?.label) {
