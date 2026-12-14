@@ -70,10 +70,6 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-2);
     margin-top: var(--wt-space-2);
   }
-  .error {
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
-  }
   .payments {
     margin-top: var(--wt-space-3);
     padding-top: var(--wt-space-3);

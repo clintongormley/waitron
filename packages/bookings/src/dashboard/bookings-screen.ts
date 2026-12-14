@@ -1,6 +1,6 @@
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { subscribeLocale, QueryController } from "@waitron/dashboard-kit";
-import { LitElement, type TemplateResult, html, nothing } from "lit";
+import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
@@ -111,6 +111,12 @@ export class BookingsScreen extends LitElement {
     firstReadNoticeBaseStyles,
     ListRefusalActions.styles,
     bookingsScreenStyles,
+    css`
+      .error {
+        color: var(--wt-color-danger);
+        margin-top: var(--wt-space-3);
+      }
+    `,
   ];
 
   constructor() {
