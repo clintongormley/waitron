@@ -93,3 +93,34 @@ it.each<[string, SignInClockAction | false, ClockingSnapshot, number]>([
   tillUse.follow(page, clock);
   expect(noteTillUse).toHaveBeenCalledTimes(calls);
 });
+
+it.each<[string, boolean, number]>([
+  ["is made", true, 0],
+  ["is refused or lost", false, 1],
+])(
+  "a held-back sign-in whose clock-in %s: follow waits for it, then Not now sends %i",
+  (_, made, calls) => {
+    const { noteTillUse, tillUse } = setup();
+    tillUse.begin(true);
+    tillUse.clockingIn();
+    tillUse.follow("in", snapshot("working"));
+    expect(noteTillUse).not.toHaveBeenCalled();
+    tillUse.clockInSettled(made);
+    expect(tillUse.skippable).toBe(!made);
+    tillUse.notNow();
+    expect(noteTillUse).toHaveBeenCalledTimes(calls);
+  },
+);
+
+it.each<[string, boolean | undefined, (tillUse: SignInTillUse) => void, boolean | undefined]>([
+  ["held back", true, () => {}, true],
+  ["recorded by the login", false, () => {}, false],
+  ["unknown", undefined, () => {}, undefined],
+  ["held back, then recorded", true, (tillUse) => tillUse.notNow(), false],
+  ["held back, then dropped", true, (tillUse) => tillUse.drop(), false],
+])("deferred carries a sign-in %s into a restart", (_, deferred, then, restarted) => {
+  const { tillUse } = setup();
+  tillUse.begin(deferred);
+  then(tillUse);
+  expect(tillUse.deferred).toBe(restarted);
+});

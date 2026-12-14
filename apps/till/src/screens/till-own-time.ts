@@ -802,7 +802,6 @@ export class TillOwnTime {
     )
       return;
     const action = event.detail.action;
-    if (action === "in") this.tillUse.drop();
     if (action === "out") {
       const state = this.clockSnapshot.state;
       this.clockOutOpen = state !== null && state.state !== "out";
@@ -829,6 +828,7 @@ export class TillOwnTime {
       clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
     )
       return;
+    if (action === "in") this.tillUse.clockingIn();
     this.#clockIntent = {
       action,
       signIn: this.callbacks.signIn(),
@@ -840,6 +840,7 @@ export class TillOwnTime {
   }
 
   #settleClockAction(action: TillClockAction, state: TillClockState | null): void {
+    if (action === "in") this.tillUse.clockInSettled(state !== null);
     const intent = this.#clockIntent;
     if (
       !matchesClockIntent(

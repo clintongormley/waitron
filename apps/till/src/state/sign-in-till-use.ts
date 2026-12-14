@@ -6,27 +6,46 @@ import type { ClockingSnapshot } from "./clocking.js";
 /**
  * Whether this sign-in still owes its till-use record: "held" when the PIN login held it back for
  * the clock-in prompt, "unknown" when no login reply came with this sign-in (a reload's restore, a
- * Retry, a profile switch), "none" once it is recorded or dropped.
+ * profile switch), "none" when the login recorded it, once it is recorded, once I'm not working or
+ * a made clock-in dropped it, and before any sign-in.
  */
 type Owed = "held" | "unknown" | "none";
 
 export class SignInTillUse {
   #owed: Owed = "none";
+  #clockingIn = false;
 
   constructor(private readonly api: () => Pick<TillApi, "noteTillUse">) {}
 
   /** `deferred` is the login reply's answer for this sign-in, or undefined without one. */
   begin(deferred: boolean | undefined): void {
     this.#owed = deferred === undefined ? "unknown" : deferred ? "held" : "none";
+    this.#clockingIn = false;
   }
 
-  /** I'm not working is offered only for a sign-in the login did not already record. */
+  /** The `begin` argument that carries this sign-in's state into a restart of the same sign-in. */
+  get deferred(): boolean | undefined {
+    return this.#owed === "unknown" ? undefined : this.#owed === "held";
+  }
+
+  /** I'm not working is offered only while the record is held back or unknown. */
   get skippable(): boolean {
     return this.#owed !== "none";
   }
 
   drop(): void {
     this.#owed = "none";
+  }
+
+  /** The record stays owed until a clock-in is made, so a refused or lost one leaves the choice
+   * open; until it settles, its own state change must not release the record. */
+  clockingIn(): void {
+    this.#clockingIn = true;
+  }
+
+  clockInSettled(made: boolean): void {
+    this.#clockingIn = false;
+    if (made) this.drop();
   }
 
   notNow(): void {
@@ -57,7 +76,7 @@ export class SignInTillUse {
   /** Sends a held-back record once a settled read shows the prompt is not, or no longer, asking to
    * clock in. */
   follow(page: SignInClockAction | false, clock: ClockingSnapshot): void {
-    if (clock.reading || clock.state === null) return;
+    if (this.#clockingIn || clock.reading || clock.state === null) return;
     if (page !== "in" || signInClockAction(clock.state) !== "in") this.release();
   }
 }

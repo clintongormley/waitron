@@ -12350,6 +12350,7 @@ export class TillApp extends LitElement {
       personId: this.operatorPersonId,
       displayName: this.operatorName,
       permissions: this.permissions,
+      tillUseDeferred: this.#ownTime.tillUse.deferred,
     }).finally(() => {
       if (retry === this.#deviceZonesRetry) this.deviceZonesRetrying = false;
     });

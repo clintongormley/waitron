@@ -180,7 +180,8 @@ export class TillClockInScreen extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) readFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
-  /** False when the login already counted this sign-in as till use. */
+  /** Offers I'm not working in place of Not now: true while this sign-in's till-use record is held
+   * back, or unknown to the till. */
   @property({ type: Boolean }) canSkip = true;
 
   protected override updated(): void {

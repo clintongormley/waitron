@@ -1,4 +1,5 @@
 import { liveReadFixture } from "../test/live-connection.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { attendanceEntry, attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -457,6 +458,81 @@ describe("till clocking integration", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
     expect(f.api.noteTillUse).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["refuses it", { code: "server.internal", status: 500 }],
+    ["loses its answer and the re-read still shows the person out", new TypeError("lost")],
+  ])("offers I'm not working again for a held-back sign-in when the box %s", async (_, refusal) => {
+    const f = await clockApp();
+    deferTillUse(f);
+    await signIn(f.el);
+    await skipButton(f.el);
+    f.api.clockIn.mockRejectedValueOnce(refusal);
+    await pageButton(f.el, "[data-clock-in]");
+    await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      const page = clockPage(f.el) as HTMLElement & { busy: boolean; reading: boolean };
+      expect([page.busy, page.reading]).toEqual([false, false]);
+    });
+    await skipButton(f.el);
+    expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-cancel]")).toBeNull();
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+  });
+
+  it("Not now records a held-back sign-in once when its Clock in's answer and the re-read are both lost", async () => {
+    const f = await clockApp();
+    deferTillUse(f);
+    await signIn(f.el);
+    await skipButton(f.el);
+    f.api.clockIn.mockRejectedValueOnce(new TypeError("lost"));
+    f.api.getClockState.mockRejectedValueOnce(new TypeError("lost"));
+    await pageButton(f.el, "[data-clock-in]");
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-cancel]")).not.toBeNull(),
+    );
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["recorded by the login", false],
+    ["recorded through Not now before the clock was read", true],
+  ])(
+    "the device-zones Retry offers Not now, which records nothing more, for a sign-in %s",
+    async (_, held) => {
+      const f = await clockApp({
+        api: { getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], [])) },
+      });
+      if (held) {
+        deferTillUse(f);
+        f.api.getClockState.mockReturnValueOnce(deferred<TillClockState>().promise);
+      }
+      await signIn(f.el);
+      await pageButton(f.el, "[data-cancel]");
+      await working(f.el);
+      const calls = held ? 1 : 0;
+      expect(f.api.noteTillUse).toHaveBeenCalledTimes(calls);
+      const retry = await vi.waitFor(() => {
+        const button = f.el.shadowRoot!.querySelector<HTMLElement>("[data-reload-empty-zones]");
+        expect(button).not.toBeNull();
+        return button!;
+      });
+      await userEvent.click(retry);
+      const link = await vi.waitFor(() => {
+        const page = clockPage(f.el)!;
+        expect((page as HTMLElement & { canAct: boolean }).canAct).toBe(true);
+        return page.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
+      });
+      expect([link.textContent?.trim(), link.hasAttribute("data-cancel")]).toEqual([
+        "Not now",
+        true,
+      ]);
+      await userEvent.click(link);
+      await working(f.el);
+      expect(f.api.noteTillUse).toHaveBeenCalledTimes(calls);
+    },
+  );
 
   it("keeps I'm not working through a background clock read, and pressing it records no till use", async () => {
     const stream = liveReadFixture();
