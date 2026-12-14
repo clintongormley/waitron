@@ -3411,7 +3411,10 @@ describe("how a sheet goes", () => {
       expect(transitionsOf(native)).toEqual([DOWN]);
       expect(transitionsOf(native, "::backdrop")).toEqual([leavingMove("opacity", ["1", "0"])]);
       const now = native.getBoundingClientRect();
-      expect([now.top, now.left, now.width, now.height]).toEqual([top, left, width, height]);
+      // Its nine-second slide may have begun by a fraction of a pixel; a jump would be many.
+      expect([now.top, now.left, now.width, now.height].map(Math.round)).toEqual(
+        [top, left, width, height].map(Math.round),
+      );
       expect(document.elementFromPoint(left + 20, top + 20)).toBe(behind);
       await endSlide(native, native);
       expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
