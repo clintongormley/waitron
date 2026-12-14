@@ -271,9 +271,9 @@ export const catalanPay = {
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repeteix si cal",
   "device_sheet.done": "Fet",
   "device_sheet.drawer_placeholder": "Tria un calaix",
-  "device_sheet.hint": "O tria a sota.",
+  "device_sheet.hint": "O tria més avall.",
   "device_sheet.hint_nfc":
-    "Amb un telèfon amb NFC, també pots llegir l’adhesiu des de qualsevol pantalla.",
+    "En un telèfon amb NFC, també pots llegir l’adhesiu des de qualsevol pantalla.",
   "device_sheet.label": "Equipament",
   "device_sheet.label_problem": "Equipament: cal revisar una impressora",
   "device_sheet.reader_placeholder": "Tria un lector",
@@ -299,9 +299,9 @@ export const catalanPay = {
   "equipment.picked_up": "Ara fas servir {item}",
   "equipment.picked_up_receipt_only": "Ara fas servir {item} per als tiquets",
   "equipment.picked_up_slip_only": "Ara fas servir {item} per als justificants de pagament",
-  "equipment.printer_switched_off": "{item} està fora de servei",
+  "equipment.printer_switched_off": "{item} està desactivada",
   "equipment.scan": "Escaneja",
-  "equipment.scan_not_available": "Aquest equipament no està disponible en aquest dispositiu.",
+  "equipment.scan_not_available": "L’equipament no està disponible en aquest dispositiu.",
   "equipment.scan_hint": "Apunta la càmera a l’adhesiu de l’equipament.",
   "equipment.scan_not_ours": "Aquest adhesiu no és d’equipament de Waitron.",
   "equipment.scan_not_printer": "Aquest adhesiu no és d’una impressora.",
@@ -311,7 +311,7 @@ export const catalanPay = {
   "equipment.receipt": "Impressora de tiquets",
   "equipment.scan_qr": "Escaneja el codi QR",
   "equipment.show_list": "Mostra la llista",
-  "equipment.switched_off": "{item} està fora de servei",
+  "equipment.switched_off": "{item} està desactivat",
   "equipment.take": "Agafa’l",
   "equipment.take_question": "Vols agafar {item} de {device}?",
   "equipment.take_question_person": "Vols agafar {item} de {device} ({person})?",
@@ -411,7 +411,7 @@ export const catalanPay = {
     "El tiquet no s’imprimirà ara perquè no hi ha cap impressora de tiquets assignada.",
   "pay_equipment.printer_placeholder": "Tria una impressora",
   "pay_equipment.printer_switched_off":
-    "{item} està apagada. El tiquet s’imprimirà quan la impressora es torni a encendre.",
+    "{item} està desactivada. El tiquet s’imprimirà quan la impressora es torni a activar.",
   "pay_equipment.qr": "QR",
   "pay_equipment.reader_gone": "{item} ja no està disponible",
   "pay_equipment.reader_placeholder": "Tria el lector que tens a la mà",
@@ -505,7 +505,6 @@ export const catalanPay = {
 
 export const valencianPay = {
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repetix si cal",
-  "device_sheet.hint": "O tria més avall.",
   "equipment.free_to_choose": "Disponible per a triar",
   "equipment.nfc_not_ours": "No s’ha pogut llegir este adhesiu com a equipament de Waitron.",
   "equipment.no_pickup_role": "Esta impressora no té cap funció assignada en agafar-la.",
@@ -599,7 +598,7 @@ export const valencianPay = {
   "paid.receipt_printed_unnamed": "Tiquet imprés",
   "pay_equipment.not_saved": "No s’ha pogut guardar",
   "pay_equipment.printer_switched_off":
-    "{item} està apagada. El tiquet s’imprimirà quan la impressora es torne a encendre.",
+    "{item} està desactivada. El tiquet s’imprimirà quan la impressora es torne a activar.",
   "pay_equipment.saving": "S’està guardant…",
   "payment_slip.reader_prints": "El lector de targetes imprimix el comprovant",
   "payment_slip.request": "Imprimix el comprovant de pagament",

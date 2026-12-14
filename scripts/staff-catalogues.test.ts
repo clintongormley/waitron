@@ -658,6 +658,27 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates Hardware help in %s", (locale) 
   checkWords(tillHelpEnglish, { [key]: text });
 });
 
+it.each([
+  ["en", "its sticker"],
+  ["es-ES", "su pegatina"],
+] as const)(
+  "calls the scannable sticker by the same name in Hardware help in %s",
+  (locale, term) => {
+    expect(tillHelpText("help.more.equipment", locale)).toContain(term);
+  },
+);
+
+it.each([
+  ["ca-ES", "torni"],
+  ["ca-ES-valencia", "torne"],
+] as const)("describes switched-off Hardware as deactivated in %s", (locale, reactivate) => {
+  expect(tillText("equipment.printer_switched_off", locale)).toContain("està desactivada");
+  expect(tillText("equipment.switched_off", locale)).toContain("està desactivat");
+  expect(tillText("pay_equipment.printer_switched_off", locale)).toContain(
+    `està desactivada. El tiquet s’imprimirà quan la impressora es ${reactivate} a activar.`,
+  );
+});
+
 it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
   const locale = "ca-ES-valencia";
   expect(tillText("equipment.scan_not_available", locale)).toBe(
