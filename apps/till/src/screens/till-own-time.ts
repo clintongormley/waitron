@@ -116,7 +116,7 @@ export class TillOwnTime {
   #clockSnapshot = IDLE_CLOCK;
   #clockOutOpen = false;
   #clockIntent?: ClockIntent;
-  readonly tillUse = new SignInTillUse(() => this.callbacks.api());
+  readonly signInTillUse = new SignInTillUse(() => this.callbacks.api());
 
   constructor(
     private readonly host: LitElement,
@@ -289,7 +289,7 @@ export class TillOwnTime {
     this.#clocking = undefined;
     this.#clockIntent = undefined;
     this.#clockNeedsInitialRead = false;
-    this.tillUse.drop();
+    this.signInTillUse.drop();
     this.clockPage = false;
     this.clockOutOpen = false;
     controller?.stop();
@@ -305,7 +305,7 @@ export class TillOwnTime {
   ): void {
     const api = this.callbacks.api();
     this.#clockNeedsInitialRead = prompt;
-    this.tillUse.begin(tillUseDeferred);
+    this.signInTillUse.begin(tillUseDeferred);
     this.clockPage = prompt ? "in" : false;
     const current = () =>
       this.host.isConnected &&
@@ -329,7 +329,7 @@ export class TillOwnTime {
           code === "attendance.not_permitted" ||
           code === "device.unauthorized"
         ) {
-          this.tillUse.release();
+          this.signInTillUse.release();
           this.#stopAttendance();
           this.#clockAccessLost = true;
           this.#clocking = undefined;
@@ -350,7 +350,7 @@ export class TillOwnTime {
         } else if (breakPromptCanClose(this.clockPage, snapshot)) {
           void this.#resumeAfterClockPrompt();
         }
-        this.tillUse.follow(this.clockPage, snapshot);
+        this.signInTillUse.follow(this.clockPage, snapshot);
         if (
           this.callbacks.drill()?.kind === "hours" &&
           !snapshot.reading &&
@@ -828,7 +828,7 @@ export class TillOwnTime {
       clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
     )
       return;
-    if (action === "in") this.tillUse.clockingIn();
+    if (action === "in") this.signInTillUse.clockingIn();
     this.#clockIntent = {
       action,
       signIn: this.callbacks.signIn(),
@@ -840,7 +840,7 @@ export class TillOwnTime {
   }
 
   #settleClockAction(action: TillClockAction, state: TillClockState | null): void {
-    if (action === "in") this.tillUse.clockInSettled(state !== null);
+    if (action === "in") this.signInTillUse.clockInSettled(state !== null);
     const intent = this.#clockIntent;
     if (
       !matchesClockIntent(
@@ -869,16 +869,10 @@ export class TillOwnTime {
     if (loading) await loading;
   }
 
-  async cancelClockIn(): Promise<void> {
+  async cancelClockIn(skip = false): Promise<void> {
     if (this.clockSnapshot.busy) return;
-    if (this.clockPage === "in") this.tillUse.notNow();
-    this.#clockIntent = undefined;
-    await this.#resumeAfterClockPrompt();
-  }
-
-  async skipClockIn(): Promise<void> {
-    if (this.clockSnapshot.busy) return;
-    this.tillUse.drop();
+    if (skip) this.signInTillUse.drop();
+    else if (this.clockPage === "in") this.signInTillUse.notNow();
     this.#clockIntent = undefined;
     await this.#resumeAfterClockPrompt();
   }
@@ -890,7 +884,7 @@ export class TillOwnTime {
       this.callbacks.operatorName(),
       page,
       this.clockSnapshot,
-      this.tillUse.skippable,
+      this.signInTillUse.skippable,
     );
   }
 

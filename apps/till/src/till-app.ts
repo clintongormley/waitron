@@ -3778,7 +3778,7 @@ export class TillApp extends LitElement {
       this.#configureSessionActivity();
       this.#ownTime.startAttendance(personId, signIn, session);
       this.#ownTime.startClocking(personId, signIn, session, !switched, tillUseDeferred);
-    } else if (tillUseDeferred === true) this.#ownTime.tillUse.record();
+    } else if (tillUseDeferred === true) this.#ownTime.signInTillUse.record();
     this.#menuOffers.resetPolledMenus();
     // Refresh restores regular destinations only after login; sale context remains local.
     this.drill = undefined;
@@ -6418,7 +6418,7 @@ export class TillApp extends LitElement {
         false,
       );
     } else {
-      this.#ownTime.tillUse.release();
+      this.#ownTime.signInTillUse.release();
       this.#ownTime.stopClocking();
       if (this.drill?.kind === "hours") this.#navigation.popDrill();
     }
@@ -12350,7 +12350,7 @@ export class TillApp extends LitElement {
       personId: this.operatorPersonId,
       displayName: this.operatorName,
       permissions: this.permissions,
-      tillUseDeferred: this.#ownTime.tillUse.deferred,
+      tillUseDeferred: this.#ownTime.signInTillUse.deferred,
     }).finally(() => {
       if (retry === this.#deviceZonesRetry) this.deviceZonesRetrying = false;
     });
@@ -12818,7 +12818,7 @@ export class TillApp extends LitElement {
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
         @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
         @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
-        @skip-clock-in=${() => void this.#ownTime.skipClockIn()}
+        @skip-clock-in=${() => void this.#ownTime.cancelClockIn(true)}
         @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {
