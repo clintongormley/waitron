@@ -3,9 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   MediaQueryController,
-  allergenChoices,
   allergenGridStyles,
-  allergenKindChoices,
   baseStyles,
   draftScopeFor,
   fieldStyles,
@@ -23,13 +21,7 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import {
-  allergenKinds,
-  allergenKindName,
-  type Kind,
-  allergenLabel,
-  allergenName,
-} from "@waitron/shared";
+import { allergenKinds, type Kind, allergenLabel, allergenName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -45,6 +37,7 @@ import "@waitron/ui/src/components/wt-dish-facts.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { quantityText } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
+import { GuestAllergenGrid } from "./guest-allergen-grid.js";
 
 export interface AllergyConfirmDetail {
   scopeKey: string;
@@ -94,7 +87,7 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
-  readonly #compactAllergens = new MediaQueryController(this, "(max-width: 360px)");
+  readonly #allergens = new GuestAllergenGrid(this);
   static override styles = [
     baseStyles,
     fieldStyles,
@@ -113,8 +106,11 @@ export class TillPartyAllergyDialog extends LitElement {
         width: var(--wt-form-max-width);
         max-width: 100%;
       }
-      wt-dialog:not([full-screen]):has(.allergen-fieldset[data-compact])::part(body) {
-        padding-inline: clamp(var(--wt-space-1), calc((100% - 17rem) / 2), var(--wt-space-5));
+      wt-dialog:not([full-screen]):has(.allergen-fieldset[data-phone]) {
+        --wt-dialog-max-width: min(calc(100vw - var(--wt-space-2)), 48rem);
+      }
+      wt-dialog:not([full-screen]):has(.allergen-fieldset[data-phone])::part(body) {
+        padding-inline: clamp(var(--wt-space-1), calc((100% - 23rem) / 2), var(--wt-space-5));
       }
       wt-full-screen-panel .content {
         margin: var(--wt-space-4);
@@ -654,48 +650,6 @@ export class TillPartyAllergyDialog extends LitElement {
       }),
     );
   }
-  #allergenChoices(guest: AllergyGuestInput, index: number) {
-    const locale = currentLocale();
-    return allergenChoices(
-      (code) => {
-        const pressed = Object.hasOwn(guest.allergens, code);
-        return {
-          label: allergenName(code, locale),
-          name: `guest-${index}-allergen-${code}`,
-          data: { code },
-          pressed,
-          tickAtEnd: true,
-          onClick: (event) => {
-            event.stopPropagation();
-            this.#toggleCode(index, code, !pressed);
-          },
-        };
-      },
-      {
-        columns: 2,
-        renderKinds: (code) =>
-          html`<div
-            class="allergen-kinds toggle-pills"
-            role="group"
-            aria-label=${allergenName(code, locale)}
-          >
-            ${allergenKindChoices(code, (kind) => {
-              const pressed = guest.allergens[code]?.kinds?.includes(kind) ?? false;
-              return {
-                label: allergenKindName(kind, locale),
-                name: `guest-${index}-${code}-${kind}`,
-                data: { kind },
-                pressed,
-                onClick: (event) => {
-                  event.stopPropagation();
-                  this.#toggleKind(index, code, kind, !pressed);
-                },
-              };
-            })}
-          </div>`,
-      },
-    );
-  }
   #guest(guest: AllergyGuestInput, index: number) {
     const editing = this.page === "guests" || this.editingGuest === index;
     const errors = {
@@ -723,14 +677,21 @@ export class TillPartyAllergyDialog extends LitElement {
               ></wt-input>
               <fieldset
                 class="allergen-fieldset"
-                ?data-compact=${this.#compactAllergens.matches}
+                ?data-phone=${this.#phone.matches}
                 tabindex="-1"
                 ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
                 aria-invalid=${errors.allergens ? "true" : "false"}
                 aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
               >
                 <legend>${t("allergy.allergic_to")} *</legend>
-                <div class="allergen-grid">${this.#allergenChoices(guest, index)}</div>
+                <div class="allergen-grid" ?data-single-column=${this.#allergens.columns === 1}>
+                  ${this.#allergens.choices(
+                    guest,
+                    index,
+                    (code, pressed) => this.#toggleCode(index, code, pressed),
+                    (code, kind, pressed) => this.#toggleKind(index, code, kind, pressed),
+                  )}
+                </div>
                 ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
               </fieldset>
               <wt-textarea
@@ -850,6 +811,7 @@ export class TillPartyAllergyDialog extends LitElement {
       tabindex=${editing ? "-1" : nothing}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-primary]"))}
     >
+      ${this.#allergens.measure()}
       ${
         this.page === "question"
           ? html`<div class="actions" data-refusal-steps>

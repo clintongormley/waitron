@@ -439,6 +439,9 @@ describe("A669 allergy dialog", () => {
       const el = await mount();
       await click(el, "[data-allergies]");
       const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
+      await expect
+        .poll(() => getComputedStyle(grid).gridTemplateColumns.split(" ").length)
+        .toBe(width === 320 ? 1 : 2);
       const layoutProblems: string[] = [];
       const checkPills = () => {
         for (const button of grid.querySelectorAll("button")) {
@@ -446,14 +449,35 @@ describe("A669 allergy dialog", () => {
             (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
           )!;
           const box = button.getBoundingClientRect();
-          if (width <= 360 && button.hasAttribute("data-code")) {
+          if (button.hasAttribute("data-code")) {
             for (const mark of button.querySelectorAll("wt-icon, .toggle-pill-tick")) {
-              const { top, right, bottom, left } = mark.getBoundingClientRect();
+              const { top, bottom } = mark.getBoundingClientRect();
+              const path = (mark.shadowRoot ?? mark).querySelector("path")!;
+              const matrix = path.getScreenCTM()!;
+              const style = getComputedStyle(path);
+              const stroke =
+                style.stroke === "none" ? 0 : (parseFloat(style.strokeWidth) * matrix.a) / 2;
+              const radius = Math.min(box.width, box.height) / 2;
+              const length = path.getTotalLength();
+              let clearance = Infinity;
+              for (let i = 0; i <= 100; i++) {
+                const { x, y } = path.getPointAtLength((length * i) / 100).matrixTransform(matrix);
+                const endX = Math.max(box.left + radius, Math.min(box.right - radius, x));
+                const endY = Math.max(box.top + radius, Math.min(box.bottom - radius, y));
+                clearance = Math.min(clearance, radius - Math.hypot(x - endX, y - endY) - stroke);
+              }
+              if (clearance < 8) {
+                layoutProblems.push(
+                  `${button.getAttribute("data-code")}: ${mark.localName} is ${clearance.toFixed(1)} px from the rounded edge`,
+                );
+              }
               if (
-                Math.min(top - box.top, box.right - right, box.bottom - bottom, left - box.left) < 8
+                mark.matches(".toggle-pill-tick") &&
+                (box.right - path.getBoundingClientRect().right - stroke < 15 ||
+                  Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2) > 1)
               ) {
                 layoutProblems.push(
-                  `${button.getAttribute("data-code")}: ${mark.localName} less than 8 px from an edge`,
+                  `${button.getAttribute("data-code")}: tick is not centred at the end`,
                 );
               }
             }
@@ -463,6 +487,13 @@ describe("A669 allergy dialog", () => {
             range.setStart(label, word.index);
             range.setEnd(label, word.index + word[0].length);
             const rects = range.getClientRects();
+            if (word.index === 0 && button.hasAttribute("data-code")) {
+              const icon = button.querySelector("wt-icon")!.getBoundingClientRect();
+              const firstWord = rects[0]!;
+              if (firstWord.left < icon.right || firstWord.left - icon.right > 8) {
+                layoutProblems.push(`${word[0]} does not start beside its icon`);
+              }
+            }
             if (rects.length !== 1 || rects[0]!.right > box.right || rects[0]!.left < box.left) {
               layoutProblems.push(
                 `${button.getAttribute("aria-pressed")}: ${word[0]} (${rects[0]?.width}px in ${box.width}px)`,
@@ -478,6 +509,9 @@ describe("A669 allergy dialog", () => {
       }
       await click(el, '[data-kind="macadamia"]');
       await click(el, '[data-kind="wheat"]');
+      const gluten = grid.querySelector('[data-code="gluten"]')!;
+      const afterGluten = width === 320 ? gluten : gluten.nextElementSibling!;
+      expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
       checkPills();
       expect(layoutProblems).toEqual([]);
     },
