@@ -935,7 +935,6 @@ stands at._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **A receipt's credit note is not printed** for the customer (asesor Q32 (b)).
 
 ## Uncertain receipt delivery
 
@@ -1320,6 +1319,10 @@ default. The owner landed #3876 on 2026-11-20 ("land it"), whose description lis
 change. `copyBillDishes` (`apps/server/src/split-after-print.ts`) lists the tables keyed to a dish
 line by hand; nothing checks it.
 
+_2026-12-11 (A2011 part 2): the owner's rule ("any time we issue any type of receipt or invoice we
+must either print it or email it, by law") replaces D2: a receipt's credit note now prints on the
+till that reopens the bill, when that till may print receipts and its receipt printer resolves._
+
 _2026-11-25: the owner's answers of 24 November replace D1 and D3 (A1515 piece 1, pull request 4,
 [plan](../superpowers/plans/2026-11-24-a1515-1-pay-for-items-new-bill.md)). D1: **Reopen bill**
 asks nobody for a PIN; the credit note names the signed-in person, backed by the reopened bill it
@@ -1405,7 +1408,6 @@ cancelled" («Cuenta anulada»)._
 - _A printed bill with a payment on account and nothing served cannot be closed at all yet: the
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
-- _A simplified receipt's corrective to zero prints nothing until lane L's #5795 lands._
 - _The till's refund window cannot yet give back a tip left alone on a waiting cancelled bill: it
   answers `bill.not_overpaid` when the bill's overpaid amount is 0.00 and only a tip is held. The
   refund route itself accepts that tip. Pull request 2a's window must offer it._
@@ -1511,8 +1513,8 @@ _2026-12-11 (A2011): reversed by the owner ("any time we issue any type of recei
 must either print it or email it, by law"): a receipt's corrective filed while a person waits at a
 till (Check again included) prints on that till, not the one that opened the correction, when it
 may print receipts and its receipt printer resolves. One a background pass files (a card refund the card company confirms by itself, or the
-check that files a correction left open) is emailed instead, to the address the corrected sale was
-emailed to (never one the mail server refused), when the box can send email; otherwise it prints on the
+check that files a correction left open) is emailed instead, to an address the corrected sale, or the
+receipt it replaced, was emailed to (never one the mail server refused), when the box can send email; otherwise it prints on the
 till that opened the correction, when that till may print receipts and its receipt printer resolves
 (the owner's answer to Q3, relayed by the watcher in lane L's `questions.md`, 2026-12-11
 21:25: "print or email, if there was an email address recorded then use that, otherwise print it").

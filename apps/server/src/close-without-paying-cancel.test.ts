@@ -128,11 +128,11 @@ async function nothingServed() {
 }
 
 describe("the one right a cancel needs", () => {
-  it("is sale.rectify for a receipt that held money, whose corrective prints nothing", async () => {
+  it("is sale.rectify for a receipt that held money, whose corrective prints", async () => {
     const bill = await nothingServed();
     await payCash(bill, "5.00");
     await print(bill);
-    const view = { ending: "cancel", correctedReceiptPrints: false, refusal: null };
+    const view = { ending: "cancel", correctedReceiptPrints: true, refusal: null };
     expect(await read(bill)).toMatchObject({ ...view, needs: ["sale.rectify"] });
     const rectifies = await signedInHolding("sale.rectify");
     expect(await read(bill, rectifies)).toMatchObject({ ...view, needs: [] });
@@ -520,7 +520,33 @@ describe("cancelling it", () => {
     const bill = await nothingServed();
     const giveBack = await payFive(bill);
     await giveBack();
-    await credited(bill, await print(bill), "R5");
+    const { corrective, receipts } = await credited(bill, await print(bill), "R5");
+    expect(receipts).toMatchObject([{ saleId: corrective, receiptCopy: false }]);
+  });
+
+  it("a receipt and 5.00 held: its R5 prints at once, then the refund ends it", async () => {
+    const bill = await nothingServed();
+    const giveBack = await payFive(bill);
+    const saleId = await print(bill);
+    const request = await requestFor(bill);
+    const before = { records: (await records()).length, jobs: (await jobs()).length };
+    expect(await post(bill, request)).toMatchObject({ status: 200 });
+
+    const filed = await records(before.records);
+    expect(filed).toHaveLength(1);
+    const corrective = filed[0]!.saleId!;
+    expect(filedInvoiceOf(venue.db, corrective)).toMatchObject({
+      kind: "R5",
+      total: "-18.00",
+      corrects: [{ number: await numberOf(saleId) }],
+    });
+    const receipts = (await jobs(before.jobs)).filter((job) => job.printerId !== kitchenPrinter);
+    expect(receipts).toMatchObject([{ saleId: corrective, receiptCopy: false }]);
+
+    expect(await statusOf(venue, bill.tabId)).toBe("placed");
+    await giveBack();
+    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+    expect(await records(before.records)).toHaveLength(1);
   });
 
   it("no receipt and 5.00 paid: cancels and waits, filing nothing, and the refund ends it with no sale", async () => {

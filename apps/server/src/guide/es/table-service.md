@@ -709,7 +709,8 @@ en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
   no devuelve más. Tras una devolución a tarjeta, **Terminar** y **Parar aquí** solo aparecen
   cuando la ventana ha vuelto a leer la devolución: si no ha podido, elige **Comprobar de nuevo**.
-- **Anular esta devolución** termina una que no ha devuelto nada.
+- **Anular esta devolución** termina una que no ha devuelto nada. Si otra parte de la misma
+  devolución ya se ha pagado, esa parte se queda como está.
 
 Una devolución a tarjeta que aún espera a la compañía de la tarjeta abre en su lugar la ventana
 **Devolución** del ticket: elige allí **Comprobar de nuevo**.
@@ -1200,6 +1201,7 @@ nueva**.
 
 Si después los clientes quieren pagar por separado, abre **⋮** y elige **Reabrir cuenta**. Esto
 anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.md#move-dishes).
+Si este dispositivo puede imprimir tickets, se imprime un ticket de anulación: entrégalo al cliente.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, la factura se anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al

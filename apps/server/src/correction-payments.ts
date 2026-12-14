@@ -14,7 +14,13 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { RecordCorrectionInput } from "@waitron/core";
-import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  saleId as brandSaleId,
+  type DeviceOrigin,
+} from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { creditToZero } from "./cancel-credit.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
@@ -238,7 +244,8 @@ export function completedRefundSales(
  * Credits to zero ({@link creditToZero}) each advance in `paying` not yet backed out, in order,
  * under `authz`: a back-out reverses every such deduction line at once (DA2), so each advance is
  * credited before the invoice's corrective is filed. A full invoice made from one is credited with
- * reason "other", sent the way it was set to go, under `personId`.
+ * reason "other", sent the way it was set to go, under `personId`; a receipt's credit goes out as
+ * `creditToZero` sends it for `askedAt`.
  */
 export async function creditStandingAdvances(
   tx: Transaction,
@@ -247,6 +254,8 @@ export async function creditStandingAdvances(
   paying: readonly PaymentSale[],
   authz: RecordCorrectionInput["authz"],
   personId: string,
+  /** The device of the person at a till waiting on this filing; null for a background pass. */
+  askedAt: DeviceOrigin | null,
 ): Promise<void> {
   for (const sale of paying) {
     if (sale.advance?.standing !== true) continue;
@@ -260,7 +269,7 @@ export async function creditStandingAdvances(
       cfg,
       { id: brandSaleId(sale.saleId), total: advance!.total },
       authz,
-      { reason: "other", personId },
+      { reason: "other", personId, askedAt },
     );
   }
 }

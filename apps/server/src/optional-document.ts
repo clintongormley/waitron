@@ -11,7 +11,8 @@ type SaleDocument =
   | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
-  | "deliverReissue";
+  | "deliverReissue"
+  | "deliverReissueCredit";
 
 export type OptionalDocumentDiagnostic = {
   operation: SaleDocument;

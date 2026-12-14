@@ -671,7 +671,8 @@ on:
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more. After a card refund, **Finish** and **Stop here** appear only once the window
   has read the refund again: if it could not, choose **Check again**.
-- **Cancel this refund** ends one that has refunded nothing.
+- **Cancel this refund** ends one that has refunded nothing. If another part of the same refund has
+  already been paid back, that part is kept.
 
 A card refund still waiting for the card company opens the receipt's **Refund** window instead:
 choose **Check again** there.
@@ -1133,6 +1134,7 @@ A printed bill takes no more dishes. If the guests order something else, put it 
 
 If the guests then want to pay separately, open **⋮** and choose **Reopen bill**. This
 cancels the existing receipt and reopens the bill, ready for [**Move dishes**](table-service.md#move-dishes).
+If this device can print receipts, a cancellation receipt prints: give it to the customer.
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, the invoice is cancelled; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same

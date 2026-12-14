@@ -4,6 +4,7 @@ import {
   type RecordCorrectionInput,
 } from "@waitron/core";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceDeliveries,
   outgoingMail,
@@ -129,10 +130,12 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Queues an email of the receipt corrective `saleId`, under `request`'s key, to the address the
- * sale it corrects was emailed to: the newest sent attempt's, else the newest attempt's. Any email
- * attempt of that sale counts, not only its original's, except to an address the mailer refused.
- * False, queuing nothing, when there is no such address or this box cannot email `saleId` now.
+ * Queues an email of the receipt corrective `saleId`, under `request`'s key, to an address the sale
+ * it corrects was emailed to or, when that sale is a replacement, the receipt it replaced. A sent
+ * attempt's address comes before one not sent, then the corrected sale's own before the replaced
+ * receipt's, then the newest attempt's. Any email attempt counts, a copy's included, except to an
+ * address the mailer refused for either sale. False, queuing nothing, when there is no such
+ * address or this box cannot email `saleId` now.
  */
 async function emailCorrectiveReceipt(
   tx: Transaction,
@@ -140,19 +143,31 @@ async function emailCorrectiveReceipt(
   saleId: SaleId,
   request: { id: string; requestedBy: string },
 ): Promise<boolean> {
+  const corrected = alias(sales, "corrected");
   const attempts = await tx
     .select({ recipient: invoiceDeliveries.recipient, mailFailureCode: outgoingMail.failureCode })
     .from(sales)
+    .innerJoin(corrected, eq(corrected.id, sales.correctsSaleId))
     .innerJoin(
       invoiceDeliveries,
       and(
-        eq(invoiceDeliveries.saleId, sales.correctsSaleId),
+        // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
+        // step back reaches the receipt it replaced.
+        sql`${invoiceDeliveries.saleId} in (
+          ${corrected.id},
+          case when ${corrected.replacesOriginal} = 1 then ${corrected.correctsSaleId} end
+        )`,
         eq(invoiceDeliveries.medium, "email"),
       ),
     )
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
     .where(eq(sales.id, saleId))
-    .orderBy(sql`${invoiceDeliveries.status} = 'sent' desc`, desc(invoiceDeliveries.generation));
+    .orderBy(
+      sql`${invoiceDeliveries.status} = 'sent' desc`,
+      desc(eq(invoiceDeliveries.saleId, corrected.id)),
+      // Counted per sale, so it orders only attempts of the same one.
+      desc(invoiceDeliveries.generation),
+    );
   const refused = new Set(
     attempts.flatMap((each) =>
       each.mailFailureCode === "mail.address_refused" ? [each.recipient] : [],
