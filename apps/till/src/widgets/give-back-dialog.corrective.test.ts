@@ -9,6 +9,7 @@ import {
   resetPage,
   shownGroups,
   shownOptions,
+  usePhoneFont,
 } from "./test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
@@ -214,6 +215,7 @@ describe("the corrective invoice's way on the form", () => {
   it("fits the Galician refund method heading and back label on a phone", async () => {
     onTestFinished(resetPage);
     await pageAt(390, 844);
+    await usePhoneFont();
     setLocale("gl-ES");
     const { el } = await mount();
     const bar = root(el).querySelector("wt-top-bar")!;
