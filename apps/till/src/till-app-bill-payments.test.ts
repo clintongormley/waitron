@@ -7785,6 +7785,17 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "pay-1");
   });
 
+  it("keeps an empty amount open if the previous guest’s card confirms before the first key", async () => {
+    const { el, confirm } = await lateContribution();
+    await choosePayWay(el, "contribution");
+    await confirm(1);
+    expect(paidScreen(el)).toBeNull();
+    expect(inDialog(el, '[data-amount-pay] wt-price-input[name="amount"]')).toHaveProperty(
+      "value",
+      "",
+    );
+  });
+
   it("offers the slip if the reader replies after Back from an empty amount", async () => {
     const { el, confirm } = await lateContribution();
     await choosePayWay(el, "contribution");

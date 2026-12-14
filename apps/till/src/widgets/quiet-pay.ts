@@ -146,12 +146,12 @@ export const quietPayStyles = css`
     }
   }
 
-  .quiet-pay-footer {
+  .quiet-pay-footer:not(:has(> [data-pay-card-ask])) {
     background: var(--wt-color-surface);
   }
 
   .quiet-pay-footer > [data-pay-card-ask] {
-    margin-inline: var(--wt-space-3);
+    margin: var(--wt-space-2) var(--wt-space-3);
     --question-height: calc(var(--wt-tap-min) + var(--wt-space-2));
     text-wrap: balance;
   }
