@@ -509,6 +509,47 @@ describe("a repeated request", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("writes one replay record for the request, not one per dish", async () => {
+    const bill = await sent(["Steak", "Burger", "Water"]);
+    const request = await ask(bill.billId, bill.ids);
+    const before = (await everything()).commands.length;
+    expect((await post(request)).status).toBe(200);
+    expect((await everything()).commands.slice(before)).toMatchObject([
+      { kind: "adjustment.discount-items", submissionId: request.body.submissionId },
+    ]);
+  });
+
+  it("refuses a dish of another bill or a stale bill revision as such while trading is refused", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const elsewhere = await sent(["Water"]);
+    const admission = testTradingAdmission();
+    const app = appWith({ admission });
+    const request = await ask(bill.billId, bill.ids);
+    const before = await everything();
+    admission.requireRestart();
+    const asking = (body: Record<string, unknown>) =>
+      post({ ...request, body: { ...request.body, ...body } }, venue.cookie.staff, app);
+    expect(await asking({ dishes: [{ lineId: elsewhere.ids[0] }] })).toEqual({
+      status: 400,
+      json: {
+        code: "tab.line_not_found",
+        params: { tabId: bill.billId, lineId: elsewhere.ids[0] },
+      },
+    });
+    const { billRevision } = (await stateOf(bill)).revisions;
+    expect(await asking({ expectedBillRevision: billRevision + 1 })).toMatchObject({
+      status: 409,
+      json: { code: "working_order.out_of_date" },
+    });
+    // Refused before any dish is given: the complaint reason's limit needs an approver, none sent.
+    for (const body of [{}, { reasonId: venue.reasonId.complaint }])
+      expect(await asking(body), JSON.stringify(body)).toEqual({
+        status: 409,
+        json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
+      });
+    expect(await everything()).toEqual(before);
+  });
+
   it("refuses the id with another list of dishes", async () => {
     const bill = await sent(["Steak", "Burger", "Water"]);
     const request = await ask(bill.billId, bill.ids.slice(0, 2));

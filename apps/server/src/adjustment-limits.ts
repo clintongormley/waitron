@@ -26,6 +26,7 @@ import {
 import { familyAt, familyOf, listValue, type Row } from "./adjustment-rows.js";
 import type { Carve, Change } from "./adjustment-reprice.js";
 import { readHeldTakes, type AskedDiscount, type HeldTakes } from "./bill-discounts-standing.js";
+import type { StoredOrderFigures } from "./stored-order-lines.js";
 
 const ZERO = decimal("0");
 
@@ -74,6 +75,8 @@ export interface CompAsk {
   /** For a dish's discount the save holds for real, in place of `heldDish` and `reduction`: holds
    * it once the bill's standing before it is read, and answers both as holding it gives them. */
   hold?: () => Promise<{ reduction: Decimal; heldDish: HeldDishTakes }>;
+  /** The bill's figures, read since anything last wrote its lines or held discounts. */
+  figures?: StoredOrderFigures;
 }
 
 /** The comp window's verdict on a comp or discount: its reason's limits and the bill's, and
@@ -95,7 +98,8 @@ export async function compRequestOf(
   ask: CompAsk,
 ): Promise<CompRequest & { floorUntried: boolean }> {
   const { orderId, rows } = ask;
-  const held = ask.asked ?? (await readHeldTakes(tx, orderId, reason.id, ask.replaces));
+  const held =
+    ask.asked ?? (await readHeldTakes(tx, orderId, reason.id, ask.replaces, ask.figures));
   // At 100% no dish is below its floor: nothing off it passes its list price.
   const floorBites = reason.maxPercentBp !== null && reason.maxPercentBp < 10000;
   const floorUntried =

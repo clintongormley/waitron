@@ -271,12 +271,16 @@ export async function priceStoredOrder(
 export async function storedOrderTotal(tx: Transaction, workingOrderId: string): Promise<Decimal> {
   return (await storedOrderFigures(tx, workingOrderId)).total;
 }
+export interface StoredOrderFigures {
+  total: Decimal;
+  discounts?: BillDiscounts;
+}
 /** {@link storedOrderTotal}, with the held discounts it read for it; none read for a lineless
  * order. */
 export async function storedOrderFigures(
   tx: Transaction,
   workingOrderId: string,
-): Promise<{ total: Decimal; discounts?: BillDiscounts }> {
+): Promise<StoredOrderFigures> {
   if (!(await hasStoredLines(tx, workingOrderId))) return { total: decimal("0.00") };
   const lines = (await priceStoredOrder(tx, workingOrderId)).total;
   const discounts = await readHeldBillDiscounts(tx, workingOrderId);

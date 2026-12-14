@@ -57,7 +57,12 @@ import type { Replaced } from "./set-menu-adjustment.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { refuseAdjustedTotal, releaseDishes } from "./set-menu-dish-release.js";
 import { regroupBills, takesSetMenus } from "./set-menu-regroup.js";
-import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
+import {
+  assertTabOpen,
+  storedOrderFigures,
+  storedOrderTotal,
+  type StoredOrderFigures,
+} from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -263,6 +268,8 @@ export interface Held {
   bill: HeldBill;
   worked: WorkedBill;
   carvedTo: ReadonlyMap<string, string>;
+  /** The bill's figures as read once it was held, where they were asked for. */
+  figures?: StoredOrderFigures;
 }
 
 /** The amount and reason a discount given by `args` under `plan` records. */
@@ -299,7 +306,8 @@ async function givenStage(
 }
 
 /** Holds the discount {@link giveHeldDiscount} gives, with its refusals, and nothing else: `held`
- * is what the bill holds before it. */
+ * is what the bill holds before it. With `figures`, it reads the bill's figures and answers them;
+ * without, it reads its held discounts, and its total only where a refusal needs it. */
 async function holdDiscount(
   tx: Transaction,
   cfg: TradingContext,
@@ -311,6 +319,7 @@ async function holdDiscount(
     approvedBy: string | null;
     held: readonly PendingDiscount[];
     at: Date | undefined;
+    figures: boolean;
   },
 ): Promise<Held> {
   const { orderId } = args;
@@ -358,7 +367,8 @@ async function holdDiscount(
     await withPlacedOrderOpenForDiscounts(tx, orderId, () => regroupBills(tx, [orderId]));
   }
   const ids = new Set([discountId, ...copies.map(({ id }) => id)]);
-  const { bill, worked } = await readHeldBillDiscounts(tx, orderId);
+  const figures = opts.figures ? await storedOrderFigures(tx, orderId) : undefined;
+  const { bill, worked } = figures?.discounts ?? (await readHeldBillDiscounts(tx, orderId));
   let takes = 0;
   let cutDown = false;
   for (const discount of worked.discounts) {
@@ -369,12 +379,25 @@ async function holdDiscount(
   if (takes === 0) throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
   if (plan.asked === null) {
     refuseCutDown(args, cutDown, centsToDecimal(takes));
-    await refuseAdjustedTotal(tx, cfg, orderId, opts.before);
+    await refuseAdjustedTotal(tx, cfg, orderId, opts.before, figures?.total);
   } else {
     // The total the plan worked out came before any dish rejoined a set menu.
-    await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
+    await refuseBelowAdvances(
+      tx,
+      orderId,
+      async () => figures?.total ?? (await storedOrderTotal(tx, orderId)),
+    );
   }
-  return { discountId, replaced, ids, takes, bill: bill!, worked, carvedTo };
+  return {
+    discountId,
+    replaced,
+    ids,
+    takes,
+    bill: bill!,
+    worked,
+    carvedTo,
+    ...(figures === undefined ? {} : { figures }),
+  };
 }
 
 /** What the save of a dish's discount holds it with: the bill's total before the save, for the
@@ -382,6 +405,8 @@ async function holdDiscount(
 export interface Giving {
   before: Decimal | null;
   at: Date | undefined;
+  /** The bill's figures, read since anything last wrote its lines or held discounts. */
+  figures?: StoredOrderFigures;
 }
 
 /** Holds a dish's discount for real and answers its figures, `given` what it held. */
@@ -408,7 +433,12 @@ export async function heldDishFigures(
   const rowOf = new Map(plan.rows.map((row) => [row.id, row]));
   const row = plan.portions !== null;
   if (!row && plan.carve === null && plan.released.length === 0) {
-    const asked = await workOutAsked(tx, ask, { kind: "line", lineId: target.lineId });
+    const asked = await workOutAsked(
+      tx,
+      ask,
+      { kind: "line", lineId: target.lineId },
+      giving?.figures,
+    );
     refuseCutDown(ask, asked.cutDown, asked.takes);
     return {
       before: asked.now,
@@ -429,7 +459,7 @@ export async function heldDishFigures(
     return null;
   }
   if (cfg === null) return "untried";
-  const before = await storedOrderTotal(tx, ask.orderId);
+  const before = giving?.figures?.total ?? (await storedOrderTotal(tx, ask.orderId));
   const hold: HoldingDish = async () => {
     const given = await holdDiscount(tx, cfg, ask, plan, target, {
       before:
@@ -441,6 +471,7 @@ export async function heldDishFigures(
       approvedBy: null,
       held,
       at: giving?.at,
+      figures: true,
     });
     const from = new Map([...given.carvedTo].map(([was, now]) => [now, was]));
     const moved = given.worked.discounts
@@ -448,7 +479,7 @@ export async function heldDishFigures(
       .flatMap((one) => linesMovedBy(given.bill, given.worked, one));
     return {
       before,
-      after: await storedOrderTotal(tx, ask.orderId),
+      after: given.figures!.total,
       takes: centsToDecimal(given.takes),
       lines: previewLines(plan.changes, moved, (id) => rowOf.get(from.get(id) ?? id)!),
       ...linesLeft(given.bill, given.worked),
@@ -539,10 +570,11 @@ export async function replacingDishTotal(
       approvedBy: null,
       held,
       at: undefined,
+      figures: true,
     });
     return {
       before,
-      after: await storedOrderTotal(tx, ask.orderId),
+      after: given.figures!.total,
       takes: centsToDecimal(given.takes),
     };
   });
@@ -573,8 +605,16 @@ export async function giveHeldDiscount(
     complete?: () => Promise<TillSaleResult | null>;
     given?: Held;
     at: Date | undefined;
+    /** Whether the caller hands the bill's figures to a next dish, so holding the discount here
+     * reads them. */
+    handOn?: boolean;
   },
-): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
+): Promise<{
+  adjustmentIds: string[];
+  revision: number;
+  invoice?: TillSaleResult;
+  figures?: StoredOrderFigures;
+}> {
   const { orderId } = args;
   const { attendance, approvedBy, at } = opts;
   const given =
@@ -584,10 +624,10 @@ export async function giveHeldDiscount(
       approvedBy,
       held: await readPendingDiscounts(tx, [orderId]),
       at,
+      figures: opts.handOn === true,
     }));
-  if (opts.given !== undefined && approvedBy !== null) {
-    await approvePendingDiscounts(tx, [...given.ids], approvedBy);
-  }
+  const approved = opts.given !== undefined && approvedBy !== null;
+  if (approved) await approvePendingDiscounts(tx, [...given.ids], approvedBy);
   const { action, amount, reason } = givenTerms(args, plan);
   await tx
     .update(workingOrders)
@@ -634,7 +674,11 @@ export async function giveHeldDiscount(
   }
   const invoice = await opts.complete?.();
   // Issuing writes the held discounts onto the lines, moving the revision on again.
-  return invoice == null
+  if (invoice != null) {
+    return { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
+  }
+  // Approving writes the held rows after they were read, so their figures are not handed on.
+  return approved || given.figures === undefined
     ? { adjustmentIds: [], revision }
-    : { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
+    : { adjustmentIds: [], revision, figures: given.figures };
 }
