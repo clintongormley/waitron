@@ -84,7 +84,7 @@ async function phone(
 async function openFloorMenu(el: Awaited<ReturnType<typeof phone>>, draft = false) {
   const row = () =>
     floor(el)?.shadowRoot?.querySelector(
-      draft ? "[data-floor-draft]" : '.floor-job-open[data-floor-table="t4"]',
+      draft ? ".floor-job-table[data-floor-draft]" : '.floor-job-open[data-floor-table="t4"]',
     );
   await vi.waitFor(() => expect(row()).toBeTruthy());
   row()!.dispatchEvent(

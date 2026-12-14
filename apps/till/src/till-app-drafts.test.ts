@@ -1511,43 +1511,52 @@ describe("till-app: a table's draft is kept on the server", () => {
     }
   });
 
-  it("reopens the person's unsent dishes on a second bill from the table's To collect row on a 1024 px till", async () => {
-    try {
-      const items = [{ lineId: "lager", quantity: "1.000" }];
-      const el = await wideFloorWithUnsentSecondBill(true, {
-        readyToServe: 1,
-        signals: [
-          {
-            kind: "ready",
-            byStation: [
-              {
-                stationId: "bar",
-                stationName: "Bar",
-                count: 1,
-                oldestReadyAt: null,
-                readyWarningAfterMinutes: 3,
-                collection: {
-                  dishes: [{ name: "Lager", quantity: "1.000" }],
-                  items,
-                  stationItems: items,
+  it.each(["tap", "hold"] as const)(
+    "reopens the person's unsent dishes on a second bill from a %s on the table's To collect row on a 1024 px till",
+    async (press) => {
+      try {
+        const items = [{ lineId: "lager", quantity: "1.000" }];
+        const el = await wideFloorWithUnsentSecondBill(true, {
+          readyToServe: 1,
+          signals: [
+            {
+              kind: "ready",
+              byStation: [
+                {
+                  stationId: "bar",
+                  stationName: "Bar",
+                  count: 1,
+                  oldestReadyAt: null,
+                  readyWarningAfterMinutes: 3,
+                  collection: {
+                    dishes: [{ name: "Lager", quantity: "1.000" }],
+                    items,
+                    stationItems: items,
+                  },
                 },
-              },
-            ],
-          },
-        ],
-      });
+              ],
+            },
+          ],
+        });
 
-      floor(el)!
-        .shadowRoot!.querySelector<HTMLElement>('[data-job="ready"][data-job-table="t4"] button')!
-        .click();
-      await flush(el);
+        const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
+          '[data-job="ready"][data-job-table="t4"] button',
+        )!;
+        if (press === "tap") {
+          row.click();
+          await flush(el);
+        } else {
+          row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+          await openFromDetailsSheet(el);
+        }
 
-      expect(tableOrder(el)!.orderId).toBe("wo-check");
-      expect(rows(el)).toEqual(["Beer ×1"]);
-    } finally {
-      await page.viewport(...DEFAULT_FRAME);
-    }
-  });
+        expect(tableOrder(el)!.orderId).toBe("wo-check");
+        expect(rows(el)).toEqual(["Beer ×1"]);
+      } finally {
+        await page.viewport(...DEFAULT_FRAME);
+      }
+    },
+  );
 
   it("restores the draft from the server on coming back to the table", async () => {
     const { el } = await mountApp();
