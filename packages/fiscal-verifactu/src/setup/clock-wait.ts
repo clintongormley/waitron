@@ -668,7 +668,7 @@ function renderWait(words: ClockWords, countdown: WaitCountdown, minuteTaken: bo
         ? html`<p role="status" data-test="minute-taken">${words.minuteTaken}</p>`
         : html`<p role="status">${words.whyWait}</p>`
     }
-    <p>${words.nothingToDo}</p>
+    ${sentence(words.nothingToDo)}
     ${
       countdown.remainingMs === undefined
         ? nothing

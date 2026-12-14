@@ -5,11 +5,17 @@ import { applyTokens } from "@waitron/ui";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
 import type { RecoveryHourEntry } from "./recovery-hour.js";
 import type { LitElement } from "lit";
-import { encodeMasterKeyCode } from "@waitron/shared";
+import {
+  MASTER_KEY,
+  binding,
+  fakeBox,
+  instant,
+  observation,
+  observationKey,
+  selection,
+} from "../testing/recovery-hour-fixtures.js";
 
-const MASTER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(7));
 const hosts: HTMLElement[] = [];
-const observationKey = 'waitron.invoiceEvidence.v1:["B12345674","production","A-0CNNY"]';
 afterEach(() => {
   localStorage.removeItem(observationKey);
   hosts.splice(0).forEach((host) => host.remove());
@@ -20,17 +26,7 @@ for (const theme of ["light", "dark"] as const)
   for (const locale of ["en", "es"] as const)
     it(`${locale} ${theme} recovery hours fit and remain accessible in each state`, async () => {
       const original = [window.innerWidth, window.innerHeight];
-      localStorage.setItem(
-        observationKey,
-        JSON.stringify({
-          taxpayerId: "B12345674",
-          environment: "production",
-          series: "A-0CNNY",
-          invoiceNumber: "A-0CNNY/9007199254740993",
-          issuedDate: "2026-10-16",
-          recordEvidence: "A".repeat(64),
-        }),
-      );
+      localStorage.setItem(observationKey, JSON.stringify(observation));
       try {
         for (const width of [390, 1280]) {
           await page.viewport(width, 2000);
@@ -473,6 +469,46 @@ for (const theme of ["light", "dark"] as const)
             el.remove();
             host.remove();
           }
+        }
+      } finally {
+        await page.viewport(original[0]!, original[1]!);
+      }
+    });
+
+for (const theme of ["light", "dark"] as const)
+  for (const locale of ["en", "es"] as const)
+    it(`${locale} ${theme} an automatic restore's countdown fits and remains accessible`, async () => {
+      const original = [window.innerWidth, window.innerHeight];
+      try {
+        for (const width of [390, 1280]) {
+          await page.viewport(width, 1200);
+          const host = document.createElement("main");
+          hosts.push(host);
+          document.body.append(host);
+          applyTokens(host);
+          host.dataset.theme = theme;
+          host.lang = locale;
+          host.style.cssText =
+            "background:var(--wt-color-surface-raised);color:var(--wt-color-text);font-family:var(--wt-font-family);padding:var(--wt-space-4)";
+          const el = FISCAL_SETUP.createRecovery!({
+            locale,
+            binding: { ...binding },
+            selection: { ...selection },
+            masterKey: MASTER_KEY,
+            confirmed: { oldBoxGone: true, soleRecovery: true },
+            prepare: fakeBox([
+              { status: "waiting", targetMs: instant + 92_000, remainingMs: 92_000 },
+            ]),
+          }) as RecoveryHourEntry;
+          host.append(el);
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("[role=timer]")?.textContent?.trim()).toBe("1:32"),
+          );
+          await el.updateComplete;
+          expect((await axe.run(host)).violations).toEqual([]);
+          expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+          el.remove();
+          host.remove();
         }
       } finally {
         await page.viewport(original[0]!, original[1]!);

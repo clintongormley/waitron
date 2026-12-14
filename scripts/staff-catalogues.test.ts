@@ -84,7 +84,13 @@ import {
   promotionWords,
   recoveryHourStrings,
   recoveryHourValencia,
+  restoreWaitValencia,
+  restoreWaitWords,
 } from "../packages/fiscal-verifactu/src/setup/recovery-hour-words.js";
+import {
+  deviceInvoicesValencia,
+  deviceInvoicesWords,
+} from "../packages/fiscal-verifactu/src/setup/device-invoices-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
@@ -764,6 +770,18 @@ const topics: {
     english: clockText(emergencyClockWords.en),
     base: clockText(emergencyClockWords["ca-ES"]),
     overrides: clockText(emergencyClockValencia),
+  },
+  {
+    name: "Catalan and Valencian automatic restore wait",
+    english: restoreWaitText(restoreWaitWords.en),
+    base: restoreWaitText(restoreWaitWords["ca-ES"]),
+    overrides: restoreWaitValencia,
+  },
+  {
+    name: "Catalan and Valencian invoices seen on this device",
+    english: deviceInvoicesWords.en,
+    base: deviceInvoicesWords["ca-ES"],
+    overrides: deviceInvoicesValencia,
   },
   {
     name: "Catalan and Valencian planned handover wait",
@@ -2295,6 +2313,11 @@ function dashboardSignInAndShell(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
   );
+}
+
+/** The two sentences a restore's countdown words are built from; the rest repeat or blank them. */
+function restoreWaitText({ whyWait, continuesIn }: Strings): Strings {
+  return { whyWait, continuesIn };
 }
 
 function clockText(words: Readonly<Record<string, string | ((value: string) => string)>>): Strings {

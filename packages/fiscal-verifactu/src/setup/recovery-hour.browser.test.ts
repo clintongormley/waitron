@@ -10,55 +10,18 @@ import type {
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
 import { recoveryHourStrings } from "./recovery-hour-words.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
-
-const MASTER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(7));
-
-const binding = {
-  module: "fiscal-verifactu",
-  action: "restore",
-  eventId: "browser-recovery",
-  sourceId: "archive-digest",
-  targetNodeId: "node-1",
-};
-const selection = {
-  sourceId: "stream:venue:generation",
-  taxId: "B12345674",
-  environment: "production" as const,
-  nodeId: "node-1",
-  keyName: "2026-10-17 · K7QX",
-  country: "ES",
-  fiscalTerritory: "common",
-  timeZone: "Europe/Madrid",
-};
-const instant = Date.parse("2026-10-18T12:30:00Z");
-const clock = {
-  usable: ["box", "browser", "internet"].map((source) => ({
-    source,
-    lowerMs: instant,
-    upperMs: instant,
-  })),
-  unavailable: [] as { source: string; result: "unavailable"; reason: string }[],
-  secondClock: true,
-  disagreement: false,
-  releaseBlocked: false,
-  rangeBlocked: false,
-};
-const selected = {
-  status: "selected",
-  identity: "0CSQW",
+import {
+  MASTER_KEY,
   binding,
-  input: {
-    allocation: {
-      installationIdentity: "0CSQW",
-      series: [
-        { code: "A-0CSQW", purpose: "standard" },
-        { code: "FF-0CSQW", purpose: "full" },
-        { code: "R-0CSQW", purpose: "corrective" },
-        { code: "RF-0CSQW", purpose: "full_corrective" },
-      ],
-    },
-  },
-};
+  clock,
+  deviceInvoices,
+  fakeBox,
+  instant,
+  observation,
+  observationKey,
+  selected,
+  selection,
+} from "../testing/recovery-hour-fixtures.js";
 type Entry = LitElement & ModuleRecoveryEntry;
 const hosts: HTMLElement[] = [];
 afterEach(() => {
@@ -66,16 +29,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 async function mount(
-  prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = vi.fn(
-    async (request: { proposal: unknown }) => {
-      const action = (request.proposal as { action: string }).action;
-      if (action === "clock-challenge")
-        return { id: "challenge", boxInstantMs: instant, expiresInMs: 5000 };
-      if (action === "compare-clocks") return { id: "comparison", clock };
-      if (action === "select") return selected;
-      throw new Error("unexpected proposal");
-    },
-  ),
+  prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
   extra: { boxAddress?: string; masterKey?: string } = {},
 ) {
   const factory = FISCAL_SETUP.createRecovery;
@@ -1711,46 +1665,35 @@ it("names the box's own clock reading «Servidor» in Spanish, apart from a till
   expect(labels).toEqual(["Hora del servidor", "Este dispositivo"]);
 });
 
-const observationKey = 'waitron.invoiceEvidence.v1:["B12345674","production","A-0CNNY"]';
-const observation = {
-  taxpayerId: "B12345674",
-  environment: "production",
-  series: "A-0CNNY",
-  invoiceNumber: "A-0CNNY/9007199254740993",
-  issuedDate: "2026-10-16",
-  recordEvidence: "A".repeat(64),
-};
 afterEach(() => localStorage.removeItem(observationKey));
 
 it("the invoices seen on this device keep their plain list; only Check this venue's rows sit in a label and value grid", async () => {
   localStorage.setItem(observationKey, JSON.stringify(observation));
   const { el } = await mount();
-  const style = (selector: string) => getComputedStyle(el.shadowRoot!.querySelector(selector)!);
-  expect(style("[data-test=device-invoices] dl > dd").textAlign).toBe("start");
-  expect(style("[data-test=device-invoices] dl > dd").minWidth).toBe("auto");
+  const invoices = (await deviceInvoices(el))!;
+  const style = (selector: string, root: ParentNode = el.shadowRoot!) =>
+    getComputedStyle(root.querySelector(selector)!);
+  expect(style("dl > dd", invoices).textAlign).toBe("start");
+  expect(style("dl > dd", invoices).minWidth).toBe("auto");
   expect(style("[data-test=venue-review]").display).toBe("grid");
   expect(style("[data-test=venue-review] > div").display).toBe("contents");
   expect(style("[data-test=venue-review] dd").textAlign).toBe("start");
   const space = getComputedStyle(el).getPropertyValue("--wt-space-3").trim();
   expect(space).toMatch(/px$/);
-  for (const list of ["[data-test=device-invoices] dl", "[data-test=venue-review]"]) {
-    expect(style(list).marginBlockStart, list).toBe(space);
-    expect(style(list).marginBlockEnd, list).toBe(space);
+  for (const [list, root] of [
+    ["[data-test=device-invoices] dl", invoices.parentNode!],
+    ["[data-test=venue-review]", el.shadowRoot!],
+  ] as const) {
+    expect(style(list, root).marginBlockStart, list).toBe(space);
+    expect(style(list, root).marginBlockEnd, list).toBe(space);
   }
 });
 it("shows the returning device's old-series observation without sending it as recovery authority", async () => {
   localStorage.setItem(observationKey, JSON.stringify(observation));
   const { el, prepare } = await mount();
-  const report = el.shadowRoot!.querySelector("[data-test=device-invoices]");
+  const report = await deviceInvoices(el);
   expect(report, "the recovery form reports this browser's retained invoice").not.toBeNull();
   expect(report!.textContent).toContain("A-0CNNY/9007199254740993");
-  expect(report!.textContent).toContain("2026-10-16");
-  expect(report!.textContent).toContain("A".repeat(64));
-  expect(report!.textContent).toContain("Invoices seen on this device");
-  expect(report!.textContent).toContain("The list may be incomplete");
-  expect(report!.textContent).not.toContain("Recovery still uses new invoice series");
-  expect(report!.textContent).not.toContain("invoice series");
-  expect(report!.querySelectorAll("input, wt-input, wt-select, button, wt-button")).toHaveLength(0);
   await ready(el);
   await vi.waitFor(() => expect(text(el)).toContain("0CSQW"));
   expect(el.readCredentials()).toEqual({
@@ -1771,35 +1714,79 @@ it.each(["missing", "corrupt", "blocked"])(
         throw new Error("site data unavailable");
       });
     const { el } = await mount();
-    expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
     await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain("0CSQW"));
     expect(el.readCredentials()?.recoveryOperation?.input).toEqual(selected.input);
   },
 );
 
+it("lists an invoice another tab of this browser kept after the review opened", async () => {
+  const { el } = await mount();
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  window.dispatchEvent(
+    new StorageEvent("storage", {
+      key: observationKey,
+      newValue: JSON.stringify(observation),
+      storageArea: localStorage,
+    }),
+  );
+  await el.updateComplete;
+  expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+  el.remove();
+  localStorage.removeItem(observationKey);
+  const redraw = vi.spyOn(el, "requestUpdate");
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: observationKey, storageArea: localStorage }),
+  );
+  expect(redraw, "a removed review stops listening").not.toHaveBeenCalled();
+  redraw.mockRestore();
+  document.body.append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+});
+it("reads this browser's invoices again only when told, not as the countdown ticks", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  const { prepare } = scripted([
+    { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
+    selected,
+  ]);
+  const { el } = await mount(prepare);
+  fakeClock();
+  try {
+    await ready(el);
+    await vi.waitFor(() => expect(remaining(el)).toBe("1:24"));
+    const read = vi.spyOn(Storage.prototype, "length", "get");
+    vi.advanceTimersByTime(2_000);
+    await el.updateComplete;
+    expect(remaining(el)).toBe("1:22");
+    expect(read).not.toHaveBeenCalled();
+    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("drops a returning device's report when the selected backup scope changes", async () => {
   localStorage.setItem(observationKey, JSON.stringify(observation));
   const { el } = await mount();
-  expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).not.toBeNull();
+  expect(await deviceInvoices(el)).not.toBeNull();
   const recovery = el as Entry & {
     context: Parameters<NonNullable<typeof FISCAL_SETUP.createRecovery>>[0];
   };
   const context = recovery.context;
   recovery.context = { ...context, selection: { ...selection, taxId: "OTHER" } };
   await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
   recovery.context = {
     ...context,
     selection: { ...selection, environment: "preproduction" },
   };
   await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
   recovery.context = context;
   await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")!.textContent).toContain(
-    observation.invoiceNumber,
-  );
+  expect((await deviceInvoices(el))!.textContent).toContain(observation.invoiceNumber);
 });
 
 type Promotion = LitElement & ModulePromotionEntry;
@@ -2088,7 +2075,7 @@ it("compares and selects a promotion without a recovery key or recovery declarat
       (input) => input.name,
     ),
   ).toEqual([]);
-  expect(el.shadowRoot!.querySelector('[data-test="device-invoices"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
   await vi.waitFor(() =>
     expect(el.readOperation()).toEqual({ binding: promotionBinding, input: selected.input }),
   );

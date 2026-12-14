@@ -228,9 +228,6 @@ const recoveryHourCa = {
   promotionPermission: "Fes servir un compte d’administració amb permís per traspassar el local.",
   promotionClock:
     "La comprovació de l’hora ha caducat. Torna a comprovar els rellotges abans d’obrir el local.",
-  deviceInvoices: "Factures vistes en aquest dispositiu",
-  deviceInvoicesHint:
-    "Són les últimes factures que aquest navegador ha guardat per a aquest contribuent i entorn. La llista pot ser incompleta.",
   stopped: "El servidor anterior està apagat.",
   sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
@@ -251,9 +248,6 @@ export const recoveryHourValencia = {
   promotionPermission: "Fes servir un compte d’administració amb permís per a traspassar el local.",
   promotionConnection:
     "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna\u2011ho a provar.",
-  deviceInvoices: "Factures vistes en este dispositiu",
-  deviceInvoicesHint:
-    "Són les últimes factures que este navegador ha guardat per a este contribuent i entorn. La llista pot ser incompleta.",
   sole: "Soc l’única persona que està recuperant este local.",
   key: "Comprova la clau d’esta còpia de seguretat.",
   secondClockLead:
@@ -278,9 +272,6 @@ export const recoveryHourStrings = {
     promotionThrottled: "Wait before trying your password again.",
     promotionPermission: "Use an administrator account allowed to hand over the venue.",
     promotionClock: "The clock check is too old. Check the clocks again before starting the venue.",
-    deviceInvoices: "Invoices seen on this device",
-    deviceInvoicesHint:
-      "These are the last invoices this browser kept for this taxpayer and environment. The list may be incomplete.",
     stopped: "The old box has been shut down.",
     sole: "I am the only person recovering this venue.",
     continue: "Continue",
@@ -307,9 +298,6 @@ export const recoveryHourStrings = {
     promotionPermission: "Usa una cuenta de administrador con permiso para traspasar el local.",
     promotionClock:
       "La comprobación del reloj ha caducado. Vuelve a comprobar los relojes antes de iniciar el local.",
-    deviceInvoices: "Facturas vistas en este dispositivo",
-    deviceInvoicesHint:
-      "Son las últimas facturas que este navegador guardó para este contribuyente y entorno. La lista puede estar incompleta.",
     stopped: "El servidor anterior se ha apagado.",
     sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
@@ -324,3 +312,36 @@ export const recoveryHourStrings = {
   "ca-ES": recoveryHourCa,
   "ca-ES-valencia": { ...recoveryHourCa, ...recoveryHourValencia },
 } satisfies Record<FiscalSetupLocale, typeof recoveryHourCa>;
+
+const restoreWaitCa = {
+  whyWait: "El servidor necessita una breu espera per crear els números de factura nous.",
+  continuesIn: "La restauració comença sola d’aquí a",
+};
+export const restoreWaitValencia = {
+  whyWait: "El servidor necessita una breu espera per a crear els números de factura nous.",
+  continuesIn: "La restauració comença sola d’ací a",
+};
+type RestoreWait = Pick<SharedClockWords, "whyWait" | "continuesIn">;
+const restoreWait = ({ whyWait, continuesIn }: RestoreWait) => ({
+  whyWait,
+  minuteTaken: whyWait,
+  continuesIn,
+  newCodeIn: continuesIn,
+  nothingToDo: "",
+});
+/** An automatic restore's countdown: the page around it says what happens next. */
+export const restoreWaitWords = {
+  en: restoreWait({
+    whyWait: "The box needs a short wait to make new invoice numbers.",
+    continuesIn: "The restore starts by itself in",
+  }),
+  es: restoreWait({
+    whyWait: "El servidor necesita una breve espera para crear los números de factura nuevos.",
+    continuesIn: "La restauración empieza sola en",
+  }),
+  "ca-ES": restoreWait(restoreWaitCa),
+  "ca-ES-valencia": restoreWait(restoreWaitValencia),
+} satisfies Record<
+  FiscalSetupLocale,
+  Pick<SharedClockWords, "whyWait" | "continuesIn" | "newCodeIn" | "minuteTaken" | "nothingToDo">
+>;
