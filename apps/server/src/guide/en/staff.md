@@ -42,7 +42,7 @@ hold every permission they hold.
 
 You can set a colleague's first PIN on a till while their account is Pending, including after
 **Reset login** or re-enabling their account. They appear Active in Users and can sign in to any
-till their role allows. They can set their first dashboard password later via **Forgot password?**.
+till their role allows. They can set their first dashboard password later via **I’ve forgotten my password**.
 Waitron emails them that their password changed, and they keep the same PIN.
 
 Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
