@@ -485,6 +485,7 @@ export const galicianOrderEntry = {
   "table.move_station": "Cambia de estación…",
   "table.move_station_heading": "Cambia de estación",
   "table.move_to": "Move a",
+  "table.move_to_another_bill": "Move a outra conta…",
   "table.new_bill_menu": "Conta nova",
   "table.new_course": "Nova quenda de pratos",
   "table.no_other_bills": "Non hai máis contas destes comensais",

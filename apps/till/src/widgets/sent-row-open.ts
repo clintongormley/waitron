@@ -239,6 +239,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
   return html`<wt-row-actions
     data-sent-dish-sheet
     ?data-sent-more=${view.active}
+    panel
     bottom-sheet
     bottom-only
     focus-sheet
@@ -314,16 +315,9 @@ export const sentOpenStyles = css`
   .sent-sheet-serves {
     display: flex;
     gap: var(--wt-space-2);
+    padding-inline: var(--wt-menu-row-padding-start);
   }
   .sent-sheet-serves > wt-button {
     flex: 1;
-    --wt-button-justify: center;
-    --wt-action-background: initial;
-    --wt-action-border: initial;
-    --wt-action-border-color: initial;
-    --wt-action-hover: initial;
-    --wt-action-radius: initial;
-    --wt-action-text: initial;
-    --wt-action-weight: var(--wt-font-weight-bold);
   }
 `;

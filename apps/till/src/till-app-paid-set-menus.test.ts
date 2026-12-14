@@ -210,6 +210,17 @@ async function dishActions(el: TillApp, id: string) {
   ].map((action) => action.getAttribute("label") ?? action.textContent?.trim());
 }
 
+it("keeps the in-menu price in the dish sheet", async () => {
+  const { el } = await open();
+  await openTable(el);
+  const sheet = await openSentDetails(sent(el), lines[0]!.id);
+  const facts = sheet.querySelector("wt-dish-facts")!;
+  await facts.updateComplete;
+  expect(facts.renderRoot.querySelector('[part="subtitle"]')!.textContent).toMatch(
+    /^in menu(?: ·|$)/,
+  );
+});
+
 it("keeps a paid bill's dishes inside their set menu, in their course", async () => {
   const { el } = await open();
   await openTable(el);
@@ -230,9 +241,10 @@ it("offers nothing on a paid bill whose dishes are listed that changes it, and k
   expect(offered(el)).toEqual(OFFERS);
   expect(await dishActions(el, "burger")).toEqual([
     "Served · Undo",
-    "Discount…",
-    "Move to another bill…",
-    "Cancel…",
+    "Options",
+    "Discount",
+    "Move to another bill",
+    "Cancel",
   ]);
 
   bill.settled = true;

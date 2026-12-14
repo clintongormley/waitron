@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
-import type { WtStepper } from "@waitron/ui";
+import type { WtDishFacts, WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
@@ -110,6 +110,22 @@ it("opens a draft dish in a sheet when staff tap the row", async () => {
   expect(row(el, 0).closest(".entry")?.hasAttribute("data-open")).toBe(false);
 });
 
+it("lines up a draft dish’s title and stepper with its action rows", async () => {
+  const { el } = await open();
+  await tapRow(el, 0);
+  const facts = controls(el, 0)!.querySelector<WtDishFacts>("wt-dish-facts")!;
+  await facts.updateComplete;
+  const title = facts.renderRoot.querySelector('[part="title"]')!.getBoundingClientRect();
+  const choiceIcon = options(el, 0).querySelector("wt-icon")!.getBoundingClientRect();
+  const surface = sheetBody(el, 0).getBoundingClientRect();
+  const amount = stepper(el, 0)!.getBoundingClientRect();
+  expect(Math.abs(title.left - choiceIcon.left)).toBeLessThan(2);
+  expect(surface.right - amount.right).toBeGreaterThanOrEqual(16);
+  expect(facts.renderRoot.querySelector('[part="subtitle"]')?.textContent).toContain(
+    "€3.00 · Not sent",
+  );
+});
+
 it("asks before removing the last portion with minus and keeps Undo after removal", async () => {
   const { el, draft } = await open();
   await tapRow(el, 1);
@@ -119,6 +135,11 @@ it("asks before removing the last portion with minus and keeps Undo after remova
   expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
   const remove = controls(el, 1)!.querySelector<HTMLElement>("[data-draft-remove-confirm]");
   expect(remove).not.toBeNull();
+  const question = controls(el, 1)!.querySelector("[data-sheet-question]")!;
+  const surface = sheetBody(el, 1).getBoundingClientRect();
+  const questionLeft =
+    question.getBoundingClientRect().left + parseFloat(getComputedStyle(question).paddingLeft);
+  expect(questionLeft - surface.left).toBeGreaterThanOrEqual(16);
   await userEvent.click(remove!);
   await settled(el);
   expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);

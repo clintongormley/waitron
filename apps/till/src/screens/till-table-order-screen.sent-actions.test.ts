@@ -56,6 +56,8 @@ const sheetOf = (el: TillTableOrderScreen) =>
   s(el, "li[data-open] [data-sent-more]") as WtRowActions;
 const sheetIsOpen = (el: TillTableOrderScreen) =>
   sheetOf(el)?.shadowRoot!.querySelector("[popover]")!.matches(":popover-open") === true;
+const sheetSubtitle = (el: TillTableOrderScreen) =>
+  s(el, "[data-sent-facts]").shadowRoot!.querySelector('[part="subtitle"]')?.textContent;
 const sheetActions = (el: TillTableOrderScreen) =>
   panelOf(el).shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sent-action]");
 /** Closes the open row's More sheet, as a tap on the veiled page does, and waits for its toggle. */
@@ -121,11 +123,11 @@ it("a mouse hold and release open the fired dish sheet with its actions", async 
   expect(sheetOf(el).querySelector("[data-sent-serve=one]")).toBeVisible();
 });
 
-it("shows the clock time of a fired dish in its sheet", async () => {
+it("shows a fired dish’s unit price and firing time together under its name", async () => {
   const orders = current();
   const firedAt = new Date(2026, 8, 28, 15, 21).toISOString();
   orders.groups[0]!.rows = [
-    sentDish("l-pasta", "Pasta", "1", {
+    sentDish("l-pasta", "Pasta", "2", {
       firedAt,
       kitchen: { stationId: null, movable: false, state: "queued", firedAt },
     }),
@@ -136,7 +138,52 @@ it("shows the clock time of a fired dish in its sheet", async () => {
   await userEvent.click(sentRowButton(panel, "l-pasta", "fired"));
   await el.updateComplete;
   await panel.updateComplete;
-  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("Fired 15:21");
+  const facts = sheetOf(el).querySelector<WtDishFacts>("wt-dish-facts")!;
+  await facts.updateComplete;
+  expect(facts.renderRoot.querySelector('[part="title"]')?.textContent).toBe("Pasta");
+  expect(facts.renderRoot.querySelector('[part="caption"]')).toBeNull();
+  expect(facts.renderRoot.querySelector('[part="subtitle"]')?.textContent).toContain(
+    "€2.00 each · Fired 15:21",
+  );
+  expect(facts.renderRoot.querySelector('[part="price"]')).toBeNull();
+});
+
+it("marks every follow-up action with a chevron and no ellipsis", async () => {
+  const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
+  const actions = (await openMore(el)).querySelectorAll<WtMenuRow>(
+    "[data-sent-action] wt-menu-row",
+  );
+  expect([...actions].map(({ label }) => label)).toContain("Cancel");
+  expect([...actions].every(({ label, chevron }) => !label.endsWith("…") && chevron)).toBe(true);
+});
+
+it("opens a served dish’s recorded options and lets staff return to its actions", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows[0]!.note = "No salt";
+  const el = await openLine("served", { currentOrders: orders });
+  const rows = [
+    ...(await openMore(el)).querySelectorAll<WtMenuRow>("[data-sent-action] wt-menu-row"),
+  ];
+  expect(rows[0]?.label).toBe("Options");
+  await userEvent.click(rows[0]!.closest("button")!);
+  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("No salt");
+  expect(sheetOf(el).querySelector("[data-sent-line-unserve]")).toBeNull();
+  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  await userEvent.click(s(el, "[data-sent-options-back]"));
+  expect(s(el, "[data-sent-line-unserve]")).toBeVisible();
+});
+
+it("leaves out a station move when the dish has been served", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows = [
+    sentDish("l-croq", "Croquetas", "2", {
+      servedQuantity: "2",
+      kitchen: { stationId: "cold", movable: true, state: "queued", firedAt: null },
+    }),
+  ];
+  const el = await openLine("served", { currentOrders: orders });
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(s(el, "[data-sent-line-station]")).toBeNull();
 });
 
 it("the held group keeps Fire while the dish sheet has no Fire now row", async () => {
@@ -458,7 +505,7 @@ it.each(["open", "placed", "settled"] as const)(
     await openMore(el);
     const cancel = s(el, "[data-sent-line-void]");
     expect(cancel).not.toBeNull();
-    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel…");
+    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel");
     await userEvent.click(cancel);
     await el.updateComplete;
     expect(cancellations.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
@@ -555,7 +602,7 @@ it.each(["owner", "loading", "sending", "abandoned", "row-abandoned", "cancelled
     });
     expect(s(el, "[data-sent-line-void]")).toBeNull();
     expect(sheetIsOpen(el)).toBe(true);
-    expect((s(el, "[data-sent-facts]") as WtDishFacts).price).toContain("€");
+    expect(sheetSubtitle(el)).toContain("€");
   },
 );
 
@@ -809,7 +856,7 @@ async function openCancelledCharged(
 it("a dish cancelled with its charge kept offers Discount for it and its priced extras", async () => {
   const el = await openCancelledCharged();
   const events = capture(el, "adjust");
-  expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
+  expect(sheetSubtitle(el)).toContain("Cancelled, charged");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
@@ -861,7 +908,7 @@ it.each(["1.000", "4.000"] as const)(
   async (cancelled) => {
     const el = await openCancelledCharged(undefined, "open", { cancelled });
     const events = capture(el, "adjust");
-    expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
+    expect(sheetSubtitle(el)).toContain("Cancelled, charged");
     await openMore(el);
     await userEvent.click(s(el, "[data-sent-line-comp]"));
     await el.updateComplete;
@@ -886,7 +933,7 @@ it("Discount from the live portions of a part-cancelled dish targets the whole d
   await openSentDetails(panel, "l-croq", "fired");
   await el.updateComplete;
   await panel.updateComplete;
-  expect(s(el, "[data-sent-facts]").textContent).not.toContain("Cancelled, charged");
+  expect(sheetSubtitle(el)).not.toContain("Cancelled, charged");
   const events = capture(el, "adjust");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));

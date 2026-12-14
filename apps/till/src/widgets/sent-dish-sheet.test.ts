@@ -13,7 +13,7 @@ import type { SentChangeStep } from "./sent-change-step.js";
 afterEach(() => setLocale("en"));
 
 it.each(["en", "es"] as const)(
-  "keeps the caption's dot on the line of the station after it (%s)",
+  "keeps the question’s caption dot on the line of the station after it (%s)",
   (locale) => {
     setLocale(locale);
     const dish = row("l-sirloin", "Sirloin", "1.000");
@@ -32,6 +32,7 @@ it.each(["en", "es"] as const)(
         allergy: undefined,
         disabled: false,
         choices: [],
+        change: step(),
       })}`,
       host,
     );

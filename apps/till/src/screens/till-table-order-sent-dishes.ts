@@ -35,6 +35,7 @@ import {
   sentPartStep,
   sentSliceState,
   sentGroupFor,
+  sentFactsLines,
 } from "../widgets/sent-dish-sheet.js";
 import { needsModifierPicker, offeredListsOf, toWireModifiers } from "../state/order-line.js";
 import type {
@@ -150,6 +151,7 @@ interface SentDishesOptions {
 export class TableOrderSentDishes {
   readonly #host: SentDishesOptions["host"];
   readonly #change: SentChangeFlow<SentLinePending>;
+  #recordedOptionsFor: SentLinePending | null = null;
 
   constructor(private readonly options: SentDishesOptions) {
     this.#host = options.host;
@@ -223,6 +225,7 @@ export class TableOrderSentDishes {
   lineInfo(event: CustomEvent<SentLineInfo>): void {
     event.stopPropagation();
     if (!this.#host.isConnected || this.#host.busy || this.#host.groupCommandBusy) return;
+    this.#recordedOptionsFor = null;
     this.options.sentLinePending = {
       info: event.detail,
       api: this.#host.api,
@@ -573,6 +576,7 @@ export class TableOrderSentDishes {
     const bill = this.#host.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
     return (
       slice.kind !== "cancelled_charged" &&
+      slice.kind !== "served" &&
       (slice.row.billStatus === "open" || slice.row.billStatus === "placed") &&
       (bill === undefined || bill.status === "open" || bill.status === "placed") &&
       !locked &&
@@ -744,12 +748,13 @@ export class TableOrderSentDishes {
     return sentDishSheet({
       row: lead,
       serves,
-      line: this.#sentBillLine(lead),
-      extraLine: (extra) => this.#sentBillLine(lead, extra),
+      ...sentFactsLines(lead, this.#host.orderId === lead.workingOrderId ? this.#host.lines : []),
       group: sentGroupFor(this.#host.currentOrders, lead),
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
+      wholePortionAmount:
+        count === null || this.#menuDishes().has(lead.lineId) ? undefined : row.amount,
       state: sentSliceState(slice!),
       fullyServed: row.state === "served",
       served:
@@ -773,6 +778,15 @@ export class TableOrderSentDishes {
               add: add === undefined ? undefined : () => this.#addSentPortion(pending),
               remove: offers.void ? () => this.#actOnSentLine(pending, "void") : undefined,
             },
+      recordedOptions:
+        row.state === "served" && this.billOpen(lead)
+          ? {
+              show: () => this.#recordedOptions(pending, true),
+              ...(this.#recordedOptionsFor === pending && {
+                back: () => this.#recordedOptions(pending, false),
+              }),
+            }
+          : undefined,
       choices: [
         ...sentChoices(
           recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
@@ -817,6 +831,14 @@ export class TableOrderSentDishes {
         ?.openMore(pending.info.lineId)
         ?.hide();
     this.options.addToDraft(product);
+  }
+
+  #recordedOptions(pending: SentLinePending, open: boolean): void {
+    if (pending !== this.options.sentLinePending || this.#host.busy || this.#host.groupCommandBusy)
+      return;
+    this.#recordedOptionsFor = open ? pending : null;
+    this.#host.requestUpdate();
+    this.#focusOpenSentRow(open ? "[data-sent-options-back]" : "[data-sent-line-recorded]");
   }
 
   #sentOffers(members: readonly SentSlice[]): {
@@ -865,21 +887,6 @@ export class TableOrderSentDishes {
         if (target) return target.focus();
       }
     });
-  }
-
-  #sentBillLine(
-    row: CurrentOrderRow,
-    extra?: CurrentOrderRow["extras"][number],
-  ): TabLine | undefined {
-    return row.workingOrderId === this.#host.orderId
-      ? this.#host.lines.find(
-          (line) =>
-            line.id === (extra?.lineId ?? row.lineId) &&
-            (extra === undefined
-              ? line.lineNo === row.lineNo && line.parentLineNo == null
-              : line.parentLineNo === row.lineNo),
-        )
-      : undefined;
   }
 
   dialog(): TemplateResult {

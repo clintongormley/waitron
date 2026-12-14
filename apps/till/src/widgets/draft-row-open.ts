@@ -16,10 +16,10 @@ import { sentChangeQuestion, sentStepBack } from "./sent-change-step.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
-import { dishSheetStyles } from "./sent-dish-sheet.js";
+import { menuSheetMessageStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
-import { lineGross } from "../state/order-line.js";
 import { quantityText } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
@@ -245,6 +245,7 @@ export class OpenDraftRow implements ReactiveController {
     const stepper = stepped
       ? html`<wt-stepper
           data-keep-open
+          slot=${this.sheet ? "heading-control" : nothing}
           .clearable=${this.sheet && remove?.allowed === true}
           .value=${count}
           .min=${1}
@@ -291,25 +292,24 @@ export class OpenDraftRow implements ReactiveController {
           ></wt-button>`
         : nothing;
     return html`<div slot=${slot} data-draft-open=${index}>
-      <div class=${this.sheet ? "dish-sheet-header" : "draft-open-layout"}>
-        <div class="draft-open-info" data-draft-open-info>
-          ${
-            this.sheet
-              ? dishFacts(
-                  line.product,
-                  stepped
-                    ? name
-                    : [quantityText(line.quantity), unitName(line.product), name]
-                        .filter(Boolean)
-                        .join(" "),
-                  formatMoney(group?.price ?? lineGross(line), currentLocale()),
-                  t("floor.job_not_sent"),
-                )
-              : dishFacts(line.product)
-          }
-        </div>
-        ${this.sheet ? stepper : html`<div class="draft-open-acts">${stepper}${[false, true].map((note) => this.#detailButton(note, disabled, details))}</div>`}
-      </div>
+      ${
+        this.sheet
+          ? html`<div data-draft-open-info>
+              ${dishFacts(line.product, {
+                name: stepped
+                  ? name
+                  : [quantityText(line.quantity), unitName(line.product), name]
+                      .filter(Boolean)
+                      .join(" "),
+                subtitle: `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`,
+                control: stepper,
+              })}
+            </div>`
+          : html`<div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
+              <div class="draft-open-acts">
+                ${stepper}${[false, true].map((note) => this.#detailButton(note, disabled, details))}
+              </div>`
+      }
       ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
       ${
         this.sheet && remove?.allowed
@@ -324,8 +324,7 @@ export class OpenDraftRow implements ReactiveController {
                 if (live()) remove.run();
               }}
             >
-              <wt-icon name="menu-remove" size="lg" aria-hidden="true"></wt-icon>
-              <wt-menu-row label=${t("action.remove")}></wt-menu-row>
+              ${dishSheetAction("menu-remove", t("action.remove"), false)}
             </button>`
           : nothing
       }
@@ -344,26 +343,17 @@ export class OpenDraftRow implements ReactiveController {
       ?disabled=${disabled}
       @click=${(event: Event) => open(event, note)}
     >
-      ${
-        this.sheet
-          ? html`<wt-icon
-                name=${note ? "menu-details" : "menu-edit"}
-                size="lg"
-                aria-hidden="true"
-              ></wt-icon>
-              <wt-menu-row label=${label} chevron></wt-menu-row>`
-          : label
-      }
+      ${this.sheet ? dishSheetAction(note ? "menu-details" : "menu-edit", label, true) : label}
     </button>`;
   }
 }
 
 const openedRowStyles = css`
-  .draft-open-layout {
-    display: contents;
-  }
-  .dish-sheet-header > wt-stepper {
-    flex: none;
+  [data-draft-open] [data-sheet-question] {
+    ${menuSheetMessageStyles}
+    padding-block-end: var(--wt-space-3);
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+    font-size: var(--wt-menu-row-label-size);
   }
   .draft-family-controls > :is(wt-row-actions, .draft-row-split) {
     grid-area: 1 / 2;

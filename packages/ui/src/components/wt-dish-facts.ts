@@ -58,6 +58,23 @@ export class WtDishFacts extends LitElement {
       .caption {
         ${menuSheetHeadingStyles}
       }
+      .sheet-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--wt-space-2);
+        padding-inline: var(--wt-menu-row-padding-start);
+        padding-block-end: var(--wt-space-2);
+      }
+      .sheet-heading > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .sheet-heading .title {
+        padding-inline: 0;
+      }
+      .subtitle {
+        color: var(--wt-color-text-muted);
+      }
       .title {
         display: flex;
         justify-content: space-between;
@@ -194,6 +211,7 @@ export class WtDishFacts extends LitElement {
    * a browser tooltip. */
   @property() heading = "";
   @property() price = "";
+  @property() subtitle?: string;
   @property({ attribute: false }) nutrition?: DishNutrition;
 
   @state() private hasPills = false;
@@ -222,12 +240,20 @@ export class WtDishFacts extends LitElement {
     return html`
       ${this.caption ? html`<p class="caption" part="caption">${this.caption}</p>` : nothing}
       ${
-        this.heading || this.price
-          ? html`<p class="title">
-              ${this.heading ? html`<span part="title">${this.heading}</span>` : nothing}
-              ${this.price ? html`<span part="price">${this.price}</span>` : nothing}
-            </p>`
-          : nothing
+        this.subtitle !== undefined
+          ? html`<div class="sheet-heading">
+              <div>
+                <p class="title"><span part="title">${this.heading}</span></p>
+                <div class="subtitle" part="subtitle">${this.subtitle}</div>
+              </div>
+              <slot name="heading-control"></slot>
+            </div>`
+          : this.heading || this.price
+            ? html`<p class="title">
+                ${this.heading ? html`<span part="title">${this.heading}</span>` : nothing}
+                ${this.price ? html`<span part="price">${this.price}</span>` : nothing}
+              </p>`
+            : nothing
       }
       <div class="facts" part="facts"><slot></slot></div>
       <slot name="nutrition-status"></slot>

@@ -1029,7 +1029,8 @@ What each element sends, and what its code does not show at a glance:
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
-  `title` attribute draws a browser tooltip. Set
+  `title` attribute draws a browser tooltip. Set `subtitle` for the order sheet’s muted price and
+  state line, and put the quantity stepper in `heading-control` beside it. Set
   `nutrition` with `allergens`, `diets`, `locale` and the translated `contains` and `dietary`
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
   and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain

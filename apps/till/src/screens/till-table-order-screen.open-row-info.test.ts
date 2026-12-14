@@ -137,7 +137,9 @@ it("an opened dish whose allergens are not yet reviewed says so, with no empty d
   await expect
     .element(page.elementLocator(facts).getByText("Allergens not yet reviewed"))
     .toBeVisible();
-  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
+  expect(
+    facts.querySelector("wt-dish-facts")?.shadowRoot?.querySelector("wt-disclosure"),
+  ).toBeNull();
   expect(facts.querySelector("[data-description]")).toBeNull();
 });
 
@@ -150,7 +152,9 @@ it("an opened dish with no allergens declared says so", async () => {
   expect(getComputedStyle(facts.querySelector('[slot="nutrition-status"]')!).fontSize).toBe(
     getComputedStyle(facts).fontSize,
   );
-  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
+  expect(
+    facts.querySelector("wt-dish-facts")?.shadowRoot?.querySelector("wt-disclosure"),
+  ).toBeNull();
 });
 
 it("a closed row shows none of the dish's information", async () => {

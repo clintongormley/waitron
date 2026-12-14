@@ -25,6 +25,7 @@ import {
   sentStepBack,
   sentChangeRefusal,
 } from "./sent-change-step.js";
+import { decimal, divideDecimal, formatMoney, MONEY_SCALE } from "@waitron/shared";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -56,7 +57,18 @@ export function sentGroupFor(
   );
 }
 
-export type SentSheetAction = "unserve" | "change" | "comp" | "station" | "bill" | "void";
+export function sentFactsLines(row: CurrentOrderRow, lines: readonly TabLine[]) {
+  return {
+    line: lines.find(
+      (line) => line.id === row.lineId && line.lineNo === row.lineNo && line.parentLineNo == null,
+    ),
+    extraLine: (extra: CurrentOrderRow["extras"][number]) =>
+      lines.find((line) => line.id === extra.lineId && line.parentLineNo === row.lineNo),
+  };
+}
+
+export type SentSheetAction =
+  "unserve" | "change" | "recorded" | "comp" | "station" | "bill" | "void";
 
 export interface SentSheetChoice {
   action: SentSheetAction;
@@ -112,6 +124,7 @@ export interface SentDishSheetView {
   price: string;
   state: TemplateResult | string | typeof nothing;
   fullyServed?: boolean;
+  wholePortionAmount?: string;
   /** "n of m served", where it says something. */
   served: string | undefined;
   /** Who at the table is allergic to the dish. */
@@ -122,6 +135,7 @@ export interface SentDishSheetView {
   choices: readonly SentSheetChoice[];
   serves?: TemplateResult | typeof nothing;
   quantityActions?: { count: number; add?: () => void; remove?: () => void };
+  recordedOptions?: { show: () => void; back?: () => void };
   part?: SentPartStep;
   change?: SentChangeStep;
 }
@@ -129,22 +143,34 @@ export interface SentDishSheetView {
 export const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
   unserve: { icon: "menu-undo", words: "table.unserve" },
   change: { icon: "menu-edit", words: "line.options.button" },
+  recorded: { icon: "menu-edit", words: "line.options.button" },
   comp: { icon: "menu-discount", words: "comp.title" },
   station: { icon: "menu-move", words: "table.move_station" },
   bill: { icon: "menu-move", words: "table.move_to_another_bill" },
   void: { icon: "menu-remove", words: "table.void_line" },
 };
 
-const ORDER: readonly SentSheetAction[] = ["unserve", "change", "comp", "station", "bill"];
+const ORDER: readonly SentSheetAction[] = [
+  "unserve",
+  "change",
+  "recorded",
+  "comp",
+  "station",
+  "bill",
+];
 
 /** The dish's facts at the top of its sheet: its quantity and name, price, options, extras, note
  * and allergens, under who sent it where a group or station is given. */
-export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): TemplateResult {
+export function dishFacts<E extends SheetExtra>(
+  view: DishFactsView<E>,
+  header?: { subtitle: string; control: TemplateResult | typeof nothing },
+): TemplateResult {
   const { row, line } = view;
   const state = view.state ?? nothing;
-  const caption = [view.group && sentByText(view.group), view.station]
-    .filter(Boolean)
-    .join(" ·\u00a0");
+  const caption =
+    header === undefined
+      ? [view.group && sentByText(view.group), view.station].filter(Boolean).join(" ·\u00a0")
+      : "";
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
@@ -184,8 +210,13 @@ export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): Templat
   return html`<wt-dish-facts
     data-sent-facts
     caption=${caption}
-    heading=${`${sentQuantityText(row, view.quantity)} ${row.name}`}
-    price=${view.price}
+    heading=${
+      header?.control === nothing || header === undefined
+        ? `${sentQuantityText(row, view.quantity)} ${row.name}`
+        : row.name
+    }
+    price=${header === undefined ? view.price : nothing}
+    .subtitle=${header?.subtitle}
     .nutrition=${
       {
         allergens,
@@ -195,14 +226,23 @@ export function dishFacts<E extends SheetExtra>(view: DishFactsView<E>): Templat
         dietary: t("product_info.dietary"),
       } satisfies DishNutrition
     }
-    >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${state}${
-      state !== nothing && view.served !== undefined ? " · " : ""
-    }${view.served ?? nothing}${declared === undefined ? nothing : html`<p slot="nutrition-status">${declared}</p>`}${
+    >${header?.control ?? nothing}${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${
+      header === undefined
+        ? html`${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${state}${
+            state !== nothing && view.served !== undefined ? " · " : ""
+          }${view.served ?? nothing}`
+        : nothing
+    }${declared === undefined ? nothing : html`<p slot="nutrition-status">${declared}</p>`}${
       view.allergy === undefined
         ? nothing
         : html`<span slot="pills" data-allergy-tag>${view.allergy}</span>`
     }</wt-dish-facts
   >`;
+}
+
+export function dishSheetAction(icon: string, label: string, opens: boolean, busy = false) {
+  return html`<wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
+    <wt-menu-row label=${label.replace(/…$/, "")} ?chevron=${opens} ?busy=${busy}></wt-menu-row>`;
 }
 
 function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetChoice) {
@@ -225,12 +265,7 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     ?disabled=${view.disabled && !busy}
     @click=${busy ? undefined : act}
   >
-    <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row
-      label=${t(words)}
-      ?chevron=${t(words).endsWith("…")}
-      ?busy=${busy}
-    ></wt-menu-row>
+    ${dishSheetAction(icon, t(words), true, busy)}
   </button>`;
 }
 
@@ -257,8 +292,10 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
  * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish,
  * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
-  const { part, change } = view;
+  const { part, change, recordedOptions } = view;
   const facts = dishFacts(view);
+  if (recordedOptions?.back !== undefined)
+    return html`${sentStepBack("data-sent-options-back", t("line.options.button"), recordedOptions.back)}${facts}`;
   if (part !== undefined) {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
     return html`${back}${facts}${parts(view, part)}`;
@@ -284,49 +321,61 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
       (action !== "change" || change?.cancelOnly !== true) &&
       (action !== "unserve" || undo === undefined),
   );
+  const choices: readonly SentSheetChoice[] =
+    recordedOptions === undefined
+      ? view.choices
+      : [...view.choices, { action: "recorded", act: recordedOptions.show, keepOpen: true }];
   const ordinary = offered.flatMap((action) =>
-    view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
+    choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
   const quantity = view.quantityActions;
-  return html`<div class="dish-sheet-header">
-      ${facts}${
-        quantity === undefined
-          ? nothing
-          : html`<wt-stepper
-              data-sent-quantity
-              data-keep-open
-              .value=${quantity.count}
-              .min=${quantity.remove === undefined ? quantity.count : 0}
-              .max=${quantity.add === undefined ? quantity.count : null}
-              .label=${view.row.name}
-              .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
-              .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
-              ?disabled=${view.disabled}
-              @wt-change=${(event: CustomEvent<{ value: number }>) => {
-                const stepper = event.currentTarget as HTMLElementTagNameMap["wt-stepper"];
-                stepper.value = quantity.count;
-                if (event.detail.value < quantity.count) quantity.remove?.();
-                else if (event.detail.value > quantity.count) quantity.add?.();
-              }}
-            ></wt-stepper>`
-      }
-    </div>
-    ${
-      undo === undefined
-        ? view.serves
-        : html`<div class="sent-sheet-serves">
-            <wt-button
-              data-sent-action
-              data-sent-line-unserve
-              variant="secondary"
-              aria-label=${`${undoWords} · ${view.row.name}`}
-              ?disabled=${view.disabled}
-              @click=${undo.act}
-              ><wt-icon name="choice-check" size="lg" aria-hidden="true"></wt-icon
-              >${undoWords}</wt-button
-            >
-          </div>`
-    }${sentChangeRefusal(change)}${ordinary}${cancel}`;
+  const control =
+    quantity === undefined
+      ? nothing
+      : html`<wt-stepper
+          slot="heading-control"
+          data-sent-quantity
+          data-keep-open
+          .value=${quantity.count}
+          .min=${quantity.remove === undefined ? quantity.count : 0}
+          .max=${quantity.add === undefined ? quantity.count : null}
+          .label=${view.row.name}
+          .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
+          .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
+          ?disabled=${view.disabled}
+          @wt-change=${(event: CustomEvent<{ value: number }>) => {
+            const stepper = event.currentTarget as HTMLElementTagNameMap["wt-stepper"];
+            stepper.value = quantity.count;
+            if (event.detail.value < quantity.count) quantity.remove?.();
+            else if (event.detail.value > quantity.count) quantity.add?.();
+          }}
+        ></wt-stepper>`;
+  const unitPrice =
+    view.wholePortionAmount === undefined
+      ? view.price
+      : fill(t("basket_refresh.each"), {
+          price: formatMoney(
+            divideDecimal(decimal(view.wholePortionAmount), decimal(view.quantity), MONEY_SCALE),
+            currentLocale(),
+          ),
+        });
+  const subtitle = typeof view.state === "string" ? `${unitPrice} · ${view.state}` : unitPrice;
+  return html`${dishFacts(view, { subtitle, control })}${
+    undo === undefined
+      ? view.serves
+      : html`<div class="sent-sheet-serves">
+          <wt-button
+            data-sent-action
+            data-sent-line-unserve
+            variant="secondary"
+            aria-label=${`${undoWords} · ${view.row.name}`}
+            ?disabled=${view.disabled}
+            @click=${undo.act}
+            ><wt-icon name="choice-check" size="lg" aria-hidden="true"></wt-icon
+            >${undoWords}</wt-button
+          >
+        </div>`
+  }${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
@@ -411,18 +460,6 @@ export const dishSheetStyles = css`
   }
   [data-sheet-message] + [data-sheet-question] {
     padding-block-start: var(--wt-space-4);
-  }
-  /* The menu row gives up its start padding to the icon in front of it, which the row choice
-     holding them no longer pads. */
-  .dish-sheet-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
-    padding-inline-end: var(--wt-menu-row-padding-end);
-  }
-  [data-sent-quantity] {
-    flex: none;
   }
   button[data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);
