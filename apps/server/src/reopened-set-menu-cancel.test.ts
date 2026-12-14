@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { menuItems } from "@waitron/menu";
-import { sales } from "@waitron/db";
+import { addSetMenuDishes, menuItems } from "@waitron/menu";
+import { kitchenCourses, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
-import { addDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
+import { addDecimal, centsToDecimal, decimalToCents, subtractDecimal } from "@waitron/shared";
 import { readLineCancellations } from "./line-service-state.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
-import { inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
+import { fiscalRecordCount, inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import {
@@ -277,4 +277,95 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
       .where(eq(sales.correctsSaleId, receiptId)),
   );
   expect(corrective).toEqual({ restates: receiptId, restatedTotal: salad.lineTotal });
+});
+
+it("takes one course of a two-course set menu wholly off a reopened bill, and the close files it at the bill's fresh price", async () => {
+  await inTx(venue, async (tx) => {
+    const offered = async (name: string) =>
+      (
+        await tx
+          .select({ menuId: menuItems.menuId, productId: menuItems.productId })
+          .from(menuItems)
+          .where(eq(menuItems.id, venue.offerFor(name)))
+      )[0]!;
+    const steak = await offered("Steak");
+    const rice = await offered("Seafood rice");
+    const copy = await setMenuOnFullMenu(
+      tx,
+      steak.menuId,
+      steak.productId!,
+      "Two-course menu",
+      "40.00",
+    );
+    const [riceCourse] = await tx
+      .insert(kitchenCourses)
+      .values({ name: "Two-course menu rice course", displayOrder: 5 })
+      .returning({ id: kitchenCourses.id });
+    await tx
+      .update(products)
+      .set({ courseId: riceCourse!.id })
+      .where(eq(products.id, rice.productId!));
+    await addSetMenuDishes(tx, copy.menuId, [
+      { productId: rice.productId!, excludedVariantIds: [] },
+    ]);
+    await publishWorkingMenu(tx, steak.menuId);
+  });
+  const party = await seatedWith(venue, "Steak", "Seafood rice", "House salad");
+  ok(await printBill(venue, party, party.tabId, true));
+  const receiptId = await inTx(venue, async (tx) => {
+    const [sale] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, party.tabId));
+    return sale!.id;
+  });
+  ok(await reopenInPlace(venue, party.tabId));
+  const rice = await line(party.tabId, "Seafood rice");
+  expect(rice).toMatchObject({ setMenuRole: "dish" });
+  expect(await line(party.tabId, "Steak")).toMatchObject({ setMenuRole: "dish" });
+
+  ok(
+    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, party.tabId, rice.lineNo, "1", {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    }),
+  );
+
+  expect(await line(party.tabId, "Seafood rice")).toMatchObject({ id: rice.id, lineTotal: 0 });
+  expect(
+    (await dishesOf(venue, party.tabId)).map(({ name, lineTotal }) => [name, lineTotal]),
+  ).toEqual([
+    ["Steak", 2500],
+    ["Seafood rice", 0],
+    ["House salad", 1200],
+  ]);
+  const fresh = await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId));
+  expect(fresh).toBe("37.00");
+  const records = fiscalRecordCount(venue);
+  ok(
+    await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${party.tabId}/close-reopened`,
+      { how: "print", expectedRevision: await billRevisionOf(venue, party.tabId) },
+    ),
+  );
+  const correctives = await inTx(venue, (tx) =>
+    tx
+      .select({
+        restates: sales.restatesSaleId,
+        restatedTotal: sales.restatedTotal,
+        restatedVat: sales.restatedVatBreakdown,
+      })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, receiptId)),
+  );
+  expect(correctives).toEqual([
+    {
+      restates: receiptId,
+      restatedTotal: decimalToCents(fresh),
+      restatedVat: [{ rate: "10.00", base: "33.64", tax: "3.36" }],
+    },
+  ]);
+  expect(fiscalRecordCount(venue)).toBe(records + 1);
 });

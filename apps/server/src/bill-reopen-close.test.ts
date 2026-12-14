@@ -17,7 +17,12 @@ import {
   statusOf,
   type Answer,
 } from "./testing/bill-venue.js";
-import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  CANCEL_REASON,
+  cancelItemHttp,
+  GIVE_AWAY_REASON,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
@@ -262,6 +267,42 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
 
     expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
     expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
+  });
+
+  it("files every dish cancelled off a placed bill as one correction by differences to zero", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    for (const dish of await dishesOf(venue, party.tabId))
+      ok(
+        await cancelItemHttp(
+          venue.db,
+          venue.app,
+          venue.supervisorTill,
+          party.tabId,
+          dish.lineNo,
+          "1",
+          {
+            reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+          },
+        ),
+      );
+    const was = filed();
+
+    ok(await close(party.tabId, "print"));
+
+    const correctives = await correctivesOf(receiptId);
+    expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
+    const [corrective] = await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.id, correctives[0]!.id)),
+    );
+    expect(corrective).toEqual({ total: -2800 });
+    expect(filed()).toEqual({ sales: was.sales + 1, records: was.records + 1 });
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: correctives[0]!.id }),
+    ]);
+    expect(await bill(party.tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(await owing(party.tabId)).toEqual({ amountDue: "0.00", owed: "0.00" });
   });
 
   it("files nothing more when a close that filed is sent again", async () => {
