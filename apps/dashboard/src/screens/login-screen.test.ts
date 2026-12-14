@@ -1384,6 +1384,14 @@ describe("login-screen", () => {
       ).toBeLessThan(2);
     };
     checkCentre("email");
+    const linkText = document.createRange();
+    linkText.selectNodeContents(el.shadowRoot!.querySelector("[data-test=have-code]")!);
+    const group =
+      el.shadowRoot!.querySelector(".other-ways") ??
+      el.shadowRoot!.querySelector("[data-test=continue]")!;
+    expect(
+      linkText.getBoundingClientRect().top - group.getBoundingClientRect().bottom,
+    ).toBeLessThan(35);
     await openPassword(el, "bea@x.com");
     click(el, "reset-by-email");
     await flush(el);

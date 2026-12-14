@@ -131,6 +131,10 @@ export class LoginScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
+      wt-form-actions.sign-in-code-link {
+        margin-top: 0;
+      }
+
       .notice {
         color: var(--wt-color-text);
       }
@@ -1288,7 +1292,7 @@ export class LoginScreen extends LitElement {
 
   #methodActions(primary: TemplateResult, message: string) {
     return html`${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}
-      <wt-form-actions stacked>
+      <wt-form-actions class="sign-in-code-link" stacked>
         ${haveInvitationCode(this.busy, () => this.#showInvitationForm())}
       </wt-form-actions>`;
   }
