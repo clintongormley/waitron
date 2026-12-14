@@ -14,8 +14,8 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError, decimal } from "@waitron/shared";
-import { readRows, standInRow } from "./adjustment-rows.js";
+import { decimal } from "@waitron/shared";
+import { oneRowOf, readRows } from "./adjustment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -170,20 +170,16 @@ async function giveOne(kit: Kit, bill: Bill, named: Named | null, terms: Terms) 
 
 /** Whether `ids` still make one till row, by the rule the request applies between dishes. */
 async function oneRow(kit: Kit, billId: string, ids: string[]) {
-  return withTransaction(kit.db, async (tx) => {
-    try {
-      await standInRow(
+  return withTransaction(
+    kit.db,
+    async (tx) =>
+      (await oneRowOf(
         tx,
         billId,
         { lineId: ids[0]!, lineIds: ids, action: "comp" },
         await readRows(tx, billId),
-      );
-      return true;
-    } catch (error) {
-      if (error instanceof AppError && error.code === "management.request_invalid") return false;
-      throw error;
-    }
-  });
+      )) !== null,
+  );
 }
 
 /** What giving `dishes` one at a time does: each previewed, then given, in line order. */

@@ -18,7 +18,11 @@ import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { fireGroup } from "./order-group-release.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
-import { readCancellationContext, requireCancellationContext } from "./line-cancel-context.js";
+import {
+  readCancellationContext,
+  readRowContext,
+  requireCancellationContext,
+} from "./line-cancel-context.js";
 import {
   billWith,
   inTx,
@@ -408,6 +412,20 @@ describe("cancellation confirmation context", () => {
       await expect(
         inTx(venue, (tx) => readCancellationContext(tx, partyId, lineId)),
       ).rejects.toMatchObject({ code });
+    },
+  );
+
+  it.each(["foreign_party", "missing"] as const)(
+    "refuses %s through the row reader that answers undefined for a broken row",
+    async (kind) => {
+      const order = await fixture();
+      const partyId = kind === "foreign_party" ? (await fixture()).partyId : order.partyId;
+      const lineId = kind === "missing" ? randomUUID() : order.parent.id;
+      await expect(
+        inTx(venue, (tx) => readRowContext(tx, partyId, lineId, [lineId])),
+      ).rejects.toMatchObject({
+        code: kind === "missing" ? "tab.line_not_found" : "bill.other_party",
+      });
     },
   );
 });

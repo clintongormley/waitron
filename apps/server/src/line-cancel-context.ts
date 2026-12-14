@@ -3,6 +3,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { ticketItems, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import { cancelRowMembers } from "./adjustments-apply.js";
+import { invalid } from "./bill-allocation.js";
 import { isStarted, type TicketState } from "./kitchen-ticket-state.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { partyFamily } from "./parties.js";
@@ -44,17 +45,19 @@ export async function readCancellationContext(
   lineId: string,
   lineIds?: readonly string[],
 ): Promise<CancellationContext> {
-  return (await readRowContext(tx, target, lineId, lineIds)).context;
+  const read = await readRowContext(tx, target, lineId, lineIds);
+  if (read === undefined) throw invalid("lineIds");
+  return read.context;
 }
 
 /** The context, and the dish lines it was read over: `lineId`, or the till row `lineIds` names in
- * line order. */
-async function readRowContext(
+ * line order. Undefined where `lineIds` do not name one till row. */
+export async function readRowContext(
   tx: Transaction,
   target: CancellationTarget,
   lineId: string,
   lineIds: readonly string[] | undefined,
-): Promise<{ context: CancellationContext; dishIds: string[] }> {
+): Promise<{ context: CancellationContext; dishIds: string[] } | undefined> {
   const [subject] = await tx
     .select({
       id: workingOrderLines.id,
@@ -85,6 +88,7 @@ async function readRowContext(
   // A till row of identical dishes: what the cancel takes from depends on every one of them.
   const dishIds =
     lineIds === undefined ? [lineId] : await cancelRowMembers(tx, subject.bill.id, lineId, lineIds);
+  if (dishIds === null) return undefined;
   const family = await tx
     .select({
       lineId: workingOrderLines.id,
@@ -154,6 +158,7 @@ export async function requireRowCancellationContext(
 ): Promise<{ context: CancellationContext; dishIds: string[] }> {
   // Kitchen transitions need not advance a bill or party revision.
   const read = await readRowContext(tx, target, lineId, lineIds);
+  if (read === undefined) throw invalid("lineIds");
   if (!isDeepStrictEqual(orderedCancellationContext(expected), read.context))
     throw new AppError("tab.cancel_context_changed", { context: read.context });
   return read;

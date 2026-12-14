@@ -48,6 +48,7 @@ import {
   familyAt,
   familyOf,
   listValue,
+  oneRowOf,
   readRows,
   stageOf,
   standInRow,
@@ -304,20 +305,20 @@ async function takenPortions(
 }
 
 /** The dish lines, in line order, of the till row a cancel's `lineIds` names, `lineId` among them;
- * refused as {@link standInRow} refuses a row the till could not have drawn. */
+ * null where {@link oneRowOf} finds no row the till could have drawn. */
 export async function cancelRowMembers(
   tx: Transaction,
   orderId: string,
   lineId: string,
   lineIds: readonly string[],
-): Promise<string[]> {
-  const row = await standInRow(
+): Promise<string[] | null> {
+  const row = await oneRowOf(
     tx,
     orderId,
     { lineId, lineIds: [...lineIds], action: "cancel" },
     await readRows(tx, orderId),
   );
-  return row.membersOf.get(row.dish.id)!.map(({ id }) => id);
+  return row && row.membersOf.get(row.dish.id)!.map(({ id }) => id);
 }
 
 /** The bill's total now, from its rows, and once `drop` comes off it. */

@@ -10,10 +10,10 @@ import {
   type CheckedApprover,
 } from "./adjustments-apply.js";
 import {
+  oneRowOf,
   readRows,
   standInRow,
   wireApproval,
-  type Row,
   type WireApproval,
 } from "./adjustment-rows.js";
 import { money } from "./bill-allocation.js";
@@ -64,21 +64,6 @@ export interface DiscountItemsPreview {
   needsApproval: WireApproval | null;
 }
 
-/** Refuses, as `management.request_invalid` on `lineIds`, portions that are not one till row. */
-async function requireOneRow(
-  tx: Transaction,
-  billId: string,
-  { lineId, lineIds }: Required<DishLines>,
-  rows?: readonly Row[],
-): Promise<void> {
-  await standInRow(
-    tx,
-    billId,
-    { lineId, lineIds, action: "comp" },
-    rows ?? (await readRows(tx, billId)),
-  );
-}
-
 /** Every dish `ask` names, in line order and each row's portions too, once the bill is this
  * party's or one merged into it, open, at both revisions, and each dish a dish line of it that is
  * not a whole set menu and is still one till row where it names one. Reads only. */
@@ -111,7 +96,7 @@ async function requireDiscountable(
       dishes.push({ lineId });
       continue;
     }
-    await requireOneRow(tx, billId, { lineId, lineIds }, rows);
+    await standInRow(tx, billId, { lineId, lineIds, action: "comp" }, rows);
     // A row goes by its first portion, whichever one the request named.
     const portions = [...lineIds].sort((a, b) => lineNo(a) - lineNo(b));
     dishes.push({ lineId: portions[0]!, lineIds: portions });
@@ -126,18 +111,8 @@ async function stillOneRow(
   billId: string,
   dish: Required<DishLines>,
 ): Promise<boolean> {
-  try {
-    await requireOneRow(tx, billId, dish);
-    return true;
-  } catch (error) {
-    if (
-      !(error instanceof AppError) ||
-      error.code !== "management.request_invalid" ||
-      (error.params as { field?: string }).field !== "lineIds"
-    )
-      throw error;
-    return false;
-  }
+  const rows = await readRows(tx, billId);
+  return (await oneRowOf(tx, billId, { ...dish, action: "comp" }, rows)) !== null;
 }
 
 /** Runs `first` and then `give` on every dish `ask` names, in line order, once

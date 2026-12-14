@@ -124,8 +124,8 @@ For each dish, in line order, call today's `cancelItem` with:
 - the party's revision as the previous dish's cancel returned it, and the bill's re-read before each dish
 - its context and its still-cancellable quantity re-read. **Set menus:** cancelling one dish can regroup the bill, so a row's
   portions stop being one row (bill: 3 Soups and 1 Hake, a Daily menu of Soup and Hake plus a row of two Soups; cancelling
-  the menu's Soup moves one Soup of the row into the menu, and the row is then refused `lineIds`). When a row is refused so,
-  its portions still on the bill are cancelled one at a time, each with a freshly read context. That case alone prints one
+  the menu's Soup moves one Soup of the row into the menu). The row's portions still on the bill are then
+  cancelled one at a time, each with a freshly read context. That case alone prints one
   slip per fired portion, and leaves a record for each portion that was started, or that the request says was started; with the
   charge kept, every portion leaves one. Reordering does not avoid it.
 - a submission id derived from the request's and the dish's line id, as Finish table derives it
