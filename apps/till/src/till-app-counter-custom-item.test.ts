@@ -1151,7 +1151,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     await enterPin(el, dialog);
     await dialog.updateComplete;
     expect(approval(counter())).toBe(dialog);
-    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(
+    expect(text(dialog.shadowRoot!.querySelector(".sheet-content"))).toContain(
       t("override.pin_invalid"),
     );
     expect(windowOf(counter())).toBeNull();
@@ -1169,8 +1169,8 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     const dialog = (await askPin(el, counter()))!;
     await enterPin(el, dialog);
     await dialog.updateComplete;
-    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(
-      t("override.throttled").replace("{n}", "30"),
+    expect(text(dialog.shadowRoot!.querySelector(".sheet-content"))).toContain(
+      `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "30")}`,
     );
     expect(windowOf(counter())).toBeNull();
   });

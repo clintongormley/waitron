@@ -44,7 +44,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes money or a decimal with a fixed unit. Set `fixed-unit`, `unit="%"` and the decimal locale for a percentage. The sign follows the entered number. Once you leave the field it uses the shared percentage format and keeps the entered value for submission. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
-- `pinDots` and `pinDotsStyles` show a dot for each digit typed on the till PIN steps. [Source](../../apps/till/src/widgets/pin-dots.ts)
+- `pinDots` and `pinDotsStyles` show a dot for each digit typed on the till PIN steps. `pinCircles`, `pinCirclesStyles` and `shakePinCircles` draw them as circles with a line above for a wrong PIN, which turns them red and shakes them; the manager's approval PIN uses them. [Source](../../apps/till/src/widgets/pin-dots.ts)
 - `NewPinStep` checks the two entries of a new till PIN. Change PIN, Set someone's PIN and Forgot PIN use it to start a fresh pair after a mismatch. [Source](../../apps/till/src/widgets/till-new-pin-step.ts)
 - `emailCodeDots` shows each digit of an emailed code in its own box above the till keypad. [Source](../../apps/till/src/widgets/till-email-code-dots.ts)
 - `todayShiftBox` and `todayShiftStyles` show the current or next shift today above Clock in and on You. Fetch the shifts with `readTodayShifts` so a shift that began yesterday can still show. [Source](../../apps/till/src/screens/till-clock-in-screen.ts)
@@ -164,13 +164,16 @@ see [Primitives](design-system.md#primitives).
 
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it, or replace the refusal list with its own words and Try again. A failed preview uses the shared panel in the dialog body. Its Try again asks for the preview again while Cancel stays in the footer. Set `nameInHeading` to name the item in the question. It draws its `irreversible` sentence bold, and an optional `note` draws any other closing line plain, just before it. A close-only refusal can name a primary action with `blockedPrimary`, while the safe button gets focus. Use `confirmDescription` to give the native Delete button the same explanation that appears beside an unfinished choice. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
 - `till-supervisor-override-dialog` asks someone allowed to approve for their PIN. Drawn plain, it is
-  a window over the page, as a late send uses. With `inOrderColumn`, that window is centred in the
-  order column where the order has one, as over the discounts check and the changed-dish question.
-  With `sheet` (a heading and a prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
-  `step` it draws no window: it is one step of a sheet the host owns, with **Who approves**, the PIN
-  pad, and **Cancel** and **Authorise** at the bottom. Every form shows one dot for each digit typed
+  a window over the page headed **Approval needed**, as a late send uses. With `inOrderColumn`, that
+  window is centred in the order column where the order has one, as over the discounts check and the
+  changed-dish question. With `sheet` (a heading and a
+  prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
+  `step` it draws no window: it is one step of a sheet the host owns. Every form has **Who approves**,
+  the PIN pad, locked until somebody is chosen, and **Cancel** and **Authorise** side by side at the
+  bottom, or only a sentence and **Cancel** when nobody can approve. Every form shows one dot for each digit typed
   and none before the first. In every form a refused PIN says **Wrong PIN.** or **Too many wrong
-  PINs.**, the latter followed by the seconds left while the box makes that approver wait. Use `step` when a sheet needs an approval to finish what it is doing;
+  PINs.**, the latter followed by the seconds left while the box makes that approver wait, in a red
+  line just above the dots, which turn red and shake; the first digit typed clears them. Use `step` when a sheet needs an approval to finish what it is doing;
   [`approvalStep`](../../apps/till/src/widgets/approval-step.ts) draws it inside the dish Cancel,
   Discount and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)

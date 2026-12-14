@@ -724,7 +724,7 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
+On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. `pinCircles(count, status, countdown?)` with `pinCirclesStyles` draws them as 14 px circles 18 px apart under a line kept one line tall, with less space round the two on a phone held sideways so two key rows fit under them in a sheet; a non-empty `status` fills that line in bold red, inside an alert, and turns the dots red. A `countdown`, such as a wait's "30 s", follows the words on that line outside the alert and hidden from screen readers, so they are not read out each second. `shakePinCircles(root, reducedMotion?)` shakes them sideways once for 300 ms, unless motion is reduced, and returns that shake (none under reduced motion) so the caller can cancel it when the line clears. The manager's approval PIN uses them. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
 
 For two entries of a new PIN, use `NewPinStep` from `apps/till/src/widgets/till-new-pin-step.ts`.
 Pass the host's redraw callback and call `advance(draft)` on Next or Save. Use `repeating` to choose
@@ -2090,10 +2090,11 @@ editor and Fix my hours, below):
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
   **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`
   in its window, sheet and step forms, disabled while no PIN is typed or a wait after wrong PINs
-  runs; while the PIN is checked it shows a spinner instead (watcher, 2026-12-11 21:02, A1762 PR 7).
+  runs; while the PIN is checked the step shows a spinner instead, and the window and the sheet,
+  whose hosts do not pass `busy`, keep it disabled until another digit is typed (watcher, 2026-12-11
+  21:02, A1762 PR 7).
   Guard: "draws an unavailable Authorise in the main colour in the %s" in
-  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the sheet and step forms as they open
-  only.
+  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the three forms as they open only.
 
 The forms that follow the rule are listed in the A331
 [backlog](../backlog/dashboard.md#a-forms-save-stays-quiet-and-disabled-until-something-changes-a331-owner-2026-10-07)
@@ -3011,13 +3012,28 @@ both bubble and compose, so the host stops `override-confirm` where it handles i
 app's own `override-confirm` listener, the cash drawer's approval, hears it too.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
-After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
-cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the empty dots row to
-the top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
+Drawn plain, with neither `step` nor `sheet`, the same parts stand in a `wt-dialog` headed
+**Approval needed**. There, and in the sheet, **Escape** asks about typed digits and **Cancel** drops
+them without asking, while the step's **Cancel** asks.
+In every form, focus goes to the PIN pad when the **Who approves** list closes with somebody chosen
+who is not waiting, so a keyboard can choose, type the PIN and press Enter.
+In every form, a refused PIN that brings no wait puts focus on the PIN pad if **Authorise** held it and
+is now disabled, or if nothing in the prompt held it; focus anywhere else in the prompt, such as
+**Who approves** or **Cancel**, stays. A wait moves focus to **Who approves** in the step only; in the window and the
+sheet the pad takes the digits typed once the wait ends. Where the rows scroll, they scroll so the
+edge above the buttons cuts no key row. With no wait running (a wrong PIN, say) the line above the
+dots first scrolls to the top of the rows, as far as they scroll. Then, where a key row is cut, they scroll back just far
 enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
-just far enough that it lies wholly above; while the approver waits out too many wrong PINs it
-always scrolls on. While the refusal's line shows, it repeats that last check whenever the rows
-change size, as when the device turns.
+just far enough that it lies wholly above; while the approver waits out too many wrong PINs they
+always scroll on. While the refusal shows, until a digit is typed, that last check repeats
+whenever the rows change size, as when the device turns. While the approver waits, it also scrolls
+**Who approves** whole into view where it can without cutting a key row.
+In every form a wrong PIN turns the digits sent red, shakes them once (not under reduced motion;
+`reducedMotion` overrides the query) and says **Wrong PIN.** in a line kept one line tall just above
+the dots; a wait says **Too many wrong PINs. 30 s** there, counting down. The first digit typed, or
+choosing another approver, clears both; so does the wait ending. A sheet that draws the step afresh
+with a refusal shows four red dots, the shortest PIN. The line's words are announced as an alert; a wait's seconds are hidden from screen readers, so they are not read out each second. Any other
+refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until a digit is typed.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 

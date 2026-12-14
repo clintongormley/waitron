@@ -4,6 +4,7 @@ import { TillApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillStationToday } from "./station-today.js";
 import "./station-today.js";
+import { chooseApprover } from "./approval-step.test-helpers.js";
 beforeEach(() => setLocale("es"));
 afterEach(() => {
   cleanupWidgets();
@@ -98,8 +99,7 @@ describe.each(["light", "dark"] as const)("device station today %s", (theme) => 
         const pin = el.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
         await pin.updateComplete;
         if (step !== "manager") {
-          pin.shadowRoot!.querySelector<HTMLElement>('[data-person="manager"]')!.click();
-          await pin.updateComplete;
+          await chooseApprover(pin, "manager");
           if (step === "refused PIN") {
             pin.dispatchEvent(
               new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),

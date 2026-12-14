@@ -94,6 +94,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-auto-rows: var(--wt-till-keypad-row-height);
         gap: var(--wt-till-keypad-gap, var(--wt-space-2));
+        border-radius: var(--wt-action-radius, var(--wt-radius-md));
       }
 
       .key {
@@ -123,7 +124,10 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
 
       [data-key="clear"]::part(button) {
         padding-inline: var(--wt-space-1);
-        font-size: var(--wt-till-keypad-font-size, var(--wt-font-size-sm));
+        font-size: var(
+          --wt-till-keypad-clear-font-size,
+          var(--wt-till-keypad-font-size, var(--wt-font-size-sm))
+        );
         white-space: nowrap;
       }
 

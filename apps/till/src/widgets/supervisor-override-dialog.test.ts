@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { frames, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
+  linesOf,
   loadPhoneFont,
   mountWidget,
   pageAt,
   PHONE_FONT,
   resetPage,
   textFieldsIn,
+  tokenColour,
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -17,9 +19,11 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   TillSupervisorOverrideDialog,
   approverRefusal,
+  type ApproverRefusal,
   type OverrideConfirmDetail,
 } from "./supervisor-override-dialog.js";
 import type { StaffMember } from "../api/device-session-api.js";
+import { chooseApprover } from "./approval-step.test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 afterEach(() => {
@@ -42,18 +46,22 @@ async function mount(props: Partial<TillSupervisorOverrideDialog> = {}) {
 
 const root = (el: TillSupervisorOverrideDialog) => el.shadowRoot!;
 async function shownError(el: TillSupervisorOverrideDialog) {
-  await root(el).querySelector("wt-form-actions")?.updateComplete;
-  const dialog = root(el).querySelector("wt-dialog")!;
-  await dialog.updateComplete;
-  return dialog.shadowRoot!.querySelector('[role="alert"]');
-}
-const pad = (el: TillSupervisorOverrideDialog) =>
-  root(el).querySelector<HTMLElement & { value: string }>("till-numeric-pad");
-
-async function pick(el: TillSupervisorOverrideDialog, personId: string): Promise<void> {
-  root(el).querySelector<HTMLElement>(`[data-person="${personId}"]`)!.click();
   await el.updateComplete;
+  return root(el).querySelector('[role="alert"]');
 }
+/** The words above the dots as a person reads them, the wait's seconds included. */
+async function shownLine(el: TillSupervisorOverrideDialog) {
+  await el.updateComplete;
+  return root(el).querySelector(".pin-line")!.textContent!.replace(/\s+/g, " ").trim();
+}
+const pad = (el: TillSupervisorOverrideDialog) => root(el).querySelector("till-numeric-pad");
+const padWrap = (el: TillSupervisorOverrideDialog) =>
+  root(el).querySelector<HTMLElement>(".pad-wrap")!;
+const whoApproves = (el: TillSupervisorOverrideDialog) => root(el).querySelector("wt-combobox")!;
+const dots = (el: TillSupervisorOverrideDialog) =>
+  root(el).querySelectorAll("[data-pin-dot]").length;
+const buttonNames = (el: TillSupervisorOverrideDialog) =>
+  [...root(el).querySelectorAll("wt-button")].map((button) => button.textContent!.trim());
 
 async function typePin(el: TillSupervisorOverrideDialog, digits: string): Promise<void> {
   for (const digit of digits) {
@@ -152,24 +160,54 @@ describe("till-supervisor-override-dialog", () => {
     }
   });
 
-  it("renders one picker button per authorizer, no PIN pad until one is chosen", async () => {
+  it("shows Who approves and the PIN pad at once, the pad locked until somebody is chosen", async () => {
     const { el } = await mount();
-    expect(root(el).querySelector('[data-person="sup-1"]')).not.toBeNull();
-    expect(root(el).querySelector('[data-person="adm-1"]')).not.toBeNull();
-    expect(pad(el)).toBeNull();
+    const field = whoApproves(el);
+    await field.updateComplete;
+    expect(field.label).toBe("Who approves");
+    expect(field.options).toEqual([
+      { value: "sup-1", label: "Responsable" },
+      { value: "adm-1", label: "Administradora" },
+    ]);
+    expect(field.value).toBe("");
+    expect(padWrap(el).inert).toBe(true);
+    expect(dots(el)).toBe(0);
+    expect(buttonNames(el)).toEqual(["Cancel", "Authorise"]);
+    expect(
+      root(el).querySelector<HTMLElement & { disabled: boolean }>(".authorize")!.disabled,
+    ).toBe(true);
+
+    await chooseApprover(el, "sup-1");
+    expect(padWrap(el).inert).toBe(false);
   });
 
-  it("shows the no-supervisors state for an empty authorizer list", async () => {
+  it("shows the reason above Who approves", async () => {
+    const { el } = await mount({ reason: "This discount is above your limit." });
+    const reason = root(el).querySelector("[data-override-reason]")!;
+    expect(reason.textContent).toBe("This discount is above your limit.");
+    expect(reason.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      whoApproves(el).getBoundingClientRect().top,
+    );
+  });
+
+  it("shows only the sentence and Cancel for an empty authorizer list", async () => {
     const { el } = await mount({ authorizers: [] });
-    expect(root(el).textContent).toContain(t("override.no_supervisors"));
-    expect(root(el).querySelector("[data-person]")).toBeNull();
+    expect(root(el).querySelector(".prompt")!.textContent).toBe("Nobody here can approve this.");
+    expect(whoApproves(el)).toBeNull();
+    expect(pad(el)).toBeNull();
+    expect(buttonNames(el)).toEqual(["Cancel"]);
   });
 
-  it("choosing a supervisor enters PIN mode for that person", async () => {
+  it("choosing an approver names them in Who approves and unlocks the pad", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
-    expect(root(el).textContent).toContain("Responsable");
-    expect(pad(el)).not.toBeNull();
+    expect(padWrap(el).inert).toBe(true);
+    await chooseApprover(el, "sup-1");
+    expect(whoApproves(el).value).toBe("sup-1");
+    await whoApproves(el).updateComplete;
+    expect(whoApproves(el).shadowRoot!.querySelector(".trigger")!.textContent).toContain(
+      "Responsable",
+    );
+    expect(padWrap(el).inert).toBe(false);
     expect(pad(el)!.shadowRoot!.querySelector('[data-key="."]')).toBeNull();
   });
 
@@ -185,7 +223,7 @@ describe("till-supervisor-override-dialog", () => {
         const { el, host } = await mount();
         setLocale(locale);
         host.style.setProperty("--wt-font-family", PHONE_FONT);
-        await pick(el, "sup-1");
+        await chooseApprover(el, "sup-1");
         const keypad = root(el).querySelector("till-numeric-pad")!;
         await keypad.updateComplete;
         const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
@@ -221,7 +259,7 @@ describe("till-supervisor-override-dialog", () => {
       confirmed((e as CustomEvent<OverrideConfirmDetail>).detail),
     );
 
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     await typePin(el, "4321");
     root(el).querySelector<HTMLElement>(".authorize")!.click();
     await el.updateComplete;
@@ -236,24 +274,26 @@ describe("till-supervisor-override-dialog", () => {
     const confirmed = vi.fn();
     el.addEventListener("override-confirm", confirmed);
 
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     root(el).querySelector<HTMLElement>(".authorize")!.click();
     await el.updateComplete;
     expect(confirmed).not.toHaveBeenCalled();
   });
 
-  it("Back returns from PIN mode to the picker, discarding the half-entered PIN", async () => {
+  it("switching to another approver empties the half-entered PIN, and so does switching back", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     await typePin(el, "12");
-    expect(pad(el)).not.toBeNull();
+    expect(pad(el)!.value).toBe("12");
+    expect(dots(el)).toBe(2);
 
-    root(el).querySelector<HTMLElement>(".back")!.click();
-    await el.updateComplete;
-    expect(pad(el)).toBeNull();
-    expect(root(el).querySelector('[data-person="sup-1"]')).not.toBeNull();
+    await chooseApprover(el, "adm-1");
+    expect(whoApproves(el).value).toBe("adm-1");
+    expect(pad(el)!.value).toBe("");
+    expect(dots(el)).toBe(0);
 
-    await pick(el, "sup-1");
+    await typePin(el, "3");
+    await chooseApprover(el, "sup-1");
     expect(pad(el)!.value).toBe("");
   });
 
@@ -277,7 +317,7 @@ describe("till-supervisor-override-dialog", () => {
 
   it("says Wrong PIN. when the parent passes pin.invalid after a failed attempt", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
     const alert = await shownError(el);
@@ -287,7 +327,7 @@ describe("till-supervisor-override-dialog", () => {
 
   it("says Too many wrong PINs. when the parent passes pin.throttled", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "pin.throttled", personId: "sup-1" };
     await el.updateComplete;
     const alert = await shownError(el);
@@ -297,7 +337,7 @@ describe("till-supervisor-override-dialog", () => {
 
   it("dismisses a shown error as soon as the operator starts retyping", async () => {
     const { el } = await mount({ error: { code: "pin.invalid", personId: "sup-1" } });
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     // Selecting dismissed the error; a fresh one re-arms it.
     el.error = null;
     await el.updateComplete;
@@ -307,11 +347,12 @@ describe("till-supervisor-override-dialog", () => {
 
     await typePin(el, "1");
     expect(await shownError(el)).toBeNull();
+    expect(root(el).querySelector(".pin-dots[data-wrong]")).toBeNull();
   });
 
   it("maps any other code to the generic override.error copy, never the raw code", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "server.internal", personId: "sup-1" };
     await el.updateComplete;
     const alert = await shownError(el);
@@ -321,7 +362,7 @@ describe("till-supervisor-override-dialog", () => {
 
   it("says the approver may not do it when the parent passes authorization.not_permitted", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "authorization.not_permitted", personId: "sup-1" };
     await el.updateComplete;
     const alert = await shownError(el);
@@ -330,7 +371,7 @@ describe("till-supervisor-override-dialog", () => {
 
   it("shows the words the parent passes in place of the code's", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "authorization.not_permitted", personId: "sup-1", message: "Try again." };
     await el.updateComplete;
     const alert = await shownError(el);
@@ -347,15 +388,16 @@ describe("till-supervisor-override-dialog: approval prompts", () => {
     );
     const dialog = root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!;
     expect(dialog.heading).toBe(t("override.title"));
-    expect(root(el).querySelector(".prompt")!.textContent!.trim()).toBe(
+    const field = whoApproves(el);
+    await field.updateComplete;
+    expect(field.label).toBe(t("override.who_approves"));
+    expect(field.shadowRoot!.querySelector(".trigger")!.textContent!.trim()).toBe(
       t("override.pick_supervisor"),
     );
-    await pick(el, "sup-1");
-    expect(root(el).querySelector(".prompt")!.textContent!.trim()).toBe(t("override.enter_pin"));
+    await chooseApprover(el, "sup-1");
+    expect(root(el).querySelector(".prompt")).toBeNull();
 
     el.authorizers = [];
-    await pick(el, "sup-1").catch(() => undefined);
-    root(el).querySelector<HTMLElement>(".back")?.click();
     await el.updateComplete;
     expect(root(el).querySelector(".prompt")!.textContent!.trim()).toBe(
       t("override.no_supervisors"),
@@ -366,24 +408,18 @@ describe("till-supervisor-override-dialog: approval prompts", () => {
     const { el } = await mount();
     const dialog = root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!;
     expect(dialog.heading).toBe(t("override.title"));
-    expect(root(el).querySelector(".prompt")!.textContent!.trim()).toBe(
-      t("override.pick_supervisor"),
-    );
+    expect(whoApproves(el).placeholder).toBe(t("override.pick_supervisor"));
   });
 });
 
 it("hands a refusal to the footer row while Authorise remains usable for retry", async () => {
   const { el } = await mount();
-  await pick(el, "sup-1");
+  await chooseApprover(el, "sup-1");
   await typePin(el, "1234");
-  el.error = { code: "pin.invalid", personId: "sup-1" };
+  el.error = { code: "authorization.not_permitted", personId: "sup-1" };
   await el.updateComplete;
-  const actions = root(el).querySelector<
-    HTMLElement & { error: string; updateComplete: Promise<unknown> }
-  >('wt-form-actions[slot="footer"]');
-  expect(actions).not.toBeNull();
-  await actions!.updateComplete;
-  expect(actions!.error).toBe(t("override.pin_invalid"));
+  const alert = root(el).querySelector('[slot="footer"] wt-foot-button-bar [role="alert"]');
+  expect(alert!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
   expect(root(el).querySelector(".error")).toBeNull();
   expect(root(el).querySelector<HTMLElement & { disabled: boolean }>(".authorize")!.disabled).toBe(
     false,
@@ -391,29 +427,26 @@ it("hands a refusal to the footer row while Authorise remains usable for retry",
 });
 
 it.each([
-  ["en", "Approval needed", "Choose who approves", "Enter their PIN"],
-  ["es", es["override.title"], es["override.pick_supervisor"], es["override.enter_pin"]],
-])(
-  "asks for an approver without naming a role in %s",
-  async (locale, heading, pickText, pinText) => {
-    const { el } = await mount();
-    setLocale(locale);
-    el.requestUpdate();
-    await el.updateComplete;
-    const dialog = root(el).querySelector("wt-dialog")!;
-    await dialog.updateComplete;
-    expect(dialog.heading).toBe(heading);
-    expect(root(el).textContent).toContain(pickText);
-    await pick(el, "sup-1");
-    expect(root(el).textContent).toContain(pinText);
-    setLocale("en");
-  },
-);
+  ["en", "Approval needed", "Who approves", "Choose who approves"],
+  ["es", es["override.title"], es["override.who_approves"], es["override.pick_supervisor"]],
+])("asks for an approver without naming a role in %s", async (locale, heading, label, pickText) => {
+  const { el } = await mount();
+  setLocale(locale);
+  el.requestUpdate();
+  await el.updateComplete;
+  const dialog = root(el).querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  expect(dialog.heading).toBe(heading);
+  await whoApproves(el).updateComplete;
+  expect(whoApproves(el).shadowRoot!.querySelector("label")!.textContent).toContain(label);
+  expect(whoApproves(el).shadowRoot!.querySelector(".trigger")!.textContent).toContain(pickText);
+  setLocale("en");
+});
 
 describe("typing the supervisor's PIN with a keyboard", () => {
   async function pinFor() {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     await root(el).querySelector("till-numeric-pad")!.updateComplete;
     const confirmed = vi.fn();
     const cancelled = vi.fn();
@@ -432,6 +465,31 @@ describe("typing the supervisor's PIN with a keyboard", () => {
     await el.updateComplete;
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "sup-1", pin: "0451" });
   });
+
+  it.each([
+    ["window", {}],
+    ["sheet", { sheet: { heading: "Refund approval", prompt: "Approval is required." } }],
+  ] as const)(
+    "is used with a keyboard alone in the %s: choose, type, Enter",
+    async (_form, props) => {
+      const { el } = await mount(props);
+      const confirmed = vi.fn();
+      el.addEventListener("override-confirm", (e) =>
+        confirmed((e as CustomEvent<OverrideConfirmDetail>).detail),
+      );
+      await userEvent.keyboard("7");
+      expect(dots(el)).toBe(0);
+      whoApproves(el).focus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.element(page.getByRole("option", { name: "Administradora" })).toBeVisible();
+      await userEvent.keyboard("{Home}{Enter}");
+      await expect.poll(() => root(el).activeElement).toBe(pad(el));
+      await userEvent.keyboard("0123");
+      await el.updateComplete;
+      await userEvent.keyboard("{Enter}");
+      expect(confirmed).toHaveBeenCalledExactlyOnceWith({ personId: "adm-1", pin: "0123" });
+    },
+  );
 
   it("Enter with no PIN authorizes nothing", async () => {
     const { el, confirmed } = await pinFor();
@@ -455,19 +513,16 @@ describe("typing the supervisor's PIN with a keyboard", () => {
 });
 
 describe("a throttled approval PIN counts down like sign-in", () => {
-  const countdown = (n: number) => t("override.throttled").replace("{n}", String(n));
+  const countdown = (n: number) => `Too many wrong PINs. ${n} s`;
   const authorize = (el: TillSupervisorOverrideDialog) =>
     root(el).querySelector<HTMLElement & { disabled: boolean }>(".authorize")!;
-  const padWrap = (el: TillSupervisorOverrideDialog) =>
-    root(el).querySelector<HTMLElement>(".pad-wrap")!;
-  const dots = (el: TillSupervisorOverrideDialog) =>
-    root(el).querySelector(".pin-display")!.textContent!.trim();
   const useClockTimers = () =>
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 
   async function throttledFor(seconds: number, pin = "") {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
+    await expect.poll(() => root(el).activeElement).toBe(pad(el));
     if (pin !== "") await typePin(el, pin);
     el.error = { code: "pin.throttled", retryAfterSeconds: seconds, personId: "sup-1" };
     await el.updateComplete;
@@ -478,14 +533,12 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     useClockTimers();
     try {
       const el = await throttledFor(3);
-      expect((await shownError(el))!.textContent!.trim()).toBe(
-        "Too many wrong PINs. PIN entry is locked for 3 s.",
-      );
+      expect(await shownLine(el)).toBe("Too many wrong PINs. 3 s");
       expect(authorize(el).disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1000);
       await el.updateComplete;
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(2));
+      expect(await shownLine(el)).toBe(countdown(2));
       expect(authorize(el).disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(2000);
@@ -504,7 +557,7 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
     try {
       const el = await throttledFor(3, "12");
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(3));
+      expect(await shownLine(el)).toBe(countdown(3));
       // The page was paused for 3.5 s; only one timer callback runs when it wakes.
       now += 3500;
       await vi.advanceTimersByTimeAsync(1000);
@@ -523,23 +576,28 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     expect(getComputedStyle(padWrap(el)).opacity).toBe("0.5");
     await userEvent.keyboard("12");
     await el.updateComplete;
-    expect(dots(el)).toBe("");
+    expect(dots(el)).toBe(0);
 
     await vi.waitFor(() => expect(padWrap(el).inert).toBe(false), { timeout: 3000 });
     expect(getComputedStyle(padWrap(el)).opacity).toBe("1");
     await userEvent.keyboard("12");
     await el.updateComplete;
-    expect(dots(el)).toBe("●●");
+    expect(dots(el)).toBe(2);
   });
 
-  it("keeps Back and the approver list usable while counting", async () => {
+  it("keeps Cancel and Who approves usable while counting", async () => {
     useClockTimers();
     try {
       const el = await throttledFor(30);
-      expect(root(el).querySelector<HTMLElement>(".back")!.closest("[inert]")).toBeNull();
-      root(el).querySelector<HTMLElement>(".back")!.click();
-      await el.updateComplete;
-      expect(root(el).querySelector('[data-person="adm-1"]')!.closest("[inert]")).toBeNull();
+      expect(whoApproves(el).closest("[inert]")).toBeNull();
+      await chooseApprover(el, "adm-1");
+      expect(whoApproves(el).value).toBe("adm-1");
+      const cancel = root(el).querySelector<HTMLElement>(".cancel")!;
+      expect(cancel.closest("[inert]")).toBeNull();
+      const cancelled = vi.fn();
+      el.addEventListener("override-cancel", cancelled);
+      cancel.click();
+      await expect.poll(() => cancelled.mock.calls.length).toBe(1);
     } finally {
       vi.useRealTimers();
     }
@@ -569,19 +627,17 @@ describe("a throttled approval PIN counts down like sign-in", () => {
       await el.updateComplete;
       el.error = { code: "pin.throttled", retryAfterSeconds: 5, personId: "sup-1" };
       await el.updateComplete;
-      expect((await shownError(el))!.textContent!.trim()).toBe(countdown(5));
+      expect(await shownLine(el)).toBe(countdown(5));
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("ends the count when the person goes Back, so another approver can try at once", async () => {
+  it("ends the count when another approver is chosen, who can try at once", async () => {
     useClockTimers();
     try {
       const el = await throttledFor(30);
-      root(el).querySelector<HTMLElement>(".back")!.click();
-      await el.updateComplete;
-      await pick(el, "adm-1");
+      await chooseApprover(el, "adm-1");
       expect(await shownError(el)).toBeNull();
       await typePin(el, "1");
       expect(authorize(el).disabled).toBe(false);
@@ -609,6 +665,31 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     }
   });
 
+  it("reads out only the words, never the ticking seconds, which are hidden from a screen reader", async () => {
+    useClockTimers();
+    try {
+      const el = await throttledFor(3);
+      const alert = (await shownError(el))!;
+      expect(alert.textContent!.trim()).toBe(t("override.pin_throttled"));
+      const seconds = root(el).querySelector(".pin-line [aria-hidden='true']")!;
+      expect(seconds.textContent!.trim()).toBe("3 s");
+      expect(alert.contains(seconds)).toBe(false);
+      const changes: MutationRecord[] = [];
+      const announced = new MutationObserver((records) => changes.push(...records));
+      announced.observe(alert, { childList: true, characterData: true, subtree: true });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await el.updateComplete;
+      expect(await shownLine(el)).toBe(countdown(2));
+      expect(await shownError(el)).toBe(alert);
+      expect(alert.textContent!.trim()).toBe(t("override.pin_throttled"));
+      expect([...changes, ...announced.takeRecords()]).toEqual([]);
+      announced.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Too many wrong PINs. with no count when the refusal carries no seconds", async () => {
     const el = await throttledFor(0);
     expect((await shownError(el))!.textContent!.trim()).toBe(t("override.pin_throttled"));
@@ -620,12 +701,13 @@ describe("a throttled approval PIN counts down like sign-in", () => {
   it("counts in Spanish", async () => {
     const { el } = await mount();
     setLocale("es-ES");
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "pin.throttled", retryAfterSeconds: 4, personId: "sup-1" };
     await el.updateComplete;
-    expect((await shownError(el))!.textContent!.trim()).toBe(
-      es["override.throttled"].replace("{n}", "4"),
+    expect(await shownLine(el)).toBe(
+      `${es["override.pin_throttled"]} ${es["login.throttled"].replace("{n}", "4")}`,
     );
+    expect((await shownError(el))!.textContent!.trim()).toBe(es["override.pin_throttled"]);
   });
 });
 
@@ -633,17 +715,14 @@ describe("a refusal belongs to the approver whose PIN was sent", () => {
   const authorize = (el: TillSupervisorOverrideDialog) =>
     root(el).querySelector<HTMLElement & { disabled: boolean }>(".authorize")!;
 
-  /** The first approver's PIN is sent; the person goes Back and starts on another before the
-   * answer comes. */
+  /** The first approver's PIN is sent; the person starts on another before the answer comes. */
   async function secondApproverTyping() {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     await typePin(el, "1111");
     authorize(el).click();
     await el.updateComplete;
-    root(el).querySelector<HTMLElement>(".back")!.click();
-    await el.updateComplete;
-    await pick(el, "adm-1");
+    await chooseApprover(el, "adm-1");
     await typePin(el, "2222");
     return el;
   }
@@ -700,10 +779,6 @@ describe("drawn as a step inside a sheet", () => {
   const authorise = () => page.getByRole("button", { name: "Authorise" });
   const key = (digit: string) => page.getByRole("button", { name: digit, exact: true });
   const alert = () => page.getByRole("alert");
-  const dots = (el: TillSupervisorOverrideDialog) =>
-    root(el).querySelectorAll("[data-pin-dot]").length;
-  const padWrap = (el: TillSupervisorOverrideDialog) =>
-    root(el).querySelector<HTMLElement>(".pad-wrap")!;
   const padHasFocus = (el: TillSupervisorOverrideDialog) => root(el).activeElement === pad(el);
 
   async function choose(name: string): Promise<void> {
@@ -761,6 +836,9 @@ describe("drawn as a step inside a sheet", () => {
   it("drawn afresh with a refusal, chooses the refused approver and says Wrong PIN.", async () => {
     const { el } = await stepFor({ error: { code: "pin.invalid", personId: "adm-1" } });
     await expect.element(alert()).toHaveTextContent("Wrong PIN.");
+    // How many digits were sent is unknown here, so it shows the shortest PIN's four.
+    expect(dots(el)).toBe(4);
+    expect(root(el).querySelector(".pin-dots[data-wrong]")).not.toBeNull();
     expect(root(el).querySelector<HTMLElement & { value: string }>("wt-combobox")!.value).toBe(
       "adm-1",
     );
@@ -784,6 +862,10 @@ describe("drawn as a step inside a sheet", () => {
 
     for (const digit of "2345") await press(digit);
     expect(dots(el)).toBe(5);
+    const [first, second] = [...root(el).querySelectorAll("[data-pin-dot]")].map((dot) =>
+      dot.getBoundingClientRect(),
+    );
+    expect(second!.left - first!.right).toBeCloseTo(18, 1);
     await press("backspace");
     expect(dots(el)).toBe(4);
     await press("clear");
@@ -793,11 +875,12 @@ describe("drawn as a step inside a sheet", () => {
     await sent(el, "12");
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
-    expect(dots(el)).toBe(0);
+    expect(dots(el)).toBe(2);
+    expect(root(el).querySelector(".pin-dots[data-wrong]")).not.toBeNull();
     expect(padTop()).toBe(top);
   });
 
-  it("says only Wrong PIN. after a wrong PIN, and empties the dots", async () => {
+  it("says only Wrong PIN. after a wrong PIN, and turns the attempt's dots red", async () => {
     const { el } = await stepFor();
     await choose("Responsable");
     await sent(el, "1111");
@@ -805,7 +888,10 @@ describe("drawn as a step inside a sheet", () => {
     await el.updateComplete;
     await expect.element(alert()).toHaveTextContent("Wrong PIN.");
     expect(t("override.pin_invalid")).toBe("Wrong PIN.");
-    expect(dots(el)).toBe(0);
+    expect(root(el).querySelector(".pin-line")!.textContent!.trim()).toBe("Wrong PIN.");
+    expect(root(el).querySelector("wt-foot-button-bar [role='alert']")).toBeNull();
+    expect(dots(el)).toBe(4);
+    expect(root(el).querySelector(".pin-dots[data-wrong]")).not.toBeNull();
 
     el.error = { code: "pin.throttled", personId: "sup-1" };
     await el.updateComplete;
@@ -814,7 +900,7 @@ describe("drawn as a step inside a sheet", () => {
 
   it("says Wrong PIN. in the window too", async () => {
     const { el } = await mount();
-    await pick(el, "sup-1");
+    await chooseApprover(el, "sup-1");
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
     expect((await shownError(el))!.textContent!.trim()).toBe("Wrong PIN.");
@@ -838,9 +924,8 @@ describe("drawn as a step inside a sheet", () => {
     el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 5 };
     await el.updateComplete;
     expect(padWrap(el).hasAttribute("inert")).toBe(true);
-    await expect
-      .element(alert())
-      .toHaveTextContent("Too many wrong PINs. PIN entry is locked for 5 s.");
+    await expect.element(alert()).toHaveTextContent(/^Too many wrong PINs\.$/);
+    expect(await shownLine(el)).toBe("Too many wrong PINs. 5 s");
 
     await choose("Administradora");
     await expect.element(alert()).not.toBeInTheDocument();
@@ -943,20 +1028,10 @@ describe("every form of the prompt draws alike", () => {
 
   async function chosen(form: Form) {
     const { el } = await mount(forms[form]);
-    if (form === "window") await pick(el, "sup-1");
-    else {
-      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
-      await userEvent.click(page.getByRole("option", { name: "Responsable", exact: true }));
-    }
+    await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+    await userEvent.click(page.getByRole("option", { name: "Responsable", exact: true }));
     await el.updateComplete;
     return el;
-  }
-
-  async function refusalShown(el: TillSupervisorOverrideDialog, form: Form) {
-    await el.updateComplete;
-    const alert =
-      form === "window" ? await shownError(el) : root(el).querySelector('[role="alert"]');
-    return alert?.textContent?.trim();
   }
 
   it.each([
@@ -972,9 +1047,9 @@ describe("every form of the prompt draws alike", () => {
       const el = await chosen(form);
       setLocale(words.locale);
       el.error = { code: "pin.invalid", personId: "sup-1" };
-      expect(await refusalShown(el, form), form).toBe(words.wrong);
+      expect((await shownError(el))?.textContent?.trim(), form).toBe(words.wrong);
       el.error = { code: "pin.throttled", personId: "sup-1" };
-      expect(await refusalShown(el, form), form).toBe(words.tooMany);
+      expect((await shownError(el))?.textContent?.trim(), form).toBe(words.tooMany);
       cleanupWidgets();
     }
   });
@@ -991,7 +1066,7 @@ describe("every form of the prompt draws alike", () => {
     "draws the refusal under the button row's dividing line, above its buttons, in the %s",
     async (form) => {
       const el = await chosen(form);
-      el.error = { code: "pin.invalid", personId: "sup-1" };
+      el.error = { code: "authorization.not_permitted", personId: "sup-1" };
       await el.updateComplete;
       const alert = root(el).querySelector('[role="alert"]')!.getBoundingClientRect();
       const footer = root(el)
@@ -1006,7 +1081,73 @@ describe("every form of the prompt draws alike", () => {
     },
   );
 
-  it.each(["sheet", "step"] as const)(
+  it.each(["window", "sheet", "step"] as const)(
+    "draws Cancel and Authorise 52 px tall with 16 px labels, as the till's form buttons are, in the %s",
+    async (form) => {
+      const el = await chosen(form);
+      for (const name of [".cancel", ".authorize"]) {
+        const button = root(el).querySelector(name)!.shadowRoot!.querySelector("button")!;
+        expect(button.getBoundingClientRect().height, name).toBe(52);
+        expect(getComputedStyle(button).fontSize, name).toBe("16px");
+      }
+    },
+  );
+
+  it.each(["window", "sheet", "step"] as const)(
+    "draws Cancel and Authorise side by side at equal width, under the refusal, in the %s",
+    async (form) => {
+      const el = await chosen(form);
+      el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
+      const alert = (await shownError(el))!.getBoundingClientRect();
+      const cancel = root(el).querySelector(".cancel")!.getBoundingClientRect();
+      const authorise = root(el).querySelector(".authorize")!.getBoundingClientRect();
+      const at = JSON.stringify({ alert, cancel, authorise });
+      expect(authorise.top, at).toBe(cancel.top);
+      expect(authorise.left, at).toBeGreaterThan(cancel.right);
+      expect(authorise.width, at).toBeCloseTo(cancel.width, 0);
+      expect(alert.height, at).toBeGreaterThan(0);
+      expect(alert.bottom, at).toBeLessThanOrEqual(cancel.top);
+    },
+  );
+
+  it.each([
+    [1280, 800],
+    [390, 844],
+  ])("lines the window's parts up with its heading at %i x %i", async (width, height) => {
+    await pageAt(width, height);
+    try {
+      const el = await chosen("window");
+      el.reason = "This discount is above your limit.";
+      el.error = { code: "authorization.not_permitted", personId: "sup-1" };
+      const alert = (await shownError(el))!;
+      const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!;
+      const keys = [...pad(el)!.shadowRoot!.querySelectorAll("[data-key]")].map((key) =>
+        key.getBoundingClientRect(),
+      );
+      const field = whoApproves(el).shadowRoot!.querySelector(".trigger")!.getBoundingClientRect();
+      const left = dialog.querySelector("h2")!.getBoundingClientRect().left;
+      const right = root(el).querySelector(".authorize")!.getBoundingClientRect().right;
+      const lefts = {
+        reason: root(el).querySelector("[data-override-reason]")!.getBoundingClientRect().left,
+        field: field.left,
+        pad: keys[0]!.left,
+        refusal:
+          alert.getBoundingClientRect().left + parseFloat(getComputedStyle(alert).paddingLeft),
+        cancel: root(el).querySelector(".cancel")!.getBoundingClientRect().left,
+      };
+      for (const [what, at] of Object.entries(lefts)) expect(at, what).toBeCloseTo(left, 0);
+      expect(field.right).toBeCloseTo(right, 0);
+      expect(keys[2]!.right).toBeCloseTo(right, 0);
+      const box = dialog.querySelector("dialog")!.getBoundingClientRect();
+      expect(left - box.left).toBeCloseTo(box.right - right, 0);
+      const bar = root(el).querySelector("wt-foot-button-bar")!.shadowRoot!;
+      expect(getComputedStyle(bar.querySelector("footer")!).borderTopWidth).toBe("0px");
+    } finally {
+      await resetPage();
+    }
+  });
+
+  it.each(["window", "sheet", "step"] as const)(
     "draws an unavailable Authorise in the main colour in the %s",
     async (form) => {
       const { el } = await mount(forms[form]);
@@ -1017,7 +1158,7 @@ describe("every form of the prompt draws alike", () => {
     },
   );
 
-  it.each(["sheet", "step"] as const)(
+  it.each(["window", "sheet", "step"] as const)(
     "draws the pad's keys 52 px tall, 8 px apart, in the %s",
     async (form) => {
       const el = await chosen(form);
@@ -1029,10 +1170,408 @@ describe("every form of the prompt draws alike", () => {
     },
   );
 
+  it.each(["window", "sheet", "step"] as const)(
+    "keeps the Clear label inside its key in English, Spanish and Catalan, and full size in English at 390 px, in the %s",
+    async (form) => {
+      const font = await loadPhoneFont();
+      try {
+        for (const [width, height, scale] of [
+          [363, 735, 130],
+          [390, 844, 100],
+          [1280, 800, 100],
+        ] as const) {
+          await pageAt(width, height, scale);
+          const { el, host } = await mount(forms[form]);
+          host.style.setProperty("--wt-font-family", PHONE_FONT);
+          await chooseApprover(el, "sup-1");
+          const key = (name: string) =>
+            pad(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+              `[data-key="${name}"]`,
+            )!;
+          const fontSize = (name: string) =>
+            getComputedStyle(key(name).shadowRoot!.querySelector("button")!).fontSize;
+          for (const [locale, label] of [
+            ["en-GB", "Clear"],
+            ["es-ES", "Borrar todo"],
+            ["ca-ES", "Esborra-ho tot"],
+          ] as const) {
+            setLocale(locale);
+            el.requestUpdate();
+            await el.updateComplete;
+            await pad(el)!.updateComplete;
+            const clear = key("clear");
+            await clear.updateComplete;
+            expect(clear.textContent!.trim()).toBe(label);
+            const text = document.createRange();
+            text.selectNodeContents(clear);
+            const letters = text.getBoundingClientRect();
+            const box = clear.getBoundingClientRect();
+            const at = `${locale} at ${width}x${height}, ${scale}%: ${letters.width} in ${box.width}`;
+            expect.soft(letters.left, at).toBeGreaterThanOrEqual(box.left);
+            expect.soft(letters.right, at).toBeLessThanOrEqual(box.right);
+            if (locale === "en-GB" && width === 390)
+              expect.soft(fontSize("clear"), at).toBe(fontSize("1"));
+          }
+          cleanupWidgets();
+          // Undoes the large text, which the next pageAt would keep.
+          await resetPage();
+        }
+      } finally {
+        document.fonts.delete(font);
+        await resetPage();
+      }
+    },
+  );
+
+  describe("a wrong PIN", () => {
+    const allForms = Object.keys(forms) as Form[];
+    const sizes = [
+      [390, 844],
+      [844, 390],
+      [1280, 800],
+    ] as const;
+    const wrongPin = { code: "pin.invalid", personId: "sup-1" };
+    const wait = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
+    const line = (el: TillSupervisorOverrideDialog) =>
+      root(el).querySelector<HTMLElement>(".pin-line")!;
+    const dotsRow = (el: TillSupervisorOverrideDialog) =>
+      root(el).querySelector<HTMLElement>(".pin-dots")!;
+    const keysOf = (el: TillSupervisorOverrideDialog) =>
+      [...pad(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].map((key) => {
+        const { left, top, right, bottom } = key.getBoundingClientRect();
+        return { key: key.dataset.key, left, top, right, bottom };
+      });
+    /** What `value` computes to for a font `property` in the dialog's own styles. */
+    function fontToken(el: TillSupervisorOverrideDialog, property: string, value: string): string {
+      const probe = document.createElement("span");
+      probe.style.setProperty(property, value);
+      root(el).append(probe);
+      const computed = getComputedStyle(probe).getPropertyValue(property);
+      probe.remove();
+      return computed;
+    }
+    const dotColours = (el: TillSupervisorOverrideDialog) =>
+      [...root(el).querySelectorAll<HTMLElement>("[data-pin-dot]")].map(
+        (dot) => getComputedStyle(dot).backgroundColor,
+      );
+    /** Its first approver chosen, once a rising sheet has stopped moving. */
+    async function settled(form: Form, theme?: "light" | "dark", reducedMotion?: boolean) {
+      setLocale("en-GB");
+      const { el } = await mountWidget<TillSupervisorOverrideDialog>(
+        "till-supervisor-override-dialog",
+        { authorizers, ...forms[form], reducedMotion },
+        theme,
+      );
+      const panel = root(el).querySelector("wt-full-screen-panel");
+      if (panel) await slidIn(panel);
+      await chooseApprover(el, "sup-1");
+      return el;
+    }
+    /** Sends `digits` from Authorise, and answers with `error`. */
+    async function refusedAfter(
+      el: TillSupervisorOverrideDialog,
+      digits: string,
+      error: ApproverRefusal = wrongPin,
+    ) {
+      await typePin(el, digits);
+      root(el).querySelector<HTMLElement>(".authorize")!.click();
+      await el.updateComplete;
+      el.error = { ...error };
+      await el.updateComplete;
+      await frames(3);
+    }
+
+    for (const theme of ["light", "dark"] as const)
+      it.each(sizes.flatMap(([width, height]) => allForms.map((f) => [f, width, height] as const)))(
+        `turns the sent digits' dots red and puts bold red Wrong PIN. in the centred line above them, keys unmoved, in the %s at %i x %i (${theme})`,
+        async (form, width, height) => {
+          await pageAt(width, height);
+          try {
+            const el = await settled(form, theme);
+            await typePin(el, "12");
+            await frames(3);
+            const typed = keysOf(el);
+            await refusedAfter(el, "", wrongPin);
+            const danger = tokenColour(root(el), "--wt-color-danger");
+            expect(dotColours(el)).toEqual([danger, danger]);
+            const words = line(el);
+            expect(words.textContent!.trim()).toBe("Wrong PIN.");
+            expect(words.querySelector('[role="alert"]')).not.toBeNull();
+            const look = getComputedStyle(words);
+            expect(look.color).toBe(danger);
+            expect(look.fontWeight).toBe(
+              fontToken(el, "font-weight", "var(--wt-font-weight-bold)"),
+            );
+            expect(look.fontSize).toBe(fontToken(el, "font-size", "var(--wt-font-size-md)"));
+            expect(look.textAlign).toBe("center");
+            for (const shake of dotsRow(el).getAnimations()) shake.finish();
+            const text = document.createRange();
+            text.selectNodeContents(words);
+            const box = text.getBoundingClientRect();
+            const row = [...root(el).querySelectorAll("[data-pin-dot]")].map((dot) =>
+              dot.getBoundingClientRect(),
+            );
+            expect(box.bottom).toBeLessThanOrEqual(row[0]!.top + 0.5);
+            expect((box.left + box.right) / 2).toBeCloseTo((row[0]!.left + row[1]!.right) / 2, 0);
+            const refused = keysOf(el);
+            // The sideways phone's rows scroll the line and dots into view; nothing else moves them.
+            if (width < height || width >= 1280) expect(refused).toEqual(typed);
+            await typePin(el, "5");
+            await frames(3);
+            expect(keysOf(el)).toEqual(refused);
+            expect(root(el).querySelector("wt-foot-button-bar [data-error]")).toBeNull();
+          } finally {
+            await resetPage();
+          }
+        },
+      );
+
+    it.each(allForms)(
+      "keeps one line's room above the dots while nothing is wrong, in the %s",
+      async (form) => {
+        const el = await settled(form);
+        const before = line(el).getBoundingClientRect().height;
+        expect(before).toBeGreaterThan(0);
+        await refusedAfter(el, "1234");
+        expect(line(el).getBoundingClientRect().height).toBeCloseTo(before, 0);
+      },
+    );
+
+    it.each(allForms)(
+      "shakes the dots once, for about 300 ms, at each new refusal, and not with reduced motion, in the %s",
+      async (form) => {
+        let el = await settled(form);
+        await refusedAfter(el, "1234");
+        const shakes = () => dotsRow(el).getAnimations();
+        expect(shakes()).toHaveLength(1);
+        expect(shakes()[0]!.effect!.getTiming().duration).toBe(300);
+        const offsetAt = (ms: number) => {
+          shakes()[0]!.pause();
+          shakes()[0]!.currentTime = ms;
+          return new DOMMatrix(getComputedStyle(dotsRow(el)).transform).m41;
+        };
+        expect(offsetAt(50)).toBeCloseTo(-8, 1);
+        expect(offsetAt(100)).toBeCloseTo(8, 1);
+        shakes()[0]!.finish();
+        el.error = { ...wrongPin };
+        await el.updateComplete;
+        await frames(2);
+        expect(shakes()).toHaveLength(1);
+        cleanupWidgets();
+
+        el = await settled(form, undefined, true);
+        await refusedAfter(el, "1234");
+        expect(shakes()).toHaveLength(0);
+        const danger = tokenColour(root(el), "--wt-color-danger");
+        expect(dotColours(el)).toEqual([danger, danger, danger, danger]);
+      },
+    );
+
+    it.each(allForms)(
+      "the first digit clears the red, the words and the shake, in the %s",
+      async (form) => {
+        const el = await settled(form, undefined, false);
+        await refusedAfter(el, "123");
+        expect(dots(el)).toBe(3);
+        expect(dotsRow(el).getAnimations()).toHaveLength(1);
+        await typePin(el, "5");
+        expect(dotsRow(el).getAnimations()).toEqual([]);
+        expect(line(el).textContent!.trim()).toBe("");
+        expect(await shownError(el)).toBeNull();
+        const text = tokenColour(root(el), "--wt-color-text");
+        expect(dotColours(el)).toEqual([text]);
+      },
+    );
+
+    it.each(allForms)("choosing another approver clears them, in the %s", async (form) => {
+      const el = await settled(form, undefined, false);
+      await refusedAfter(el, "1234");
+      expect(dots(el)).toBe(4);
+      expect(dotsRow(el).getAnimations()).toHaveLength(1);
+      await chooseApprover(el, "adm-1");
+      expect(dotsRow(el).getAnimations()).toEqual([]);
+      expect(await shownError(el)).toBeNull();
+      expect(dots(el)).toBe(0);
+    });
+
+    it.each(
+      (["en-GB", "es-ES", "ca-ES", "gl-ES"] as const).flatMap((locale) =>
+        allForms.map((form) => [form, locale] as const),
+      ),
+    )(
+      "holds the countdown on the one line at 390 px, keys unmoved, in the %s (%s)",
+      async (form, locale) => {
+        await pageAt(390, 844);
+        const font = await loadPhoneFont();
+        try {
+          const el = await settled(form);
+          setLocale(locale);
+          el.style.setProperty("--wt-font-family", PHONE_FONT);
+          el.requestUpdate();
+          await el.updateComplete;
+          await frames(3);
+          const before = keysOf(el);
+          await refusedAfter(el, "1234", wait);
+          const words = line(el);
+          expect(words.textContent!.replace(/\s+/g, " ").trim()).toBe(
+            {
+              "en-GB": "Too many wrong PINs.",
+              "es-ES": "Demasiados PIN incorrectos.",
+              "ca-ES": catalanSignInAndShell["override.pin_throttled"],
+              "gl-ES": "Demasiados intentos cun PIN incorrecto.",
+            }[locale] + " 30 s",
+          );
+          const text = document.createRange();
+          text.selectNodeContents(words);
+          expect(linesOf(text)).toBe(1);
+          expect(keysOf(el)).toEqual(before);
+          expect(dots(el)).toBe(4);
+        } finally {
+          document.fonts.delete(font);
+          await resetPage();
+        }
+      },
+    );
+
+    it.each(allForms)(
+      "shows a refusal that is not a wrong PIN as the line above the buttons, with no red dots, in the %s",
+      async (form) => {
+        const el = await settled(form);
+        await refusedAfter(el, "1234", { code: "authorization.not_permitted", personId: "sup-1" });
+        const foot = root(el).querySelector("wt-foot-button-bar [role='alert']");
+        expect(foot!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
+        expect(line(el).textContent!.trim()).toBe("");
+        expect(dots(el)).toBe(0);
+      },
+    );
+  });
+
+  describe("after a refusal, the buttons cut no key row", () => {
+    const drawings = [
+      ["window", forms.window],
+      ["window with a reason", { reason: "This discount is above your limit." }],
+      ["sheet", forms.sheet],
+    ] as const;
+    const rowsOf = (el: TillSupervisorOverrideDialog) =>
+      (
+        root(el).querySelector("wt-full-screen-panel") ?? root(el).querySelector("wt-dialog")!
+      ).shadowRoot!.querySelector<HTMLElement>(".body")!;
+
+    /** The key rows the bottom edge of the scrolling contents cuts. */
+    function cutKeys(el: TillSupervisorOverrideDialog): string[] {
+      const edge = rowsOf(el).getBoundingClientRect().bottom;
+      return [...pad(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].flatMap(
+        (key) => {
+          const { top, bottom } = key.getBoundingClientRect();
+          return top < edge - 0.5 && bottom > edge + 0.5
+            ? [`${key.dataset.key}: ${edge - top} of ${bottom - top}`]
+            : [];
+        },
+      );
+    }
+
+    async function refused(
+      props: Partial<TillSupervisorOverrideDialog>,
+      scrolled: boolean,
+      retryAfterSeconds?: number,
+    ) {
+      const { el } = await mount(props);
+      await chooseApprover(el, "sup-1");
+      await expect.poll(() => root(el).activeElement).toBe(pad(el));
+      await typePin(el, "9876");
+      rowsOf(el).scrollTop = scrolled ? rowsOf(el).scrollHeight : 0;
+      await userEvent.click(page.getByRole("button", { name: "Authorise" }));
+      el.error = {
+        code: retryAfterSeconds === undefined ? "authorization.not_permitted" : "pin.throttled",
+        personId: "sup-1",
+        retryAfterSeconds,
+      };
+      await el.updateComplete;
+      await frames(3);
+      return el;
+    }
+
+    for (const [width, height] of [
+      [844, 390],
+      [390, 844],
+    ] as const)
+      for (const [name, props] of drawings)
+        for (const scrolled of [false, true])
+          it(`${name}, ${width} x ${height}, ${scrolled ? "scrolled to the end" : "unscrolled"}`, async () => {
+            await pageAt(width, height);
+            try {
+              let el = await refused(props, scrolled);
+              const { scrollHeight, clientHeight } = rowsOf(el);
+              if (height > width) expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+              else expect(scrollHeight).toBeGreaterThan(clientHeight);
+              expect(cutKeys(el)).toEqual([]);
+              expect(root(el).activeElement).toBe(pad(el));
+              cleanupWidgets();
+
+              el = await refused(props, scrolled, 30);
+              expect(cutKeys(el)).toEqual([]);
+            } finally {
+              await resetPage();
+            }
+          });
+
+    for (const [name, props] of drawings.filter(([name]) => name !== "sheet"))
+      for (const scrolled of [false, true])
+        it(`${name}, 844 x 390, ${scrolled ? "scrolled to the end" : "unscrolled"}, shows Who approves whole while the approver waits`, async () => {
+          await pageAt(844, 390);
+          try {
+            const el = await refused(props, scrolled, 30);
+            const view = rowsOf(el).getBoundingClientRect();
+            const field = whoApproves(el).getBoundingClientRect();
+            const at = JSON.stringify({ view, field, scrollTop: rowsOf(el).scrollTop });
+            expect(field.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
+            expect(field.bottom, at).toBeLessThanOrEqual(view.bottom + 0.5);
+            expect(cutKeys(el)).toEqual([]);
+          } finally {
+            await resetPage();
+          }
+        });
+
+    it.each(drawings)("%s, when the phone is turned sideways", async (_name, props) => {
+      await pageAt(390, 844);
+      try {
+        const el = await refused(props, false);
+        await page.viewport(844, 390);
+        await frames(3);
+        expect(rowsOf(el).scrollHeight).toBeGreaterThan(rowsOf(el).clientHeight);
+        expect(cutKeys(el)).toEqual([]);
+      } finally {
+        await resetPage();
+      }
+    });
+  });
+
   it("names the window's main button Authorise, as the sheet and the step do", async () => {
     await chosen("window");
     await expect.element(page.getByRole("button", { name: "Authorise" })).toBeVisible();
     expect(page.getByRole("button", { name: "Authorize" }).elements()).toEqual([]);
+  });
+
+  it.each(
+    (["window", "sheet", "step"] as const).flatMap((form) =>
+      (
+        [
+          ["Cancel", ".cancel"],
+          ["Who approves", "wt-combobox"],
+        ] as const
+      ).map(([name, selector]) => [name, form, selector] as const),
+    ),
+  )("leaves focus on %s when a wrong PIN comes back, in the %s", async (_name, form, selector) => {
+    const el = await chosen(form);
+    await expect.poll(() => root(el).activeElement).toBe(pad(el));
+    await userEvent.keyboard("1{Enter}");
+    const held = root(el).querySelector<HTMLElement>(selector)!;
+    held.focus();
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await shownError(el);
+    for (let frame = 0; frame < 3; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(root(el).activeElement).toBe(held);
   });
 
   it("shows the pad's focus ring after an approver chosen by keyboard, never after one chosen by tap", async () => {

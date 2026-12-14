@@ -174,6 +174,12 @@ describe("till-numeric-pad", () => {
     },
   );
 
+  it("rounds the pad's keyboard focus ring to the keys' 8 px corners", async () => {
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
+    const pad = el.shadowRoot!.querySelector<HTMLElement>(".pad")!;
+    expect(getComputedStyle(pad).borderTopLeftRadius).toBe("8px");
+  });
+
   it("lets the compact pad narrow to a column under 366 px", async () => {
     const { el, host } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
     host.style.inlineSize = "358px";

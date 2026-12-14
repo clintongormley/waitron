@@ -317,7 +317,7 @@ same groups: none draws a line under an unmet group, Add or Change dish stays gr
 rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
 accessible name. The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
-empty, before any press. In the Refund sheet, the approver picker is marked as required.
+empty, before any press. In every form, **Who approves** is marked as required.
 
 ## The profile editor reads people and the venue's departments and zones
 
@@ -686,10 +686,11 @@ refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals t
 top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
 loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
 a band until the window closes. In a window with the shared buttons row, Pay and refunds included, they show in
-the same box above those buttons; the approval window's refusals stay the red line above its buttons, as on main. Still to move, in this order
+the same box above those buttons; in the manager's approval (window, sheet and step) a wrong PIN turns the dots red
+(A2037), and any other refusal stays the red line above its buttons. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **Paid, the sheets and the windows that draw their own red line** (not the approver's PIN step or the Refund's approval sheet, which take lane N's strip, #5885), and the screens outside the shell (the PIN screen, clocking in). **Show the list**
+- **Paid, the sheets and the windows that draw their own red line**, and the screens outside the shell (the PIN screen, clocking in). **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an

@@ -1,7 +1,9 @@
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { chooseApprover } from "./approval-step.test-helpers.js";
 import "./supervisor-override-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -21,7 +23,7 @@ describe.each(["light", "dark"] as const)(
   (theme) => {
     it("names the approval sheet and its required picker, before and after selecting", async () => {
       setLocale("en-GB");
-      const { host } = await mountWidget<TillSupervisorOverrideDialog>(
+      const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
         "till-supervisor-override-dialog",
         {
           authorizers,
@@ -29,6 +31,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
+      await slidIn(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
       const picker = page.getByRole("combobox", { name: /Who approves/ });
       await expectNoA11yViolations(host);
       await userEvent.click(picker);
@@ -43,12 +46,11 @@ describe.each(["light", "dark"] as const)(
         { authorizers },
         theme,
       );
-      el.shadowRoot!.querySelector<HTMLElement>('[data-person="sup-1"]')!.click();
-      await el.updateComplete;
+      await chooseApprover(el, "sup-1");
       await expectNoA11yViolations(host);
     });
 
-    it("has no violations in the supervisor picker", async () => {
+    it("has no violations before an approver is chosen", async () => {
       setLocale("es-ES");
       const { host } = await mountWidget<TillSupervisorOverrideDialog>(
         "till-supervisor-override-dialog",
@@ -65,9 +67,7 @@ describe.each(["light", "dark"] as const)(
         { authorizers },
         theme,
       );
-      // Enter PIN mode for a supervisor, then surface a retry error (the failed-attempt state).
-      el.shadowRoot!.querySelector<HTMLElement>('[data-person="sup-1"]')!.click();
-      await el.updateComplete;
+      await chooseApprover(el, "sup-1");
       el.error = { code: "pin.invalid", personId: "sup-1" };
       await el.updateComplete;
       await expectNoA11yViolations(host);
@@ -80,10 +80,39 @@ describe.each(["light", "dark"] as const)(
         { authorizers },
         theme,
       );
-      el.shadowRoot!.querySelector<HTMLElement>('[data-person="sup-1"]')!.click();
-      await el.updateComplete;
+      await chooseApprover(el, "sup-1");
       el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
       await el.updateComplete;
+      await expectNoA11yViolations(host);
+    });
+
+    it("has no violations in the sheet with a wrong PIN, or while the wait counts down", async () => {
+      setLocale("en-GB");
+      const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
+        "till-supervisor-override-dialog",
+        {
+          authorizers,
+          sheet: { heading: "Refund approval", prompt: "Hand them the phone." },
+        },
+        theme,
+      );
+      await slidIn(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
+      await chooseApprover(el, "sup-1");
+      el.error = { code: "pin.invalid", personId: "sup-1" };
+      await expect.element(page.getByRole("alert")).toHaveTextContent("Wrong PIN.");
+      await expectNoA11yViolations(host);
+      el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
+      await expect.element(page.getByRole("alert")).toHaveTextContent("Too many wrong PINs.");
+      await expectNoA11yViolations(host);
+    });
+
+    it("has no violations when nobody can approve", async () => {
+      setLocale("es-ES");
+      const { host } = await mountWidget<TillSupervisorOverrideDialog>(
+        "till-supervisor-override-dialog",
+        { authorizers: [] },
+        theme,
+      );
       await expectNoA11yViolations(host);
     });
 

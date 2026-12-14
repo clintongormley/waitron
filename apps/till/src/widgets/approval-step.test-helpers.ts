@@ -14,18 +14,12 @@ export function approvalIn(host: Element): TillSupervisorOverrideDialog | null {
   return null;
 }
 
-/** Chooses `personId`: its name button in the window, or its option in the step's Who approves. */
+/** Chooses `personId` in Who approves. */
 export async function chooseApprover(
   override: TillSupervisorOverrideDialog,
   personId: string,
 ): Promise<void> {
   await override.updateComplete;
-  const button = override.shadowRoot!.querySelector<HTMLElement>(`[data-person="${personId}"]`);
-  if (button !== null) {
-    button.click();
-    await override.updateComplete;
-    return;
-  }
   const field = override.shadowRoot!.querySelector("wt-combobox")!;
   await field.updateComplete;
   field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
@@ -35,6 +29,14 @@ export async function chooseApprover(
     .find((option) => option.textContent?.trim() === name)!
     .click();
   await override.updateComplete;
+}
+
+/** The refusal the approver's step shows, "" when none is: the words above the dots as a person
+ * reads them, a wait's seconds included. */
+export function shownRefusal(override: TillSupervisorOverrideDialog): string {
+  const alert = override.shadowRoot!.querySelector('[role="alert"]');
+  const shown = alert?.closest(".pin-line") ?? alert;
+  return shown?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
 /** Presses each digit on the approver's pad. */
@@ -158,7 +160,7 @@ function textLeft(element: Element): number {
 
 /** Checks that everything the step drawn in `host`'s sheet shows starts at the heading's left edge:
  * what is approved, why, Who approves, the pad, the refusal line and the buttons, or the sentence
- * saying nobody can approve. Sends a wrong PIN first, where there is an approver. */
+ * saying nobody can approve; and that a wrong PIN's words are centred over the dots. */
 export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   const shadow = host.shadowRoot!;
   const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;
@@ -172,8 +174,22 @@ export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   if (step.authorizers.length === 0)
     lefts.nobody = textLeft(own.querySelector(".prompt:not([data-override-reason])")!);
   else {
-    await chooseApprover(step, step.authorizers[0]!.personId);
-    step.error = { code: "pin.invalid", personId: step.authorizers[0]!.personId };
+    const personId = step.authorizers[0]!.personId;
+    await chooseApprover(step, personId);
+    await typeApproverPin(step, "1234");
+    own.querySelector<HTMLElement>(".authorize")!.click();
+    step.error = { code: "pin.invalid", personId };
+    await step.updateComplete;
+    for (const shake of own.querySelector(".pin-dots")!.getAnimations()) shake.finish();
+    const words = document.createRange();
+    words.selectNodeContents(own.querySelector(".pin-line")!);
+    const line = words.getBoundingClientRect();
+    const dots = [...own.querySelectorAll("[data-pin-dot]")].map((dot) =>
+      dot.getBoundingClientRect(),
+    );
+    expect(dots).toHaveLength(4);
+    expect((line.left + line.right) / 2).toBeCloseTo((dots[0]!.left + dots[3]!.right) / 2, 0);
+    step.error = { code: "authorization.not_permitted", personId };
     await step.updateComplete;
     const combobox = own.querySelector("wt-combobox")!;
     lefts.field = combobox.shadowRoot!.querySelector(".trigger")!.getBoundingClientRect().left;
