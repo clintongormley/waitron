@@ -15722,7 +15722,7 @@ describe("one table for every printer", () => {
     expect(link?.pathname).toBe("/printers/view/queue/printer/pp%2F2");
     await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));
-    expect(location.pathname).toBe(link!.pathname);
+    await expect.poll(() => location.pathname).toBe(link!.pathname);
   });
 
   it("refreshes the office printer totals after a job changes without re-reading its record", async () => {
