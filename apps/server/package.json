@@ -78,7 +78,7 @@
     "@waitron/workforce": "workspace:*",
     "@waitron/workforce-es": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "fflate": "^0.8.4",
+    "fflate": "^0.8.3",
     "fontkit": "2.0.4",
     "hono": "^5.0.1",
     "jose": "^6.3.1",

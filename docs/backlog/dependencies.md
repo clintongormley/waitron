@@ -99,6 +99,19 @@ brotli@2.2.0, dfa@2.0.0` (run 46716389202, job test-server (12)). `.github/depen
 `pdfkit` `>=0.21.0` until fontkit 3 is taken. GitHub's Dependabot options reference marks `ignore`
 as applying to security updates too, so no security-update pull request offers those versions either.
 
+### fflate stays on 0.8.3, 14 December 2026
+
+Dependabot's group #5973 moved fflate from 0.8.3 to 0.8.4; fflate was taken back out of it. In
+0.8.4 the streaming `Zip`, which `apps/server/src/download-archive.ts` uses for the customer-data
+and tax-office downloads, sets each entry's "data descriptor follows" flag (bit 3) in its local
+header but clears it in the central directory, where 0.8.3 sets it in both: a one-entry
+`ZipDeflate` archive read back local flags `1000` and central flags `0` on 0.8.4, `1000` and `1000`
+on 0.8.3. On #5973's review, `zipdetails --exit-bitmask` returned 4 for each streaming archive
+built on 0.8.4 and 0 for 0.8.3's, while Python's `zipfile`, `unzip -t` and `bsdtar` read both.
+0.8.4 also stops wiring an entry it refuses (a name over 65,535 bytes), so pushing to it throws
+`no stream handler` in place of the refusal; four `download-archive.test.ts` cases failed that way.
+`.github/dependabot.yml` ignores fflate 0.8.4 only, so a later release is offered again.
+
 ### @napi-rs/canvas comes alone, and pdf.js's copy moves with it, 4 December 2026
 
 Dependabot's canvas pull request #4961, and its grouped #4861 that also bumped canvas, moved the
