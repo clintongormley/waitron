@@ -165,7 +165,7 @@ describe("a sent dish's unit on staff screens", () => {
     expect(await staffReads(sent)).toEqual(everyRead({ es: "ptn", en: "srv" }));
   });
 
-  it("reads in the till's language for an extra's amount, the rest of the order and a dish made here", async () => {
+  it("reads measured units on staff screens and omits the bill unit for Each extras", async () => {
     const v = await setupPartyVenue(suite.db);
     const { grill, listId } = await inTx(v, async (tx) => {
       await seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] });
@@ -228,15 +228,7 @@ describe("a sent dish's unit on staff screens", () => {
         {
           menuItemId: v.item("Burger"),
           quantity: "2",
-          extras: [
-            {
-              listId,
-              picks: [
-                { productId: v.productId("Water"), quantity: 1 },
-                { productId: v.productId("Tarta"), quantity: 2 },
-              ],
-            },
-          ],
+          extras: [{ listId, picks: [{ productId: v.productId("Water"), quantity: 1 }] }],
         },
         { menuItemId: v.item("Flan"), quantity: "1.5" },
       ],
@@ -248,16 +240,10 @@ describe("a sent dish's unit on staff screens", () => {
       quantity: "1.000",
       unitName: words,
     });
-    const counted = bill.find((line) => line.name === "Tarta");
-    expect(counted).toMatchObject({ quantity: "4.000" });
-    expect(counted).not.toHaveProperty("unitName");
     const current = await inTx(v, (tx) => readCurrentOrders(tx, seat.partyId));
     expect(current.groups[0]!.rows.find((row) => row.name === "Burger")).toMatchObject({
       quantity: "2.000",
-      extras: [
-        { name: "Water", quantity: "1.000", amount: "0.500", unitName: words },
-        { name: "Tarta", quantity: "4.000", perDish: 2 },
-      ],
+      extras: [{ name: "Water", quantity: "1.000", amount: "0.500", unitName: words }],
     });
     const [order] = await inTx(v, (tx) => listStationQueue(tx, grill));
     expect(order!.items[0]!.modifiers[0]).toMatchObject({ amount: "0.500", unitName: words });
@@ -268,9 +254,32 @@ describe("a sent dish's unit on staff screens", () => {
     });
     const made = await readMadeHereItems(suite.db, new Set(lines.map((line) => line.id)));
     expect(made).toMatchObject([
-      { name: "Burger", extras: [{ name: "Water", unitName: words }, { name: "Tarta" }] },
+      { name: "Burger", extras: [{ name: "Water", unitName: words }] },
       { name: "Flan", unitName: words },
     ]);
+
+    await inTx(v, (tx) =>
+      placeGroupedRound(
+        tx,
+        v.cfg,
+        seat,
+        {
+          release: "fire",
+          lines: [
+            {
+              menuItemId: v.item("Burger"),
+              quantity: "2",
+              extras: [{ listId, picks: [{ productId: v.productId("Tarta"), quantity: 2 }] }],
+            },
+          ],
+        },
+        OPERATOR,
+      ),
+    );
+    const billWithEach = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
+    const counted = billWithEach.find((line) => line.name === "Tarta");
+    expect(counted).toMatchObject({ quantity: "4.000" });
+    expect(counted).not.toHaveProperty("unitName");
   });
 
   it("leaves a line saved with no word for its unit as it was saved", async () => {
