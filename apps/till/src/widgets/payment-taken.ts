@@ -1,7 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import type { PaidItems } from "../state/items-paid.js";
+import { takenPayment, type PaidItems } from "../state/items-paid.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 
@@ -72,6 +73,15 @@ export function nextPaymentActions(next: {
       </wt-button>
     </wt-form-actions>`,
   };
+}
+
+export function lateCardRefusal(
+  pay: Pick<TillBillPayDialog, "handheld" | "taken" | "balance">,
+): string {
+  if (pay.handheld || pay.taken?.pending === undefined) return "";
+  const state = takenPayment(pay.balance, pay.taken)?.state;
+  if (state !== "declined" && state !== "failed") return "";
+  return fill(t("bill_pay.late_not_charged"), { amount: money(pay.taken.pending) });
 }
 
 /** On a handheld, a payment taken shows as a block, naming the reader a card was charged on. */

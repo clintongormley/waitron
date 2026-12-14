@@ -29,10 +29,10 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "../state/table-pay-quote.js";
-import { takenPayment } from "../state/items-paid.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
+  lateCardRefusal,
   nextPaymentActions,
   paymentTaken,
   refundNotice,
@@ -177,12 +177,16 @@ export class TillBillPayDialog extends LitElement {
 
   @property({ attribute: false }) panelInset = 0;
 
+  /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
   @property({ attribute: false }) lines: PayLine[] = [];
+  /** The way the dialog opens on; unset, Whole bill. */
   @property() way?: PayWay;
   @property() amount = "";
+  /** What the last `bill-pay-preview` asked; with {@link preview}, the dialog asks for
+   * confirmation. */
   @property({ attribute: false }) asked: PayRequest | null = null;
   @property({ attribute: false }) preview: AllocationPreview | null = null;
   @property() quoteContext = "";
@@ -228,6 +232,7 @@ export class TillBillPayDialog extends LitElement {
   /** A Counter order: an equal share asks for the people still to pay, where a table's Pay opens
    * Split equally. */
   @property({ type: Boolean }) counter = false;
+  /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
@@ -505,7 +510,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #changedDraft(): void {
-    if (this.#lateCard) this.#feedback.dismiss("late");
+    if (lateCardRefusal(this)) this.#feedback.dismiss("late");
     this.#retireSecondCard();
     this.#entry?.changed();
     this.#manual?.changed();
@@ -1162,7 +1167,7 @@ export class TillBillPayDialog extends LitElement {
             : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
-      ?footer-message-as-line=${!!this.#lateCard}
+      ?footer-message-as-line=${!!lateCardRefusal(this)}
       .panelInset=${this.panelInset}
       ?data-pay-docked=${this.panelInset > 0}
       .open=${this.#active}
@@ -1963,18 +1968,10 @@ export class TillBillPayDialog extends LitElement {
     });
   }
 
-  get #lateCard(): string {
-    if (this.handheld || this.taken?.pending === undefined) return "";
-    const state = takenPayment(this.balance, this.taken)?.state;
-    return state === "declined" || state === "failed"
-      ? fill(t("bill_pay.late_not_charged"), { amount: this.#money(this.taken.pending) })
-      : "";
-  }
-
   #body(): SheetView {
     const step = this.nextOffered ? this.#nextActions() : this.#step();
     const taken = paymentTaken(
-      this.#lateCard ? null : this.taken,
+      lateCardRefusal(this) ? null : this.taken,
       this.handheld,
       this.showsTaken ? this.paymentSlip : undefined,
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
@@ -2119,6 +2116,7 @@ export class TillBillPayDialog extends LitElement {
   #form(): SheetView {
     const own = this.#entryErrors();
     const errors = this.#messages.fieldErrors(own);
+    const late = this.#feedback.shows("late") ? lateCardRefusal(this) : "";
     return billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
@@ -2136,7 +2134,7 @@ export class TillBillPayDialog extends LitElement {
         : nothing,
       notice: this.#methods().length === 0 ? this.#notice() : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.bottom(errors) || (this.#feedback.shows("late") ? this.#lateCard : ""),
+      bottom: this.#messages.bottom(errors) || late,
       disabled:
         this.busy ||
         own.size > 0 ||
