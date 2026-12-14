@@ -54,8 +54,7 @@ export async function readPartyBillReopen(
       correctiveSaleId: billReopenings.correctiveSaleId,
     })
     .from(billReopenings)
-    .where(inArray(billReopenings.workingOrderId, [...billIds]))
-    .orderBy(sql`${billReopenings}.rowid`);
+    .where(inArray(billReopenings.workingOrderId, [...billIds]));
   const own = await tx
     .select({ id: sales.id, billId: sales.workingOrderId, issuedAt: sales.issuedAt })
     .from(sales)
@@ -75,7 +74,8 @@ export async function readPartyBillReopen(
             issuedAt: sales.issuedAt,
             source: sales.source,
             emailed: sql<boolean>`exists (select 1 from ${invoiceDeliveries} d
-              where d.sale_id = ${sales.id} and d.medium = 'email')`.mapWith(Boolean),
+              where d.sale_id = ${sales.id} and d.medium = 'email'
+                and d.status <> 'failed')`.mapWith(Boolean),
           })
           .from(sales)
           .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
@@ -105,7 +105,7 @@ export async function readPartyBillReopen(
             closedReceipt: {
               number: formatInvoiceNumber(newest.code, newest.number),
               at: newest.issuedAt,
-              how: howSent(newest, lastSendingClose(reopenings, billId)),
+              how: howSent(newest, reopenings),
               corrected: newest.id !== version!.target,
             },
           }),
@@ -115,35 +115,21 @@ export async function readPartyBillReopen(
   return answers;
 }
 
-type Reopening = Pick<
-  typeof billReopenings.$inferSelect,
-  "closedAt" | "closedHow" | "correctiveSaleId"
-> & { billId: string };
-
-/** The latest close of bill `billId` among `reopenings`, in the order this box wrote them, leaving
- * out a close `unchanged`, which sends nothing. */
-function lastSendingClose(reopenings: readonly Reopening[], billId: string): Reopening | undefined {
-  return reopenings
-    .filter(
-      (row) => row.billId === billId && row.closedAt !== null && row.closedHow !== "unchanged",
-    )
-    .at(-1);
-}
-
-/** How `newest`, the newest document filed for a bill, last reached the guest: as `close` sent it
- * when that close filed `newest`, or emailed, filing nothing, and `newest` has an email; otherwise
- * as it was issued. */
+/**
+ * How `newest`, the newest document filed for a bill, reached the guest: `emailed` when it has an
+ * email that did not fail (one still queued or sending, or whose outcome is unknown, may have
+ * reached them); else `filed` when the day close issued it, filing it itself or closing a
+ * reopening with it; else `printed`.
+ */
 function howSent(
   newest: { id: string; source: string; emailed: boolean },
-  close: Reopening | undefined,
+  reopenings: readonly { closedHow: string | null; correctiveSaleId: string | null }[],
 ): "printed" | "emailed" | "filed" {
-  const sentNewest =
-    close?.correctiveSaleId === newest.id ||
-    (close?.correctiveSaleId === null && close.closedHow === "emailed" && newest.emailed);
-  const closedHow = sentNewest ? close!.closedHow : null;
-  if (closedHow === "emailed") return "emailed";
-  if (closedHow === "day_close" || newest.source === "business_day_close") return "filed";
-  return "printed";
+  if (newest.emailed) return "emailed";
+  const dayClosed = reopenings.some(
+    (row) => row.correctiveSaleId === newest.id && row.closedHow === "day_close",
+  );
+  return dayClosed || newest.source === "business_day_close" ? "filed" : "printed";
 }
 
 async function changed(

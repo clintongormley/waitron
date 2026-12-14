@@ -80,22 +80,27 @@ export async function newestDocumentsOf(
 ): Promise<Map<SaleId, { target: SaleId; newest: SaleId }>> {
   const targets = await correctionTargetsFor(tx, saleIds);
   if (targets.size === 0) return new Map();
-  // A replacement's corrections are read through the invoice it replaced, as core reads them.
-  const read = sql`case when t.replaces_original = 1 and t.corrects_sale_id is not null
-    then t.corrects_sale_id else t.id end`;
-  const rows = await tx
-    .select({
-      target: sql<string>`t.id`,
-      newest: sql<string>`(select s.id from ${sales} s
-        where s.id = t.id or ${correctivesOf(sql`s`, read)}
-        order by s.rowid desc limit 1)`,
-    })
-    .from(sql`${sales} t`)
-    .where(inArray(sql`t.id`, [...new Set(targets.values())]));
+  const rows = await newestOfTargetsQuery(tx, [...new Set(targets.values())]);
   const newestOf = new Map(rows.map((row) => [row.target, brandSaleId(row.newest)]));
   return new Map(
     [...targets].map(([saleId, target]) => [saleId, { target, newest: newestOf.get(target)! }]),
   );
+}
+
+/** The statement {@link newestDocumentsOf} reads: each of `targetIds` and the id of the one of it and
+ * its corrections this box wrote last. */
+export function newestOfTargetsQuery(tx: Transaction, targetIds: readonly string[]) {
+  // A replacement's corrections are read through the invoice it replaced, as core reads them.
+  const read = sql`case when t.replaces_original = 1 and t.corrects_sale_id is not null
+    then t.corrects_sale_id else t.id end`;
+  return tx
+    .select({
+      target: sql<string>`t.id`,
+      newest: sql<string>`(select s.id from ${sales} s where s.rowid = max(t.rowid,
+        coalesce((select max(c.rowid) from ${sales} c where ${correctivesOf(sql`c`, read)}), 0)))`,
+    })
+    .from(sql`${sales} t`)
+    .where(inArray(sql`t.id`, [...targetIds]));
 }
 
 /** The first of the sale `saleId`, the invoice its corrections are filed against and each of

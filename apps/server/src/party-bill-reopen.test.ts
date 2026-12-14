@@ -22,7 +22,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { readPartyBillReopen } from "./party-bill-reopen.js";
-import { newestDocumentsOf } from "./receipt-version.js";
+import { newestDocumentsOf, newestOfTargetsQuery } from "./receipt-version.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { type Answer, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import {
@@ -185,6 +185,19 @@ async function cancelEveryDish(billId: string) {
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
       }),
     );
+}
+
+/** Emails the bill's receipt, and the corrections filed for it, to the guest. */
+async function emailToGuest(billId: string) {
+  ok(
+    await send(
+      venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+      venue.cookie,
+      "POST",
+      `/api/sales/${billId}/deliveries`,
+      { medium: "email", recipient: "guest@example.test", requestKey: randomUUID() },
+    ),
+  );
 }
 
 /** A printed bill of a Tarta reopened, an Octopus added and closed again with Print. */
@@ -363,7 +376,7 @@ describe("the till's bill read of a bill's reopening", () => {
     });
   });
 
-  it("shows a bill closed again unchanged by print, after a close that emailed its correction, as its printed corrected receipt", async () => {
+  it("shows a bill closed again unchanged by print, after a close that emailed its correction, as its emailed corrected receipt", async () => {
     const party = await printedBill("Tarta");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -374,7 +387,7 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect((await readOf(party)).closedReceipt).toEqual({
       ...(await documentOf(corrective)),
-      how: "printed",
+      how: "emailed",
       corrected: true,
     });
   });
@@ -496,6 +509,18 @@ describe("the till's bill read of a bill's reopening", () => {
     for (const index of [1, 4, 5]) expect(longWay[index]!.newest).not.toBe(saleIds[index]);
   });
 
+  it("finds each bill's newest document through indexes, never reading every sale", async () => {
+    const { rows } = await inTx(venue, async (tx) =>
+      tx.execute<{ detail: string }>(
+        sql`explain query plan ${newestOfTargetsQuery(tx, [randomUUID()]).getSQL()}`,
+      ),
+    );
+    const details = rows.map(({ detail }) => detail);
+
+    expect(details.filter((detail) => /^SCAN (?!CONSTANT ROW)/.test(detail))).toEqual([]);
+    expect(details.join("\n")).toContain("sales_corrects_idx");
+  });
+
   it("reads any number of corrected bills in the same statements", async () => {
     const bills: string[] = [];
     for (let i = 0; i < 8; i++) bills.push((await closedWithOctopus()).tabId);
@@ -507,6 +532,45 @@ describe("the till's bill read of a bill's reopening", () => {
     };
 
     expect(counts).toEqual({ one: counts.one, four: counts.one, eight: counts.one });
+  });
+
+  it("shows a receipt never reopened, emailed to the guest, as its emailed receipt", async () => {
+    const party = await printedBill("Tarta");
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    await emailToGuest(party.tabId);
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(await ownSale(party.tabId))),
+      how: "emailed",
+      corrected: false,
+    });
+  });
+
+  it("shows a correction its close printed, then emailed to the guest, as its emailed correction", async () => {
+    const party = await closedWithOctopus();
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    await emailToGuest(party.tabId);
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(await correctionOf(await ownSale(party.tabId)))),
+      how: "emailed",
+      corrected: true,
+    });
+  });
+
+  it("shows a bill closed again by email whose email failed as its printed receipt", async () => {
+    const party = await printedBill("Tarta");
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    await reopen(party.tabId);
+    await close(party.tabId, "email");
+    const receiptId = await ownSale(party.tabId);
+    venue.db.run(sql`update invoice_deliveries set status = 'failed' where sale_id = ${receiptId}`);
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(receiptId)),
+      how: "printed",
+      corrected: false,
+    });
   });
 
   it("shows a bill the day close issued as its filed receipt", async () => {
