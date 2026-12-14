@@ -6,6 +6,7 @@ import {
   host,
   leavingMove,
   mount,
+  nativeCloseOf,
   SLOW_SHEET,
   transitionsOf,
 } from "../test-helpers.js";
@@ -254,11 +255,6 @@ test("makes the payment details reachable by Tab when a resize brings in scrolli
   await vi.waitFor(() => expect(body.hasAttribute("tabindex")).toBe(false));
 });
 
-/** Settles once the browser has delivered `native`'s own `close` event, which it sends in a later
- * task than the close. */
-const nativeClose = (native: HTMLDialogElement) =>
-  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
-
 async function risingInWindow(beforeClose?: () => Promise<boolean>) {
   const dialog = (await mount(
     `<wt-dialog heading="Clock out" style="${SLOW_SHEET}"><wt-full-screen-panel rising body-label="Clock out"><button>Done</button></wt-full-screen-panel></wt-dialog>`,
@@ -291,7 +287,7 @@ test.each([
       const { top, left } = panel.getBoundingClientRect();
       const closes = vi.fn();
       dialog.addEventListener("wt-close", closes);
-      const closed = nativeClose(native);
+      const closed = nativeCloseOf(native);
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(closes).toHaveBeenCalledOnce());
       expect(dialog.open).toBe(false);
@@ -323,7 +319,7 @@ test("a rising panel's window its page takes out on Escape reports no close, tho
     });
     const closes = vi.fn();
     dialog.addEventListener("wt-close", closes);
-    const closed = nativeClose(native);
+    const closed = nativeCloseOf(native);
     await userEvent.keyboard("{Escape}");
     await closed;
     expect(dialog.isConnected).toBe(false);

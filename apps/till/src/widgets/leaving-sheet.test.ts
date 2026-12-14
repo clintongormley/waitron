@@ -1,11 +1,16 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing, render } from "lit";
 import { applyTokens, type WtDialog, type WtStepSheet } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
+import {
+  closeReportsDelivered,
+  endSlideOf,
+  frames,
+  nativeCloseOf,
+} from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import { expectSlidesAway } from "./test-helpers.js";
@@ -183,23 +188,6 @@ it("taken out of the page halfway and given nothing again while out, holds nothi
   await expect.poll(() => hostSheet(host)).toBeNull();
 });
 
-/** Settles once the browser has delivered `native`'s own `close` event, the last report a closing
- * window hears. */
-const closeOf = (native: HTMLDialogElement) =>
-  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
-
-/** Settles once every window closed by now has had its `close` event: the browser delivers them in
- * order, so a dialog closed after them hears its own last. */
-async function closeReportsDelivered(): Promise<void> {
-  const probe = document.createElement("dialog");
-  document.body.append(probe);
-  probe.show();
-  const closed = closeOf(probe);
-  probe.close();
-  await closed;
-  probe.remove();
-}
-
 /** Draws a modal sheet, or a window holding a rising panel, that the owner takes out on Escape. */
 async function shownWindow(kind: "modal sheet" | "panel window") {
   const close = () => drawNothing();
@@ -244,17 +232,17 @@ it.each(["modal sheet", "panel window"] as const)(
     const before = document.createElement("button");
     before.textContent = "Opener";
     owner.before(before);
+    onTestFinished(() => before.remove());
     before.focus();
     const { host, dialog, native } = await shownWindow(kind);
     const closes = vi.fn();
     dialog.addEventListener("wt-close", closes);
-    const closed = closeOf(native);
+    const closed = nativeCloseOf(native);
     host.querySelector("button")!.focus();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(host.inert).toBe(true));
     await expectSlidesAway(host);
     await closed;
-    before.remove();
     expect(closes).not.toHaveBeenCalled();
     expect(deepActiveElement()).toBe(document.body);
   },
@@ -285,7 +273,7 @@ it.each(["modal sheet", "panel window"] as const)(
     const { host, dialog, native } = await shownWindow(kind);
     const closes = vi.fn();
     dialog.addEventListener("wt-close", closes);
-    const closed = closeOf(native);
+    const closed = nativeCloseOf(native);
     await userEvent.keyboard("{Escape}");
     await closed;
     expect(host.isConnected).toBe(false);

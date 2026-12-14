@@ -685,3 +685,23 @@ export function fakeCaptionMetrics(overrides: Partial<CaptionMetrics> = {}): Cap
     ...overrides,
   };
 }
+
+/** Settles once the browser has delivered `native`'s own `close` event, which it sends in a later
+ * task than the close. */
+export const nativeCloseOf = (native: HTMLDialogElement) =>
+  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
+
+/**
+ * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
+ * close in a later task, which a zero-delay timer can run ahead of, so this closes a throwaway
+ * dialog and waits for ITS report, queued behind the rest.
+ */
+export async function closeReportsDelivered(): Promise<void> {
+  const probe = document.createElement("dialog");
+  document.body.append(probe);
+  probe.show();
+  const reported = nativeCloseOf(probe);
+  probe.close();
+  await reported;
+  probe.remove();
+}

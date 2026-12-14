@@ -2,7 +2,14 @@ import { expect, test, afterEach, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html, render } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { cleanup, formMessageOf, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  closeReportsDelivered,
+  formMessageOf,
+  host,
+  mount,
+  mountInShadowRoot,
+} from "../test-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import { WtDialog } from "./wt-dialog.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -15,23 +22,6 @@ import "./wt-input.js";
 import "./wt-modal.js";
 import "./wt-row-actions.js";
 import "./wt-top-bar.js";
-
-/**
- * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
- * close in a later task, which a zero-delay timer can run ahead of, so this closes a throwaway
- * dialog and waits for ITS report, queued behind the rest.
- */
-async function closeReportsDelivered(): Promise<void> {
-  const probe = document.createElement("dialog");
-  document.body.append(probe);
-  probe.show();
-  const reported = new Promise((resolve) =>
-    probe.addEventListener("close", resolve, { once: true }),
-  );
-  probe.close();
-  await reported;
-  probe.remove();
-}
 
 afterEach(cleanup);
 
