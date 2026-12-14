@@ -8,6 +8,9 @@ export const galicianCorrections = {
   "adjust.reason": "Motivo",
   "adjust.reason_required": "Escolle un motivo",
   "adjust.reasons_error": "Non se puideron cargar os motivos.",
+  "adjust.unconfirmed":
+    "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",
+  "adjust.unconfirmed_unread": "O servidor non respondeu. Pode que se gardase o cambio.",
   "bill_refund.amount": "Importe que se devolve",
   "bill_refund.amount_invalid": "Introduce un importe superior a cero, ata {amount}",
   "bill_refund.approval_next":

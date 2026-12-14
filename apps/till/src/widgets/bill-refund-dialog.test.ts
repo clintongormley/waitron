@@ -143,6 +143,7 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", asy
 it("shows the refund amount choice in Galician", async () => {
   setLocale("gl-ES");
   const el = await mount();
+  expect(text(button(el, "[data-refund-continue]"))).toBe("Devolve 50,00 €");
   expect
     .soft(text(root(el).querySelector("[data-refund-how-much] legend")))
     .toBe(galicianCorrections["bill_refund.how_much"]);
