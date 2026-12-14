@@ -1010,8 +1010,12 @@ file alone is in `docs/superpowers/specs/`.
   details and staff permissions, and has no second line. It opens a list in the same sheet:
   edge-to-edge `wt-menu-row` rows with initials, the name, "No PIN yet" or "Has a PIN" in small muted
   text under it, and an arrow, with no line under the last row. Below them, in muted text: "Hand the
-  device to the person to type their PIN." It lists the active colleagues whose PIN this person may
-  set, never the person's own name: their own PIN is in You. What a name opens: "PIN and approval
+  device to the person to type their PIN." It lists the colleagues whose PIN this person may
+  set, whether active or invited and still Pending (including after Reset login or re-enabling),
+  never the person's own name (their own PIN is in You) and never a disabled account. An invited
+  person reads "No PIN yet" / "Sin PIN", like anyone else without a PIN. Saving their PIN makes
+  their account Active in Users straight away; they can set a dashboard password later from an
+  emailed code and keep the PIN. What a name opens: "PIN and approval
   steps".
 - **Dashboard** / "Panel" (`DASHBOARD_NAMES`) shows only for a signed-in person who has a Dashboard sign-in method,
   and has no second line. It opens the serving box's Dashboard in a new tab; the till stays where it
@@ -1030,6 +1034,9 @@ file alone is in `docs/superpowers/specs/`.
 - **Owner decision, the count:** 9 Dec 2026; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`; which rows, now that Your time has gone, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
 - **Owner decision, You and Set someone's PIN:** frames approved 11 Dec 2026, A2010 `t1`–`t5` and `m1`
   ("Current drawings").
+- **Owner decision, invited people on Set someone's PIN:** 12 Dec 2026 10:42, "Yes to all three
+  (Recommended)" (desk `done/20261211-2236-d-a2010-first-pin.md`). People put back to Pending by
+  Reset login or re-enabling are included (watcher, 14 Dec 2026 08:47, A2010).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
 
 ### Lateness on the till's floor (till)
