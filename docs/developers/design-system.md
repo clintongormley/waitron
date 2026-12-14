@@ -1164,8 +1164,16 @@ arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowSty
 `packages/ui/src/components/floor-map-paging.ts`: `--wt-tap-min` squares, hidden until the page
 gives them a `display`, named by `pagePrevious` and `pageNext` with `{zone}` standing for the room.
 The till draws them at phone width on every floor page (a room's map, a zone shown as a list and All
-zones) at the two ends of its paging dots line above the bottom bar (`floorZoneDots` in
-`apps/till/src/screens/floor-zone-paging.ts`).
+zones) and on a counter's list, at the two ends of its paging dots line above the bottom bar
+(`floorZoneDots` in `apps/till/src/screens/floor-zone-paging.ts`); a wider till draws the dots
+alone. The pages run All zones, the seating areas, then the device's counters, and wrap round
+(`zoneCycle` and `zoneStep`). `AllZonesPaging(host, watched, page)` pages on a sideways swipe that
+starts on the background of the element `watched()` returns, not on a control, row, card or sheet;
+that element needs `touch-action: pan-y`. `ZonePageKeys(host, page)` pages on Left and Right while
+`host` is shown and not inert and the focus is outside a text field, menu, dialog or table; it takes
+the key only when `page` returns true. A counter's list sends a cancellable `zone-page` event
+(`detail` -1 or 1), and the shell takes it with `pageFromCounter`
+(`apps/till/src/widgets/floor-bar.ts`).
 Set `corner` to an element the page draws over the map's top right corner, such as the till's Key. A
 fitted view then draws the room lower or smaller, only when a table would
 reach into the space the element and its margins take there. It reads the element's size, not its

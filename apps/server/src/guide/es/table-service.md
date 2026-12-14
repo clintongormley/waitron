@@ -1409,9 +1409,10 @@ en **Orden de platos** y los de [platos retrasados](kitchen-service.md#service-l
 ## Ver una zona como mapa o lista {#floor-view}
 
 Desliza el dedo por una zona vacía del mapa para cambiar de sala. Con el móvil en vertical, también puedes tocar
-una de las flechas a los lados de los puntos, encima de la barra inferior, en cada sala y en **Todas las
-zonas**. Después de la última sala viene **Todas las zonas** y luego otra vez la primera sala. En
-**Todas las zonas**, desliza el dedo por un espacio vacío para ir a una sala. Los puntos indican dónde
+una de las flechas a los lados de los puntos, encima de la barra inferior, en cada sala, en **Todas las
+zonas** y en la lista de un mostrador. Después de la última sala vienen los mostradores, luego **Todas
+las zonas** y otra vez la primera sala. En **Todas las zonas** o en la lista de un mostrador, desliza el
+dedo por un espacio vacío para ir a la zona siguiente o a la anterior. Los puntos indican dónde
 estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de una mesa, un campo
 de texto o un menú. En una pantalla más ancha, si una sala se abre en **Lista**, usa el selector de zonas
 para seguir con la pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una

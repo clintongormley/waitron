@@ -777,9 +777,6 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 **Zones**
 
-- **Counters join the swipe loop:** All zones, the seating areas, then the counters, with the dots and
-  arrows on a counter's page too. The owner's "yes" reverses the 9 December line "counters are not in
-  it" (DESIGN.md, Zone list and All zones); change that line in the PR that builds it.
 - **All zones on a phone gets Map and List.** List is today's page. Map shows the counter cards, then
   each seating area's map, one under another; where there is no room, an area becomes one tile with
   its name, in its most urgent status's colour. Owner: "maybe on a phone we retain the map/list choice
