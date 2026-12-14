@@ -167,7 +167,7 @@ at Put this right, on an office or receipt printer (it runs on the dashboard, of
 see Outcome). Changing which
 way an R1 filed against an R4 takes.
 
-_2026-12-12 (A2011 part 3): a receipt's replacement is now emailed too, or listed as undelivered._
+_2026-12-12 (A2011 part 3a): a receipt's replacement is now emailed too, or listed as undelivered._
 
 ## Risks
 

@@ -51,7 +51,7 @@ choose **Send the replacement**: Waitron issues a replacement receipt correction
 invoice a replacement invoice correction naming the same customer, dated today. Only an administrator can send either; anyone else can sign in as one from the
 case. The replacement does not print by itself: on a till, open it in **Find a bill** to print
 it. When the box can send email, it is emailed by itself: a receipt's replacement to an address the
-receipt or a copy of it was emailed to, unless the mail server refused it; a full invoice's to the
+receipt or a copy of it was emailed to, unless the mail server refused that address; a full invoice's to the
 address the refused invoice was emailed to or, if an invoice correction was filed against it, the one the newest correction was
 emailed to. Otherwise **Alerts** lists it until it reaches the customer. In **Find a bill**, a full
 invoice's replacement can also go to the office printer or by email. When the refused simplified invoice

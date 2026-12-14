@@ -150,7 +150,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   receipts"); another, the end-of-day close issues a bill it does not print (`issueBillAtClose`,
   `apps/server/src/close-of-day.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
-  Trace every issuing path and close each gap. Left open by A2011 parts 1 and 2.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2 and 3a.
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the
