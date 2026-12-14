@@ -327,7 +327,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     ).toBe("");
   });
 
-  it("a Counter Pay that is not the Pay panel keeps reader.not_held's general message above the action", async () => {
+  it("shows the reader refusal beside the selected reader for a printed bill from Find a bill", async () => {
     const found = {
       ...billRow({
         workingOrderId: "wo-4",
@@ -374,21 +374,18 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
     await flush(el);
-    expect(dialog(el)!.quiet).toBe(false);
-
-    await choosePayMethod(el, "card");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    await userEvent.click(await readyBillCharge(el));
     await flush(el);
 
     expect(sent()).toHaveLength(1);
-    expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
-    expect(sent()[0]).not.toHaveProperty("readerId");
-    expect(deviceSheet(el)).toBeNull();
-    expect(
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-        .error,
-    ).toBe(codeMessage("reader.not_held"));
+    expect(sent()[0]).toMatchObject({
+      method: "card",
+      entry: "reader",
+      readerId: SECOND_READER.id,
+    });
+    await expect.poll(() => deviceSheetOpen(el)).toBe(true);
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
   });
 
   it("Charge names the reader the sheet shows, so a reader changed since is refused rather than charged", async () => {
