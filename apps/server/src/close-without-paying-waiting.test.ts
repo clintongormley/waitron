@@ -280,10 +280,15 @@ async function unprinted(...payments: Pay[]) {
   const bill = await nothingServed();
   const ids: string[] = [];
   for (const payment of payments) ids.push(await pay(bill, payment));
+  const [{ productId }] = await venue.db
+    .select({ productId: workingOrderLines.productId })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, bill.tabId))
+    .limit(1);
   const before = recordCount();
   await cancel(bill);
   await expectUnprintedWaiting(bill);
-  return { bill, ids, before };
+  return { bill, ids, before, productId: productId! };
 }
 
 async function expectUnprintedWaiting(bill: Bill) {
@@ -324,12 +329,11 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
 
   // Every route refuses to put a dish on a cancelled bill, so it is inserted.
   it("issues nothing at a refund that leaves a dish on it exactly paid", async () => {
-    const { bill, ids, before } = await unprinted({ amount: "5.00" }, { amount: "1.50" });
-    const [{ productId }] = await venue.db
-      .select({ productId: workingOrderLines.productId })
-      .from(workingOrderLines)
-      .limit(1);
-    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId!]));
+    const { bill, ids, before, productId } = await unprinted(
+      { amount: "5.00" },
+      { amount: "1.50" },
+    );
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId]));
     await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
     await expectUnprintedWaiting(bill);
     expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
@@ -444,12 +448,8 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
   });
 
   it("no payment, even with a dish on it owing more than it holds", async () => {
-    const { bill, before } = await unprinted({ amount: "0.50" });
-    const [{ productId }] = await venue.db
-      .select({ productId: workingOrderLines.productId })
-      .from(workingOrderLines)
-      .limit(1);
-    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId!]));
+    const { bill, before, productId } = await unprinted({ amount: "0.50" });
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId]));
     const paying = send(
       venue.app,
       venue.cookie,
@@ -470,16 +470,9 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
   });
 
   it("no receipt from the day close, even with a dish on it owing more than it holds", async () => {
-    const bill = await nothingServed();
-    const [{ productId }] = await venue.db
-      .select({ productId: workingOrderLines.productId })
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, bill.tabId));
-    await pay(bill, { amount: "0.50" });
-    const before = recordCount();
-    await cancel(bill);
+    const { bill, before, productId } = await unprinted({ amount: "0.50" });
     await inTx(venue, async (tx) => {
-      await insertContextlessLines(tx, bill.tabId, [productId!]);
+      await insertContextlessLines(tx, bill.tabId, [productId]);
       await tx
         .update(workingOrderLines)
         .set({ sentAt: new Date().toISOString() })
