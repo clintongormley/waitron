@@ -6,6 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { readIssuedSales } from "./sale-due.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -57,17 +58,13 @@ type Party = { partyId: string; tabId: string };
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
 
-/** Closes the bill's reopening as the till asks, `cookie`'s staff on `app`. */
+/** Closes the bill's reopening as the till asks. */
 async function close(
   billId: string,
   how: string,
-  {
-    cookie = venue.cookie,
-    app = venue.app,
-    revision,
-  }: { cookie?: string; app?: typeof venue.app; revision?: number } = {},
+  { revision }: { revision?: number } = {},
 ): Promise<Answer> {
-  return send(app, cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
     how,
     expectedRevision: revision ?? (await billRevisionOf(venue, billId)),
   });
@@ -163,17 +160,19 @@ async function order(party: Party, name: string) {
 }
 
 describe("POST /api/working-orders/:id/close-reopened", () => {
-  it("closes a paid bill with nothing changed, filing nothing, settled again at its settled time", async () => {
+  it("closes a paid bill with nothing changed, filing nothing, settled again at its settled time, and moves its party's revision on", async () => {
     const party = await printedBill("Tarta");
     await payInCash(venue, party.tabId, "18.00");
     const before = await bill(party.tabId);
     expect(before.status).toBe("settled");
     await reopen(party.tabId);
     const was = filed();
+    const partyRevision = revisionOf(venue, party.partyId);
 
     const answer = await close(party.tabId, "unchanged");
 
     ok(answer);
+    expect(revisionOf(venue, party.partyId)).toBe(partyRevision + 1);
     expect(answer.json).toMatchObject({ workingOrderId: party.tabId, status: "settled" });
     expect(filed()).toEqual(was);
     expect(await bill(party.tabId)).toEqual(before);
@@ -376,15 +375,30 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses while the venue's time zone is not ready, filing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill("Tarta");
+    // Paid, so the close settles nothing, and only its own check can refuse.
+    await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
-    await giveAway(party.tabId, "Croquettes");
+    await order(party, "Croquettes");
     const was = filed();
-    const app = venue.appWith({ admission: new TradingAdmission() });
 
-    expect((await close(party.tabId, "print", { app })).json.code).toBe(
-      "venue.time_zone_not_ready",
-    );
+    await expect(
+      inTx(venue, (tx) =>
+        closeReopenedBill(
+          tx,
+          {
+            db: venue.db,
+            backend: venue.backend,
+            clock: venue.clock,
+            admission: new TradingAdmission(),
+          },
+          venue.cfg,
+          party.tabId,
+          "printed",
+          { personId: venue.operatorId },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
 
     expect(filed()).toEqual(was);
     expect(await statusOf(venue, party.tabId)).toBe("open");
