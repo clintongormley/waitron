@@ -710,7 +710,6 @@ think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
 - **Alerts:** lateness sits on its course heading in place of the Forgotten band.
-- **Courses/Bill:** remove the switch once Pay opens the guest's bill.
 - **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker and dish
   sheet icon sizes against b2 frame 6 and b4 when working on the dish sheet. Use the same leading
   icon size for Full invoice on the Counter's bill menu.

@@ -5,8 +5,9 @@ To practise a card payment on a Demo or Prepare box, use the [Demo card reader](
 ## Apply a discount {#comps-and-discounts}
 
 To discount a dish already sent, open its row among the sent dishes, press **More** (⋮) and choose
-**Discount…**. To discount the whole table bill, choose **Discount the bill** from **⋮** at the top of the
-order; for a set menu, open its row in **Bill** and choose **Discount…**. At the Counter, once you open a parked order or a
+**Discount…**. For the whole table bill, choose **Discount the bill** from **⋮** at the top of the
+order. For a set menu, choose **Discount a set menu…** from the same **⋮**, then pick the set menu.
+At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
@@ -16,8 +17,8 @@ as you tap it. If the sheet stops instead and shows what will change, tap the bu
 On a parked **Counter** order, where a dish has no **Discount…** beside it, tap the dish to open its
 row, then press **More** (⋮). The sheet shows the quantity of each extra per dish. Choose **Discount…**.
 
-A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
-set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the
+Discounts on the whole bill and set menus appear under **Discounts** at the foot of the order.
+A dish's Free, 10% or 2.00 off shows under the
 dish. Free or a percentage off a dish also covers extras added to it later. An extra's Free or
 discount shows under the extra, or under its dish, followed by the extra's name. To take a
 discount off, choose **Remove** beside it before the bill is paid or printed. A dish that is free or
@@ -912,14 +913,14 @@ groups them into the cheapest set menus it finds. It charges any dish outside th
 Open a set-menu folder to see the dishes and supplements. Find it in the grid or by name in
 **Search the menu**.
 
-On **Order**, use **Courses** to send and fire dishes. A covered dish shows **in menu** or
-the amount it adds for a supplement or paid extras. Open **Bill** to see each set menu, its
-dishes and free places, then the dishes charged à la carte. The total includes dishes you
-have added and still need to send. If **Bill** says **Updating prices…**, wait for the total
-before quoting it.
+On **Order**, a covered dish shows **in menu** or the amount it adds for a supplement or paid
+extras. For a bill with nothing paid or held, choose **Pay** to show the guest their bill.
+To review a set menu and its places still to order, choose **Pay**, then **Items**. Select the
+menu’s dishes and continue to the payment review.
+To cancel or move a dish in a set menu, choose the dish on **Order**.
 
-To give a set menu on the house, open its row in **Bill** and choose **Discount…**. To cancel or move
-something in a set menu, choose its dish in **Courses**.
+To give a set menu on the house, choose **Discount a set menu…** in the bill’s **⋮**, then pick the
+menu.
 
 A discount on a set menu covers its price and its supplements, not paid extras. A set menu has one
 discount: giving it another replaces the first, and **Discount…** says what it replaces. If

@@ -127,22 +127,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
                 <wt-icon slot="leading" name="menu-guests" aria-hidden="true"></wt-icon>
               </wt-menu-row>
             </button>
-            <header class="table-order-menu-heading">
-              <button
-                type="button"
-                data-row-choice
-                data-back-to-bill-menu
-                data-keep-open
-                aria-label=${t("action.back")}
-                @click=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true })}
-              >
-                <wt-icon name="chevron-left" size="lg"></wt-icon>
-              </button>
-              <div>
-                <h2>${heading}</h2>
-                ${seated ? html`<p data-table-summary>${seated}</p>` : nothing}
-              </div>
-            </header>`
+            ${tableMenuSubheading(heading, seated)}`
         : nothing
     }
     <div data-table-menu-table>
@@ -159,6 +144,25 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     </div>
     ${party === null ? nothing : finishTableButton(options.finish)}
   </wt-row-actions> `;
+}
+
+export function tableMenuSubheading(heading: string, detail?: string): TemplateResult {
+  return html`<header class="table-order-menu-heading">
+    <button
+      type="button"
+      data-row-choice
+      data-back-to-bill-menu
+      data-keep-open
+      aria-label=${t("action.back")}
+      @click=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true })}
+    >
+      <wt-icon name="chevron-left" size="lg"></wt-icon>
+    </button>
+    <div>
+      <h2>${heading}</h2>
+      ${detail ? html`<p data-table-summary>${detail}</p>` : nothing}
+    </div>
+  </header>`;
 }
 
 const partyMenuStyles = css`

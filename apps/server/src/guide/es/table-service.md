@@ -6,8 +6,8 @@ Para practicar un cobro con tarjeta en un servidor en modo Demostración o Prepa
 
 Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
 **Más** (⋮) y elige **Descuento…**. Para toda la cuenta de una mesa, elige **Descuento en la
-cuenta** en **⋮** en la parte superior del pedido; para un menú, abre su línea en **Cuenta** y elige
-**Descuento…**. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
+cuenta** en **⋮** en la parte superior del pedido. Para un menú, elige **Descuento en un menú…** en
+el mismo **⋮** y luego el menú. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
 **Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, elige **Gratis**,
@@ -19,9 +19,9 @@ En un pedido aparcado del **Mostrador**, si un plato no tiene **Descuento…** a
 abrir su línea y pulsa **Más** (⋮). Las cantidades de extras de la hoja son por plato.
 Elige **Descuento…**.
 
-Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
-el de un menú aparece bajo el menú en **Cuenta**, y el Gratis, el 10 % o los 2,00 de descuento de
-un plato aparecen bajo el plato. Gratis o un porcentaje en un plato cubren también los extras que se
+Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
+El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.
+Gratis o un porcentaje en un plato cubren también los extras que se
 le añadan después. El Gratis o el descuento de un extra aparece bajo el extra, o bajo su plato,
 seguido del nombre del extra.
 Para quitar un descuento, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta. Un plato
@@ -970,14 +970,13 @@ la cuenta los agrupa en los menús más baratos que encuentra. Cobra a la carta 
 fuera. La carpeta de un menú muestra qué platos incluye y cuáles tienen suplemento: ábrela
 desde la cuadrícula o escribe su nombre en **Buscar en la carta** y pulsa el resultado.
 
-En **Pedido**, usa **Platos** para enviar y marchar los platos. Un plato cubierto muestra
-**en el menú** o el importe que añade por un suplemento o extras de pago. Abre **Cuenta**
-para ver cada menú, sus platos y los sitios por pedir, seguidos de los platos a la carta.
-El total incluye los platos que has añadido y aún están sin enviar. Si en **Cuenta** aparece
-**Actualizando los precios…**, espera a que se muestre el total antes de indicarlo.
+En **Pedido**, un plato cubierto muestra **en el menú** o el importe que añade por un suplemento o
+extras de pago. Si no has cobrado ni hay ningún pago retenido, elige **Cobrar** para mostrarle la
+cuenta al cliente. Para revisar un menú y los sitios que quedan por pedir, elige **Cobrar** y luego
+**Artículos**. Selecciona los platos del menú y continúa hasta la revisión del pago. Para cancelar
+o mover un plato de un menú, elige el plato en **Pedido**.
 
-Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para cancelar o mover algo
-de un menú, elige el plato en **Platos**.
+Para invitar a un menú, elige **Descuento en un menú…** en **⋮** de la cuenta y luego el menú.
 
 Un descuento en un menú cubre su precio y sus suplementos, no los extras de pago. Un menú tiene un
 solo descuento: si le das otro, sustituye al primero, y **Descuento…** indica a cuál sustituye. Si

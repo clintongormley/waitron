@@ -21,18 +21,10 @@ const saved = (revision: number) =>
   partyBill("wo-4", 1, "52.00", { revision, setMenus: bill, outstanding: "52.00" });
 
 const root = (el: TillTableOrderScreen) => el.shadowRoot!;
-const views = (el: TillTableOrderScreen) => root(el).querySelector(".set-menu-views");
+const picker = (el: TillTableOrderScreen) =>
+  root(el).querySelector("[data-set-menu-discount-picker]");
 
-async function showBill(el: TillTableOrderScreen) {
-  await showView(el, "order", { ifShown: true });
-  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
-  await el.updateComplete;
-  const view = root(el).querySelector("till-set-menu-bill-view")!;
-  await view.updateComplete;
-  return view.shadowRoot!;
-}
-
-it("drops the set menus when a failed read leaves the till without a newer bill's lines", async () => {
+it("withdraws set-menu discounts when a failed read leaves the till without the bill's lines", async () => {
   const { el } = await mount({
     party: switcherParty,
     bills: [saved(1)],
@@ -40,27 +32,23 @@ it("drops the set menus when a failed read leaves the till without a newer bill'
     revision: 1,
     linesRead: { billId: "wo-4" },
   });
-  const listing = await showBill(el);
-  expect(listing.textContent).toContain("Sirloin");
+  await showView(el, "order", { ifShown: true });
+  expect(picker(el)).not.toBeNull();
 
   el.lines = [];
   el.linesRead = { billId: "wo-4", failed: true };
   await el.updateComplete;
-  expect(listing.textContent).toContain("Sirloin");
-  expect(
-    listing.querySelector("[data-comp-menu]")!.hasAttribute("disabled"),
-    "Discount needs the menu's line",
-  ).toBe(true);
+  expect(picker(el)).toBeNull();
 
   el.bills = [saved(2)];
   await el.updateComplete;
-  expect(views(el)).toBeNull();
+  expect(picker(el)).toBeNull();
   el.revision = 2;
   await el.updateComplete;
-  expect(views(el)).toBeNull();
+  expect(picker(el)).toBeNull();
 });
 
-it("never draws a bill's set menus from another bill's lines", async () => {
+it("never offers a set-menu discount using another bill's lines", async () => {
   const { el } = await mount({
     party: switcherParty,
     bills: [saved(1)],
@@ -69,12 +57,16 @@ it("never draws a bill's set menus from another bill's lines", async () => {
     linesRead: { billId: "wo-5" },
   });
   await showView(el, "order", { ifShown: true });
-  expect(views(el)).toBeNull();
+  expect(picker(el)).toBeNull();
 
   el.lines = lines;
   el.linesRead = { billId: "wo-4" };
   await el.updateComplete;
-  expect((await showBill(el)).textContent).toContain("Sirloin");
+  expect(picker(el)).not.toBeNull();
+  const order = page.elementLocator(el);
+  await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
+  await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
+  await expect.element(order.getByRole("button", { name: /Daily menu 2/ })).toBeVisible();
 });
 
 it("still prices an unsent dish of the set menu on Pay while the bill's lines are unread", async () => {
@@ -100,7 +92,7 @@ it("still prices an unsent dish of the set menu on Pay while the bill's lines ar
     setMenuCopies: [daily, dearer].map((copy) => ({ copy, versionId: "lunch" })),
   });
   await showView(el, "order", { ifShown: true });
-  expect(views(el)).toBeNull();
+  expect(picker(el)).toBeNull();
   expect(root(el).querySelector("[data-pay-sheet] .foot-amount")!.textContent!.trim()).toBe(
     "€55.00",
   );

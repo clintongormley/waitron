@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import type { WtRowActions } from "@waitron/ui";
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -20,6 +21,7 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billActions, discountBillRow } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
@@ -43,12 +45,29 @@ interface BillDocumentOptions {
   adjustable(): boolean;
   openBillNaming(): void;
   discount(target: AdjustTarget): void;
+  setMenusToDiscount(): readonly SetMenuDiscountChoice[];
+  discountSetMenu(lineId: string, name: string): void;
   serveRefused(): boolean;
   dispatch(type: string, detail: unknown): void;
 }
 
 export class TableOrderBillDocuments {
   constructor(private readonly options: BillDocumentOptions) {}
+
+  closeStaleDiscountPicker(): void {
+    const active = (this.options.host.renderRoot as ShadowRoot).activeElement;
+    const picker = active?.closest("[data-set-menu-discount-picker]");
+    if (picker === null || picker === undefined) return;
+    const choices = this.options.setMenusToDiscount();
+    const focusedMenu = active
+      ?.closest("[data-discount-menu-key]")
+      ?.getAttribute("data-discount-menu-key");
+    if (
+      choices.length === 0 ||
+      (focusedMenu != null && !choices.some(({ menu }) => menu.key === focusedMenu))
+    )
+      picker.closest<WtRowActions>("[data-table-menu]")?.hide({ restoreFocus: true });
+  }
 
   actions(shown: PartyBill, tableMenu: TemplateResult, newBill: TemplateResult): TemplateResult {
     const { host } = this.options;
@@ -96,6 +115,11 @@ export class TableOrderBillDocuments {
             (event, target) => this.options.fromMenu(event, () => this.options.discount(target)),
           )
         : nothing,
+      setMenuDiscountPicker(
+        this.options.setMenusToDiscount(),
+        this.options.fromMenu,
+        this.options.discountSetMenu,
+      ),
       owing(shown) &&
       !shown.leftUnpaid &&
       compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0

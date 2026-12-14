@@ -1,4 +1,4 @@
-import { nothing } from "lit";
+import { html, nothing } from "lit";
 import type { DraftPreview } from "../api/drafts-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -9,32 +9,31 @@ import {
   type Held,
 } from "../state/table-draft-preview.js";
 import {
+  billMenusByKind,
+  namedBillMenus,
   setMenuOrder,
+  type NamedBillMenu,
   tableSetMenuBill,
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
-import { tableSetMenuRows, tableSetMenuSwitch } from "./table-set-menu-views.js";
+import { t } from "../i18n/t.js";
+import type { SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 interface TableOrderSetMenuOptions {
   readonly host: TillTableOrderScreen;
   readonly shownBill: PartyBill | undefined;
-  billView: boolean;
   draftLines(): readonly OrderLine[];
   held(): Held | undefined;
   nameForLine(line: TabLine): string;
   adjustable(): boolean;
-  compMenu(lineId: string, name: string): void;
-  discounts(): BillDiscountsView;
 }
 
 export class TableOrderSetMenuDisplay {
   constructor(private readonly options: TableOrderSetMenuOptions) {}
 
   #bill?: TableSetMenuBill;
-  #setMenuViewsAvailable = false;
   /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
    * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
   #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
@@ -109,9 +108,6 @@ export class TableOrderSetMenuDisplay {
           )
         : undefined;
     this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
-    const needsSetMenuPrice = possible && this.#payPending && draft.length > 0;
-    this.#setMenuViewsAvailable =
-      Boolean(this.#bill?.menus.length) || (needsSetMenuPrice && this.#setMenuViewsAvailable);
     this.#quotedBill =
       this.#bill ??
       (saved === undefined || quote === undefined
@@ -119,39 +115,55 @@ export class TableOrderSetMenuDisplay {
         : { total: quote.total, savedTotal: saved.bill.total });
   }
 
-  get showingBill(): boolean {
-    return this.options.billView && this.#setMenuViewsAvailable;
-  }
-
-  viewSwitch() {
-    return this.#setMenuViewsAvailable
-      ? tableSetMenuSwitch(this.options.billView, (bill) => {
-          this.options.billView = bill;
-        })
+  estimateNotice() {
+    return this.#bill?.menus.length === 0 && !this.#bill.exact
+      ? html`<p data-not-cheapest>${t("set_menu.none_maybe_cheaper")}</p>`
       : nothing;
   }
 
-  rows(store: WorkingOrderStore | null) {
-    const { host } = this.options;
-    return tableSetMenuRows(
-      this.#bill,
-      this.showingBill,
-      this.#draftPreview.unavailable,
-      this.courseNames,
-      this.options.adjustable() ? this.options.compMenu : undefined,
+  get namedSavedMenus(): readonly NamedBillMenu[] {
+    const saved = this.#bill?.menus.filter((menu) => menu.saved) ?? [];
+    return [...billMenusByKind(saved).values()].flatMap(namedBillMenus);
+  }
+
+  discountsAvailable(store: WorkingOrderStore | null): readonly SetMenuDiscountChoice[] {
+    const { host, shownBill } = this.options;
+    if (
+      !this.options.adjustable() ||
       !host.orderingAllowed ||
-        !linesCurrent(this.options.shownBill, host) ||
-        !!store?.editsLocked ||
-        !!store?.sending ||
-        host.busy ||
-        host.groupCommandBusy,
-      this.options.discounts(),
+      shownBill === undefined ||
+      !linesCurrent(shownBill, host) ||
+      store?.editsLocked ||
+      store?.sending ||
+      host.busy ||
+      host.groupCommandBusy
+    )
+      return [];
+    const choices = this.namedSavedMenus;
+    if (choices.length === 0) return [];
+    // A draft quote can regroup dishes before Send. Name the dishes in the saved discount target.
+    const saved = tableSetMenuBill(shownBill, host.lines, [], undefined, [], (line) =>
+      this.options.nameForLine(line),
     );
+    const descriptions = new Map(
+      saved.menus.map(({ key, places }) => [
+        key,
+        [
+          ...new Set(
+            places.flatMap(({ dishes }) =>
+              dishes.filter(({ cancelled }) => !cancelled).map(({ name }) => name),
+            ),
+          ),
+        ].join(" · "),
+      ]),
+    );
+    return choices.map((choice) => ({
+      ...choice,
+      description: descriptions.get(choice.menu.key) ?? "",
+    }));
   }
 
   reset(): void {
-    this.options.billView = false;
-    this.#setMenuViewsAvailable = false;
     this.#savedSetMenuBill = undefined;
   }
 

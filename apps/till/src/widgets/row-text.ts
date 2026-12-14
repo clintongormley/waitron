@@ -245,9 +245,8 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
-/** Reveal immediately so the next tap has a stable target. Keep following changes above the
- * row until input or expiry because the New order's price can bring back the set-menu switch
- * after the reveal, and scroll anchoring can hold a different part of the list in place. */
+/** Reveal immediately for the next tap and follow changes until input or expiry, since scroll
+ * anchoring can hold another part of the list in place. */
 export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
   const reveal = () =>
     row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -273,9 +272,7 @@ export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
     if (still()) reveal();
   }
   let place = placeOf();
-  // A row added while no pane around it overflows is followed into the first one that starts to,
-  // as when the set-menu switch makes a pane that fitted overflow. A row that scrolled in one pane
-  // and now scrolls in another is no longer followed.
+  // Follow the row into its first overflowing pane. Stop if it moves to a different pane.
   function follow() {
     if (!current() || !row.isConnected) return stop();
     if (area === document.scrollingElement) {

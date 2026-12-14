@@ -189,25 +189,12 @@ async function coursePrices(el: TillApp) {
     );
 }
 
-/** The places drawn inside the bill's set menu, after choosing Bill. */
-async function menuPlaces(el: TillApp) {
-  const order = page.elementLocator(tableOrder(el)!);
-  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
-  await flush(el);
-  const view = tableOrder(el)!.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  await view.updateComplete;
-  const places = [...view.shadowRoot!.querySelectorAll("[data-bill-menu] .plate .name")].map(words);
-  await userEvent.click(order.getByRole("radio", { name: "Courses", exact: true }));
-  await flush(el);
-  return places;
-}
-
-const IN_MENU = ["Soup Drinks", "Sirloin Mains"];
 const COURSES = ["in menu", "in menu", "€10.00"];
 
 const OFFERS = [
   "[data-pay-sheet]",
   "[data-discount-bill]",
+  "[data-set-menu-discount-picker]",
   '[data-action="print-bill"]',
   '[data-action="move-dishes"]',
   '[data-action="move-bill"]',
@@ -226,17 +213,14 @@ async function dishActions(el: TillApp, id: string) {
 it("keeps a paid bill's dishes inside their set menu, in their course", async () => {
   const { el } = await open();
   await openTable(el);
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
   expect(await coursePrices(el)).toEqual(COURSES);
 
   await payInFull(el);
   expect(tableOrder(el)!.bills[0]!.status).toBe("settled");
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
   expect(await coursePrices(el)).toEqual(COURSES);
 
   await reopenTable(el);
   expect(shownView(tableOrder(el)!)).toBe("order");
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
   expect(await coursePrices(el)).toEqual(COURSES);
 });
 
@@ -277,11 +261,10 @@ it("keeps the dishes in their set menu when the lines cannot be read after payme
   api.getTabLines!.mockRejectedValue(new TypeError("Failed to fetch"));
   await payInFull(el);
   expect(tableOrder(el)!.lines).toEqual([]);
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
   expect(await coursePrices(el)).toEqual(COURSES);
 });
 
-it("prices a paid bill's dishes as Courses does when only the current orders cannot be read", async () => {
+it("preserves prices on a paid bill when only the current orders cannot be read", async () => {
   const { el, bill } = await open();
   bill.settled = true;
   api.readCurrentOrders!.mockRejectedValue(new TypeError("Failed to fetch"));
@@ -298,13 +281,12 @@ it("prices a paid bill's dishes as Courses does when only the current orders can
   ).toEqual(lines.slice(0, 3).map(({ id }, index) => [id, COURSES[index]]));
   expect(fallback.textContent).not.toContain("€14.00");
   expect(fallback.querySelector("wt-button, button, wt-row-actions, input")).toBeNull();
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
 });
 
-it("draws no set menu for an open bill whose lines have not been read, and draws it once they are", async () => {
+it("offers set-menu discounts only once the open bill's lines are read", async () => {
   const { el } = await open();
   await openTable(el);
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
+  expect(find(el, "[data-set-menu-discount-picker]")).not.toBeNull();
 
   api.getTabLines!.mockRejectedValue(new TypeError("Failed to fetch"));
   await reopenTable(el);
@@ -312,9 +294,10 @@ it("draws no set menu for an open bill whose lines have not been read, and draws
   expect(tableOrder(el)!.bills[0]!.setMenus).toBeDefined();
   expect(tableOrder(el)!.lines).toEqual([]);
   expect(find(el, "[data-sent-orders]")!.checkVisibility()).toBe(true);
-  expect(find(el, ".set-menu-views")).toBeNull();
+  expect(find(el, "[data-set-menu-discount-picker]")).toBeNull();
 
   api.getTabLines!.mockResolvedValue({ lines, revision: 2, receiptTradingName: null });
   await reopenTable(el);
-  expect(await menuPlaces(el)).toEqual(IN_MENU);
+  expect(find(el, "[data-set-menu-discount-picker]")).not.toBeNull();
+  expect(await coursePrices(el)).toEqual(COURSES);
 });

@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { decimal, type PendingDiscountView } from "@waitron/shared";
 import { courses, daily, special } from "../../test/set-menu-widgets.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -50,35 +50,15 @@ async function mountBill(count: number, theme?: "light" | "dark") {
     {
       bill: display(count),
       courseNames: courses,
-      compMenu: () => undefined,
     },
     theme,
   );
 }
 
-it("draws the warning icon when prices are unavailable", async () => {
-  const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", {
-    priceStatus: "pending",
-  });
-  const notice = el.shadowRoot!.querySelector('[role="status"]')!;
-  expect(notice.querySelector("wt-icon")).toBeNull();
-  el.priceStatus = "unavailable";
-  await el.updateComplete;
-  const warning = notice.querySelector("wt-icon");
-  await warning?.updateComplete;
-  expect(warning?.shadowRoot?.querySelector("path")).toBeInstanceOf(SVGPathElement);
-  expect(warning?.getAttribute("aria-hidden")).toBe("true");
-});
-
-it("opens six individual menus, showing recorded options, free places and a charged cancellation", async () => {
+it("shows the options, unfilled places and a charged cancellation in the itemised review", async () => {
   const { el } = await mountBill(6);
-  const menus = Array.from(
-    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
-      "wt-disclosure[data-bill-menu]",
-    ),
-  );
-  expect(menus.map((menu) => menu.open)).toEqual(Array(6).fill(true));
-  expect(menus.map((menu) => menu.querySelector("[slot=heading] .name")!.textContent)).toEqual([
+  const menus = [...el.shadowRoot!.querySelectorAll("[data-bill-menu]")];
+  expect(menus.map((menu) => menu.querySelector(".row .name")!.textContent)).toEqual([
     "Daily menu",
     "Daily menu",
     "Daily menu",
@@ -87,7 +67,7 @@ it("opens six individual menus, showing recorded options, free places and a char
     "Special menu",
   ]);
   expect(menus[0]!.querySelector("[data-bill-dish]")!.textContent).toMatch(
-    /Sirloin.*Main or Starter · Medium · Cancelled, charged/s,
+    /Sirloin.*Medium · Cancelled, charged/s,
   );
   expect(menus[0]!.querySelector("[data-bill-dish] .amount")!.textContent).toBe("+€5.00");
   expect(menus[0]!.querySelectorAll(".free")).toHaveLength(3);
@@ -95,8 +75,6 @@ it("opens six individual menus, showing recorded options, free places and a char
 
 it("keeps every menu open in review with prices near the right edge", async () => {
   const { el } = await mountBill(7);
-  el.review = true;
-  await el.updateComplete;
   const root = el.shadowRoot!;
   expect(root.querySelector("wt-disclosure")).toBeNull();
   expect(root.querySelectorAll("[data-bill-menu]")).toHaveLength(7);
@@ -104,7 +82,7 @@ it("keeps every menu open in review with prices near the right edge", async () =
   expect(el.getBoundingClientRect().right - amount.getBoundingClientRect().right).toBeLessThan(20);
 });
 
-it("starts a menu at the headings' edge, before the dishes' quantities, and indents the included plates past the dish names on a phone", async () => {
+it("aligns the menu and dish names and indents its included plates on a phone", async () => {
   const { innerWidth, innerHeight } = window;
   try {
     await page.viewport(390, 844);
@@ -125,16 +103,13 @@ it("starts a menu at the headings' edge, before the dishes' quantities, and inde
     };
     await el.updateComplete;
     const root = el.shadowRoot!;
-    const menu = root.querySelector("[slot=heading] .name")!;
+    const menu = root.querySelector("[data-bill-menu] > .row .name")!;
     const [plate, other] = root.querySelectorAll("[data-bill-dish]");
     const name = other!.querySelector(".name")!;
     const price = other!.querySelector(".amount")!;
-    const start = el.getBoundingClientRect().left;
     const nameStart = name.getBoundingClientRect().left;
-    expect(menu.getBoundingClientRect().left - start).toBe(16);
-    expect(other!.firstElementChild!.getBoundingClientRect().left - start).toBe(36);
-    expect(nameStart - start).toBe(64);
-    expect(plate!.querySelector(".name")!.getBoundingClientRect().left - nameStart).toBe(22);
+    expect(menu.getBoundingClientRect().left).toBe(nameStart);
+    expect(plate!.querySelector(".name")!.getBoundingClientRect().left).toBeGreaterThan(nameStart);
     expect(getComputedStyle(name).fontSize).toBe("15px");
     expect(getComputedStyle(name).fontWeight).toBe("500");
     expect(getComputedStyle(price).fontWeight).toBe("400");
@@ -145,41 +120,10 @@ it("starts a menu at the headings' edge, before the dishes' quantities, and inde
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
     expect(getComputedStyle(options).fontWeight).toBe("400");
-    expect(
-      root
-        .querySelector("wt-disclosure")!
-        .shadowRoot!.querySelector("[part=chevron]")!
-        .getBoundingClientRect().width,
-    ).toBe(12);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
 });
-
-it.each(["light", "dark"] as const)(
-  "folds seven menus by type with supplements and accessible disclosure in %s",
-  async (theme) => {
-    const { el, host } = await mountBill(7, theme);
-    const groups = Array.from(
-      el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
-        "wt-disclosure[data-bill-menu-kind]",
-      ),
-    );
-    expect(groups.map((group) => group.open)).toEqual([false, false]);
-    expect(groups[0]!.querySelector("[slot=heading] .amount")!.textContent).toBe("€89.00");
-    await expectNoA11yViolations(host);
-    await userEvent.click(groups[0]!.shadowRoot!.querySelector("button")!);
-    expect(groups[0]!.open).toBe(true);
-    expect(Array.from(groups[0]!.querySelectorAll("wt-disclosure"), ({ open }) => open)).toEqual(
-      Array(6).fill(true),
-    );
-    const comp = groups[0]!.querySelector<HTMLElement>("[data-comp-menu]")!;
-    await expect.element(page.elementLocator(comp).getByRole("button")).toBeEnabled();
-    el.busy = true;
-    await expect.element(page.elementLocator(comp).getByRole("button")).toBeDisabled();
-    await expectNoA11yViolations(host);
-  },
-);
 
 it("shows the inexact estimate and free places in Spanish", async () => {
   const original = currentLocale();
@@ -191,7 +135,7 @@ it("shows the inexact estimate and free places in Spanish", async () => {
     expect(icon.getBoundingClientRect().width).toBe(18);
     const style = getComputedStyle(notice);
     expect(style.backgroundColor).toBe(
-      getComputedStyle(el.shadowRoot!.querySelector(".total")!).backgroundColor,
+      getComputedStyle(el.shadowRoot!.querySelector("[data-bill-menu] > .row")!).backgroundColor,
     );
     expect([style.padding, style.fontSize, style.lineHeight]).toEqual([
       "10px 12px",
@@ -237,6 +181,7 @@ const discountsOf = (discounts: PendingDiscountView[]): BillDiscountsView => ({
   nameOf: () => undefined,
   removing: null,
   counter: false,
+  readOnly: true,
 });
 
 async function withDiscounts(
@@ -256,7 +201,7 @@ async function withDiscounts(
 const labelOf = (row: Element) =>
   row.shadowRoot!.querySelector("[data-discount-label]")!.textContent!.trim();
 
-it("draws a set menu's discount once, under its set menu, and the bill's and a gone set menu's at the foot above Total", async () => {
+it("draws a set menu's discount once, under its set menu, and the bill's and a gone set menu's at the foot of the review", async () => {
   const { el, rows } = await withDiscounts(2, [
     onMenu("d-menu", "1"),
     onBill,
@@ -265,15 +210,13 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   const root = el.shadowRoot!;
 
   expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-bill", "d-gone", "d-menu"]);
-  const menus = root.querySelectorAll("wt-disclosure[data-bill-menu]");
+  const menus = root.querySelectorAll("[data-bill-menu]");
   const under = menus[1]!.nextElementSibling as TillBillDiscountRow;
   expect(under.localName).toBe("till-bill-discount-row");
   expect(under.discount.id).toBe("d-menu");
   expect(under.form).toBe("dish");
   expect(labelOf(under)).toBe("50%");
-  expect(
-    under.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove 50% off the Special menu");
+  expect(under.shadowRoot!.querySelector("[data-discount-remove]")).toBeNull();
   expect(menus[0]!.nextElementSibling?.localName).not.toBe("till-bill-discount-row");
 
   const foot = root.querySelector("[data-bill-discounts]")!;
@@ -283,9 +226,7 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   expect(footRows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
     "No longer applies",
   );
-  expect(foot.compareDocumentPosition(root.querySelector(".total")!)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
+  expect(foot.compareDocumentPosition(menus[1]!)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 });
 
 it("draws no Discounts heading when its only discount sits under its set menu", async () => {
@@ -293,21 +234,6 @@ it("draws no Discounts heading when its only discount sits under its set menu", 
 
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
   expect(el.shadowRoot!.querySelector("[data-bill-discounts]")).toBeNull();
-});
-
-it("draws a folded type's set-menu discounts under its folded row, where they show while it is closed", async () => {
-  const { el, rows } = await withDiscounts(7, [onMenu("d-menu", "2")]);
-  const group = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
-    "wt-disclosure[data-bill-menu-kind]",
-  )!;
-
-  expect(group.open).toBe(false);
-  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
-  expect(group.nextElementSibling).toBe(rows[0]);
-  expect(rows[0]!.checkVisibility()).toBe(true);
-  expect(
-    rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove 50% off the Daily menu 3");
 });
 
 it.each(["light", "dark"] as const)(
@@ -391,16 +317,17 @@ async function billWithDishDiscounts(
         nameOf: (id: string) => lineNames[id],
         removing: null,
         counter: false,
+        readOnly: true,
       },
     },
     theme,
   );
   const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
-  return { el, host, rows };
+  return { el, host, rows, shown };
 }
 
-it("draws every held discount once in Bill, a dish's and an extra's by the dish they are on, so the rows come to the Total", async () => {
+it("draws each held discount once by its dish, with charges less discounts adding to the total", async () => {
   const discounts = [
     onMenu("d-menu", "1"),
     onDish("d-sirloin", "l-sirloin", "2.00"),
@@ -409,16 +336,11 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
     onDish("d-flan", "l-flan", "0.70"),
     onBill,
   ];
-  const { el, rows } = await billWithDishDiscounts(2, discounts);
+  const { el, rows, shown } = await billWithDishDiscounts(2, discounts);
   const root = el.shadowRoot!;
-  const heard: string[] = [];
-  el.addEventListener("remove-discount", (event) =>
-    heard.push((event as CustomEvent<{ discountId: string }>).detail.discountId),
-  );
-
   expect(rows.map((row) => row.discount.id).sort()).toEqual(discounts.map(({ id }) => id).sort());
   const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
-  const menus = root.querySelectorAll("wt-disclosure[data-bill-menu]");
+  const menus = root.querySelectorAll("[data-bill-menu]");
   expect(byId("d-sirloin").previousElementSibling).toBe(menus[0]);
   expect(byId("d-sirloin").checkVisibility()).toBe(true);
   expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
@@ -433,17 +355,17 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
   expect(labelOf(byId("d-flan"))).toBe("Discount €0.70 · Flan");
 
   const drawnCharges = [
-    ...root.querySelectorAll("[slot=heading] .amount, [data-bill-dish] .amount"),
+    ...root.querySelectorAll("[data-bill-menu] > .row .amount, [data-bill-dish] .amount"),
   ].reduce((sum, amount) => sum + cents(amount.textContent!), 0);
   const drawnOff = rows.reduce(
     (sum, row) =>
       sum + cents(row.shadowRoot!.querySelector("[data-discount-amount]")!.textContent!),
     0,
   );
-  expect(drawnCharges - drawnOff).toBe(cents(root.querySelector(".total .amount")!.textContent!));
-
-  byId("d-sirloin").shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
-  expect(heard).toEqual(["d-sirloin"]);
+  expect(drawnCharges - drawnOff).toBe(cents(shown.total));
+  expect(
+    rows.every((row) => row.shadowRoot!.querySelector("[data-discount-remove]") === null),
+  ).toBe(true);
 });
 
 /** How far inside the view each discount's words start, by its id. */
@@ -456,65 +378,11 @@ const labelStarts = (el: Element, rows: readonly TillBillDiscountRow[]) =>
     ]),
   );
 
-it("starts a menu's Discount button and its discounts where its name starts, and leaves a loose dish's discount under the dish's name, on a phone", async () => {
-  const { innerWidth, innerHeight } = window;
-  try {
-    await page.viewport(390, 844);
-    const { el, rows } = await billWithDishDiscounts(2, [
-      onMenu("d-menu", "0"),
-      onMenu("d-marked", "1", { holds: "cut_down" }),
-      onDish("d-burger", "l-burger", "1.00"),
-    ]);
-    el.compMenu = () => undefined;
-    await el.updateComplete;
-    const root = el.shadowRoot!;
-    const startOf = (element: Element) =>
-      element.getBoundingClientRect().left - el.getBoundingClientRect().left;
-    const names = [...root.querySelectorAll("[data-bill-menu] > [slot=heading] .name")];
-    expect(names.map(startOf)).toEqual([16, 16]);
-    expect.soft([...root.querySelectorAll("[data-comp-menu]")].map(startOf)).toEqual([16, 16]);
-    const starts = { "d-menu": 16, "d-marked": 16, "d-burger": 64 };
-    expect.soft(labelStarts(el, rows)).toEqual(starts);
-    // As the table's screen sets it while its order has a dish with a unit.
-    el.style.setProperty("--row-quantities", '"250 ml"');
-    expect.soft(labelStarts(el, rows)).toEqual(starts);
-  } finally {
-    await page.viewport(innerWidth, innerHeight);
-  }
-});
-
-it("starts a folded type's set-menu discount where its count starts", async () => {
-  const { el, rows } = await withDiscounts(7, [onMenu("d-menu", "2")]);
-  const count = el.shadowRoot!.querySelector("[data-bill-menu-kind] > [slot=heading] .quantity")!;
-  const words = document.createRange();
-  words.selectNodeContents(count);
-  expect(words.getBoundingClientRect().left - el.getBoundingClientRect().left).toBe(16);
-  expect(labelStarts(el, rows)).toEqual({ "d-menu": 16 });
-});
-
 it("keeps a set menu's discount in from the edge in review", async () => {
   const { el, rows } = await withDiscounts(2, [onMenu("d-menu", "0")]);
-  el.review = true;
-  await el.updateComplete;
-  const shown = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
-  expect(shown).toHaveLength(rows.length);
-  await Promise.all(shown.map((row) => row.updateComplete));
-  expect(labelStarts(el, shown)).toEqual({ "d-menu": 64 });
+  expect(labelStarts(el, rows)).toEqual({ "d-menu": 64 });
   el.style.setProperty("--row-quantities", '"250 ml"');
-  expect(labelStarts(el, shown)).toEqual({ "d-menu": 64 });
-});
-
-it("draws a folded type's dish discount beside its folded row, naming the dish, where it shows while the row is closed", async () => {
-  const { el, rows } = await billWithDishDiscounts(7, [onDish("d-sirloin", "l-sirloin", "2.00")]);
-  const group = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
-    "wt-disclosure[data-bill-menu-kind]",
-  )!;
-
-  expect(group.open).toBe(false);
-  expect(rows.map((row) => row.discount.id)).toEqual(["d-sirloin"]);
-  expect(group.nextElementSibling).toBe(rows[0]);
-  expect(rows[0]!.checkVisibility()).toBe(true);
-  expect(labelOf(rows[0]!)).toBe("Discount €2.00 · Sirloin");
+  expect(labelStarts(el, rows)).toEqual({ "d-menu": 64 });
 });
 
 it.each(["light", "dark"] as const)(
