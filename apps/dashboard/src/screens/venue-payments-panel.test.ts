@@ -99,7 +99,7 @@ it("marks the offending box and shows its refusal below the three boxes", async 
 it("marks the right box when the server refuses a rate after an empty box", async () => {
   const savePaymentSettings = vi.fn(async ({ tipRates }: { tipRates: string[] }) => {
     throw {
-      code: "management.request_invalid",
+      code: "payment.tip_rate_duplicate",
       params: { field: `tipRates.${tipRates.indexOf("15")}` },
     };
   });
@@ -109,7 +109,7 @@ it("marks the right box when the server refuses a rate after an empty box", asyn
   await second.fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
-    .element(page.getByText("A suggested tip must be a number with at most two decimal places."))
+    .element(page.getByRole("alert").getByText("Each suggested tip must be different."))
     .toBeVisible();
   expect(third.element().getAttribute("aria-invalid")).toBe("true");
   expect(second.element().getAttribute("aria-invalid")).not.toBe("true");
