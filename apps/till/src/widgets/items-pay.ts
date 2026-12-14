@@ -9,7 +9,6 @@ import {
   toScale,
   type Decimal,
 } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -233,9 +232,7 @@ export function itemsField(field: ItemsField): TemplateResult {
               group.length > 1 ? group.length : pickableUnits(line),
             );
             const menu = line.setMenu;
-            return menu === undefined
-              ? [quantity]
-              : [quantity, formatDecimalInput(menu.quantity, currentLocale())];
+            return menu === undefined ? [quantity] : [quantity, quantityText(menu.quantity)];
           }
           const units =
             group.length > 1
@@ -272,7 +269,7 @@ export function itemsField(field: ItemsField): TemplateResult {
                 data-items-menu
                 .displayOnly=${true}
                 .label=${menu.name}
-                .quantity=${formatDecimalInput(menu.quantity, currentLocale())}
+                .quantity=${quantityText(menu.quantity)}
                 .amount=${money(menu.total)}
               ></wt-dish-pick-row>
               ${dishes.map((dish) => lineRow(dish, field))}`;

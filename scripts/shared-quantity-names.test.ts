@@ -22,9 +22,7 @@ const otherSurfaces = {
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 
-const suffixSurfaces = {
-  "apps/till/src/widgets/last-added.ts": 1,
-};
+const suffixSurfaces = {};
 
 // Weaker than its name: checks literal template joins and suffixes.
 // Expressions with braces, computed separators and joins split across helpers or markup

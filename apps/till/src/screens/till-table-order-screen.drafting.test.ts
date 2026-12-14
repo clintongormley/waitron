@@ -139,7 +139,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Jamón ×0.250"]);
-    expect(barText(el)).toContain("Jamón 0.25 kg");
+    expect(barText(el)).toContain("0.25 kg Jamón");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
     expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.25 kg");
@@ -188,7 +188,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(measured.querySelector(".row-name .product-name")!.textContent).toBe("Juice");
     expect(measured.querySelector(".row-qty")!.textContent).toBe("250 ml");
     expect(el.shadowRoot!.querySelector("[data-split-draft-line]")).toBeNull();
-    expect(barText(el)).toContain("Juice 250 ml");
+    expect(barText(el)).toContain("250 ml Juice");
     expect(lastAddedStepper(bar(el)!)).toBeNull();
 
     await userEvent.click(bar(el)!.querySelector<HTMLElement>("[data-last-added-detail]")!);
