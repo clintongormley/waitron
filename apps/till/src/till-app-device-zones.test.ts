@@ -3130,7 +3130,7 @@ describe("a handheld's zones", () => {
           ]),
         });
         await showZone(el, "garden");
-        await page.getByRole("button", { name: /Not sent.*table-garden/i }).click();
+        await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
@@ -3140,7 +3140,7 @@ describe("a handheld's zones", () => {
         expect(all.query(), "All zones is offered in the chooser").not.toBeNull();
         expect(chooser.querySelector('[role="menuitemradio"]')).toBe(all.element());
         await all.click();
-        const job = () => page.getByRole("button", { name: /Not sent.*table-garden/i });
+        const job = () => page.getByRole("button", { name: /table-garden.*Not sent/i });
         await expect.element(job()).toBeVisible();
         await expect.element(page.getByText("1 table free", { exact: true })).toBeVisible();
         expect(shell(el).shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();

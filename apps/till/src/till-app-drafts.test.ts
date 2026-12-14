@@ -1162,12 +1162,18 @@ function submitRecordingWho(sentBy: string[], lostFirst?: (lose: () => void) => 
   });
 }
 
-const unsentMark = (el: TillApp, tableId: string) =>
-  floor(el)!
-    .shadowRoot!.querySelector(
-      `:is([data-table="${tableId}"], [data-job-table="${tableId}"][data-job="not-sent"]) [data-unsent]`,
-    )
-    ?.textContent?.trim();
+/** The floor's Not sent job on the table's row, with the unsent lines the floor holds for it. */
+const unsentMark = (el: TillApp, tableId: string) => {
+  const row = floor(el)!.shadowRoot!.querySelector(
+    `[data-job-table="${tableId}"][data-job="not-sent"]`,
+  );
+  const drafts = floor(el)!.tables.find(({ id }) => id === tableId)?.party?.unsentDrafts ?? [];
+  return row === null
+    ? undefined
+    : `${row.querySelector(".floor-job-words")!.textContent!.trim()}: ${drafts
+        .map(({ ownerName, lineCount }) => `${ownerName} ${lineCount}`)
+        .join(", ")}`;
+};
 
 beforeEach(() => {
   setLocale("en");
@@ -1324,7 +1330,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await back(el);
     await settle(el);
 
-    expect(unsentMark(el, "t4")).toBe("Bill 1 · Ana has an unsent order: 2 items");
+    expect(unsentMark(el, "t4")).toBe("Not sent: Ana 2");
     expect(unsentMark(el, "t7")).toBeUndefined();
   });
 
@@ -1340,7 +1346,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     emit(shell(el), "screen-select", { screen: "floor" });
     await settle(el);
 
-    expect(unsentMark(el, "t4")).toBe("Bill 1 · Ana has an unsent order: 1 item");
+    expect(unsentMark(el, "t4")).toBe("Not sent: Ana 1");
   });
 
   it("restores the draft from the server on coming back to the table", async () => {

@@ -712,7 +712,7 @@ it("moves a due booking from Jobs without opening the order", async () => {
     getMoveBooking,
     moveBooking,
   });
-  const row = page.getByRole("button", { name: /Garcia \(4\) due 13:45.*4 taken/ });
+  const row = page.getByRole("button", { name: /^4\s+Garcia \(4\) due 13:45$/ });
   await expect.element(row, { timeout: 2000 }).toBeVisible();
   expect(getMoveBooking).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
@@ -839,7 +839,7 @@ it("marks a booked table that becomes free while choosing a destination", async 
   });
   await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "T2 Free", exact: true })).toBeVisible();
-  expect(page.getByRole("button", { name: /^T1 / }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /^T1 (?!Reserved)/ }).query()).toBeNull();
   tables = [source, target, spare];
   emit(floor(el)!, "floor-refresh", { poll: true });
   await expect
