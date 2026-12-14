@@ -5,13 +5,7 @@ import { baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
-import {
-  endLeaving,
-  layerGone,
-  layerLeaving,
-  leaveLayer,
-  windowOpening,
-} from "../leaving-layer.js";
+import { windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -28,6 +22,7 @@ import {
 } from "../tabbable.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { EscapeMark } from "./escape-mark.js";
+import { dialogSheet, endDialogSlide, slideDialogAway, slideStyles } from "./dialog-slide-away.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
@@ -55,6 +50,7 @@ export class WtDialog extends LitElement {
     formMessageStyles,
     formMessageLinkStyles,
     footMessageStyles,
+    slideStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -139,21 +135,6 @@ export class WtDialog extends LitElement {
         background: var(--wt-dialog-scrim);
         overflow: hidden;
         overscroll-behavior: contain;
-      }
-      /* Where the page sends a sheet that Escape closes (\`slideAway\`); the frost fades over
-         whatever fade in its page gives it. */
-      @media (prefers-reduced-motion: no-preference) {
-        dialog[data-leaving] {
-          translate: var(--wt-dialog-leave-translate, none);
-          opacity: var(--wt-dialog-leave-opacity, 1);
-          transition-property: translate, opacity;
-          transition-duration: var(--wt-duration-move);
-          transition-timing-function: ease-in;
-        }
-        dialog[data-leaving]::backdrop {
-          opacity: 0 !important;
-          transition: opacity var(--wt-duration-move) ease-in !important;
-        }
       }
 
       /* Flex shrinking is shared out by factor times base size, so this factor makes a long body give
@@ -445,41 +426,19 @@ export class WtDialog extends LitElement {
     }
   }
 
-  /** A rising `wt-full-screen-panel` in it, or else the dialog itself, which a sheet's page can
-   * give a slide. */
-  private sheet(): HTMLElement {
-    return this.querySelector<HTMLElement>("wt-full-screen-panel[rising]") ?? this.dialog;
-  }
-
   /** If Escape asked for this close, closes the window now, no longer modal, and keeps it drawn,
    * inert, while its sheet slides away; answers what settles once it has gone, as it does while
    * that slide runs. A page that takes this window out of the page itself on Escape asks this
    * first. */
   slideAway(): Promise<void> | undefined {
-    const dialog = this.dialog;
-    if (dialog && layerLeaving(dialog)) return layerGone(dialog);
-    if (!this.escaped.on || !dialog?.open) return undefined;
-    this.escaped.set(false);
-    if (this.open) {
+    const takeOut = () => {
+      if (!this.open) return;
       // Taken out by its page, which has already heard of the close and places focus itself.
       this.returnTarget = null;
       this.open = false;
       this.reportedCloseGeneration = this.openingGeneration;
-    }
-    dialog.close();
-    dialog.popover = "manual";
-    dialog.showPopover();
-    queueMicrotask(() => this.onClose());
-    const sheet = this.sheet();
-    // Shown again, it would start its slide in afresh, from below.
-    for (const run of [...dialog.getAnimations({ subtree: true }), ...sheet.getAnimations()])
-      if ([dialog, sheet].some((each) => each === (run.effect as KeyframeEffect).target))
-        run.finish();
-    leaveLayer(dialog, sheet);
-    const gone = layerGone(dialog);
-    if (gone) void gone.then(() => dialog.removeAttribute("popover"));
-    else dialog.removeAttribute("popover");
-    return gone;
+    };
+    return slideDialogAway(this, this.dialog, this.escaped, takeOut, () => this.onClose());
   }
 
   closeAfter(reason: "saved" | "security"): void {
@@ -594,8 +553,7 @@ export class WtDialog extends LitElement {
   override updated(changed: Map<string, unknown>): void {
     if (changed.has("open")) {
       if (this.open && this.isConnected && !this.dialog.open) {
-        endLeaving(this.dialog);
-        this.dialog.removeAttribute("popover");
+        endDialogSlide(this.dialog);
         this.refocusedOnProgrammaticClose = false;
         const focused = deepActiveElement();
         this.returnTarget = focused === document.body ? null : focused;
@@ -884,7 +842,7 @@ export class WtDialog extends LitElement {
   }
 
   private onCancel(event: Event): void {
-    const slides = this.sheet() !== this.dialog;
+    const slides = dialogSheet(this, this.dialog) !== this.dialog;
     if (!this.dismissible || this.beforeClose || slides) event.preventDefault();
     if (this.dismissible && (this.beforeClose || slides)) void this.requestClose("escape");
   }
