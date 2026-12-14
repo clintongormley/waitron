@@ -1435,8 +1435,10 @@ describe("reordering", () => {
         "wt-banner[variant=floating-dismissible]",
       );
     expect(panel()?.message).toBe(codeMessage("course.not_found"));
-    expect(panel()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      q(el, "thead")!.getBoundingClientRect().bottom - 0.5,
+    await vi.waitFor(() =>
+      expect(panel()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        q(el, "thead")!.getBoundingClientRect().bottom - 0.5,
+      ),
     );
 
     const menu = q(el, 'tr[data-course="c2"] wt-row-actions')!;
