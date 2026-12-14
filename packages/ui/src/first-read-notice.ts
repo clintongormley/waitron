@@ -209,7 +209,8 @@ function retryDrawnAgain(button: Element, root: ParentNode): () => HTMLElement |
   for (let at = button.parentElement; at; at = at.parentElement) held.push(at);
   const place = (from: Element, scope: ParentNode) => {
     const steps: string[] = [];
-    for (let at = from.parentElement; at && at !== scope; at = at.parentElement)
+    // The notice's own element changes with its stage, so the walk starts above it.
+    for (let at = from.parentElement?.parentElement; at && at !== scope; at = at.parentElement)
       steps.push(
         `${at.localName}[${[...at.attributes]
           .map((a) => `${a.name}=${a.value}`)

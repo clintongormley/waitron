@@ -317,7 +317,7 @@ class TwoPanelScreen extends LitElement {
     drawn: { attribute: false },
   };
   drawn = 0;
-  first: "failed" | "loading" | "loaded" = "failed";
+  first: "failed" | "unreachable" | "loading" | "loaded" = "failed";
   second: "failed" | "loaded" = "failed";
   options: "failed" | "loaded" = "loaded";
   read: (screen: TwoPanelScreen) => Promise<unknown> = async () => {};
@@ -343,9 +343,13 @@ class TwoPanelScreen extends LitElement {
           : nothing
       }
       ${
-        this.first === "failed"
+        this.first === "failed" || this.first === "unreachable"
           ? html`<section data-panel="first">
-              ${firstReadNotice({ failed: "Could not load bills." }, copy, () => this.read(this))}
+              ${firstReadNotice(
+                this.first === "unreachable" ? "unreachable" : { failed: "Could not load bills." },
+                copy,
+                () => this.read(this),
+              )}
             </section>`
           : nothing
       }
@@ -357,9 +361,11 @@ customElements.define("test-two-panel-screen", TwoPanelScreen);
 async function retryTwoPanels(
   read: TwoPanelScreen["read"],
   from: "[data-panel=first]" | "[data-options]" = "[data-panel=first]",
+  first: TwoPanelScreen["first"] = "failed",
 ) {
   const screen = (await mount("<test-two-panel-screen></test-two-panel-screen>")) as TwoPanelScreen;
   if (from === "[data-options]") screen.options = "failed";
+  screen.first = first;
   screen.read = read;
   await screen.updateComplete;
   screen.shadowRoot!.querySelector<HTMLElement>(`${from} [data-first-read-retry]`)!.focus();
@@ -380,6 +386,23 @@ it("keeps focus on the same panel's Try again drawn again beside another failed 
     await screen.updateComplete;
     screen.first = "failed";
   });
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(
+      root.querySelector("[data-panel=first] [data-first-read-retry]"),
+    ),
+  );
+});
+
+it("keeps focus on the same panel's Try again drawn again at another stage", async () => {
+  const root = await retryTwoPanels(
+    async (screen) => {
+      screen.first = "loading";
+      await screen.updateComplete;
+      screen.first = "failed";
+    },
+    "[data-panel=first]",
+    "unreachable",
+  );
   await vi.waitFor(() =>
     expect(root.activeElement).toBe(
       root.querySelector("[data-panel=first] [data-first-read-retry]"),
