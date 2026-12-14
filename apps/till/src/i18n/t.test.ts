@@ -135,6 +135,24 @@ it("shows the VAT split of an advance in Galician", () => {
   );
 });
 
+it("names the round of dishes in the Galician Counter refresh refusal", () => {
+  expect(t("counter.round_reread_failed", "gl-ES")).toBe(
+    "Enviouse a rolda, pero non se puido volver cargar o pedido.",
+  );
+});
+
+it("names the missing receiving desk in a Galician department transfer refusal", () => {
+  expect(codeMessage("department_transfer.desk_unavailable", "gl-ES")).toBe(
+    "Ese departamento non ten ningún mostrador dispoñible para recibir a conta.",
+  );
+});
+
+it("explains which shift swaps staff can accept in Galician", () => {
+  expect(codeMessage("swap.not_permitted", "gl-ES")).toBe(
+    "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
+  );
+});
+
 it("distinguishes this box from the main box the till follows in Galician", () => {
   expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
     "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",

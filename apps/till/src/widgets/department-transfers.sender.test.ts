@@ -4,7 +4,10 @@ import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import { CODE_TABLES } from "../i18n/codes.js";
-import { catalanScheduleAndTransfers } from "../i18n/strings/schedule-and-transfers.js";
+import {
+  catalanScheduleAndTransfers,
+  galicianScheduleAndTransfers,
+} from "../i18n/strings/schedule-and-transfers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
@@ -251,12 +254,16 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
 const transferDepartmentLabel = catalanScheduleAndTransfers["department_transfer.department"];
 const transferCodeMessages = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
 const missingReceivingDesk = transferCodeMessages["department_transfer.desk_unavailable"]!;
+const galicianTransferDepartmentLabel =
+  galicianScheduleAndTransfers["department_transfer.department"];
 
 it.each([
   ["en", "restaurant", "Destination department", "That department has no usable receiving desk."],
   ["en", "deli", "Destination department", "That department has no usable receiving desk."],
   ["ca-ES", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES"]],
   ["ca-ES-valencia", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES-valencia"]],
+  ["gl-ES", "restaurant", galicianTransferDepartmentLabel, missingReceivingDesk["gl-ES"]],
+  ["gl-ES", "deli", galicianTransferDepartmentLabel, missingReceivingDesk["gl-ES"]],
 ] as const)(
   "a department refusal names the chosen field in %s only when its carried id is %s",
   async (locale, departmentId, label, message) => {

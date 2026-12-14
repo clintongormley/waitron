@@ -370,7 +370,7 @@ export const galicianOrderEntry = {
   "table.confirm_different_people_title": "Contas separadas para persoas distintas?",
   "table.conflict_review_bill": "Non se pode asumir o pedido desta conta.",
   "table.course_label": "Quenda de pratos",
-  "table.course_none": "Sen quenda",
+  "table.course_none": "Sen quenda de pratos",
   "table.course_served_at": "Servido ás {time}",
   "table.current_orders_unread":
     "Non se puideron ler os pedidos en curso e non se pode marcar nada como servido.",
