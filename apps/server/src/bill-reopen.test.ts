@@ -122,14 +122,28 @@ describe("a reopened bill", () => {
     expect(balance.json).toMatchObject({ total: "18.00", outstanding: "18.00" });
   });
 
-  it("files nothing and stays reopened when a discount is given on it while its payments cover what it is priced at", async () => {
+  it("is priced at its live lines less a discount given while reopened, by its balance read", async () => {
     const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
-    await payInCash(venue, party.tabId, "28.00");
+    ok(await reopenInPlace(venue, party.tabId));
+    ok(await tenPercentOff(party.tabId));
+
+    const balance = await balanceOf(venue, party.tabId);
+
+    expect(balance.json).toMatchObject({ total: "25.20", outstanding: "25.20" });
+  });
+
+  it("files nothing and stays reopened when a discount leaves it exactly paid", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    await payInCash(venue, party.tabId, "25.20");
     ok(await reopenInPlace(venue, party.tabId));
     const before = filed();
 
     ok(await tenPercentOff(party.tabId));
 
+    expect((await balanceOf(venue, party.tabId)).json).toMatchObject({
+      total: "25.20",
+      outstanding: "0.00",
+    });
     expect(filed()).toEqual(before);
     expect(await statusOf(venue, party.tabId)).toBe("open");
     expect(openReopenings(party.tabId)).toHaveLength(1);
