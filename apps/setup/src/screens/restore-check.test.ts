@@ -1,10 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
+import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
-import { cleanupWidgets, mountWithLeave } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWithLeave, typeMasterKey } from "../widgets/test-helpers.js";
+import { encodeMasterKeyCode } from "@waitron/shared";
 import { createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
@@ -31,13 +33,14 @@ const preview = (overrides: Partial<RecoveryBackupPreview> = {}): RecoveryBackup
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   cleanupWidgets();
   setLocale("en-GB");
 });
 
 async function mount(props: Partial<SetupRestoreCheck> = {}) {
-  const checkSource = vi.fn(async () => {});
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(async () => {});
   const prepare = vi.fn(async () => ({}));
   const { el, host, discard } = await mountWithLeave<SetupRestoreCheck>("setup-restore-check", {
     preview: preview(),
@@ -281,4 +284,293 @@ it("reads this browser's invoices once per backup, not at every change", async (
   el.preview = preview({ venueName: "Casa Nueva" });
   await el.updateComplete;
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
+const INSTANT = Date.parse("2026-10-18T12:30:00Z");
+const CLOCK = {
+  usable: ["box", "browser", "internet"].map((source) => ({
+    source,
+    lowerMs: INSTANT,
+    upperMs: INSTANT,
+  })),
+  unavailable: [],
+  secondClock: true,
+  disagreement: false,
+  releaseBlocked: false,
+  rangeBlocked: false,
+};
+type Prepare = ReturnType<
+  typeof vi.fn<(request: ModuleRecoveryPreparationRequest) => Promise<unknown>>
+>;
+
+/**
+ * The box's clock steps for the module's entry: each `select` takes the next answer, a wait of that
+ * many milliseconds or the chosen minute; the last answer is kept.
+ */
+function fakeBox(answers: Array<number | "selected"> = ["selected"]): Prepare {
+  const queue = [...answers];
+  return vi.fn(async (request: ModuleRecoveryPreparationRequest) => {
+    const action = (request.proposal as { action: string }).action;
+    if (action === "clock-challenge")
+      return { id: "challenge", boxInstantMs: INSTANT, expiresInMs: 5000 };
+    if (action === "compare-clocks") return { id: "comparison", clock: CLOCK };
+    const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
+    return answer === "selected"
+      ? {
+          status: "selected",
+          binding: request.binding,
+          identity: "0CRHE",
+          input: {
+            allocation: {
+              installationIdentity: "0CRHE",
+              series: [{ code: "A-0CRHE", purpose: "standard" }],
+            },
+          },
+        }
+      : { status: "waiting", targetMs: INSTANT + answer, remainingMs: answer };
+  });
+}
+const fakeClock = () =>
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+
+type Confirmed = { credentials: { recoveryContext?: unknown }; oldBoxGone: boolean };
+function confirmations(el: SetupRestoreCheck): Confirmed[] {
+  const seen: Confirmed[] = [];
+  el.addEventListener("restore-check-confirmed", (event) =>
+    seen.push((event as CustomEvent<Confirmed>).detail),
+  );
+  return seen;
+}
+async function tickAll(el: SetupRestoreCheck): Promise<void> {
+  for (const id of TICKS) tick(el, id).click();
+  await el.updateComplete;
+}
+const entryOf = (el: SetupRestoreCheck) =>
+  q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "vf-recovery-hour");
+async function timerOf(el: SetupRestoreCheck): Promise<string | undefined> {
+  const entry = entryOf(el);
+  if (!entry) return undefined;
+  await entry.updateComplete;
+  return entry.shadowRoot!.querySelector("[role=timer]")?.textContent?.trim();
+}
+const eventIdsOf = (prepare: Prepare) =>
+  prepare.mock.calls.map(([request]) => request.binding.eventId);
+
+it("three ticks and Restore send the second tick inside the request and leave the top-level answer false", async () => {
+  const prepare = fakeBox();
+  const { el, checkSource } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(checkSource).toHaveBeenCalledOnce();
+  expect(confirmed[0]!.oldBoxGone).toBe(false);
+  expect(confirmed[0]!.credentials.recoveryContext).toEqual({
+    selectedSourceId: preview().sourceId,
+    oldBoxGone: true,
+    soleRecovery: true,
+  });
+  for (const [request] of prepare.mock.calls)
+    expect(request.context).toEqual({
+      selectedSourceId: preview().sourceId,
+      oldBoxGone: true,
+      soleRecovery: true,
+    });
+  await el.updateComplete;
+  expect(confirmed).toHaveLength(1);
+});
+
+it("the top-level answer is true only after the box asked and the old-box tick was ticked", async () => {
+  const prepare = fakeBox();
+  const checkSource = vi.fn(async () => {
+    throw { code: "restore.stream_source_live", params: { lastChangeAt: CREATED } };
+  });
+  const { el } = await mount({ prepare, checkSource });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]")),
+  );
+  expect(text(q(el, "[data-test=old-box-reason]"))).toContain(localTime(CREATED, "absolute")!);
+  expect(entryOf(el)).toBeNull();
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(prepare).not.toHaveBeenCalled();
+
+  q(el, "[data-test=old-box-gone]")!.click();
+  await el.updateComplete;
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(checkSource).toHaveBeenCalledOnce();
+  expect(confirmed[0]!.oldBoxGone).toBe(true);
+});
+
+it("a check the box could not make asks the old-box question too", async () => {
+  const checkSource = vi.fn(async () => {
+    throw { code: "restore.stream_source_unchecked" };
+  });
+  const { el, prepare } = await mount({ checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  expect(el.liveUnknown).toBe(true);
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+it("any other refused check says the request failed and starts nothing", async () => {
+  const checkSource = vi.fn(async () => {
+    throw { code: "restore.unheard_of" };
+  });
+  const { el, prepare } = await mount({ checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () =>
+    expect(await bottomOf(el)).toBe("Request unsuccessful, please try again."),
+  );
+  expect(entryOf(el)).toBeNull();
+  expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+it("checks the old box when Restore is pressed, before the countdown", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+  const prepare = fakeBox();
+  const { el } = await mount({ prepare, checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  expect(checkSource).toHaveBeenCalledOnce();
+  await el.updateComplete;
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+  answer();
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+  expect(checkSource.mock.invocationCallOrder[0]!).toBeLessThan(
+    prepare.mock.invocationCallOrder[0]!,
+  );
+});
+
+it("Cancel goes back with the ticks kept and nothing sent", async () => {
+  fakeClock();
+  const prepare = fakeBox([92_000, "selected"]);
+  const { el } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  const h1 = q(el, "h1")!;
+  expect(text(h1)).toBe("Getting ready to restore");
+  expect(h1.getAttribute("tabindex")).toBe("-1");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(h1));
+  expect(text(el.shadowRoot)).toContain("Keep this page open.");
+  expect(text(q(el, "dl.details"))).toContain("Casa Delgado S.L. (B12345674)");
+  expect(text(q(el, "dl.details"))).not.toContain("Sales and changes made after this");
+  expect(buttons(el)).toEqual(["Cancel"]);
+
+  await press(el, "cancel");
+  const sent = prepare.mock.calls.length;
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=restore]")));
+  vi.advanceTimersByTime(150_000);
+  await el.updateComplete;
+  expect(confirmed).toEqual([]);
+  expect(prepare).toHaveBeenCalledTimes(sent);
+});
+
+it("Restore after Cancel is a new restore event with its own countdown", async () => {
+  fakeClock();
+  const prepare = fakeBox([92_000, 137_000]);
+  const { el, checkSource } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  await press(el, "cancel");
+  const first = eventIdsOf(prepare);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("2:17"));
+
+  const checked = checkSource.mock.calls.map(([eventId]) => eventId);
+  expect(checked).toHaveLength(2);
+  expect(checked[1]).not.toBe(checked[0]);
+  expect(new Set(first)).toEqual(new Set([checked[0]]));
+  expect(new Set(eventIdsOf(prepare).slice(first.length))).toEqual(new Set([checked[1]]));
+});
+
+it("the waiting page keeps counting when the language changes", async () => {
+  fakeClock();
+  const prepare = fakeBox([92_000]);
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  const entry = entryOf(el);
+  const sent = prepare.mock.calls.length;
+  setLocale("es-ES");
+  await el.updateComplete;
+  vi.advanceTimersByTime(10_000);
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:22"));
+  expect(entryOf(el)).toBe(entry);
+  expect(text(q(el, "h1"))).toBe("Preparando la restauración");
+  expect(text(entry!.shadowRoot)).toContain("La restauración empieza sola en");
+  expect(buttons(el)).toEqual(["Cancelar"]);
+  expect(prepare).toHaveBeenCalledTimes(sent);
+});
+
+it("removing the page during the countdown sends nothing", async () => {
+  fakeClock();
+  const prepare = fakeBox([92_000, "selected"]);
+  const { el } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  const sent = prepare.mock.calls.length;
+  el.remove();
+  vi.advanceTimersByTime(150_000);
+  await Promise.resolve();
+  expect(confirmed).toEqual([]);
+  expect(prepare).toHaveBeenCalledTimes(sent);
+});
+
+it("asks for the other master key after the box refused this one", async () => {
+  const prepare: Prepare = vi.fn(async () => {
+    throw { code: "promotion.break_glass_invalid", params: { keyName: "2026-12-01 · QF7M" } };
+  });
+  const { el } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=other-key-heading]")).not.toBeNull());
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(text(q(el, "[data-test=other-key-heading]"))).toBe("This backup needs another master key");
+  const field = q<HTMLElement & { error: string }>(el, "wt-master-key-input")!;
+  expect(field.error).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]")));
+  const sent = prepare.mock.calls.length;
+  await press(el, "restore");
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
+  expect(prepare).toHaveBeenCalledTimes(sent);
+  expect(confirmed).toEqual([]);
+
+  prepare.mockImplementation(async () => {
+    throw { code: "promotion.break_glass_invalid", params: { keyName: "2026-12-02 · ZX4P" } };
+  });
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  expect(await bottomOf(el)).toBe("");
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { error: string }>(el, "wt-master-key-input")?.error).toBe(
+      masterKeyFieldWords().wrongKey("2026-12-02 · ZX4P"),
+    ),
+  );
+  expect(prepare.mock.calls.slice(sent).map(([request]) => request.nodeRecoverySecret)).toEqual(
+    prepare.mock.calls.slice(sent).map(() => OTHER_KEY),
+  );
+  expect(prepare.mock.calls.length).toBeGreaterThan(sent);
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
 });

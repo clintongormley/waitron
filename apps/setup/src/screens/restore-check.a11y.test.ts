@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -55,5 +55,53 @@ for (const theme of ["light", "dark"] as const)
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await el.updateComplete;
     }
+    await expectNoA11yViolations(host);
+  });
+
+const INSTANT = Date.parse("2026-10-18T12:30:00Z");
+/** The box answers the clock steps and asks for a wait of 1:32. */
+const waitingBox = async (request: { proposal: unknown }) => {
+  const action = (request.proposal as { action: string }).action;
+  if (action === "clock-challenge")
+    return { id: "challenge", boxInstantMs: INSTANT, expiresInMs: 5000 };
+  if (action === "compare-clocks")
+    return {
+      id: "comparison",
+      clock: {
+        usable: ["box", "browser", "internet"].map((source) => ({
+          source,
+          lowerMs: INSTANT,
+          upperMs: INSTANT,
+        })),
+        unavailable: [],
+        secondClock: true,
+        disagreement: false,
+        releaseBlocked: false,
+        rangeBlocked: false,
+      },
+    };
+  return { status: "waiting", targetMs: INSTANT + 92_000, remainingMs: 92_000 };
+};
+
+for (const theme of ["light", "dark"] as const)
+  it(`the waiting page is accessible in ${theme}`, async () => {
+    const { el, host } = await mountWidget<SetupRestoreCheck>(
+      "setup-restore-check",
+      {
+        preview: preview(),
+        source: "file",
+        masterKey: "key",
+        kept: true,
+        prepare: waitingBox,
+        checkSource: async () => {},
+      },
+      theme,
+    );
+    expect(host.getAttribute("data-theme")).toBe(theme);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await vi.waitFor(() => {
+      const entry = el.shadowRoot!.querySelector("vf-recovery-hour");
+      expect(entry?.shadowRoot?.querySelector("[role=timer]")).not.toBeNull();
+    });
     await expectNoA11yViolations(host);
   });

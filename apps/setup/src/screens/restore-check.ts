@@ -1,4 +1,7 @@
-import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
+import type {
+  ModuleRecoveryEntry,
+  ModuleRecoveryPreparationRequest,
+} from "@waitron/module/src/setup-contract.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -17,7 +20,7 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
-import type { RecoveryBackupPreview } from "../api/client.js";
+import type { ApiError, RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -28,11 +31,17 @@ import {
   oldBoxStyles,
   revealOldBoxTick,
 } from "./old-box-question.js";
-import { recoveryEvidence } from "./recovery-allocation.js";
+import { createRecoveryEntry, recoveryBinding, recoveryEvidence } from "./recovery-allocation.js";
 import { redLine } from "./red-line.js";
 import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
 
 export type RestoreCheckSource = "file" | "location" | "cloud";
+
+export interface RestoreCheckConfirmedDetail {
+  credentials: RecoveryRestoreCredentials;
+  /** True only when the box asked the old-box question and the person ticked it. */
+  oldBoxGone: boolean;
+}
 
 /**
  * The page's three ticks. The module's entry takes two of them as the request's
@@ -106,6 +115,9 @@ export class SetupRestoreCheck extends LitElement {
   @property({ attribute: false }) otherKey?: { keyName?: string };
 
   @state() private draft = empty();
+  /** The module's entry counting down this press's wait; the waiting page shows while it is set. */
+  @state() private entry?: ModuleRecoveryEntry;
+  @state() private checkRefused = false;
 
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
@@ -113,6 +125,9 @@ export class SetupRestoreCheck extends LitElement {
   /** Read once per backup: it reads every invoice this browser kept, and keeps its own state. */
   #evidence: HTMLElement | null = null;
   #baseline = empty();
+  /** Each press is its own restore event; an answer to an older press is ignored. */
+  #press = 0;
+  #focusAfterUpdate?: string;
 
   constructor() {
     super();
@@ -125,6 +140,9 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    // The entry stopped its run on leaving the page; put back, the page asks for a new press.
+    this.#press += 1;
+    this.entry = undefined;
     this.#scope?.dispose();
     this.#scope = undefined;
     super.disconnectedCallback();
@@ -158,6 +176,7 @@ export class SetupRestoreCheck extends LitElement {
     }
     if (this.#evidence && "locale" in this.#evidence)
       Object.assign(this.#evidence, { locale: currentLocale() });
+    if (this.entry) this.entry.locale = currentLocale();
     this.#oldBoxPrompt.sync(
       this.#askingOldBox,
       (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
@@ -166,6 +185,16 @@ export class SetupRestoreCheck extends LitElement {
 
   override updated(): void {
     this.#oldBoxPrompt.focus(this.shadowRoot!);
+    const selector = this.#focusAfterUpdate;
+    this.#focusAfterUpdate = undefined;
+    const target =
+      selector === undefined
+        ? null
+        : this.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
+            selector,
+          );
+    // A control drawn by this update has no inner control to take the focus until it renders.
+    if (target) void Promise.resolve(target.updateComplete).then(() => target.focus());
   }
 
   get #restorable(): boolean {
@@ -209,14 +238,89 @@ export class SetupRestoreCheck extends LitElement {
     return this.#missingTicks.length + Number(this.#oldBoxMarked) + Number(this.#keyMissing);
   }
 
-  #press(): void {
+  #pressRestore(): void {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
+    this.checkRefused = false;
     if (this.#invalidCount() > 0) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
-    // Task 5.2: a valid press starts the restore's countdown here.
+    void this.#restore();
+  }
+
+  /**
+   * A new restore event at every press: the box keeps an event's wait until a minute past its
+   * target, so the same event pressed again would resume an old countdown or start at once.
+   */
+  async #restore(): Promise<void> {
+    const preview = this.preview!;
+    const binding = recoveryBinding(preview)!;
+    const press = ++this.#press;
+    const current = () => this.isConnected && press === this.#press;
+    const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
+    if (!oldBoxGone) {
+      try {
+        await this.checkSource?.(binding.eventId);
+      } catch (cause) {
+        if (current()) this.#checkRefusal(cause);
+        return;
+      }
+      if (!current()) return;
+    }
+    const otherKey = this.#askingKey ? this.draft.otherKey : "";
+    const entry = createRecoveryEntry(preview, {
+      binding,
+      prepare: (request) => this.prepare!(request),
+      masterKey: otherKey !== "" ? otherKey : this.masterKey,
+      ...(this.boxAddress === undefined ? {} : { boxAddress: this.boxAddress }),
+      confirmed: {
+        oldBoxGone: this.draft.ticks.has("off"),
+        soleRecovery: this.draft.ticks.has("alone"),
+      },
+    });
+    if (entry === undefined) return;
+    let confirmed = false;
+    entry.addEventListener("recovery-ready", () => {
+      const credentials = entry.readCredentials();
+      if (confirmed || !current() || this.entry !== entry || credentials === null) return;
+      confirmed = true;
+      this.dispatchEvent(
+        new CustomEvent<RestoreCheckConfirmedDetail>("restore-check-confirmed", {
+          detail: { credentials, oldBoxGone },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    });
+    entry.addEventListener("recovery-key-refused", (event) => {
+      if (!current() || this.entry !== entry) return;
+      const { keyName } = (event as CustomEvent<{ keyName?: string }>).detail;
+      this.otherKey = keyName === undefined ? {} : { keyName };
+      this.#leaveWaiting("[data-test=other-key]");
+    });
+    this.entry = entry;
+    this.#focusAfterUpdate = "h1";
+  }
+
+  #checkRefusal(cause: unknown): void {
+    const { code, params } = (cause ?? {}) as Partial<ApiError>;
+    if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string") {
+      this.liveSince = params.lastChangeAt;
+      this.liveUnknown = false;
+    } else if (
+      code === "restore.stream_source_live" ||
+      code === "restore.stream_source_unchecked"
+    ) {
+      this.liveSince = undefined;
+      this.liveUnknown = true;
+    } else this.checkRefused = true;
+  }
+
+  #leaveWaiting(focus: string): void {
+    this.#press += 1;
+    this.entry = undefined;
+    this.#focusAfterUpdate = focus;
   }
 
   #back(): void {
@@ -287,12 +391,33 @@ export class SetupRestoreCheck extends LitElement {
       </wt-form-actions>`;
   }
 
+  #waiting(preview: RecoveryBackupPreview, entry: ModuleRecoveryEntry): TemplateResult {
+    return html`<h1 tabindex="-1">${t("restore.wait.heading")}</h1>
+      ${entry}
+      <p>${t("provisioning.keep_open")}</p>
+      ${restoreFacts(preview, { lossLine: false })}
+      <wt-form-actions>
+        <wt-button
+          variant="ghost"
+          slot="cancel"
+          data-test="cancel"
+          @click=${() => this.#leaveWaiting("[data-test=restore]")}
+          >${t("restore.wait.cancel")}</wt-button
+        >
+      </wt-form-actions>`;
+  }
+
   override render(): TemplateResult | typeof nothing {
     const preview = this.preview;
     if (preview === undefined) return nothing;
     if (!this.#restorable) return this.#cannotRestore(preview);
+    if (this.entry) return this.#waiting(preview, this.entry);
     const bottom = bottomMessage(
-      this.feedback.shows("refusal") ? (this.errorMessage ?? null) : null,
+      this.checkRefused
+        ? t("shell.provision.failed")
+        : this.feedback.shows("refusal")
+          ? (this.errorMessage ?? null)
+          : null,
       invalidFieldsMessage(this.#invalidCount()),
     );
     return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
@@ -310,7 +435,7 @@ export class SetupRestoreCheck extends LitElement {
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button
         >
-        <wt-button variant="primary" data-test="restore" @click=${() => this.#press()}
+        <wt-button variant="primary" data-test="restore" @click=${() => this.#pressRestore()}
           >${t("restore.submit")}</wt-button
         >
       </wt-form-actions>`;

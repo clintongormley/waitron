@@ -55,6 +55,8 @@ export const restoreEn = {
   "restore.cannot.heading": "This box cannot restore this backup",
   "restore.cannot.reason": "It cannot use the backup's invoicing settings.",
   "restore.cannot.another": "Choose another backup",
+  "restore.wait.heading": "Getting ready to restore",
+  "restore.wait.cancel": "Cancel",
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
@@ -262,6 +264,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Este servidor no puede restaurar esta copia",
   "restore.cannot.reason": "No puede usar la configuración de facturación de la copia.",
   "restore.cannot.another": "Elegir otra copia",
+  "restore.wait.heading": "Preparando la restauración",
+  "restore.wait.cancel": "Cancelar",
   "restore.preview_no_master_key":
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
@@ -478,6 +482,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Aquest servidor no pot restaurar aquesta còpia",
   "restore.cannot.reason": "No pot fer servir la configuració de facturació de la còpia.",
   "restore.cannot.another": "Tria una altra còpia",
+  "restore.wait.heading": "S’està preparant la restauració",
+  "restore.wait.cancel": "Cancel·la",
   "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
   "restore.preview_older_key":
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
