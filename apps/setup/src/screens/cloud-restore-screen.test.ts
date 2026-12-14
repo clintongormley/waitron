@@ -98,6 +98,31 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement).toBe(second);
   });
+  it("moves keyboard focus to the Cloud link when Cloud fixes the choice and leaves it locked", async () => {
+    const view = approvedView();
+    const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+    const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: { ...view, points: [view.point, older] },
+    });
+    let answered!: Promise<boolean>;
+    // The answer comes back before Chromium moves focus off the disabled radio to <body>.
+    host.addEventListener("cloud-restore-action", () => {
+      el.busy = true;
+      answered = el.updateComplete.then(() => {
+        el.view = { ...el.view!, point: older, selectionNotice: "fixed" };
+        el.busy = false;
+        return el.updateComplete;
+      });
+    });
+    const [first, second] =
+      el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    first!.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await answered;
+    expect(el.busy).toBe(false);
+    expect(second!.matches(":disabled")).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=open-cloud]"));
+  });
   it("offers Check approval when Cloud has no checked copy", async () => {
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       view: { ...approvedView(), point: undefined, points: [] },

@@ -25,12 +25,12 @@
     "@waitron/workforce": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/composition": "workspace:*",
     "typescript": "^7.0.0",
     "vitest": "^4.1.12",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "exports": {
     ".": "./src/index.ts",
