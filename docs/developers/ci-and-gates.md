@@ -1339,8 +1339,8 @@ latest attempt):
 Node-db took about 2 minutes, handover about 6, and `select` and the aggregates under one each.
 The expected length with the cap: replaying each run's ui shard times seven at a time, in shard
 order, gives 228 to 258 minutes (258 for 13 December); db 301 / 2 is about 150; ui-core 64. So the
-run takes about 4 to 4.5 hours, ending about 09:05 to 09:40 UTC (these runs were created at about
-05:06). This is an estimate, not a measured run. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
+run takes about 3.8 to 4.3 hours, ending about 08:55 to 09:25 UTC (these runs were created at about
+05:06), later by any wait for a runner between shards. This is an estimate, not a measured run. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
 The shard step's `TOTAL` reads `strategy.job-total`, "The total number of jobs in the matrix"
 (github/docs, `contexts.md`), not the cap, which is `strategy.max-parallel`. Guard: the "runs the nightly mutation packages through one bounded
 shard and score workflow" case in `scripts/ci-workflow.test.mjs`, weaker than its name: it reads
@@ -1353,7 +1353,7 @@ db, node-db and handover, separated by commas or spaces). A name it does not kno
 job at once, and nothing else runs. The packages left out show as skipped: that run does not check
 their floors. A run started by hand cancels a mutation run already going on the same branch only
 when both were given the same `packages` text, so a hand-started run on `main` with no `packages`
-cancels a nightly run still going, which can be up to about 4.5 hours after it starts. The caps apply to
+cancels a nightly run still going. The caps apply to
 hand-started runs too: `-f packages=ui-core` runs its six shards one at a time, about an hour. Guard: the "mutation.yml's package choice" cases in `scripts/ci-workflow.test.mjs`,
 weaker than their name: they run the `select` step's script, but read the jobs' `needs`/`if` lines
 and the concurrency group as text.
