@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   draftScopeFor,
   saveActionState,
   tickList,
@@ -34,6 +35,7 @@ export interface AddableProduct {
 export class SectionAddProducts extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     tickListStyles,
     css`
       :host {
@@ -43,11 +45,6 @@ export class SectionAddProducts extends LitElement {
       .category {
         flex: 0 1 calc(var(--wt-space-6) * 6);
         min-width: 0;
-      }
-      .error {
-        margin: 0;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
       /* Inside a scrolling window body this stays at the body's visible bottom. Sticky stops at the
          body's padding, so the negative inset and margin, with matching padding, carry the block

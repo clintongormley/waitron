@@ -1,7 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { baseStyles, iconButtonStyles, type ComboboxOption } from "@waitron/ui";
+import {
+  baseStyles,
+  fieldFeedbackStyles,
+  iconButtonStyles,
+  type ComboboxOption,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -40,6 +45,7 @@ function value(event: CustomEvent<{ value: string }>): string {
 export class FloorPlanTablePanel extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     iconButtonStyles,
     css`
       :host {
@@ -107,11 +113,6 @@ export class FloorPlanTablePanel extends LitElement {
       }
       .pair wt-number-stepper::part(field) {
         min-width: 0;
-      }
-      .field-error {
-        margin: 0;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
     `,
   ];
@@ -193,7 +194,7 @@ export class FloorPlanTablePanel extends LitElement {
           <wt-icon name=${placement.shape === "rect" ? "table-rect" : "table-round"}></wt-icon>
         </button>
       </div>
-      ${error === "" ? nothing : html`<p id="shape-error" class="field-error" data-error="shape">${error}</p>`}
+      ${error === "" ? nothing : html`<p id="shape-error" class="error" data-error="shape">${error}</p>`}
     </div>`;
   }
 
@@ -280,11 +281,7 @@ export class FloorPlanTablePanel extends LitElement {
         </div>
       </div>
       ${joined ? this.#madeOf(table) : nothing}
-      ${
-        fixedError === ""
-          ? nothing
-          : html`<p class="field-error" data-error="fixed">${fixedError}</p>`
-      }
+      ${fixedError === "" ? nothing : html`<p class="error" data-error="fixed">${fixedError}</p>`}
     </div>`;
   }
 }

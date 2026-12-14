@@ -349,12 +349,26 @@ it.each(Object.keys(besideField))(
     el.fieldErrors = { [key]: message };
     await el.updateComplete;
     expect(besideField[key]!(el)).toEqual([message, true]);
+    if (key === "image") {
+      const error = el.shadowRoot!.querySelector("#include-image-error")!;
+      expect(uploadOf(el)!.getAttribute("aria-describedby")).toBe(error.id);
+      expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
+    }
     expect(await bottomOf(el)).toBe("");
     const save =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;
     expect(save.disabled).toBe(false);
   },
 );
+it("wraps a refusal that applies to the whole customer name fieldset", async () => {
+  const el = await includeForm();
+  el.fieldErrors = { names: "Check the customer names." };
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector(".names")!.lastElementChild!;
+  expect(message.textContent?.trim()).toBe("Check the customer names.");
+  expect(getComputedStyle(message).overflowWrap).toBe("anywhere");
+});
+
 it("decides what follows the included menu against its values as the dialog loaded them", async () => {
   const el = await includeForm({ value: null });
   el.own = {

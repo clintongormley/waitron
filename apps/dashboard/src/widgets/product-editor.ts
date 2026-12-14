@@ -23,6 +23,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   rowActivate,
   rowActivateStyles,
   submitOnEnter,
@@ -238,6 +239,7 @@ export class ProductEditor extends LitElement {
 
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
     ProductVariantSelection.styles,
@@ -326,10 +328,6 @@ export class ProductEditor extends LitElement {
       }
       .variant-delete-status:empty {
         position: absolute;
-      }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
       wt-dialog[data-test="unit-chooser"] {
         --wt-dialog-max-width: min(90vw, var(--wt-modal-compact-width));
@@ -1229,7 +1227,7 @@ export class ProductEditor extends LitElement {
           ${this.inherited ? nothing : this.renderColor()}
         </div>
       </dashboard-product-appearance>
-      ${this.error("image") ? html`<span class="error" data-test="image-error">${this.error("image")}</span>` : nothing}
+      ${this.error("image") ? html`<p class="error" data-test="image-error">${this.error("image")}</p>` : nothing}
     </div>`;
   }
 

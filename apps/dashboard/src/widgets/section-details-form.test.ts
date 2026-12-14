@@ -151,6 +151,15 @@ function changeField(
 const emit = (target: Element, name: string, detail: unknown) =>
   target.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 
+it("wraps a refusal that applies to the whole customer name fieldset", async () => {
+  const el = await detailsForm();
+  el.fieldErrors = { names: "Check the customer names." };
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector(".names")!.lastElementChild!;
+  expect(message.textContent?.trim()).toBe("Check the customer names.");
+  expect(getComputedStyle(message).overflowWrap).toBe("anywhere");
+});
+
 it("focuses Choose image when a refusal names the image", async () => {
   const el = await detailsForm();
   el.fieldErrors = { image: codeMessage("menu_section.invalid") };

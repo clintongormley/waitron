@@ -5459,6 +5459,7 @@ describe("add a device", () => {
     await flush(el);
     const error = q(el, "[data-test=pair-profile-error]")!;
     expect(error.textContent?.trim()).toBe(t("devices.join_profile_required"));
+    expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
     const first = q(el, 'input[name="profileId"][value="dp1"]')!;
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(first);
     expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);

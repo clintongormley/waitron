@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -122,9 +123,8 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
     fillRequired(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
-      t("stream.error.recovery_key_too_short"),
-    );
+    const alert = await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+    expect(alert?.textContent?.trim()).toBe(t("stream.error.recovery_key_too_short"));
     await expectNoA11yViolations(host);
   });
 
@@ -161,7 +161,7 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
     fillRequired(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=test]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=refusal]")).not.toBeNull();
+    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -179,7 +179,7 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
     vi.mocked(el.api.getStreamSettings).mockRejectedValue({ code: "connection.failed" });
     el.api.liveData.invalidate([{ type: "backup_status" }]);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=refusal]")).not.toBeNull();
+    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=read-failure]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });

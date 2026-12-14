@@ -313,7 +313,7 @@ function noComplaint(el: DeviceProfilesScreen) {
     "wt-input, wt-combobox",
   ))
     expect(field.error ?? "").toBe("");
-  expect(el.shadowRoot!.querySelector(".field-error")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   expect(inScreenOrRow(el, ".form-message")?.textContent?.trim() ?? "").toBe("");
 }
 

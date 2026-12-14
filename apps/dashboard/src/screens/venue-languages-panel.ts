@@ -25,6 +25,7 @@ import {
 } from "@waitron/shared";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -159,6 +160,7 @@ export class VenueLanguagesPanel extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
+    fieldFeedbackStyles,
     settingsCardStyles,
     css`
       :host {
@@ -252,10 +254,6 @@ export class VenueLanguagesPanel extends LitElement {
       }
       .fixed-receipt .hint {
         margin-block-start: 0;
-      }
-      .receipt-error {
-        color: var(--wt-color-danger);
-        margin-block-start: var(--wt-space-1);
       }
       .main-choice wt-combobox {
         --wt-field-max-width: none;
@@ -758,7 +756,7 @@ export class VenueLanguagesPanel extends LitElement {
                     : nothing
                 }
               </div>
-              ${this.receiptError ? html`<p class="receipt-error" data-test="receipt-error">${this.receiptError}</p>` : nothing}
+              ${this.receiptError ? html`<p class="error" data-test="receipt-error">${this.receiptError}</p>` : nothing}
               ${storedReceiptNote(opening.receiptLanguage)}
             `
           : html`<wt-combobox

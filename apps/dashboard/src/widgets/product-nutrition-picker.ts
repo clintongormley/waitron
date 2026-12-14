@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, togglePill, togglePillStyles } from "@waitron/ui";
+import { baseStyles, fieldFeedbackStyles, togglePill, togglePillStyles } from "@waitron/ui";
 import {
   ALLERGEN_CODES,
   CEREAL_KINDS,
@@ -22,6 +22,7 @@ import {
 export class ProductNutritionPicker extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     togglePillStyles,
     css`
       :host {
@@ -45,11 +46,6 @@ export class ProductNutritionPicker extends LitElement {
         gap: var(--wt-space-2);
         margin-inline-start: var(--wt-space-3);
         padding-inline-start: var(--wt-space-3);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-        margin: 0;
       }
       .status {
         color: var(--wt-color-text-muted);

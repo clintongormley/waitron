@@ -2144,7 +2144,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await save(el);
     expect(profileKitchenBar(el)!.shadowRoot!.querySelector("[data-error]")).toBeNull();
-    expect(el.shadowRoot!.querySelector(".field-error")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
       codeMessage("management.request_invalid"),
     );
@@ -2566,6 +2566,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await save(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
     expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_zones_required"));
+    expect(getComputedStyle(q(el, "profile-zones-error")!).overflowWrap).toBe("anywhere");
     expect(q(el, "editor-form")).not.toBeNull();
     toggle(el, "profile-zone-z1", true);
     await flush(el);

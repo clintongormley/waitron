@@ -3,6 +3,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   pageTitleStyles,
   draftScopeFor,
   FormFeedback,
@@ -31,6 +32,7 @@ export class VenueZoneRepair extends LitElement {
   static override styles = [
     FirstListRead.styles,
     baseStyles,
+    fieldFeedbackStyles,
     pageTitleStyles,
     dashboardReadNoticeStyles,
     css`
@@ -56,9 +58,6 @@ export class VenueZoneRepair extends LitElement {
       }
       dt {
         color: var(--wt-color-text-muted);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       a {
         color: var(--wt-color-primary-text);

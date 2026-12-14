@@ -12,6 +12,7 @@ import {
   ChangeObserver,
   rowActionTail,
   baseStyles,
+  fieldFeedbackStyles,
   UrlStateController,
   pageTitleStyles,
   draftScopeFor,
@@ -311,6 +312,7 @@ export class DevicesScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
     baseStyles,
+    fieldFeedbackStyles,
     tickListStyles,
     FirstListRead.styles,
     pageTitleStyles,
@@ -412,13 +414,13 @@ export class DevicesScreen extends LitElement {
         font-size: calc(var(--wt-font-size-xl) * 2);
         font-variant-numeric: tabular-nums;
       }
-      .error {
+      .error[data-local-error] {
+        contain: none;
+        overflow-wrap: inherit;
+        font-size: inherit;
+        margin: revert;
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
-      }
-      .field-error {
-        margin: var(--wt-space-2) 0 0;
-        color: var(--wt-color-danger);
       }
       .toggles {
         display: flex;
@@ -2374,11 +2376,7 @@ export class DevicesScreen extends LitElement {
       ${
         error === ""
           ? nothing
-          : html`<p
-              class="field-error"
-              id="approved-profiles-error"
-              data-test="edit-approved-error"
-            >
+          : html`<p class="error" id="approved-profiles-error" data-test="edit-approved-error">
               ${error}
             </p>`
       }
@@ -2420,7 +2418,7 @@ export class DevicesScreen extends LitElement {
 
       ${
         this.errorKey && !this.#listRefusal
-          ? html`<p class="error" role="alert" data-test="page-error">
+          ? html`<p class="error" data-local-error role="alert" data-test="page-error">
               ${codeMessage(this.errorKey)}
             </p>`
           : nothing

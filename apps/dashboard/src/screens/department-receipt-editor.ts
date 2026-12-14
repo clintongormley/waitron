@@ -11,6 +11,7 @@ import { untranslatedLanguages, type DepartmentReceiptWrite } from "@waitron/sha
 import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   FormFeedback,
   bottomMessage,
   draftScopeFor,
@@ -68,6 +69,7 @@ export class DepartmentReceiptEditor extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
+    fieldFeedbackStyles,
     paperStyles,
     css`
       :host {
@@ -108,7 +110,11 @@ export class DepartmentReceiptEditor extends LitElement {
       .note {
         color: var(--wt-color-text-muted);
       }
-      .error {
+      .error[data-local-error] {
+        contain: none;
+        overflow-wrap: inherit;
+        font-size: inherit;
+        margin: 0;
         color: var(--wt-color-danger);
       }
     `,
@@ -893,7 +899,7 @@ export class DepartmentReceiptEditor extends LitElement {
                     ></wt-combobox>`
                   : nothing
               }
-              ${this.previewError ? html`<p class="error" role="alert">${this.previewError}</p>` : nothing}
+              ${this.previewError ? html`<p class="error" data-local-error role="alert">${this.previewError}</p>` : nothing}
               ${this.preview ? this.#paper.render(this.preview.preview, marks) : nothing}
               ${paperStrut(columnsFor("80mm"))}
             </section>

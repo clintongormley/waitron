@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -102,10 +103,11 @@ const q = (el: StreamSettingsPanel, sel: string) => el.shadowRoot!.querySelector
 const field = (el: StreamSettingsPanel, name: string) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
 const text = (el: StreamSettingsPanel, sel: string) => q(el, sel)?.textContent?.trim();
+function formRefusal(el: StreamSettingsPanel) {
+  return formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+}
 async function bottomOf(el: StreamSettingsPanel): Promise<string> {
-  const actions = q(el, "wt-form-actions") as HTMLElement & { updateComplete: Promise<unknown> };
-  await actions.updateComplete;
-  return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
+  return (await formRefusal(el))?.textContent?.trim() ?? "";
 }
 const disabled = (el: StreamSettingsPanel, button: string) =>
   q(el, `[data-test=${button}]`)!.hasAttribute("disabled");
@@ -318,8 +320,9 @@ describe("stream-settings-panel: the bucket form", () => {
           );
           fillRequired(el);
           await press(el, "save");
-          expect(text(el, "[role=alert]")).toContain(t(`stream.probe.${reason}`));
-          expect(text(el, "[role=alert]")).not.toContain(reason);
+          const message = await bottomOf(el);
+          expect(message).toContain(t(`stream.probe.${reason}`));
+          expect(message).not.toContain(reason);
           expect(field(el, "bucket-name").value).toBe("venue-copy");
           expect(disabled(el, "save")).toBe(false);
         }
@@ -342,7 +345,7 @@ describe("stream-settings-panel: the bucket form", () => {
       const { el } = await mount(api);
       fillRequired(el);
       await press(el, "test");
-      const alert = q(el, "[role=alert]")!;
+      const alert = (await formRefusal(el))!;
       expect(alert.textContent).toContain(codeMessage("backup.stream_test_failed"));
       expect(alert.textContent).toContain(t(`stream.probe.${reason}`));
       expect(alert.textContent).not.toContain(reason);
@@ -360,7 +363,12 @@ describe("stream-settings-panel: the bucket form", () => {
     const { el } = await mount(api);
     fillRequired(el);
     await press(el, "test");
-    expect(text(el, "[role=alert]")).toBe(codeMessage("backup.stream_test_failed"));
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
+    const alert = (await formRefusal(el))!;
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      q(el, "[data-test=test]")!.getBoundingClientRect().top,
+    );
   });
 
   it("puts a refused bucket name beside the bucket field, focuses it and leaves Save working", async () => {
@@ -423,8 +431,8 @@ describe("stream-settings-panel: the bucket form", () => {
     const { el } = await mount(api);
     fillRequired(el);
     await press(el, "save");
-    expect(text(el, "[role=alert]")).toBe(codeMessage("backup.stream_config_unsafe"));
-    expect(await bottomOf(el)).toBe("");
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_config_unsafe"));
+    expect(q(el, "[role=alert]")).toBeNull();
     expect(disabled(el, "save")).toBe(false);
     expect(field(el, "bucket-name").error).toBe("");
   });
@@ -452,7 +460,7 @@ describe("stream-settings-panel: the bucket form", () => {
         const { el } = await mount(api);
         fillRequired(el);
         await press(el, "save");
-        expect(text(el, "[role=alert]")).toBe(message);
+        expect(await bottomOf(el)).toBe(message);
         expect(disabled(el, "save")).toBe(false);
       } finally {
         setLocale(previous);
@@ -766,11 +774,11 @@ describe("stream-settings-panel: once set up", () => {
     fillRequired(el);
     await press(el, "test");
     await refresh(el, api, { code: "connection.failed" });
-    expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_test_failed"));
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
     expect(text(el, "[data-test=read-failure]")).toBe(codeMessage("connection.failed"));
     await refresh(el, api, OFF);
     expect(q(el, "[data-test=read-failure]")).toBeNull();
-    expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_test_failed"));
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
   });
 
   it("tells the Backups screen to read its status again once Save has stored the bucket", async () => {
@@ -833,6 +841,20 @@ describe("stream-settings-panel: once set up", () => {
     fillRequired(el);
     await press(el, "test");
     await refresh(el, api, OFF);
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
+  });
+
+  it("keeps a refused Test's alert if a later read takes the form away", async () => {
+    const api = stubApi({
+      testStreamBucket: vi.fn().mockRejectedValue({ code: "backup.stream_test_failed" }),
+    });
+    const { el } = await mount(api);
+    fillRequired(el);
+    await press(el, "test");
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
+
+    await refresh(el, api, { ...OFF, isPrimary: false });
+    expect(q(el, "[data-test=test]")).toBeNull();
     expect(text(el, "[role=alert]")).toBe(codeMessage("backup.stream_test_failed"));
   });
 
@@ -842,7 +864,7 @@ describe("stream-settings-panel: once set up", () => {
     const { el } = await mount(api);
     fillRequired(el);
     await press(el, "save");
-    expect(text(el, "[role=alert]")).toBe(t("stream.error.recovery_key_too_short"));
+    expect(await bottomOf(el)).toBe(t("stream.error.recovery_key_too_short"));
   });
 
   it.each(["en-GB", "es-ES"])(
@@ -859,7 +881,7 @@ describe("stream-settings-panel: once set up", () => {
         const { el } = await mount(api);
         fillRequired(el);
         await press(el, "save");
-        const alert = text(el, "[role=alert]");
+        const alert = await bottomOf(el);
         expect(alert).toBe(
           locale === "en-GB"
             ? "The backup key this box holds is too short, so the continuous copy cannot use it."
@@ -905,8 +927,12 @@ describe("stream-settings-panel: once set up", () => {
     const { el } = await mount(api);
     await press(el, "turn-off");
     await press(el, "turn-off");
-    expect(text(el, "[role=alert]")).toBe(codeMessage("backup.reload_in_progress"));
+    expect(text(el, "[data-error][role=alert]")).toBe(codeMessage("backup.reload_in_progress"));
     expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.streaming"));
+    const alert = q(el, "[data-error][role=alert]")!;
+    expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      q(el, "[data-test=turn-off]")!.getBoundingClientRect().top,
+    );
   });
 
   it.each([
@@ -1304,9 +1330,12 @@ describe("stream-settings-panel: Start the copy again", () => {
     const invalidate = vi.spyOn(api.liveData, "invalidate");
     const { el } = await mount(api);
     await press(el, "restart");
-    expect(text(el, "[data-test=refusal]")).toBe(
+    expect(text(el, "[data-error][role=alert]")).toBe(
       "Another box may be writing the copy, so this box refused to try again.",
     );
     expect(invalidate).not.toHaveBeenCalled();
+    const alert = q(el, "[data-error][role=alert]")!;
+    const buttonTop = q(el, "[data-test=restart]")!.getBoundingClientRect().top;
+    expect(buttonTop - alert.getBoundingClientRect().bottom).toBeCloseTo(12, 0);
   });
 });

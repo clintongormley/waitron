@@ -5,7 +5,7 @@ export function renderGroupError(
   error: string | null | undefined,
 ): TemplateResult | typeof nothing {
   return error
-    ? html`<p class="field-error" id="${test}-error" data-test="${test}-error">${error}</p>`
+    ? html`<p class="error" id="${test}-error" data-test="${test}-error">${error}</p>`
     : nothing;
 }
 
