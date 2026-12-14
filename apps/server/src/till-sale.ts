@@ -64,6 +64,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
+import { readReceiptCopies, wasReopened } from "./receipt-version.js";
+import { readFiledReceiptLines } from "./transaction-receipt.js";
 
 export type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 export type { ReceiptAdjustment, TillSaleLine } from "./receipt-lines.js";
@@ -253,14 +255,9 @@ export async function readSettledTicket(
   }
   /* v8 ignore stop */
 
-  const stored = await readStoredOrder(tx, workingOrderId);
-  const ticketLines = await receiptLines(
-    tx,
-    workingOrderId,
-    stored.gross,
-    stored.identities,
-    issued.saleId,
-  );
+  const ticketLines = (await wasReopened(tx, workingOrderId))
+    ? await readFiledReceiptLines(tx, issued.saleId)
+    : await billReceiptLines(tx, workingOrderId, issued.saleId);
 
   // Reads the already-filed record; never re-files.
   const filed = await backend.filedReceiptFor(tx, brandSaleId(issued.saleId));
@@ -314,6 +311,11 @@ export async function readSettledTicket(
           },
         }),
   };
+}
+
+async function billReceiptLines(tx: Transaction, workingOrderId: string, saleId: string) {
+  const stored = await readStoredOrder(tx, workingOrderId);
+  return receiptLines(tx, workingOrderId, stored.gross, stored.identities, saleId);
 }
 
 /**
@@ -371,11 +373,18 @@ export async function printSaleReceipt(
       await queueOwedOriginal(tx, deps.backend, cfg, workingOrderId, personId ?? null);
       return;
     }
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
     if (mode === "duplicate") {
-      await enqueueReceiptReprint(tx, cfg, ticket, existing.id, language, personId);
+      for (const copy of await readReceiptCopies(
+        deps.backend,
+        tx,
+        cfg,
+        workingOrderId,
+        existing.id,
+      ))
+        await enqueueReceiptReprint(tx, cfg, copy.ticket, copy.saleId, language, personId);
       return;
     }
+    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
     const printers = await saleReceiptLookup(tx, cfg, existing.id, printerLookup(tx, cfg.origin));
     const made = await enqueueOriginalReceipt(tx, cfg, ticket, existing.id, { personId, printers });
     // "not_queued" also covers a receipt that could not be built; only a missing printer is refused.

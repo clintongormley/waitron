@@ -51,14 +51,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "El compte calcula automàticament este menú tancat.",
     "gl-ES": "A conta calcula este menú automaticamente.",
   },
-  "set_menu.dish_on_reopened_bill": {
-    en: "A dish in a set menu could not be taken off a reopened bill.",
-    es: "No se pudo quitar de una cuenta reabierta un plato que va en un menú.",
-    "ca-ES": "No s’ha pogut treure d’un compte reobert un plat que forma part d’un menú tancat.",
-    "ca-ES-valencia":
-      "No s’ha pogut llevar d’un compte reobert un plat que forma part d’un menú tancat.",
-    "gl-ES": "Non se puido quitar dunha conta reaberta un prato que vai nun menú.",
-  },
   "sale.empty_basket": {
     en: "This order has no items.",
     es: "Este pedido no tiene artículos.",
@@ -1073,6 +1065,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill was corrected to zero",
     es: "Esta cuenta se corrigió a cero",
     "ca-ES": "El compte s’ha corregit a zero.",
+  },
+  "bill.changed_since_last_close": {
+    en: "This bill has changed since it was closed",
+    es: "Esta cuenta ha cambiado desde que se cerró",
+    "ca-ES": "El compte ha canviat des que es va tancar.",
+  },
+  "bill.not_reopened": {
+    en: "This bill has not been reopened",
+    es: "Esta cuenta no se ha reabierto",
+    "ca-ES": "El compte no s’ha reobert.",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",

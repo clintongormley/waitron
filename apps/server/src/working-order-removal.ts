@@ -260,17 +260,14 @@ export async function deleteDishes(
         )
     ).map(({ id }) => id),
   );
-  // Grouping counts a dish inside a set menu as still sold, so the menu would keep its charge.
-  if (filed.size > 0) {
-    const [inSetMenu] = await tx
-      .select({ id: workingOrderLines.id })
-      .from(workingOrderLines)
+  // Out of its set menu, so grouping leaves the kept dish alone and prices the menu without it.
+  if (filed.size > 0)
+    await tx
+      .update(workingOrderLines)
+      .set({ setMenuRole: null, setMenuLineId: null, setMenuPlace: null })
       .where(
         and(inArray(workingOrderLines.id, [...filed]), isNotNull(workingOrderLines.setMenuRole)),
-      )
-      .limit(1);
-    if (inSetMenu !== undefined) throw new AppError("set_menu.dish_on_reopened_bill", {});
-  }
+      );
   const gone = dishes.flatMap(({ id }) => (filed.has(id) ? [] : [id]));
   if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(tabId, gone));
   if (filed.size === 0) return;

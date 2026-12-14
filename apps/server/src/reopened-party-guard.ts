@@ -1,12 +1,20 @@
-import { and, eq, isNull } from "drizzle-orm";
-import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
+import { alias } from "drizzle-orm/sqlite-core";
+import { and, eq, exists, isNull, or } from "drizzle-orm";
+import {
+  billReopenings,
+  saleLineDishes,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { guardParty, partyFamily, requireOpenParty, type PartyCommand } from "./parties.js";
 import "./errors.js";
 
 /**
- * {@link guardParty}, which also admits a party that is not open when its bill `billId` is
- * reopened: reopening a bill leaves its closed party closed. The revision is checked either way.
+ * {@link guardParty}, which also admits a party that is not open for its bill `billId` that
+ * {@link isAdmittedInClosedParty} names: reopening a bill leaves its closed party closed, and a
+ * dish moved off it lands on a new open bill there. The revision is checked either way.
  */
 export async function guardReopenedBillParty(
   tx: Transaction,
@@ -14,7 +22,7 @@ export async function guardReopenedBillParty(
   command: Omit<PartyCommand, "operatorId">,
   { billId, bump }: { billId: string; bump?: boolean },
 ): Promise<void> {
-  const requiredState = (await isReopenedIn(tx, partyId, billId)) ? "any" : "open";
+  const requiredState = (await isAdmittedInClosedParty(tx, partyId, billId)) ? "any" : "open";
   await guardParty(tx, partyId, command, { bump, requiredState });
 }
 
@@ -24,7 +32,47 @@ export async function requireReopenedBillParty(
   partyId: string,
   billId: string,
 ): Promise<void> {
-  if (!(await isReopenedIn(tx, partyId, billId))) await requireOpenParty(tx, partyId);
+  if (!(await isAdmittedInClosedParty(tx, partyId, billId))) await requireOpenParty(tx, partyId);
+}
+
+const reopened = alias(workingOrders, "reopened");
+
+/** Whether the party's bill `billId` may be changed while its party is closed: it is reopened, or it
+ * is open and either a bill of the party is reopened or it holds a dish a filed sale row stands for,
+ * the bill a dish moved to off a reopened bill. */
+export async function isAdmittedInClosedParty(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+): Promise<boolean> {
+  if (await isReopenedIn(tx, partyId, billId)) return true;
+  const [bill] = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(
+      and(
+        eq(workingOrders.id, billId),
+        eq(workingOrders.partyId, partyId),
+        eq(workingOrders.status, "open"),
+        or(
+          exists(
+            tx
+              .select({ id: billReopenings.id })
+              .from(billReopenings)
+              .innerJoin(reopened, eq(reopened.id, billReopenings.workingOrderId))
+              .where(and(eq(reopened.partyId, partyId), isNull(billReopenings.closedAt))),
+          ),
+          exists(
+            tx
+              .select({ id: saleLineDishes.dishLineId })
+              .from(saleLineDishes)
+              .innerJoin(workingOrderLines, eq(workingOrderLines.id, saleLineDishes.dishLineId))
+              .where(eq(workingOrderLines.workingOrderId, billId)),
+          ),
+        ),
+      ),
+    );
+  return bill !== undefined;
 }
 
 /** Whether the party's bill `billId`, or with a null party the bill alone, was reopened and has not

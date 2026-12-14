@@ -19,6 +19,7 @@ import {
   type ShownLine,
 } from "./testing/reopened-bill-venue.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import {
   addSpecDishesToFullMenu,
   addSpecLunch,
@@ -555,6 +556,34 @@ describe("a bill whose earlier correction was by differences", () => {
       lines: [ESPRESSO],
     });
   });
+
+  it("files nothing more when its close is sent again", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await correctAsAdmin(receiptId, {
+      name: "Rice pot",
+      quantity: "1",
+      unitPrice: "10.00",
+      lineTotal: "10.00",
+      lineGross: "11.00",
+      correctsLineId: await receiptRow(receiptId, "Rice pot"),
+    });
+    await reopen(billId);
+    const rice = await dishOf(billId, "Rice pot");
+    await setLine(rice.id, { unitPriceGross: 2200, lineTotal: 2200 });
+    await add(billId, "Espresso");
+    const { saleId } = await close(billId);
+    expect((await corrective(saleId!)).restates).toBeNull();
+    const filed = () => run((tx) => tx.select({ id: sales.id }).from(sales));
+    const before = await filed();
+
+    await expect(close(billId)).rejects.toMatchObject({
+      code: "bill.not_reopened",
+      params: { workingOrderId: billId },
+    });
+
+    expect(await filed()).toEqual(before);
+  });
 });
 
 /** The corrected bill the restatement `saleId` prints: each row's name, discount and base taken,
@@ -658,6 +687,55 @@ describe("extras and rows priced together", () => {
 
     await reopen(billId);
     expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+  });
+
+  it("prints a later reopening's raise of an added set menu's extra as filed: a line of its own, outside the menu", async () => {
+    const lunch = await lunchMenu();
+    const { partyId, billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await reopen(billId);
+    const draft = await saveSetMenuDraft(
+      current.spec.venue,
+      { partyId, tabId: billId },
+      ...(["Soup", "Hake", "Lemonade"] as const).map((dish) => ({
+        menuItemId: lunch.items[dish],
+        menuVersionId: lunch.versionId,
+        setMenuId: lunch.menuId,
+        quantity: "1",
+        ...(dish === "Soup" ? { extras: [current.spec.bread] } : {}),
+      })),
+    );
+    await sendSpecDraft(current.spec, partyId, draft.id, "fire");
+    const first = await closedRestating(billId, receiptId);
+    await reopen(billId);
+    await setLine((await dishOf(billId, "Bread")).id, { unitPriceGross: 300, lineTotal: 300 });
+
+    const second = await closedRestating(billId, first.saleId);
+
+    expect(second.lines).toEqual([
+      line("Bread", "1", "10.00", "1.37", "1.50", { dishes: ["Soup"] }),
+    ]);
+    const { venue } = current.spec;
+    const ticket = await run((tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, second.saleId),
+    );
+    expect(
+      ticket.lines.map((row) => [row.descriptions["es-ES"], row.gross, row.parentLineNo ?? null]),
+    ).toEqual([
+      ["Rice pot", "11.00", null],
+      ["Soup", "3.29", null],
+      ["Bread", "1.50", 1],
+      ["Hake", "8.79", null],
+      ["Lemonade", "1.92", null],
+      ["Bread", "1.50", null],
+    ]);
+    expect({ total: ticket.total, vat: ticket.vatBreakdown }).toEqual({
+      total: "28.00",
+      vat: [
+        { rate: "10.00", base: "23.71", tax: "2.37" },
+        { rate: "21.00", base: "1.59", tax: "0.33" },
+      ],
+    });
   });
 
   it("takes a later reopening's lowering of an added set menu's extra alone off the extra", async () => {

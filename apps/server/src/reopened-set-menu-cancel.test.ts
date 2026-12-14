@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { menuItems } from "@waitron/menu";
+import { addSetMenuDishes, menuItems } from "@waitron/menu";
+import { kitchenCourses, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
-import { addDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
+import { addDecimal, centsToDecimal, decimalToCents, subtractDecimal } from "@waitron/shared";
 import { readLineCancellations } from "./line-service-state.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
@@ -13,8 +14,10 @@ import { fiscalRecordCount, inTx, seatedWith, send, type Answer } from "./testin
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import {
+  billRevisionOf,
   dishesOf,
   payInCash,
+  printBill,
   reopenInPlace,
   revisionOf,
   serve,
@@ -32,6 +35,9 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
+    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
     await inTx(venue, async (tx) => {
       const [tarta] = await tx
         .select({ menuId: menuItems.menuId, productId: menuItems.productId })
@@ -41,41 +47,6 @@ useVenueDb({
       await priceSetMenuDish(tx, { ...copy, fullMenuId: tarta!.menuId }, { aLaCarte: 2000 });
     });
   },
-});
-
-it("refuses cancelling all of a dish inside a set menu on a reopened bill, changing nothing", async () => {
-  const { partyId, tabId } = await seatedWith(venue, "Tarta", "Octopus");
-  expect((await dishesOf(venue, tabId)).map(({ name }) => name)).toContain("Daily menu");
-  await serve(venue, { partyId }, tabId);
-  await payInCash(venue, tabId, await inTx(venue, (tx) => storedOrderTotal(tx, tabId)));
-  await credit(venue, tabId, "2.73", "-3.00");
-  expect((await reopenInPlace(venue, tabId)).status).toBe(200);
-  const before = await dishesOf(venue, tabId);
-  const total = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
-  const records = fiscalRecordCount(venue);
-
-  const answer = await cancelItemHttp(
-    venue.db,
-    venue.app,
-    venue.supervisorTill,
-    tabId,
-    before.find(({ name }) => name === "Tarta")!.lineNo,
-    "1",
-    { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
-  );
-
-  expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
-    status: 409,
-    code: "set_menu.dish_on_reopened_bill",
-    params: {},
-  });
-  expect(await dishesOf(venue, tabId)).toEqual(before);
-  expect(await inTx(venue, (tx) => storedOrderTotal(tx, tabId))).toBe(total);
-  expect(fiscalRecordCount(venue)).toBe(records);
-  const [cancelled] = venue.db.all<{ count: number }>(
-    sql`select count(*) as count from line_service_cancellations`,
-  );
-  expect(cancelled!.count).toBe(0);
 });
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -248,4 +219,153 @@ it("groups a dish ordered after a kept dish into a new set menu, leaving the kep
   expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId))).toBe(
     centsToDecimal(menu.lineTotal + croquettes.lineTotal),
   );
+});
+
+it("takes a set menu's only course wholly off a reopened bill, the menu's charge with it, and the close files it", async () => {
+  const party = await seatedWith(venue, "Tarta", "House salad");
+  ok(await printBill(venue, party, party.tabId, true));
+  const receiptId = await inTx(venue, async (tx) => {
+    const [sale] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, party.tabId));
+    return sale!.id;
+  });
+  ok(await reopenInPlace(venue, party.tabId));
+  const tarta = await line(party.tabId, "Tarta");
+  expect(tarta).toMatchObject({ setMenuRole: "dish" });
+
+  ok(
+    await cancelItemHttp(
+      venue.db,
+      venue.app,
+      venue.supervisorTill,
+      party.tabId,
+      tarta.lineNo,
+      "1",
+      {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      },
+    ),
+  );
+
+  const salad = await line(party.tabId, "House salad");
+  expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
+    "Tarta",
+    "House salad",
+  ]);
+  expect(await line(party.tabId, "Tarta")).toMatchObject({
+    id: tarta.id,
+    lineTotal: 0,
+    setMenuRole: null,
+  });
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId))).toBe(
+    centsToDecimal(salad.lineTotal),
+  );
+  const closed = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${party.tabId}/close-reopened`,
+    { how: "print", expectedRevision: await billRevisionOf(venue, party.tabId) },
+  );
+  ok(closed);
+  const [corrective] = await inTx(venue, (tx) =>
+    tx
+      .select({ restates: sales.restatesSaleId, restatedTotal: sales.restatedTotal })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, receiptId)),
+  );
+  expect(corrective).toEqual({ restates: receiptId, restatedTotal: salad.lineTotal });
+});
+
+it("takes one course of a two-course set menu wholly off a reopened bill, and the close files it at the bill's fresh price", async () => {
+  await inTx(venue, async (tx) => {
+    const offered = async (name: string) =>
+      (
+        await tx
+          .select({ menuId: menuItems.menuId, productId: menuItems.productId })
+          .from(menuItems)
+          .where(eq(menuItems.id, venue.offerFor(name)))
+      )[0]!;
+    const steak = await offered("Steak");
+    const rice = await offered("Seafood rice");
+    const copy = await setMenuOnFullMenu(
+      tx,
+      steak.menuId,
+      steak.productId!,
+      "Two-course menu",
+      "40.00",
+    );
+    const [riceCourse] = await tx
+      .insert(kitchenCourses)
+      .values({ name: "Two-course menu rice course", displayOrder: 5 })
+      .returning({ id: kitchenCourses.id });
+    await tx
+      .update(products)
+      .set({ courseId: riceCourse!.id })
+      .where(eq(products.id, rice.productId!));
+    await addSetMenuDishes(tx, copy.menuId, [
+      { productId: rice.productId!, excludedVariantIds: [] },
+    ]);
+    await publishWorkingMenu(tx, steak.menuId);
+  });
+  const party = await seatedWith(venue, "Steak", "Seafood rice", "House salad");
+  ok(await printBill(venue, party, party.tabId, true));
+  const receiptId = await inTx(venue, async (tx) => {
+    const [sale] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, party.tabId));
+    return sale!.id;
+  });
+  ok(await reopenInPlace(venue, party.tabId));
+  const rice = await line(party.tabId, "Seafood rice");
+  expect(rice).toMatchObject({ setMenuRole: "dish" });
+  expect(await line(party.tabId, "Steak")).toMatchObject({ setMenuRole: "dish" });
+
+  ok(
+    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, party.tabId, rice.lineNo, "1", {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    }),
+  );
+
+  expect(await line(party.tabId, "Seafood rice")).toMatchObject({ id: rice.id, lineTotal: 0 });
+  expect(
+    (await dishesOf(venue, party.tabId)).map(({ name, lineTotal }) => [name, lineTotal]),
+  ).toEqual([
+    ["Steak", 2500],
+    ["Seafood rice", 0],
+    ["House salad", 1200],
+  ]);
+  const fresh = await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId));
+  expect(fresh).toBe("37.00");
+  const records = fiscalRecordCount(venue);
+  ok(
+    await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${party.tabId}/close-reopened`,
+      { how: "print", expectedRevision: await billRevisionOf(venue, party.tabId) },
+    ),
+  );
+  const correctives = await inTx(venue, (tx) =>
+    tx
+      .select({
+        restates: sales.restatesSaleId,
+        restatedTotal: sales.restatedTotal,
+        restatedVat: sales.restatedVatBreakdown,
+      })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, receiptId)),
+  );
+  expect(correctives).toEqual([
+    {
+      restates: receiptId,
+      restatedTotal: decimalToCents(fresh),
+      restatedVat: [{ rate: "10.00", base: "33.64", tax: "3.36" }],
+    },
+  ]);
+  expect(fiscalRecordCount(venue)).toBe(records + 1);
 });

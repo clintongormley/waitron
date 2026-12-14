@@ -32,6 +32,12 @@ import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
+import {
+  receiptCopiesOf,
+  receiptDocumentsOf,
+  receiptVersionOf,
+  type ReceiptCopy,
+} from "./receipt-version.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
 import { requireSession, assertRequestDevice, mayDeliverInvoice } from "./till-session.js";
 import { checkZones, gateZones } from "./zone-access.js";
@@ -174,8 +180,18 @@ export function mountTillSaleReceiptRoutes(
     return { receipt: state.receipt, withdrawn: state.receiptPrinterWithdrawn };
   }
 
-  /** The sale filed for working order `id`, once its zone is checked. */
+  /** The sale filed for working order `id`, its latest version once the bill was reopened
+   * ({@link receiptVersionOf}), once its zone is checked. */
   async function zonedSale(
+    tx: Transaction,
+    session: Parameters<typeof checkZones>[1],
+    id: string,
+  ): Promise<string> {
+    return receiptVersionOf(tx, id, await zonedOwnSale(tx, session, id));
+  }
+
+  /** The sale filed for working order `id`, once its zone is checked. */
+  async function zonedOwnSale(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
     id: string,
@@ -254,25 +270,48 @@ export function mountTillSaleReceiptRoutes(
       const request = { requestKey, personId: session.personId };
       if (body.medium === "print") {
         const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
-        const attempt = await withTransaction(deps.db, async (tx) =>
-          requestPrintDelivery(
+        const attempt = await withTransaction(deps.db, async (tx) => {
+          const cfg = requestCfg(deps.cfg, session);
+          const print = ({ saleId, readTicket }: ReceiptCopy) =>
+            requestPrintDelivery(
+              tx,
+              { backend: deps.backend, cfg },
+              { id: saleId, readTicket },
+              () => tillInvoicePrinters(tx, session),
+              { ...request, printerId, offerA4Retry: true },
+            );
+          const [version, ...corrections] = await receiptCopiesOf(
+            deps.backend,
             tx,
-            { backend: deps.backend, cfg: requestCfg(deps.cfg, session) },
-            { id: await zonedSale(tx, session, id), workingOrderId: id },
-            () => tillInvoicePrinters(tx, session),
-            { ...request, printerId, offerA4Retry: true },
-          ),
-        );
+            cfg,
+            id,
+            await zonedOwnSale(tx, session, id),
+            requestKey,
+          );
+          const attempt = await print(version!);
+          for (const copy of corrections) await print(copy);
+          return attempt;
+        });
         return c.json(attempt);
       }
       const recipient = requireRecipient(body.recipient);
-      const attempt = await withTransaction(deps.db, async (tx) =>
-        requestEmailDelivery(tx, await zonedSale(tx, session, id), {
-          ...request,
-          recipient,
-          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
-        }),
-      );
+      const attempt = await withTransaction(deps.db, async (tx) => {
+        const email = (saleId: string) =>
+          requestEmailDelivery(tx, saleId, {
+            ...request,
+            recipient,
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          });
+        const [version, ...corrections] = await receiptDocumentsOf(
+          tx,
+          id,
+          await zonedOwnSale(tx, session, id),
+          requestKey,
+        );
+        const attempt = await email(version!);
+        for (const saleId of corrections) await email(saleId);
+        return attempt;
+      });
       return c.json(attempt);
     }),
   );

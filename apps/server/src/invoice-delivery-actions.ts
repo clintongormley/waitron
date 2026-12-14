@@ -39,6 +39,7 @@ import {
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import type { ReceiptCopy } from "./receipt-version.js";
 
 type Request = { requestKey: string; personId: string };
 
@@ -75,7 +76,7 @@ export async function requestPrintDelivery(
     cfg: TradingContext;
     onReceiptCopy?: (copy: { saleId: string; printJobId: string }) => Promise<void>;
   },
-  sale: { id: string; workingOrderId: string | null },
+  sale: { id: string } & ({ workingOrderId: string | null } | Pick<ReceiptCopy, "readTicket">),
   offer: PrinterOffer,
   request: Request & { printerId: string; offerA4Retry?: boolean },
 ): Promise<InvoiceDeliveryAttempt> {
@@ -119,9 +120,11 @@ export async function requestPrintDelivery(
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, printer.id)));
   const ticket =
-    sale.workingOrderId === null
-      ? await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id)
-      : await readSettledTicket(deps.backend, tx, deps.cfg, sale.workingOrderId);
+    "readTicket" in sale
+      ? await sale.readTicket()
+      : sale.workingOrderId === null
+        ? await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id)
+        : await readSettledTicket(deps.backend, tx, deps.cfg, sale.workingOrderId);
   const bytes = await requireReceiptBytes(
     tx,
     deps.cfg,

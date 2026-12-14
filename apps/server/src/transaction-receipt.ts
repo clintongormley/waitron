@@ -166,6 +166,16 @@ async function printedLines(tx: Transaction, sale: typeof sales.$inferSelect) {
   };
 }
 
+/** The lines the receipt of sale `saleId` prints of its filed rows, as {@link readTransactionReceipt}
+ * prints them. */
+export async function readFiledReceiptLines(
+  tx: Transaction,
+  saleId: string,
+): Promise<Pick<TillSaleResult, "lines" | "billAdjustments">> {
+  const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+  return (await printedLines(tx, sale!)).lines;
+}
+
 export async function readTransactionReceipt(
   backend: FiscalBackend,
   tx: Transaction,

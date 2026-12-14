@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import {
+  billReopenings,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   ownCorrectivesOf,
@@ -12,12 +13,15 @@ import {
 } from "@waitron/db";
 import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import {
   listed,
+  owing,
   readBillTenderLines,
   readReceiptPayments,
   type TenderRefund,
 } from "./receipt-payments.js";
+import { readIssuedSales } from "./sale-due.js";
 import { readTenderBlock } from "./till-sale.js";
 
 type PaidSale = Pick<
@@ -131,6 +135,24 @@ export async function readSalePayments(
   settled: boolean,
 ): Promise<Pick<TillSaleResult, "tender" | "payments" | "owed">> {
   const saleId = brandSaleId(sale.id);
+  const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
+  if (bill !== undefined) {
+    const { workingOrderId } = bill;
+    return {
+      tender: await readTenderBlock(tx, bill.saleId, workingOrderId),
+      ...(await readReceiptPayments(tx, bill.saleId, workingOrderId, bill.settled)),
+      // Its settlement was for the total before the close, which may have raised it.
+      ...(bill.settled
+        ? owing(
+            await stillOwedOnIssuedBill(
+              tx,
+              workingOrderId,
+              (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!.amountDue,
+            ),
+          )
+        : {}),
+    };
+  }
   const receiptId =
     sale.counterpartyTaxId === null || sale.correctsSaleId !== null
       ? saleId
@@ -162,4 +184,29 @@ export async function readSalePayments(
     ...own,
     ...listed([...(own.payments ?? []), ...advanceLines]),
   };
+}
+
+/** For a correction a reopened bill's close filed, that bill and its own sale, which hold the
+ * bill's payments, and whether that sale is settled. */
+async function reopenedBillFiling(
+  tx: Transaction,
+  correctionId: SaleId,
+): Promise<{ workingOrderId: string; saleId: SaleId; settled: boolean } | undefined> {
+  const [bill] = await tx
+    .select({
+      workingOrderId: billReopenings.workingOrderId,
+      saleId: sales.id,
+      settlementId: saleSettlements.id,
+    })
+    .from(billReopenings)
+    .innerJoin(sales, eq(sales.workingOrderId, billReopenings.workingOrderId))
+    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .where(eq(billReopenings.correctiveSaleId, correctionId));
+  return bill === undefined
+    ? undefined
+    : {
+        workingOrderId: bill.workingOrderId,
+        saleId: brandSaleId(bill.saleId),
+        settled: bill.settlementId !== null,
+      };
 }

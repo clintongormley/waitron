@@ -1,18 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billReopenings, sales, taxpayer } from "@waitron/db";
+import { billReopenings, printJobs, sales, taxpayer } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
-import { statusOf, inTx, seatedWith } from "./testing/bill-venue.js";
+import { statusOf, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { replaceRefused } from "./testing/customer-fix.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
-import { payInCash, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  payInCash,
+  printed,
+  reopenInPlace,
+} from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 
 let venue: OrderVenue;
@@ -177,5 +183,46 @@ describe("the change since a full invoice was last closed", () => {
     await expect(change(billId)).rejects.toThrow(
       `bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
     );
+  });
+});
+
+describe("Print on a reopened full invoice's deliveries", () => {
+  it("prints its latest version, then each correction by differences filed after it", async () => {
+    const { billId, invoiceId } = await fullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+    const closed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/close-reopened`,
+      { how: "unchanged", expectedRevision: await billRevisionOf(venue, billId) },
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const correctionId = await correct(invoiceId, "5.00", "by differences");
+    venue.db.run(
+      sql`update devices set invoice_printer_id = ${venue.printerId} where id = ${venue.deviceId}`,
+    );
+    const was = venue.db.select({ id: printJobs.id }).from(printJobs).all();
+
+    const printing = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/sales/${billId}/deliveries`,
+      {
+        medium: "print",
+        printerId: venue.printerId,
+        requestKey: randomUUID(),
+      },
+    );
+
+    expect(printing.status, JSON.stringify(printing.json)).toBe(200);
+    const added = venue.db
+      .select({ id: printJobs.id, saleId: printJobs.saleId })
+      .from(printJobs)
+      .orderBy(sql`${printJobs}.rowid`)
+      .all()
+      .filter((job) => !was.some(({ id }) => id === job.id));
+    expect(added.map(({ saleId }) => saleId)).toEqual([invoiceId, correctionId]);
   });
 });

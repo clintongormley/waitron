@@ -34,6 +34,11 @@ import {
   usedInvoiceDelivery,
   usedReceiptLookup,
 } from "./staged-invoice-printer.js";
+import {
+  isAdmittedInClosedParty,
+  isReopenedIn,
+  requireReopenedBillParty,
+} from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -87,6 +92,8 @@ export async function endMeal(
   operatorId: string,
   device: DeviceBinding | null,
 ): Promise<EndedMeal> {
+  // A closed party is admitted for its open bill: one reopened, or one a dish moved to off it.
+  const partyState = (await isAdmittedInClosedParty(tx, partyId, req.billId)) ? "any" : "open";
   return runServiceCommand(
     tx,
     { kind: "party", partyId },
@@ -103,13 +110,13 @@ export async function endMeal(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
       await deps.backend.refuseUntilRecordable(tx, reading);
-      await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
+      await checkPartyRevision(tx, partyId, req.expectedPartyRevision, partyState);
       const bill = await readFamilyBill(tx, partyId, req.billId);
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
       await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
       await refuseUnansweredCopiedBill(tx, [req.billId]);
-      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
+      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, partyState);
       await requireBillEditors(
         tx,
         [req.billId],
@@ -117,6 +124,8 @@ export async function endMeal(
         parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
       );
       await assertBillHasNoUnsent(tx, req.billId);
+      if (await isReopenedIn(tx, null, req.billId))
+        throw new AppError("bill.reopened", { workingOrderId: req.billId });
       if ((await readIssuedSales(tx, [req.billId])).has(req.billId))
         throw new AppError("meal_end.already_issued", { workingOrderId: req.billId });
       if (!billOwes(bill))
@@ -194,6 +203,8 @@ export async function endMeal(
         ...(fallback !== undefined && { fallback }),
       };
     },
+    undefined,
+    (inner, id) => requireReopenedBillParty(inner, id, req.billId),
   );
 }
 
