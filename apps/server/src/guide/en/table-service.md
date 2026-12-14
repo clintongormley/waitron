@@ -821,8 +821,8 @@ Send or remove the unsent dishes before taking the next payment.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
-On a narrow Tables screen, tap a table on **Map**, or its row in **List** that shows **Not sent**, to
-reopen your unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes
+On a narrow Tables screen, tap a table on **Map**, or, in **List**, its row that shows **Not sent**,
+to reopen your unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes
 are saved only on this device, or when Tables could not refresh. For tables pushed together, the
 shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
 use **✎** to return to any table where you have unsent dishes.
@@ -983,7 +983,6 @@ Enter to show it. Home and End reach the first and last choices. Escape closes t
 
 If the menu is open on a handheld, tap **Order** first. Tap the home icon at the top of the order to
 return to Tables, or to Counter if you opened the order there.
-On Tables, use **Not sent** or a table shortcut to pick up another draft.
 
 Tap **⋮**, then the table name in the first row to open the table menu. The heading shows the table
 and seating time. **Guests** shows the guest count and **Name the party** shows the saved name.

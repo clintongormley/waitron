@@ -869,7 +869,7 @@ los platos sin enviar antes de cobrar de nuevo.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
-En una pantalla estrecha, toca una mesa en **Mapa**, o su fila en **Lista** que muestra **Sin enviar**,
+En una pantalla estrecha, toca una mesa en **Mapa** o, en **Lista**, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la
 vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
 Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.
@@ -1042,7 +1042,6 @@ Escape cierra la lista.
 
 Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca el icono de la casa
 arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde allí.
-En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro pedido.
 
 Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El
 encabezado muestra la mesa y la hora a la que se sentaron los clientes. **Comensales** muestra el
