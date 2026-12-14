@@ -1876,7 +1876,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Otro dispositivo tiene ahora ese hardware.",
     "ca-ES": "Un altre dispositiu té ara aquest equipament.",
     "ca-ES-valencia": "Un altre dispositiu té ara eixe equipament.",
-    "gl-ES": "Agora ten ese equipo outro dispositivo.",
+    "gl-ES": "Outro dispositivo ten agora ese equipamento.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",

@@ -18,9 +18,9 @@ their full text.
   with Dashboard Devices once Dashboard has Galician device labels. Check same-name built-in and
   custom access roles wherever their labels appear once Dashboard has the four Galician role names.
   In the release build, check Counter wording for invoice limits, email-to-print fallback, payments
-  and refunds, and run the [sign-in, reload and sale checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  and refunds, and run the [pairing, sign-in, reload and sale checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   Replace both fallback page and export action names in deferred-payment help when Dashboard
-  Sales & takings gains Galician.
+  Sales & takings gains Galician. The till’s catalogue check requires Galician for new wording.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
   display name and check the picker before offering the Basque interface.
