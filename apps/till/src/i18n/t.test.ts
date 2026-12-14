@@ -93,6 +93,15 @@ it("explains why the box cannot record a sale while its clock is unconfirmed in 
 
 it.each([
   ["bill_pay.quiet_amount", "Por pagar"],
+  ["paid.back_to", "Volve a {place}"],
+  ["paid.counter_back_order", "Volve a {place}"],
+  ["paid.counter_back", "Volve ao Mostrador"],
+  ["counter.floor_back", "Volve ao Mostrador"],
+  ["expo.back", "Volve ao Mostrador"],
+  ["station.back", "Volve ao Mostrador"],
+  ["bill_pay.retry", "Téntao de novo"],
+  ["card.retry", "Téntao de novo"],
+  ["sale.error", "Non se puido completar a solicitude. Téntao de novo."],
   ["bill_pay.tendered", "Efectivo recibido"],
   ["bill_pay.tendered_short", "O importe é inferior ao total do pagamento."],
   ["invoice.pay_printed_on", "Imprímese en {printer}"],
