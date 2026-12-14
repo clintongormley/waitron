@@ -19,9 +19,10 @@ export function deductedBySql(sale: SQL): SQL {
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
  * an advance's it took off; less each completed refund of its own tenders made for no correction;
- * plus each received bill payment no tender names, net of its completed refunds. A refund made for
- * a correction that has not filed is still counted as kept, as the sale's total still holds it.
- * An advance's own tender sits on the advance's sale, so the advance is not counted twice.
+ * plus each received bill payment no tender names and that paid no advance, net of its completed
+ * refunds. A refund made for a correction that has not filed is still counted as kept, as the
+ * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
+ * total has already taken off; a booking's payment is the one an advance's tender does not name.
  */
 export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // A correction opens only on a settled sale, and Give money back on a full invoice opens it on
@@ -41,7 +42,8 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
       select sum(kb.applied_amount) from refunds kb
       where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)
     from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received'
-      and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)))`;
+      and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
+      and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', each without

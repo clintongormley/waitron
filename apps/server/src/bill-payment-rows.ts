@@ -42,19 +42,30 @@ export interface PaymentMoney {
 /** Each payment with what its completed refunds leave of it; `refunds` may hold refunds of other
  * payments, and in other states. A payment that paid an advance (`advances`) holds what is left of
  * the advance, and its tip less the tips given back from its tender, so an advance given back
- * through Correct invoice stops holding money. */
+ * through Correct invoice stops holding money. Any other payment's tip is also less the tips of
+ * the completed refunds `refunds` lists under it by `paymentId` from the tender it became. */
 export function moneyOf(
   rows: readonly PaymentRow[],
-  refunds: readonly RefundMoney[],
+  refunds: readonly (RefundMoney & { paymentId?: string })[],
   advances: ReadonlyMap<string, AdvancePaymentMoney>,
 ): PaymentMoney[] {
   return rows.map((row) => {
     const net = netOfRefunds(row, refunds);
     const advance = advances.get(row.id);
+    const tipBackFromTender =
+      advance?.tipGivenBack ??
+      refunds
+        .filter(
+          (refund) =>
+            refund.paymentId === row.id &&
+            refund.billPaymentId === null &&
+            refund.state === "completed",
+        )
+        .reduce((sum, refund) => sum + refund.tipAmount, 0);
     return {
       row,
       netApplied: advance?.left ?? centsToDecimal(net.applied),
-      netTip: centsToDecimal(net.tip - (advance?.tipGivenBack ?? 0)),
+      netTip: centsToDecimal(net.tip - tipBackFromTender),
     };
   });
 }

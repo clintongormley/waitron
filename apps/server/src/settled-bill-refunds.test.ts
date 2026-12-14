@@ -12,9 +12,10 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { computeDailyClose } from "@waitron/reporting";
-import { businessDayAt } from "@waitron/shared";
+import { businessDayAt, saleId as brandSaleId } from "@waitron/shared";
 import { findPaymentByBillPayment } from "@waitron/payments";
-import { readBillBalance } from "./bill-balance.js";
+import { type BillBalance, readBillBalance } from "./bill-balance.js";
+import { readReceiptPayments } from "./receipt-payments.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -167,6 +168,26 @@ describe("a refund of a payment on a settled bill", () => {
     expect(venue.card.refundCalls.filter((call) => call.refundId === rows[0]!.id)).toHaveLength(1);
   });
 
+  it("a card refund the provider fails leaves the whole €30 still to refund", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+
+    const answer = await refund(tabId, cardId, "10.00");
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      refund: { paymentId: cardId, state: "failed" },
+      balance: { status: "settled", outstanding: "0.00" },
+    });
+    const card = (answer.json.balance as BillBalance).payments.find(
+      (payment) => payment.id === cardId,
+    );
+    expect(card).toMatchObject({
+      refunds: [expect.objectContaining({ state: "failed" })],
+      refundable: { applied: "30.00", tip: "0.00" },
+    });
+  });
+
   it("refuses a refund on a reopened bill", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await reopenInPlace(venue, tabId)).status).toBe(200);
@@ -204,6 +225,28 @@ describe("a settled bill a refund left owing", () => {
     });
     expect(fiscalRecordCount(venue)).toBe(filed);
     expect(Number(await cashTakenToday())).toBe(cashBefore + 10);
+  });
+
+  it("after €10 cash its receipt owes nothing, and €4 of that cash given back leaves it owing €4", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    const [sale] = await inTx(venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, tabId)),
+    );
+    const receiptOwed = async () =>
+      (await inTx(venue, (tx) => readReceiptPayments(tx, brandSaleId(sale!.id), tabId, true))).owed;
+    expect(await receiptOwed()).toBe("10.00");
+
+    const cashId = await pay(tabId, "cash", "10.00");
+    expect(await receiptOwed()).toBeUndefined();
+
+    const back = await refund(tabId, cashId, "4.00");
+    expect(back.status, JSON.stringify(back.json)).toBe(200);
+    expect(back.json).toMatchObject({
+      refund: { paymentId: cashId, state: "completed", appliedAmount: "4.00" },
+      balance: { status: "settled", outstanding: "4.00", overpaid: "0.00" },
+    });
+    expect(await receiptOwed()).toBe("4.00");
   });
 
   it("records an unpaid departure for the €10 it owes, filing nothing", async () => {

@@ -65,8 +65,14 @@ async function payByCardWithTip(billId: string, applied: string, tip: string): P
   return (paid.json.payment as { id: string }).id;
 }
 
-/** A completed refund of `applied` cents through the tender the bill's sale took for `paymentId`. */
-async function refundThroughTender(paymentId: string, applied: number): Promise<void> {
+/** A refund, completed unless `state` says otherwise, of `applied` and `tip` cents through the tender the bill's sale took for
+ * `paymentId`. */
+async function refundThroughTender(
+  paymentId: string,
+  applied: number,
+  tip = 0,
+  state: "completed" | "failed" = "completed",
+): Promise<void> {
   await inTx(venue, async (tx) => {
     const [tender] = await tx
       .select({ id: tenders.id, saleId: tenders.saleId })
@@ -79,14 +85,16 @@ async function refundThroughTender(paymentId: string, applied: number): Promise<
       submissionId: randomUUID(),
       fingerprint: "f",
       appliedAmount: applied,
-      tipAmount: 0,
+      tipAmount: tip,
       reason: "error",
       authorizedBy: venue.operatorId,
       requestedBy: venue.operatorId,
       source: venue.cfg.origin.source,
       deviceId: venue.cfg.origin.deviceId,
-      state: "completed",
-      completedAt: new Date().toISOString(),
+      state,
+      ...(state === "completed"
+        ? { completedAt: new Date().toISOString() }
+        : { failedAt: new Date().toISOString() }),
     });
   });
 }
@@ -176,6 +184,21 @@ describe("a closed bill's money", () => {
     expect(balance.payments[0]).toMatchObject({
       refundable: { applied: "30.00", tip: "3.00" },
       refundableWithoutOwing: "3.00",
+    });
+  });
+
+  it("counts a tip given back through the tender out of the bill's tips as well as the payment's", async () => {
+    const billId = await printedWine();
+    const paymentId = await payByCardWithTip(billId, "30.00", "3.00");
+    await refundThroughTender(paymentId, 0, 300, "failed");
+    await refundThroughTender(paymentId, 0, 300);
+
+    const balance = await balanceOf(billId);
+
+    expect(balance).toMatchObject({ status: "settled", outstanding: "0.00", tips: "0.00" });
+    expect(balance.payments[0]).toMatchObject({
+      refundable: { applied: "30.00", tip: "0.00" },
+      refundableWithoutOwing: "0.00",
     });
   });
 

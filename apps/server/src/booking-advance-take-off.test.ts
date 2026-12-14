@@ -16,6 +16,7 @@ import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -140,6 +141,29 @@ describe("Take off a booking's payment", () => {
     expect(record).toMatchObject({ total: "400.00", vatTotal: "36.36" });
     expect(record.breakdown).toEqual([["10.00", "363.64", "36.36"]]);
     expect(await statusOf(billId)).toBe("settled");
+  });
+
+  it("E2 closed: the bill reads paid, not the booking's €1,000 over, and its payments give back nothing without it owing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pay(billId, "card", "400.00")).status).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
+
+    expect((await inTx(venue, (tx) => closedBillMoney(tx, [billId]))).get(billId)).toEqual({
+      kept: 40000,
+      owed: 0,
+    });
+    const balance = await getBillBalance(venue, billId, { now: new Date() });
+    expect(balance).toMatchObject({
+      total: "1400.00",
+      received: "1400.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    const booking = balance.payments.find((payment) => payment.method === "booking_advance");
+    const card = balance.payments.find((payment) => payment.method === "card");
+    expect(booking).toMatchObject({ refundableWithoutOwing: "0.00" });
+    expect(card).toMatchObject({ refundableWithoutOwing: "0.00" });
   });
 
   it("after Take off, readPaymentsByBill counts the payment and the bill owes 400.00", async () => {
