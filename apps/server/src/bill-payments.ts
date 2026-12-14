@@ -75,6 +75,7 @@ import {
   HOLDING_STATES,
 } from "./bill-payment-rows.js";
 import { type BillBalance, readBillBalance } from "./bill-balance.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import type {
   SettledBill,
   BillPaymentAsk,
@@ -161,7 +162,11 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   if (order.status !== "open" && order.status !== "placed")
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
-  if (order.status === "open") return { ...order, status: "open" };
+  if (order.status === "open") {
+    if (await isReopenedIn(tx, null, workingOrderId))
+      throw new AppError("bill.reopened", { workingOrderId });
+    return { ...order, status: "open" };
+  }
   if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
   const held = await readHeld(tx, [workingOrderId]);
   return { ...order, status: "placed", held, invoiced: true };

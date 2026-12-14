@@ -44,6 +44,7 @@ import {
 import { combineParties } from "./testing/table-action-fixture.js";
 import { closingEditsForTest, partyRevision } from "./testing/party-close-fixture.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { CANCEL_REASON, cancelItemRequest, reasonIdOf } from "./testing/cancel-line.js";
 
 import { outstandingOf } from "./bill-payment-money.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -1381,5 +1382,31 @@ describe("Find a bill's owed and counter bills", () => {
       new Set([held, presented, waiting, left.tabId]),
     );
     expect((await ids({})).has(seated.tabId)).toBe(true);
+  });
+});
+
+describe("Find a bill on a bill reopened in place", () => {
+  it("totals its live lines, not its receipt", async () => {
+    const party = await seatedWith(venue, "Tarta", "Croquettes");
+    await store.db
+      .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+    await splitFixture.printed(venue, party);
+    const receipt = await inTx(venue, (tx) => readFindBill(tx, party.tabId));
+    const reopened = await splitFixture.reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const croquettes = (await splitFixture.dishesOf(venue, party.tabId)).find(
+      (line) => line.name === "Croquettes",
+    )!;
+    const { path, body } = await cancelItemRequest(store.db, party.tabId, croquettes.lineNo, "1", {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    });
+    const cancelled = await send(venue.app, venue.supervisorTill, "POST", path, body);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+
+    const read = await inTx(venue, (tx) => readFindBill(tx, party.tabId));
+
+    expect(receipt).toMatchObject({ total: "28.00" });
+    expect(read).toMatchObject({ total: "18.00", paid: "0.00", stillOwed: "18.00" });
   });
 });

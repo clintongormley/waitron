@@ -30,6 +30,7 @@ import {
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -1226,5 +1227,53 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const { supplyDay, record } = await filedFor(venue, billId);
     expect(supplyDay).toBe("2026-11-25");
     expect(record).toEqual({ operationDate: "2026-11-25", issueDate: "2026-11-26" });
+  });
+});
+
+describe("a bill reopened in place and left owing less than it was paid", () => {
+  /** A 20.00 bill of two Croquettes paid by card, reopened, and one Croquettes cancelled. */
+  async function reopenedOverpaid() {
+    const party = await seatedWith(venue, "Croquettes", "Croquettes");
+    const paymentId = await take(party.tabId, "card", "20.00");
+    const reopened = await reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, party.tabId, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    return { billId: party.tabId, paymentId };
+  }
+
+  function written() {
+    return venue.db.all(sql`select
+      (select count(*) from sales) as sales,
+      (select count(*) from refunds) as refunds,
+      (select group_concat(id || ':' || applied || ':' || tip, ',') from bill_payments) as payments`)[0];
+  }
+
+  it("refuses keeping the excess as a tip, writing nothing", async () => {
+    const { billId } = await reopenedOverpaid();
+    const before = { written: written(), records: fiscalRecordCount(venue) };
+
+    const kept = await keepAsTip(billId, "10.00", "10.00");
+
+    expect({ status: kept.status, code: kept.json.code }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+    });
+    expect({ written: written(), records: fiscalRecordCount(venue) }).toEqual(before);
+    expect(await statusOf(venue, billId)).toBe("open");
+  });
+
+  it("refuses giving the excess back, writing nothing", async () => {
+    const { billId, paymentId } = await reopenedOverpaid();
+    const before = { written: written(), records: fiscalRecordCount(venue) };
+
+    const given = await giveBack(billId, paymentId, "10.00", randomUUID(), { asManager: true });
+
+    expect({ status: given.status, code: given.json.code }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+    });
+    expect({ written: written(), records: fiscalRecordCount(venue) }).toEqual(before);
+    expect(await statusOf(venue, billId)).toBe("open");
   });
 });

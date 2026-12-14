@@ -65,6 +65,7 @@ import {
 } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingContext } from "./trading-context.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { withWriteUndone } from "./undone-write.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import {
@@ -161,7 +162,8 @@ export async function discountableRevision(
 }
 
 /** The revision of `orderId` while it is a bill whose held discounts may change without writing
- * its lines: open, or placed with no sale (plan A1621 D23 point 2); else `tab.not_open`. */
+ * its lines: open with no sale or reopened, or placed with no sale (plan A1621 D23 point 2); else
+ * `tab.not_open`. */
 export async function heldDiscountBillRevision(tx: Transaction, orderId: string): Promise<number> {
   const [order] = await tx
     .select({ status: workingOrders.status, revision: workingOrders.revision })
@@ -172,7 +174,11 @@ export async function heldDiscountBillRevision(tx: Transaction, orderId: string)
     .from(sales)
     .where(eq(sales.workingOrderId, orderId))
     .limit(1);
-  if (order === undefined || (order.status !== "open" && order.status !== "placed") || sale) {
+  if (
+    order === undefined ||
+    (order.status !== "open" && order.status !== "placed") ||
+    (sale !== undefined && !(order.status === "open" && (await isReopenedIn(tx, null, orderId))))
+  ) {
     throw new AppError("tab.not_open", { tabId: orderId });
   }
   return order.revision;
