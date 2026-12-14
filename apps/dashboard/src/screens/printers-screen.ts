@@ -318,9 +318,6 @@ export class PrintersScreen extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
       }
-      .office-printer-edit wt-input[name="printer-detail-name"] {
-        --wt-field-max-width: none;
-      }
       [hidden] {
         display: none;
       }
@@ -3228,11 +3225,12 @@ export class PrintersScreen extends LitElement {
       a4 && this.canManage && this.detailEdit?.id === a4.id
         ? this.#detailEditErrors(a4.id, false)
         : undefined;
+    const showEditor = editing || a4Errors !== undefined;
     return html`<wt-modal
-      size=${editing ? "compact" : "standard"}
-      class=${editing ? nothing : a4Errors ? "office-printer-edit" : "printer-details-window"}
+      size=${showEditor ? "compact" : "standard"}
+      class=${showEditor ? nothing : "printer-details-window"}
       data-test="printer-details-modal"
-      heading=${editing || a4Errors ? t("printers.edit_printer") : (p?.name ?? a4?.name ?? nothing)}
+      heading=${showEditor ? t("printers.edit_printer") : (p?.name ?? a4?.name ?? nothing)}
       aria-label=${p || a4 ? nothing : t("printers.list_title")}
       .open=${this.selectedPrinterId !== null && this.editingPrinter === null}
       .opener=${this.#detailsOpener}

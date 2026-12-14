@@ -15999,7 +15999,7 @@ describe("one table for every printer", () => {
     edit.click();
     await flush(el);
     expect(location.pathname).toBe(href);
-    expect.soft(detailsHeading(el)).toBe(t("printers.edit_printer"));
+    expect(detailsHeading(el)).toBe(t("printers.edit_printer"));
     const field = inDetails(
       el,
       "wt-input[name=printer-detail-name]",
