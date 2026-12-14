@@ -269,7 +269,7 @@ async function signedHeaders(app: Hono, personId: string, pin: string) {
   };
 }
 
-it("only lists active people the signed-in manager can set a PIN for", async () => {
+it("lets the signed-in manager set the first PIN for a pending colleague", async () => {
   const app = mountApp();
   const [manager, administrator, pending, colleague] = await seedPersons(suite.db, [
     { displayName: `Manager ${randomUUID()}`, role: "manager", pinHash: hashPin("1234") },
@@ -288,20 +288,25 @@ it("only lists active people the signed-in manager can set a PIN for", async () 
     hasPin: false,
   });
   expect(rows.map((row: { personId: string }) => row.personId)).not.toContain(administrator!.id);
-  expect(rows.map((row: { personId: string }) => row.personId)).not.toContain(pending!.id);
+  expect(rows).toContainEqual({
+    personId: pending!.id,
+    displayName: pending!.displayName,
+    firstNames: pending!.firstNames,
+    hasPin: false,
+  });
   const refusal = await app.request("/api/session/manager-pin", {
     method: "PUT",
     headers,
     body: JSON.stringify({ personId: administrator!.id, pin: "2468" }),
   });
   expect(await refusal.json()).toMatchObject({ error: { code: "person.holds_more" } });
-  const pendingRefusal = await app.request("/api/session/manager-pin", {
+  const saved = await app.request("/api/session/manager-pin", {
     method: "PUT",
     headers,
     body: JSON.stringify({ personId: pending!.id, pin: "2468" }),
   });
-  expect(pendingRefusal.status).toBe(401);
-  expect(await pendingRefusal.json()).toMatchObject({ error: { code: "person.not_found" } });
+  expect(saved.status).toBe(204);
+  await signedHeaders(app, pending!.id, "2468");
 });
 
 it("replaces the PIN with no mail transport and ends the colleague's old till session", async () => {

@@ -39,6 +39,7 @@ import {
   ensureBuiltInRoles,
   defaultPermissionsFor,
   persons,
+  setManagerPin,
   webauthnCredentials,
 } from "@waitron/identity";
 import { mediaImages, uploadImage } from "@waitron/media";
@@ -692,6 +693,68 @@ describe("Management API staff + session routes", () => {
     await expect(login(app, STAFF_EMAIL, "a replacement password")).resolves.toMatch(
       /^waitron_management_session=/,
     );
+  });
+
+  it("sets a first dashboard password by code after a manager sets the invitee's PIN", async () => {
+    const { managerId } = await setupVenue();
+    const sent: Parameters<MailSink>[0][] = [];
+    const app = mountApp(async (message) => {
+      sent.push(message);
+      return "sent";
+    });
+    const email = "invitee@example.test";
+    const cookie = await login(app, "owner@example.test", "dashPass123");
+    const invited = await app.request("/management-api/staff", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(invitationBody("Invitee", email)),
+    });
+    expect(invited.status).toBe(201);
+    const { id: personId } = (await invited.json()) as { id: string };
+    await app.flushMail();
+    const token = new URL(sent[0]!.actionUrl).searchParams.get("token");
+    expect(token).toBeTruthy();
+    const pinHash = fixturePinHash("4321");
+    await withTransaction(suite.db, (tx) =>
+      setManagerPin(tx, { actorId: managerId, personId, pinHash }),
+    );
+
+    const roster = await app.request("/management-api/staff", { headers: { cookie } });
+    expect(await roster.json()).toContainEqual(
+      expect.objectContaining({ personId, status: "active" }),
+    );
+    const complete = (body: Record<string, unknown>) =>
+      app.request("/management-api/account-actions/complete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const oldInvitation = await complete({
+      token,
+      purpose: "invitation",
+      password: PASSWORD,
+      pin: "1234",
+    });
+    expect(oldInvitation.status).toBe(400);
+    expect(await oldInvitation.json()).toMatchObject({ error: { code: "account_action.invalid" } });
+
+    expect((await requestReset(app, email)).status).toBe(202);
+    await app.flushMail();
+    expect(sent[1]).toMatchObject({
+      purpose: "password_reset",
+      email,
+      code: expect.stringMatching(/^\d{6}$/),
+    });
+    const saved = await complete({
+      purpose: "password_reset",
+      email,
+      code: sent[1]!.code,
+      password: PASSWORD,
+    });
+    expect(saved.status).toBe(200);
+    await login(app, email);
+    const [person] = await suite.db.select().from(persons).where(eq(persons.id, personId));
+    expect(person?.pinHash).toBe(pinHash);
   });
 
   it.each([0, 5])(
