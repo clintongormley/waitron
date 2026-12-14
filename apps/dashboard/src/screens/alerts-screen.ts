@@ -34,7 +34,7 @@ import {
   openFilingCaseIds,
   renderAlertMessage,
   severityLabel,
-  sourceLabel,
+  sourceBesideArea,
   unbrokenAlertTime,
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
@@ -87,14 +87,18 @@ export class AlertsScreen extends LitElement {
         inline-size: max-content;
         max-inline-size: 40cqi;
       }
+      /* At their own width up to their cap, so the alert's words are what narrows when the open
+         table shrinks to its box. */
       wt-data-table::part(alert-area) {
         display: block;
+        inline-size: max-content;
         min-inline-size: min-content;
         max-inline-size: max(8ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
         overflow-wrap: normal;
       }
       wt-data-table::part(alert-since) {
         display: block;
+        inline-size: max-content;
         min-inline-size: min-content;
         max-inline-size: max(5ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
         overflow-wrap: normal;
@@ -200,7 +204,7 @@ export class AlertsScreen extends LitElement {
   };
 
   #alertCell(alert: AlertView, caseLink: FilingCaseLink | undefined): TemplateResult {
-    const from = sourceLabel(alert);
+    const from = sourceBesideArea(alert);
     return html`<span part="alert-message"
       >${renderAlertMessage(
         alert,
@@ -234,7 +238,7 @@ export class AlertsScreen extends LitElement {
       caseLink === undefined ? "" : fill(caseLink.message, { case: t("alerts.filing_case") }),
       hasAlertMessage(alert.code) ? "" : alert.code,
       severityLabel(alert.severity),
-      sourceLabel(alert),
+      sourceBesideArea(alert),
     ].join(" ");
   }
 
@@ -356,6 +360,7 @@ export class AlertsScreen extends LitElement {
             filtersClearAllLabel=${t("table.filters_clear_all")}
             filtersCloseLabel=${t("table.filters_close")}
             searchable
+            wrap-to-fit
             searchLabel=${t("alerts.search_open")}
             data-test="open-alerts-table"
             viewKey="waitron.alerts.open.table"

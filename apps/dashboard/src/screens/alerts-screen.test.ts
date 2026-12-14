@@ -1,6 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { NavigationGuard } from "@waitron/ui/src/navigation-guard.js";
 import {
   cleanupWidgets,
@@ -211,6 +212,63 @@ describe("dashboard-alerts-screen", () => {
     },
   );
 
+  it.each([1060, 948])(
+    "fits the Spanish wide table in its box with every Since time on one line and uncovered at %d px",
+    async (width) => {
+      today("2026-12-13T12:30:00Z");
+      setLocale("es-ES");
+      const device = { source: "device", deviceId: "dev-bar1", deviceName: "Bar 1" } as const;
+      const alerts: AlertView[] = [
+        { ...open, ...device, screen: "check-card-payments", since: "2026-12-13T11:00:00.000Z" },
+        {
+          key: "backup.stream_stopped",
+          kind: "ongoing",
+          code: "backup.stream_stopped",
+          params: { reason: "supervisor_failed" },
+          severity: "error",
+          since: "2026-12-13T07:30:00.000Z",
+          area: "backup",
+          screen: "backup",
+        },
+        {
+          ...open,
+          key: "incident:h1",
+          code: "payment.reconcile_held",
+          params: { count: 2 },
+          severity: "warning",
+          since: "2026-12-12T22:00:00.000Z",
+          screen: "check-card-payments",
+          source: "payment_check",
+        },
+      ];
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts }) }),
+        canOpen: () => true,
+      });
+      el.style.inlineSize = `${width}px`;
+      await flush(el);
+      await expectLayout(el, width);
+      await document.fonts.ready;
+
+      const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!;
+      const scroll = table.shadowRoot!.querySelector(".scroll")!;
+      expect(scroll.scrollWidth, "the table fits its box").toBe(scroll.clientWidth);
+      const shown = [...rows(el, "open-alerts-table")];
+      expect(shown.map((row) => shownText(row.querySelector('[part="alert-since"]')!))).toEqual([
+        "Hoy 11:00",
+        "Hoy 07:30",
+        "Ayer 22:00",
+      ]);
+      for (const row of shown) {
+        const since = row.querySelector('[part="alert-since"]')!;
+        const [time] = drawn(since, /\S[^]*\S/g);
+        expect(time!.lines, time!.text).toBe(1);
+        const actions = row.lastElementChild!.getBoundingClientRect();
+        expect(time!.rects.at(-1)!.right, time!.text).toBeLessThanOrEqual(actions.left);
+      }
+    },
+  );
+
   it.each([
     ["es-ES", "fiscal", "Facturación AEAT", "Ayer 12:00"],
     ["ca-ES", "invoice_delivery", "Enviament de factures", "Ahir 12:00"],
@@ -375,38 +433,51 @@ describe("dashboard-alerts-screen", () => {
     expect(broken).toEqual([]);
   });
 
-  it("names the device an alert came from, or its source when no device raised it", async () => {
-    await widePage();
-    const onDevice: AlertView = {
-      ...open,
-      source: "device",
-      deviceId: "d1",
-      deviceName: "Till 1",
-    };
-    const fromFiling: AlertView = {
-      ...open,
-      key: "incident:i3",
-      code: "fiscal.registro_rechazado",
-      params: {},
-      area: "fiscal",
-      source: "fiscal_filing",
-      deviceId: null,
-      deviceName: null,
-    };
-    const api = stubApi({
-      listAlerts: vi.fn().mockResolvedValue({
-        visible: true,
-        alerts: [onDevice, fromFiling],
-      } satisfies AlertsResponse),
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
-    await flush(el);
-    const [deviceRow, jobRow] = rows(el, "open-alerts-table");
-    expect(deviceRow!.textContent).toContain("Till 1");
-    // The area column also reads "Tax filing", so only the alert cell shows the source.
-    expect(jobRow!.querySelector('[part="alert-message"]')!.textContent).toContain("· Tax filing");
-    expect(jobRow!.textContent).not.toContain("fiscal_filing");
-  });
+  it.each([
+    ["en-GB", "Till 1", "Problem · Payment check", "Problem"],
+    ["es-ES", "Till 1", `Problema · ${es["source.payment_check"]}`, "Problema"],
+  ])(
+    "names the device or job an alert came from, but not a job that is its area (%s)",
+    async (locale, device, checkLine, filingLine) => {
+      await widePage();
+      setLocale(locale);
+      const onDevice: AlertView = {
+        ...open,
+        source: "device",
+        deviceId: "d1",
+        deviceName: "Till 1",
+      };
+      const fromCheck: AlertView = { ...open, key: "incident:i4", source: "payment_check" };
+      const fromFiling: AlertView = {
+        ...open,
+        key: "incident:i3",
+        code: "fiscal.registro_rechazado",
+        params: {},
+        area: "fiscal",
+        source: "fiscal_filing",
+        deviceId: null,
+        deviceName: null,
+      };
+      const api = stubApi({
+        listAlerts: vi.fn().mockResolvedValue({
+          visible: true,
+          alerts: [onDevice, fromCheck, fromFiling],
+        } satisfies AlertsResponse),
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+      await flush(el);
+      const [deviceRow, checkRow, filingRow] = rows(el, "open-alerts-table");
+      const cell = (row: Element) => row.querySelector<HTMLElement>('[part="alert-message"]')!;
+      expect(cell(deviceRow!).textContent).toContain(device);
+      expect(cell(checkRow!).innerText.split("\n").at(-1)).toBe(checkLine);
+      // The Area column names the filing already, in each language's own words for it.
+      expect(cell(filingRow!).innerText.split("\n").at(-1)).toBe(filingLine);
+      expect(filingRow!.querySelector('[part="alert-area"]')!.textContent).toBe(
+        t("alerts.area.fiscal"),
+      );
+      expect(filingRow!.textContent).not.toContain("fiscal_filing");
+    },
+  );
 
   for (const [test, viewKey, choices, hidden, hiddenLabel] of [
     [
