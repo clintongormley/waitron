@@ -750,7 +750,7 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
       expect(text(totals()!.querySelector<HTMLElement>("[data-bill-received]"))).toContain(
         formatMoney("20.00", currentLocale()),
       );
-      expect(backLabel(el)).toBe(t("tab.counter"));
+      expect(backLabel(el)).toBe("z1");
 
       topBar(el).shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
 

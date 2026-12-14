@@ -154,7 +154,7 @@ describe("the device's equipment, chosen from More", () => {
       getDeviceEquipment: vi.fn().mockResolvedValue(initial),
       ...overrides,
     });
-    await toCounter(el);
+    await toCounter(el, false);
     expect(equipmentDialog(el)).toBeNull();
     await openEquipmentFromMore(el);
     await flush(el);
@@ -867,7 +867,7 @@ describe("the device's equipment, chosen from More", () => {
       .mockResolvedValueOnce(initial)
       .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const { el } = await mountApp({ getDeviceEquipment });
-    await toCounter(el);
+    await toCounter(el, false);
     await openEquipmentFromMore(el);
     await flush(el);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
@@ -1091,7 +1091,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentOn("held", R1)),
       setDeviceEquipment,
     });
-    await toCounter(el);
+    await toCounter(el, false);
     await openEquipmentFromMore(el);
     await flush(el);
     const list = equipmentDialog(el)!;
@@ -1363,7 +1363,8 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(tenderPay(el).defaultReaderId).toBe(R1.id);
     expect(tenderPay(el).activeReaders.map((reader) => reader.name)).toEqual([R1.name]);
     const identityReads = getDeviceIdentity.mock.calls.length;
-
+    c.backToCounter();
+    await flush(el);
     await openEquipmentFromMore(el);
     await flush(el);
     emit(equipmentDialog(el)!, "equipment-change", {
@@ -1377,6 +1378,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     emit(equipmentDialog(el)!, "close");
     await flush(el);
 
+    await startCounterBasket(el);
     expect(tenderPay(el).cardProvider).toBe("stripe_terminal");
     expect(tenderPay(el).activeReaders.map(({ id, name }) => ({ id, name }))).toEqual([R2]);
     expect(tenderPay(el).defaultReaderId).toBe(R2.id);
@@ -1461,7 +1463,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       getDeviceEquipment,
       setDeviceEquipment: vi.fn().mockResolvedValue(equipmentOn("held", R2)),
     });
-    await toCounter(el);
+    await toCounter(el, false);
     await openEquipmentFromMore(el);
     await flush(el);
     emit(equipmentDialog(el)!, "equipment-change", {
@@ -1476,7 +1478,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     getDeviceEquipment.mockResolvedValue(equipmentOn("held", R2));
     await poll(el);
     await poll(el);
-
+    await startCounterBasket(el);
     expect(tenderPay(el).activeReaders.map((reader) => reader.id)).toEqual([R2.id]);
     expect(tenderPay(el).cardProvider).toBe("stripe_terminal");
   });
@@ -1551,7 +1553,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: BAR.id }),
       getDeviceEquipment,
     });
-    await toCounter(el);
+    await toCounter(el, false);
     await poll(el);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
     await openProfileFromMore(el);
@@ -1640,7 +1642,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: BAR.id }),
       getDeviceEquipment,
     });
-    await toCounter(el);
+    await toCounter(el, false);
     await openProfileFromMore(el);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
@@ -1654,6 +1656,8 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     await startCounterBasket(el);
     expect(tenderPay(el).activeReaders).toEqual([]);
 
+    counter(el)!.backToCounter();
+    await flush(el);
     getDeviceEquipment.mockRejectedValue(new TypeError("Failed to fetch"));
     await openEquipmentFromMore(el);
     await flush(el);
@@ -1708,7 +1712,7 @@ describe("switching the device's profile from More", () => {
       },
       theme,
     );
-    const c = await toCounter(el);
+    const c = await toCounter(el, false);
     await openProfileFromMore(el);
     await flush(el);
     return { el, c };
@@ -2114,7 +2118,7 @@ describe("switching the device's profile from More", () => {
     const { el } = await mountApp({
       getDeviceIdentity: vi.fn().mockResolvedValue({ ...identity, approvedProfiles: [COUNTER] }),
     });
-    await toCounter(el);
+    await toCounter(el, false);
     expect(await profileButtonInMore(el)).toBeNull();
   });
 
@@ -2314,8 +2318,8 @@ describe("switching the device's profile from More", () => {
       listDefaultZoneOffers,
       listZoneOffers: vi.fn((zoneId: string) => offersIn(zoneId, `menu-${zoneId}`)),
     });
-    await toCounter(el);
-    emit(counter(el)!, "counter-zone-selected", { zoneId: "zone-terrace" });
+    await toCounter(el, false);
+    emit(counter(el)!, "counter-zone-selected", { zoneId: "zone-terrace", counterFloor: true });
     await flush(el);
     expect(counter(el)!.selectedServiceZoneId).toBe("zone-terrace");
     await openProfileFromMore(el);
@@ -2372,7 +2376,7 @@ describe("switching the device's profile from More", () => {
     it("appears and goes as a poll reads approvals added and taken away", async () => {
       offered = [COUNTER];
       const { el } = await mountApp({ getDeviceIdentity: identityReader() });
-      await toCounter(el);
+      await toCounter(el, false);
       expect(await profileButtonInMore(el)).toBeNull();
 
       offered = [COUNTER, BAR];
@@ -2389,7 +2393,7 @@ describe("switching the device's profile from More", () => {
       const { el } = await mountApp({ getDeviceIdentity: identityReader() });
       await flush(el);
       offered = [COUNTER];
-      await toCounter(el);
+      await toCounter(el, false);
       await flush(el);
       expect(await profileButtonInMore(el)).toBeNull();
     });
@@ -2399,7 +2403,7 @@ describe("switching the device's profile from More", () => {
       const { el } = await mountApp({ getDeviceIdentity: identityReader() });
       await flush(el);
       offered = [COUNTER];
-      await toCounter(el);
+      await toCounter(el, false);
       await flush(el);
       expect(await profileButtonInMore(el)).toBeNull();
 

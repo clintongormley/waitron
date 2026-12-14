@@ -1206,6 +1206,8 @@ describe("the remembered default and the session", () => {
     api.menuState.mockResolvedValue(state([BREAKFAST, LUNCH]));
 
     counter(el).store.removeLine(0);
+    counter(el).backToCounter();
+    await flush(el);
     const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
     await userEvent.click(menu.querySelector<HTMLElement>(".profile")!);
     await flush(el);

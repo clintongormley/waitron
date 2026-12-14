@@ -10,6 +10,7 @@ import {
 import { cleanupWidgets, mountWidget, openTillMore, servedMenus } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { themeLabels } from "./widgets/theme-chooser.js";
+import { emit } from "../test/till-app-fixture.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
@@ -210,7 +211,13 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   );
   await flush(el);
   const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  const shell = el.shadowRoot!.querySelector<TillShell>("till-shell")!;
+  expect(shell.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeVisible();
+  // Select the zone without the list to exercise the dirty basket guard with More still present.
+  emit(shell, "counter-zone-selected", { zoneId: "zone-counter" });
+  await vi.waitFor(() => expect(counter.counterFloor).toBe(false));
   counter.store.addProduct(coffee, "1");
+  expect(counter.store.lines.map((line) => line.product.id)).toEqual(["cafe"]);
   // The counter basket is not a scope the language change asks about, so a staged edit stands
   // in for the unsaved work it does ask about.
   const coordinator = leaveCoordinatorFor(counter)!;
@@ -227,7 +234,6 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   staged = "Typed";
   scope.changed();
   await flush(el);
-  const shell = el.shadowRoot!.querySelector<TillShell>("till-shell")!;
   await shell.updateComplete;
   expect(shell.shadowRoot!.querySelector("header wt-theme-chooser")).toBeNull();
   await openTillMore(shell, "phone");

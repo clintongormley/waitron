@@ -674,6 +674,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(clockIn()).toBeNull();
 
     counter.store.clear();
+    counter.backToCounter();
     await flush(el);
     expect(clockIn()).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-clock-in-screen")).toBeNull();
