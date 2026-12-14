@@ -269,7 +269,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
   });
 
-  it("files every dish cancelled off a placed bill as one correction by differences to zero", async () => {
+  it("files every dish cancelled off a placed bill as one correction by differences to zero, settling it so the table can finish", async () => {
     const party = await printedBill("Tarta", "Croquettes");
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
@@ -301,8 +301,10 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await reopeningsOf(party.tabId)).toEqual([
       expect.objectContaining({ closedHow: "printed", correctiveSaleId: correctives[0]!.id }),
     ]);
-    expect(await bill(party.tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
     expect(await owing(party.tabId)).toEqual({ amountDue: "0.00", owed: "0.00" });
+    expect(filed()).toEqual({ sales: was.sales + 1, records: was.records + 1 });
+    await finishTable(venue, party);
   });
 
   it("files nothing more when a close that filed is sent again", async () => {

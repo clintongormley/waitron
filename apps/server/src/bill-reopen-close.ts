@@ -77,8 +77,9 @@ export async function closeReopenedBill(
     .set({ status: reopening.statusBefore, settledAt: reopening.settledAtBefore })
     .where(eq(workingOrders.id, billId));
   if (reopening.partyId !== null) await bumpPartyRevision(tx, reopening.partyId);
+  // A bill closed owing nothing, with nothing paid, settles as Pay settles a zero bill.
   if (reopening.statusBefore === "placed")
-    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId);
+    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId, { closeZero: true });
   return { correctiveSaleId };
 }
 
