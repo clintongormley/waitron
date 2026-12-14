@@ -1564,12 +1564,14 @@ describe("printer configuration tabs", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
     await flush(el);
 
-    const menu = q(el, "[data-test=edit-printer-p9]")!.closest("dashboard-row-actions")!;
+    const edit = q(el, "a[data-test=edit-printer-p9]")!;
+    expect(edit?.getAttribute("href")).toBe("/printers/view/printers/printer/p9/editor/edit");
+    const menu = edit.closest("dashboard-row-actions")!;
     const trigger = menu.shadowRoot!.querySelector("button")!;
     await userEvent.click(trigger);
     await userEvent.keyboard("{Tab}{Enter}");
     await flush(el);
-    expect(location.pathname).toBe("/printers/view/printers/printer/p9");
+    expect(location.pathname).toBe("/printers/view/printers/printer/p9/editor/edit");
     expect(q(el, '[name="printer-detail-name"]')).not.toBeNull();
   });
 
@@ -5430,19 +5432,25 @@ it.each([
 );
 
 it("opens the details form from a printer row's Edit action", async () => {
+  history.replaceState(null, "", "/printers/view/printers");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
   await selectTab(el, "printers");
-  const edit = q(el, "[data-test=edit-printer-p1]")!;
+  const edit = q(el, "a[data-test=edit-printer-p1]")!;
+  expect(edit?.getAttribute("href")).toBe("/printers/view/printers/printer/p1/editor/edit");
   const menu = edit.closest("dashboard-row-actions")!;
   const trigger = menu.shadowRoot!.querySelector("button")!;
   await userEvent.click(trigger);
   await userEvent.keyboard("{Tab}{Enter}");
   await flush(el);
-  expect(location.pathname).toBe("/printers/view/printers/printer/p1");
+  expect(location.pathname).toBe("/printers/view/printers/printer/p1/editor/edit");
   expect(q(el, '[name="printer-detail-name"]')).not.toBeNull();
   expect(inputFocused(el, '[name="printer-detail-name"]')).toBe(true);
   expect(q(el, "[data-test=edit-printer-modal]")).toBeNull();
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+  await expect.poll(() => detailsOpen(el)).toBe(false);
+  await expect.poll(() => trigger.matches(":focus")).toBe(true);
 });
 
 it("shows system-switched-off printers without manual on/off controls", async () => {
@@ -15973,9 +15981,15 @@ describe("one table for every printer", () => {
   });
 
   it("opens an A4 printer's details in edit mode from the row menu's Edit", async () => {
-    const { el } = await mountTable();
-    q(el, "[data-test=edit-page-printer-pp2]")!.click();
+    const { el } = await mountTable({
+      listPagePrinters: vi.fn().mockResolvedValue([pageRow({ id: "pp/2", name: "Back office" })]),
+    });
+    const edit = q(el, 'a[data-test="edit-page-printer-pp/2"]')!;
+    const href = "/printers/view/printers/printer/pp%2F2/editor/edit";
+    expect(edit?.getAttribute("href")).toBe(href);
+    edit.click();
     await flush(el);
+    expect(location.pathname).toBe(href);
     expect(detailsHeading(el)).toBe("Back office");
     const field = inDetails(
       el,
@@ -17121,9 +17135,11 @@ describe("the printer details' footer and its one Edit form", () => {
     });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=edit-printer-p1]")!.click();
+    const edit = q(el, "a[data-test=edit-printer-p1]")!;
+    expect(edit?.getAttribute("href")).toBe("/printers/view/printers/printer/p1/editor/edit");
+    edit.click();
     await flush(el);
-    expect(location.pathname).toBe("/printers/view/printers/printer/p1");
+    expect(location.pathname).toBe("/printers/view/printers/printer/p1/editor/edit");
     expect(q(el, "[data-test=save-printer-details]")).not.toBeNull();
     expect(q(el, "[data-test=printer-section-status]")).toBeNull();
     expect(inputFocused(el, '[name="printer-detail-name"]')).toBe(true);

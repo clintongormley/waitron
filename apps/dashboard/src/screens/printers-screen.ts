@@ -41,6 +41,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-notice.js";
+import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import "../widgets/row-actions.js";
 import { canViewPrintout, PrintQueuePreview, reprintNotice } from "./print-queue-preview.js";
 import {
@@ -2886,16 +2887,7 @@ export class PrintersScreen extends LitElement {
 
   #printerActions(p: Printer): TemplateResult {
     return html`<dashboard-row-actions .label=${fill("printers.row_actions", { name: p.name })}>
-      <wt-button
-        icon="menu-edit"
-        data-test=${`edit-printer-${p.id}`}
-        @click=${(event: Event) => {
-          const button = event.currentTarget as HTMLElement;
-          this.#showPrinterStatus(p.id, this.#rowMenuButton(button) ?? button);
-          this.#openDetailEdit(p.id, this.#savedEditValues(p));
-        }}
-        >${t("action.edit_dialog")}</wt-button
-      >
+      ${this.#printerEditLink(p.id, `edit-printer-${p.id}`)}
       <wt-button
         icon="menu-print"
         data-test=${`print-test-page-${p.id}`}
@@ -2958,6 +2950,29 @@ export class PrintersScreen extends LitElement {
   }
 
   #detailsOpener: HTMLElement | null = null;
+
+  #printerEditLink(id: string, test: string): TemplateResult {
+    return itemEditLink({
+      test,
+      href: `${printerAddress("printers", id)}/editor/edit`,
+      disabled: false,
+      content: t("action.edit_dialog"),
+      open: (link) => void this.#openPrinterEditLink(id, this.#rowMenuButton(link) ?? link),
+    });
+  }
+
+  async #openPrinterEditLink(id: string, opener: HTMLElement): Promise<void> {
+    this.#listRefusals.clear();
+    if (id !== this.selectedPrinterId) this.#resetPrinterSections();
+    this.#detailsOpener = opener;
+    this.selectedPrinterId = id;
+    await this.#printerHistory.writeStep(
+      id,
+      { dashboard: "printers", view: "printers", editor: "edit", step: null },
+      { start: true },
+    );
+    this.#restorePrinterTarget();
+  }
 
   #showPrinterStatus(id: string, opener: HTMLElement | null): void {
     this.#listRefusals.clear();
@@ -3828,16 +3843,7 @@ export class PrintersScreen extends LitElement {
   #pagePrinterRowActions(row: PagePrinterRow): TemplateResult {
     const pages = this.#testPages;
     return html`<dashboard-row-actions .label=${fill("printers.row_actions", { name: row.name })}>
-      <wt-button
-        icon="menu-edit"
-        data-test=${`edit-page-printer-${row.id}`}
-        @click=${(event: Event) => {
-          const button = event.currentTarget as HTMLElement;
-          this.#showPrinterStatus(row.id, this.#rowMenuButton(button) ?? button);
-          this.#openDetailEdit(row.id, { name: row.name, host: "", port: "" });
-        }}
-        >${t("action.edit_dialog")}</wt-button
-      >
+      ${this.#printerEditLink(row.id, `edit-page-printer-${row.id}`)}
       <wt-button
         icon="menu-print"
         data-test=${`print-test-page-${row.id}`}
