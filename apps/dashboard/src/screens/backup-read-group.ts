@@ -31,16 +31,15 @@ export class BackupReadReport {
 }
 
 /**
- * The Backups page's reads that failed because the box could not be reached, once two or more have:
- * one failed-load panel at the top of the page stands for them all and its Try again repeats exactly
+ * The Backups page's reads that failed because the box could not be reached, one or more: one
+ * failed-load panel at the top of the page stands for them all and its Try again repeats exactly
  * those reads. A read that failed for its own reason keeps its own panel.
  */
 export class BackupReadGroup implements ReactiveController {
   readonly #down = new Set<BackupRead>();
   /** Held from Try again until every read it repeated has settled, so the one panel stays one. */
-  #retrying: readonly BackupRead[] | null = null;
-  /** Once shown, the panel stays until none of its reads is left, so Try again is drawn again where it was. */
-  #grouped: readonly BackupRead[] = [];
+  #retrying = false;
+  #shown: readonly BackupRead[] = [];
 
   constructor(
     private readonly host: ReactiveControllerHost,
@@ -66,19 +65,18 @@ export class BackupReadGroup implements ReactiveController {
 
   hostUpdate(): void {
     if (this.#retrying) return;
-    const down = READS.filter((read) =>
+    this.#shown = READS.filter((read) =>
       read === "status" ? isUnreachableReadError(this.statusError()) : this.#down.has(read),
     );
-    this.#grouped = down.length > 1 || (this.#grouped.length > 0 && down.length > 0) ? down : [];
   }
 
   /** Whether `read`'s own failed-load panel gives way to the one panel. */
   hides(read: BackupRead): boolean {
-    return this.#grouped.includes(read);
+    return this.#shown.includes(read);
   }
 
   notice() {
-    return this.#grouped.length
+    return this.#shown.length
       ? html`<div class="card read-failed" data-test="backup-reads-failed">
           ${dashboardReadNotice({ code: "connection.failed" }, this.retry)}
         </div>`
@@ -86,13 +84,12 @@ export class BackupReadGroup implements ReactiveController {
   }
 
   readonly retry = (): Promise<unknown> => {
-    const reads = this.#grouped;
-    this.#retrying = reads;
-    // A retry that throws becomes a rejection, so Try again is never left held.
+    this.#retrying = true;
+    // Each retry runs inside a promise, so a retry that throws cannot hold Try again.
     return Promise.allSettled(
-      reads.map((read) => new Promise((resolve) => resolve(this.retries[read]()))),
+      this.#shown.map((read) => new Promise((resolve) => resolve(this.retries[read]()))),
     ).finally(() => {
-      this.#retrying = null;
+      this.#retrying = false;
       this.host.requestUpdate();
     });
   };

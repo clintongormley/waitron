@@ -1220,16 +1220,16 @@ describe("the status watcher's read alerts", () => {
       return { api, el };
     }
 
-    it("keeps the bucket copy's own failure apart from the status's unreachable read, and Try again reads only the status", async () => {
+    it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {
       const { api, el } = await mountReads({
         getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
         getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
       });
       expect(failedPanels(el)).toEqual([
-        `status: ${unreachable()}`,
+        `page: ${unreachable()}`,
         `stream: ${t("stream.settings_load_error")}`,
       ]);
-      q(el, "[data-first-read-retry]")!.click();
+      groupRetry(el)!.click();
       await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
       await flush(el);
       expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
@@ -1298,8 +1298,8 @@ describe("the status watcher's read alerts", () => {
         getStreamSettings: vi.fn().mockRejectedValue(down),
       });
       expect(failedPanels(el)).toEqual([
+        `page: ${unreachable()}`,
         `status: ${t("backup.status_load_error")} ${codeMessage("connection.failed")}`,
-        `stream: ${unreachable()}`,
       ]);
     });
 
@@ -1406,7 +1406,7 @@ describe("the status watcher's read alerts", () => {
       expect(failedPanels(el)).toEqual([]);
     });
 
-    it("leaves the screen undrawn while the cards' reads keep failing because the box cannot be reached", async () => {
+    it("leaves the screen undrawn while the cards' reads fail again the same way when retried", async () => {
       const fails = () => Promise.reject({ code: "connection.failed" });
       const getStreamSettings = vi.fn(fails);
       const getRecoveryPackStatus = vi.fn(fails);
