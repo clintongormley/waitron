@@ -112,7 +112,7 @@ export type KitchenTicket = {
     }
 );
 
-/** `combined` prints identical entries as one `N x`, `separate` prints one entry per unit. */
+/** `combined` prints identical entries as one `N ×`, `separate` prints one entry per unit. */
 export type KitchenTicketGrouping = TicketGrouping;
 
 function allergyLabels(block: KitchenAllergyBlock, language: KitchenLanguage) {
