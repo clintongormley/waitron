@@ -1235,7 +1235,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (Patterns, "Choosing one"): `~/waitron-campaign-e/receipts/a1949/own-receipt-choice/look/r6/`
   `keypad-390-*`, `pay-390-*` and `confirmation-*` (#5781), except that Pay and its confirmation
   start on Part payment and drop the caption "Receipt for this amount" and its star, as the keypad
-  already does (owner, 13 Dec, A2031, #5960).
+  already does (owner, 13 Dec, A2031, #5960). On the Counter, **An amount** opens the same keypad
+  screen as a table's (`keypad-390-*` above) from three places: Pay on the Counter order (docked
+  beside the order); the amount still owed after a card reader takes less than it was asked for,
+  with the reader's ask and take in one line above the question and the rest filled in; and a
+  printed, partly paid table bill reopened from Find a bill (full screen). Only the subtitle's bill
+  name differs ("Counter · €35.00 to pay", "Ana · €70.00 to pay"). After a part payment from any of
+  them, the Counter shows the part-paid Paid screen, as a table does, whose Back reads **Counter** as
+  in the Counter Paid frame (**Find a bill** when Pay was opened from Find a bill), while Pay's own
+  Back keeps the zone ("Counter · {zone}"): **Pay the rest · {amount}**, **Another amount** and
+  **Back to** the same place. An unprinted parked Counter bill keeps its own form until A1988-2.
+  (Owner, 9 Dec: "there should be no distinction between a counter and a table bill", cohesive Pay
+  review point 7; the watcher cleared the three entries and Paid, 14 Dec 03:32 and 04:13; A2031,
+  #6000.)
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
