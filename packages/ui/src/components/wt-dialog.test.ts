@@ -3783,6 +3783,44 @@ test("with a drawing set, the window's foot shows the message once, 8 px above i
   expect(places()).toEqual(before);
 });
 
+test("with a drawing set, a window marked footer-message-as-line keeps its foot's red line", async () => {
+  drawFootMessages();
+  const el = (await mount(`<wt-dialog heading="Approve" footer-message-as-line>
+    <p>Enter your PIN</p>
+    <wt-form-actions slot="footer"><button slot="cancel">Back</button><button>Authorise</button></wt-form-actions>
+  </wt-dialog>`)) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = "Wrong PIN.";
+  await actions.updateComplete;
+  await el.updateComplete;
+  const line = el.shadowRoot!.querySelector(".footer > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("Wrong PIN.");
+  expect(boxesIn(el)).toHaveLength(0);
+  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
+});
+
+test("turning footer-message-as-line on and off redraws a message already shown, with no change of text", async () => {
+  drawFootMessages();
+  const el = (await footed("<p>Enter your PIN</p>", "Wrong PIN.")) as unknown as WtDialog;
+  const line = () => el.shadowRoot!.querySelector(".footer > .form-message[role=alert]");
+  expect(boxesIn(el)).toHaveLength(1);
+  expect(line()).toBeNull();
+
+  el.footerMessageAsLine = true;
+  await el.updateComplete;
+  expect(line()!.textContent).toBe("Wrong PIN.");
+  expect(boxesIn(el)).toHaveLength(0);
+  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
+
+  el.footerMessageAsLine = false;
+  await el.updateComplete;
+  expect(boxesIn(el)).toHaveLength(1);
+  expect(boxesIn(el)[0]!.textContent!.trim()).toBe("Wrong PIN.");
+  expect(line()).toBeNull();
+});
+
 test("a long drawn message in a one-line window is capped at the room above the foot, scrolls by keyboard, and leaves every button pressable", async () => {
   drawFootMessages();
   const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
