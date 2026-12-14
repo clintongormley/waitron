@@ -433,16 +433,20 @@ export class ClockWait<Selected extends { status: "selected" }> {
    * thrown for the page to show.
    */
   async setFromDevice(send: (proposal: unknown) => Promise<unknown>): Promise<boolean> {
-    this.#device = { status: "sending" };
+    const pending = { status: "sending" } as const;
+    this.#device = pending;
     this.#host.requestUpdate();
     let answer: Awaited<ReturnType<typeof sendDeviceClock>>;
     try {
       answer = await sendDeviceClock(send);
     } catch (error) {
-      this.#device = undefined;
-      this.#host.requestUpdate();
+      if (this.#device === pending) {
+        this.#device = undefined;
+        this.#host.requestUpdate();
+      }
       throw error;
     }
+    if (this.#device !== pending) return false;
     if (answer.status === "set") this.#setHere = true;
     this.#device = answer.status === "set" || answer.reason !== "agrees" ? answer : undefined;
     this.#host.requestUpdate();
@@ -476,6 +480,16 @@ export class ClockWait<Selected extends { status: "selected" }> {
     return renderWait(words, this.#countdown, this.#minuteTaken);
   }
 
+  showDeviceCorrection(): void {
+    this.#answered = true;
+    this.#host.requestUpdate();
+  }
+
+  deviceError(words: ClockWords): string | undefined {
+    const device = this.#device;
+    return device?.status === "refused" ? deviceRefusal(words, device.reason) : undefined;
+  }
+
   renderProblem(
     words: ClockWords,
     clock: HourClockDecision | undefined,
@@ -483,23 +497,20 @@ export class ClockWait<Selected extends { status: "selected" }> {
     timeZone: string,
     setClock?: () => void,
     confirm?: { press: () => void; busy: boolean },
-    shown: { named?: ZoneNaming; note?: string } = {},
+    shown: { named?: ZoneNaming; note?: string; comparisonInDialog?: boolean } = {},
   ) {
     const device = this.#device;
     const problem = renderClockProblem(
-      this.#problem,
+      shown.comparisonInDialog ? undefined : this.#problem,
       this.#setHere ? { ...words, later: words.laterAfterSet } : words,
       clock,
       {
         answered: this.#answered,
-        answer: () => {
-          this.#answered = true;
-          this.#host.requestUpdate();
-        },
+        answer: () => this.showDeviceCorrection(),
         device: {
           set: setClock,
           sending: device?.status === "sending",
-          line: device?.status === "refused" ? deviceRefusal(words, device.reason) : undefined,
+          line: this.deviceError(words),
         },
         confirm,
       },
@@ -621,7 +632,7 @@ export function renderClockProblem(
   return nothing;
 }
 
-const middle = (reading: { lowerMs: number; upperMs: number }) =>
+export const middle = (reading: { lowerMs: number; upperMs: number }) =>
   (reading.lowerMs + reading.upperMs) / 2;
 
 /**

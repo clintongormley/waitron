@@ -9,7 +9,7 @@ afterEach(() => {
   hosts.splice(0).forEach((h) => h.remove());
 });
 for (const theme of ["light", "dark"] as const)
-  for (const locale of ["en", "es"] as const)
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia"] as const)
     it(`${theme} ${locale} hour review and PDF controls fit and expose accessible names`, async () => {
       const previous = [innerWidth, innerHeight];
       try {
@@ -153,10 +153,10 @@ for (const theme of ["light", "dark"] as const)
                 )!,
               );
             };
+            const clock = () => el.shadowRoot!.querySelector("wt-box-time-dialog");
+            const choice = (action: string) =>
+              clock()?.shadowRoot!.querySelector<HTMLElement>(`[data-box-time=${action}]`);
             const marker = {
-              confirm: "clock-confirm",
-              refused: "clock-refused",
-              answered: "server-correct",
               "second-clock": "clock-wait",
               waiting: "remaining",
               later: "minute-not-later",
@@ -168,29 +168,35 @@ for (const theme of ["light", "dark"] as const)
             await vi.waitFor(() =>
               expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull(),
             );
-            if (state === "confirm")
-              await vi.waitFor(() =>
-                expect(el.shadowRoot!.querySelector("[data-test=clock-confirm]")).not.toBeNull(),
-              );
-            else if (state !== "review") {
+            const comparing = state === "confirm" || state === "refused" || state === "answered";
+            if (state !== "review") {
               await checked();
-              await vi.waitFor(() =>
-                expect(
-                  el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-                    "[data-test=compare]",
-                  )?.disabled,
-                ).toBe(false),
-              );
-              await click("compare");
-              await vi.waitFor(() =>
-                expect(el.shadowRoot!.querySelector(`[data-test=${marker[state]}]`)).not.toBeNull(),
-              );
+              if (state === "refused" || state === "answered" || state === "second-clock") {
+                await vi.waitFor(() =>
+                  expect(
+                    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+                      "[data-test=compare]",
+                    )?.disabled,
+                  ).toBe(false),
+                );
+                await click("compare");
+              }
+              if (comparing) await vi.waitFor(() => expect(clock()?.open).toBe(true));
+              else {
+                if (state !== "second-clock") {
+                  await vi.waitFor(() => expect(choice("yes")).toBeTruthy());
+                  await userEvent.click(choice("yes")!);
+                }
+                await vi.waitFor(() =>
+                  expect(
+                    el.shadowRoot!.querySelector(`[data-test=${marker[state]}]`),
+                  ).not.toBeNull(),
+                );
+              }
             }
             if (state === "answered") {
-              await click("server-correct");
-              await vi.waitFor(() =>
-                expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
-              );
+              await userEvent.click(choice("server")!);
+              await vi.waitFor(() => expect(choice("check-again")).toBeTruthy());
             }
             if (state === "pdf") {
               await click("prepare-pdf");
@@ -209,7 +215,7 @@ for (const theme of ["light", "dark"] as const)
             if (import.meta.env["VITE_FIRST_HOUR_LOOK"] === "1" && state !== "review")
               await page.screenshot({
                 path: `__screenshots__/first-hour-look/${theme}-${locale}-${width}-${state}.png`,
-                element: host,
+                ...(comparing ? {} : { element: host }),
               });
             host.remove();
           }

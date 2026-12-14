@@ -394,7 +394,8 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   that — the countdown, the second-clock checks and a used code's countdown — runs by itself. A
   wait the setup box recorded before a reload carries on with no tick and no press. (Since A1420 PR
   3a, 2026-11-15: when the box cannot check its time over the internet, a page whose clocks agree
-  shows both times and waits for the person to confirm them.) (Since EMERGENCY-SWITCH-SIMPLE 5a,
+  shows both times and waits for the person to confirm them. First setup asks in the shared **Check
+  the time** window when it has both the box’s and this device’s readings.) (Since EMERGENCY-SWITCH-SIMPLE 5a,
   2026-11-23, the owner's D1 and D2 of 2026-11-22: the emergency switch on a spare has no tick, no
   Proceed and no series list; its clock step starts by itself and starts the venue once a time slot
   is chosen. The controlled handover keeps the tick, Proceed and series.)

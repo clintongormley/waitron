@@ -9,6 +9,9 @@ import type {
 import type { createRecoveryDelivery } from "../recovery-delivery.js";
 import { WAITRON_ID_SISTEMA } from "../software.js";
 import { isMinuteIdentity } from "../hour-identity.js";
+import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
+import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
+import "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
@@ -18,6 +21,7 @@ import {
   clockWaitCa,
   clockWaitStrings,
   clockWaitValencia,
+  middle,
   readClocks,
   record,
   validWait,
@@ -60,14 +64,13 @@ interface Selected {
     };
   };
 }
+type ClockView = Extract<BoxTimeView, { kind: "ask" }>;
 const empty = (): Draft => ({ reviewed: false, recoveryRevision: 0 });
 const shippedFirstHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
     place: "Place",
-    confirmWhyProceed:
-      "The box could not check its time over the internet. Check that both times below are right before you press Proceed.",
     confirmWhyProceedServer:
       "The box could not check its time over the internet. Check that the box's time below is right before you press Proceed.",
     secondClockDo:
@@ -95,8 +98,6 @@ const shippedFirstHourStrings = {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
     place: "Lugar",
-    confirmWhyProceed:
-      "El servidor no ha podido comprobar su hora por internet. Comprueba que las dos horas de abajo son correctas antes de pulsar Continuar.",
     confirmWhyProceedServer:
       "El servidor no ha podido comprobar su hora por internet. Comprueba que la hora del servidor que aparece abajo es correcta antes de pulsar Continuar.",
     secondClockDo:
@@ -126,8 +127,6 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
   ...clockWaitCa,
   ...checkVenueCa,
   place: "Local",
-  confirmWhyProceed:
-    "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dues hores que es mostren són correctes abans de prémer Continua.",
   confirmWhyProceedServer:
     "El servidor no ha pogut comprovar l’hora per internet. Comprova que l’hora del servidor que es mostra és correcta abans de prémer Continua.",
   secondClockDo:
@@ -226,7 +225,9 @@ export class FirstSetupHour extends LitElement {
   @state() private comparison?: ClockComparison;
   @state() private busy = false;
   /** The button whose own request is being sent, which stays on screen while it is. */
-  @state() private sending?: "proceed" | "compareAgain" | "tryAgain";
+  @state() private sending?:
+    "proceed" | "compareAgain" | "tryAgain" | "yes" | "device" | "check-again";
+  @state() private clockClosed = false;
   @state() private error = false;
   @state() private pdfUrl?: string;
   @state() private keyUsed = false;
@@ -252,6 +253,7 @@ export class FirstSetupHour extends LitElement {
   #generation = 0;
   #scope?: DraftScope<Draft>;
   #seriesShown = false;
+  #clockInFlight?: ClockView;
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
@@ -290,6 +292,7 @@ export class FirstSetupHour extends LitElement {
     this.#disposeDelivery();
     this.busy = false;
     this.sending = undefined;
+    this.#clockInFlight = undefined;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#confirmed = false;
@@ -312,8 +315,10 @@ export class FirstSetupHour extends LitElement {
     ++this.#generation;
     this.busy = false;
     this.sending = undefined;
+    this.#clockInFlight = undefined;
     this.draft = empty();
     this.comparison = undefined;
+    this.clockClosed = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = false;
@@ -334,7 +339,9 @@ export class FirstSetupHour extends LitElement {
     ++this.#generation;
     this.busy = false;
     this.sending = undefined;
+    this.#clockInFlight = undefined;
     this.draft = { ...this.draft, ...change };
+    this.clockClosed = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = true;
@@ -431,6 +438,7 @@ export class FirstSetupHour extends LitElement {
       if (current()) {
         this.busy = false;
         this.sending = undefined;
+        this.#clockInFlight = undefined;
         if (!this.#wait.waiting) this.#recordedWait = false;
       }
     }
@@ -440,6 +448,7 @@ export class FirstSetupHour extends LitElement {
     if (!this.api?.preparation || this.busy) return;
     const { current, send } = this.#begin();
     this.busy = true;
+    this.sending = "device";
     this.error = false;
     let again = false;
     try {
@@ -450,9 +459,67 @@ export class FirstSetupHour extends LitElement {
           this.error = true;
         });
     } finally {
-      if (current()) this.busy = false;
+      if (current()) {
+        this.busy = false;
+        if (!again) {
+          this.sending = undefined;
+          this.#clockInFlight = undefined;
+        }
+      }
     }
     if (again && current()) await this.#run(true);
+  }
+  #clockView(words: (typeof firstHourStrings)["en"]): ClockView | undefined {
+    const sending = this.sending;
+    if (
+      this.#clockInFlight &&
+      (sending === "yes" || sending === "device" || sending === "check-again")
+    )
+      return { ...this.#clockInFlight, sending, error: undefined };
+    const problem = this.#wait.problem?.kind;
+    if (problem !== "confirm" && problem !== "disagreement") return;
+    const readings = this.comparison?.clock.usable;
+    const box = readings?.find((reading) => reading.source === "box");
+    const device = readings?.find((reading) => reading.source === "browser");
+    if (!box || !device) return;
+    return {
+      kind: "ask",
+      boxAt: middle(box),
+      deviceAt: middle(device),
+      differs: problem === "disagreement",
+      correcting: this.#wait.answered,
+      checkAgain: true,
+      error: this.#wait.deviceError(words),
+    };
+  }
+  #clockAction(event: CustomEvent<{ action: BoxTimeAction }>, view: ClockView): void {
+    event.stopPropagation();
+    if (this.busy) return;
+    const { action } = event.detail;
+    switch (action) {
+      case "close":
+        this.clockClosed = true;
+        break;
+      case "correct":
+        this.#wait.showDeviceCorrection();
+        break;
+      case "device":
+        this.#clockInFlight = view;
+        void this.#setClock();
+        break;
+      case "yes":
+        if (!this.draft.reviewed) return;
+        this.#confirmed = true;
+        this.#clockInFlight = view;
+        this.sending = action;
+        void this.#run(false, true);
+        break;
+      case "check-again":
+        this.#clockInFlight = view;
+        this.sending = action;
+        void this.#run();
+        break;
+    }
   }
   async #preparePdf(replace = false): Promise<void> {
     const result = this.#wait.result;
@@ -609,20 +676,26 @@ export class FirstSetupHour extends LitElement {
     const carrying = this.#confirmed || this.#recordedWait;
     const problem = this.#wait.problem?.kind;
     const sending = this.busy ? this.sending : undefined;
+    const clockView = this.#clockView(t);
+    const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
+    const clockOpen =
+      clockView !== undefined && !this.clockClosed && (this.draft.reviewed || clockView.differs);
     const action =
-      sending ??
-      (locked || problem === "in-use"
+      sending === "yes" || sending === "device" || sending === "check-again" || clockOpen
         ? undefined
-        : this.error
-          ? "tryAgain"
-          : clock?.releaseBlocked ||
-              clock?.rangeBlocked ||
-              problem === "disagreement" ||
-              problem === "later"
-            ? "compareAgain"
-            : carrying && this.#wait.waiting
-              ? undefined
-              : "proceed");
+        : (sending ??
+          (locked || problem === "in-use"
+            ? undefined
+            : this.error
+              ? "tryAgain"
+              : clock?.releaseBlocked ||
+                  clock?.rangeBlocked ||
+                  problem === "disagreement" ||
+                  problem === "later"
+                ? "compareAgain"
+                : carrying && this.#wait.waiting
+                  ? undefined
+                  : "proceed"));
     const enabled = !sending && (action !== "proceed" || this.draft.reviewed);
     const failure = html`<wt-form-actions
       data-failed=${String(this.error)}
@@ -636,12 +709,16 @@ export class FirstSetupHour extends LitElement {
               ?loading=${Boolean(sending)}
               @click=${() => {
                 if (this.busy) return;
+                if (clockView && this.clockClosed) {
+                  this.clockClosed = false;
+                  return;
+                }
                 const press = action === "proceed" && this.#wait.problem?.kind === "confirm";
                 if (action === "proceed") this.#confirmed = true;
                 void this.#run(false, press);
                 this.sending = this.busy ? action : undefined;
               }}
-              >${t[action]}</wt-button
+              >${clockView && this.clockClosed ? boxTimeWord(locale, "box_time.title") : t[action]}</wt-button
             >`
           : nothing
       }${
@@ -719,16 +796,28 @@ export class FirstSetupHour extends LitElement {
       ${this.#wait.renderProblem(
         {
           ...t,
-          confirmWhy: clock?.usable.some((r) => r.source === "browser")
-            ? t.confirmWhyProceed
-            : t.confirmWhyProceedServer,
+          confirmWhy: t.confirmWhyProceedServer,
           ...(carrying ? {} : { secondClockEnds: "" }),
         },
         clock,
         this.locale,
         venue.timeZone,
         () => void this.#setClock(),
+        undefined,
+        { comparisonInDialog: clockView !== undefined },
       )}
+      ${
+        clockView
+          ? html`<wt-box-time-dialog
+              .locale=${locale}
+              .timeZone=${venue.timeZone}
+              .open=${clockOpen}
+              .view=${clockView}
+              .seconds=${Math.floor(clockView.boxAt / 60_000) === Math.floor(clockView.deviceAt / 60_000)}
+              @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => this.#clockAction(event, clockView)}
+            ></wt-box-time-dialog>`
+          : nothing
+      }
       ${this.#wait.counting ? this.#wait.renderWait(t) : nothing} ${failure}`;
   }
 }

@@ -1662,7 +1662,7 @@ meaning, otherwise the icon is decorative.
 
 ### Check the time
 
-Use `wt-box-time-dialog` with `locale`, `open` and a `view`. An asking view supplies both epoch readings, the host’s decision about whether they differ, and any refusal or pending action. In an asking view, `checkAgain` gives the device-correction step a way to refresh the readings. Listen for `wt-box-time-action` and read `detail.action`. The host checks authority and sends clock requests. Set `required` to remove dismissal and `seconds` to display seconds in both readings. The restore host slots its language links into the window heading so they remain reachable while it is open.
+Use `wt-box-time-dialog` with `locale`, `open` and a `view`. An asking view supplies both epoch readings, the host’s decision about whether they differ, and any refusal or pending action. In an asking view, `checkAgain` gives the device-correction step a way to refresh the readings. Listen for `wt-box-time-action` and read `detail.action`. The host checks authority and sends clock requests. Set `required` to remove dismissal and `seconds` to display seconds in both readings. Pass `timeZone` when the readings should use the venue’s zone, as in Setup. The restore host slots its language links into the window heading so they remain reachable while it is open.
 
 ### Accessible names (`wt-button`, `wt-dialog`, `wt-input`, `wt-combobox`)
 
