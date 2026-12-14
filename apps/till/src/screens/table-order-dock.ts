@@ -1,0 +1,150 @@
+import { LitElement, html, nothing } from "lit";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
+import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
+
+function dockSize(dock: HTMLElement, height: number, beside: boolean): void {
+  const size = Math.ceil(height);
+  const style = dock.parentElement!.style;
+  style.setProperty("--order-dock-size", `${beside ? 0 : size}px`);
+  style.setProperty("--order-dock-height", `${size}px`);
+  dock.dispatchEvent(
+    new CustomEvent("order-dock-resized", { detail: size, bubbles: true, composed: true }),
+  );
+}
+
+type PaidFoot = ReturnType<typeof paidTableFoot>;
+
+export class TableOrderDock {
+  #dockSizing?: ResizeObserver;
+  #sizedDock?: HTMLElement;
+  #sizedDockHolder?: HTMLElement;
+  #sizedDockShown = false;
+  #sizedDockWide = false;
+  /** Where the dock's last height went, told 0 once the screen has left it. */
+  #dockHeard?: ParentNode;
+
+  constructor(
+    private readonly screen: TillTableOrderScreen,
+    private readonly options: {
+      pay(): TableOrderPaySummary;
+      dishes(): TableOrderDraftDishes;
+      showingBill(): boolean;
+      dragging(): boolean;
+      selecting(): boolean;
+      selected(line: OrderLine): boolean;
+      reveal(): Promise<void>;
+      onMenu(paid: PaidFoot): void;
+      dispatch(type: string, detail: unknown): void;
+    },
+  ) {}
+
+  connect(): void {
+    this.#dockHeard = this.screen.parentNode ?? undefined;
+  }
+
+  disconnect(): void {
+    this.#dockSizing?.disconnect();
+    this.#dockSizing = undefined;
+    this.#sizedDock = undefined;
+    this.#dockHeard?.dispatchEvent(
+      new CustomEvent("order-dock-resized", { detail: 0, bubbles: true, composed: true }),
+    );
+  }
+
+  // The buttons can finish drawing after the dock was measured.
+  async revealOpenRowAgain(): Promise<void> {
+    const dock = this.#sizedDock;
+    await Promise.all(
+      [...(dock?.querySelectorAll("*") ?? [])].flatMap((node) =>
+        node instanceof LitElement ? [node.updateComplete] : [],
+      ),
+    );
+    if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height, this.screen.wide);
+    await this.options.reveal();
+    await this.screen.renderRoot.querySelector("till-sent-orders")?.revealOpen();
+  }
+
+  // The basket can reveal a row before ResizeObserver reports the new height.
+  measure(orderShown: boolean): void {
+    const dock =
+      this.screen.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
+    const shown = this.screen.wide || orderShown;
+    if (
+      dock === this.#sizedDock &&
+      shown === this.#sizedDockShown &&
+      this.screen.wide === this.#sizedDockWide
+    )
+      return;
+    this.#sizedDockShown = shown;
+    this.#sizedDockWide = this.screen.wide;
+    this.#dockSizing ??= new ResizeObserver((entries) => {
+      const entry = entries.at(-1)!;
+      dockSize(entry.target as HTMLElement, entry.borderBoxSize[0]!.blockSize, this.screen.wide);
+    });
+    if (dock !== this.#sizedDock) {
+      if (this.#sizedDock !== undefined) this.#dockSizing.unobserve(this.#sizedDock);
+      this.#sizedDockHolder?.style.removeProperty("--order-dock-size");
+      this.#sizedDockHolder?.style.removeProperty("--order-dock-height");
+      this.#sizedDock = dock;
+      this.#sizedDockHolder = dock?.parentElement ?? undefined;
+      if (dock !== undefined) this.#dockSizing.observe(dock);
+      else this.options.dispatch("order-dock-resized", 0);
+    }
+    if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height, this.screen.wide);
+  }
+
+  readonly beforeReveal = (): void => {
+    const dock = this.#sizedDock;
+    if (dock?.isConnected && this.#sizedDockShown)
+      dockSize(dock, dock.getBoundingClientRect().height, this.screen.wide);
+  };
+
+  render(draft: WorkingOrderStore | null) {
+    const paid = paidTableFoot(this.screen, draft);
+    const balanceAtFoot = draft !== null || this.options.pay().footPays();
+    const hasFoot = balanceAtFoot || paid !== undefined;
+    const docked = hasFoot || this.screen.servedUndoPending;
+    const sendHelp =
+      draft !== null &&
+      !this.screen.tablePayFirst &&
+      !this.options.showingBill() &&
+      draft.lineCount > 0;
+    return {
+      docked,
+      foot: html`
+        <slot name="served-undo"></slot>
+        ${this.options.dishes().undoBar("order")}
+        ${balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
+        ${
+          !hasFoot
+            ? nothing
+            : this.options.dragging()
+              ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+              : draft !== null && this.options.selecting()
+                ? this.options.dishes().selectionFoot(draft)
+                : this.#foot(draft, sendHelp, paid)
+        }
+      `,
+    };
+  }
+
+  #foot(store: WorkingOrderStore | null, sendHelp: boolean, paid: PaidFoot) {
+    return tableOrderFoot(this.screen, store, {
+      finish: paid !== undefined,
+      ...this.options.pay().footControls(store),
+      help: sendHelp ? this.options.dishes().sendHelp() : undefined,
+      selected: (line) => !this.options.showingBill() && this.options.selected(line),
+      remove: (draft) => this.options.dishes().payFirstRemoveButton(draft),
+      draftActionsBusy: (draft) => this.options.dishes().draftActionsBusy(draft),
+      sendable: (line) => this.options.dishes().draftSendable(line),
+      sendDisabled: (draft) => this.options.dishes().sendAllDisabled(draft),
+      sendLoading: (draft) => this.options.dishes().sendLoading(draft),
+      onMenu: () => this.options.onMenu(paid),
+      onFinish: () => this.options.dispatch("finish-table", {}),
+      onSend: () => store !== null && this.options.dishes().submitArrangement(store, false),
+    });
+  }
+}

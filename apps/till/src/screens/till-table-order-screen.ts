@@ -148,10 +148,10 @@ import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
 import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
 import type { SplitGuestsDetail } from "../widgets/guest-count.js";
-import { dockSize } from "./table-order-footer-size.js";
+import { TableOrderDock } from "./table-order-dock.js";
 import { printProblem } from "./table-print-problem.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
-import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
+
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
 import {
@@ -637,11 +637,6 @@ export class TillTableOrderScreen extends LitElement {
   readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) =>
     this.#viewScroll.measure(wide),
   );
-  #dockSizing?: ResizeObserver;
-  #sizedDock?: HTMLElement;
-  #sizedDockHolder?: HTMLElement;
-  #sizedDockShown = false;
-  #sizedDockWide = false;
   readonly #viewScroll = new TableViewScroll(this, {
     view: () => this.view,
     setView: (pane) => (this.view = pane),
@@ -651,8 +646,21 @@ export class TillTableOrderScreen extends LitElement {
     opened: () => this.#opening.opened(),
     dispatch: (type, detail) => this.#dispatch(type, detail),
   });
-  /** Where the dock's last height went, told 0 once the screen has left it. */
-  #dockHeard?: ParentNode;
+  readonly #dock = new TableOrderDock(this, {
+    pay: () => this.#pay,
+    dishes: () => this.#draftDishes,
+    showingBill: () => this.#setMenu.showingBill,
+    dragging: () => this.#drag.dragging,
+    selecting: () => this.#selecting.active,
+    selected: (line) => this.#selected.has(line),
+    reveal: () => this.#openRow.reveal(),
+    onMenu: (paid) => {
+      if (paid === undefined || this.#shownBill?.status !== "settled")
+        this.#viewScroll.requestPane("menu");
+      else this.#openNextRound(paid.emptyBillId);
+    },
+    dispatch: (type, detail) => this.#dispatch(type, detail),
+  });
 
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
 
@@ -1063,7 +1071,7 @@ export class TillTableOrderScreen extends LitElement {
     super.connectedCallback();
     this.#stopCoveredReturns = returnCoveredFocusToSheet(this.renderRoot as ShadowRoot);
     this.addEventListener("weighing-change", this.#onWeighing);
-    this.#dockHeard = this.parentNode ?? undefined;
+    this.#dock.connect();
     this.requestUpdate();
     this.#watchDraft();
     this.#viewScroll.measure(this.#wideWindow.matches);
@@ -1082,34 +1090,16 @@ export class TillTableOrderScreen extends LitElement {
     this.#draftDishes.resetAutomaticRouting();
     this.#watchedDraft?.stop();
     this.#watchedDraft = undefined;
-    this.#dockSizing?.disconnect();
-    this.#dockSizing = undefined;
-    this.#sizedDock = undefined;
-    this.#dockHeard?.dispatchEvent(
-      new CustomEvent("order-dock-resized", { detail: 0, bubbles: true, composed: true }),
-    );
+    this.#dock.disconnect();
   }
 
   #orderPaneResized(): void {
     if (this.wide) noteWideMenu(this.renderRoot);
     this.#placeOrderPanels();
     this.#dispatch("order-pane-resized", {});
-    void this.#revealOpenRowAgain();
+    void this.#dock.revealOpenRowAgain();
   }
 
-  /** Brings an open row back above the dock after the screen's width changes. The dock was measured
-   * when drawn, before its buttons were; its watcher reports a layout later. */
-  async #revealOpenRowAgain(): Promise<void> {
-    const dock = this.#sizedDock;
-    await Promise.all(
-      [...(dock?.querySelectorAll("*") ?? [])].flatMap((node) =>
-        node instanceof LitElement ? [node.updateComplete] : [],
-      ),
-    );
-    if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height, this.wide);
-    await this.#openRow.reveal();
-    await this.renderRoot.querySelector("till-sent-orders")?.revealOpen();
-  }
   /** The draft lines the waiter checked, by the line's object identity, which a store keeps until the
    * line leaves it. */
   readonly #selected = new OrderSelection();
@@ -1462,7 +1452,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#actionWindow.placeStepFocus();
     focusSheetOverCovered(this.renderRoot as ShadowRoot);
     this.#draftDishes.watchAutomaticRouting();
-    this.#sizeOrderDock();
+    this.#dock.measure(this.view === "order");
     this.#viewScroll.clearTop();
     this.#splitPanel.observe();
     this.#splitPanel.tellDeclined();
@@ -1519,45 +1509,6 @@ export class TillTableOrderScreen extends LitElement {
     const notice = this.renderRoot.querySelector<HTMLElement>(selector);
     if (notice !== null) await this.#scrollIntoViewOnceDrawn(notice);
   }
-
-  /** Copies the dock's height to `--order-dock-size` on the dock's parent, so the order's lines and
-   * the action panel are scrolled clear of it (0 side by side, `dockSize`). Measured at once when
-   * the dock is drawn or shown, or the order moves beside the menu or back,
-   * because the basket reveals a line in the next frame, before a ResizeObserver would report; the
-   * observer follows later changes, and a basket about to reveal an added dish asks for a fresh
-   * measure (`reveal-added`), since that add may have just drawn or changed the dock. */
-  #sizeOrderDock(): void {
-    const dock = this.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
-    const shown = this.wide || this.view === "order";
-    if (
-      dock === this.#sizedDock &&
-      shown === this.#sizedDockShown &&
-      this.wide === this.#sizedDockWide
-    )
-      return;
-    this.#sizedDockShown = shown;
-    this.#sizedDockWide = this.wide;
-    this.#dockSizing ??= new ResizeObserver((entries) => {
-      const entry = entries.at(-1)!;
-      dockSize(entry.target as HTMLElement, entry.borderBoxSize[0]!.blockSize, this.wide);
-    });
-    if (dock !== this.#sizedDock) {
-      if (this.#sizedDock !== undefined) this.#dockSizing.unobserve(this.#sizedDock);
-      this.#sizedDockHolder?.style.removeProperty("--order-dock-size");
-      this.#sizedDockHolder?.style.removeProperty("--order-dock-height");
-      this.#sizedDock = dock;
-      this.#sizedDockHolder = dock?.parentElement ?? undefined;
-      if (dock !== undefined) this.#dockSizing.observe(dock);
-      else this.#dispatch("order-dock-resized", 0);
-    }
-    if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height, this.wide);
-  }
-
-  readonly #sizeDockBeforeReveal = (): void => {
-    const dock = this.#sizedDock;
-    if (dock?.isConnected && this.#sizedDockShown)
-      dockSize(dock, dock.getBoundingClientRect().height, this.wide);
-  };
 
   #lineGross(line: TabLine): Decimal {
     return this.#lineGrossByLineNo.get(line.lineNo)!;
@@ -1716,7 +1667,7 @@ export class TillTableOrderScreen extends LitElement {
             ${this.#pay.orderSummary(null)} `
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
-      ...this.#orderDock(draft),
+      ...this.#dock.render(draft),
       dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
       ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
       ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.choice()}`,
@@ -1797,7 +1748,7 @@ export class TillTableOrderScreen extends LitElement {
           takingOver: this.takeOverSent !== null,
           revealAdded: this.wide || this.view === "order",
           sendingWords: () => this.#sent.sendingWords(),
-          onRevealAdded: this.#sizeDockBeforeReveal,
+          onRevealAdded: this.#dock.beforeReveal,
           draftSections: () => this.#draftDishes.draftSections(draft),
           moveDialog: () => this.#move.dialog(draft),
         })}
@@ -1812,32 +1763,6 @@ export class TillTableOrderScreen extends LitElement {
     `;
   }
 
-  #orderDock(draft: WorkingOrderStore | null) {
-    const paid = paidTableFoot(this, draft);
-    const balanceAtFoot = draft !== null || this.#pay.footPays();
-    const hasFoot = balanceAtFoot || paid !== undefined;
-    const docked = hasFoot || this.servedUndoPending;
-    const sendHelp =
-      draft !== null && !this.tablePayFirst && !this.#setMenu.showingBill && draft.lineCount > 0;
-    return {
-      docked,
-      foot: html`
-        <slot name="served-undo"></slot>
-        ${this.#draftDishes.undoBar("order")}
-        ${balanceAtFoot ? this.#pay.stillToPay(draft) : nothing}
-        ${
-          !hasFoot
-            ? nothing
-            : this.#drag.dragging
-              ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-              : draft !== null && this.#selecting.active
-                ? this.#draftDishes.selectionFoot(draft)
-                : this.#foot(draft, sendHelp, paid)
-        }
-      `,
-    };
-  }
-
   /** Set by Send these: when its ticked dishes leave the draft, focus goes to the order's heading. */
   #selectionSent = false;
 
@@ -1850,31 +1775,6 @@ export class TillTableOrderScreen extends LitElement {
       false,
       this.#setMenu.quotedDiscounts,
     );
-  }
-
-  #foot(
-    store: WorkingOrderStore | null,
-    sendHelp: boolean,
-    paid: ReturnType<typeof paidTableFoot>,
-  ) {
-    return tableOrderFoot(this, store, {
-      finish: paid !== undefined,
-      ...this.#pay.footControls(store),
-      help: sendHelp ? this.#draftDishes.sendHelp() : undefined,
-      selected: (line) => !this.#setMenu.showingBill && this.#selected.has(line),
-      remove: (draft) => this.#draftDishes.payFirstRemoveButton(draft),
-      draftActionsBusy: (draft) => this.#draftDishes.draftActionsBusy(draft),
-      sendable: (line) => this.#draftDishes.draftSendable(line),
-      sendDisabled: (draft) => this.#draftDishes.sendAllDisabled(draft),
-      sendLoading: (draft) => this.#draftDishes.sendLoading(draft),
-      onMenu: () => {
-        if (paid === undefined || this.#shownBill?.status !== "settled")
-          this.#viewScroll.requestPane("menu");
-        else this.#openNextRound(paid.emptyBillId);
-      },
-      onFinish: () => this.#dispatch("finish-table", {}),
-      onSend: () => store !== null && this.#draftDishes.submitArrangement(store, false),
-    });
   }
 
   #openNextRound(billId: string | undefined, pick?: MenuPick): void {
@@ -1954,7 +1854,7 @@ export class TillTableOrderScreen extends LitElement {
     readOrderSheetInsets: this.#readOrderSheetInsets,
     showOrder: () => this.#viewScroll.showOrder(),
     shownName,
-    sizeDockBeforeReveal: this.#sizeDockBeforeReveal,
+    sizeDockBeforeReveal: this.#dock.beforeReveal,
     submit: (detail) => this.#dispatch("submit-draft", detail),
     takingOver: () => this.takeOverSent !== null,
     view: () => this.view,
