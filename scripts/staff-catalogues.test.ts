@@ -676,6 +676,10 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     expect(deferred).toContain(`«${dashboardText("sales.export_accountant", locale)}»`);
     if (locale === "gl-ES") expect(deferred).toContain("a conta queda pechada definitivamente");
     const refund = tillHelpText("help.give_money_back", locale);
+    checkWords(tillHelpEnglish, {
+      "help.deferred_close": deferred,
+      "help.give_money_back": refund,
+    });
     expect(refund).toContain(`«${tillText("find_bill.title", locale)}»`);
     expect(refund).toContain(`«${tillText("find_page.refund", locale)}»`);
   },
