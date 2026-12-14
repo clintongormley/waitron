@@ -1,6 +1,6 @@
 # Clocking, corrections and working-time exports
 
-Use a device that allows clocking. When you sign in, choose **Clock in**, or **Not now** to
+Use a device that allows clocking. When you sign in, choose **Clock in**, or **I'm not working** to
 use the till without clocking in. During your shift, open **More** to start or end a break, open
 **My hours** in **You**, or **Clock out**. Clocking out also signs you out.
 

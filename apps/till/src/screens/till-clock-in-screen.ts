@@ -12,7 +12,8 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { MyShift, TillClockState } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
 import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { clockMessage, type SignInClockAction } from "../state/clock-sign-in.js";
+import type { SignInClockAction } from "@waitron/workforce/attendance-contract";
+import { clockMessage } from "../state/clock-sign-in.js";
 import type { ClockingSnapshot } from "../state/clocking.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { storedAttendanceTime, withHourArticle } from "../widgets/attendance-history.js";
@@ -32,6 +33,7 @@ export function renderClockInScreen(
   displayName: string,
   action: SignInClockAction,
   snapshot: ClockingSnapshot,
+  canSkip: boolean,
 ) {
   return keyed(
     signIn,
@@ -46,6 +48,7 @@ export function renderClockInScreen(
       .error=${clockMessage(snapshot)}
       .readFailure=${snapshot.error === "read"}
       .readUnreachable=${snapshot.readUnreachable === true}
+      .canSkip=${canSkip}
     ></till-clock-in-screen>`,
   );
 }
@@ -156,8 +159,7 @@ export class TillClockInScreen extends LitElement {
         margin-block-start: var(--wt-space-4);
       }
       wt-foot-button-bar {
-        inline-size: min(100%, var(--wt-form-max-width));
-        margin-inline: auto;
+        --wt-foot-content-max-width: var(--wt-till-clock-in-width);
       }
       wt-foot-button-bar > wt-button:not([slot]) {
         --wt-action-font-size: var(--wt-menu-row-label-size);
@@ -178,6 +180,9 @@ export class TillClockInScreen extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) readFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
+  /** Offers I'm not working in place of Not now: true while this sign-in's till-use record is held
+   * back, or unknown to the till. */
+  @property({ type: Boolean }) canSkip = true;
 
   protected override updated(): void {
     const api = this.api;
@@ -262,14 +267,25 @@ export class TillClockInScreen extends LitElement {
           >${action} · ${clockTime(this.#clock.now)}</wt-button
         >
         ${this.error && !this.readFailure ? html`<wt-button data-check-clock-response variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
-        <wt-button
-          data-cancel
-          slot="link"
-          variant="ghost"
-          .disabled=${this.busy}
-          @click=${() => this.#emit("cancel-clock-in")}
-          >${t("clock.not_now")}</wt-button
-        >
+        ${
+          this.canSkip && this.canAct && !endingBreak && !this.readFailure
+            ? html`<wt-button
+                data-skip-clock-in
+                slot="link"
+                variant="ghost"
+                .disabled=${this.busy}
+                @click=${() => this.#emit("skip-clock-in")}
+                >${t("clock.not_working")}</wt-button
+              >`
+            : html`<wt-button
+                data-cancel
+                slot="link"
+                variant="ghost"
+                .disabled=${this.busy}
+                @click=${() => this.#emit("cancel-clock-in")}
+                >${t("clock.not_now")}</wt-button
+              >`
+        }
       </wt-foot-button-bar>
     `;
   }

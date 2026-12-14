@@ -199,6 +199,14 @@ describe("attendance boot with permanent workforce", () => {
           body: JSON.stringify({ personId: f.venue.personId, pin: "5555" }),
         });
         expect(login.status).toBe(200);
+        // A login the till will ask to clock in holds its record back until the till sends it.
+        const tillUse = await fetch(`http://127.0.0.1:${httpPort()}/api/session/till-use`, {
+          method: "POST",
+          headers: {
+            cookie: `${deviceCookie}; ${login.headers.get("set-cookie")!.split(";")[0]!}`,
+          },
+        });
+        expect(tillUse.status).toBe(204);
         {
           await vi.waitFor(
             async () => {

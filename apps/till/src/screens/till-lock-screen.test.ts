@@ -920,7 +920,26 @@ describe("till-lock-screen", () => {
       personId: "p1",
       displayName: "Ana",
       permissions: ["venue.configure"],
+      tillUseDeferred: false,
     });
+  });
+
+  it("says in the logged-in detail when the login held the till-use record back", async () => {
+    const login = vi
+      .fn()
+      .mockResolvedValue({ personId: "p1", permissions: [], locale: null, tillUseDeferred: true });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi({ login }),
+    });
+    await flush(el);
+    const spy = vi.fn();
+    el.addEventListener("logged-in", (e) => spy((e as CustomEvent).detail));
+    click(el, 'wt-button.operator-button[data-person="p1"]');
+    await el.updateComplete;
+    await type(el, "1234");
+    click(el, ".submit");
+    await flush(el);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ tillUseDeferred: true }));
   });
 
   it("says it is loading from Log in until a refusal or Cancel, and blocks a second Log in", async () => {
@@ -994,6 +1013,7 @@ describe("till-lock-screen", () => {
       displayName: "Ana",
       permissions: [],
       locale: "en-GB",
+      tillUseDeferred: false,
     });
   });
 

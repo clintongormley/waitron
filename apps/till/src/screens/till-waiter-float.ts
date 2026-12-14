@@ -131,9 +131,8 @@ export class TillWaiterFloat extends LitElement {
         --wt-action-text: var(--wt-color-primary-text);
       }
       wt-foot-button-bar {
-        --wt-foot-padding-inline: max(
-          var(--wt-space-4),
-          calc((100% - var(--wt-till-chooser-dialog-width)) / 2 + var(--wt-space-4))
+        --wt-foot-content-max-width: calc(
+          var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4)
         );
       }
     `,

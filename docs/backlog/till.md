@@ -663,9 +663,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   `till/g` draws about 15. Twelve text sizes are in use, against the few `DESIGN.md` names
   (13, 15, 17 and 26 px are off the scale; "Hello, Marta" is 26). Bring them back to the scale.
 - **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
-  another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups. On the
-  greeting, somebody Waitron knows is clocked out is offered "I'm not working" in place of "Not now";
-  A1979 builds that button.
+  another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups.
 - **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five
   filled teal buttons break the one-teal rule.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two

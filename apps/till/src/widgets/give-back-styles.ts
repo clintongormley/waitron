@@ -92,17 +92,11 @@ export const giveBackDialogStyles = css`
   }
 
   wt-foot-button-bar {
-    --wt-foot-padding-inline: max(
-      var(--wt-space-4),
-      calc((100% - var(--wt-dialog-max-width)) / 2 + var(--wt-space-4))
-    );
+    --wt-foot-content-max-width: calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-4));
   }
 
   wt-dialog[data-approval-covered] wt-foot-button-bar {
-    --wt-foot-padding-inline: max(
-      var(--wt-space-4),
-      calc((100% - var(--wt-till-chooser-dialog-width)) / 2 + var(--wt-space-4))
-    );
+    --wt-foot-content-max-width: calc(var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4));
   }
 
   wt-choice-tile {
