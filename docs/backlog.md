@@ -1242,7 +1242,7 @@ the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
-A2050's manual UI-only run checks the timing of the 72-job UI mutation layout.
+A2050's manual UI-only run checks the timing of the 73-job UI mutation layout.
 A1892 owns the UI mutation score gap.
 
 

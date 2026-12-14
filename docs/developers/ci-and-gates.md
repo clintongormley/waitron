@@ -1597,7 +1597,7 @@ UI jobs 35 and 50 took 46m18s and 41m23s. Two other jobs took 39m57s and 39m10s.
 gives floor map, row actions and popup helpers two jobs each, at their named source boundaries.
 Only the eight files from old job 50 get refreshed weights from that night's reports. In the replay,
 they spread across six jobs, with at most two together. The heaviest mixed job weighs 4,017.6
-worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 72`
+worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 73`
 (the current total, from 14 December below) across the matrix and check that `navigation-guard.ts`
 stays alone and runs apart from `page-language.ts` (jobs 41 and 53 in the 58-job replay). The next
 scheduled run checks elapsed times.
@@ -1644,11 +1644,15 @@ On 14 December the icon jobs took 101 to 117 seconds per mutation (jobs 33 and 3
 36 by elapsed plus remaining time; job 35's two took 163 each), so 15 mutations is about 25 to 29
 minutes.
 
-The matrix has 72 jobs: 48 ranges and 24 whole-file jobs. Twenty-four is the fewest whole-file
+The matrix has 73 jobs: 49 ranges and 24 whole-file jobs. Twenty-four is the fewest whole-file
 jobs at which every one except `navigation-guard.ts`'s weighs at most 3,790 seconds: the heaviest
 weighs 3,736, about 29.6 minutes at the slowest speed, and 23 jobs would give 3,906.
-`navigation-guard.ts` (5,948) runs alone in job 49 and `page-language.ts` in job 57. Data-table
-range job 11 took 43.9 minutes on 14 December and is unchanged here. At seven jobs at once, the
+`navigation-guard.ts` (5,948) runs alone in job 50 and `page-language.ts` in job 58. Data-table
+lines 1001 to 1250 took 43.9 minutes as job 11 on 14 December, close to the manual run's 45-minute
+pass line, so the data table now has 16 ranges, with that one cut before `#refreshPhoneRows`. That
+night's report put 3,854 of the range's 7,819 recorded seconds before the cut and 3,965 after, and
+instrumented locally the two new ranges hold all 399 of the old range's mutations. No other range
+job took 40 minutes or more that night except the icon jobs above. At seven jobs at once, the
 UI part should take about 4.6 hours: 1,375 job-minutes of mutation at the median speed, plus 7.8
 minutes a job for the coverage pass (median 7.3 across the 14 December logs) and setup. This is an
 estimate. A manual UI-only run checks the layout's elapsed times; it has not yet been run.

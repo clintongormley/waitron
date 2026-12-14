@@ -291,7 +291,7 @@ describe("HEAVY_FILES", () => {
       db: {},
       ui: {
         "src/components/wt-combobox.ts": 6,
-        "src/components/wt-data-table.ts": 15,
+        "src/components/wt-data-table.ts": 16,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-map.ts": 2,
         "src/components/wt-floor-plan-canvas.ts": 2,
@@ -412,7 +412,11 @@ describe("shardFiles", () => {
     );
     writeFileSync(
       join(dir, "packages", "ui", dataTable),
-      "line\n".repeat(49) + "  protected override willUpdate(\n" + "line\n".repeat(69),
+      "line\n".repeat(40) +
+        "  #refreshPhoneRows(): void {\n" +
+        "line\n".repeat(8) +
+        "  protected override willUpdate(\n" +
+        "line\n".repeat(69),
     );
     for (const [path, marker] of [
       [floorMap, "  protected override willUpdate("],
@@ -440,7 +444,8 @@ describe("shardFiles", () => {
         "10-18",
         "19-27",
         "28-36",
-        "37-45",
+        "37-40",
+        "41-45",
         "46-49",
         "50-54",
         "55-63",
@@ -516,13 +521,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
+    expect(() => shardFilesOf("ui", 1, 49, dir)).toThrow(
+      /49 shards cannot hold the 49 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 48, dir)).toThrow(
-      /48 shards cannot hold the 48 heavy ranges plus the other files/,
+      /48 shards cannot hold the 49 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 47, dir)).toThrow(
-      /47 shards cannot hold the 48 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 49, 49, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 50, 50, dir)).toEqual(["src/a.ts"]);
   });
 });
 

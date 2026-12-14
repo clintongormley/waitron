@@ -39,7 +39,7 @@ export const HEAVY_FILES = {
   db: {},
   ui: {
     "src/components/wt-combobox.ts": 6,
-    "src/components/wt-data-table.ts": 15,
+    "src/components/wt-data-table.ts": 16,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-map.ts": 2,
     "src/components/wt-floor-plan-canvas.ts": 2,
@@ -60,7 +60,10 @@ const UI_RANGE_START_MARKERS = {
     [1, "  private get filteredOptions("],
     [3, "  private triggerLabelledBy("],
   ],
-  "src/components/wt-data-table.ts": [[5, "  protected override willUpdate("]],
+  "src/components/wt-data-table.ts": [
+    [4, "  #refreshPhoneRows(): void {"],
+    [5, "  protected override willUpdate("],
+  ],
   "src/components/wt-floor-map.ts": [[0, "  protected override willUpdate("]],
   "src/components/wt-row-actions.ts": [[0, "  override updated("]],
   "src/components/wt-step-sheet.ts": [[0, "  #takeOver(): void {"]],
