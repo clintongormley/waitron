@@ -33,3 +33,7 @@ Leave Items on a separate bill (`slipBillId` set) alone because its payment belo
 - In `apps/till/src/till-app-bill-payments.test.ts`, use `lateContribution` for “A late decline leaves Pay open”. Check the live update shows Declined for `pay-1` with the amount still owed and no pending notice, Paid screen or slip. For “A late decline keeps the next guest’s focused amount”, type 25 before the update and check the same field retains focus and 25, with the notice gone and Paid closed.
 
 Run the new cases first and expect the stale notice to fail them. After the fix rerun with the received, slip and edit cases and `apps/till/src/till-app-handheld-pay.test.ts`. Check the decline in English and Spanish, light and dark, at 390 and 1440 px, including focus during a wide edit.
+
+## Lane P review, 14 December 2026
+
+At 12:39 the watcher asked for both corrections from Lane P. The dialog checks the balance itself and suppresses the status line. It uses [Refusal line](../../../DESIGN.md#refusal-line) (13 December, A2037, frame `t-r4-pay-window-refused-line-1024`) through `bill-pay-form.ts`’s `wt-form-actions` and `wt-dialog`’s `footer-message-as-line`. The next edit dismisses it. In `bill-payments-list.ts` a decline or failure shows `bill_pay.amount` and the attempted total including the tip. Test the alert and dismissal through the live update and both totals with a tipped card in the dialog.

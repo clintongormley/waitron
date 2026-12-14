@@ -186,10 +186,14 @@ function paymentRow(
               ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <p>
-        ${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)} · ${t("bill_pay.tip")}
-        ${money(payment.tipLeft ?? payment.tip)}
-      </p>
+      ${
+        payment.state === "declined" || payment.state === "failed"
+          ? html`<p>${t("bill_pay.amount")} ${money(moneyPlus(payment.applied, payment.tip))}</p>`
+          : html`<p>
+              ${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)} ·
+              ${t("bill_pay.tip")} ${money(payment.tipLeft ?? payment.tip)}
+            </p>`
+      }
       ${
         payment.givenBack !== undefined &&
         compareDecimal(decimal(payment.givenBack), decimal("0")) > 0

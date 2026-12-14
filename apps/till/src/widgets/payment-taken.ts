@@ -1,8 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import type { BillBalance } from "../api/payments-api.js";
-import { takenPayment, type PaidItems } from "../state/items-paid.js";
+import type { PaidItems } from "../state/items-paid.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 
@@ -81,12 +80,11 @@ export function paymentTaken(
   handheld: boolean,
   paymentSlip: PaymentSlipAction | undefined,
   itemsWaiting: boolean,
-  balance: BillBalance | null = null,
 ): TemplateResult | typeof nothing {
   if (taken === null) return nothing;
   if (handheld && taken.pending !== undefined) return uncertainPayment(taken.pending);
   const line = html`<p class="taken" role="status" data-pay-taken>
-    ${takenText(taken, itemsWaiting, balance)}
+    ${takenText(taken, itemsWaiting)}
   </p>`;
   const slip = paymentSlipButton(paymentSlip);
   if (!handheld) return html`${line} ${slip}`;
@@ -112,17 +110,11 @@ export function uncertainPayment(pending: string, announced = true): TemplateRes
   </div>`;
 }
 
-function takenText(taken: PayTaken, itemsWaiting: boolean, balance: BillBalance | null): string {
+function takenText(taken: PayTaken, itemsWaiting: boolean): string {
   if (taken.pending !== undefined && itemsWaiting)
     return fill(t("bill_pay.card_pending_items"), { amount: money(taken.pending) });
-  if (taken.pending !== undefined) {
-    const state = takenPayment(balance, taken)?.state;
-    const key =
-      state === "declined" || state === "failed"
-        ? "bill_pay.late_not_charged"
-        : "bill_pay.card_pending";
-    return fill(t(key), { amount: money(taken.pending) });
-  }
+  if (taken.pending !== undefined)
+    return t("bill_pay.card_pending").replace("{amount}", () => money(taken.pending!));
   return taken.change === null || compareDecimal(decimal(taken.change), decimal("0")) === 0
     ? t("bill_pay.taken")
     : t("bill_pay.taken_change").replace("{amount}", () => money(taken.change!));
