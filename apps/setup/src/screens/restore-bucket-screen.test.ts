@@ -420,6 +420,51 @@ describe("SetupRestoreBucketScreen", () => {
     await expect(outcome).resolves.toMatchObject({ oldBoxGone: true });
   });
 
+  it("sends nothing when everything but the I confirm tick is answered", async () => {
+    const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
+      "setup-restore-bucket-screen",
+      { liveSince: "2026-09-23T11:58:00.000Z" },
+    );
+    fillBucket(el);
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    await reviewed(el);
+    const listener = vi.fn();
+    host.addEventListener("bucket-restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+  });
+
+  it("sends nothing once the I confirm tick is ticked and then unticked", async () => {
+    const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
+      "setup-restore-bucket-screen",
+      { liveSince: "2026-09-23T11:58:00.000Z" },
+    );
+    fillBucket(el);
+    q(el, "[data-test=old-box-gone]")!.click();
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    ack.click();
+    await el.updateComplete;
+    expect(ack.checked).toBe(true);
+    ack.click();
+    await el.updateComplete;
+    await reviewed(el);
+    const listener = vi.fn();
+    host.addEventListener("bucket-restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(q<HTMLInputElement>(el, "[data-test=acknowledge]")!.checked).toBe(false);
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+  });
+
   it("shows a time it cannot read as the server gave it", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveSince: "not a time",

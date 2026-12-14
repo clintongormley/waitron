@@ -585,6 +585,45 @@ describe("SetupRestoreScreen", () => {
     ).toBe(true);
   });
 
+  it("sends nothing when everything but the I confirm tick is answered", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    await fill(el, { file: true, masterKey: true });
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(fieldMessages(el)).toEqual(["Confirm that no other running box has newer data."]);
+  });
+
+  it("sends nothing once the I confirm tick is ticked and then unticked", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    await fill(el, { file: true, masterKey: true });
+    q(el, "[data-test=old-box-gone]")!.click();
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    ack.click();
+    await el.updateComplete;
+    expect(ack.checked).toBe(true);
+    ack.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(q<HTMLInputElement>(el, "[data-test=acknowledge]")!.checked).toBe(false);
+    expect(fieldMessages(el)).toEqual(["Confirm that no other running box has newer data."]);
+  });
+
   it("asks the same question when whether the old server is writing could not be checked", async () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       liveUnknown: true,

@@ -547,6 +547,45 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     ]);
   });
 
+  it("sends nothing when everything but the I confirm tick is answered", async () => {
+    const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("cloud-restore-action", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect((q(el, "[data-test=old-box-gone]") as HTMLInputElement).checked).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
+  });
+
+  it("sends nothing once the I confirm tick is ticked and then unticked", async () => {
+    const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    q(el, "[data-test=old-box-gone]")!.click();
+    const ack = q(el, "[data-test=acknowledge]") as HTMLInputElement;
+    ack.click();
+    await el.updateComplete;
+    expect(ack.checked).toBe(true);
+    ack.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("cloud-restore-action", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect((q(el, "[data-test=acknowledge]") as HTMLInputElement).checked).toBe(false);
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
+  });
+
   it("says the old server could not be checked, and still needs the acknowledgement", async () => {
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       view: approvedView(),
