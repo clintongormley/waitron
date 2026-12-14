@@ -705,7 +705,7 @@ describe("Customer menu page", () => {
     );
   });
 
-  it("shows set-menu focus rings when opened or closed with the keyboard", async () => {
+  it("focuses the set-menu heading without a ring and restores the menu button's keyboard ring", async () => {
     const { customer } = await openMenu(published().menu, "dark");
     const cardTitle = page.getByRole("button", { name: "Two courses", exact: true });
     const detailTitle = page.getByRole("heading", { name: "Two courses", exact: true });
@@ -721,7 +721,7 @@ describe("Customer menu page", () => {
     await userEvent.keyboard("{Enter}");
     await expect.element(detailTitle).toBeVisible();
     expect(customer.shadowRoot!.activeElement).toBe(detailTitle.element());
-    expect(getComputedStyle(detailTitle.element()).outlineStyle).toBe("solid");
+    expect(getComputedStyle(detailTitle.element()).outlineStyle).toBe("none");
     await userEvent.tab({ shift: true });
     await userEvent.keyboard("{Enter}");
     await expect.element(cardTitle, { timeout: 1000 }).toBeVisible();
