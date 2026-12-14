@@ -2111,7 +2111,7 @@ all browser test steps took 26–237 seconds, read from the jobs API's step time
 
 Browser package test commands run through
 `node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm …`; fiscal-verifactu
-uses 420 seconds. A1041 retains that fiscal diagnostic limit while splitting its
+uses 420 seconds and the Till 450 ([why](#till-ci-group-count)). A1041 retains that fiscal diagnostic limit while splitting its
 work across four runners; see [Fiscal coverage uses four file shards](#fiscal-coverage-uses-four-file-shards).
 
 These limits leave room under the ten-minute job limit for a two-second process
@@ -3195,6 +3195,23 @@ files share the original app fixture and divide the original file's weight in pr
 to their local Chromium times. See the [6 December refresh](#package-duration-tables) for the
 other measured weights. The following measurements record the earlier move from two groups to seven.
 
+**14 December 2026, A2047: the Till's test step gets 450 seconds, not 360; still nine groups.**
+"Run the till shard" step times on coverage-on nightly runs: 48456007747 (10 Dec) 229–311 s;
+48697460350 (11 Dec) 250–353 s; 49055941166 (13 Dec) 291–366 s, group 5 hit the deadline;
+49197980658 (14 Dec) 282–367 s, groups 1, 3, 7 and 8 hit it (exit 124). PR run 49199030810
+(coverage off) took 247–367 s, group 8 hitting it. Summed `[file-progress] end` seconds over the
+757 files in both the 10 and 14 December nightlies rose from 5,703 to 7,422 (+30%); files under
+3 s rose 27% (569 to 725 s over 389 files), so part of the rise is runner load. A quiet night
+already reached 353 of 360 s. More groups are not possible yet: Waitron Cloud's disposable runners
+accept only `test-till-1` to `test-till-9` (`scripts/disposable-tests/ci-identity.mjs:4` and
+`deploy/disposable-tests/session.py:85` in waitron-cloud at `0f1be3144`), and a new group needs
+that support published first ([server-routed jobs](#disposable-server-test-runners)).
+450 s fits the ten-minute job: in runs 49197980658 and 49199030810 and four PR runs from
+14 December (49201672211, 49198527200, 49196144305, 49194406218), every Till job ran on GitHub's
+runners and took at most 39 s before the test step and at most 8 s after it:
+39 + 450 + 5 s grace + 2 s snapshot + 8 = 504 s of 600. None of those runs had a cache miss or a
+Till job on a server runner, so the setup time of either is not measured here.
+
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
 (1)` 4.9 to 6.4. The steps before the tests (checkout, pnpm, Node, install, Playwright) took about
@@ -3596,7 +3613,7 @@ The old table weighed `src/till-app.test.ts` at 119.8 s. Vitest listed 1,131 cas
 `b36fabffd0` and 1,315 at `8bfb00275b`. The file took 271.4 s in a passing
 [5 December coverage job](https://github.com/clintongormley/waitron/actions/runs/47478999585/job/145545396915).
 The median across the six qualified samples was 200.9 s. The A1870 table gave the wide order and offline
-navigation files weights of 73.9 s and 49.4 s. The Till test step has a 360-second deadline.
+navigation files weights of 73.9 s and 49.4 s. The Till test step has a 450-second deadline (360 until 14 December 2026).
 
 **6 December 2026, A1027.** The watcher cleared a one-run refresh using the nine coverage-on
 Till job logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115),

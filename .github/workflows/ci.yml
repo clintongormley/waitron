@@ -2192,7 +2192,7 @@ jobs:
           fi
           pnpm --filter "@waitron/till" ls --depth -1 --json \
             | node scripts/changed-packages.mjs runnable test:shard
-          node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm --filter "@waitron/till" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
+          node scripts/run-with-deadline.mjs 450 --diagnostics -- pnpm --filter "@waitron/till" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
             --shard=${{ matrix.shard }}/9 \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
