@@ -198,6 +198,67 @@ it("starts a set-menu dish's one grey line with its menu's name, joined like Mov
   expect(row(4).querySelector('[slot="details"]')!.textContent).toBe("Sliced");
 });
 
+it("A1913: draws a set menu and its dishes without a count of one, and a supplement as +, as frame sm-ab 3 does", async () => {
+  const menu = { lineId: "menu-1", name: "Daily menu", total: "20.00", quantity: "1" };
+  const { host, row } = picker([
+    {
+      ...ham,
+      lineNo: 6,
+      lineId: "line-6",
+      name: "Soup",
+      quantity: "1",
+      total: "0.00",
+      setMenu: menu,
+    },
+    {
+      ...ham,
+      lineNo: 7,
+      lineId: "line-7",
+      name: "Wine",
+      quantity: "1",
+      total: "1.50",
+      setMenu: menu,
+    },
+    {
+      ...ham,
+      lineNo: 8,
+      lineId: "line-8",
+      name: "Bread",
+      quantity: "2",
+      total: "0.00",
+      setMenu: menu,
+    },
+    { ...ham, lineNo: 1, lineId: "line-1", name: "Croquettes", quantity: "1", total: "40.00" },
+  ]);
+  const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+    "wt-dish-pick-row[data-items-menu]",
+  )!;
+  expect([menuRow.quantity, menuRow.amount]).toEqual(["", money("20.00")]);
+  expect([row(6).quantity, row(6).amount]).toEqual(["", ""]);
+  expect([row(7).quantity, row(7).amount]).toEqual(["", "+" + money("1.50")]);
+  expect(row(8).quantity).toBe("2");
+  expect([row(1).quantity, row(1).amount]).toEqual(["1", money("40.00")]);
+});
+
+it("A1913: keeps the count on a set menu folded above one", async () => {
+  const menu = { lineId: "menu-1", name: "Daily menu", total: "40.00", quantity: "2" };
+  const { host } = picker([
+    {
+      ...ham,
+      lineNo: 6,
+      lineId: "line-6",
+      name: "Soup",
+      quantity: "2",
+      total: "0.00",
+      setMenu: menu,
+    },
+  ]);
+  const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+    "wt-dish-pick-row[data-items-menu]",
+  )!;
+  expect(menuRow.quantity).toBe("2");
+});
+
 it("draws an ordinary dish's options as parts that each end in their dot, in the picker and its review", async () => {
   const steak = {
     ...ham,

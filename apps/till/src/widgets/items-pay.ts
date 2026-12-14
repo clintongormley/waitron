@@ -22,6 +22,7 @@ import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { dishPickQuantityStyles } from "./row-text.js";
 import "./set-menu-bill-view.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 
 export interface PayLine {
   lineNo: number;
@@ -232,7 +233,9 @@ export function itemsField(field: ItemsField): TemplateResult {
               group.length > 1 ? group.length : pickableUnits(line),
             );
             const menu = line.setMenu;
-            return menu === undefined ? [quantity] : [quantity, quantityText(menu.quantity)];
+            return menu === undefined
+              ? [quantity]
+              : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
           }
           const units =
             group.length > 1
@@ -269,7 +272,7 @@ export function itemsField(field: ItemsField): TemplateResult {
                 data-items-menu
                 .displayOnly=${true}
                 .label=${menu.name}
-                .quantity=${quantityText(menu.quantity)}
+                .quantity=${setMenuCount(quantityText(menu.quantity))}
                 .amount=${money(menu.total)}
               ></wt-dish-pick-row>
               ${dishes.map((dish) => lineRow(dish, field))}`;
@@ -298,6 +301,9 @@ export function itemsField(field: ItemsField): TemplateResult {
     ${error === undefined ? nothing : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`}
   </div>`;
 }
+
+/** A set menu and its dishes leave a count of one blank (frame sm-ab 3); a fold above one keeps it. */
+const setMenuCount = (quantity: string): string => (quantity === "1" ? "" : quantity);
 
 function shownGroupQuantity(group: PayLine[], units: number): string {
   return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);
@@ -360,8 +366,16 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     data-pay-line=${line.lineNo}
     .displayOnly=${(review ?? false) || free}
     .label=${line.name}
-    .quantity=${quantity}
-    .amount=${(review && field.unpriced) || covered ? "" : free ? t("comp.free") : money(total)}
+    .quantity=${review || line.setMenu === undefined ? quantity : setMenuCount(quantity)}
+    .amount=${
+      (review && field.unpriced) || covered
+        ? ""
+        : free
+          ? t("comp.free")
+          : !review && line.setMenu !== undefined
+            ? coursePriceText({ amount: total, covered: true })
+            : money(total)
+    }
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}
