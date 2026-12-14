@@ -538,7 +538,7 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
         result,
         issuer: { venueName: "Deli Test SL", nif: "B12345678" },
         receipt: {},
-        invoiceLocale: "es-ES",
+        invoiceLocale: "en-GB",
         printer: { paperWidth: "80mm", resolution: "203dpi" },
       }),
     ).map((line) => line.trim().replace(/\s+/g, " "));
@@ -562,9 +562,9 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
       owed: "10.00",
     });
     expect(await printedPayments(tabId)).toEqual([
-      "Tarjeta 30,00 €",
-      "Devolución -10,00 €",
-      "Pendiente 10,00 €",
+      "Card €30.00",
+      "Refund -€10.00",
+      "Remaining €10.00",
     ]);
   });
 
@@ -590,11 +590,7 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
         },
       ],
     });
-    expect(await printedPayments(tabId)).toEqual([
-      "Tarjeta 30,00 €",
-      "Devolución -10,00 €",
-      "Efectivo 10,00 €",
-    ]);
+    expect(await printedPayments(tabId)).toEqual(["Card €30.00", "Refund -€10.00", "Cash €10.00"]);
   });
 
   it("lists €4 given back from that cash under it, and what the bill then owes", async () => {
