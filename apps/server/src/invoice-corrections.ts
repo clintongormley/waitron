@@ -605,8 +605,7 @@ export async function listWaitingCardRefunds(
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
  * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
- * `deliverPartialCorrective` sends it: for a person, printed on `askedAt`'s device; for a
- * background pass, emailed when it can be, else printed on `cfg`'s device.
+ * `deliverPartialCorrective` sends it.
  */
 export async function fileCorrectionIn(
   tx: Transaction,

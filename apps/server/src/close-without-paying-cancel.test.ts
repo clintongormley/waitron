@@ -543,6 +543,7 @@ describe("cancelling it", () => {
     const receipts = (await jobs(before.jobs)).filter((job) => job.printerId !== kitchenPrinter);
     expect(receipts).toMatchObject([{ saleId: corrective, receiptCopy: false }]);
 
+    expect(await statusOf(venue, bill.tabId)).toBe("placed");
     await giveBack();
     expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
     expect(await records(before.records)).toHaveLength(1);

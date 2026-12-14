@@ -1408,7 +1408,6 @@ cancelled" («Cuenta anulada»)._
 - _A printed bill with a payment on account and nothing served cannot be closed at all yet: the
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
-- _A simplified receipt's corrective to zero prints nothing until lane L's #5795 lands._
 - _The till's refund window cannot yet give back a tip left alone on a waiting cancelled bill: it
   answers `bill.not_overpaid` when the bill's overpaid amount is 0.00 and only a tip is held. The
   refund route itself accepts that tip. Pull request 2a's window must offer it._

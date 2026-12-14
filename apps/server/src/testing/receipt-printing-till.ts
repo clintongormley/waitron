@@ -35,16 +35,18 @@ export async function letTheTillPrintReceipts(venue: { db: Database; deviceId: s
   return printer;
 }
 
-/** Gives `venue`'s second till a receipt printer of its own until the case ends; the printer. It
- * shares the first till's profile, which {@link letTheTillPrintReceipts} lets print receipts. */
+/** Gives `venue`'s second till a receipt printer of its own until the case ends; the printer. Its
+ * profile is left as it is. */
 export async function giveTheSecondTillAPrinter(venue: { db: Database; device2Id: string }) {
   const printer = await withTransaction(venue.db, (tx) =>
     createPrinter(tx, { name: "Terrace receipts", transport: "cloud_poll", pollId: randomUUID() }),
   );
-  const [{ receiptPrinterId }] = (await venue.db
+  const [till] = await venue.db
     .select({ receiptPrinterId: devices.receiptPrinterId })
     .from(devices)
-    .where(eq(devices.id, venue.device2Id))) as [{ receiptPrinterId: string | null }];
+    .where(eq(devices.id, venue.device2Id));
+  if (till === undefined) throw new Error(`no device ${venue.device2Id}`);
+  const { receiptPrinterId } = till;
   onTestFinished(async () => {
     await venue.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, venue.device2Id));
   });
