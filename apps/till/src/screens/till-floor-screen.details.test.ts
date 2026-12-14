@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -229,7 +229,12 @@ describe("till-floor-screen's details sheet", () => {
       .click({ timeout: 2000 });
     await expect.element(tables, { timeout: 2000 }).toBeVisible();
     expect(page.getByText("That table needs clearing", { exact: true }).all()).toHaveLength(0);
+    const moving = el.shadowRoot!.querySelector<HTMLElement>("[data-delivery-move]")!;
+    await endSlideOf(moving);
+    el.style.setProperty("--wt-duration-move", "9s");
     await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(moving.inert || !moving.isConnected).toBe(true));
+    await expectSlidesAway(moving);
     await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
   });
 

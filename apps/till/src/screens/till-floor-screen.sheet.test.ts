@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -390,6 +397,21 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(refreshes.count).toBe(4);
   });
 
+  it("Change seats closes at once on Escape and slides away", async () => {
+    const el = await mount([planned("t1", 2, { seats: 6 })], stubApi());
+    el.style.setProperty("--wt-duration-move", "9s");
+    await press(el, "t1", "seats");
+    const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
+    await dialog.updateComplete;
+    const sheet = dialog.shadowRoot!.querySelector("wt-step-sheet")!;
+    await sheet.updateComplete;
+    await sheet.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+    await endSlideOf(dialog);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(dialog.inert || !dialog.isConnected).toBe(true));
+    await expectSlidesAway(dialog);
+  });
+
   it("Change seats on a table with no seats opens empty", async () => {
     const el = await mount([planned("t1", 2, { seats: null })], stubApi());
     await press(el, "t1", "seats");
@@ -516,7 +538,13 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await expect
       .element(page.getByRole("button", { name: "1 Free", exact: true }))
       .not.toBeInTheDocument();
+    const moving = root.querySelector<HTMLElement>("[data-booking-move]")!;
+    await endSlideOf(moving);
+    el.style.setProperty("--wt-duration-move", "9s");
     await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(moving.inert || !moving.isConnected).toBe(true));
+    await expectSlidesAway(moving);
+    el.style.removeProperty("--wt-duration-move");
     await expect.poll(() => banner.matches(":focus-within"), { timeout: 2000 }).toBe(true);
     await page
       .elementLocator(banner)
