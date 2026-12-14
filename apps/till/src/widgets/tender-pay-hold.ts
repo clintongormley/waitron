@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import { FormFeedback, formMessage, submitOnEnter, type LeaveReason } from "@waitron/ui";
+import { FormFeedback, submitOnEnter, type LeaveReason } from "@waitron/ui";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import type { ParkOrderDetail, TillTenderPay, View } from "./tender-pay.js";
@@ -104,7 +104,6 @@ export class TenderPayHold {
                   ?disabled=${host.busy}
                   @wt-change=${(event: Event) => this.#onLabelChange(event)}
                 ></wt-input>
-                ${invalidName ? formMessage(t("form.fix_fields")) : nothing}
                 <wt-form-actions slot="footer">
                   <wt-button
                     slot="cancel"

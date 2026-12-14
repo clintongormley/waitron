@@ -228,6 +228,8 @@ it("a destination refusal marks the named field without disabling a valid retry"
       el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
     ).not.toBe(""),
   );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("zoneId"));
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
       .disabled,

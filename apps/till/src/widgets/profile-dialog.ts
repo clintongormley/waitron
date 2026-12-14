@@ -59,6 +59,16 @@ export class TillProfileDialog extends LitElement {
     if (changed.has("notice")) this.#feedback.newRefusal();
   }
 
+  protected override updated(changed: PropertyValues<this>): void {
+    if (
+      this.open &&
+      !this.busy &&
+      (changed.has("notice") || changed.get("busy") === true) &&
+      this.#fieldError() !== ""
+    )
+      void this.#feedback.focus(this.renderRoot);
+  }
+
   #emit<T>(type: string, detail?: T): void {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
@@ -74,18 +84,10 @@ export class TillProfileDialog extends LitElement {
     const notice = this.notice;
     if (notice === null) return "";
     if (typeof notice === "string") return t(ORDER_NOTICES[notice]);
-    if (ABOUT_CHOICE.has(notice.code))
-      return this.#feedback.shows("choice") ? t("form.fix_fields") : "";
-    return this.#feedback.message(
-      {
-        notice:
-          notice.code === "device.payment_in_progress"
-            ? t("profile.payment_recovery")
-            : codeMessage(notice.code),
-      },
-      new Set(),
-      t("form.fix_fields"),
-    );
+    if (ABOUT_CHOICE.has(notice.code)) return "";
+    return notice.code === "device.payment_in_progress"
+      ? t("profile.payment_recovery")
+      : codeMessage(notice.code);
   }
 
   #switchState() {

@@ -716,11 +716,11 @@ describe("attendance correction time and reason", () => {
   });
 
   it.each([
-    ["Dashboard", true, ""],
-    ["Till", false, "Some fields are not valid."],
+    ["Dashboard", true],
+    ["Till", false],
   ] as const)(
     "%s does not guess tomorrow when an end precedes a start and explains each invalid field at submit",
-    async (_, dashboard, message) => {
+    async (_, dashboard) => {
       const { el } = await mount({ dashboard, initialChanges: missing });
       const sent = watch(el);
       await fill(el, "attendanceDate0", "2026-10-13");
@@ -735,7 +735,7 @@ describe("attendance correction time and reason", () => {
       expect((field(el, "attendanceReason") as unknown as { error: string }).error).toContain(
         "reason",
       );
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(message);
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
       expect(save(el).hasAttribute("disabled")).toBe(true);
       await fill(el, "attendanceDate1", "2026-10-14");
       await fill(el, "attendanceReason", "Forgot to clock");
@@ -960,20 +960,23 @@ describe("attendance correction time and reason", () => {
   });
 
   it.each([
-    ["Dashboard", true, ""],
-    ["Till", false, "Some fields are not valid."],
+    ["Dashboard", true],
+    ["Till", false],
   ] as const)(
     "%s marks a refused reason without disabling retry and clears it when the reason changes",
-    async (_, dashboard, message) => {
+    async (_, dashboard) => {
       const { el } = await mount({ dashboard });
       await fill(el, "attendanceReason", "Closed late");
+      save(el).focus();
       el.reasonRefusal = "Check the reason for the change.";
       el.error = "The request was refused";
       await el.updateComplete;
       expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe(
         "Check the reason for the change.",
       );
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(message);
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+      if (!dashboard)
+        await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "attendanceReason"));
       expect(save(el).hasAttribute("disabled")).toBe(false);
       await fill(el, "attendanceReason", "Closed after the delivery");
       expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe("");

@@ -323,9 +323,7 @@ export class TillDrawerCash extends LitElement {
             <div class="amount-entry">${entry.field} ${entry.pad}</div>
           </form>
           <div slot="footer">
-            <div data-cash-feedback>
-              ${formMessage(this.#feedback.message(errors, fields, t("form.fix_fields")))}
-            </div>
+            <div data-cash-feedback>${formMessage(this.#feedback.message(errors, fields))}</div>
             <wt-foot-button-bar>
               ${
                 this.switchOperator

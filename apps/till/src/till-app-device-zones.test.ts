@@ -612,7 +612,10 @@ describe("live device zones", () => {
     api.getDeviceZones.mockResolvedValue(changed);
     await tick(el);
     expect(dialog.selection?.snapshot).toBe("narrow");
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    expect(dialog.shadowRoot!.querySelector("[data-start-error]")!.textContent).toBe(
+      t("device_zones.choose_start"),
+    );
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(
       dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-zones-save]")!
         .disabled,
@@ -1663,7 +1666,7 @@ it("a save refusal naming a field is shown beside that field", async () => {
   expect(startError.hidden).toBe(false);
   expect(startError.textContent).toBe(codeMessage("device_zones.invalid"));
   expect(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-error]")!.hidden).toBe(true);
-  expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+  expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 it("opens Equipment from Counter More and device zones from its chooser", async () => {
   const { el } = await mount(selection(["bar", "room"], "bar"));

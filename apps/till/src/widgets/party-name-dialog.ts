@@ -10,7 +10,6 @@ import {
   saveActionState,
 } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -30,7 +29,6 @@ const sameName = (a: string, b: string): boolean => a.trim() === b.trim();
 export class TillPartyNameDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
     css`
       .fields {
         margin: var(--wt-space-4);
@@ -201,7 +199,6 @@ export class TillPartyNameDialog extends LitElement {
           ></wt-input>
         </div>
         <div slot="footer">
-          ${formMessage(error === "" ? "" : t("form.fix_fields"))}
           <wt-foot-button-bar>
             <wt-button
               data-name-save

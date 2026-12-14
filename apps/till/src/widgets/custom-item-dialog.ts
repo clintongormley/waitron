@@ -276,11 +276,7 @@ export class TillCustomItemDialog extends LitElement {
     const marked = nameError !== "" || priceError !== "" || rateError !== "";
     const noRates = this.#noRates();
     const { unchanged } = saveActionState(this.#scope);
-    const footer = noRates
-      ? t("custom_item.no_takeaway_rates")
-      : marked
-        ? t("form.fix_fields")
-        : this.refusal;
+    const footer = noRates ? t("custom_item.no_takeaway_rates") : this.refusal;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
     const price = amountEntry({
       name: "price",

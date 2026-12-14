@@ -383,12 +383,10 @@ export class TillPresentedPayDialog extends LitElement {
     return errors;
   }
 
-  #bottomMessage(fieldErrors: ReadonlyMap<Field, string>): string {
-    const parts: string[] = [];
-    if (fieldErrors.size > 0) parts.push(t("form.fix_fields"));
-    if (this.shownRefusal !== null && this.#refusalField() === null)
-      parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
-    return parts.join(" ");
+  #bottomMessage(): string {
+    return this.shownRefusal !== null && this.#refusalField() === null
+      ? refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered })
+      : "";
   }
 
   #changed(field: Field): void {
@@ -552,7 +550,7 @@ export class TillPresentedPayDialog extends LitElement {
       sumUpConnected: this.sumUpConnected,
       reference: this.externalRef,
       refused,
-      feedback: refused ? "" : this.#bottomMessage(new Map()),
+      feedback: refused ? "" : this.#bottomMessage(),
       notice: this.notice,
       busy: this.busy,
       ready: this.#manualCard() !== undefined && !this.#held("manual"),
@@ -575,7 +573,6 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #pay(): TemplateResult {
-    const errors = this.#fieldErrors(new Map());
     const amount = this.#money(this.amount);
     const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
     return quietPay({
@@ -605,7 +602,7 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${offered ? nothing : html`<p data-pay-no-method>${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
+      actions: html`<wt-form-actions .error=${this.#bottomMessage()}
           >${recoveryLink(this.shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {

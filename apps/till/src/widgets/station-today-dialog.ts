@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState } from "@waitron/ui";
+import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -37,7 +37,7 @@ export class TillStationTodayDialog extends LitElement {
   @property() refusal: string | null = null;
   @state() private active = true;
   @state() private savableAtOpen = true;
-  @state() private fieldEdited = false;
+  readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<{ destination: string; openDishes: StationTodayWrite["openDishes"] }>;
   #leave?: LeaveCoordinator;
   #baseline?: { value: { destination: string; openDishes: StationTodayWrite["openDishes"] } };
@@ -69,7 +69,7 @@ export class TillStationTodayDialog extends LitElement {
   }
   override willUpdate(changed: PropertyValues): void {
     if (!this.isConnected || !this.active) return;
-    if (changed.has("refusal")) this.fieldEdited = false;
+    if (changed.has("refusal")) this.#feedback.newRefusal("destination");
     this.selected = this.#choice();
     if (this.#scope) {
       if (this.selected !== this.#observed) {
@@ -110,7 +110,7 @@ export class TillStationTodayDialog extends LitElement {
       saveActionState(this.#scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
-    this.fieldEdited = true;
+    this.#feedback.dismiss("destination");
     this.dispatchEvent(
       new CustomEvent("station-today-confirm", {
         detail: {
@@ -134,12 +134,25 @@ export class TillStationTodayDialog extends LitElement {
     this.#scope = undefined;
     this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
   }
+  override updated(changed: PropertyValues<this>): void {
+    if (
+      this.active &&
+      !this.busy &&
+      (changed.has("refusal") || changed.get("busy") === true) &&
+      this.refusal === "station.destination_invalid" &&
+      this.#feedback.shows("destination")
+    )
+      void this.#feedback.focus(this.renderRoot);
+  }
+
   override render() {
     const action = saveActionState(this.#scope, { savableAtOpen: this.savableAtOpen });
     const missing = !this.#choice() || (this.openDishCount > 0 && this.openDishes === undefined);
     const fieldRefusal = this.refusal === "station.destination_invalid";
     const refusal =
-      this.refusal === null || (fieldRefusal && this.fieldEdited) ? "" : codeMessage(this.refusal);
+      this.refusal === null || (fieldRefusal && !this.#feedback.shows("destination"))
+        ? ""
+        : codeMessage(this.refusal);
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
@@ -161,7 +174,7 @@ export class TillStationTodayDialog extends LitElement {
             e.stopPropagation();
             if (!this.isConnected || !this.active || this.busy) return;
             this.selected = e.detail.value;
-            this.fieldEdited = true;
+            this.#feedback.dismiss("destination");
             this.#observed = this.#choice();
             this.#scope?.changed();
           }}
@@ -195,7 +208,7 @@ export class TillStationTodayDialog extends LitElement {
               `
             : html`<p>${t("station_today.sent_stay")}</p>`
         }
-        ${refusal ? html`<p class="refusal" role="alert">${fieldRefusal ? t("form.fix_fields") : refusal}</p>` : nothing}
+        ${refusal && !fieldRefusal ? html`<p class="refusal" role="alert">${refusal}</p>` : nothing}
       </div>
       <wt-form-actions slot="footer">
         <wt-button

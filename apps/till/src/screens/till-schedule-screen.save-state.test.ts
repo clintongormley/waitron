@@ -276,7 +276,7 @@ describe("the forms contract", () => {
     expect(["abs-kind", "abs-note"].map(required)).toEqual([false, false]);
   });
 
-  it("a cover press with no shift marks it, says so below, focuses it and sends nothing; choosing it lets the press send", async () => {
+  it("a cover press with no shift marks it, keeps the footer empty, focuses it and sends nothing; choosing it lets the press send", async () => {
     const { el, api } = await mountLoaded();
     await choose(el, "cover-colleague", "col1");
     expect(await state(el, "cover-submit")).toEqual(ready);
@@ -285,7 +285,7 @@ describe("the forms contract", () => {
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(fieldError(el, "cover-shift")).toBe(t("schedule.cover_shift_required"));
     expect(fieldError(el, "cover-colleague")).toBe("");
-    expect(actions(el, "cover").error).toBe(t("form.fix_fields"));
+    expect(actions(el, "cover").error).toBe("");
     expect(actions(el, "request-absence").error).toBe("");
     expect(q(el, ".notice")).toBeNull();
     await vi.waitFor(() => expect(focused(el)).toBe("cover-shift"));
@@ -319,7 +319,7 @@ describe("the forms contract", () => {
     expect(fieldError(el, "cover-colleague")).toBe("");
     await choose(el, "cover-colleague", "");
     expect(fieldError(el, "cover-colleague")).toBe(t("schedule.cover_colleague_required"));
-    expect(actions(el, "cover").error).toBe(t("form.fix_fields"));
+    expect(actions(el, "cover").error).toBe("");
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
 
@@ -331,7 +331,7 @@ describe("the forms contract", () => {
     expect(api.requestAbsence).not.toHaveBeenCalled();
     expect(fieldError(el, "abs-from")).toBe(t("schedule.absence_from_required"));
     expect(fieldError(el, "abs-to")).toBe(t("schedule.absence_to_required"));
-    expect(actions(el, "request-absence").error).toBe(t("form.fix_fields"));
+    expect(actions(el, "request-absence").error).toBe("");
     expect(actions(el, "cover").error).toBe("");
     await vi.waitFor(() => expect(focused(el)).toBe("abs-from"));
     expect(await state(el, "abs-submit")).toEqual(blocked);
@@ -364,7 +364,7 @@ describe("the forms contract", () => {
     expect(api.requestAbsence).not.toHaveBeenCalled();
     expect(fieldError(el, "abs-from")).toBe("");
     expect(fieldError(el, "abs-to")).toBe(t("schedule.absence_to_before_from"));
-    expect(actions(el, "request-absence").error).toBe(t("form.fix_fields"));
+    expect(actions(el, "request-absence").error).toBe("");
     await vi.waitFor(() => expect(focused(el)).toBe("abs-to"));
     expect(await state(el, "abs-submit")).toEqual(blocked);
     await type(el, "abs-to", "2026-06-05");
@@ -413,7 +413,7 @@ describe("the forms contract", () => {
       }
     });
 
-  it("a refusal and a field cleared after it show together, the refusal first", async () => {
+  it("a request refusal stays in the footer when an inline field error appears", async () => {
     const api = stubApi();
     api.requestSwap.mockImplementationOnce(() => Promise.reject({ code: "swap.not_permitted" }));
     const { el } = await mountLoaded(api);
@@ -425,9 +425,7 @@ describe("the forms contract", () => {
     );
     await choose(el, "cover-colleague", "");
     expect(fieldError(el, "cover-colleague")).toBe(t("schedule.cover_colleague_required"));
-    expect(actions(el, "cover").error).toBe(
-      `${codeMessage("swap.not_permitted")} ${t("form.fix_fields")}`,
-    );
+    expect(actions(el, "cover").error).toBe(codeMessage("swap.not_permitted"));
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
 
@@ -536,12 +534,13 @@ describe("the forms contract", () => {
       );
       for (const other of formFields[form].filter((name) => name !== marked))
         expect(fieldError(el, other)).toBe("");
-      expect(actions(el, form).error).toBe(t("form.fix_fields"));
+      expect(actions(el, form).error).toBe("");
       expect(q(el, ".notice")).toBeNull();
+      await vi.waitFor(() => expect(focused(el)).toBe(marked));
       expect(await state(el, submit)).toEqual(ready);
       await unrelated(el);
       expect(fieldError(el, marked)).toBe(codeMessage("management.request_invalid"));
-      expect(actions(el, form).error).toBe(t("form.fix_fields"));
+      expect(actions(el, form).error).toBe("");
       await change(el);
       expect(fieldError(el, marked)).toBe("");
       expect(actions(el, form).error).toBe("");

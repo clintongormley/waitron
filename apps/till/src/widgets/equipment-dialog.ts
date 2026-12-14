@@ -3,7 +3,13 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { parseEquipmentCode } from "@waitron/shared";
-import { baseStyles, canFilm, draftScopeFor, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  canFilm,
+  draftScopeFor,
+  focusFirstInvalid,
+  saveActionState,
+} from "@waitron/ui";
 import { alternativeDividerStyles } from "@waitron/ui/src/alternative-divider.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -553,6 +559,16 @@ export class TillEquipmentDialog extends LitElement {
     }
   }
 
+  protected override updated(changed: PropertyValues): void {
+    if (
+      this.open &&
+      !this.saving &&
+      (changed.has("error") || changed.get("saving") === true) &&
+      this.#refusedField() !== null
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   #emit<T>(type: string, detail?: T): void {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
@@ -583,7 +599,7 @@ export class TillEquipmentDialog extends LitElement {
       return t(this.nfcMessage);
     if (this.saveUnanswered) return codeMessage("server.internal");
     if (this.error === null) return "";
-    return this.#refusedField() === null ? codeMessage(this.error.code) : t("form.fix_fields");
+    return this.#refusedField() === null ? codeMessage(this.error.code) : "";
   }
 
   #unheldDefaultReader(equipment: RoleEquipment): EquipmentItem | null {

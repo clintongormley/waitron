@@ -209,7 +209,7 @@ describe("till-equipment-dialog", () => {
     el.error = { code: "device.binding_invalid", field: "invoicePrinterId" };
     await el.updateComplete;
     expect(combobox(el, "invoicePrinterId")!.invalid).toBe(true);
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
   });
 
   it("omits repeated names and status for ordinary fixed and inherited choices", async () => {
@@ -545,7 +545,7 @@ describe("till-equipment-dialog", () => {
 
     expect(combobox(el, "cardReaderId")!.error).toBe(codeMessage("reader.payment_in_progress"));
     expect(combobox(el, "receiptPrinterId")!.error).toBe("");
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
   });
 
   it.each([
@@ -555,7 +555,7 @@ describe("till-equipment-dialog", () => {
     ["cardReaderId", "device.binding_invalid"],
     ["invoicePrinterId", "device.binding_invalid"],
   ])(
-    "shows a refusal naming %s under that field, and the generic sentence at the bottom",
+    "shows a refusal naming %s under that field, and focuses it with an empty footer",
     async (field, code) => {
       const el = await mountDialog();
 
@@ -564,7 +564,8 @@ describe("till-equipment-dialog", () => {
 
       expect(combobox(el, field)!.error).toBe(codeMessage(code));
       expect(combobox(el, field)!.invalid).toBe(true);
-      expect(bottom(el)).toBe(t("form.fix_fields"));
+      expect(bottom(el)).toBe("");
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(combobox(el, field)));
     },
   );
 

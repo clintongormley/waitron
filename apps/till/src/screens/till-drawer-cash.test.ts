@@ -257,7 +257,7 @@ it("shows the server's amount refusal under the amount, not as a request failure
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!.error,
   ).toBe("");
-  expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
+  expect(feedback(el)).toBe("");
 });
 
 it("shows the server's reason refusal on the reason field", async () => {
@@ -291,7 +291,7 @@ it.each([
     await expect
       .poll(() => (field === "amount" ? amountField(el).error : reason.error))
       .toBe(en[message]);
-    expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
+    expect(feedback(el)).toBe("");
   },
 );
 

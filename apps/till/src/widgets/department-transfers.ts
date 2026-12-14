@@ -418,9 +418,10 @@ export class TillDepartmentTransfers extends LitElement {
           : this.action === "accept"
             ? ["zoneId", "tableId"].includes(field)
             : field === "reason")
-      )
+      ) {
         this.fieldRefusal = { field, message };
-      else this.actionError = message;
+        void this.updateComplete.then(() => focusFirstInvalid(this.renderRoot));
+      } else this.actionError = message;
     } finally {
       if (this.#write === identity) {
         this.busy = false;
@@ -700,12 +701,6 @@ export class TillDepartmentTransfers extends LitElement {
         : this.fieldRefusal?.field === "destinationDepartmentId"
           ? this.fieldRefusal.message
           : "";
-    const marked =
-      this.action === "request"
-        ? destinationError
-        : this.action === "accept"
-          ? zoneError || tableError
-          : reasonError;
     return html`<div
       class="fields"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]"))}
@@ -769,10 +764,7 @@ export class TillDepartmentTransfers extends LitElement {
           ? firstReadNotice(this.choicesFailure, () => this.#loadChoices(), true, this.busy)
           : nothing
       }
-      <wt-form-actions
-        data-transfer-actions
-        .error=${[marked ? t("form.fix_fields") : "", this.actionError].filter(Boolean).join(" ")}
-      >
+      <wt-form-actions data-transfer-actions .error=${this.actionError}>
         <wt-button
           slot="cancel"
           data-cancel-transfer

@@ -5,7 +5,6 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
-  bottomMessage,
   draftScopeFor,
   FormFeedback,
   formMessage,
@@ -226,6 +225,8 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    if (this.open && !this.dashboard && changed.has("reasonRefusal") && this.reasonRefusal)
+      void this.#feedback.focus(this.renderRoot);
     if (!changed.has("open") || !this.open) return;
     if (this.tillUse && this.#fixDay()) void this.#focusFirstChoice();
     if (!this.managerDay?.item) return;
@@ -880,10 +881,6 @@ export class AttendanceCorrectionDialog extends LitElement {
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, null, "reason")}
             ></wt-textarea>
           </div>`;
-    const message = bottomMessage(
-      !this.dashboard && (invalid || reasonRefusal) ? this.#t("form.fix_fields") : "",
-      error,
-    );
     const retry =
       this.recovery === "retry"
         ? html`<wt-button
@@ -925,10 +922,10 @@ export class AttendanceCorrectionDialog extends LitElement {
           >`
         : nothing;
     const actions = fullScreen
-      ? html`${formMessage(message)}${retryRead}${retry}${save}`
+      ? html`${formMessage(error)}${retryRead}${retry}${save}`
       : html` <wt-form-actions
           slot=${this.dashboard ? "footer" : nothing}
-          .error=${message}
+          .error=${error}
           .stacked=${!!worker && !this.#wide.matches}
         >
           <wt-button
