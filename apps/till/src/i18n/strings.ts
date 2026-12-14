@@ -5088,7 +5088,7 @@ export const es: Record<StringKey, string> = {
   "table.no_other_tables": "No hay otras mesas",
   "table.action_split_table": "Separar la mesa",
   "table.action_name": "Poner nombre a los clientes",
-  "table.action_name_bill": "Nombrar cuenta",
+  "table.action_name_bill": "Poner nombre",
   "table.action_guests": "Comensales",
   "table.menu_guest": "1 comensal",
   "table.menu_guests": "{n} comensales",

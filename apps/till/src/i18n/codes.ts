@@ -2034,7 +2034,6 @@ const FIGURES_UNCHECKED = {
     "Non se poden comprobar os importes que figuran no rexistro desta factura. Non se pode corrixir a factura.",
 };
 
-/** Why `sale.correction_not_admitted` refused, by its `reason`. */
 const TRANSFER_DESTINATION = {
   zoneId: {
     en: "That zone cannot receive the transfer.",
@@ -2052,6 +2051,7 @@ const TRANSFER_DESTINATION = {
   },
 };
 
+/** Why `sale.correction_not_admitted` refused, by its `reason`. */
 const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string } & RegionalStaffText> = {
   unsupported: {
     en: "Invoices cannot be corrected at this venue.",

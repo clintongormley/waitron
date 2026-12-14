@@ -89,6 +89,7 @@ describe("A803 bill name draft", () => {
         expect(subtitle.textContent).toBe(bill);
         expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
         if (longBill) {
+          expect(title.textContent).toContain(t("table.name_panel_title"));
           expect(titleText.getClientRects()).toHaveLength(1);
           const titleBounds = titleText.getBoundingClientRect();
           expect(
