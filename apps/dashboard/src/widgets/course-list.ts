@@ -935,7 +935,7 @@ export class CourseList extends LitElement {
             ? nothing
             : this.#firstRead.render()
     }
-    ${this.#readFailed ? dashboardReadNotice(this.#readError, () => void this.#load()) : nothing}
+    ${this.#readFailed ? dashboardReadNotice(this.#readError, () => this.#load()) : nothing}
     ${
       this.readOnly || !this.showAddButton
         ? nothing

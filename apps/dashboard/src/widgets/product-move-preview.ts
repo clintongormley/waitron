@@ -81,7 +81,7 @@ export class ProductMovePreview {
         this.#failure
           ? dashboardReadNotice(
               this.#failure.error,
-              () => void this.read(),
+              () => this.read(),
               t("folders.preview_error"),
             )
           : nothing
