@@ -893,9 +893,14 @@ it("keeps the job's words whole above Snooze at 320 px in Spanish", async () => 
     word.setEnd(heading, "Tomar".length);
     expect(word.getClientRects()).toHaveLength(1);
     expect(age.getClientRects()).toHaveLength(1);
-    expect(age.getBoundingClientRect().right).toBeLessThan(
-      title.closest("button")!.getBoundingClientRect().right,
-    );
+    const before = document.createRange();
+    before.setStart(title, 0);
+    before.setEndBefore(age);
+    const lastLine = [...before.getClientRects()].at(-1)!;
+    const ageBounds = age.getBoundingClientRect();
+    expect(Math.abs(ageBounds.bottom - lastLine.bottom)).toBeLessThan(5);
+    expect(Math.abs(ageBounds.left - lastLine.right)).toBeLessThan(1);
+    expect(ageBounds.right).toBeLessThan(title.closest("button")!.getBoundingClientRect().right);
   } finally {
     cleanupWidgets();
     document.fonts.delete(phoneFont);
