@@ -125,6 +125,9 @@ export class StreamSettingsPanel extends LitElement {
       section {
         container: stream-panel / inline-size;
       }
+      section > .form-message {
+        margin-block-end: 0;
+      }
       p {
         margin: 0;
       }

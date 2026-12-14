@@ -1335,8 +1335,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     );
     expect(invalidate).not.toHaveBeenCalled();
     const alert = q(el, "[data-error][role=alert]")!;
-    expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      q(el, "[data-test=restart]")!.getBoundingClientRect().top,
-    );
+    const buttonTop = q(el, "[data-test=restart]")!.getBoundingClientRect().top;
+    expect(buttonTop - alert.getBoundingClientRect().bottom).toBeCloseTo(12, 0);
   });
 });
