@@ -4,14 +4,17 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { ProfileChoice } from "../api/device-session-api.js";
+import type { BuiltInScreen } from "../built-in-screens.js";
+import type { FormFactor } from "../layout.js";
+import type { deviceZoneNavigation } from "../state/device-zones.js";
+import type { TillInfo, ProfileChoice } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
-import { PAGE_NOTICE } from "../widgets/page-notices.js";
+import { PAGE_NOTICE, pendingZonesNotice } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -97,18 +100,36 @@ export function deviceSettingsDialog(
   </wt-dialog>`;
 }
 
+type ZoneSetup = { till: TillInfo; asked: number };
 interface DeviceSettingsCallbacks {
+  formFactor(): FormFactor | undefined;
+  counterHasItems(): boolean;
+  counterServiceZoneId(): string;
+  partylessLines(): number;
+  tableZoneId(): string | undefined;
+  orderScreenShown(): boolean;
+  nextSetupNumber(): number;
+  zonesUnread(): boolean;
+  zoneNotice(): string;
+  handheld(): boolean;
+  floorLoadedWithoutTables(): boolean;
+  deviceNavigation(): ReturnType<typeof deviceZoneNavigation> | null;
+  activeTab(): BuiltInScreen | undefined;
+  hasDrill(): boolean;
+  noBoxSpeaks(): boolean;
+  refreshContext(): Promise<void>;
+  openSettings(): void;
+  queueProfileSetup(till: TillInfo, asked: number): void;
+  applySelection(selection: DeviceZoneSelection, setup: ZoneSetup | undefined): void;
+  retrySignIn(): Promise<void>;
+
   api(): TillApi;
   deviceId(): string | undefined;
   operatorName(): string;
   operatorSession(): number;
   closeSettings(): void;
-  choosesZones(): boolean;
   zoneSelection(): DeviceZoneSelection | null;
-  hidesOrderZone(input: DeviceZoneSelectionInput): "counter" | "table" | undefined;
   requestsOut(): boolean;
-  tableZoneOnProfile(zones: DeviceZoneSelection["zones"]): boolean;
-  acceptZoneSelection(selection: DeviceZoneSelection): void;
   showZoneNotice(message: string): void;
   readIdentity(): Promise<void>;
   activeProfileId(): string;
@@ -151,15 +172,230 @@ export class DeviceSettings {
     return this.callbacks.operatorSession();
   }
 
-  get zoneOpening(): number {
-    return this.#deviceZonesOpening;
+  #pendingDeviceZoneSelection: DeviceZoneSelection | null = null;
+  #pendingDeviceZoneSetup?: ZoneSetup;
+  #pendingDeviceZoneSetupRead = false;
+
+  #deviceZonesRetrying = false;
+  #deviceZoneRecoveryBusy = false;
+
+  resetPendingZones(): void {
+    this.#pendingDeviceZoneSelection = null;
+    this.#pendingDeviceZoneSetup = undefined;
+    this.#pendingDeviceZoneSetupRead = false;
   }
 
-  get zoneWrite(): number {
-    return this.#deviceZonesWrite;
+  #hidesOrderZone(
+    input: Pick<DeviceZoneSelectionInput, "selectedZoneIds"> &
+      Partial<Pick<DeviceZoneSelection, "zones">>,
+  ): "counter" | "table" | undefined {
+    if (
+      this.callbacks.counterHasItems() &&
+      !input.selectedZoneIds.includes(this.callbacks.counterServiceZoneId())
+    )
+      return "counter";
+    return this.#tableHoldsZone(input) ? "table" : undefined;
   }
 
-  refreshOpenZones(selection: DeviceZoneSelection): void {
+  /** A zone this device can no longer serve holds a narrowing back only while its table is on screen:
+   * that table cannot send or remove its dishes, and leaving a table keeps its draft. */
+  #tableHoldsZone(
+    input: Pick<DeviceZoneSelectionInput, "selectedZoneIds"> &
+      Partial<Pick<DeviceZoneSelection, "zones">>,
+  ): boolean {
+    const zoneId = this.callbacks.tableZoneId();
+    const selection = this.callbacks.zoneSelection();
+    return (
+      (this.callbacks.partylessLines() > 0 ||
+        (this.callbacks.draftSync()?.store.lines.length ?? 0) > 0) &&
+      zoneId !== undefined &&
+      !input.selectedZoneIds.includes(zoneId) &&
+      (input.zones === undefined ||
+        this.#tableZoneOnProfile(input.zones) ||
+        this.callbacks.orderScreenShown()) &&
+      (selection === null
+        ? this.callbacks.formFactor() !== "till"
+        : selection.selectedZoneIds.includes(zoneId))
+    );
+  }
+
+  pendingZoneLine(): TemplateResult | typeof nothing {
+    const pending = this.#pendingDeviceZoneSelection;
+    const inTheWay = pending ? this.#hidesOrderZone(pending) : undefined;
+    if (inTheWay === undefined) return nothing;
+    return pendingZonesNotice(
+      t(
+        inTheWay === "counter"
+          ? "device_zones.order_in_zone"
+          : this.#tableZoneOnProfile(pending!.zones)
+            ? "device_zones.table_order_pending"
+            : "device_zones.table_zone_removed",
+      ),
+    );
+  }
+
+  #tableZoneOnProfile(zones: DeviceZoneSelection["zones"]): boolean {
+    return zones.some((zone) => zone.id === this.callbacks.tableZoneId());
+  }
+
+  choosesZones(): boolean {
+    return (
+      this.callbacks.formFactor() === "till" || this.callbacks.formFactor() === "phone-portrait"
+    );
+  }
+
+  deviceZoneAllows(zoneId: string, holdingTable = false): boolean {
+    if (!this.choosesZones()) return true;
+    const pending = this.#pendingDeviceZoneSelection;
+    const scope =
+      pending &&
+      !(holdingTable && this.#tableHoldsZone(pending) && this.#tableZoneOnProfile(pending.zones))
+        ? pending
+        : this.callbacks.zoneSelection();
+    if (scope === null && this.callbacks.formFactor() !== "till") return true;
+    return scope?.selectedZoneIds.includes(zoneId) === true;
+  }
+
+  async readLiveDeviceZones(signal: AbortSignal): Promise<void> {
+    if (!this.host.isConnected || this.callbacks.operatorName() === "" || !this.choosesZones())
+      return;
+    const session = this.#operatorSession;
+    const api = this.api;
+    const device = this.callbacks.deviceId();
+    const profile = this.callbacks.activeProfileId();
+    const opening = this.#deviceZonesOpening;
+    const write = this.#deviceZonesWrite;
+    const current = () =>
+      !signal.aborted &&
+      this.host.isConnected &&
+      session === this.#operatorSession &&
+      api === this.api &&
+      device === this.callbacks.deviceId() &&
+      profile === this.callbacks.activeProfileId() &&
+      opening === this.#deviceZonesOpening &&
+      write === this.#deviceZonesWrite;
+    const selection = await api.getDeviceZones({ signal });
+    if (!current()) return;
+    const previous = this.#pendingDeviceZoneSelection ?? this.callbacks.zoneSelection();
+    if (
+      !this.#pendingDeviceZoneSetupRead &&
+      previous?.snapshot === selection.snapshot &&
+      previous.profileId === selection.profileId &&
+      previous.startingZoneId === selection.startingZoneId &&
+      previous.selectedZoneIds.length === selection.selectedZoneIds.length &&
+      previous.selectedZoneIds.every((id) => selection.selectedZoneIds.includes(id))
+    ) {
+      this.reconcileSavedDeviceZones();
+      return;
+    }
+    this.#pendingDeviceZoneSelection = selection;
+    this.#pendingDeviceZoneSetupRead = true;
+    this.host.requestUpdate();
+    this.#refreshOpenZones(selection);
+    const asked = this.callbacks.nextSetupNumber();
+    const setup = await api.getTill({ signal });
+    if (!current()) return;
+    this.#pendingDeviceZoneSetupRead = false;
+    this.#pendingDeviceZoneSetup = { till: setup, asked };
+    this.callbacks.queueProfileSetup(setup, asked);
+    this.reconcileSavedDeviceZones();
+  }
+
+  #acceptZoneSelection(selection: DeviceZoneSelection): void {
+    this.#pendingDeviceZoneSelection = selection;
+    this.#pendingDeviceZoneSetup = undefined;
+    this.#pendingDeviceZoneSetupRead = false;
+    this.callbacks.showZoneNotice("");
+    this.reconcileSavedDeviceZones();
+  }
+
+  reconcileSavedDeviceZones(): void {
+    const selection = this.#pendingDeviceZoneSelection;
+    if (
+      !this.host.isConnected ||
+      this.callbacks.operatorName() === "" ||
+      !selection ||
+      this.#pendingDeviceZoneSetupRead ||
+      this.#hidesOrderZone(selection) !== undefined ||
+      this.callbacks.requestsOut()
+    )
+      return;
+    this.#pendingDeviceZoneSelection = null;
+
+    const setup = this.#pendingDeviceZoneSetup;
+    this.#pendingDeviceZoneSetup = undefined;
+    this.callbacks.applySelection(selection, setup);
+  }
+
+  #unreadFloorWithoutTables(): boolean {
+    return (
+      this.callbacks.handheld() &&
+      this.callbacks.zonesUnread() &&
+      this.callbacks.activeTab() === "floor" &&
+      this.callbacks.floorLoadedWithoutTables()
+    );
+  }
+
+  handheldWithoutZones(): boolean {
+    return (
+      this.callbacks.handheld() &&
+      ((this.#deviceZonesRetrying && this.callbacks.zoneSelection() === null) ||
+        this.callbacks.deviceNavigation()?.home === null ||
+        this.#unreadFloorWithoutTables())
+    );
+  }
+
+  #retryLiveDeviceZones = (): void => {
+    this.#deviceZoneRecoveryBusy = true;
+    this.host.requestUpdate();
+    void this.callbacks.refreshContext().finally(() => {
+      this.#deviceZoneRecoveryBusy = false;
+      this.host.requestUpdate();
+    });
+  };
+
+  emptyZoneView(handheld: boolean) {
+    const readFailed = this.callbacks.zoneSelection() === null && this.callbacks.zonesUnread();
+    if (readFailed && this.callbacks.noBoxSpeaks()) return nothing;
+    return emptyZones(
+      readFailed,
+      () => this.#retryDeviceZones(),
+      handheld ? undefined : this.callbacks.openSettings,
+    );
+  }
+
+  #deviceZonesRetry = 0;
+
+  // A newer Retry's sign-in replaces an older one's, so only the newest may clear the flag.
+  #retryDeviceZones(): void {
+    const retry = ++this.#deviceZonesRetry;
+    this.#deviceZonesRetrying = true;
+    this.host.requestUpdate();
+    void this.callbacks.retrySignIn().finally(() => {
+      if (retry === this.#deviceZonesRetry) {
+        this.#deviceZonesRetrying = false;
+        this.host.requestUpdate();
+      }
+    });
+  }
+
+  zoneNotice() {
+    return this.callbacks.zoneNotice() &&
+      !this.#unreadFloorWithoutTables() &&
+      !this.callbacks.noBoxSpeaks()
+      ? zoneReadNotice(
+          this.callbacks.zoneNotice(),
+          this.callbacks.zonesUnread() &&
+            !this.callbacks.hasDrill() &&
+            this.callbacks.activeTab() === "floor"
+            ? this.#retryLiveDeviceZones
+            : undefined,
+          this.#deviceZoneRecoveryBusy,
+        )
+      : nothing;
+  }
+
+  #refreshOpenZones(selection: DeviceZoneSelection): void {
     if (this.#deviceZonesOpen) {
       this.#deviceZonesRead++;
       this.#deviceZonesReading = false;
@@ -195,11 +431,7 @@ export class DeviceSettings {
   }
 
   openZones(): void {
-    if (
-      !this.host.isConnected ||
-      this.callbacks.operatorName() === "" ||
-      !this.callbacks.choosesZones()
-    )
+    if (!this.host.isConnected || this.callbacks.operatorName() === "" || !this.choosesZones())
       return;
     this.callbacks.closeSettings();
     if (this.#deviceZonesOpen) return;
@@ -255,14 +487,14 @@ export class DeviceSettings {
       this.callbacks.operatorName() === ""
     )
       return;
-    const inTheWay = this.callbacks.hidesOrderZone(input);
+    const inTheWay = this.#hidesOrderZone(input);
     if (inTheWay !== undefined || this.callbacks.requestsOut()) {
       this.#deviceZonesRefusal = {
         message: t(
           inTheWay !== "table"
             ? "device_zones.order_in_zone"
             : this.#deviceZonesEditing !== null &&
-                !this.callbacks.tableZoneOnProfile(this.#deviceZonesEditing.zones)
+                !this.#tableZoneOnProfile(this.#deviceZonesEditing.zones)
               ? "device_zones.table_zone_removed"
               : "device_zones.table_order_in_zone",
         ),
@@ -293,7 +525,7 @@ export class DeviceSettings {
       if (!current()) return;
       this.host.shadowRoot!.querySelector("till-device-zones-dialog")?.acceptSaved(input);
       this.closeZones();
-      this.callbacks.acceptZoneSelection(selection);
+      this.#acceptZoneSelection(selection);
       const savedWrite = this.#deviceZonesWrite;
       try {
         await api.getDeviceZones();

@@ -84,7 +84,7 @@ import {
 import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
-import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
+import type { DeviceZoneSelection } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
 import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
@@ -211,12 +211,7 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import {
-  DeviceSettings,
-  deviceSettingsDialog,
-  emptyZones,
-  zoneReadNotice,
-} from "./screens/till-device-settings.js";
+import { DeviceSettings, deviceSettingsDialog } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -277,7 +272,7 @@ import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
-import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
+import { menuChangedNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
@@ -821,7 +816,7 @@ export class TillApp extends LitElement {
       return await work();
     } finally {
       this.#reloadHolds--;
-      this.#reconcileSavedDeviceZones();
+      this.#deviceSettings.reconcileSavedDeviceZones();
       this.#reconcileProfileSetup();
       this.#reloadWhenSettled();
     }
@@ -1482,13 +1477,13 @@ export class TillApp extends LitElement {
         hasCounterAdditions(this.#store)
       )
         this.#navigation.closePayReceipt(null, true);
-      this.#reconcileSavedDeviceZones();
+      this.#deviceSettings.reconcileSavedDeviceZones();
       this.#reconcileProfileSetup();
     });
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
       if (refusal.code === "extras.invalid") this.errorKey = "held.extra_blocks_raise";
-      else if (this.#deviceZoneAllows(this.counterServiceZoneId))
+      else if (this.#deviceSettings.deviceZoneAllows(this.counterServiceZoneId))
         this.errorKey = "menu.last_orders_ended";
     });
   }
@@ -1869,7 +1864,7 @@ export class TillApp extends LitElement {
     inShell: () => this.#inShell(),
     onTabSelect: (tab, fromHistory) => this.#onTabSelect(tab, fromHistory),
     loadFloorData: (replaced) => this.#floorRead.load(replaced),
-    deviceZoneAllows: (zoneId) => this.#deviceZoneAllows(zoneId),
+    deviceZoneAllows: (zoneId) => this.#deviceSettings.deviceZoneAllows(zoneId),
     activeTab: () => this.#activeTab(),
     allowsFloorAction: (action) => this.#allowsFloorAction(action),
     clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
@@ -1970,7 +1965,7 @@ export class TillApp extends LitElement {
     activeProfileId: () => this.activeProfileId,
     tableMenuActive: () => this.#tableMenuActive(),
     tableOpenUnclaimed: () => this.#tableOpener.tableOpenUnclaimed(),
-    deviceZoneAllows: (zoneId) => this.#deviceZoneAllows(zoneId),
+    deviceZoneAllows: (zoneId) => this.#deviceSettings.deviceZoneAllows(zoneId),
     heldPlaceEditLocked: () => this.#counterPlacement.hasPlaceEditLock(),
     requestsOut: () => this.#requestsOut(),
     noteSetupRevision: (revision) => this.#noteSetupRevision(revision),
@@ -2015,7 +2010,7 @@ export class TillApp extends LitElement {
       }
       if (this.#live === undefined && this.#handheld()) void this.#refreshMakeNow();
       const zones = Promise.all([
-        this.#readLiveDeviceZones(signal),
+        this.#deviceSettings.readLiveDeviceZones(signal),
         this.#readIdentity(signal),
       ]).then(() => undefined);
       if (this.#menuZones().length > 0) return zones;
@@ -2169,17 +2164,40 @@ export class TillApp extends LitElement {
   @state() private deviceZoneSelection: DeviceZoneSelection | null = null;
   @state() private deviceSettingsOpen = false;
   readonly #deviceSettings = new DeviceSettings(this, {
+    formFactor: () => this.formFactor,
+    counterHasItems: () => this.#counterHasItems,
+    counterServiceZoneId: () => this.counterServiceZoneId,
+    partylessLines: () => this.#partylessDraft.lines.length,
+    tableZoneId: () => this.#tableZoneId,
+    orderScreenShown: () => this.#orderScreenShown(),
+    nextSetupNumber: () => ++this.#setupAsked,
+    zonesUnread: () => this.deviceZonesUnread,
+    zoneNotice: () => this.deviceZonesNotice,
+    handheld: () => this.#handheld(),
+    floorLoadedWithoutTables: () =>
+      this.#floorRead.loaded && !this.zones.some((zone) => zone.serviceMode === "table_tab"),
+    deviceNavigation: () => this.#deviceNavigation(),
+    activeTab: () => this.#activeTab(),
+    hasDrill: () => this.drill !== undefined,
+    noBoxSpeaks: () => this.#noBoxSpeaks(),
+    refreshContext: () => this.#menuPoll.refreshContext(),
+    openSettings: () => (this.deviceSettingsOpen = true),
+    queueProfileSetup: (till, asked) => this.#queueProfileSetup(till, asked),
+    applySelection: (selection, setup) => this.#applyZoneSelection(selection, setup),
+    retrySignIn: () =>
+      this.#enterSignedIn({
+        personId: this.operatorPersonId,
+        displayName: this.operatorName,
+        permissions: this.permissions,
+        tillUseDeferred: this.#ownTime.signInTillUse.deferred,
+      }),
     api: () => this.api,
     deviceId: () => this.deviceId,
     operatorName: () => this.operatorName,
     operatorSession: () => this.#operatorSession,
     closeSettings: () => (this.deviceSettingsOpen = false),
-    choosesZones: () => this.#choosesZones(),
     zoneSelection: () => this.deviceZoneSelection,
-    hidesOrderZone: (input) => this.#hidesOrderZone(input),
     requestsOut: () => this.#requestsOut(),
-    tableZoneOnProfile: (zones) => this.#tableZoneOnProfile(zones),
-    acceptZoneSelection: (selection) => this.#acceptZoneSelection(selection),
     showZoneNotice: (message) => (this.deviceZonesNotice = message),
     readIdentity: () => this.#readIdentity(),
     activeProfileId: () => this.activeProfileId,
@@ -2195,11 +2213,6 @@ export class TillApp extends LitElement {
   /** Set where the sign-in read of the device's zones failed, so the no-zones section does not
    * blame the profile. */
   @state() private deviceZonesUnread = false;
-  @state() private deviceZonesRetrying = false;
-  @state() private deviceZoneRecoveryBusy = false;
-  #pendingDeviceZoneSelection: DeviceZoneSelection | null = null;
-  #pendingDeviceZoneSetup?: { till: TillInfo; asked: number };
-  #pendingDeviceZoneSetupRead = false;
   @state() private profileServiceZones: ServiceZoneSummary[] = [];
   @state() private counterServiceZoneId = "";
   #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
@@ -3281,7 +3294,7 @@ export class TillApp extends LitElement {
     this.#tableAllergy.sync();
     this.#tableAllergy.closeStaleDialog();
     this.#tableDraftFlow.syncCandidateProtection();
-    this.#reconcileSavedDeviceZones();
+    this.#deviceSettings.reconcileSavedDeviceZones();
     this.#reconcileProfileSetup();
     if (this.operatorName !== "" && !this.#loginPending) {
       if (this.#menuOffers.counterMenuPending) this.#menuOffers.followDefault();
@@ -3792,7 +3805,7 @@ export class TillApp extends LitElement {
     const retainedZone = this.#counterHasItems ? this.counterServiceZoneId : undefined;
     const opening = this.screen === "lock";
     const readStartingOffers = async (signal: AbortSignal) => {
-      if (this.#choosesZones()) {
+      if (this.#deviceSettings.choosesZones()) {
         const selection = await api.getDeviceZones({ signal }).catch((error: unknown) => {
           if (!signal.aborted && !replaced()) this.deviceZonesUnread = true;
           if (this.formFactor === "till") throw error;
@@ -4072,7 +4085,7 @@ export class TillApp extends LitElement {
 
   #canOpenCounterZone(zoneId: string): boolean {
     return (
-      this.#deviceZoneAllows(zoneId) &&
+      this.#deviceSettings.deviceZoneAllows(zoneId) &&
       this.#deviceNavigation()?.counterZoneIds.includes(zoneId) === true
     );
   }
@@ -6100,137 +6113,12 @@ export class TillApp extends LitElement {
     if (refused && !this.heldOrders.some((order) => order.id === id)) this.errorKey = "held.stale";
   }
 
-  #hidesOrderZone(
-    input: Pick<DeviceZoneSelectionInput, "selectedZoneIds"> &
-      Partial<Pick<DeviceZoneSelection, "zones">>,
-  ): "counter" | "table" | undefined {
-    if (this.#counterHasItems && !input.selectedZoneIds.includes(this.counterServiceZoneId))
-      return "counter";
-    return this.#tableHoldsZone(input) ? "table" : undefined;
-  }
-
-  /** A zone this device can no longer serve holds a narrowing back only while its table is on screen:
-   * that table cannot send or remove its dishes, and leaving a table keeps its draft. */
-  #tableHoldsZone(
-    input: Pick<DeviceZoneSelectionInput, "selectedZoneIds"> &
-      Partial<Pick<DeviceZoneSelection, "zones">>,
-  ): boolean {
-    return (
-      (this.#partylessDraft.lines.length > 0 || (this.#draftSync?.store.lines.length ?? 0) > 0) &&
-      this.#tableZoneId !== undefined &&
-      !input.selectedZoneIds.includes(this.#tableZoneId) &&
-      (input.zones === undefined ||
-        this.#tableZoneOnProfile(input.zones) ||
-        this.#orderScreenShown()) &&
-      (this.deviceZoneSelection === null
-        ? this.formFactor !== "till"
-        : this.deviceZoneSelection.selectedZoneIds.includes(this.#tableZoneId))
-    );
-  }
-
-  #pendingZoneLine(): TemplateResult | typeof nothing {
-    const pending = this.#pendingDeviceZoneSelection;
-    const inTheWay = pending ? this.#hidesOrderZone(pending) : undefined;
-    if (inTheWay === undefined) return nothing;
-    return pendingZonesNotice(
-      t(
-        inTheWay === "counter"
-          ? "device_zones.order_in_zone"
-          : this.#tableZoneOnProfile(pending!.zones)
-            ? "device_zones.table_order_pending"
-            : "device_zones.table_zone_removed",
-      ),
-    );
-  }
-
-  #tableZoneOnProfile(zones: DeviceZoneSelection["zones"]): boolean {
-    return zones.some((zone) => zone.id === this.#tableZoneId);
-  }
-
-  #choosesZones(): boolean {
-    return this.formFactor === "till" || this.formFactor === "phone-portrait";
-  }
-
-  #deviceZoneAllows(zoneId: string, holdingTable = false): boolean {
-    if (!this.#choosesZones()) return true;
-    const pending = this.#pendingDeviceZoneSelection;
-    const scope =
-      pending &&
-      !(holdingTable && this.#tableHoldsZone(pending) && this.#tableZoneOnProfile(pending.zones))
-        ? pending
-        : this.deviceZoneSelection;
-    if (scope === null && this.formFactor !== "till") return true;
-    return scope?.selectedZoneIds.includes(zoneId) === true;
-  }
-
-  async #readLiveDeviceZones(signal: AbortSignal): Promise<void> {
-    if (!this.isConnected || this.operatorName === "" || !this.#choosesZones()) return;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const device = this.deviceId;
-    const profile = this.activeProfileId;
-    const opening = this.#deviceSettings.zoneOpening;
-    const write = this.#deviceSettings.zoneWrite;
-    const current = () =>
-      !signal.aborted &&
-      this.isConnected &&
-      session === this.#operatorSession &&
-      api === this.api &&
-      device === this.deviceId &&
-      profile === this.activeProfileId &&
-      opening === this.#deviceSettings.zoneOpening &&
-      write === this.#deviceSettings.zoneWrite;
-    const selection = await api.getDeviceZones({ signal });
-    if (!current()) return;
-    const previous = this.#pendingDeviceZoneSelection ?? this.deviceZoneSelection;
-    if (
-      !this.#pendingDeviceZoneSetupRead &&
-      previous?.snapshot === selection.snapshot &&
-      previous.profileId === selection.profileId &&
-      previous.startingZoneId === selection.startingZoneId &&
-      previous.selectedZoneIds.length === selection.selectedZoneIds.length &&
-      previous.selectedZoneIds.every((id) => selection.selectedZoneIds.includes(id))
-    ) {
-      this.#reconcileSavedDeviceZones();
-      return;
-    }
-    this.#pendingDeviceZoneSelection = selection;
-    this.#pendingDeviceZoneSetupRead = true;
-    this.requestUpdate();
-    this.#deviceSettings.refreshOpenZones(selection);
-    const asked = ++this.#setupAsked;
-    const setup = await api.getTill({ signal });
-    if (!current()) return;
-    this.#pendingDeviceZoneSetupRead = false;
-    this.#pendingDeviceZoneSetup = { till: setup, asked };
-    this.#queueProfileSetup(setup, asked);
-    this.#reconcileSavedDeviceZones();
-  }
-
-  #acceptZoneSelection(selection: DeviceZoneSelection): void {
-    this.#pendingDeviceZoneSelection = selection;
-    this.#pendingDeviceZoneSetup = undefined;
-    this.#pendingDeviceZoneSetupRead = false;
-    this.deviceZonesNotice = "";
-    this.#reconcileSavedDeviceZones();
-  }
-
-  #reconcileSavedDeviceZones(): void {
-    const selection = this.#pendingDeviceZoneSelection;
-    if (
-      !this.isConnected ||
-      this.operatorName === "" ||
-      !selection ||
-      this.#pendingDeviceZoneSetupRead ||
-      this.#hidesOrderZone(selection) !== undefined ||
-      this.#requestsOut()
-    )
-      return;
-    this.#pendingDeviceZoneSelection = null;
-    if (this.#pendingDeviceZoneSetup) {
-      const { till, asked } = this.#pendingDeviceZoneSetup;
-      this.#applyVenueSetup(till, asked);
-      this.#pendingDeviceZoneSetup = undefined;
+  #applyZoneSelection(
+    selection: DeviceZoneSelection,
+    setup: { till: TillInfo; asked: number } | undefined,
+  ): void {
+    if (setup) {
+      this.#applyVenueSetup(setup.till, setup.asked);
       this.activeProfileId = selection.profileId;
     }
     this.deviceZoneSelection = selection;
@@ -9511,9 +9399,7 @@ export class TillApp extends LitElement {
     this.deviceSettingsOpen = false;
     this.#deviceSettings.clearZoneEditing();
     this.deviceZonesNotice = "";
-    this.#pendingDeviceZoneSelection = null;
-    this.#pendingDeviceZoneSetup = undefined;
-    this.#pendingDeviceZoneSetupRead = false;
+    this.#deviceSettings.resetPendingZones();
     this.#pendingProfileSetup = undefined;
     this.#clearTenderRefundSession();
     this.#ownTime.stopClocking();
@@ -12042,7 +11928,7 @@ export class TillApp extends LitElement {
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
-        .customItem=${this.#deviceZoneAllows(this.counterServiceZoneId)}
+        .customItem=${this.#deviceSettings.deviceZoneAllows(this.counterServiceZoneId)}
         .customItemAsks=${!this.permissions.includes("order.custom_item")}
         @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
         @order-edit-refused=${() => this.#editRefusal.raise()}
@@ -12145,13 +12031,13 @@ export class TillApp extends LitElement {
     return html`<till-table-order-screen
       .api=${this.api}
       .zoneId=${this.#tableZoneId ?? ""}
-      .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+      .orderingAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "")}
       .sendPending=${this.#tableAllergy.sendPending(draft)}
       .allergyAsking=${this.#tableAllergy.open}
       .canAnswerWarnings=${this.capabilities.includes("take-orders")}
       .answeringWarnings=${this.#warningAnswers.pending}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
-      .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
+      .draftActionsAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#menuOffers.tableProductSelectable}
       .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
       .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
@@ -12302,30 +12188,6 @@ export class TillApp extends LitElement {
     return (this.router?.noBoxAnswering ?? false) && this.formFactor !== "kds";
   }
 
-  #unreadFloorWithoutTables(): boolean {
-    return (
-      this.#handheld() &&
-      this.deviceZonesUnread &&
-      this.#activeTab() === "floor" &&
-      this.#floorRead.loaded &&
-      !this.zones.some((zone) => zone.serviceMode === "table_tab")
-    );
-  }
-
-  #handheldWithoutZones(): boolean {
-    return (
-      this.#handheld() &&
-      ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
-        this.#deviceNavigation()?.home === null ||
-        this.#unreadFloorWithoutTables())
-    );
-  }
-
-  #retryLiveDeviceZones = (): void => {
-    this.deviceZoneRecoveryBusy = true;
-    void this.#menuPoll.refreshContext().finally(() => (this.deviceZoneRecoveryBusy = false));
-  };
-
   #activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
     const tab = this.#activeTab();
     const handheld = this.#handheld();
@@ -12344,30 +12206,9 @@ export class TillApp extends LitElement {
           ></till-menu-browser>`
         : html`${keyed("preparing-floor", this.#tabBody("floor"))}`;
     }
-    if (tab !== undefined && !this.#handheldWithoutZones()) return this.#tabBody(tab);
-    const readFailed = this.deviceZoneSelection === null && this.deviceZonesUnread;
-    if (readFailed && this.#noBoxSpeaks()) return nothing;
-    return emptyZones(
-      readFailed,
-      () => this.#retryDeviceZones(),
-      handheld ? undefined : () => (this.deviceSettingsOpen = true),
-    );
-  }
-
-  #deviceZonesRetry = 0;
-
-  // A newer Retry's sign-in replaces an older one's, so only the newest may clear the flag.
-  #retryDeviceZones(): void {
-    const retry = ++this.#deviceZonesRetry;
-    this.deviceZonesRetrying = true;
-    void this.#enterSignedIn({
-      personId: this.operatorPersonId,
-      displayName: this.operatorName,
-      permissions: this.permissions,
-      tillUseDeferred: this.#ownTime.signInTillUse.deferred,
-    }).finally(() => {
-      if (retry === this.#deviceZonesRetry) this.deviceZonesRetrying = false;
-    });
+    if (tab !== undefined && !this.#deviceSettings.handheldWithoutZones())
+      return this.#tabBody(tab);
+    return this.#deviceSettings.emptyZoneView(handheld);
   }
 
   /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
@@ -12383,13 +12224,13 @@ export class TillApp extends LitElement {
         return html`<till-table-order-screen
           .api=${this.api}
           .zoneId=${this.#tableZoneId ?? ""}
-          .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+          .orderingAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "")}
           .sendPending=${this.#tableAllergy.sendPending(draft)}
           .allergyAsking=${this.#tableAllergy.open}
           .canAnswerWarnings=${this.capabilities.includes("take-orders")}
           .answeringWarnings=${this.#warningAnswers.pending}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
-          .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
+          .draftActionsAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#menuOffers.tableProductSelectable}
           .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
           .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
@@ -12713,7 +12554,7 @@ export class TillApp extends LitElement {
       !signingIn &&
       this.#floorRead.firstView === undefined &&
       this.drill === undefined &&
-      !this.#handheldWithoutZones();
+      !this.#deviceSettings.handheldWithoutZones();
     const salesWait =
       this.screen === "lock" &&
       shellFormFactor === undefined &&
@@ -13088,18 +12929,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#refusals.render(refusal, this.#printBill, pageError)}
-        ${
-          this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
-            ? zoneReadNotice(
-                this.deviceZonesNotice,
-                this.deviceZonesUnread && this.drill === undefined && this.#activeTab() === "floor"
-                  ? this.#retryLiveDeviceZones
-                  : undefined,
-                this.deviceZoneRecoveryBusy,
-              )
-            : nothing
-        }
-        ${this.#pendingZoneLine()}
+        ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen
             ? deviceSettingsDialog(
