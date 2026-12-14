@@ -34,7 +34,11 @@ import {
   usedInvoiceDelivery,
   usedReceiptLookup,
 } from "./staged-invoice-printer.js";
-import { isOpenIn, isReopenedIn, requireReopenedBillParty } from "./reopened-party-guard.js";
+import {
+  isAdmittedInClosedParty,
+  isReopenedIn,
+  requireReopenedBillParty,
+} from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -89,7 +93,7 @@ export async function endMeal(
   device: DeviceBinding | null,
 ): Promise<EndedMeal> {
   // A closed party is admitted for its open bill: one reopened, or one a dish moved to off it.
-  const partyState = (await isOpenIn(tx, partyId, req.billId)) ? "any" : "open";
+  const partyState = (await isAdmittedInClosedParty(tx, partyId, req.billId)) ? "any" : "open";
   return runServiceCommand(
     tx,
     { kind: "party", partyId },

@@ -13,8 +13,8 @@ import "./errors.js";
 
 /**
  * {@link guardParty}, which also admits a party that is not open for its bill `billId` that
- * {@link isOpenIn} names: reopening a bill leaves its closed party closed, and a dish moved off it
- * lands on a new open bill there. The revision is checked either way.
+ * {@link isAdmittedInClosedParty} names: reopening a bill leaves its closed party closed, and a
+ * dish moved off it lands on a new open bill there. The revision is checked either way.
  */
 export async function guardReopenedBillParty(
   tx: Transaction,
@@ -22,7 +22,7 @@ export async function guardReopenedBillParty(
   command: Omit<PartyCommand, "operatorId">,
   { billId, bump }: { billId: string; bump?: boolean },
 ): Promise<void> {
-  const requiredState = (await isOpenIn(tx, partyId, billId)) ? "any" : "open";
+  const requiredState = (await isAdmittedInClosedParty(tx, partyId, billId)) ? "any" : "open";
   await guardParty(tx, partyId, command, { bump, requiredState });
 }
 
@@ -32,15 +32,19 @@ export async function requireReopenedBillParty(
   partyId: string,
   billId: string,
 ): Promise<void> {
-  if (!(await isOpenIn(tx, partyId, billId))) await requireOpenParty(tx, partyId);
+  if (!(await isAdmittedInClosedParty(tx, partyId, billId))) await requireOpenParty(tx, partyId);
 }
 
 const reopened = alias(workingOrders, "reopened");
 
-/** Whether the party's bill `billId` is reopened, or is open and either a bill of the party is
- * reopened or it holds a dish a filed sale row stands for: the bill a dish moved to off a reopened
- * bill. */
-export async function isOpenIn(tx: Transaction, partyId: string, billId: string): Promise<boolean> {
+/** Whether the party's bill `billId` may be changed while its party is closed: it is reopened, or it
+ * is open and either a bill of the party is reopened or it holds a dish a filed sale row stands for,
+ * the bill a dish moved to off a reopened bill. */
+export async function isAdmittedInClosedParty(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+): Promise<boolean> {
   if (await isReopenedIn(tx, partyId, billId)) return true;
   const [bill] = await tx
     .select({ id: workingOrders.id })
