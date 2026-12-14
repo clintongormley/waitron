@@ -83,6 +83,11 @@ export class WtCourseHeading extends LitElement {
         margin-inline-end: calc(var(--wt-space-2) + var(--wt-space-1));
       }
 
+      .course-title {
+        min-inline-size: 0;
+        overflow-wrap: break-word;
+      }
+
       .course-toggle:focus-visible {
         outline: var(--wt-focus-ring);
       }
@@ -234,7 +239,7 @@ export class WtCourseHeading extends LitElement {
                   }}
                 >
                   <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span>
-                  <span><slot></slot></span>
+                  <span class="course-title"><slot></slot></span>
                 </button>`
           }${
             marked && !actionable
