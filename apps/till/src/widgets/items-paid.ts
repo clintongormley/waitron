@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -11,7 +11,8 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
-import { quantityText } from "./dish-format.js";
+import { dishSummaryLabel, quantityText } from "./dish-format.js";
+import { rowQuantitiesText } from "./row-quantities.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -81,7 +82,7 @@ export const itemsPaidStyles = css`
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
   .items-paid-remaining wt-dish-pick-row::part(row) {
-    grid-template-columns: minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+    grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
   }
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
@@ -99,8 +100,8 @@ const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount,
 function paidDishNames(dishes: PaidDishes): string {
   return payPortionGroups(dishes)
     .map((group) => {
-      const { name, quantity } = group[0]!;
-      return `${formatDecimalInput(group.length > 1 ? String(group.length) : quantity, currentLocale())} ${name}`;
+      const { name, quantity, unitName } = group[0]!;
+      return dishSummaryLabel(name, group.length > 1 ? String(group.length) : quantity, unitName);
     })
     .join(", ");
 }
@@ -126,10 +127,26 @@ function remainingDishes(
   addedLines?: ReadonlySet<string>,
 ) {
   const byId = new Map(lines.map(({ id, name }) => [id, name]));
-  return html`<section class="items-paid-remaining">
+  const rows = payPortionGroups(payLines(lines, (line) => line.name ?? "", setMenus)).map(
+    (group) => {
+      const { quantity, unitName } = group[0]!;
+      return {
+        group,
+        quantity: quantityText(group.length > 1 ? String(group.length) : quantity, unitName),
+        unitName,
+      };
+    },
+  );
+  const quantities = rows.some(({ unitName }) => unitName !== undefined)
+    ? rowQuantitiesText(rows.map(({ quantity }) => quantity))
+    : undefined;
+  return html`<section
+    class="items-paid-remaining"
+    style=${styleMap({ "--row-quantities": quantities })}
+  >
     <h2>${label}</h2>
-    ${payPortionGroups(payLines(lines, (line) => line.name ?? "", setMenus)).map((group) => {
-      const { lineId, name, description, quantity, unitName, total } = group[0]!;
+    ${rows.map(({ group, quantity }) => {
+      const { lineId, name, description, total } = group[0]!;
       const dishes = setMenus?.dishes
         .filter(({ setMenuLineId }) => setMenuLineId === lineId)
         .map((dish) => byId.get(dish.lineId))
@@ -141,7 +158,7 @@ function remainingDishes(
         ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
         .label=${name}
         .description=${(description ?? []).join(" · ")}
-        .quantity=${quantityText(grouped ? String(group.length) : quantity, unitName)}
+        .quantity=${quantity}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
         >${dishes ? html`<span slot="details">${dishes}</span>` : nothing}</wt-dish-pick-row
       >`;

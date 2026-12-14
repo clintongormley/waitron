@@ -18,9 +18,10 @@ export class WtDishPickRow extends LitElement {
       }
 
       .row {
+        --dish-pick-quantity-track: fit-content(40%);
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+        grid-template-columns: auto var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
         align-items: center;
         gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -148,6 +149,20 @@ export class WtDishPickRow extends LitElement {
       #dish-amount {
         font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
+      }
+
+      #dish-quantity {
+        min-inline-size: var(--wt-space-5);
+        overflow-wrap: anywhere;
+      }
+
+      #dish-quantity::after {
+        content: var(--row-quantities, none);
+        display: block;
+        block-size: 0;
+        overflow: hidden;
+        visibility: hidden;
+        white-space: pre-line;
       }
 
       #dish-amount {

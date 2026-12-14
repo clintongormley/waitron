@@ -264,11 +264,10 @@ describe("a sent dish's unit on staff screens", () => {
         v.cfg,
         seat,
         {
-          release: "fire",
+          ...round,
           lines: [
             {
-              menuItemId: v.item("Burger"),
-              quantity: "2",
+              ...round.lines[0]!,
               extras: [{ listId, picks: [{ productId: v.productId("Tarta"), quantity: 2 }] }],
             },
           ],

@@ -646,7 +646,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       .toBe(`Bill 1 · ${money("90.00")} left`);
     const paidScreen = ticket.shadowRoot!.querySelector("till-paid-screen")!;
     expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
-    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
+    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Tarta, Vino");
     const remainingDishes = [...paidScreen.querySelectorAll("wt-dish-pick-row")];
     expect(remainingDishes.map((row) => row.label)).toEqual([
       paella.name,
@@ -2154,7 +2154,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         ?.shadowRoot!.querySelector("till-paid-screen");
     await expect
       .poll(() => text(paid()?.querySelector("[data-items-paid-bill]") ?? null))
-      .toContain("1 Tarta, 1 Vino");
+      .toContain("Tarta, Vino");
   });
 
   it("a stale party revision asks again with a fresh id", async () => {
@@ -2322,7 +2322,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const screen = () => ticket!.shadowRoot!.querySelector("till-paid-screen");
     await expect.poll(() => screen()?.subtitle).toBe(`Bill 2 · ${money("90.00")} left`);
     expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain(
-      `1 Tarta, 1 Vino · tip ${money("0.50")}`,
+      `Tarta, Vino · tip ${money("0.50")}`,
     );
     expect(api.getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
     await vi.advanceTimersByTimeAsync(5_000);

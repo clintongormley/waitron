@@ -16,7 +16,7 @@ import {
   dishAndExtraLineIds,
   type BillDiscountsView,
 } from "../widgets/bill-discount-row.js";
-import { dishLine, storedExtraLabel } from "../widgets/dish-format.js";
+import { dishSummaryLabel, storedExtraLabel } from "../widgets/dish-format.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { allergyMark } from "../widgets/party-allergy-mark.js";
 import { lineTotal } from "../widgets/price-was.js";
@@ -167,7 +167,7 @@ export class TableOrderSentView {
     const name = this.options.nameForLine(line);
     const isDish = parentQuantity === undefined;
     const label = isDish
-      ? dishLine({ ...line, quantity: times(decimal(line.quantity)) }, name)
+      ? dishSummaryLabel(name, times(decimal(line.quantity)), line.unitName)
       : storedExtraLabel({ ...line, name }, parentQuantity);
     return html`<div class="sent-fallback-row">
       <span class="sent-fallback-name"

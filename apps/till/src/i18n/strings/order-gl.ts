@@ -204,6 +204,7 @@ export const galicianOrderEntry = {
   "menu.switcher": "Carta",
   "modifier.add_amount": "Engade · {amount}",
   "modifier.no_compatible_size": "Ningún tamaño coincide co filtro de alérxenos activo.",
+  "modifier.recorded_extras": "Extras",
   "modifier.remove_extras_continue": "Retira os extras e continúa",
   "modifier.remove_extras_dont_add": "Non engadas {dish}",
   "modifier.remove_extras_question":

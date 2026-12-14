@@ -121,6 +121,14 @@ export function dishLine(line: Parameters<typeof dishLineParts>[0], name: string
   return `${dishLineParts(line, name).quantity} ${name}`;
 }
 
+export function dishSummaryLabel(
+  name: string,
+  quantity: string,
+  unitName?: Record<string, string>,
+): string {
+  return quantityText(quantity, unitName) === "1" ? name : dishLine({ quantity, unitName }, name);
+}
+
 export function kitchenExtraLabel(extra: {
   name: string;
   perDish?: number;

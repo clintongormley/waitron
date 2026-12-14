@@ -76,8 +76,9 @@ it.each([false, true])(
     expect(
       fallback!
         .querySelector('[data-sent-fallback-line="stored-served"]')!
-        .textContent!.replace(/\s+/g, " "),
-    ).toContain("1 × Recorded served dish");
+        .textContent!.replace(/\s+/g, " ")
+        .trim(),
+    ).toMatch(/^Recorded served dish(?:\s|$)/);
     expect(fallback!.textContent).not.toContain("Another bill's secret summary");
     expect(fallback!.querySelector("wt-button, button, wt-row-actions, input")).toBeNull();
     const warning = el.shadowRoot!.querySelector("[data-sent-unread]");
@@ -232,17 +233,12 @@ it("A803 portion grouping: two portions of two limes each show 2 × Lime, priced
     unitPriceGross: "0.50",
   });
   const { el } = await mount({
-    lines: [portion("burger-1", 1), lime("lime-1", 1), portion("burger-2", 2), lime("lime-2", 2)],
-    currentOrders: null,
-  });
-  expect(fallbackRows(el)).toEqual([["burger-1", "2 × Burger €19.00 2 × Lime €2.00"]]);
-});
-
-it("shows the saved measure and a counted single in the fallback", async () => {
-  const { el } = await mount({
     lines: [
-      portion("steak", 1, { name: "Steak" }),
-      portion("juice", 2, {
+      portion("burger-1", 1),
+      lime("lime-1", 1),
+      portion("burger-2", 2),
+      lime("lime-2", 2),
+      portion("juice", 3, {
         name: "Juice",
         productId: "juice",
         quantity: "250.000",
@@ -254,7 +250,7 @@ it("shows the saved measure and a counted single in the fallback", async () => {
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["steak", "1 × Steak €9.50"],
+    ["burger-1", "2 × Burger €19.00 2 × Lime €2.00"],
     ["juice", "250 ml Juice €9.50"],
   ]);
 });
@@ -270,7 +266,7 @@ it("A803 portion grouping: a served portion and an unserved one show two rows", 
   });
   expect(fallbackRows(el)).toEqual([
     ["burger-1", "2 × Burger €19.00"],
-    ["burger-2", "1 × Burger €9.50"],
+    ["burger-2", "Burger €9.50"],
   ]);
 });
 
@@ -348,10 +344,10 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["soup", "1 × Soup in menu"],
-    ["squid", "1 × Squid +€1.00 Cheese"],
+    ["soup", "Soup in menu"],
+    ["squid", "Squid +€1.00 Cheese"],
     ["sirloin-1", "2 × Sirloin +€10.00"],
-    ["burger-1", "1 × Burger €10.50 Cheese"],
+    ["burger-1", "Burger €10.50 Cheese"],
   ]);
   expect(el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent).toBe(
     t("table.sent_title"),
@@ -362,10 +358,10 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     await el.updateComplete;
     expect(fallbackRows(el)).toEqual([
       ["daily-1", "3 × Menu €42.00"],
-      ["soup", "1 × Soup €0.00"],
-      ["squid", "1 × Squid €0.00 Cheese €1.00"],
+      ["soup", "Soup €0.00"],
+      ["squid", "Squid €0.00 Cheese €1.00"],
       ["sirloin-1", "2 × Sirloin €10.00"],
-      ["burger-1", "1 × Burger €9.50 Cheese €1.00"],
+      ["burger-1", "Burger €9.50 Cheese €1.00"],
     ]);
   }
 });

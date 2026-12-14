@@ -40,6 +40,7 @@ export class TillSetMenuBillView extends LitElement {
       :host {
         display: block;
         min-width: 0;
+        --bill-quantity-track: calc(var(--wt-space-5) + var(--wt-space-1));
       }
       section[data-measured] {
         --bill-quantity-track: fit-content(40%);
@@ -49,12 +50,7 @@ export class TillSetMenuBillView extends LitElement {
       }
       .row {
         display: grid;
-        grid-template-columns:
-          var(--wt-space-4) var(
-            --bill-quantity-track,
-            calc(var(--wt-space-5) + var(--wt-space-1))
-          ) minmax(0, 1fr)
-          auto;
+        grid-template-columns: var(--wt-space-4) var(--bill-quantity-track) minmax(0, 1fr) auto;
         padding-inline-end: var(--wt-space-4);
         align-items: center;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));

@@ -116,7 +116,7 @@ export function renderRecordedGroups(
   const loose = extras.filter((extra) => !known.has(extra.listId)).map(pickText);
   return html`<dl class="recorded-line">
       ${group(t("table.split_quantity"), [amount])}${groups}${unlisted}
-      ${loose.map((value) => html`<dd class="recorded-value">${value}</dd>`)}
+      ${loose.length === 0 ? nothing : group(t("modifier.recorded_extras"), loose)}
       ${selection?.note ? group(t("line.note.button"), [selection.note], "recorded-value recorded-note") : nothing}
     </dl>
     <slot class="recorded-tools" name="line-details"></slot>`;

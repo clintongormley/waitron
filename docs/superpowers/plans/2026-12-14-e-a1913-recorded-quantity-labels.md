@@ -63,3 +63,7 @@ remaining suffix, and the other callers listed by the existing quantity guard st
 
 The watcher cleared this plan with these changes at 06:26 on 14 Dec. Estimate 150–225 product lines
 changed and +65–110/−15–30 test lines, plus the guides and backlog.
+
+At 08:07 on 14 Dec the watcher cleared the rebase onto A1984 and changed the single-dish example
+in Sent to `Steak`. Paid and Items use the same label. The separate Table Order Bill view was
+removed in #5990. The itemised review in Items keeps the saved unit.

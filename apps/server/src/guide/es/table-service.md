@@ -1727,7 +1727,8 @@ En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva
 Pulsa **Atrás** para cambiar la selección en **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos que quedan por pagar, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
-los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
+los platos del comensal y lo que queda. Un plato medido conserva su unidad, por ejemplo
+`250 ml Zumo`. Pulsa **Siguiente comensal: elegir platos** para elegir
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
 para volver al pedido. Tras cobrar artículos de un pedido de mostrador ya enviado, **Pagado**
 muestra el número del pedido pagado y los platos pendientes en el original. Pulsa **Entregado**

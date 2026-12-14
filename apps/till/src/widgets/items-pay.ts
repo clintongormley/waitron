@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   MONEY_SCALE,
   decimal,
@@ -17,8 +18,9 @@ import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
-import { dishLine, quantityText, storedExtraLabel } from "./dish-format.js";
+import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { rowQuantitiesText } from "./row-quantities.js";
 import "./set-menu-bill-view.js";
 
 export interface PayLine {
@@ -71,7 +73,7 @@ export const itemsPayStyles = css`
   }
 
   [data-items-review] wt-dish-pick-row::part(row) {
-    grid-template-columns: minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+    grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
   }
 
   [data-items-review] wt-dish-pick-row::part(mark) {
@@ -128,9 +130,7 @@ export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, nu
       const line = group[0]!;
       const quantity =
         group.length > 1 ? String(group.length) : pickQuantity(line, picks.get(line.lineNo)!);
-      return quantity === "1" && quantityText(quantity, line.unitName) === "1"
-        ? line.name
-        : dishLine({ ...line, quantity }, line.name);
+      return dishSummaryLabel(line.name, quantity, line.unitName);
     })
     .join(", ");
 }
@@ -221,6 +221,28 @@ export function itemsField(field: ItemsField): TemplateResult {
       menuDishes.set(menu.lineId, dishes);
     }
   }
+  const quantities = lines.some(({ unitName }) => unitName !== undefined)
+    ? rowQuantitiesText(
+        groups.flatMap((group) => {
+          const line = group[0]!;
+          if (!review) {
+            const quantity = shownGroupQuantity(
+              group,
+              group.length > 1 ? group.length : pickableUnits(line),
+            );
+            const menu = line.setMenu;
+            return menu === undefined
+              ? [quantity]
+              : [quantity, formatDecimalInput(menu.quantity, currentLocale())];
+          }
+          const units =
+            group.length > 1
+              ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
+              : (rows.picks.get(line.lineNo) ?? 0);
+          return units === 0 ? [] : [shownGroupQuantity(group, units)];
+        }),
+      )
+    : undefined;
   const choices = html`<fieldset
     class="choice"
     data-pay-lines
@@ -231,6 +253,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     aria-invalid=${error === undefined ? nothing : "true"}
     aria-describedby=${error === undefined ? nothing : "lines-error"}
     tabindex=${error === undefined ? nothing : "-1"}
+    style=${styleMap({ "--row-quantities": quantities })}
   >
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
@@ -277,6 +300,10 @@ export function itemsField(field: ItemsField): TemplateResult {
   </div>`;
 }
 
+function shownGroupQuantity(group: PayLine[], units: number): string {
+  return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);
+}
+
 function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {
   const { picks, busy, review } = field;
   const line = group[0]!;
@@ -285,9 +312,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   const selected = group.filter((member) => picks.has(member.lineNo));
   const units = grouped ? selected.length : (picks.get(line.lineNo) ?? 0);
   if (review && units === 0) return nothing;
-  const quantity = grouped
-    ? String(review ? units : remaining)
-    : shownPickQuantity(line, review ? units : remaining);
+  const quantity = shownGroupQuantity(group, review ? units : remaining);
   const total = review
     ? grouped
       ? sumDecimals(selected.map((member) => decimal(member.total)))
