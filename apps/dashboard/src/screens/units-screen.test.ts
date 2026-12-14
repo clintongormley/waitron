@@ -27,6 +27,7 @@ afterEach(() => {
 // The table remembers its sort and precision filter in sessionStorage under waitron.units.table; a
 // value left by an earlier test would make the first-visit assertions order-dependent.
 beforeEach(() => sessionStorage.clear());
+beforeEach(() => page.viewport(1280, 844));
 // The column chooser remembers its choice in localStorage, which outlives a test.
 beforeEach(() => localStorage.removeItem("waitron.units.table:columns"));
 afterEach(() => localStorage.removeItem("waitron.units.table:columns"));
@@ -2033,13 +2034,26 @@ describe("at phone width", () => {
   }
 
   it.each(["en-GB", "es-ES"])(
-    "keeps every unit row's menu on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "keeps unit details and menus on screen without sideways scrolling (390 px, %s)",
     async (locale) => {
       await atPhoneWidth(locale, async () => {
         const el = await mountWith(longUnits);
         const table = el.shadowRoot!.querySelector("wt-data-table")!;
-        await table.updateComplete;
-        expectRowMenusOnScreen(table, longUnits.length);
+        await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+        const row = table.shadowRoot!.querySelector('[data-row-key="u1"]')!;
+        expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("Portion");
+        const detail = row
+          .querySelector('[part="phone-row-detail"]')
+          ?.textContent?.replace(/\s+/g, " ");
+        expect(detail).toContain("srv");
+        expect(detail).toContain(`${t("units.precision")}:`);
+        expect(detail).toContain("250 srv");
+        expect(detail).toContain(`${t("units.measure_column")}:`);
+        expect(detail).toContain(t("units.no"));
+        expect(detail).toContain(`${t("units.products")}: 15`);
+        const scroll = table.shadowRoot!.querySelector(".scroll")!;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        expectRowMenusOnScreen(table, longUnits.length, "wt-row-actions", false);
       });
     },
   );

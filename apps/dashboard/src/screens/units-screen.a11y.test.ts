@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, onTestFinished, describe, expect, it, vi } from "vitest";
 import { setHelpMode } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { t } from "../i18n/t.js";
@@ -52,7 +52,10 @@ function api(): DashboardApi {
 }
 
 describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme) => {
-  it("renders the list and editor accessibly", async () => {
+  it.each([390, 1280])("renders the list and editor accessibly at %i px", async (width) => {
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(width, 900);
     const { el, host } = await mountWidget<UnitsScreen>(
       "dashboard-units-screen",
       { api: api() },

@@ -3,10 +3,10 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "./dashboard-read-notice.js";
-import { formatAbsoluteDate, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isUnreachableReadError, tableNoMatches, wordsLocale } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
@@ -29,12 +29,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import type {
-  DashboardApi,
-  LocalTime,
-  MenuPreview,
-  MenuPublicationsAnswer,
-} from "../api/client.js";
+import type { DashboardApi, MenuPreview, MenuPublicationsAnswer } from "../api/client.js";
 import type { ActivationTime } from "../api/menu-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
@@ -47,37 +42,17 @@ import {
 } from "./menu-publication-actions.js";
 import { publishWarningStyles, renderPublishWarningConfirmation } from "./menu-publish-warnings.js";
 
+import {
+  localDateWords,
+  localTimeWords,
+  scheduledVersion,
+  scheduledTime,
+  versionWords,
+} from "./menu-publication-row.js";
+
+export { localTimeWords } from "./menu-publication-row.js";
+
 type Edition = MenuPublicationsAnswer["editions"][number];
-
-function screenLocale(): string {
-  const locale = wordsLocale("menu_publications.time");
-  if (locale === "en") return "en-GB";
-  if (locale === "es") return "es-ES";
-  return locale;
-}
-
-/** A venue-local `YYYY-MM-DD` in the screen language ("8 Oct 2026"). */
-function localDateWords(value: string): string {
-  return formatAbsoluteDate(value, screenLocale());
-}
-
-/** A venue-local time in the screen language ("8 Oct 2026, 08:00"), its offset added only when the
- * venue clock shows that minute twice. */
-export function localTimeWords(local: LocalTime): string {
-  const date = localDateWords(local.date);
-  const words = fill("menu_publications.time", { date, time: local.time });
-  return withRepeatedOffset(local, words);
-}
-
-function withRepeatedOffset(local: LocalTime, words: string): string {
-  return local.repeated
-    ? fill("menu_publications.repeated_time", { time: words, offset: local.offset })
-    : words;
-}
-
-function versionWords(edition: Edition): string {
-  return fill("menu_publications.version", { number: String(edition.number) });
-}
 
 const IN_THE_WAY = {
   earlier: ["menu_publications.in_the_way_earlier", "menu_publications.in_the_way_earlier_many"],
@@ -724,18 +699,12 @@ export class MenuPublicationsPanel extends LitElement {
       {
         key: "version",
         label: t("menu_publications.version_column"),
-        cell: (edition) =>
-          html`<span data-test=${`version-${edition.versionId}`}>${versionWords(edition)}</span>`,
+        cell: scheduledVersion,
       },
       {
         key: "time",
         label: t("menu_publications.time_column"),
-        cell: ({ versionId, local, activatesAt }) => {
-          const time = formatRecentMinute(activatesAt, screenLocale(), { timeZone });
-          return html`<span data-test=${`time-${versionId}`}
-            >${withRepeatedOffset(local, time)}</span
-          >`;
-        },
+        cell: (edition) => scheduledTime(edition, timeZone),
       },
       {
         key: "actions",
@@ -936,7 +905,8 @@ export class MenuPublicationsPanel extends LitElement {
   }
 
   override render(): TemplateResult {
-    const queued = this.answer?.editions.filter((edition) => edition.state === "queued") ?? [];
+    const answer = this.answer;
+    const queued = answer?.editions.filter((edition) => edition.state === "queued") ?? [];
     const readError =
       this.readError && !(this.connectionShown && isUnreachableReadError(this.readError.error))
         ? this.readError
@@ -952,7 +922,7 @@ export class MenuPublicationsPanel extends LitElement {
         }
         <slot></slot>
         ${
-          queued.length === 0
+          answer === null || queued.length === 0
             ? nothing
             : html`<h2 tabindex="-1">${t("menu_publications.heading")}</h2>
                 <wt-data-table
@@ -961,7 +931,11 @@ export class MenuPublicationsPanel extends LitElement {
                   noMatchesMessage=${tableNoMatches()}
                   .rows=${queued}
                   .readError=${readError ? { ...dashboardReadError(readError.error, t("menu_publications.load_failed")), retry: () => this.#load() } : undefined}
-                  .columns=${this.#columns(this.answer!.timeZone)}
+                  .columns=${this.#columns(answer.timeZone)}
+                  .phoneRow=${(edition: Edition) => ({
+                    title: scheduledVersion(edition),
+                    detail: scheduledTime(edition, answer.timeZone),
+                  })}
                   .rowKey=${(edition: Edition) => edition.versionId}
                 ></wt-data-table>`
         }

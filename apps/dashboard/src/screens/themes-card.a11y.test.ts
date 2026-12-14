@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { WtDeleteDialog, WtDialog } from "@waitron/ui";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { deriveTheme } from "@waitron/ui-core/theme/waitron";
@@ -35,7 +35,9 @@ const list: ThemeList = { themes: [lucia, summer], inUse: "t-lucia" };
 
 const cases = (["menu", "switch", "delete"] as const).flatMap((state) =>
   (["light", "dark"] as const).flatMap((mode) =>
-    ["en-GB", "es-ES"].map((locale) => ({ state, mode, locale })),
+    ["en-GB", "es-ES"].flatMap((locale) =>
+      (state === "menu" ? [390, 1280] : [390]).map((width) => ({ state, mode, locale, width })),
+    ),
   ),
 );
 
@@ -57,7 +59,11 @@ async function choose(el: Card, key: string, item: string): Promise<void> {
   await el.updateComplete;
 }
 
-it.each(cases)("themes card, $state, $locale / $mode", async ({ state, mode, locale }) => {
+it.each(cases)("themes card, $state, $locale / $mode, $width px", async (testCase) => {
+  const { state, mode, locale, width } = testCase;
+  const size = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(width, 900);
   setLocale(locale);
   const api = { getVenueTheme: vi.fn() } as unknown as DashboardApi;
   const { el, host } = await mountWidget<Card>(

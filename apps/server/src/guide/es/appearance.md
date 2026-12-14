@@ -392,13 +392,11 @@ color o un tamaño de texto que escribiste no es válido, y no guarda nada hasta
 
 ## Los temas del local {#themes}
 
-La tarjeta **Temas** muestra todos los temas del local, primero el de Waitron. Cada fila muestra el
-**Nombre** del tema, sus **Colores** y su **Estado**. Los colores son tres puntos: el color de
-marca y después el color de la página de la versión clara y de la versión oscura. Cuando la tarjeta
-es estrecha, como en un teléfono o junto al menú lateral en una pantalla pequeña, no muestra los
-colores, y en un teléfono las etiquetas de estado van tras el nombre del tema en lugar de en una
-columna propia. Las etiquetas de estado dicen qué tema está **En uso** y cuántos de los colores y tamaños
-de texto de un tema se leen mal, por ejemplo «2 se leen mal». El tema de Waitron lleva la etiqueta
+La tarjeta **Temas** muestra todos los temas del local, primero el de Waitron. En la tabla ancha,
+la columna **Colores** muestra tres puntos con el color de marca y los colores de fondo de las
+versiones clara y oscura. Busca **En uso** para saber qué tema usan las pantallas del local.
+En la tabla ancha, los avisos como «2 se leen mal» aparecen en la columna **Estado**. En la
+lista estrecha, los verás debajo del nombre del tema. El tema de Waitron lleva la etiqueta
 **Integrado**.
 
 Un **Encargado** o un **Administrador** puede pulsar **Añadir tema** encima de la tabla para

@@ -35,15 +35,12 @@ import {
   UnitsAddress,
   type UnitWindow,
 } from "./units-address.js";
+import { unitDataColumns, unitPhoneRow } from "./units-table.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { deletePreviewReadError } from "../widgets/dashboard-read-notice.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
-import {
-  unitDecimalExample,
-  unitRefusalErrors,
-  type UnitFormErrors,
-} from "../widgets/unit-form.js";
+import { unitRefusalErrors, type UnitFormErrors } from "../widgets/unit-form.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -661,56 +658,7 @@ export class UnitsScreen extends LitElement {
     options: { value: string; label: string }[],
   ): DataTableColumn<UnitWithProductCount>[] {
     return [
-      {
-        key: "name",
-        label: t("units.name"),
-        cell: (unit) => unit.staffName,
-        searchValue: (unit) => [unit.staffName, ...Object.values(unit.name)].join(" "),
-        sortValue: (unit) => unit.staffName,
-      },
-      {
-        key: "abbreviation",
-        label: t("units.abbreviation"),
-        choosable: "shown",
-        cell: (unit) => unit.staffAbbreviation,
-        searchValue: (unit) =>
-          [unit.staffAbbreviation, ...Object.values(unit.abbreviation)].join(" "),
-        sortValue: (unit) => unit.staffAbbreviation,
-      },
-      {
-        key: "precision",
-        label: t("units.precision"),
-        choosable: "shown",
-        cell: (unit) =>
-          html`${unit.precision}
-            <span part="decimal-example"
-              >(${unitDecimalExample(unit.precision, unit.staffAbbreviation)})</span
-            >`,
-        sortValue: (unit) => unit.precision,
-        filter: {
-          preserveOrder: true, // Increasing decimal precision.
-          label: t("units.precision"),
-          allLabel: t("units.filter_precision_all"),
-          multiple: true,
-          value: (unit) => String(unit.precision),
-          options,
-        },
-      },
-      {
-        key: "measure",
-        label: t("units.measure_column"),
-        choosable: "shown",
-        cell: (unit) => t(unit.measure === true ? "units.yes" : "units.no"),
-        sortValue: (unit) => (unit.measure === true ? 1 : 0),
-      },
-      {
-        key: "products",
-        label: t("units.products"),
-        choosable: "shown",
-        numeric: true,
-        cell: (unit) => String(unit.productCount),
-        sortValue: (unit) => unit.productCount,
-      },
+      ...unitDataColumns(options),
       {
         key: "actions",
         label: t("units.actions"),
@@ -854,6 +802,7 @@ export class UnitsScreen extends LitElement {
         sortDirection="ascending"
         .rows=${this.units}
         .columns=${this.#columns()}
+        .phoneRow=${unitPhoneRow}
         .rowKey=${(unit: Unit) => unit.id}
         .rowHref=${(unit: Unit) => unitAddress("unit", unit.id)}
         .rowClick=${(unit: Unit, opener: HTMLElement) => void this.#openLinkedUnit(unit, "unit", opener)}

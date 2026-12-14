@@ -231,6 +231,7 @@ describe("the Themes card fits its own width", () => {
           setLocale(locale);
           const el = await sized(card, four, canEdit);
           expect(el.shadowRoot!.querySelector("section")!.getBoundingClientRect().width).toBe(card);
+          expect(table(el).hasAttribute("phone-rows")).toBe(true);
           const box = inTable(el, ".scroll")!;
           expect(box.scrollWidth, `${box.scrollWidth} in ${box.clientWidth}`).toBeLessThanOrEqual(
             box.clientWidth,
@@ -271,110 +272,55 @@ describe("the Themes card fits its own width", () => {
     }
   }
 
-  for (const { window: width, card } of WIDTHS) {
-    it(`fits a row carrying both status tags in a ${card}px card`, async () => {
-      await page.viewport(width, 800);
-      setLocale("es-ES");
-      const el = await sized(card, { ...four, inUse: "t-summer" });
+  it.each(["es-ES", "ca-ES"])(
+    "fits a long name with both statuses on a phone (%s)",
+    async (locale) => {
+      await page.viewport(390, 800);
+      setLocale(locale);
+      const longWarning = { ...summer, name: longest.name };
+      const el = await sized(310, { ...four, themes: [longWarning], inUse: summer.id });
+      await expect.poll(() => table(el).hasAttribute("phone-rows")).toBe(true);
       const box = inTable(el, ".scroll")!;
-      expect(box.scrollWidth, `${box.scrollWidth} in ${box.clientWidth}`).toBeLessThanOrEqual(
-        box.clientWidth,
+      expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+      const name = inTable(el, '[part="phone-row-title"] [data-test=theme-row-t-summer]')!;
+      const used = inTable(el, '[part="phone-row-end"] [data-test=tag-in-use]')!;
+      const warning = inTable(el, '[part="phone-row-detail"] [data-test=tag-hard-to-read]')!;
+      const edge = box.getBoundingClientRect();
+      const colours = inTable(el, '[part="phone-row-detail"] [part="phone-chips"]')!;
+      expect(colours.getBoundingClientRect().left).toBeCloseTo(
+        name.getBoundingClientRect().left,
+        0,
       );
-      const both = row(el, "t-summer")!.querySelectorAll<HTMLElement>("wt-lozenge");
-      expect(both).toHaveLength(2);
-      for (const tag of both) {
-        expect(tag.getBoundingClientRect().right).toBeLessThanOrEqual(
-          box.getBoundingClientRect().right,
-        );
+      expect(colours.getBoundingClientRect().right).toBeLessThanOrEqual(edge.right);
+      for (const tag of [used, warning]) {
+        expect(tag.getBoundingClientRect().right).toBeLessThanOrEqual(edge.right);
+        const words = tag.shadowRoot!.querySelector("span")!;
+        expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
       }
-      const [first, second] = [...both].map((tag) => tag.getBoundingClientRect());
-      expect(
-        second!.top === first!.top ? second!.left >= first!.right : second!.top >= first!.bottom,
-      ).toBe(true);
-    });
-  }
+    },
+  );
 
-  it("decides the colours column by the card's width, not the window's", async () => {
-    await page.viewport(1280, 800);
-    const narrow = await sized(420);
-    await expect.poll(() => columnKeys(narrow)).toEqual(["name", "status", "actions"]);
-    cleanupWidgets();
-    await page.viewport(390, 800);
-    const wide = await sized(644);
-    await expect.poll(() => columnKeys(wide)).toEqual(["name", "colours", "status", "actions"]);
-  });
-
-  it("follows the card as it narrows and widens", async () => {
-    const el = await sized(644);
-    expect(columnKeys(el)).toEqual(["name", "colours", "status", "actions"]);
-    el.parentElement!.style.width = "310px";
-    await expect.poll(() => columnKeys(el)).toEqual(["name", "actions"]);
-    el.parentElement!.style.width = "900px";
-    await expect.poll(() => columnKeys(el)).toEqual(["name", "colours", "status", "actions"]);
-  });
-
-  const frames = (count: number) =>
-    Array.from({ length: count }).reduce<Promise<unknown>>(
-      (chain) => chain.then(() => new Promise((resolve) => requestAnimationFrame(resolve))),
-      Promise.resolve(),
+  it("follows the shared table-width switch as the card narrows and widens", async () => {
+    const el = await sized(900);
+    expect(table(el).hasAttribute("phone-rows")).toBe(false);
+    el.parentElement!.style.width = "644px";
+    await expect.poll(() => table(el).hasAttribute("phone-rows")).toBe(true);
+    expect(chips(el, "t-summer")).toEqual(
+      ["#2a6fb0", summer.light![BG]!, summer.dark![BG]!].map(rgb),
     );
-
-  it("a resize that keeps the same columns draws nothing again", async () => {
-    const el = await sized(644);
-    const render = vi.spyOn(el, "render");
-    for (const width of [700, 900, 520]) {
-      el.parentElement!.style.width = `${width}px`;
-      await frames(3);
-    }
-    expect(render).not.toHaveBeenCalled();
-    el.parentElement!.style.width = "420px";
-    await expect.poll(() => columnKeys(el)).toEqual(["name", "status", "actions"]);
-    expect(render).toHaveBeenCalled();
-  });
-
-  it("stops watching its width once removed, and watches again when put back", async () => {
-    const el = await sized(644);
-    const host = el.parentElement!;
-    const render = vi.spyOn(el, "render");
-    el.remove();
-    host.style.width = "310px";
-    await frames(3);
-    expect(render).not.toHaveBeenCalled();
-    host.append(el);
-    await expect.poll(() => columnKeys(el)).toEqual(["name", "actions"]);
-  });
-
-  it("a width read waiting for its frame is dropped when the card is removed", async () => {
-    const el = await sized(644);
-    const waiting: number[] = [];
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => {
-      waiting.push(4242);
-      return 4242;
-    });
-    const cancel = vi.spyOn(window, "cancelAnimationFrame");
-    el.parentElement!.style.width = "310px";
-    await expect.poll(() => waiting.length).toBeGreaterThan(0);
-    el.remove();
-    expect(cancel).toHaveBeenCalledWith(4242);
-  });
-
-  it("in the narrowest card the status tags follow the name", async () => {
-    setLocale("en-GB");
-    const el = await sized(310);
-    expect(columnKeys(el)).toEqual(["name", "actions"]);
-    const name = (key: string) => row(el, key)!.querySelector("td")!;
-    expect(text(name("t-lucia").querySelector("[data-test=tag-in-use]"))).toBe("In use");
-    expect(text(name("t-summer").querySelector("[data-test=tag-hard-to-read]"))).toBe(
+    expect(text(inTable(el, '[part="phone-row-end"] [data-test=tag-in-use]'))).toBe("In use");
+    expect(text(inTable(el, '[part="phone-row-detail"] [data-test=tag-built-in]'))).toBe(
+      "Built in",
+    );
+    expect(text(inTable(el, '[part="phone-row-detail"] [data-test=tag-hard-to-read]'))).toBe(
       "1 hard to read",
     );
-    expect(name("waitron").querySelector("[data-test=tag-built-in]")).not.toBeNull();
-    expect(name("t-xmas").querySelector("wt-lozenge")).toBeNull();
+    el.parentElement!.style.width = "900px";
+    await expect.poll(() => table(el).hasAttribute("phone-rows")).toBe(false);
+    expect(columnKeys(el)).toEqual(["name", "colours", "status", "actions"]);
   });
 
-  it.each([
-    [900, "waitron", "tag-built-in"],
-    [310, "t-lucia", "tag-in-use"],
-  ] as const)(
+  it.each([[900, "waitron", "tag-built-in"]] as const)(
     "puts a badge 8 px after the name without making the row taller (%s px card, supervisor)",
     async (card, key, test) => {
       setLocale("en-GB");
@@ -394,8 +340,6 @@ describe("the Themes card fits its own width", () => {
   it.each([
     [1280, 900, "t-lucia", "tag-in-use"],
     [1280, 900, "t-summer", "tag-hard-to-read"],
-    [800, 420, "t-lucia", "tag-in-use"],
-    [800, 420, "t-summer", "tag-hard-to-read"],
   ] as const)(
     "keeps a row level with a plain row when its Status column holds a badge (%s px window, %s px card, %s)",
     async (window, card, key, test) => {
@@ -409,16 +353,6 @@ describe("the Themes card fits its own width", () => {
       expect(Math.abs(height(key) - height("t-xmas"))).toBeLessThanOrEqual(0.5);
     },
   );
-
-  it("a tag that wraps under the name lines up with it", async () => {
-    setLocale("en-GB");
-    const el = await sized(310);
-    const cell = row(el, "t-summer")!;
-    const name = cell.querySelector("[data-test=theme-row-t-summer]")!.getBoundingClientRect();
-    const tag = cell.querySelector("[data-test=tag-hard-to-read]")!.getBoundingClientRect();
-    expect(Math.abs(tag.top - name.bottom - 8)).toBeLessThanOrEqual(0.5);
-    expect(tag.left).toBeCloseTo(name.left, 0);
-  });
 });
 
 it("offers localized column choices and restores a hidden theme colour", async () => {

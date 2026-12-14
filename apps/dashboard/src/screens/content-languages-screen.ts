@@ -1,3 +1,4 @@
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
@@ -55,6 +56,8 @@ const contentName = (code: string) =>
 const baseName = (code: string) =>
   languageDisplayName(code, currentLocale(), false, installedContentLanguagePresentation());
 
+const languageName = (code: string) => html`<span part="language-name">${contentName(code)}</span>`;
+
 const languageHref = (code: string, allNames: boolean) =>
   `/translations/language/${encodePathSegment(code)}${allNames ? "" : "/view/missing"}`;
 
@@ -88,8 +91,10 @@ export class ContentLanguagesScreen extends LitElement {
         overflow-wrap: anywhere;
       }
       wt-data-table::part(language-meta) {
-        display: block;
         white-space: normal;
+      }
+      wt-data-table:where(:not([phone-rows]))::part(language-meta) {
+        display: block;
       }
       wt-data-table::part(main-language),
       wt-data-table::part(required-language) {
@@ -117,23 +122,6 @@ export class ContentLanguagesScreen extends LitElement {
       wt-data-table::part(required-count) {
         white-space: nowrap;
       }
-      @media (max-width: 600px) {
-        wt-data-table::part(table-head) {
-          display: none;
-        }
-        wt-data-table::part(language-name),
-        wt-data-table::part(required-language) {
-          display: block;
-        }
-        wt-data-table::part(language-meta) {
-          font-size: var(--wt-font-size-sm);
-        }
-        wt-data-table::part(required-language) {
-          padding-inline: 0;
-          font-weight: inherit;
-          background: transparent;
-        }
-      }
       wt-data-table::part(missing-count) {
         --wt-action-text: var(--wt-color-primary-text);
       }
@@ -153,7 +141,6 @@ export class ContentLanguagesScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canViewVenue = false;
-  @state() private narrow = false;
   @state() private allNames = false;
   @state() private review: "suggestions" | "fixes" | null = null;
   @state() private suggestions: ContentSuggestionRead | null = null;
@@ -174,10 +161,6 @@ export class ContentLanguagesScreen extends LitElement {
   );
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
   readonly #languageEntry = new DialogEntryHistory(this.#url, "language");
-  readonly #phone = matchMedia("(max-width: 600px)");
-  readonly #resize = () => {
-    this.narrow = this.#phone.matches;
-  };
   @state() private config: ContentLanguages | null = null;
   @state() private rules: TranslationLanguageRules | null = null;
   @state() private loadFailed: { error: unknown } | null = null;
@@ -219,15 +202,12 @@ export class ContentLanguagesScreen extends LitElement {
   );
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#resize();
-    this.#phone.addEventListener("change", this.#resize);
     void this.#load();
     void this.#loadGaps();
     void this.#watchSuggestions();
   }
 
   override disconnectedCallback(): void {
-    this.#phone.removeEventListener("change", this.#resize);
     this.#connection++;
     this.startingRun = false;
     super.disconnectedCallback();
@@ -421,6 +401,13 @@ export class ContentLanguagesScreen extends LitElement {
         aria-label=${t("content_languages.enabled")}
         .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
         .columns=${this.#languageColumns(config, rules)}
+        .phoneRow=${(code: string) => ({
+          title: languageName(code),
+          detail: phoneRowJoined(
+            [this.#languageBadge(code, config, rules), this.#names(code, rules)],
+            " · ",
+          ),
+        })}
         .rowKey=${(code: string) => code}
         .rowHref=${(code: string) => languageHref(code, true)}
         .rowClick=${(code: string, opener: HTMLElement) => this.#openAddress(code, true, opener)}
@@ -494,68 +481,55 @@ export class ContentLanguagesScreen extends LitElement {
     </wt-button>`;
   }
 
+  #names(code: string, rules: TranslationLanguageRules) {
+    return this.#count(code)
+      ? this.#missing(code, rules)
+      : html`<span part="language-meta">${this.#completeness(code)}</span>`;
+  }
+
+  #languageBadge(code: string, config: ContentLanguages, rules: TranslationLanguageRules) {
+    if (code === config.defaultLanguage)
+      return html`<span part="main-language">${t("content_languages.default")}</span>`;
+    if (!rules.required.includes(code)) return nothing;
+    const locale = currentLocale();
+    const area = rules.requiredNote && resolveContentText(rules.requiredNote.area, locale, "en");
+    const required = area
+      ? fill("venue_languages.required_in", { area })
+      : t("content_languages.required");
+    return html`<span part="language-meta required-language">
+      ${required}
+      ${
+        rules.requiredNote
+          ? html`<wt-help-tooltip
+              mode="help-mode"
+              placement="inline"
+              aria-label=${required}
+              guide-href=${guideHref("content.languages")}
+              guide-label=${t("venue_languages.guide")}
+              >${resolveContentText(rules.requiredNote.reason, locale, "en")}</wt-help-tooltip
+            >`
+          : nothing
+      }
+    </span>`;
+  }
+
   #languageColumns(
     config: ContentLanguages,
     rules: TranslationLanguageRules,
   ): DataTableColumn<string>[] {
-    const locale = currentLocale();
-    const area =
-      rules.requiredNote && resolveContentText(rules.requiredNote.area, currentLocale(), "en");
-    const required = area
-      ? fill("venue_languages.required_in", { area })
-      : t("content_languages.required");
     return [
       {
         key: "language",
         label: t("content_languages.language"),
-        cell: (code) => {
-          const main = code === config.defaultLanguage;
-          const needsChip = !main && rules.required.includes(code);
-          const status = this.#completeness(code);
-          return html`
-            <span part="language-name">${contentName(code)}</span>
-            ${
-              main
-                ? html`<span part=${this.narrow ? "language-meta" : "main-language"}>
-                    ${t("content_languages.default")}${this.narrow && !this.gapsFailed && !this.#count(code) ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
-                  </span>`
-                : nothing
-            }
-            ${
-              needsChip
-                ? html`<span part="language-meta required-language">
-                    ${required}${this.narrow && status === t("content_gaps.none") ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
-                    ${
-                      rules.requiredNote
-                        ? html`<wt-help-tooltip
-                            mode="help-mode"
-                            aria-label=${required}
-                            guide-href=${guideHref("content.languages")}
-                            guide-label=${t("venue_languages.guide")}
-                            >${resolveContentText(rules.requiredNote.reason, locale, "en")}</wt-help-tooltip
-                          >`
-                        : nothing
-                    }
-                  </span>`
-                : nothing
-            }
-            ${this.narrow && !main && !needsChip && !this.#count(code) ? html`<span part="language-meta">${status}</span>` : nothing}
-            ${this.narrow && this.#count(code) ? this.#missing(code, rules) : nothing}
-          `;
-        },
+        cell: (code) =>
+          html`<span part="language-name">${contentName(code)}</span>
+            ${this.#languageBadge(code, config, rules)}`,
       },
-      ...(!this.narrow
-        ? [
-            {
-              key: "completeness",
-              label: t("content_languages.names"),
-              cell: (code: string) =>
-                this.#count(code)
-                  ? this.#missing(code, rules)
-                  : html`<span part="language-meta">${this.#completeness(code)}</span>`,
-            },
-          ]
-        : []),
+      {
+        key: "completeness",
+        label: t("content_languages.names"),
+        cell: (code) => this.#names(code, rules),
+      },
       {
         key: "edit",
         label: t("content_languages.edit_all"),

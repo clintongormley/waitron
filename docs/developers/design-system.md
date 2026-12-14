@@ -1153,7 +1153,9 @@ A `wt-data-table` column's `activatesRow: false` is for the Products list's Avai
 guard `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in
 `apps/dashboard/src/widgets/product-list.ts`, not which column there sets it; nothing checks that a
 table with an Edit item opens on a row click. The controls listed by `rowActivateButtonStyles` in
-`packages/ui/src/row-activate.ts` sit above the row's activator and keep their own clicks. `rowHref`
+`packages/ui/src/row-activate.ts` sit above the row's activator and keep their own clicks. Give a
+`wt-help-tooltip` inside the row `placement="inline"` so its button sits beside its text and
+opens its own help. `rowHref`
 makes the activator one named link; Enter and a plain click call `rowClick` with that link as the
 opener. Set `rowLinkDraggable` to `false` only when the row has its own drag or hold action.
 
