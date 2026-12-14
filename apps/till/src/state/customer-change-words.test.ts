@@ -29,6 +29,19 @@ function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt 
 }
 
 describe("customerChangeRefusal", () => {
+  it("words a reopened bill's refusal as its own sentence, in English and Spanish", () => {
+    const reopened = refused("bill.reopened", { workingOrderId: "bill-1" });
+    expect(customerChangeRefusal(reopened)).toEqual({
+      message: "This bill is reopened, so its customer cannot be changed.",
+      field: "",
+    });
+    setLocale("es");
+    expect(customerChangeRefusal(reopened).message).toBe(es["customer_change.bill_reopened"]);
+    expect(es["customer_change.bill_reopened"]).not.toBe(
+      "This bill is reopened, so its customer cannot be changed.",
+    );
+  });
+
   it("words each refusal the box can give a press, at the bottom", () => {
     const cases: [Error, string][] = [
       [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],

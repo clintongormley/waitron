@@ -39,6 +39,7 @@ import { readInvoiceNumber } from "./stored-order-lines.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
+  fiscalRecordCount,
   inTx,
   provisionBillVenue,
   seatedWith,
@@ -57,6 +58,7 @@ import {
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TradingAdmission } from "./trading-admission.js";
 
 let venue: BillVenue;
@@ -1141,5 +1143,24 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       json: { code: "venue.time_zone_not_ready", params: { reason: "unchecked" } },
     });
     expect(await saleCount()).toBe(before);
+  });
+});
+
+describe("Change customer on a settled full invoice whose bill is reopened in place", () => {
+  it("reads the refusal bill.reopened and refuses the press, filing nothing", async () => {
+    const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const reopened = await reopenInPlace(venue, billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const filed = { sales: await saleCount(), records: fiscalRecordCount(venue) };
+
+    expect((await read(saleId)).json).toMatchObject({
+      offered: true,
+      refusal: { code: "bill.reopened" },
+    });
+    expect(await change(saleId, renamed("Harbour Foods Ltd"))).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: billId } },
+    });
+    expect({ sales: await saleCount(), records: fiscalRecordCount(venue) }).toEqual(filed);
   });
 });
