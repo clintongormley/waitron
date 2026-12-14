@@ -1,12 +1,15 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { type PrinterPaper, printerDetail } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
+import type { DashboardQueries } from "../api/query-controller.js";
+import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 
 export type PrinterListKey =
   "receiptPrinterIds" | "paymentSlipPrinterIds" | "cashDrawerPrinterIds" | "invoicePrinterIds";
@@ -57,17 +60,92 @@ interface PrinterListEntry<L extends PrinterList> {
   defaultValue: string;
 }
 
-interface PrinterListsProps<L extends PrinterList> {
+export type PrinterRead = "printers" | "pages";
+
+/** Both printer reads must answer before the lists are drawn. */
+export class PrinterListReads {
+  readonly #answered = new Set<PrinterRead>();
+  readonly #sending = new Set<PrinterRead>();
+
+  constructor(private readonly host: ReactiveControllerHost) {}
+
+  get loading(): boolean {
+    return this.#answered.size < 2;
+  }
+
+  get reading(): boolean {
+    return this.#sending.size > 0;
+  }
+
+  /** Both printer reads, each only where `again` says so. */
+  watch(
+    queries: DashboardQueries,
+    again: (name: "listPrinters" | "listPagePrinters") => boolean,
+    apply: { printers: (value: Printer[]) => void; pages: (value: PagePrinterRow[]) => void },
+  ) {
+    return [
+      again("listPrinters") &&
+        queries.watchSent(
+          "listPrinters",
+          [],
+          (read) => this.send("printers", read),
+          (value) => {
+            apply.printers(value);
+            this.answered("printers");
+          },
+        ),
+      again("listPagePrinters") &&
+        queries.watchSent(
+          "listPagePrinters",
+          [],
+          (read) => this.send("pages", read),
+          (value) => {
+            apply.pages(value);
+            this.answered("pages");
+          },
+        ),
+    ];
+  }
+
+  answered(read: PrinterRead): void {
+    this.#answered.add(read);
+    this.host.requestUpdate();
+  }
+
+  async send<T>(read: PrinterRead, send: () => Promise<T>): Promise<T> {
+    this.#sending.add(read);
+    this.host.requestUpdate();
+    try {
+      return await send();
+    } finally {
+      this.#sending.delete(read);
+      this.host.requestUpdate();
+    }
+  }
+}
+
+export interface PrinterListState {
   loading: boolean;
   reading: boolean;
   readFailed: boolean;
   rows: readonly PrinterAssignmentRow[];
+}
+
+/** One condition for the shapes' timer and the draw. */
+export function printerListLoading({ loading, reading, readFailed, rows }: PrinterListState) {
+  const unread = rows.length === 0 && readFailed;
+  return (loading || unread) && !(unread && !reading);
+}
+
+interface PrinterListsProps<L extends PrinterList> extends PrinterListState {
+  loadingView: TemplateResult;
   lists: readonly PrinterListEntry<L>[];
   onPrinterToggle: (checkbox: HTMLInputElement, list: L, printerId: string) => void;
   onPrinterDefault: (list: L, printerId: string) => void;
 }
 
 export const profileEquipmentStyles = css`
+  ${emptyReadMessageStyles}
   @media (width > 768px) {
     wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
       display: flex;
@@ -255,14 +333,10 @@ function printerColumn<L extends PrinterList>(
 export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   props: PrinterListsProps<L>,
 ): TemplateResult | typeof nothing {
-  const { loading, reading, readFailed, rows, lists } = props;
-  const unread = rows.length === 0 && readFailed;
+  const { reading, readFailed, rows, lists } = props;
   // The failed read is the form's bottom message.
-  if (unread && !reading) return nothing;
-  if (loading || unread)
-    return html`<p class="field" role="status" data-test="printers-loading">
-      <wt-spinner decorative size="sm"></wt-spinner> ${t("device_profiles.printers_loading")}
-    </p>`;
+  if (rows.length === 0 && readFailed && !reading) return nothing;
+  if (printerListLoading(props)) return props.loadingView;
   const title = t("nav.printers");
   const compare = createLabelComparator(currentLocale());
   const byName = [...rows].sort((a, b) => compare(a.name, b.name));
@@ -284,7 +358,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   return html`<h2 class="equipment-heading">${title}</h2>
     ${
       rows.length === 0
-        ? html`<p class="field" data-test="no-printers">${t("device_profiles.no_printers")}</p>`
+        ? html`<div data-test="no-printers">${emptyReadMessage(t("printers.no_printers"))}</div>`
         : html`<p class="hint" data-test="printer-jobs-hint">
               ${t("device_profiles.printer_jobs_hint")}
             </p>

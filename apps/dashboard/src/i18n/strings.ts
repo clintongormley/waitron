@@ -3676,6 +3676,7 @@ export const en = {
   "device_profiles.kind.pos": "Till, phone or tablet",
   "device_profiles.kind.kds": "Kitchen screen",
   "device_profiles.empty": "No device profiles yet",
+  "device_profiles.load_failed": "Device profiles could not be loaded.",
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
   "device_profiles.delete_title": "Delete {name}?",
@@ -3731,7 +3732,6 @@ export const en = {
   "device_profiles.capability.hand-over-orders": "Hands orders over",
   "device_profiles.capability.run-the-pass": "Runs the pass",
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
-  "device_profiles.no_printers": "Add a printer first.",
   "device_profiles.printers_loading": "Loading printers…",
   "device_profiles.kitchen_question": "Which screen it shows",
   "device_profiles.kitchen_hint.station":
@@ -9143,6 +9143,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.kind.pos": "Caja, teléfono o tableta",
   "device_profiles.kind.kds": "Pantalla de cocina",
   "device_profiles.empty": "Todavía no hay perfiles de dispositivo",
+  "device_profiles.load_failed": "No se pudieron cargar los perfiles de dispositivo.",
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
   "device_profiles.delete_title": "¿Eliminar {name}?",
@@ -9198,7 +9199,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.hand-over-orders": "Entrega pedidos",
   "device_profiles.capability.run-the-pass": "Lleva el pase",
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
-  "device_profiles.no_printers": "Añade primero una impresora.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Qué pantalla muestra",
   "device_profiles.kitchen_hint.station":

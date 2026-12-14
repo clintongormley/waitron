@@ -124,6 +124,7 @@ export const catalanDevices = {
   "device_profiles.kind.pos": "Caixa, telèfon o tauleta",
   "device_profiles.kind.kds": "Pantalla de cuina",
   "device_profiles.empty": "Encara no hi ha cap perfil de dispositiu",
+  "device_profiles.load_failed": "No s’han pogut carregar els perfils de dispositiu.",
   "device_profiles.duplicate": "Duplica",
   "device_profiles.copy_suffix": " (còpia)",
   "device_profiles.delete_title": "Vols eliminar {name}?",
@@ -178,7 +179,6 @@ export const catalanDevices = {
   "device_profiles.capability.hand-over-orders": "Lliura comandes",
   "device_profiles.capability.run-the-pass": "Gestiona el passe",
   "device_profiles.capability.close-deferred": "Tanca comptes per cobrar-los més endavant",
-  "device_profiles.no_printers": "Primer afegeix una impressora.",
   "device_profiles.printers_loading": "Carregant les impressores…",
   "device_profiles.kitchen_question": "Quina pantalla mostra",
   "device_profiles.kitchen_hint.station":
@@ -387,7 +387,6 @@ export const valencianDevices = {
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",
   "device_profiles.capability.hand-over-orders": "Entrega comandes",
   "device_profiles.list.hand_over": "Entrega",
-  "device_profiles.no_printers": "Primer afig una impressora.",
   "device_profiles.err_list_empty": "No hi ha cap opció seleccionada en esta llista.",
   "device_profiles.readers_empty_link": "Afig-ne un a Lectors de targetes.",
   "device_profiles.saved": "S’ha guardat.",

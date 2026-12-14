@@ -722,28 +722,44 @@ describe("device-profiles-screen list mode", () => {
     );
   });
 
-  it("shows the load error in a banner", async () => {
-    const el = await mount(
-      stubApi({ listDeviceProfiles: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+  it("draws a failed profile list read as the table's panel, not as loading, and Try again reads it again", async () => {
+    const listDeviceProfiles = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(profiles);
+    const el = await mount(stubApi({ listDeviceProfiles }));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.loading).toBe(false));
+    expect(table.readError?.message).toBe(t("device_profiles.load_failed"));
+    await table.updateComplete;
+    expect(profileListRoot(el).querySelector("[data-first-read-failed]")).not.toBeNull();
+    expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
+    profileListRoot(el).querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).not.toBeNull(),
     );
-    expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy();
+    expect(listDeviceProfiles).toHaveBeenCalledTimes(2);
+    expect(table.readError).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1")),
+    );
   });
 
   it("clears a failed refresh's message once the server answers again", async () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const el = await mount(api);
-    const alert = () => inScreenOrRow(el, "[role=alert]");
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
     vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+    expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
     vi.mocked(api.listDeviceProfiles).mockResolvedValue([
       ...profiles,
       { ...profiles[1]!, id: "p3", name: "Bar screen" },
     ]);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert()).toBeNull());
+    await vi.waitFor(() => expect(table.readError).toBeUndefined());
     await flush(el);
     expect(profileListRoot(el).querySelector('[data-row-key="p3"]')).toBeTruthy();
   });
@@ -1501,8 +1517,16 @@ it.each(["connection.failed", "server.internal"])(
       inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
-    await profileAction(el, "duplicate-p1");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-data-table")!.readError?.unreachable).toBe(true),
+    );
+    // The failed-load panel floats over the first rows, so the row's menu opens from the keyboard.
+    const item = profileListRoot(el).querySelector<HTMLElement>('[data-test="duplicate-p1"]')!;
+    const menu = item.closest("wt-row-actions")!;
+    menu.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await menu.updateComplete;
+    await userEvent.click(item);
     await vi.waitFor(() => expect(api.copyDeviceProfile).toHaveBeenCalledOnce());
     await flush(el);
     vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: rereadCode });
@@ -1701,14 +1725,16 @@ describe("device-profiles-screen printer lists", () => {
     });
   });
 
-  it("says to add a printer first when the venue has none", async () => {
+  it("says there are no printers yet as the shared empty sentence when the venue has none", async () => {
     const api = stubApi();
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=no-printers]")!.textContent!.trim()).toBe(
-      t("device_profiles.no_printers"),
-    );
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-test=no-printers] .empty-read-message")!
+        .textContent!.trim(),
+    ).toBe(t("printers.no_printers"));
     expect(profilePrinterTable(el)).toBeNull();
   });
 
@@ -4465,7 +4491,6 @@ it("decimal input inactivity refuses ambiguous marks without clearing the timeou
 });
 
 describe("the printer lists while the venue's printers are not read", () => {
-  const loading = { en: "Loading printers…", es: "Cargando impresoras…" } as const;
   const bottom = (el: DeviceProfilesScreen) =>
     inScreenOrRow(el, ".form-message")?.textContent?.trim() ?? null;
   const loadingLine = (el: DeviceProfilesScreen) =>
@@ -4473,25 +4498,28 @@ describe("the printer lists while the venue's printers are not read", () => {
   const noPrinters = (el: DeviceProfilesScreen) =>
     el.shadowRoot!.querySelector("[data-test=no-printers]");
 
-  for (const locale of ["en", "es"] as const) {
-    it(`says the printers are loading, not to add one, while they load (${locale})`, async () => {
-      const previous = currentLocale();
-      setLocale(locale);
-      try {
-        const el = await mount(
-          stubApi({ listPrinters: vi.fn().mockReturnValue(new Promise(() => undefined)) }),
-        );
-        await openNewProfile(el);
-        await flush(el);
-        expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
-        expect(noPrinters(el)).toBeNull();
-        expect(loadingLine(el)?.getAttribute("role")).toBe("status");
-        expect(loadingLine(el)?.textContent?.trim()).toBe(loading[locale]);
-      } finally {
-        setLocale(previous);
-      }
-    });
-  }
+  it("draws the shared shapes while the printers load, then the list", async () => {
+    let answer!: (printers: Printer[]) => void;
+    const el = await mount(
+      stubApi({
+        listPrinters: vi.fn().mockReturnValue(
+          new Promise<Printer[]>((resolve) => {
+            answer = resolve;
+          }),
+        ),
+      }),
+    );
+    await openNewProfile(el);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
+    await expect.poll(() => loadingLine(el)?.querySelector("wt-placeholder")).not.toBeNull();
+    expect(loadingLine(el)!.querySelector("wt-spinner")).toBeNull();
+    expect(loadingLine(el)!.textContent!.trim()).toBe("");
+    expect(noPrinters(el)).toBeNull();
+    answer([]);
+    await vi.waitFor(() => expect(noPrinters(el)).not.toBeNull());
+    expect(loadingLine(el)).toBeNull();
+  });
 
   for (const open of ["create", "edit-p1"]) {
     it(`shows a failed printer read as the form's load failure, not as no printers (${open})`, async () => {
@@ -4584,7 +4612,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     expect(bottom(el)).toBe(codeMessage("connection.failed"));
   });
 
-  it("says the printers are loading while a read after a failed one is under way", async () => {
+  it("draws the shapes while a read after a failed one is under way", async () => {
     const liveData = new LiveData();
     const listPrinters = vi.fn().mockRejectedValue({ code: "connection.failed" });
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
@@ -4595,7 +4623,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     liveData.refresh();
     await vi.waitFor(() => expect(listPrinters).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(loadingLine(el)?.textContent?.trim()).toBe(t("device_profiles.printers_loading"));
+    await expect.poll(() => loadingLine(el)?.querySelector("wt-placeholder")).not.toBeNull();
     expect(noPrinters(el)).toBeNull();
   });
 
