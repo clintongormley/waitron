@@ -121,9 +121,11 @@ it.each([
   resize(667);
   expect(key()).toBe(62);
   resize(620);
+  const restingBottom = bottom();
   await userEvent.keyboard("1234{Enter}");
   await expect.element(page.getByText(t("login.error"))).toBeVisible();
   expect(el.shadowRoot!.querySelector(".form-message")).not.toBeNull();
+  expect(bottom()).toBe(restingBottom);
   expect(bottom()).toBeLessThanOrEqual(620);
   expect(
     el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,

@@ -20,6 +20,8 @@ import { catalogues } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   blurAll,
+  pageAt,
+  resetPage,
   expectChooserFaces,
   cleanupWidgets,
   mountWidget,
@@ -135,6 +137,32 @@ describe("till-lock-screen", () => {
     );
     expect(query(el, '.pin-line [aria-hidden="true"]')?.textContent).toBe("30 s");
     expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
+  });
+
+  it("shows the wait when saving the recovered PIN is rate limited", async () => {
+    const api = Object.assign(stubApi(), {
+      recoverPin: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValue({ code: "account_action.rate_limited", retryAfterSeconds: 30 }),
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await el.updateComplete;
+    click(el, ".recovery-link");
+    await flush(el);
+    await userEvent.keyboard("024680");
+    for (const action of ["visit.next", "visit.save"] as const) {
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: t(action), exact: true }).click();
+    }
+    expect(query(el, ".pin-line [aria-hidden=true]")?.textContent).toBe("30 s");
+    expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
+    expect(query(el, ".form-message")?.textContent).toBe(
+      codeMessage("account_action.rate_limited"),
+    );
   });
 
   it.each([false, true])("recovers a PIN from the selected person (visit: %s)", async (visit) => {
@@ -728,13 +756,30 @@ describe("till-lock-screen", () => {
     live.connection.stop();
   });
 
-  it.each([false, true])(
-    "clears wrong PIN dots on the first new digit (reduced motion %s)",
-    async (reducedMotion) => {
-      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-        api: stubApi({ login: vi.fn().mockRejectedValue({ code: "pin.invalid" }) }),
-        reducedMotion,
-      });
+  it.each(
+    (["light", "dark"] as const).flatMap((theme) =>
+      (
+        [
+          [390, 844],
+          [844, 390],
+          [1280, 800],
+        ] as const
+      ).map(([width, height]) => ({ theme, width, height })),
+    ),
+  )(
+    "clears wrong PIN dots on the first new digit in $theme at $width",
+    async ({ theme, width, height }) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const reducedMotion = theme === "dark";
+      const { el } = await mountWidget<TillLockScreen>(
+        "till-lock-screen",
+        {
+          api: stubApi({ login: vi.fn().mockRejectedValue({ code: "pin.invalid" }) }),
+          reducedMotion,
+        },
+        theme,
+      );
       await flush(el);
       click(el, 'wt-button.operator-button[data-person="p1"]');
       await el.updateComplete;
@@ -747,6 +792,7 @@ describe("till-lock-screen", () => {
       expect(dots?.querySelectorAll("[data-pin-dot]")).toHaveLength(6);
       const alert = query(el, '.pin-line [role="alert"]')!;
       expect(alert.textContent).toBe(t("pin.invalid"));
+      expect(getComputedStyle(alert).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger"));
       expect(getComputedStyle(alert).color).toBe(
         getComputedStyle(dots!.firstElementChild!).backgroundColor,
       );

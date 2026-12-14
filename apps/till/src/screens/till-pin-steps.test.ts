@@ -22,7 +22,12 @@ afterEach(async () => {
 
 async function submit(digits: string, button: string) {
   await userEvent.keyboard(digits);
-  await page.getByRole("button", { name: button, exact: true }).click();
+  const action = page.getByRole("button", { name: button, exact: true });
+  if (innerHeight === 390) {
+    // Clicking an off-screen button scrolls it into view before the refusal.
+    await expect.element(action).toBeEnabled();
+    await userEvent.keyboard("{Enter}");
+  } else await action.click();
 }
 
 async function changePin(code: string, theme: "light" | "dark") {
@@ -47,16 +52,26 @@ async function changePin(code: string, theme: "light" | "dark") {
   return { root, host };
 }
 
-it.each(["light", "dark"] as const)(
-  "announces a wrong current PIN and clears its six dots on retry in %s",
-  async (theme) => {
-    await pageAt(390, 844);
+const layouts = (["light", "dark"] as const).flatMap((theme) =>
+  (
+    [
+      [390, 844],
+      [844, 390],
+      [1280, 800],
+    ] as const
+  ).map(([width, height]) => ({ theme, width, height })),
+);
+
+it.each(layouts)(
+  "announces a wrong current PIN and clears its six dots on retry in $theme at $width",
+  async ({ theme, width, height }) => {
+    await pageAt(width, height);
     const { root, host } = await changePin("pin.invalid", theme);
     const dots = root.querySelector("[data-wrong]")!;
     expect(dots.querySelectorAll("[data-pin-dot]")).toHaveLength(6);
     expect(dots.getAnimations()).toHaveLength(theme === "dark" ? 0 : 1);
     expect(root.querySelector('[role="alert"]')?.textContent).toBe(t("pin.invalid"));
-    await expectNoA11yViolations(host);
+    if (width === 390) await expectNoA11yViolations(host);
     await userEvent.keyboard("7");
     expect(root.querySelector("[data-wrong]")).toBeNull();
     expect(root.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
@@ -83,10 +98,10 @@ it.each(["en-GB", "es-ES", "ca-ES", "gl-ES"] as const)(
   },
 );
 
-it.each(["light", "dark"] as const)(
-  "keeps a new PIN mismatch in the dots' place in %s",
-  async (theme) => {
-    await pageAt(390, 844);
+it.each(layouts)(
+  "keeps a new PIN mismatch in the dots' place in $theme at $width",
+  async ({ theme, width, height }) => {
+    await pageAt(width, height);
     const { el, host } = await mountWidget<TillManagerPin>(
       "till-manager-pin",
       {
@@ -95,12 +110,15 @@ it.each(["light", "dark"] as const)(
       },
       theme,
     );
+    const top = () => el.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect().top;
+    const before = top();
     await submit("1357", t("visit.next"));
     await submit("1358", t("visit.save"));
     expect(el.shadowRoot!.querySelector('.pin-dots [role="alert"]')?.textContent).toBe(
       t("visit.pin_mismatch"),
     );
     expect(el.shadowRoot!.querySelector("[data-wrong]")).toBeNull();
-    await expectNoA11yViolations(host);
+    expect(top()).toBe(before);
+    if (width === 390) await expectNoA11yViolations(host);
   },
 );
