@@ -424,7 +424,7 @@ export const NO_RECEIPT_PRINTER: RoleEquipment = {
 /** Why this device did not print a receipt's own corrective, for the red line above the buttons;
  * empty while its receipt printer is unknown, or ready. */
 export const correctiveReceiptRefusal = (role: RoleEquipment | undefined): string =>
-  receiptPrinterFault(role, "give_back.no_receipt_printer_chosen")?.text ?? "";
+  receiptPrinterFault(role, "document.no_receipt_printer_assigned")?.text ?? "";
 
 /** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
  * the payment its first part went to. */

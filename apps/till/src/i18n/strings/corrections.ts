@@ -163,8 +163,6 @@ export const catalanCorrections = {
   "give_back.waiting_amount": "Pendent de retornar: {amount}",
   "give_back.nothing_refunded": "No s’ha retornat res",
   "give_back.not_recorded": "No s’ha pogut registrar la devolució.",
-  "give_back.no_receipt_printer_chosen":
-    "No hi ha cap impressora de tiquets seleccionada per a aquest dispositiu.",
   "give_back.print_later_invoice": "Correcció de factura: disponible a «Cerca un compte».",
   "give_back.print_later_cancellation_invoice":
     "Factura d’anul·lació: disponible a «Cerca un compte».",
@@ -581,8 +579,6 @@ export const valencianCorrections = {
   "give_back.uw_card_refused":
     "S’ha rebutjat una devolució a la targeta d’este tiquet. No s’ha retornat res.",
   "give_back.refunded_terminal": "Retornat en l’altre datàfon: {amount}",
-  "give_back.no_receipt_printer_chosen":
-    "No hi ha cap impressora de tiquets seleccionada per a este dispositiu.",
   "give_back.print_later_invoice": "Correcció de factura: disponible en «Busca un compte».",
   "give_back.print_later_cancellation_invoice":
     "Factura d’anul·lació: disponible en «Busca un compte».",

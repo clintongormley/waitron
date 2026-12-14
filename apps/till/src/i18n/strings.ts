@@ -283,7 +283,6 @@ export const en = {
   "give_back.waiting_amount": "{amount} still waiting",
   "give_back.nothing_refunded": "Nothing was refunded",
   "give_back.not_recorded": "The refund could not be recorded.",
-  "give_back.no_receipt_printer_chosen": "No receipt printer is chosen for this device.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
   "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
@@ -3367,8 +3366,6 @@ export const es: Record<StringKey, string> = {
   "give_back.waiting_amount": "{amount} pendientes",
   "give_back.nothing_refunded": "No se devolvió nada",
   "give_back.not_recorded": "No se pudo registrar la devolución.",
-  "give_back.no_receipt_printer_chosen":
-    "No se ha elegido ninguna impresora de tickets para este dispositivo.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
   "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":

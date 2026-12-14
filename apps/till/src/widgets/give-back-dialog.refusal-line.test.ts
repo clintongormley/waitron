@@ -183,7 +183,7 @@ describe("a refusal in an unfinished refund", () => {
   );
 });
 
-it("says on the red line, above Back to the receipt, that no receipt printer is chosen", async () => {
+it("says on the red line, above Back to the receipt, that no receipt printer is assigned", async () => {
   await viewport(390, 844);
   const unassigned = roleOf("receipt", null, [equipmentItem("p1", "Bar printer")]);
   const { el, api } = await mount(ALL_BACK, fakeGiveBackApi(), "light", unassigned);
@@ -195,7 +195,7 @@ it("says on the red line, above Back to the receipt, that no receipt printer is 
   button(el, "[data-choice=finish]").click();
   await expect
     .poll(() => redLine(el)?.textContent?.trim())
-    .toBe("No receipt printer is chosen for this device.");
+    .toBe("No receipt printer is assigned to this device.");
   await frames(10);
   expect(boxesIn(el)).toEqual([]);
   const back = foot(el).querySelector("[data-close]")!;

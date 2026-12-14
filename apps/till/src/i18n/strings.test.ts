@@ -535,16 +535,6 @@ it("says the only receipt printer is switched off in both languages", () => {
   ]);
 });
 
-it("says no receipt printer is chosen for the device in both languages", () => {
-  expect([
-    en["give_back.no_receipt_printer_chosen"],
-    es["give_back.no_receipt_printer_chosen"],
-  ]).toEqual([
-    "No receipt printer is chosen for this device.",
-    "No se ha elegido ninguna impresora de tickets para este dispositivo.",
-  ]);
-});
-
 describe("till messages name the problem or the available control", () => {
   const sendsElsewhere = /manager|whoever|encargado|responsable/i;
   it.each([

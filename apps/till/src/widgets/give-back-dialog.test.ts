@@ -2225,7 +2225,7 @@ describe("sending", () => {
       expect(row.messageAsLine).toBe(true);
       return String(row.error);
     };
-    const CHOSEN = "No receipt printer is chosen for this device.";
+    const NOT_ASSIGNED = "No receipt printer is assigned to this device.";
     async function reread(el: TillGiveBackDialog, receiptPrinter: RoleEquipment) {
       el.receiptPrinter = receiptPrinter;
       await el.updateComplete;
@@ -2237,19 +2237,19 @@ describe("sending", () => {
       expect(printerSaid(el)).toBe("");
     });
 
-    it("keeps saying no receipt printer is chosen when one is assigned afterwards", async () => {
+    it("keeps saying no receipt printer is assigned when one is assigned afterwards", async () => {
       const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
       await reread(el, ASSIGNED);
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
     });
 
     it("takes the first printer read after the refund when none was read yet, then keeps it", async () => {
       const el = await refunded("card-1", undefined);
       expect(printerSaid(el)).toBe("");
       await reread(el, roleOf("receipt", null, [BAR]));
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
       await reread(el, ASSIGNED);
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
     });
 
     it("keeps the line it said when Check again reads the card refund through", async () => {
@@ -2268,12 +2268,12 @@ describe("sending", () => {
       await reread(el, roleOf("receipt", null, [BAR]));
       submit(el).click();
       await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).not.toBeNull());
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
       await reread(el, ASSIGNED);
       root(el).querySelector<HTMLElement>("[data-check-again]")!.click();
       await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).toBeNull());
       expect(api.getTenderRefund).toHaveBeenCalledOnce();
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
     });
 
     it.each(["card-1", "cash"])(
@@ -2284,9 +2284,9 @@ describe("sending", () => {
       },
     );
 
-    it.each(["card-1", "cash"])("says no receipt printer is chosen, on %s", async (way) => {
+    it.each(["card-1", "cash"])("says no receipt printer is assigned, on %s", async (way) => {
       const el = await refunded(way, roleOf("receipt", null, [BAR]));
-      expect(printerSaid(el)).toBe(CHOSEN);
+      expect(printerSaid(el)).toBe(NOT_ASSIGNED);
     });
 
     it.each(["card-1", "cash"])("says no receipt printer is available, on %s", async (way) => {

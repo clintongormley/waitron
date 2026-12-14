@@ -3135,7 +3135,7 @@ describe("the end screen says when this device cannot print a receipt correction
     return el;
   }
   const finishedWords = () => t("give_back.refunded_any").replace("{amount}", "€6.05");
-  const CHOSEN = "No receipt printer is chosen for this device.";
+  const NOT_ASSIGNED = "No receipt printer is assigned to this device.";
   /** The red line above the window's buttons. */
   const redLine = (el: TillGiveBackUnderWay) => {
     const row = foot(el).querySelector("wt-form-actions");
@@ -3144,10 +3144,10 @@ describe("the end screen says when this device cannot print a receipt correction
     return String(row.error);
   };
 
-  it("says no receipt printer is chosen for this device, on the red line", async () => {
+  it("says no receipt printer is assigned to this device, on the red line", async () => {
     const el = await finished(UNASSIGNED);
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
   it("says so when the last cash this window gives files the correction", async () => {
@@ -3166,7 +3166,7 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(outcome(el)).toBe(
       `${t("give_back.refunded_cash").replace("{amount}", "€6.05")} ${cash}`,
     );
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
   /** The answer to a request that filed the correction its card refund is part of. */
@@ -3188,7 +3188,7 @@ describe("the end screen says when this device cannot print a receipt correction
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(api.refundTransaction).toHaveBeenCalledOnce();
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
   it("says so when Check again has the box ask about a card refund, and that files the correction", async () => {
@@ -3206,7 +3206,7 @@ describe("the end screen says when this device cannot print a receipt correction
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(api.retryTenderRefund.mock.calls.map(([id]) => id)).toEqual(["refund-1"]);
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
   it("says nothing of a printer when the answer that filed is for a card refund outside this correction", async () => {
@@ -3311,12 +3311,12 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(redLine(el)).toBe("");
   });
 
-  it("keeps saying no receipt printer is chosen when one is assigned afterwards", async () => {
+  it("keeps saying no receipt printer is assigned when one is assigned afterwards", async () => {
     const el = await finished(UNASSIGNED);
     el.receiptPrinter = READY;
     await el.updateComplete;
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
   it("takes the first printer read after filing when none was read yet, then keeps it", async () => {
@@ -3325,11 +3325,11 @@ describe("the end screen says when this device cannot print a receipt correction
     el.receiptPrinter = UNASSIGNED;
     await el.updateComplete;
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
     el.receiptPrinter = READY;
     await el.updateComplete;
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe(CHOSEN);
+    expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 });
 
