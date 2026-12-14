@@ -32,7 +32,7 @@ export const catalanScheduleAndTransfers = {
   "schedule.absence_submit": "Sol·licita una absència",
   "schedule.absence_from_required": "Tria el primer dia.",
   "schedule.absence_to_required": "Tria l’últim dia.",
-  "schedule.absence_to_before_from": "El darrer dia ha de ser igual o posterior al primer.",
+  "schedule.absence_to_before_from": "L’últim dia ha de ser igual o posterior al primer.",
   "schedule.kind.holiday": "Vacances",
   "schedule.kind.sick_leave": "Baixa mèdica",
   "schedule.kind.leave": "Permís",
@@ -93,7 +93,6 @@ export const valencianScheduleAndTransfers = {
   "schedule.cover_title": "Oferix un torn a un company o companya",
   "schedule.cover_colleague": "Oferix a",
   "schedule.absences_title": "Les meues absències",
-  "schedule.absence_to_before_from": "L’últim dia ha de ser igual o posterior al primer.",
   "department_transfer.source_responsible":
     "El teu departament continua sent responsable del compte fins que l’altre departament accepte el traspàs.",
   "department_transfer.local_copy_message":
