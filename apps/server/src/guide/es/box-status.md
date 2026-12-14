@@ -109,9 +109,9 @@ Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos r
 el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.
 
-Si no se han podido leer los avisos, la página sigue mostrando todas las filas y avisa de que una
-parte puede parecer bien aunque no lo esté. Si algunas comprobaciones no se han podido hacer, la
-página avisa de que puede no mostrar todos los problemas.
+Si no se han podido cargar los avisos, la página sigue mostrando todas las filas y avisa de que una
+parte puede parecer bien aunque no lo esté; pulsa **Reintentar** para cargarlos. Si algunas
+comprobaciones no se han podido hacer, la página avisa de que puede no mostrar todos los problemas.
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
@@ -139,8 +139,8 @@ Que el servidor acepte la solicitud no confirma el cambio. **Último cambio** in
 pasado con la conexión en uso; la copia de arranque se indica por separado. Una copia pendiente
 o fallida no garantiza Wi-Fi en el próximo arranque. La tarjeta se actualiza aproximadamente
 cada minuto, por lo que el resultado puede tardar un par de minutos en aparecer. Si se desconoce
-el resultado de la solicitud, consulta **Último cambio** antes de reintentar. Si falla una lectura,
-espera al siguiente intento automático. Si falta la tarjeta, vuelve a abrir **Estado del servidor**.
+el resultado de la solicitud, consulta **Último cambio** antes de reintentar. Si no se ha podido
+cargar la red, pulsa **Reintentar**. Si falta la tarjeta, vuelve a abrir **Estado del servidor**.
 
 Para eliminar la red guardada, pulsa **Olvidar la Wi-Fi guardada** y comprueba el nombre en
 la confirmación. **Parar** la conserva; **Olvidar la Wi-Fi guardada** pide al servidor que la
