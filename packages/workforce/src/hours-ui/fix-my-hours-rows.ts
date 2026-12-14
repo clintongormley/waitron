@@ -68,6 +68,8 @@ export function clockInDateByDayStart(
   asked: TillUse | AskedRotaShift,
 ): (time: string) => string {
   const { dayStarts } = asked;
+  // For a night rota the previous evening belongs to the same business day but falls
+  // outside the calendar day being edited. Keep its date for the field's range check.
   const businessDay = "businessDay" in asked ? asked.businessDay : workDate;
   return (time) =>
     !validTime(time) ? workDate : time < dayStarts ? nextDate(businessDay) : businessDay;

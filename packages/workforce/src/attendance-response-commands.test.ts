@@ -1769,6 +1769,8 @@ it.each([true, false])(
       { target: { missingKind: "out" }, at: "2026-01-05T23:30:00Z", offsetMinutes: 0 },
     ]);
     await send(value);
+    const entries = await suite.db.select().from(timeEntries);
+    expect(entries.flatMap((e) => e.missingEntryKind ?? []).sort()).toEqual(["in", "out"]);
     expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
     await send(await command({ action: "approve", itemId: start.entryIds[0]! }), manager);
     await send(await command({ action: "approve", itemId: value.commandId }), manager);
