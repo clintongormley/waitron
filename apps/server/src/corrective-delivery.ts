@@ -47,7 +47,8 @@ export const correctiveRequestKey = (correctionId: string) => `corrective:${corr
 
 export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
 
-/** The request key under which Make a full invoice emails the credit it filed beside `invoiceSaleId`. */
+/** The request key under which Make a full invoice emails the credit it filed beside `invoiceSaleId`,
+ * or records it as sent no way. */
 export const reissueCreditRequestKey = (invoiceSaleId: string) => `reissue-credit:${invoiceSaleId}`;
 
 /**

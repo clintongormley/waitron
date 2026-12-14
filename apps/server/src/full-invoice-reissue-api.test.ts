@@ -900,7 +900,43 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     });
   });
 
-  it("keeps the full invoice's email queued and answered when only the credit's email cannot be reserved", async () => {
+  it("records the credit as undelivered, listing it on the dashboard, and keeps the full invoice's email queued and answered when only the credit's email cannot be reserved", async () => {
+    const mailing = mailingApp();
+    const { saleId } = await receipt();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_credit_delivery before insert on invoice_deliveries
+      when new.request_key like 'reissue-credit:%' and new.status is not 'failed'
+      begin select raise(abort, 'credit delivery refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_credit_delivery`);
+    });
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({ delivery: { medium: "email", designation: "original" } });
+    expect(
+      venue.db.all(sql`select d.sale_id as saleId, o.kind from invoice_deliveries d
+          join outgoing_mail o on o.subject_id = d.id
+          where d.sale_id in (${invoiceSaleId}, ${creditSaleId})`),
+    ).toEqual([{ saleId: invoiceSaleId, kind: "invoice" }]);
+    expect(
+      venue.db.all(sql`select medium, recipient, status from invoice_deliveries
+          where sale_id = ${creditSaleId}`),
+    ).toEqual([{ medium: "email", recipient: "ana@example.com", status: "failed" }]);
+    expect(await alertOf(creditSaleId!)).toMatchObject({
+      code: "invoice_delivery.failed",
+      params: { receiptCredit: true },
+    });
+    expect(await alertOf(invoiceSaleId!)).toBeUndefined();
+  });
+
+  it("keeps the filing, and the full invoice's email queued and answered, when the credit's email and its undelivered record both cannot be written", async () => {
     const mailing = mailingApp();
     const { saleId } = await receipt();
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -925,6 +961,18 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           join outgoing_mail o on o.subject_id = d.id
           where d.sale_id in (${invoiceSaleId}, ${creditSaleId})`),
     ).toEqual([{ saleId: invoiceSaleId, kind: "invoice" }]);
+    expect(
+      venue.db.all(sql`select id from invoice_deliveries where sale_id = ${creditSaleId}`),
+    ).toEqual([]);
+    for (const filed of [creditSaleId!, invoiceSaleId!])
+      expect(await filedRecordsOf(venue.db, filed)).toEqual([
+        { kind: "invoice", state: "pendiente" },
+      ]);
+    expect(
+      venue.db.all(sql`select original_sale_id as originalSaleId from sale_reissues
+          where credit_sale_id = ${creditSaleId}`),
+    ).toEqual([{ originalSaleId: saleId }]);
+    expect(warned).toHaveBeenCalledTimes(2);
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
       expect.objectContaining({ operation: "deliverReissueCredit", saleId: creditSaleId }),
@@ -962,7 +1010,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     );
   });
 
-  it("keeps the full invoice's print and answer when only the credit's print cannot be queued, on receipt paper and on A4", async () => {
+  it("keeps the full invoice's print and answer, recording the credit as undelivered, when only the credit's print cannot be queued, on receipt paper and on A4", async () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     onTestFinished(() => warned.mockRestore());
     venue.db.run(sql`create temp trigger refuse_credit_print before insert on print_jobs
@@ -989,6 +1037,13 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(jobsFor(onA4.invoiceSaleId!, onA4.creditSaleId!)).toEqual([
       { saleId: onA4.invoiceSaleId, printerId: officeId },
     ]);
+    for (const { creditSaleId } of [onPaper, onA4]) {
+      expect(
+        venue.db.all(sql`select medium, status from invoice_deliveries
+            where sale_id = ${creditSaleId}`),
+      ).toEqual([{ medium: "receipt", status: "failed" }]);
+      expect(await alertOf(creditSaleId!)).toMatchObject({ params: { receiptCredit: true } });
+    }
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
       expect.objectContaining({ operation: "deliverReissueCredit", saleId: onA4.creditSaleId }),
