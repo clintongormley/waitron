@@ -35,7 +35,9 @@
   Section 1 (`caps`) shows “Shows the kitchen board on the till” and asks what it controls.
   Section 4 (`list`) covers search. Only §5 (`kitchen`) drops the kitchen display switch.
 - No till, server or print action found uses this flag. Keep the Station and Pass choices from
-  #5247 and #5525. Call out the missing separate till switch in the PR. The retirement comes from
+  #5247 and #5525. The owner's #5525 approval covered that selector. The watcher settled the
+  drawing difference on 14 Dec at 20:58. Omit the separate till switch in §1 because it would
+  control no action. Explain the difference in the PR. The retirement comes from
   the backlog and `2026-12-07-d-a1849-kitchen-profile.md:17`. Keep the 11 Dec approved `k11`
   wording (`2026-12-11-a2008-kitchen-boards-design.md` §3.14).
 
@@ -75,13 +77,17 @@ the same actions.
    known screen flag that cannot be a starting screen. Keep `shared_display_action` for forbidden
    actions. At 2021 give the display `take-orders` and `hand-over-orders` so only preparation is missing.
    Check flag order and the full-list users in `receipt-print.test.ts` and `department-transfer-api.test.ts`.
+   In the same profile actions suite, sign in and take an order with a profile stored directly
+   with both `act-as-kds` and `take-orders` (watcher, 14 Dec 20:58).
 3. **Till and defaults.** Remove the type member in `apps/till/src/layout.ts`. Update `till-app.test.ts`,
    `till-app-boot-and-counter.test.ts` and `apps/till/test/equipment-app.ts:121`. Run
    `till-app.pass-screen.test.ts:191–198,484,502,545`, `till-app-setup-refresh.test.ts` and
    `packages/venue-service/src/device-zone-selection.test.ts:468`. Check the defaults in
    `packages/provisioning/src/venue-plan.test.ts`, `venue-apply.test.ts`,
    `apps/server/scripts/dev-setup.test.ts` and `demo-seed/seed.test.ts`. In
-   `demo-seed/seed.madrid-baseline.test.ts:3313`, remove the flag only from the expected Cocina profile
+   `demo-seed/seed.ts`, keep only known flags from saved kitchen and waiter lists before adding
+   the Demo actions so a Demo made before the change can be seeded (watcher, 14 Dec 20:58).
+   In `demo-seed/seed.madrid-baseline.test.ts:3313`, remove the flag only from the expected Cocina profile
    lists after the original capture checks at 998 and 1017. Run both languages. Keep the full row
    and seed-change comparisons at 3963 and 3996.
 
