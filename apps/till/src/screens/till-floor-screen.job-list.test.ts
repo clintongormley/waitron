@@ -595,7 +595,7 @@ it.each([
   [390, 844, "es-ES", "hace 33 min"],
   [1280, 900, "en-GB", "33 min ago"],
 ] as const)(
-  "keeps a long job's words and its whole elapsed time inside the row at %i px",
+  "keeps a long job's elapsed time straight after its words, on their last line, inside the row at %i px",
   async (width, height, locale, elapsed) => {
     const priorLocale = currentLocale();
     await pageAt(width, height);
@@ -619,12 +619,19 @@ it.each([
       const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-words')!;
       const age = title.querySelector(".floor-job-time")!;
       expect(age.textContent).toBe(elapsed);
+      expect(title.textContent!.replace(/\s+/g, " ").trim()).toMatch(new RegExp(` · ${elapsed}$`));
       const range = document.createRange();
       const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
       range.selectNodeContents(heading);
       expect(range.getClientRects().length).toBeGreaterThan(1);
+      range.setStart(title, 0);
+      range.setEndBefore(age);
+      const lastLine = [...range.getClientRects()].at(-1)!;
+      const ageBounds = age.getBoundingClientRect();
       expect(age.getClientRects()).toHaveLength(1);
-      expect(age.getBoundingClientRect().right).toBeLessThanOrEqual(
+      expect(Math.abs(ageBounds.bottom - lastLine.bottom)).toBeLessThan(5);
+      expect(Math.abs(ageBounds.left - lastLine.right)).toBeLessThan(1);
+      expect(ageBounds.right).toBeLessThanOrEqual(
         title.closest("button")!.getBoundingClientRect().right,
       );
 
