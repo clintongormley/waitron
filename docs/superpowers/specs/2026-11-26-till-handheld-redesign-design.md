@@ -1099,6 +1099,10 @@ review"). The proposal:
 | Reserved | a booking within 30 minutes | the time | Booked 21:30 |
 | Nothing needed | all served | ✓ | ✓ |
 
+_2026-12-14. A2055 replaces the Overdue row’s ten minutes with each station’s **Late after**
+setting on Tables and Counter (watcher, 20:00). The five-minute Waiting time stays. See
+[Lateness on the till’s floor](../../../DESIGN.md#lateness-on-the-tills-floor-till)._
+
 _2026-11-28: A1650 replaces the Service step row with "Take the order" and "Check the table", and changes when Time to fire appears ([A1650 §5.3](2026-11-28-a1650-table-warnings-design.md#53-till-floor-and-table))._
 
 Two jobs are not table states: **Accept transfer · from Bar** (today's Transfers button, with Accept
