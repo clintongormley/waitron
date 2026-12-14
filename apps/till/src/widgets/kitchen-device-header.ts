@@ -238,19 +238,6 @@ export class TillKitchenDeviceHeader extends LitElement {
       }}
     >
       ${screenMenuIcon}
-      ${
-        this.board.controls.stations
-          ? html`<wt-menu-row
-              action
-              chevron
-              data-kitchen-stations
-              data-keep-open
-              .label=${t("station.title")}
-              .value=${this.board.controls.stations.summary}
-              @click=${() => this.board.controls.stations!.open(this.menu)}
-            ></wt-menu-row>`
-          : nothing
-      }
       <wt-menu-row
         action
         chevron
@@ -296,6 +283,19 @@ export class TillKitchenDeviceHeader extends LitElement {
                 },
               })}
             </div>`
+          : nothing
+      }
+      ${
+        this.board.controls.stations
+          ? html`<wt-menu-row
+              action
+              chevron
+              data-kitchen-stations
+              data-keep-open
+              .label=${t("station.title")}
+              .value=${this.board.controls.stations.summary}
+              @click=${() => this.board.controls.stations!.open(this.menu)}
+            ></wt-menu-row>`
           : nothing
       }
       <hr />

@@ -10,17 +10,32 @@ export const alsoOnThisOrderStyles = [
   css`
     .elsewhere[data-watched] {
       background: var(--wt-color-bg);
-      padding-block: var(--wt-space-2);
     }
-    [data-watched] .elsewhere-lines > li {
+    .ticket:not(:has(> .ticket-actions)) > .elsewhere[data-watched]:not(:has(~ .elsewhere)) {
+      border-end-start-radius: inherit;
+      border-end-end-radius: inherit;
+    }
+    [data-watched] .elsewhere-head {
+      font-size: calc(var(--wt-font-size-md) * 15 / 14);
+    }
+    [data-watched] .elsewhere-lines li {
+      display: grid;
       min-block-size: 30px;
-      font-size: var(--wt-font-size-lg);
+      font-size: calc(var(--wt-font-size-md) * 17 / 14);
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: baseline;
+    }
+    [data-watched] .elsewhere-name {
+      color: var(--wt-color-text);
+      overflow-wrap: anywhere;
     }
     [data-watched] .elsewhere-name,
     [data-watched] .elsewhere-state {
       font-weight: var(--wt-font-weight-bold);
+    }
+    [data-watched] .elsewhere-station {
+      color: var(--wt-color-text-muted);
+      font-weight: var(--wt-font-weight-normal);
     }
     .elsewhere-state[data-ready] {
       color: var(--wt-color-success);

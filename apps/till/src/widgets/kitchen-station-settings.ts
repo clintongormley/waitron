@@ -21,24 +21,36 @@ export const stationColourDotStyles = [
 export const kitchenStationSettingsStyles = [
   stationColourDotStyles,
   css`
+    .station-settings-sheet {
+      --wt-menu-sheet-panel-width: 470px;
+    }
     .station-choice {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
       align-items: center;
       gap: var(--wt-space-2);
-      padding: var(--wt-space-2);
+      padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
       border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    .station-choice wt-segmented-control::part(button) {
+      overflow-wrap: normal;
     }
     .station-choice-name {
       display: flex;
       align-items: center;
       gap: var(--wt-space-2);
+      font-size: calc(var(--wt-font-size-md) * 17 / 14);
+      font-weight: var(--wt-font-weight-bold);
       overflow-wrap: anywhere;
     }
     .station-choice-caption {
-      margin: 0;
-      padding: var(--wt-space-2);
       color: var(--wt-color-text-muted);
+      font-size: calc(var(--wt-font-size-md) * 15 / 14);
+    }
+    @media (max-width: 350px) {
+      .station-choice {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
   `,
 ];
@@ -73,6 +85,7 @@ export function kitchenStationSettings(view: {
 }) {
   const visible = view.choices.filter(({ role }) => role !== "off").length;
   return html`<wt-step-sheet
+    class="station-settings-sheet"
     open
     focus-sheet
     align="end"
@@ -82,7 +95,7 @@ export function kitchenStationSettings(view: {
     @wt-step-sheet-back=${view.close}
     @wt-step-sheet-dismiss=${view.close}
   >
-    <p class="station-choice-caption">${t("station.settings_caption")}</p>
+    <p class="station-choice-caption" data-sheet-message>${t("station.settings_caption")}</p>
     ${view.choices.map(({ station, role }) => {
       const options: StationRole[] = view.canControl ? ["control", "watch"] : ["watch"];
       if (visible > 1 || role === "off") options.push("off");

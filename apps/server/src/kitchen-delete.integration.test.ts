@@ -255,6 +255,7 @@ it("keeps retained draft, group, course and ready station history through manage
     orderId: submitted.tabId,
     workingOrderLineId: held!.id,
     stationId: station.id,
+    courseId: course.id,
     stationName: station.name,
     name: "FLAN",
     quantity: "1.000",

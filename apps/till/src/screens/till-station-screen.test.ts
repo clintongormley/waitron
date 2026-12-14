@@ -8,12 +8,14 @@ import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
 import {
   cleanupWidgets,
+  drawnLines,
   mountWidget,
   pageAt,
   panelBackButton,
   resetPage,
   segmentedButton,
   segmentedButtons,
+  textRects,
 } from "../widgets/test-helpers.js";
 import { STATION_COLUMNS } from "../state/kitchen-columns.js";
 import type { TillKitchenColumnsDialog } from "../widgets/kitchen-columns-dialog.js";
@@ -1515,6 +1517,51 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   ];
   const sectionQueue = (section: HTMLElement) =>
     section.querySelector<TillStationQueue>("till-station-queue");
+
+  it.each([320, 390, 1024])(
+    "Station settings keeps Spanish choices whole at %i px",
+    async (width) => {
+      const locale = currentLocale();
+      onTestFinished(() => setLocale(locale));
+      setLocale("es-ES");
+      await page.viewport(width, 900);
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+        api: {
+          getDeviceStationScreen: vi.fn().mockResolvedValue({
+            canControl: true,
+            stations: [
+              available("st-1", "Kitchen", kitchenQueue),
+              available("st-2", "Bar", barQueue),
+            ],
+          }),
+        } as unknown as TillApi,
+        deviceMode: true,
+        deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+      });
+      await flush(el);
+      const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
+      await userEvent.click(
+        header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
+      );
+      expect(
+        [
+          ...header.querySelectorAll(
+            "[data-kitchen-language], [data-kitchen-theme], [data-kitchen-stations]",
+          ),
+        ].map((row) => row.getAttributeNames().find((name) => name.startsWith("data-kitchen-"))),
+      ).toEqual(["data-kitchen-language", "data-kitchen-theme", "data-kitchen-stations"]);
+      await userEvent.click(header.querySelector("[data-kitchen-stations]")!);
+      await flush(el);
+      const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+      const buttons = segmentedButtons(sheet, '[data-station-role="st-1"]');
+      const heading = sheet.shadowRoot!.querySelector("[part=heading]")!;
+      const caption = sheet.querySelector("p")!;
+      const station = sheet.querySelector(".station-choice-name .station-dot")!;
+      expect.soft(buttons.map((button) => drawnLines(button).length)).toEqual([1, 1, 1]);
+      expect.soft(textRects(caption)[0]!.left).toBeCloseTo(textRects(heading)[0]!.left, 0);
+      expect(station.getBoundingClientRect().left).toBeCloseTo(textRects(heading)[0]!.left, 0);
+    },
+  );
 
   it("Station settings keeps notices on Control and restores each device's choices", async () => {
     const related = [
