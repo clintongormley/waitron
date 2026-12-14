@@ -40,10 +40,11 @@ Paths below are under `apps/till/src/screens/`. Before and after each move, run 
 with `pnpm --filter @waitron/till exec vitest run <files> --reporter=default` using `src/screens/`
 paths. Check the reported test counts and keep the assertions.
 
-1. **Line index.** Move only `LinesIndex` into `till-table-order-lines.ts`. Re-export it from
-   `till-table-order-screen.ts` for `till-table-order-sent-dishes.ts`. Leave all event types in
-   place. Prove the import path by Till typecheck. Removing the re-export in isolation should
-   fail on the sent-dishes import.
+1. **Line index.** Move only `LinesIndex` into `till-table-order-lines.ts`. Skip `shownName` until
+   step 2. Import the type in the screen and re-export it. Till typecheck proves the type move.
+   Removing the re-export should fail in `till-table-order-sent-dishes.ts`. Keep event types
+   in place, so the control leaves `SubmitDraftDetail` available to `table-draft-rest.ts`,
+   `table-draft-send.ts` and `till-table-order-draft-dishes.ts`. Main run 49213170409 passed.
 2. **Lookups and labels.** Move the line, product, gross and picker group caches to
    `till-table-order-lines.ts`, with `nameForLine`/`nameFor`, `isChild`, `adjustName`, `pickContents`,
    `waitingMark`, `shownName`, `displayQty`, `nutrition` and `lineSummary`. Use one `TableOrderLines`
