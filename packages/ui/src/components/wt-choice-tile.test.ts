@@ -528,6 +528,47 @@ test("a row with chevron ends with a muted › after its hint, hidden from scree
   expect(acts.shadowRoot!.querySelector('wt-icon[name="chevron-right"]')).toBeNull();
 });
 
+test("a row whose › arrives after it is drawn puts a hint that loses its room under the label, and back beside it when the › goes, though the label keeps its size", async () => {
+  // The hint is as wide as the ›, so the label's box is the same with the hint beside it and no ›
+  // as with the › and the hint under it: nothing but the › itself can trigger a new measurement.
+  const tile = await mount(
+    `<wt-choice-tile size="row" check-position="none" label="Defer payment" hint="€5"><wt-icon slot="leading" name="page"></wt-icon></wt-choice-tile>
+    <style>wt-choice-tile::part(hint), wt-choice-tile::part(chevron) { flex: none; inline-size: 24px; }</style>`,
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const words = tile.shadowRoot!.querySelector<HTMLElement>(".words")!;
+  const textBox = tile.shadowRoot!.querySelector<HTMLElement>(".text")!;
+  const frames = () =>
+    new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  host.style.inlineSize = "600px";
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const gap = parseFloat(getComputedStyle(button).columnGap);
+  // Room for the label, the gap and the hint, with 12px to spare: less than the ›'s 24px and gap.
+  const wordsWidth = Math.ceil(range.getBoundingClientRect().width) + gap + 24 + 12;
+  host.style.inlineSize = `${600 - words.getBoundingClientRect().width + wordsWidth}px`;
+  const hintUnder = () =>
+    hint.getBoundingClientRect().top >= textBox.getBoundingClientRect().bottom - 0.5;
+  await frames();
+  expect(hintUnder()).toBe(false);
+  await vi.waitFor(() => expect(button.hasAttribute("data-hint-under")).toBe(false));
+  const before = label.getBoundingClientRect();
+
+  tile.setAttribute("chevron", "");
+  await frames();
+  expect(hintUnder()).toBe(true);
+  const after = label.getBoundingClientRect();
+  expect([after.width, after.height]).toEqual([before.width, before.height]);
+  await vi.waitFor(() => expect(button.hasAttribute("data-hint-under")).toBe(true));
+
+  tile.removeAttribute("chevron");
+  await frames();
+  expect(hintUnder()).toBe(false);
+  await vi.waitFor(() => expect(button.hasAttribute("data-hint-under")).toBe(false));
+});
+
 test("a 390px row-sized action with a long hint that has no spaces keeps its 20px icon and its label on one line, and wraps the hint inside the row", async () => {
   const tile = await mount(
     '<wt-choice-tile size="row" check-position="none" label="Print again" hint="KitchenReceiptPrinterWithAnExtraordinarilyLongNameAndNoSpacesAtAll"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',

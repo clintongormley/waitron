@@ -288,9 +288,9 @@ export class WtChoiceTile extends LitElement {
     // Observing again delivers a fresh reading. Each of these can change how many lines the
     // visible label takes, or whether the hint drops, while the label's box keeps its size, so
     // the observer would not fire.
-    const remeasure = (["size", "label", "labelWeight", "hint", "selected"] as const).some((key) =>
-      changed.has(key),
-    );
+    const remeasure = (
+      ["size", "label", "labelWeight", "hint", "selected", "chevron"] as const
+    ).some((key) => changed.has(key));
     if (remeasure && this.isConnected) this.#watchLabel();
   }
 

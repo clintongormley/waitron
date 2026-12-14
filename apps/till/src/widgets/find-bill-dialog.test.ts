@@ -279,7 +279,7 @@ describe("Find a bill", () => {
     [390, "en"],
     [390, "es"],
   ] as const)(
-    "at %i px in %s, keeps each row's hint on one line, at the row's right end beside the label or else under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line",
+    "at %i px in %s, ends each row with its › after the label and hint, centred in the row, and keeps the hint on one line under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line",
     async (width, locale) => {
       const face = await loadPhoneFont();
       try {
@@ -306,32 +306,42 @@ describe("Find a bill", () => {
           const hint = row.shadowRoot!.querySelector<HTMLElement>('[part="hint"]');
           expect(getComputedStyle(label).fontFamily, selector).toBe(PHONE_FONT);
           const style = getComputedStyle(button);
-          const contentRight =
-            button.getBoundingClientRect().right -
-            parseFloat(style.borderRightWidth) -
-            parseFloat(style.paddingRight);
+          const box = button.getBoundingClientRect();
           const icon = row.querySelector("wt-icon")!.getBoundingClientRect();
+          const chevronPart = row.shadowRoot!.querySelector('[part="chevron"]');
+          expect(chevronPart, `${selector} draws a ›`).not.toBeNull();
+          const chevron = chevronPart!.getBoundingClientRect();
+          expect(Math.round(box.right - chevron.right), `${selector} › at the row's end`).toBe(
+            Math.round(parseFloat(style.paddingInlineEnd) + parseFloat(style.borderRightWidth)),
+          );
+          expect(
+            Math.abs((chevron.top + chevron.bottom) / 2 - (box.top + box.bottom) / 2),
+            `${selector} › centred in the row`,
+          ).toBeLessThan(1);
+          const wordsRight = chevron.left - parseFloat(style.columnGap);
           const labelLines = textRects(label);
           expect(labelLines.length, selector).toBeGreaterThan(0);
+          expect(chevron.left, `${selector} › after the label`).toBeGreaterThanOrEqual(
+            label.getBoundingClientRect().right,
+          );
           const labelLineCount = new Set(labelLines.map((line) => Math.round(line.top))).size;
           if (width === 390 && !(locale === "es" && selector === "[data-full-invoice-instead]")) {
             expect(labelLineCount, `${selector} label on one line`).toBe(1);
           }
           // Defer payment has no hint.
           if (hint === null) continue;
+          expect(chevron.left, `${selector} › after the hint`).toBeGreaterThanOrEqual(
+            hint.getBoundingClientRect().right,
+          );
           const hintLines = textRects(hint);
           if (labelLineCount > 1) {
             const contentWidth =
-              button.getBoundingClientRect().width -
+              box.width -
               parseFloat(style.borderLeftWidth) -
               parseFloat(style.paddingLeft) -
               parseFloat(style.borderRightWidth) -
               parseFloat(style.paddingRight);
-            const chevron = row.shadowRoot!.querySelector('[part="chevron"]');
-            const chevronRoom =
-              chevron === null
-                ? 0
-                : chevron.getBoundingClientRect().width + parseFloat(style.columnGap);
+            const chevronRoom = chevron.width + parseFloat(style.columnGap);
             const cap = contentWidth - icon.width - parseFloat(style.columnGap) - chevronRoom;
             expect(
               Math.abs(label.getBoundingClientRect().width - cap),
@@ -342,30 +352,22 @@ describe("Find a bill", () => {
           expect(hintLines, `${selector} hint on one line`).toHaveLength(1);
           const hintLine = hintLines[0]!;
           for (const line of [...labelLines, hintLine]) {
-            expect(line.right, `${selector} inside the row`).toBeLessThanOrEqual(
-              contentRight + 0.5,
-            );
+            expect(line.right, `${selector} clear of the ›`).toBeLessThanOrEqual(wordsRight + 0.5);
           }
           const iconMiddle = (icon.top + icon.bottom) / 2;
           const hintMiddle = (hintLine.top + hintLine.bottom) / 2;
           const besideLabel = labelLines.some(
             (line) => hintMiddle > line.top && hintMiddle < line.bottom,
           );
-          if (besideLabel) {
-            expect(
-              Math.abs(hintLine.right - contentRight),
-              `${selector} hint at the right end`,
-            ).toBeLessThan(1);
-          } else {
-            const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
-            expect(hintLine.top, `${selector} hint under the label`).toBeGreaterThanOrEqual(
-              labelBottom - 0.5,
-            );
-            expect(
-              Math.abs(hintLine.left - firstLine.left),
-              `${selector} hint from the label's left edge`,
-            ).toBeLessThan(0.5);
-          }
+          expect(besideLabel, `${selector} hint under the label`).toBe(false);
+          const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
+          expect(hintLine.top, `${selector} hint under the label`).toBeGreaterThanOrEqual(
+            labelBottom - 0.5,
+          );
+          expect(
+            Math.abs(hintLine.left - firstLine.left),
+            `${selector} hint from the label's left edge`,
+          ).toBeLessThan(0.5);
           if (labelLineCount > 1) {
             expect(
               Math.abs(iconMiddle - (firstLine.top + firstLine.bottom) / 2),
