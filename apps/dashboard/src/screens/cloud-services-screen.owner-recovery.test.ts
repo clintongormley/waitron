@@ -341,6 +341,16 @@ it("keeps a decision failure visible alongside a new read's administrator sign-i
   expect(f.find("recovery-sign-in")).not.toBeNull();
 });
 
+it("says when no recovery request is waiting with the shared empty sentence", async () => {
+  const f = await fixture();
+  f.answer(async () => Response.json({ requests: [] }));
+  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
+  await userEvent.click(f.find("recovery-load"));
+  await expect
+    .poll(() => f.el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim())
+    .toBe("There are no pending recovery requests for this box.");
+});
+
 it("closes and removes a request Cloud says is no longer available", async () => {
   const f = await fixture();
   await expect.poll(() => f.find("recovery-load")).not.toBeNull();

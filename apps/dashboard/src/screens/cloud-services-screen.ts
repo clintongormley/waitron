@@ -27,6 +27,11 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 
 function priceDisplay(prices: CloudBilling["prices"] | undefined) {
   const locale = currentLocale();
@@ -49,6 +54,8 @@ export class CloudServicesScreen extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     pageTitleStyles,
     css`
       :host {
@@ -263,7 +270,7 @@ export class CloudServicesScreen extends LitElement {
               >
               ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}
               ${choice ? nothing : error}
-              ${this.recoveryRequests?.length === 0 ? html`<p>${t("cloud.recovery_empty")}</p>` : nothing}
+              ${this.recoveryRequests?.length === 0 ? emptyReadMessage(t("cloud.recovery_empty")) : nothing}
               ${this.recoveryRequests?.map(
                 (r) =>
                   html`<div style="--wt-form-actions-in-place: true">
@@ -347,7 +354,7 @@ export class CloudServicesScreen extends LitElement {
   @state() private readError: string | undefined;
   readonly #statusRead = new FirstListRead(
     this,
-    () => !this.status && !this.readError && !this.error && !this.busy,
+    () => !this.status && !this.readError && !this.error,
   );
   /** Counts applied action results, so a read that started before one cannot replace it. */
   #actionResults = 0;
@@ -436,28 +443,33 @@ export class CloudServicesScreen extends LitElement {
     this.busy = false;
     this.confirmingStop = false;
     this.confirmingRemoteOff = false;
+    void this.#watchStatus(true);
+  }
+  #watchStatus(opening = false): Promise<void> {
     const generation = this.#generation;
     const query = dashboardQuery(this.api, "getCloudStatus", []);
-    void this.#queries
-      .watch(
-        "getCloudStatus",
-        {
-          ...query,
-          key: `${query.key}:action-stamped`,
-          read: async () => {
-            const actionResults = this.#actionResults;
-            return { actionResults, status: await query.read() };
+    return (
+      this.#queries
+        .watch(
+          "getCloudStatus",
+          {
+            ...query,
+            key: `${query.key}:action-stamped`,
+            read: async () => {
+              const actionResults = this.#actionResults;
+              return { actionResults, status: await query.read() };
+            },
           },
-        },
-        ({ actionResults, status }) => {
-          this.readError = undefined;
-          if (this.busy || actionResults !== this.#actionResults) return;
-          this.status = status;
-          if (status.installation?.state === "revoked") this.confirmingStop = false;
-        },
-      )
-      // Only the opening read takes focus: a background read fails again on every retry.
-      .catch(() => this.#focusError(generation));
+          ({ actionResults, status }) => {
+            this.readError = undefined;
+            if (this.busy || actionResults !== this.#actionResults) return;
+            this.status = status;
+            if (status.installation?.state === "revoked") this.confirmingStop = false;
+          },
+        )
+        // Only the opening read takes focus: a background read fails again on every retry.
+        .catch(() => (opening ? this.#focusError(generation) : undefined))
+    );
   }
   override disconnectedCallback() {
     this.#clearRecovery();
@@ -878,7 +890,7 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
-    const error = this.error || this.readError || s?.replacementError;
+    const error = this.error || (s && (this.readError || s.replacementError));
     return html`<h1>${t("nav.cloud")}</h1>
       <wt-card>
         ${
@@ -890,8 +902,10 @@ export class CloudServicesScreen extends LitElement {
         }
         ${
           !s
-            ? error || this.busy
-              ? button("retry", t("cloud.retry"), () => this.api.getCloudStatus())
+            ? this.readError
+              ? html`<div data-test="cloud-error" tabindex="-1">
+                  ${dashboardReadNotice({ code: this.readError }, () => this.#watchStatus())}
+                </div>`
               : this.#statusRead.render()
             : !s.configured
               ? html`<p>${t("cloud.not_configured")}</p>`

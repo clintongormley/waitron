@@ -756,8 +756,7 @@ export const en = {
   "cloud.recovery_approved":
     "Cloud recorded the approval. Return to the same recovery page in Cloud to finish and set up sign-in again.",
   "cloud.recovery_refused": "Cloud recorded the refusal. This request cannot recover the account.",
-  "cloud.recovery_empty":
-    "There are no pending recovery requests for this box. If you just proved your email in Cloud, load again.",
+  "cloud.recovery_empty": "There are no pending recovery requests for this box.",
   "cloud.recovery_changed": "This recovery request is no longer available.",
   "cloud.recovery_sign_in": "Sign in as administrator",
   "cloud.connect": "Connect to Cloud",
@@ -826,7 +825,6 @@ export const en = {
   "cloud.remote_turn_on": "Turn on remote access",
   "cloud.remote_turn_off": "Turn off remote access",
   "cloud.expires": "Code expires",
-  "cloud.retry": "Try again",
   "cloud.retry_start": "Retry request",
   "cloud.restart": "Start again",
   "cloud.not_configured": "This box is not connected to Waitron Cloud",
@@ -6147,8 +6145,7 @@ export const es: Record<StringKey, string> = {
     "Cloud ha registrado la aprobación. Vuelve a la misma página de recuperación de Cloud para terminar y configurar de nuevo el inicio de sesión.",
   "cloud.recovery_refused":
     "Cloud ha registrado el rechazo. Esta solicitud ya no permite recuperar la cuenta.",
-  "cloud.recovery_empty":
-    "No hay solicitudes de recuperación pendientes para este servidor. Si acabas de verificar tu correo en Cloud, vuelve a cargarlas.",
+  "cloud.recovery_empty": "No hay solicitudes de recuperación pendientes para este servidor.",
   "cloud.recovery_changed": "Esta solicitud de recuperación ya no está disponible.",
   "cloud.recovery_sign_in": "Entrar como administrador",
   "cloud.connect": "Conectar con Cloud",
@@ -6221,7 +6218,6 @@ export const es: Record<StringKey, string> = {
   "cloud.remote_turn_on": "Activar el acceso remoto",
   "cloud.remote_turn_off": "Desactivar el acceso remoto",
   "cloud.expires": "El código caduca",
-  "cloud.retry": "Volver a intentar",
   "cloud.retry_start": "Reintentar solicitud",
   "cloud.restart": "Empezar de nuevo",
   "cloud.not_configured": "Este servidor no está conectado a Waitron Cloud",
