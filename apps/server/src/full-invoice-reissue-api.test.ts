@@ -297,6 +297,28 @@ async function givenBack(saleId: SaleId, gross: string): Promise<SaleId> {
   });
 }
 
+/** Files a replacement of the receipt `saleId`, as Fiscal filing does once AEAT refused it. */
+async function replacementOf(saleId: SaleId): Promise<SaleId> {
+  return inTx(venue, async (tx) => {
+    await refusedByAeat(tx, saleId);
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const replaced = await recordReplacement(tx, venue.backend, {
+      operationDescription: "Replacement wording",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+      correctsSaleId: saleId,
+      authz: { sessionId: session.id },
+      clock: venue.clock,
+    });
+    return replaced.saleId;
+  });
+}
+
 async function tenderOf(saleId: string) {
   const [row] = await venue.db.select().from(tenders).where(eq(tenders.saleId, saleId));
   return row!;
@@ -640,24 +662,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 
   it("files the credit and the full invoice with the description the receipt's replacement was filed with", async () => {
     const { saleId } = await receipt();
-    const replacement = await inTx(venue, async (tx) => {
-      await refusedByAeat(tx, saleId);
-      const session = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      const replaced = await recordReplacement(tx, venue.backend, {
-        operationDescription: "Replacement wording",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
-        correctsSaleId: saleId,
-        authz: { sessionId: session.id },
-        clock: venue.clock,
-      });
-      return replaced.saleId;
-    });
+    const replacement = await replacementOf(saleId);
     expect(
       filedInvoicesOf(venue.db, replacement, venue.clock.now().instant).map((record) => [
         record.kind,
@@ -825,6 +830,52 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await alertOf(saleId)).toBeUndefined();
+  });
+
+  it("still lists a receipt's partial correction whose email failed once the receipt is made a full invoice", async () => {
+    const { saleId } = await receipt();
+    const correction = await givenBack(saleId, "3.00");
+    await fixture.markDelivered(
+      venue,
+      correction,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    const listed = await alertOf(correction);
+    expect(listed).toMatchObject({
+      params: { invoice: expect.stringMatching(/^R\//), receiptCorrection: true },
+    });
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(correction)).toEqual(listed);
+  });
+
+  it("stops listing a receipt's replacement whose email failed once the receipt is made a full invoice, still listing the credit's failed email", async () => {
+    const { saleId } = await receipt();
+    const replacement = await replacementOf(saleId);
+    await fixture.markDelivered(
+      venue,
+      replacement,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(replacement)).toMatchObject({ params: { receiptReplacement: true } });
+
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailingApp(),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(replacement)).toBeUndefined();
+
+    const { creditSaleId } = answer.json as Record<string, string>;
+    venue.db.run(sql`update invoice_deliveries
+      set status = 'failed', failure_code = 'transport_failed', reported_at = created_at
+      where sale_id = ${creditSaleId}`);
+    expect(await alertOf(creditSaleId!)).toMatchObject({ params: { receiptCredit: true } });
   });
 
   it("lists the credit on the dashboard as a receipt's credit, linking nowhere, once its email fails", async () => {

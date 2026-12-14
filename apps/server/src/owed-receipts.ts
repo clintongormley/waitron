@@ -61,11 +61,12 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
+const reissuedReplacement = alias(sales, "owed_reissued_replacement");
 
 /**
- * Neither voided nor a receipt made a full invoice, whose customer gets the full invoice instead.
- * A receipt's replacement does not count as that receipt.
- * `saleId` names `sales.id` or a column equal to it.
+ * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
+ * made one, or that receipt's replacement. A void of the receipt does not count for its
+ * replacement. `saleId` names `sales.id` or a column equal to it.
  */
 export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
@@ -80,6 +81,18 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
         .select({ one: sql`1` })
         .from(saleReissues)
         .where(eq(saleReissues.originalSaleId, saleId)),
+    ),
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(reissuedReplacement)
+        .innerJoin(
+          saleReissues,
+          eq(saleReissues.originalSaleId, reissuedReplacement.correctsSaleId),
+        )
+        .where(
+          and(eq(reissuedReplacement.id, saleId), eq(reissuedReplacement.replacesOriginal, true)),
+        ),
     ),
   )!;
 }
