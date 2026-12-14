@@ -159,19 +159,21 @@ describe("automatic restore", () => {
     expect(unticked).not.toHaveBeenCalled();
   });
 
-  it("Try again pressed while a tick is false sends nothing", async () => {
-    const unticked = box();
-    const el = await mount(unticked, { confirmed: { oldBoxGone: false, soleRecovery: true } });
-    const again = el.shadowRoot!.querySelector<LitElement>("[data-test=compare]")!;
-    await again.updateComplete;
-    await userEvent.click(again.shadowRoot!.querySelector("button")!);
-    const control = box();
-    await mount(control);
+  it.each([
+    { oldBoxGone: false, soleRecovery: true },
+    { oldBoxGone: true, soleRecovery: false },
+  ])("draws no button while a tick is false: %o", async (confirmed) => {
+    const el = await mount(box(), { confirmed });
+    const failing: Prepare = vi.fn(async () => {
+      throw new Error("box unreachable");
+    });
+    const control = await mount(failing);
     await vi.waitFor(() =>
-      expect(actions(control)).toEqual(["clock-challenge", "compare-clocks", "select"]),
+      expect(control.shadowRoot!.querySelector("[data-test=compare]")).not.toBeNull(),
     );
     await el.updateComplete;
-    expect(unticked).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("wt-button")).toHaveLength(0);
   });
 
   it("counts the box's wait in the restore's own words", async () => {

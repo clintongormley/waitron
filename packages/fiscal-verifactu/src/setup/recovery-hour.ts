@@ -510,13 +510,7 @@ export class RecoveryHourEntry extends LitElement {
   }
   /** `press`: Confirm the time, whose step stays up until the answer replaces it. */
   async #run(automatic = false, press = false): Promise<void> {
-    if (
-      !this.#confirmed ||
-      this.busy ||
-      !ticked(this.context) ||
-      this.#wait.result?.status === "selected"
-    )
-      return;
+    if (!this.#confirmed || this.busy || this.#wait.result?.status === "selected") return;
     const { call, current } = this.#begin();
     const context = this.context;
     let ready = false;
@@ -634,7 +628,7 @@ export class RecoveryHourEntry extends LitElement {
               : problem === "confirm" || (this.#confirmed && this.#wait.waiting)
                 ? undefined
                 : "proceed");
-    const action = quiet && step === "proceed" ? "tryAgain" : step;
+    const action = !ticked(context) ? undefined : quiet && step === "proceed" ? "tryAgain" : step;
     const enabled = !sending && (action !== "proceed" || this.#canCompare);
     const selectedHour = result?.status === "selected" ? result : undefined;
     const editable = !selectedHour && !this.#confirmed && !sending;
