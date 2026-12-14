@@ -1776,8 +1776,8 @@ use **Check again** to continue that same payment. This is not just a lookup: if
 payment was not recorded, it may charge the card or record the cash payment. Keep the same cash
 and reader details while you establish the result.
 
-If the till says the earlier card was not charged, the amount is still owed.
-If the payment is shown as not taken, you can take it again. If it stays pending, or the card was
+If the payment is shown as not taken, or the till says the earlier card was not charged,
+you can take that payment again. If it stays pending, or the card was
 charged but the payment was not recorded, choose **Check card payments / sign in** and follow
 [Check a card before cancelling](table-service.md#cancel-pending-card). Do not charge a card you
 know has already been charged. If the check fails, follow

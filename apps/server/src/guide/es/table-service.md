@@ -1886,8 +1886,8 @@ usa **Comprobar de nuevo** para continuar ese mismo cobro. No es solo una consul
 pago no estaba registrado, puede cobrar la tarjeta o registrar el efectivo. Conserva los datos
 del efectivo y del lector mientras averiguas el resultado.
 
-Si la caja indica que la tarjeta anterior no se ha cobrado, el importe sigue pendiente de pago.
-Si el pago figura como no cobrado, puedes cobrarlo de nuevo. Si sigue pendiente, o la tarjeta se
+Si el pago figura como no cobrado o la caja indica que la tarjeta anterior no se ha cobrado,
+puedes cobrar ese pago de nuevo. Si sigue pendiente, o la tarjeta se
 cobró pero el pago no se registró, elige **Comprobar pagos con tarjeta / acceder** y sigue
 [Comprobar un pago con tarjeta antes de cancelar](table-service.md#cancel-pending-card). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado. Si falla la comprobación, sigue
