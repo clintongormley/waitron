@@ -557,6 +557,19 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
+    actions: [
+      "take-orders",
+      "take-cash",
+      "integrated-card-payment",
+      "hand-keyed-card-payment",
+      "print-receipt",
+    ],
+    basis:
+      'Take-orders or any payment action, as Reopen; print-receipt as well to print it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing" and "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing"',
+    routes: ["POST /api/working-orders/:id/close-reopened"],
+  },
+  {
+    proof: "matching request (source)",
     actions: ["clock-in"],
     basis: 'till-clock-api.test.ts: "rejects a profile without clock-in on"',
     routes: [
@@ -1632,6 +1645,77 @@ describe("the person's permission and the profile's action are both needed", () 
 
     expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
     expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+  });
+
+  /** Closes the reopened bill as the till that just read it, `how` as the till asks. */
+  async function closeReopened(cookie: string, billId: string, how: "unchanged" | "print") {
+    const [bill] = await suite.db
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    return send(cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+      how,
+      expectedRevision: bill!.revision,
+    });
+  }
+
+  /** A printed table bill reopened in place on a till that may do everything, with a Caña added
+   * since, so a close files. */
+  async function changedReopenedBill(): Promise<string> {
+    const billId = await printedTableBill();
+    const reopened = await reopenInPlace((await signIn(CAPABILITY_FLAGS)).cookie, billId);
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+    await order(v, billId, "Caña");
+    return billId;
+  }
+
+  it.each([
+    "take-orders",
+    "take-cash",
+    "integrated-card-payment",
+    "hand-keyed-card-payment",
+  ] as const)(
+    "closes a reopened bill with no changes on a till with any one of these actions: %s",
+    async (action) => {
+      const { cookie } = await signIn([action]);
+      const billId = await printedTableBill();
+      expect((await reopenInPlace(cookie, billId)).status).toBe(200);
+      const before = reopenWrites();
+
+      const closed = await closeReopened(cookie, billId, "unchanged");
+
+      expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+      expect(await statusOfBill(billId)).toBe("placed");
+      expect(reopenWrites()).toEqual(before);
+    },
+  );
+
+  it("refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", async () => {
+    const { cookie } = await signIn(["print-receipt", "open-cash-drawer", "close-deferred"]);
+    const billId = await changedReopenedBill();
+    const before = reopenWrites();
+
+    for (const how of ["print", "unchanged"] as const) {
+      const refused = await closeReopened(cookie, billId, how);
+      expect({ status: refused.status, error: refused.body.error }, how).toEqual(
+        forbidden("take-orders"),
+      );
+    }
+
+    expect(await statusOfBill(billId)).toBe("open");
+    expect(reopenWrites()).toEqual(before);
+  });
+
+  it("refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing", async () => {
+    const { cookie } = await signIn(["take-cash"]);
+    const billId = await changedReopenedBill();
+    const before = reopenWrites();
+
+    const refused = await closeReopened(cookie, billId, "print");
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("receipt"));
+    expect(await statusOfBill(billId)).toBe("open");
     expect(reopenWrites()).toEqual(before);
   });
 

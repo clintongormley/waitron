@@ -78,6 +78,7 @@ export function mountBillReopenApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
+      assertMayReopenPrinted(session.device, { stopsDishes: false });
       const cfg = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
