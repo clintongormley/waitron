@@ -369,7 +369,8 @@ ventana muestra las horas de ese día: cambia las que no estén bien y rellena l
 olvidaste terminar un descanso, rellena su **Fin del descanso**. Si olvidaste fichar un descanso
 entero, pulsa **Añadir un descanso** debajo de la salida de ese turno e indica cuándo empezó y terminó.
 Si ese día tienes un turno en el cuadrante, **Cuadrante** rellena sus horas; vuelve a pulsarlo para
-recuperar las horas que mostraba la ventana al abrirse. Indica el motivo y pulsa **Enviar para
+recuperar las horas que mostraba la ventana al abrirse. Si ya enviaste una hora para
+su aprobación, rellena solo la que falta. Indica el motivo y pulsa **Enviar para
 aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV, o en **Mis horas** en el panel.

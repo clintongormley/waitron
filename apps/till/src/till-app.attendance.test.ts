@@ -996,9 +996,8 @@ describe("till correction editors", () => {
     });
   });
 
-  it("Fix my hours on a rota-shift card starting after midnight keeps the single-time window and sends both times on the next date", async () => {
-    const f = await clockApp();
-    const night = attendanceRotaPrompt({
+  const nightRota = () =>
+    attendanceRotaPrompt({
       personId: "p1",
       subject: {
         kind: "rota-shift",
@@ -1008,20 +1007,50 @@ describe("till correction editors", () => {
         endsOffsetMinutes: 60,
       },
     });
+
+  it("opens My hours on the night rota card’s date with the same shift range", async () => {
+    const f = await clockApp({ state: clockState("working", "in") });
+    f.api.getAttendanceInbox.mockResolvedValue({
+      ...attendanceInbox([nightRota()]),
+      personId: "p1",
+    });
+    await signIn(f.el);
+    await working(f.el);
+    await userEvent.click(await myHoursRow(f.el));
+    const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(day()?.querySelector("wt-top-bar")?.heading).toBe("Fri 27 Nov"));
+    await vi.waitFor(() =>
+      expect(day()?.querySelector("[data-prompt=rota] .short-time")?.textContent).toBe(
+        "00:30–03:00",
+      ),
+    );
+  });
+
+  it("Fix my hours on a rota-shift card starting after midnight opens the shift’s whole day and sends both times on the next date", async () => {
+    const f = await clockApp();
+    const night = nightRota();
     f.api.getAttendanceInbox
       .mockResolvedValueOnce({ ...attendanceInbox([night]), personId: "p1" })
       .mockResolvedValue(empty());
+    dayOf(f, []);
     await signIn(f.el);
     await askAtClockIn(f);
+    await vi.waitFor(() =>
+      expect(questions(f.el)?.shadowRoot!.querySelector("[data-prompt=rota] h2")?.textContent).toBe(
+        "Fri 27 Nov",
+      ),
+    );
+    expect(
+      questions(f.el)!.shadowRoot!.querySelector("[data-prompt=rota] .short-time")?.textContent,
+    ).toBe("00:30–03:00");
     await questionButton(f.el, "[data-prompt=rota] [data-edit]");
     const editor = await correction(f.el);
-    expect(f.api.getAttendanceDay).not.toHaveBeenCalled();
+    expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-27", expect.anything());
     expect(
       [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => field.value),
-    ).toEqual(["", "", "", ""]);
-    await fillCorrection(f.el, "attendanceDate0", "2026-11-27");
+    ).toEqual(["", ""]);
+    expect(editor.shadowRoot!.querySelector("wt-choice-tile")?.label).toBe("Rota 00:30–03:00");
     await fillCorrection(f.el, "attendanceTime0", "00:30");
-    await fillCorrection(f.el, "attendanceDate1", "2026-11-27");
     await fillCorrection(f.el, "attendanceTime1", "03:00");
     await fillCorrection(f.el, "attendanceReason", "Covered the night.");
     await saveCorrection(f.el);
@@ -1031,6 +1060,7 @@ describe("till correction editors", () => {
       expectedRevision: "revision",
       action: "request",
       questionId: "rota",
+      date: "2026-11-27",
       changes: [
         { target: { missingKind: "in" }, at: "2026-11-26T23:30:00.000Z", offsetMinutes: 60 },
         { target: { missingKind: "out" }, at: "2026-11-27T02:00:00.000Z", offsetMinutes: 60 },

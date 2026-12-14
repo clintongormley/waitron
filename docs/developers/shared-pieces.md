@@ -297,13 +297,17 @@ rota shift at its start, anything else after the rows), with no **Fix my hours**
 question is drawn on that day. The dashboard passes none.
 
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
-question cards in both apps. The till opens it when the person presses **Clock in** with questions
+question cards in both apps. A rota card shows the local calendar date the shift starts on,
+matching **Fix my hours** even when the business day began the day before.
+The till opens it when the person presses **Clock in** with questions
 open, and offers **Answer later**, which goes on to the clock-in. The dashboard
 opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
 message and connection flag. Each app sends answers through its own attendance API. A question's
 sentence, history and answers are drawn by
 [`attendanceQuestionBody`](../../packages/workforce/src/hours-ui/attendance-question-body.ts),
-which the till's My hours day draws too.
+which the till's My hours day draws too. Use `attendanceQuestionDate` from
+[`time.ts`](../../packages/workforce/src/hours-ui/time.ts) to open the day and place the
+question on the same date as the card.
 
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
@@ -314,6 +318,9 @@ reads the receipt. The till supplies its dialog tracking. Pass `tillUse` for a t
 the window shows the till use, held at the top while its body scrolls, then the choices that fit it,
 and a chosen choice shows only its time or times under a back arrow. [`tillUsedRow`](../../packages/workforce/src/hours-ui/till-used-row.ts)
 draws the **Till used** row in the My hours day and in that window.
+For a rota question, read the date from `fixMyHoursDayToRead`. A shift starting before the
+business day starts opens on its local calendar date. Pass `rotaShift` and `missingKinds` from
+`fixMyHoursOpening` so the Rota pill fills only times still needed.
 
 Both apps draw **To approve** with
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):

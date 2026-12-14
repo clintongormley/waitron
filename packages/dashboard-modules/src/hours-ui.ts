@@ -15,6 +15,7 @@ export {
 } from "@waitron/workforce/hours-approval-queue";
 export {
   AttendanceCorrectionDialog,
+  fixMyHoursDayToRead,
   fixMyHoursOpening,
   type AskedRotaShift,
   type ManagerDay,

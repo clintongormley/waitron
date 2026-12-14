@@ -28,6 +28,7 @@ import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
+import type { TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
 import {
@@ -39,7 +40,8 @@ import {
   closeNotWorking,
   mayAnswerNotWorking,
 } from "./attendance-not-working.js";
-import { isTillUseQuestion } from "./attendance-keys.js";
+import { readRotaSubjects } from "./attendance-subjects.js";
+import { isTillUseQuestion, notWorkingTarget } from "./attendance-keys.js";
 import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
@@ -248,7 +250,17 @@ export async function executeAttendanceCommand(
     invalid("not_till_use_or_rota");
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
-  if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
+  const card = question && notWorkingTarget(question);
+  if (asked && date !== undefined && date !== asked.businessDay) {
+    const shift =
+      card?.kind === "rota-shift" &&
+      (await readRotaSubjects(tx, [asked.question])).get(card.shiftId);
+    if (
+      !shift ||
+      date !== entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes })
+    )
+      invalid("target_scope");
+  }
   let reviewedEntries: string[] | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
@@ -298,18 +310,22 @@ export async function executeAttendanceCommand(
     ];
   } else if (payload.action === "request" || payload.action === "propose") {
     let missingKinds = question?.missingKinds;
+    let pendingTime: TimeEntryRecord | undefined;
     if (question) {
       const entries = await readRecordedEntries(tx, { personId });
       const commands = await tx
         .select()
         .from(attendanceAnswers)
         .where(eq(attendanceAnswers.personId, personId));
-      missingKinds = answerForQuestion(
+      const answer = answerForQuestion(
         question,
         entries,
         commands,
         projectCorrectionItems(entries, commands),
-      ).missingKinds;
+      );
+      missingKinds = answer.missingKinds;
+      if (date && card?.kind === "rota-shift" && missingKinds.length === 1)
+        pendingTime = answer.pendingTime;
     }
     for (const change of payload.changes) {
       const editedDate =
@@ -363,6 +379,7 @@ export async function executeAttendanceCommand(
       })),
       payload.action,
       date !== undefined,
+      pendingTime,
     );
   } else {
     const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";

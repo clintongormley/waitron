@@ -23,6 +23,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
 import {
+  fixMyHoursDayToRead,
   fixMyHoursOpening,
   hoursText,
   type AskedRotaShift,
@@ -464,12 +465,13 @@ export class MyHoursPanel extends LitElement {
     if (!prompt.businessDay || (action !== "edit" && action !== "disagree")) return;
     const generation = this.#generation;
     const inbox = this.inbox;
-    await this.#readDay(prompt.businessDay);
+    const date = fixMyHoursDayToRead(prompt) ?? prompt.businessDay;
+    await this.#readDay(date);
     if (
       generation !== this.#generation ||
       this.inbox !== inbox ||
       !this.day ||
-      this.day.date !== prompt.businessDay
+      this.day.date !== date
     )
       return;
     if (action === "disagree" && pendingProposal) this.#edit([], null, item.id);

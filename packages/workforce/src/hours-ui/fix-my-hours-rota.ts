@@ -15,8 +15,8 @@ interface WallTime {
 export interface RotaButton {
   range: string;
   /** The indices, among the opened rows, of the clock-in and clock-out rows the button fills. */
-  in: number;
-  out: number;
+  in: number | undefined;
+  out: number | undefined;
   starts: WallTime;
   ends: WallTime;
 }
@@ -79,7 +79,10 @@ export function rotaPressed(rows: FixRow[], button: RotaButton): boolean {
   const same = (row: FixRow | undefined, rota: WallTime) =>
     row?.date === rota.date && row.time === rota.time && row.offset === rota.offset;
   const opened = openedRows(rows);
-  return same(opened[button.in], button.starts) && same(opened[button.out], button.ends);
+  return (
+    (button.in === undefined || same(opened[button.in], button.starts)) &&
+    (button.out === undefined || same(opened[button.out], button.ends))
+  );
 }
 
 export function rotaPills(

@@ -1,12 +1,23 @@
 import { html } from "lit";
 import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
-import type { AttendanceChange, RotaShift } from "../attendance-contract.js";
+import type { AttendanceChange, AttendancePrompt, RotaShift } from "../attendance-contract.js";
 import type { PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
 
 export function storedAttendanceTime(at: string, offset: number): string {
   const wall = new Date(Date.parse(at) + offset * 60_000).toISOString();
   return `${wall.slice(0, 10)} ${wall.slice(11, 16)} ${offsetLabel(offset)}`;
+}
+
+/** A rota shift can start on the calendar day after its business day. */
+export function attendanceQuestionDate({
+  subject,
+  day,
+  businessDay,
+}: Pick<AttendancePrompt, "subject" | "day" | "businessDay">): string | null {
+  return subject?.kind === "rota-shift" && day
+    ? storedAttendanceTime(subject.startsAt, subject.startsOffsetMinutes).slice(0, 10)
+    : businessDay;
 }
 
 export function attendanceDaySuffix(date: string, workDate: string): string {

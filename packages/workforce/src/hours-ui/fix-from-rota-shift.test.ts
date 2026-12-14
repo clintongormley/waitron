@@ -5,6 +5,7 @@ import { rotaShiftFilled, rotaShiftRows, windowRotaButtons } from "./fix-from-ro
 
 const asked = (starts: string, ends: string) => ({
   ...rotaShift(starts, ends),
+  businessDay: "2026-11-26",
   dayStarts: "05:00",
 });
 const shown = (rows: FixRow[]) =>
