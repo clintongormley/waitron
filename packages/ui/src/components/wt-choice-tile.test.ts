@@ -497,6 +497,39 @@ test("a row-sized action is a 52px line-bordered row: a 20px primary icon, a bol
   expect(box.right - hint.getBoundingClientRect().right).toBe(15);
 });
 
+test("a one-line row-sized action stays at --wt-menu-row-height with no hint, with a hint beside its label and with a ›, though its words have 8px above and below", async () => {
+  await mount(
+    `<div>
+      <wt-choice-tile size="row" check-position="none" label="Defer payment"><wt-icon slot="leading" name="page"></wt-icon></wt-choice-tile>
+      <wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>
+      <wt-choice-tile size="row" check-position="none" label="Refund" hint="Bar" chevron><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>
+    </div>`,
+  );
+  host.style.inlineSize = "390px";
+  const rowHeight = parseFloat(getComputedStyle(host).getPropertyValue("--wt-menu-row-height"));
+  expect(rowHeight).toBeGreaterThan(0);
+  const tiles = [...host.querySelectorAll("wt-choice-tile")];
+  expect(tiles).toHaveLength(3);
+  for (const tile of tiles) {
+    const label = tile.getAttribute("label");
+    const button = tile.shadowRoot!.querySelector("button")!;
+    const labelLines = [...textLines(tile.shadowRoot!.querySelector("[part=label]")!)];
+    expect(labelLines, label!).toHaveLength(1);
+    const hint = tile.shadowRoot!.querySelector("[part=hint]");
+    if (hint !== null) {
+      const hintLines = [...textLines(hint)];
+      expect(hintLines, label!).toHaveLength(1);
+      expect(Math.abs(hintLines[0]!.top - labelLines[0]!.top), `${label} hint beside`).toBeLessThan(
+        4,
+      );
+    }
+    expect(getComputedStyle(tile.shadowRoot!.querySelector(".words")!).paddingBlockStart).toBe(
+      "8px",
+    );
+    expect(button.getBoundingClientRect().height, label!).toBe(rowHeight);
+  }
+});
+
 test("a row with chevron ends with a muted › after its hint, hidden from screen readers; a row without draws none", async () => {
   await mount(
     `<div>
@@ -977,7 +1010,7 @@ describe("in the phone font, a tile that grows with its words", () => {
     expect(button().height).toBeCloseTo(Math.max(44, words + 4), 0);
   });
 
-  test("a row-sized action with a wrapped label and its hint under it grows only by its words, 2px each side", async () => {
+  test("a row-sized action with a wrapped label and its hint under it grows by its words, 8px above and below them and 2px each side", async () => {
     const { tile, button } = await phoneMount(
       '<wt-choice-tile size="row" check-position="none" style="inline-size: 200px" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
     );
@@ -986,8 +1019,11 @@ describe("in the phone font, a tile that grows with its words", () => {
       expect(labelLines.length).toBeGreaterThanOrEqual(2);
       expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines.at(-1)!.bottom - 0.5);
     });
-    const words = tile.shadowRoot!.querySelector(".words")!.getBoundingClientRect().height;
-    expect(words + 12).toBeGreaterThan(52);
-    expect(button().height).toBeCloseTo(Math.max(52, words + 4), 0);
+    const inner = tile.shadowRoot!;
+    const top = inner.querySelector(".text")!.getBoundingClientRect().top;
+    const bottom = inner.querySelector('[part="hint"]')!.getBoundingClientRect().bottom;
+    expect(bottom - top + 2 * 10).toBeGreaterThan(52);
+    expect(button().height).toBeCloseTo(bottom - top + 2 * (8 + 2), 0);
+    expect(top - button().top).toBeCloseTo(8 + 2, 0);
   });
 });

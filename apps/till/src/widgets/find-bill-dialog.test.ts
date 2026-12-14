@@ -279,7 +279,7 @@ describe("Find a bill", () => {
     [390, "en"],
     [390, "es"],
   ] as const)(
-    "at %i px in %s, ends each row with its › after the label and hint, centred in the row, and keeps the hint on one line under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line",
+    "at %i px in %s, ends each row with its › after the label and hint, centred in the row, and keeps the hint on one line under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line, with at least 8 px between the words and the row's top and bottom borders",
     async (width, locale) => {
       const face = await loadPhoneFont();
       try {
@@ -328,6 +328,18 @@ describe("Find a bill", () => {
           if (width === 390 && !(locale === "es" && selector === "[data-full-invoice-instead]")) {
             expect(labelLineCount, `${selector} label on one line`).toBe(1);
           }
+          const words = [...labelLines, ...(hint === null ? [] : textRects(hint))];
+          expect(
+            Math.min(...words.map((line) => line.top)) -
+              (box.top + parseFloat(style.borderTopWidth)),
+            `${selector} room above the words`,
+          ).toBeGreaterThanOrEqual(8);
+          expect(
+            box.bottom -
+              parseFloat(style.borderBottomWidth) -
+              Math.max(...words.map((line) => line.bottom)),
+            `${selector} room below the words`,
+          ).toBeGreaterThanOrEqual(8);
           // Defer payment has no hint.
           if (hint === null) continue;
           expect(chevron.left, `${selector} › after the hint`).toBeGreaterThanOrEqual(

@@ -104,6 +104,8 @@ export class WtChoiceTile extends LitElement {
         align-items: center;
         column-gap: var(--wt-choice-gap);
         min-inline-size: 0;
+        /* Space for words that wrap; a one-line row stays at its minimum height. */
+        padding-block: var(--wt-space-2);
       }
 
       :host([size="row"]) .text {
@@ -146,7 +148,7 @@ export class WtChoiceTile extends LitElement {
 
       :host([size="row"]) button[data-label-wraps] ::slotted(wt-icon) {
         align-self: flex-start;
-        margin-block-start: calc((1lh - var(--wt-menu-row-icon-size)) / 2);
+        margin-block-start: calc(var(--wt-space-2) + (1lh - var(--wt-menu-row-icon-size)) / 2);
         /* So 1lh is the label's line, not the icon's own smaller font. */
         font: inherit;
       }
