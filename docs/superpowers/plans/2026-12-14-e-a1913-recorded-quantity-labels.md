@@ -3,12 +3,13 @@
 ## Reuse search
 
 - `rg -n 'formatQuantityName|dishLine|kitchenExtraLabel|countedExtraText' apps/till/src packages/shared/src`
-  found the shared join, the till’s unit and decimal formatting, and the two uses of the old
-  extra suffix. Use those shared formatters and remove the old suffix where a label is migrated.
-- `rg -n 'readStaffUnitNames|perDishOptionQuantity' apps/server/src` found the stored unit words
-  and per-dish calculation in `order-group-reads.ts`. `readTabLines` in `stored-order-lines.ts`
-  already reads the same saved unit words for dishes, and serves both the fallback and Items
-  review. Reuse that reader for measured children, with the same sold-in-Each check.
+  found the shared join and the till’s unit and decimal formatting. `order-preview.ts` already
+  works out the label for a saved extra from its own quantity, its dish’s quantity and the saved unit.
+- `rg -n 'readStaffUnitNames|perDishOptionQuantity' apps/server/src` found the unit lookup and the
+  per-dish calculation in `order-group-reads.ts`. The fallback and Items use the bill read in
+  `stored-order-lines.ts`, and `pay-for-items.ts` returns that read for the priced review too.
+- `rg -n 'renderRecordedGroups|extraOwnNutrition' apps/till/src/widgets` found the read-only groups
+  and the Counter basket’s lookup of a saved extra by dish, list and product. Reuse that lookup.
 
 ## Current design and pieces used
 
@@ -16,42 +17,42 @@
   14.5 for Items (approved 26 Nov, saved options in [O11](2026-12-05-h-o11-optioned-items.md)),
   `b3` frame 10 and §4 for dish options (9 Dec, supersedes `f` 1), and `b1` frames 1–3 and `b6`
   frame 13 for the order (9 Dec, supersedes `d` and `g`). Use the existing order view for the
-  read-only fallback. The owner’s 7 Dec shared form and later weight rule apply to the labels.
+  read-only fallback. The owner’s 7 Dec shared form and 11 Dec weight rule apply to the labels.
   [Quantities and weights](../../../DESIGN.md#quantities-and-weights)
 - Items keeps `wt-dish-pick-row`, its quantity column and stepper, `dotParts` and
-  `till-set-menu-bill-view`. Recorded options keep the read-only groups in `dish-options-recorded.ts`.
-  The fallback keeps its list, `lineTotal` price, nutrition and allergy icons, and course and
-  note. All three use the existing quantity formatting. The set-menu quantity in its own column
-  uses `quantityText`, as the dish columns do.
+  `till-set-menu-bill-view`. `dish-options-recorded.ts` keeps its headings, saved answers and
+  note. The fallback keeps its list, `lineTotal` price, allergy and nutrition icons, course and note.
 
 ## Build and check
 
 Staff see `2 × Cheese` for two counted extras and `0.25 kg Cheese` when the bill supplies a saved
-measure. A recorded answer with one pick still reads `Cheese`. Picked dish summaries use `2 × Beer`
-or `250 ml Juice`. Paper follows in its own cut, with the printer character check from the queue.
+measure. A single counted extra reads `Cheese`. Picked dish summaries use `2 × Beer` or
+`250 ml Juice`. Where a quantity has no unit word it uses the counted form. Paper, Last added’s
+remaining suffix, and the other callers listed by the existing quantity guard stay in A1913.
 
-1. Update `apps/server/src/staff-unit-names.test.ts`’s existing measured Water extra case to check
-   the bill read alongside the current order, station and pass. Watch the bill’s unit assertion fail.
-   In `stored-order-lines.ts`, expose the measured child’s unit words through `TabLine.unitName` using
-   the existing `readStaffUnitNames` lookup, checking the saved `soldInEach` flag. Mirror the field
-   comment in `apps/till/src/api/kitchen-api.ts`. Keep the quantities and prices the read returns.
-2. In `apps/till/src/till-app-pay-for-items.test.ts`, change the existing double-Cheese picker and
-   review assertions to `Medium · 2 × Cheese`, keeping their picks and price checks. In
-   `state/bill-payment.test.ts`, pin a weighed extra and `250 ml Juice`, and update the counted-extra
-   assertion. In `widgets/bill-pay-dialog.test.ts`, check the counted pick in the payment summary.
-   In `widgets/dish-options.look.test.ts`, expect `2 × Cheddar` beside `Chips`. In
-   `screens/till-table-order-screen.sent-fallback.test.ts`, check counted labels and a measured extra
-   beside its existing price. Keep the Spanish decimal check in `till-table-order-screen.current-orders.test.ts`.
-3. Run those checks red, then use `kitchenExtraLabel` for recorded picks and `dishLine` for the
-   fallback and picked summaries. Use one stored extra label in `dish-format.ts` from
-   `state/bill-payment.ts`, the Items set-menu review in `widgets/items-pay.ts`, and the fallback in
-   `screens/till-table-order-sent-view.ts`. Derive the per-dish amount from the saved child and parent
-   quantities, as the current order does. Use the existing counted and measured formatting helpers.
-   Keep the fallback’s explicit count of one. Keep each price, selection, grouping and saved name.
-4. Rerun the affected tests and `scripts/shared-quantity-names.test.ts`. Remove each migrated join
-   from the guard’s existing exceptions. In a disposable checkout, restore one removed suffix and
-   confirm that the guard fails. Check 390 and 1280 px in English and Spanish, light and dark, against
-   the current drawings for Lane P. Update both till guides, the shared pieces documentation and the
-   A1913 backlog line. The PR’s design rule line asks Lane P to name the migrated surfaces.
+1. In `apps/server/src/staff-unit-names.test.ts`, check the bill read for the measured Water extra
+   already sent to the kitchen. Watch it fail. In `stored-order-lines.ts`, reuse `readStaffUnitNames`
+   for children with a saved measure and `soldInEach` false. Expose their saved unit in
+   `TabLine.unitName`. Document the field on the server and in `apps/till/src/api/kitchen-api.ts`.
+   Keep the guard for Each ahead of both the translated and saved word. Keep stored quantities and prices.
+2. In Till, update the existing double-Cheese picker and review checks in `till-app-pay-for-items.test.ts`,
+   the price and picked-name cases in `state/bill-payment.test.ts` and `widgets/bill-pay-dialog.test.ts`,
+   and the recorded groups in `widgets/dish-options.look.test.ts`. In `widgets/basket.line-details.test.ts`
+   check a saved measured extra through the actual read-only panel. In `widgets/items-pay.test.ts`,
+   check `250 ml` in the priced review with a normal bill. Update fallback label checks in
+   `screens/till-table-order-screen.{sent-fallback,current-orders,adjustments,current-list-retirement,allergy}.test.ts`.
+   Include a measured extra and a single counted extra. Preserve prices, picks, icons and Spanish decimals.
+3. Run those checks red and then move `order-preview.ts`’s existing calculation into `dish-format.ts`.
+   Share it with the fallback, `payLines` and the priced review against the saved extra’s parent line.
+   Remove `countedExtraText`. Pass an optional display label from `basket.ts` into `modifier-picker.ts`
+   and `dish-options-recorded.ts` for saved extras. For local recorded picks use `kitchenExtraLabel`.
+   Keep selection inputs as they are. In `items-pay.ts`, pass raw amounts to `dishLine` for picked
+   summaries and keep a single counted dish’s bare name. In `state/table-set-menu-bill.ts` carry the
+   saved dish’s unit to the review quantity column in `widgets/set-menu-bill-view.ts`.
+4. Rerun the affected tests, `widgets/order-preview.look.test.ts` and `scripts/shared-quantity-names.test.ts`.
+   Remove the migrated joins from the guard’s exceptions. Restore one removed suffix in a disposable
+   checkout and watch the guard fail. Check the three views at 390 and 1280 px in English and Spanish,
+   light and dark, for Lane P. Update both till guides, the shared pieces docs and the A1913 backlog
+   line. Include a `Design rule change:` line for Lane P’s Quantities and weights update.
 
-Estimate +55–85/−20–40 product lines and +45–75/−10–25 test lines, plus the guides and backlog.
+Estimate +85–125/−35–55 product lines and +65–100/−15–30 test lines, plus the guides and backlog.
