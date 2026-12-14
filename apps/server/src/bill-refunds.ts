@@ -27,6 +27,7 @@ import {
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
+import { refuseTenderRefundInProgress } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { withCheck } from "./pin-check-ahead.js";
@@ -213,10 +214,11 @@ async function readRefundSubject(
     req.overpaid,
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
-  if (earlier.refund?.tenderId != null)
+  const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
+  if (parent?.kind === "tender")
     print = refundPrint({
-      saleId: earlier.refund.saleId!,
-      tenderId: earlier.refund.tenderId,
+      saleId: parent.saleId,
+      tenderId: parent.tenderId,
       appliedAmount: decimalToCents(decimal(req.appliedAmount)),
       tipAmount: decimalToCents(decimal(req.tipAmount)),
       reason: tenderRefundReason(req, cfgLocale).trim(),
@@ -347,6 +349,7 @@ export async function refundPayment(
         const status = await requireRefundableBill(tx, workingOrderId, { closed: true });
         if (status !== "open") {
           await refuseRefundInProgress(tx, [workingOrderId]);
+          await refuseTenderRefundInProgress(tx, workingOrderId);
           await refusePendingPartPayment(tx, [workingOrderId], "any");
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);
@@ -559,6 +562,7 @@ async function refundThroughTender(
     undefined,
     { mayLeaveOwing: true },
   );
+  if (begun.replayed) return begun.refund;
   return carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
     manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
     beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),

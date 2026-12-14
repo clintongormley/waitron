@@ -21,12 +21,12 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
-  seatedWith,
   send,
   statusOf,
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
@@ -44,62 +44,8 @@ useVenueDb({
   },
 });
 
-const ADMIN_PIN = () => ({ personId: venue.adminId, pin: "1234" });
-
-async function pay(billId: string, method: "cash" | "card", amount: string) {
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount,
-      method,
-      ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
-      applied: amount,
-      tip: "0.00",
-    },
-  );
-  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-  return (answer.json.payment as { id: string }).id;
-}
-
-function refund(billId: string, paymentId: string, applied: string, submissionId = randomUUID()) {
-  return send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
-    {
-      submissionId,
-      appliedAmount: applied,
-      tipAmount: "0.00",
-      reason: "Customer asked for money back",
-      override: ADMIN_PIN(),
-    },
-  );
-}
-
-/** A €30.00 table bill (Octopus, Croquettes) paid by one €30.00 card, settled. */
-async function settledCardBill() {
-  const party = await seatedWith(venue, "Octopus", "Croquettes");
-  const cardId = await pay(party.tabId, "card", "30.00");
-  expect(await statusOf(venue, party.tabId)).toBe("settled");
-  return { ...party, cardId };
-}
-
-const tenderRefundsOf = (billId: string) =>
-  venue.db.all<{
-    id: string;
-    tender_id: string;
-    bill_payment_id: string | null;
-    applied_amount: number;
-  }>(
-    sql`select r.id, r.tender_id, r.bill_payment_id, r.applied_amount from refunds r
-        join sales s on s.id = r.sale_id where s.working_order_id = ${billId}`,
-  );
+const { ADMIN_PIN, pay, refund, settledCardBill, settledTwoCardBill, tenderOf, tenderRefundsOf } =
+  settledBillSteps(() => venue);
 
 const salesCount = () => venue.db.$count(sales);
 
@@ -155,8 +101,8 @@ describe("a refund of a payment on a settled bill", () => {
     const { tabId, cardId } = await settledCardBill();
     const submissionId = randomUUID();
 
-    const first = await refund(tabId, cardId, "10.00", submissionId);
-    const second = await refund(tabId, cardId, "10.00", submissionId);
+    const first = await refund(tabId, cardId, "10.00", { submissionId });
+    const second = await refund(tabId, cardId, "10.00", { submissionId });
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(second.status, JSON.stringify(second.json)).toBe(200);
@@ -282,5 +228,39 @@ describe("a settled bill a refund left owing", () => {
     expect(await salesCount()).toBe(issued);
     expect(await venue.db.$count(refunds)).toBe(refundsBefore);
     expect(await statusOf(venue, tabId)).toBe("settled");
+  });
+});
+
+describe("a refund of one of a settled bill's two card payments", () => {
+  it("sends card B's refund to B's capture, not A's", async () => {
+    const { tabId, cardA, cardB } = await settledTwoCardBill();
+    const captureOf = (id: string) => inTx(venue, (tx) => findPaymentByBillPayment(tx, id));
+    const [a, b] = [await captureOf(cardA), await captureOf(cardB)];
+    expect(a!.paymentRef).not.toBe(b!.paymentRef);
+
+    const answer = await refund(tabId, cardB, "5.00");
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [row] = tenderRefundsOf(tabId);
+    expect(row!.tender_id).toBe((await tenderOf(cardB)).id);
+    expect(venue.card.refundCalls.filter((call) => call.refundId === row!.id)).toEqual([
+      expect.objectContaining({ processorRef: b!.paymentRef, amount: "5.00" }),
+    ]);
+  });
+
+  it("refuses a request id already used for card A's refund when it names card B, writing nothing", async () => {
+    const { tabId, cardA, cardB } = await settledTwoCardBill();
+    const submissionId = randomUUID();
+    expect((await refund(tabId, cardA, "5.00", { submissionId })).status).toBe(200);
+
+    const reused = await refund(tabId, cardB, "5.00", { submissionId });
+
+    expect(reused).toEqual({
+      status: 409,
+      json: { code: "submission.id_reused", params: { submissionId } },
+    });
+    expect(tenderRefundsOf(tabId)).toEqual([
+      expect.objectContaining({ tender_id: (await tenderOf(cardA)).id, applied_amount: 500 }),
+    ]);
   });
 });

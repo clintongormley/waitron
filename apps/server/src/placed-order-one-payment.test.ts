@@ -369,9 +369,7 @@ describe("giving back a part payment on a sent bill before its invoice", () => {
         sql`select bill_payment_id as paymentId, tender_id as tenderId, method, applied_amount as applied, state
             from refunds where bill_payment_id = ${paymentId}`,
       ),
-    ).toEqual([
-      { paymentId, tenderId: null, method: "cash", applied: 100, state: "completed" },
-    ]);
+    ).toEqual([{ paymentId, tenderId: null, method: "cash", applied: 100, state: "completed" }]);
     expect(await statusOf(venue, id)).toBe("placed");
     expect(salesOf(id)).toEqual(issued);
     expect(tendersOf(id)).toEqual([]);

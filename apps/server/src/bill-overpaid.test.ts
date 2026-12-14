@@ -1,4 +1,3 @@
-import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -14,6 +13,7 @@ import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-d
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { numberBill } from "./testing/bill-identities.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -694,7 +694,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("lets a waiter give back the extra on an issued day-close bill to the card with no approver's PIN", async () => {
+  it("lets a waiter give back what a card paid over an issued day-close bill with no approver's PIN, never more than the card holds", async () => {
     const { partyId, billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);

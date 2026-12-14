@@ -1,6 +1,6 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, tenders, type Database, type Transaction } from "@waitron/db";
-import { centsToDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
+import { AppError, centsToDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
 import type { BillFunds } from "./bill-allocation.js";
 import { fundsOf, type PaymentMoney } from "./bill-payment-rows.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -37,10 +37,27 @@ export async function tenderRefundBySubmission(
   const [found] = await tx
     .select({ refund: refunds })
     .from(refunds)
-    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+    // The sale as well as the tender, so the refund is found by `refunds_sale_submission_key`.
+    .innerJoin(tenders, and(eq(tenders.id, refunds.tenderId), eq(tenders.saleId, refunds.saleId)))
     .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .where(
       and(sql`${billPayments.workingOrderId} in ${bills}`, eq(refunds.submissionId, submissionId)),
     );
   return found?.refund;
+}
+
+/** Refuses `bill.refund_in_progress` while a refund through the tender one of the bill's payments
+ * became is pending: until it settles, what the closed bill owes or overpaid is not known. */
+export async function refuseTenderRefundInProgress(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<void> {
+  const [pending] = await tx
+    .select({ id: refunds.id })
+    .from(billPayments)
+    .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
+    .innerJoin(refunds, and(eq(refunds.saleId, tenders.saleId), eq(refunds.tenderId, tenders.id)))
+    .where(and(eq(billPayments.workingOrderId, workingOrderId), eq(refunds.state, "pending")))
+    .limit(1);
+  if (pending !== undefined) throw new AppError("bill.refund_in_progress", { workingOrderId });
 }
