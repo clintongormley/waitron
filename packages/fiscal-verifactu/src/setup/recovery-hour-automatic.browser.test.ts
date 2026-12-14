@@ -34,7 +34,14 @@ afterEach(() => {
 /** The box, by default asking for a wait before it chooses the minute. */
 const box = (answers: unknown[] = [waiting, selected], decision?: unknown): Prepare =>
   fakeBox(answers, decision);
-async function mount(prepare: Prepare, options: { locale?: string; parent?: HTMLElement } = {}) {
+async function mount(
+  prepare: Prepare,
+  options: {
+    locale?: string;
+    parent?: HTMLElement;
+    confirmed?: { oldBoxGone: boolean; soleRecovery: boolean };
+  } = {},
+) {
   const host = options.parent ?? document.createElement("main");
   applyTokens(host);
   if (!host.isConnected) document.body.append(host);
@@ -45,7 +52,7 @@ async function mount(prepare: Prepare, options: { locale?: string; parent?: HTML
     binding: { ...binding },
     prepare,
     masterKey: MASTER_KEY,
-    confirmed: { oldBoxGone: true, soleRecovery: true },
+    confirmed: options.confirmed ?? { oldBoxGone: true, soleRecovery: true },
   }) as Entry;
   host.append(el);
   await el.updateComplete;
@@ -135,6 +142,21 @@ describe("automatic restore", () => {
       nodeRecoverySecret: MASTER_KEY,
       proposal: { action: "clock-challenge" },
     });
+  });
+
+  it.each([
+    { oldBoxGone: false, soleRecovery: true },
+    { oldBoxGone: true, soleRecovery: false },
+  ])("sends nothing while a tick is false: %o", async (confirmed) => {
+    const unticked = box();
+    const el = await mount(unticked, { confirmed });
+    const control = box();
+    await mount(control);
+    await vi.waitFor(() =>
+      expect(actions(control)).toEqual(["clock-challenge", "compare-clocks", "select"]),
+    );
+    await el.updateComplete;
+    expect(unticked).not.toHaveBeenCalled();
   });
 
   it("counts the box's wait in the restore's own words", async () => {

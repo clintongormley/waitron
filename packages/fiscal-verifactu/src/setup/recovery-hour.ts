@@ -80,6 +80,9 @@ const isAutomaticRestore = (
 ): context is RecoveryContext & { confirmed: NonNullable<RecoveryContext["confirmed"]> } =>
   !isPromotion(context) && context.confirmed !== undefined;
 const isAutomatic = (context: Context) => isEmergency(context) || isAutomaticRestore(context);
+/** An automatic restore sends nothing until both of the page's ticks are true. */
+const ticked = (context: Context) =>
+  !isAutomaticRestore(context) || (context.confirmed.oldBoxGone && context.confirmed.soleRecovery);
 interface Draft {
   oldBoxGone: boolean;
   soleRecovery: boolean;
@@ -212,7 +215,7 @@ export class RecoveryHourEntry extends LitElement {
       this.ownKeyAsked = true;
     this.toggleAttribute("restore-countdown", isAutomaticRestore(this.context));
     this.#register();
-    if (this.#autoStart && this.isConnected && isAutomatic(this.context)) {
+    if (this.#autoStart && this.isConnected && isAutomatic(this.context) && ticked(this.context)) {
       this.#autoStart = false;
       this.#confirmed = true;
       void this.#run();
@@ -507,7 +510,13 @@ export class RecoveryHourEntry extends LitElement {
   }
   /** `press`: Confirm the time, whose step stays up until the answer replaces it. */
   async #run(automatic = false, press = false): Promise<void> {
-    if (!this.#confirmed || this.busy || this.#wait.result?.status === "selected") return;
+    if (
+      !this.#confirmed ||
+      this.busy ||
+      !ticked(this.context) ||
+      this.#wait.result?.status === "selected"
+    )
+      return;
     const { call, current } = this.#begin();
     const context = this.context;
     let ready = false;
@@ -565,7 +574,7 @@ export class RecoveryHourEntry extends LitElement {
   }
   /** Sets the box's clock from this device, then compares the clocks again by itself. */
   async #setClock(): Promise<void> {
-    if (!this.#confirmed || this.busy) return;
+    if (!this.#confirmed || this.busy || !ticked(this.context)) return;
     const { call, current } = this.#begin();
     let again = false;
     try {

@@ -65,8 +65,8 @@ export type ModuleRecoveryContext = {
   | {
       /**
        * The page's own ticks. Present, the entry draws no ticks, key field or venue details, and
-       * shows a button only when the clocks need an answer or a step fails: it checks the clocks and
-       * chooses the minute by itself from connection, sends these with every request, and keeps no
+       * shows a button only when the clocks need an answer or a step fails: once both are true, it
+       * checks the clocks and chooses the minute by itself from connection, sends these with every request, and keeps no
        * draft of its own. It then dispatches `recovery-ready` once the minute is chosen, or
        * `recovery-key-refused` (`{ keyName?: string }`) when the box refuses the key, and stops.
        */
