@@ -175,7 +175,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private listLoading: "list" | "more" | null = null;
-  /** `through` is the last page the failed read was to show, which Try again reads up to. */
+  /** `through` is the last page the failed read was to show. */
   @state() private listError: {
     page: "list" | "more";
     view: FailedReadView;
@@ -193,7 +193,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private owedTotal = 0;
   /** A page past those shown is being read, so Show more is busy. */
   @state() private owedLoading = false;
-  /** `through` is the last page the failed read was to show, which Try again reads up to. */
+  /** `through` is the last page the failed read was to show. */
   @state() private owedError: {
     page: "list" | "more";
     view: FailedReadView;
