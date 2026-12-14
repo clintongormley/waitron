@@ -88,34 +88,32 @@ function jobTitle(
   >`;
 }
 
-function row(
+function readyRow(
   table: TableState,
-  kind: string,
-  title: string | TemplateResult,
-  detail: string | TemplateResult,
+  title: string,
+  detail: string,
   time: string | undefined,
   actions: RowActions,
   button: TemplateResult | typeof nothing,
-  warning = false,
+  warning: boolean,
 ): TemplateResult {
   const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
   const roomLabel = room ? html`<span class="floor-job-room"> · ${room}</span>` : nothing;
   return html`<li
     class="floor-job"
-    data-job=${kind}
+    data-job="ready"
     data-job-table=${table.id}
     ?data-job-warning=${warning}
   >
     <button
       class="floor-job-open"
       data-floor-table=${table.id}
-      ?data-floor-draft=${kind === "not-sent"}
       type="button"
       aria-disabled=${actions.offline ? "true" : nothing}
-      @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
+      @click=${() => actions.open(table)}
     >
-      ${jobTitle(title, time, kind === "ready" ? roomLabel : nothing)}
-      <span class="floor-job-detail">${detail}${kind === "ready" ? nothing : roomLabel}</span>
+      ${jobTitle(title, time, roomLabel)}
+      <span class="floor-job-detail">${detail}</span>
     </button>
     ${button}
   </li>`;
@@ -191,9 +189,8 @@ function collectionRows(
         );
         const detail = dishes?.length ? dishes.join(" · ") : readyText(station.count);
         const minutes = Number.isFinite(since) ? elapsedMinutes(since, now) : undefined;
-        return row(
+        return readyRow(
           table,
-          "ready",
           label,
           detail,
           minutes === undefined ? undefined : elapsedAgo(since, now),
