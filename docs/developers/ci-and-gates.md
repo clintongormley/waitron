@@ -1340,7 +1340,8 @@ Node-db took about 2 minutes, handover about 6, and `select` and the aggregates 
 The expected length with the cap: replaying each run's ui shard times seven at a time, in shard
 order, gives 228 to 258 minutes (258 for 13 December); db 301 / 2 is about 150; ui-core 64. So the
 run takes about 3.8 to 4.3 hours, ending about 08:55 to 09:25 UTC (these runs were created at about
-05:06), later by any wait for a runner between shards. This is an estimate, not a measured run. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
+05:06), later by any wait for a runner between shards. This is an estimate, not a measured run.
+The 73-job layout of 14 December (A2050, below) changes the ui part's estimate. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
 The shard step's `TOTAL` reads `strategy.job-total`, "The total number of jobs in the matrix"
 (github/docs, `contexts.md`), not the cap, which is `strategy.max-parallel`. Guard: the "runs the nightly mutation packages through one bounded
 shard and score workflow" case in `scripts/ci-workflow.test.mjs`, weaker than its name: it reads
@@ -1597,10 +1598,9 @@ UI jobs 35 and 50 took 46m18s and 41m23s. Two other jobs took 39m57s and 39m10s.
 gives floor map, row actions and popup helpers two jobs each, at their named source boundaries.
 Only the eight files from old job 50 get refreshed weights from that night's reports. In the replay,
 they spread across six jobs, with at most two together. The heaviest mixed job weighs 4,017.6
-worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 73`
-(the current total, from 14 December below) across the matrix and check that `navigation-guard.ts`
-stays alone and runs apart from `page-language.ts` (jobs 41 and 53 in the 58-job replay). The next
-scheduled run checks elapsed times.
+worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 58`
+across the matrix and check that `navigation-guard.ts` stays alone and runs apart from
+`page-language.ts` (jobs 41 and 53 in this replay). The next scheduled run checks elapsed times.
 
 **14 December 2026 (A2050).** The nightly lost UI jobs at the 50-minute limit on 12, 13 and 14
 December: 2, 8 and 8 jobs in runs [48934396241](https://github.com/clintongormley/waitron/actions/runs/48934396241),
@@ -1611,8 +1611,7 @@ last icon ranges (32 and 36) and six whole-file jobs (43, 44, 45, 48, 51 and 52)
 
 Speed: in the 12 whole-file jobs that finished on 14 December, the recorded seconds per second of
 mutation (from "Initial test run succeeded" to "MutationTestExecutor Done" in each job's log)
-ran from 2.105 (job 42) to 3.489 (job 41), with a median of 3.004. The A2050 plan's slowest figure
-of 2.34 was wrong. The layout uses 2.105, so 30 minutes of mutation is about 3,790 recorded seconds.
+ran from 2.105 (job 42) to 3.489 (job 41), with a median of 3.004. The layout uses 2.105, so 30 minutes of mutation is about 3,790 recorded seconds.
 
 The table uses the recipe below over the reports of four nightlies: 10 December
 ([48477070043](https://github.com/clintongormley/waitron/actions/runs/48477070043), 58 reports),
@@ -1635,14 +1634,16 @@ mutations' recorded durations from the latest night that measured it. The heavie
 icon button's first range, at about 3,790 seconds, on the line: its cost sits in
 `trackIconTooltip`, and a cut inside that function drops a mutation.
 
-The icon file has seven ranges of even length and no cut markers. Instrumented locally, it has 89
-mutations, and the ranges hold 9, 13, 15, 13, 11, 14 and 12. Two mutations are in no range, so no
-job mutates them and the score leaves them out: the `MENU_ICONS` record's, as before, and the
-`registerIcons({...})` object's (lines 128 to 178). Keeping that one would need a single range
-over lines 128 to 178, which holds 25 mutations; old jobs 32 and 36 held 25 and 27 and were lost.
-On 14 December the icon jobs took 101 to 117 seconds per mutation (jobs 33 and 34 measured, 32 and
-36 by elapsed plus remaining time; job 35's two took 163 each), so 15 mutations is about 25 to 29
-minutes.
+The icon file's one `registerIcons({...})` call is now two, and each of its seven ranges starts at
+a named source line: the start of the file, the `MENU_ICONS` entries `menu-translations`,
+`menu-remove`, `menu-cancel-publication` and `menu-clock-in`, and each `registerIcons` call. A cut
+marker may span lines, so `registerIcons({` with its first entry names one call; the sharder stops
+on a marker that matches no line or more than one. Stryker 10.1.1's instrumenter, run locally on
+the whole file and on each range as the sharder prints it, finds 90 mutations, and the ranges hold
+13, 12, 12, 12, 12, 14 and 14. Each call's object lies whole in its range. The one mutation in no
+range is the `MENU_ICONS` record's own, as in the earlier layout. On 14 December the icon jobs took
+101 to 117 seconds per mutation (jobs 33 and 34 measured, 32 and 36 by elapsed plus remaining time;
+job 35's two took 163 each), so 14 mutations is about 24 to 27 minutes, and about 38 at job 35's rate.
 
 The matrix has 73 jobs: 49 ranges and 24 whole-file jobs. Twenty-four is the fewest whole-file
 jobs at which every one except `navigation-guard.ts`'s weighs at most 3,790 seconds: the heaviest
@@ -1653,16 +1654,25 @@ pass line, so the data table now has 16 ranges, with that one cut before `#refre
 night's report put 3,854 of the range's 7,819 recorded seconds before the cut and 3,965 after, and
 instrumented locally the two new ranges hold all 399 of the old range's mutations. No other range
 job took 40 minutes or more that night except the icon jobs above. At seven jobs at once, the
-UI part should take about 4.6 hours: 1,375 job-minutes of mutation at the median speed, plus 7.8
-minutes a job for the coverage pass (median 7.3 across the 14 December logs) and setup. This is an
-estimate. A manual UI-only run checks the layout's elapsed times; it has not yet been run.
+UI part should take about 4.2 hours or more: 1,375 job-minutes of mutation at the median speed, plus
+5.5 minutes a job for setup and the coverage pass (the median across the 14 December logs from a
+job's first line to "Initial test run succeeded"), spread evenly across seven runners; jobs start in
+matrix order and can wait for a runner, which adds to that. This is an estimate. Manual UI-only run
+[49270729226](https://github.com/clintongormley/waitron/actions/runs/49270729226), on 2cecc9eb,
+before the icon file's split into two calls, checks the elapsed times of every job except the seven
+icon ranges (jobs 33 to 39).
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
 with `gh run download <run id> -p "mutation-report-$pkg-shard-*" -D <scratch>/<run id>`.
 Sum each file's tested mutation durations within each run, then take the median of those sums
-across runs. These weights rank files for packing. A file with no sample uses the byte fallback.
-Files that run in dedicated ranges are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs` only for db.
+across runs. These weights rank files for packing. A file with no sample keeps its weight from the
+table, and a file the table does not name uses the byte fallback. Files that run in dedicated
+ranges are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs` only for db. For ui,
+then replay the layout with `node scripts/mutation-shard.mjs ui <job> <total>` for every job, where
+`<total>` is the length of the `mutation-ui` caller's `shards` list in
+`.github/workflows/mutation.yml`, and check that `navigation-guard.ts` stays alone and runs apart
+from `page-language.ts`.
 
 ```js
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -1689,9 +1699,14 @@ const median = (values) => {
   const n = s.length;
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 };
-const costs = Object.fromEntries(Object.keys(samples).sort()
-  .map((path) => [path, Math.max(0.1, Math.round(median(samples[path]) * 10) / 10)]));
-writeFileSync(`packages/${pkg}/mutation-costs.json`, JSON.stringify(costs, null, 2) + "\n");
+const table = `packages/${pkg}/mutation-costs.json`;
+const previous = existsSync(table) ? JSON.parse(readFileSync(table, "utf8")) : {};
+const kept = Object.entries(previous).filter(([path]) =>
+  selected.has(path) && !Object.hasOwn(HEAVY_FILES[pkg], path) && !Object.hasOwn(samples, path));
+const measured = Object.keys(samples)
+  .map((path) => [path, Math.max(0.1, Math.round(median(samples[path]) * 10) / 10)]);
+const costs = Object.fromEntries([...measured, ...kept].sort(([a], [b]) => (a < b ? -1 : 1)));
+writeFileSync(table, JSON.stringify(costs, null, 2) + "\n");
 ```
 
 The cost-table guards check each table's existence, positive weights and current mutation paths,
