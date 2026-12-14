@@ -31,11 +31,6 @@ export const pinCirclesStyles = css`
     padding-block: var(--wt-space-2) var(--wt-space-3);
   }
 
-  .pin-dots .form-message {
-    line-height: var(--wt-font-size-md);
-    margin: 0;
-    text-align: center;
-  }
   .pin-dots [data-pin-dot] {
     inline-size: var(--wt-font-size-md);
     block-size: var(--wt-font-size-md);
@@ -87,13 +82,12 @@ export function pinLine({ prompt = "", line = "", countdown = 0 }: PinLine) {
 export function pinCircles({
   typed,
   sent = 0,
-  mismatch,
   ...message
-}: PinLine & { typed: number; sent?: number; mismatch?: unknown }) {
+}: PinLine & { typed: number; sent?: number }) {
   const count = message.line && !typed ? sent : typed;
   return html`${pinLine(message)}
     <div class="pin-dots" ?data-wrong=${Boolean(message.line)}>
-      ${mismatch ?? Array.from({ length: count }, () => html`<span aria-hidden="true" data-pin-dot></span>`)}
+      ${Array.from({ length: count }, () => html`<span aria-hidden="true" data-pin-dot></span>`)}
     </div>`;
 }
 

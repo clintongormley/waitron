@@ -684,7 +684,7 @@ refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals t
 top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
 loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
 a band until the window closes. In a window with the shared buttons row, Pay and refunds included, they show in
-the same box above those buttons; on the till's PIN keypads a wrong PIN turns the dots red
+the same box above those buttons; on the till's PIN keypads a wrong PIN or two different new PINs turn the dots red
 (A2037), and any other refusal stays the red line above its buttons. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 

@@ -21,6 +21,7 @@ interface RecoveryView {
   resend: CountdownController;
   resendDeadlines: Map<string, number>;
   redraw: () => void;
+  shake: () => void;
   done: (saved: boolean) => void;
 }
 
@@ -29,6 +30,7 @@ export class TillPinRecoveryScreen {
   readonly #abort = new AbortController();
   readonly #newPin: NewPinStep;
   #draft = "";
+  #sent = 0;
   #code?: string;
   #error = "";
   #codeError = "";
@@ -104,6 +106,10 @@ export class TillPinRecoveryScreen {
     if (this.#pending || this.#code === undefined || this.#draft.length < MIN_PIN_LENGTH) return;
     const result = this.#newPin.advance(this.#draft);
     if (result && "pin" in result) return void this.#run("complete", result.pin);
+    if (result) {
+      this.#sent = this.#draft.length;
+      this.#view.shake();
+    }
     this.#draft = "";
     this.#error = result ? t("visit.pin_mismatch") : "";
     this.#view.redraw();
@@ -146,10 +152,9 @@ export class TillPinRecoveryScreen {
           ? pinLine({ prompt: t(prompt), line: this.#codeError, countdown: wait.remaining })
           : pinCircles({
               typed: this.#draft.length,
-              prompt:
-                this.#error && !this.#newPin.repeating
-                  ? html`<span class="error">${this.#error}</span>`
-                  : t(prompt),
+              prompt: t(prompt),
+              sent: this.#sent,
+              line: this.#newPin.repeating ? "" : this.#error,
             })
       }
       ${codeStep ? emailCodeDots(this.#draft) : nothing}

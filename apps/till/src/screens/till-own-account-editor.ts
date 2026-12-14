@@ -196,6 +196,8 @@ export class TillOwnAccountEditor extends LitElement {
       this.draft = this.error = "";
     } else if ("mismatch" in result) {
       this.error = t("visit.pin_mismatch");
+      this.#sent = this.draft.length;
+      this.#shake.shake();
       this.draft = "";
     } else {
       void this.#save(async () => {
@@ -314,7 +316,7 @@ export class TillOwnAccountEditor extends LitElement {
         return this.#editor(
           "",
           html`<h1>${t(pinPrompts[pinStep])}</h1>
-            ${pinCircles({ typed: this.draft.length, sent: this.#sent, prompt: fill(t("visit.pin_step"), { step: String(pinStep + 1) }), line, countdown: this.#throttle.remaining, mismatch: mismatch ? formMessage(this.error) : undefined })}
+            ${pinCircles({ typed: this.draft.length, sent: this.#sent, prompt: fill(t("visit.pin_step"), { step: String(pinStep + 1) }), line: mismatch ? this.error : line, countdown: this.#throttle.remaining })}
             <div class="pad-wrap" ?inert=${this.busy || this.#throttle.remaining > 0}>
               <till-numeric-pad
                 mode="pin"

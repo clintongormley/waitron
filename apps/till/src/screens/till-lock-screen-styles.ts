@@ -93,16 +93,23 @@ export const tillLockScreenStyles = css`
 
   .pin-screen .pin-line {
     flex: none;
-    padding-block: 0;
-    min-block-size: 1lh;
-    margin-block-end: max(0px, calc(var(--wt-space-1) - var(--wt-till-page-bottom, 0px)));
+    padding-block: 0 var(--wt-field-line-width);
+    min-block-size: calc(1lh + var(--wt-field-line-width));
+    margin-block-end: calc(
+      max(0px, var(--wt-space-1) - var(--wt-till-page-bottom, 0px)) - var(--wt-field-line-width)
+    );
   }
 
-  .pin-line .error {
-    color: var(--wt-color-danger);
+  /* The delivery failure can wrap while the countdown fits on one line. */
+  .pin-screen .pin-line:has(+ .email-code) {
+    min-block-size: calc(2lh + var(--wt-field-line-width));
   }
 
-  .pin-screen .pin-dots {
+  .pin-screen:has(.email-code) .recovery-back {
+    margin-block-end: var(--wt-space-1);
+  }
+
+  .pin-screen .pin-dots:has(+ .pin-notices) {
     padding-block: 0;
     margin-block-start: max(0px, calc(var(--wt-space-2) - var(--pin-space-reduction, 0px)));
     min-block-size: var(--wt-font-size-md);

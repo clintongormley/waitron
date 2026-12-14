@@ -523,6 +523,10 @@ describe("clock-stopped payment guidance", () => {
   });
 });
 
+it.each(["ca-ES", "gl-ES"] as const)("localises the PIN mismatch in %s", (locale) => {
+  expect(t("visit.pin_mismatch", locale)).not.toBe(t("visit.pin_mismatch", "en-GB"));
+});
+
 it("uses Catalan for PIN recovery and the current PIN step", () => {
   for (const key of [
     "pin_recovery.forgot",

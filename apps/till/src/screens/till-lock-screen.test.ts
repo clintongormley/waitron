@@ -245,13 +245,16 @@ describe("till-lock-screen", () => {
     } else {
       await userEvent.keyboard("1358");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      const mismatch = query(el, '.pin-line [role="status"] .error')!;
+      const mismatch = query(el, '.pin-line [role="alert"]')!;
       expect(mismatch.textContent).toBe(t("visit.pin_mismatch"));
       expect(getComputedStyle(mismatch).color).toBe(
         tokenColour(el.shadowRoot!, "--wt-color-danger"),
       );
-      expect(getComputedStyle(mismatch).fontWeight).toBe("400");
-      expect(query(el, "[data-wrong]")).toBeNull();
+      expect(Number(getComputedStyle(mismatch).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
+      expect(query(el, "[data-pin-dot]")!.getBoundingClientRect().bottom).toBeLessThan(
+        query(el, ".pad-wrap")!.getBoundingClientRect().top,
+      );
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }

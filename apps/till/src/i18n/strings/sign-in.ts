@@ -2,6 +2,7 @@ import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
+  "visit.pin_mismatch": "Els PIN no coincideixen.",
   "visit.current_pin": "Introdueix el PIN actual",
   "visit.next": "Següent",
   "about.title": "Quant a Waitron",
@@ -143,6 +144,7 @@ export const valencianSignInAndShell = {
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const galicianSignInAndShell = {
+  "visit.pin_mismatch": "Os PIN non coinciden.",
   "about.title": "Sobre Waitron",
   "about.title_version": "Sobre Waitron · {version}",
   "action.back": "Atrás",

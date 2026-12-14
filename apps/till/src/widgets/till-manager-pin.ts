@@ -21,7 +21,7 @@ import {
   type FirstReadView,
 } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
-import { pinCircles, pinCirclesStyles } from "./pin-dots.js";
+import { pinCircles, pinCirclesStyles, PinShake } from "./pin-dots.js";
 import { NewPinStep } from "./till-new-pin-step.js";
 import "./numeric-pad.js";
 import { trackDialog } from "./track-dialog.js";
@@ -199,7 +199,9 @@ export class TillManagerPin extends LitElement {
   @state() private draft = "";
   @state() private error = "";
   @state() private busy = false;
-  @state() private mismatch = false;
+  @property({ attribute: false }) reducedMotion?: boolean;
+  readonly #shake = new PinShake(this);
+  @state() private mismatch = 0;
   readonly #pinStep = new NewPinStep(() => this.requestUpdate());
 
   #done(saved: boolean) {
@@ -215,8 +217,9 @@ export class TillManagerPin extends LitElement {
       return;
     }
     if ("mismatch" in result) {
+      this.mismatch = this.draft.length;
       this.draft = "";
-      this.mismatch = true;
+      this.#shake.shake();
       return;
     }
     this.busy = true;
@@ -265,14 +268,14 @@ export class TillManagerPin extends LitElement {
             .locale=${currentLocale()}
           ></wt-initials>
           <h1>${title}</h1>
-          ${pinCircles({ typed: this.draft.length, prompt: fill(t("manager_pin.editor"), { name: this.manager }), mismatch: this.mismatch ? formMessage(t("visit.pin_mismatch")) : undefined })}
+          ${pinCircles({ typed: this.draft.length, prompt: fill(t("manager_pin.editor"), { name: this.manager }), sent: this.mismatch, line: this.mismatch ? t("visit.pin_mismatch") : "" })}
           <till-numeric-pad
             mode="pin"
             .value=${this.draft}
             .disabled=${this.busy}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               this.draft = event.detail.value;
-              this.mismatch = false;
+              this.mismatch = 0;
               this.error = "";
             }}
             @pad-enter=${() => void this.#next()}

@@ -488,6 +488,7 @@ export class TillLockScreen extends LitElement {
       resend: this.#resendWait,
       resendDeadlines: this.#resendDeadlines,
       redraw: () => this.requestUpdate(),
+      shake: () => this.#shake.shake(),
       done: (saved) => {
         this.recovery?.dispose();
         this.recovery = undefined;

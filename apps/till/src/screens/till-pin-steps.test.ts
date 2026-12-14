@@ -99,13 +99,14 @@ it.each(["en-GB", "es-ES", "ca-ES", "gl-ES"] as const)(
 );
 
 it.each(layouts)(
-  "keeps a new PIN mismatch in the dots' place in $theme at $width",
+  "shows a new PIN mismatch above the red dots in $theme at $width",
   async ({ theme, width, height }) => {
     await pageAt(width, height);
     const { el, host } = await mountWidget<TillManagerPin>(
       "till-manager-pin",
       {
         manager: "Alex Reed",
+        reducedMotion: theme === "dark",
         person: { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
       },
       theme,
@@ -113,12 +114,31 @@ it.each(layouts)(
     const top = () => el.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect().top;
     const before = top();
     await submit("1357", t("visit.next"));
-    await submit("1358", t("visit.save"));
-    expect(el.shadowRoot!.querySelector('.pin-dots [role="alert"]')?.textContent).toBe(
+    await submit("135899", t("visit.save"));
+    expect(el.shadowRoot!.querySelector('.pin-line [role="alert"]')?.textContent).toBe(
       t("visit.pin_mismatch"),
     );
-    expect(el.shadowRoot!.querySelector("[data-wrong]")).toBeNull();
+    const dots = el.shadowRoot!.querySelector("[data-wrong]")!;
+    expect(dots.querySelectorAll("[data-pin-dot]")).toHaveLength(6);
+    expect(dots.getAnimations()).toHaveLength(theme === "dark" ? 0 : 1);
     expect(top()).toBe(before);
     if (width === 390) await expectNoA11yViolations(host);
   },
 );
+
+it("shows the repeated PIN length on Change PIN and clears it on retry", async () => {
+  const { el } = await mountWidget<TillOwnAccountEditor>("till-own-account-editor", {
+    view: "pin",
+    reducedMotion: false,
+  });
+  await submit("0123", t("visit.next"));
+  await submit("1357", t("visit.next"));
+  await submit("13589", t("visit.save"));
+  const root = el.shadowRoot!;
+  expect(root.querySelector('.pin-line [role="alert"]')?.textContent).toBe(t("visit.pin_mismatch"));
+  expect(root.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(5);
+  expect(root.querySelector("[data-wrong]")!.getAnimations()).toHaveLength(1);
+  await userEvent.keyboard("1");
+  expect(root.querySelector("[data-wrong]")).toBeNull();
+  expect(root.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
+});
