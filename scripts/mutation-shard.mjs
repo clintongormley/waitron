@@ -43,8 +43,11 @@ export const HEAVY_FILES = {
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-map.ts": 2,
     "src/components/wt-floor-plan-canvas.ts": 2,
-    "src/components/wt-icon.ts": 5,
+    "src/components/wt-icon.ts": 7,
     "src/components/wt-row-actions.ts": 2,
+    "src/components/wt-step-sheet.ts": 2,
+    "src/floor-map-caption.ts": 2,
+    "src/icon-button.ts": 2,
     "src/popup-helpers.ts": 2,
   },
   "ui-core": {},
@@ -59,11 +62,10 @@ const UI_RANGE_START_MARKERS = {
   ],
   "src/components/wt-data-table.ts": [[5, "  protected override willUpdate("]],
   "src/components/wt-floor-map.ts": [[0, "  protected override willUpdate("]],
-  "src/components/wt-icon.ts": [
-    [1, '  "menu-pair":'],
-    [2, "registerIcons({"],
-  ],
   "src/components/wt-row-actions.ts": [[0, "  override updated("]],
+  "src/components/wt-step-sheet.ts": [[0, "  #takeOver(): void {"]],
+  "src/floor-map-caption.ts": [[0, "export type NameBeside"]],
+  "src/icon-button.ts": [[0, "function forget("]],
   "src/popup-helpers.ts": [[0, "export function setPopupPosition("]],
 };
 

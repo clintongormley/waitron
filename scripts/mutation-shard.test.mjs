@@ -295,8 +295,11 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-map.ts": 2,
         "src/components/wt-floor-plan-canvas.ts": 2,
-        "src/components/wt-icon.ts": 5,
+        "src/components/wt-icon.ts": 7,
         "src/components/wt-row-actions.ts": 2,
+        "src/components/wt-step-sheet.ts": 2,
+        "src/floor-map-caption.ts": 2,
+        "src/icon-button.ts": 2,
         "src/popup-helpers.ts": 2,
       },
       "ui-core": {},
@@ -382,6 +385,9 @@ describe("shardFiles", () => {
   const icon = "src/components/wt-icon.ts";
   const floorMap = "src/components/wt-floor-map.ts";
   const rowActions = "src/components/wt-row-actions.ts";
+  const stepSheet = "src/components/wt-step-sheet.ts";
+  const floorMapCaption = "src/floor-map-caption.ts";
+  const iconButton = "src/icon-button.ts";
   const popupHelpers = "src/popup-helpers.ts";
 
   function uiFixture(others) {
@@ -408,17 +414,12 @@ describe("shardFiles", () => {
       join(dir, "packages", "ui", dataTable),
       "line\n".repeat(49) + "  protected override willUpdate(\n" + "line\n".repeat(69),
     );
-    writeFileSync(
-      join(dir, "packages", "ui", icon),
-      "line\n".repeat(77) +
-        '  "menu-pair":\n' +
-        "line\n".repeat(42) +
-        "registerIcons({\n" +
-        "line\n".repeat(33),
-    );
     for (const [path, marker] of [
       [floorMap, "  protected override willUpdate("],
       [rowActions, "  override updated("],
+      [stepSheet, "  #takeOver(): void {"],
+      [floorMapCaption, "export type NameBeside"],
+      [iconButton, "function forget("],
       [popupHelpers, "export function setPopupPosition("],
     ])
       writeFileSync(
@@ -458,9 +459,17 @@ describe("shardFiles", () => {
       `${floorMap}:50-120`,
       `${floorCanvas}:1-60`,
       `${floorCanvas}:61-120`,
-      ...["1-52", "53-77", "78-104", "105-120", "121-155"].map((range) => `${icon}:${range}`),
+      ...["1-18", "19-35", "36-52", "53-69", "70-86", "87-103", "104-120"].map(
+        (range) => `${icon}:${range}`,
+      ),
       `${rowActions}:1-49`,
       `${rowActions}:50-120`,
+      `${stepSheet}:1-49`,
+      `${stepSheet}:50-120`,
+      `${floorMapCaption}:1-49`,
+      `${floorMapCaption}:50-120`,
+      `${iconButton}:1-49`,
+      `${iconButton}:50-120`,
       `${popupHelpers}:1-49`,
       `${popupHelpers}:50-120`,
     ];
@@ -507,13 +516,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
-    expect(() => shardFilesOf("ui", 1, 40, dir)).toThrow(
-      /40 shards cannot hold the 40 heavy ranges plus the other files/,
+    expect(() => shardFilesOf("ui", 1, 48, dir)).toThrow(
+      /48 shards cannot hold the 48 heavy ranges plus the other files/,
     );
-    expect(() => shardFilesOf("ui", 1, 39, dir)).toThrow(
-      /39 shards cannot hold the 40 heavy ranges/,
+    expect(() => shardFilesOf("ui", 1, 47, dir)).toThrow(
+      /47 shards cannot hold the 48 heavy ranges/,
     );
-    expect(shardFilesOf("ui", 41, 41, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 49, 49, dir)).toEqual(["src/a.ts"]);
   });
 });
 

@@ -1597,9 +1597,61 @@ UI jobs 35 and 50 took 46m18s and 41m23s. Two other jobs took 39m57s and 39m10s.
 gives floor map, row actions and popup helpers two jobs each, at their named source boundaries.
 Only the eight files from old job 50 get refreshed weights from that night's reports. In the replay,
 they spread across six jobs, with at most two together. The heaviest mixed job weighs 4,017.6
-worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 58`
-across the matrix and check that `navigation-guard.ts` stays alone and runs apart from
-`page-language.ts` (jobs 41 and 53 in this replay). The next scheduled run checks elapsed times.
+worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 72`
+(the current total, from 14 December below) across the matrix and check that `navigation-guard.ts`
+stays alone and runs apart from `page-language.ts` (jobs 41 and 53 in the 58-job replay). The next
+scheduled run checks elapsed times.
+
+**14 December 2026 (A2050).** The nightly lost UI jobs at the 50-minute limit on 12, 13 and 14
+December: 2, 8 and 8 jobs in runs [48934396241](https://github.com/clintongormley/waitron/actions/runs/48934396241),
+[49069922051](https://github.com/clintongormley/waitron/actions/runs/49069922051) and
+[49217077609](https://github.com/clintongormley/waitron/actions/runs/49217077609). On 14 December
+the aggregate found 50 of the 58 reports and printed no score. The lost jobs were the first and
+last icon ranges (32 and 36) and six whole-file jobs (43, 44, 45, 48, 51 and 52).
+
+Speed: in the 12 whole-file jobs that finished on 14 December, the recorded seconds per second of
+mutation (from "Initial test run succeeded" to "MutationTestExecutor Done" in each job's log)
+ran from 2.105 (job 42) to 3.489 (job 41), with a median of 3.004. The A2050 plan's slowest figure
+of 2.34 was wrong. The layout uses 2.105, so 30 minutes of mutation is about 3,790 recorded seconds.
+
+The table uses the recipe below over the reports of four nightlies: 10 December
+([48477070043](https://github.com/clintongormley/waitron/actions/runs/48477070043), 58 reports),
+12 December (56), 13 December (50) and 14 December (50). Eight files from the lost jobs have no
+report on any of those nights. For each lost job, the need is its elapsed mutation time plus the
+remaining time on its last Stryker progress line, converted at the median 3.004. Those eight files'
+earlier weights, from the table or from their bytes where it named none, are scaled by their job's
+need. `interactive.ts`, with no report and not in a lost job, keeps its earlier weight. Scaling every file of the lost jobs from 14 December alone was tried
+and rejected. It gave `floor-plan-geometry.ts` 10,428 seconds, where 10 and 12 December measured
+3,058 and 3,356. Across the 62 files that recorded over 200 seconds on 10 December and also on
+14 December, the 14 December figure was a median 1.06 times the 10 December one.
+
+With those weights, three files each weighed more than 30 minutes at the slowest speed:
+`wt-step-sheet.ts` (4,840 seconds), `icon-button.ts` (4,462) and `floor-map-caption.ts` (4,363).
+Each now has two ranges, cut at a declaration so that no mutation spans the cut: the step sheet
+before `#takeOver`, the caption before `NameBeside` and the icon button before `forget`. Stryker
+10.1.1's instrumenter, run locally on each file, places all of its mutations in its two ranges
+(776, 641 and 59). Shares were estimated by splitting each file's weight in proportion to its
+mutations' recorded durations from the latest night that measured it. The heaviest share is the
+icon button's first range, at about 3,790 seconds, on the line: its cost sits in
+`trackIconTooltip`, and a cut inside that function drops a mutation.
+
+The icon file has seven ranges of even length and no cut markers. Instrumented locally, it has 89
+mutations, and the ranges hold 9, 13, 15, 13, 11, 14 and 12. Two mutations are in no range, so no
+job mutates them and the score leaves them out: the `MENU_ICONS` record's, as before, and the
+`registerIcons({...})` object's (lines 128 to 178). Keeping that one would need a single range
+over lines 128 to 178, which holds 25 mutations; old jobs 32 and 36 held 25 and 27 and were lost.
+On 14 December the icon jobs took 101 to 117 seconds per mutation (jobs 33 and 34 measured, 32 and
+36 by elapsed plus remaining time; job 35's two took 163 each), so 15 mutations is about 25 to 29
+minutes.
+
+The matrix has 72 jobs: 48 ranges and 24 whole-file jobs. Twenty-four is the fewest whole-file
+jobs at which every one except `navigation-guard.ts`'s weighs at most 3,790 seconds: the heaviest
+weighs 3,736, about 29.6 minutes at the slowest speed, and 23 jobs would give 3,906.
+`navigation-guard.ts` (5,948) runs alone in job 49 and `page-language.ts` in job 57. Data-table
+range job 11 took 43.9 minutes on 14 December and is unchanged here. At seven jobs at once, the
+UI part should take about 4.6 hours: 1,375 job-minutes of mutation at the median speed, plus 7.8
+minutes a job for the coverage pass (median 7.3 across the 14 December logs) and setup. This is an
+estimate. A manual UI-only run checks the layout's elapsed times; it has not yet been run.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
@@ -3758,7 +3810,7 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | mutation.yml       | select                            | not yet measured               | 5     |
 | mutation.yml       | mutation-ui-core (matrix shards)  | 23.8 (run 43559793352, 4 shards) | 25    |
 | mutation.yml       | mutation-ui-core-aggregate        | not yet measured               | 5     |
-| mutation.yml       | mutation-ui (matrix shards)       | 46.0 (run 47271291162, 41 shards) | 50    |
+| mutation.yml       | mutation-ui (matrix shards)       | 47.2 (run 49217077609, 58 shards; 8 cancelled) | 50    |
 | mutation.yml       | mutation-ui-aggregate             | under 1 (run 38256003987)      | 5     |
 | mutation.yml       | mutation-db (matrix shards)       | 24.6 (run 44869195665, 13 shards) | 25    |
 | mutation.yml       | mutation-db-aggregate             | 0.3                            | 5     |
