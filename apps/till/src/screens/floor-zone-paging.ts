@@ -88,7 +88,7 @@ export function zoneCycle(
 }
 
 /** The page `direction` steps to from `key`'s; undefined for none. */
-function zoneStep(
+export function zoneStep(
   rooms: readonly ZonePage[],
   key: string | undefined,
   direction: -1 | 1,

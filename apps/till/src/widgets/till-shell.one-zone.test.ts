@@ -27,6 +27,8 @@ async function counterBar(
     counterFloorContext?: CounterFloorContext;
     floorCounters?: readonly CounterZoneSummary[];
     starting?: boolean;
+    /** Shows a counter's list, as the Counter screen marks itself. */
+    counterList?: boolean;
   } = {},
 ) {
   const { counterZones = [deli], floorKitchenRows = [] } = options;
@@ -50,6 +52,12 @@ async function counterBar(
     floor.counterReady = counterReadyZones(options.floorCounters);
     el.append(floor);
     await floor.updateComplete;
+  }
+  if (options.counterList) {
+    const list = document.createElement("till-counter-screen");
+    list.toggleAttribute("data-counter-floor", true);
+    el.append(list);
+    el.requestUpdate();
   }
   await el.updateComplete;
   return el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]")!;
@@ -195,3 +203,24 @@ it.each(["counter", "floor"] as const)(
     }
   },
 );
+
+it("counts only zones in a counter list's paging dots, never the kitchen or To collect rows", async () => {
+  const kitchen = [{ label: "Pase" }, { label: "Para recoger", stationId: "collect" }];
+  const bar = await counterBar({
+    counterZones: [deli, { id: "bar", name: "Bar" }],
+    allowedZoneCount: 3,
+    floorKitchenRows: kitchen,
+    counterFloorContext: {
+      zones: [{ id: "room", name: "Comedor", displayOrder: 0, closed: false }],
+      tables: [],
+      ready: [],
+    },
+    counterList: true,
+  });
+  const rows = bar.querySelectorAll("[data-floor-kitchen-row] wt-menu-row");
+  expect([...rows].map((row) => row.getAttribute("label"))).toEqual(
+    kitchen.map(({ label }) => label),
+  );
+  const controls = bar.closest(".floor-controls")!;
+  expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(4);
+});

@@ -28,6 +28,13 @@ import {
 } from "../state/floor-look.js";
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
+import {
+  ALL_ZONES_KEY,
+  floorZoneDots,
+  zoneCycle,
+  zoneStep,
+  type ZonePage,
+} from "../screens/floor-zone-paging.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
 import { screenMenuIcon } from "./screen-menu-icon.js";
 import { counterZoneAlertDot, floorZoneDot } from "./floor-zone-dot.js";
@@ -211,16 +218,48 @@ export function counterFloorContext(
   return {
     zones: configuredZones
       .filter(({ id }) => floorZoneIds?.includes(id))
-      .map(({ id, name }, displayOrder) => ({
-        id,
-        name,
-        displayOrder,
-        closed: liveZones.some((zone) => zone.id === id && zone.closed),
-      })),
+      .map(({ id, name }, listed) => {
+        const live = liveZones.find((zone) => zone.id === id);
+        return {
+          id,
+          name,
+          displayOrder: live?.displayOrder ?? listed,
+          closed: live?.closed === true,
+        };
+      }),
     tables,
     ready: counterReadyZones(counters),
     counters,
   };
+}
+
+function counterZoneTabs(context: CounterFloorContext | undefined): ZoneTab[] {
+  return buildZoneTabs(
+    (context?.zones ?? []).map((zone) => ({
+      ...zone,
+      name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
+    })),
+  );
+}
+
+/** The floor's zone cycle, as a counter's list pages through it. */
+function counterZonePages(shell: TillShell, tabs: readonly ZoneTab[]): ZonePage[] {
+  return zoneCycle(tabs, [], true, shell.showCounter ? shell.counterZones : []);
+}
+
+/** Pages `direction` from the counter shown, opening the page as the zone chooser would; false when
+ * there is nowhere to go. */
+export function pageFromCounter(
+  shell: TillShell,
+  direction: -1 | 1,
+  emit: (type: string, detail?: unknown) => void,
+): boolean {
+  const pages = counterZonePages(shell, counterZoneTabs(shell.counterFloorContext));
+  const next = zoneStep(pages, shell.selectedCounterZoneId, direction);
+  if (next === undefined) return false;
+  if (next.counter) shell.openFloorCounter(next.key);
+  else emit("select-floor-zone", next.key === ALL_ZONES_KEY ? null : next.key);
+  return true;
 }
 
 export function floorControls(
@@ -257,12 +296,7 @@ export function floorControls(
         fromFloorChooser: true,
       }),
   };
-  const tabs = buildZoneTabs(
-    (context?.zones ?? []).map((zone) => ({
-      ...zone,
-      name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
-    })),
-  );
+  const tabs = counterZoneTabs(context);
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
   const onlyZone =
@@ -273,13 +307,20 @@ export function floorControls(
     actions.counters.length === 1
       ? actions.counters[0]!.name
       : undefined;
+  const dots = floor
+    ? floor.pagingDots()
+    : shell.querySelector(":scope > till-counter-screen[data-counter-floor]")
+      ? floorZoneDots(counterZonePages(shell, tabs), shell.selectedCounterZoneId, false, (to) =>
+          pageFromCounter(shell, to, emit),
+        )
+      : nothing;
   return html`<div
     class="floor-controls"
     ?data-counter-controls=${floor === undefined}
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
-    ${floor?.pagingDots() ?? nothing}${shortcuts}
+    ${dots}${shortcuts}
     <footer data-floor-bar class="floor-bar" role="presentation">
       ${
         onlyZone !== undefined
