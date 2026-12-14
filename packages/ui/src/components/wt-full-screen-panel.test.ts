@@ -254,6 +254,11 @@ test("makes the payment details reachable by Tab when a resize brings in scrolli
   await vi.waitFor(() => expect(body.hasAttribute("tabindex")).toBe(false));
 });
 
+/** Settles once the browser has delivered `native`'s own `close` event, which it sends in a later
+ * task than the close. */
+const nativeClose = (native: HTMLDialogElement) =>
+  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
+
 async function risingInWindow(beforeClose?: () => Promise<boolean>) {
   const dialog = (await mount(
     `<wt-dialog heading="Clock out" style="${SLOW_SHEET}"><wt-full-screen-panel rising body-label="Clock out"><button>Done</button></wt-full-screen-panel></wt-dialog>`,
@@ -286,6 +291,7 @@ test.each([
       const { top, left } = panel.getBoundingClientRect();
       const closes = vi.fn();
       dialog.addEventListener("wt-close", closes);
+      const closed = nativeClose(native);
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(closes).toHaveBeenCalledOnce());
       expect(dialog.open).toBe(false);
@@ -298,15 +304,34 @@ test.each([
       expect(document.elementFromPoint(left + 20, top + 20)).toBe(behind);
       await endSlide(native, panel);
       expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
-      // The browser reports the native close in a later task.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await closed;
       expect(closes).toHaveBeenCalledOnce();
     } finally {
       await commands.emulateReducedMotion(null);
     }
   },
 );
+
+test("a rising panel's window its page takes out on Escape reports no close, though its native close lands once it is off the page", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const { dialog, native } = await risingInWindow(async () => {
+      const taken = host.querySelector<WtDialog>("wt-dialog")!;
+      taken.slideAway();
+      taken.remove();
+      return false;
+    });
+    const closes = vi.fn();
+    dialog.addEventListener("wt-close", closes);
+    const closed = nativeClose(native);
+    await userEvent.keyboard("{Escape}");
+    await closed;
+    expect(dialog.isConnected).toBe(false);
+    expect(closes).not.toHaveBeenCalled();
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
 
 test("a rising panel's window whose page refuses Escape stays open, and its own Done then closes it at once", async () => {
   await commands.emulateReducedMotion("no-preference");
@@ -335,12 +360,12 @@ test("a rising panel's window whose page refuses Escape stays open, and its own 
 test("a rising panel's window goes at once when a key is pressed between Escape and its page agreeing", async () => {
   await commands.emulateReducedMotion("no-preference");
   try {
-    const guard = vi.fn(
-      () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 120)),
-    );
+    let agree!: (allow: boolean) => void;
+    const guard = vi.fn(() => new Promise<boolean>((resolve) => (agree = resolve)));
     const { dialog, native } = await risingInWindow(guard);
     await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("x");
+    agree(true);
     await vi.waitFor(() => expect(dialog.open).toBe(false));
     await dialog.updateComplete;
     expect([native.open, native.matches(":popover-open"), native.inert]).toEqual([
@@ -356,12 +381,12 @@ test("a rising panel's window goes at once when a key is pressed between Escape 
 test("a rising panel's window still slides when Escape is pressed again before its page agrees", async () => {
   await commands.emulateReducedMotion("no-preference");
   try {
-    const guard = vi.fn(
-      () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 120)),
-    );
+    let agree!: (allow: boolean) => void;
+    const guard = vi.fn(() => new Promise<boolean>((resolve) => (agree = resolve)));
     const { dialog, native, panel } = await risingInWindow(guard);
     await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{Escape}");
+    agree(true);
     await vi.waitFor(() => expect(dialog.open).toBe(false));
     await dialog.updateComplete;
     expect(guard).toHaveBeenCalledOnce();

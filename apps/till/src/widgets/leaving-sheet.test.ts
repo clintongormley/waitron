@@ -183,6 +183,23 @@ it("taken out of the page halfway and given nothing again while out, holds nothi
   await expect.poll(() => hostSheet(host)).toBeNull();
 });
 
+/** Settles once the browser has delivered `native`'s own `close` event, the last report a closing
+ * window hears. */
+const closeOf = (native: HTMLDialogElement) =>
+  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
+
+/** Settles once every window closed by now has had its `close` event: the browser delivers them in
+ * order, so a dialog closed after them hears its own last. */
+async function closeReportsDelivered(): Promise<void> {
+  const probe = document.createElement("dialog");
+  document.body.append(probe);
+  probe.show();
+  const closed = closeOf(probe);
+  probe.close();
+  await closed;
+  probe.remove();
+}
+
 /** Draws a modal sheet, or a window holding a rising panel, that the owner takes out on Escape. */
 async function shownWindow(kind: "modal sheet" | "panel window") {
   const close = () => drawNothing();
@@ -228,14 +245,15 @@ it.each(["modal sheet", "panel window"] as const)(
     before.textContent = "Opener";
     owner.before(before);
     before.focus();
-    const { host, dialog } = await shownWindow(kind);
+    const { host, dialog, native } = await shownWindow(kind);
     const closes = vi.fn();
     dialog.addEventListener("wt-close", closes);
+    const closed = closeOf(native);
     host.querySelector("button")!.focus();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(host.inert).toBe(true));
     await expectSlidesAway(host);
-    for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    await closed;
     before.remove();
     expect(closes).not.toHaveBeenCalled();
     expect(deepActiveElement()).toBe(document.body);
@@ -248,7 +266,9 @@ it("a window its owner takes out on its own button goes at once, reporting no cl
   dialog.addEventListener("wt-close", closes);
   drawNothing();
   expect(host.isConnected).toBe(false);
-  for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+  await (host as WtStepSheet).updateComplete;
+  await dialog.updateComplete;
+  await closeReportsDelivered();
   expect(closes).not.toHaveBeenCalled();
 });
 
@@ -258,12 +278,20 @@ it("a window its owner takes out on its own button goes at once", async () => {
   expect(host.isConnected).toBe(false);
 });
 
-it("a window its owner takes out on Escape goes at once with reduced motion", async () => {
-  await commands.emulateReducedMotion(true);
-  const { host } = await shownWindow("panel window");
-  await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(host.isConnected).toBe(false));
-});
+it.each(["modal sheet", "panel window"] as const)(
+  "a %s its owner takes out on Escape goes at once with reduced motion, reporting no close",
+  async (kind) => {
+    await commands.emulateReducedMotion(true);
+    const { host, dialog, native } = await shownWindow(kind);
+    const closes = vi.fn();
+    dialog.addEventListener("wt-close", closes);
+    const closed = closeOf(native);
+    await userEvent.keyboard("{Escape}");
+    await closed;
+    expect(host.isConnected).toBe(false);
+    expect(closes).not.toHaveBeenCalled();
+  },
+);
 
 it("a plain window, which has no slide in, its owner takes out on Escape goes at once", async () => {
   const closed = vi.fn(() => drawNothing());

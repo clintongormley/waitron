@@ -463,7 +463,9 @@ export class WtDialog extends LitElement {
     this.messageResize.disconnect();
     this.observedMessage = null;
     this.unwatchContent();
-    this.openingGeneration++;
+    // A close already reported, or taken by its page, stays so for a native `close` off the page.
+    if (this.reportedCloseGeneration === this.openingGeneration++)
+      this.reportedCloseGeneration = this.openingGeneration;
     this.pendingClose = undefined;
     this.backdropPress = false;
     super.disconnectedCallback();

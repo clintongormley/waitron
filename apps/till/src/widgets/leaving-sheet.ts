@@ -87,8 +87,9 @@ class LeavingSheet extends HeldAsItGoes {
     const focused = deepActiveElement();
     if (composedContains(host, focused)) (focused as HTMLElement).blur();
     const gone = window ? window.slideAway() : (sheet!.hide(), layerGone(layer!));
-    if (window) sheet?.hide();
     if (gone === undefined) return undefined;
+    // Not a window that goes at once: closed off the page, it would report its own close.
+    if (window) sheet?.hide();
     host.toggleAttribute("inert", true);
     for (const each of beside) each.remove();
     return gone;
