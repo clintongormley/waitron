@@ -5417,8 +5417,7 @@ export const en = {
   "box_status.other_alerts": "{count} other alerts",
   "box_status.other_alerts_one": "1 other alert",
   "box_status.read_error": "The box's status could not be loaded.",
-  "box_status.alerts_unavailable":
-    "The alerts could not be loaded, so a part may look fine when it is not.",
+  "box_status.alerts_unavailable": "The alerts could not be loaded.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -10950,8 +10949,7 @@ export const es: Record<StringKey, string> = {
   "box_status.other_alerts": "{count} avisos más",
   "box_status.other_alerts_one": "1 aviso más",
   "box_status.read_error": "No se ha podido cargar el estado del servidor.",
-  "box_status.alerts_unavailable":
-    "No se han podido cargar los avisos, así que puede parecer que una parte está bien cuando no lo está.",
+  "box_status.alerts_unavailable": "No se han podido cargar los avisos.",
 };
 
 export const regionalDashboardCatalogues = {

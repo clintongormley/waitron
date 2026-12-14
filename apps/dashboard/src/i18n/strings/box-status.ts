@@ -312,8 +312,7 @@ export const catalanBoxStatus = {
   "box_status.other_alerts": "{count} avisos més",
   "box_status.other_alerts_one": "1 avís més",
   "box_status.read_error": "No s’ha pogut carregar l’estat del servidor.",
-  "box_status.alerts_unavailable":
-    "No s’han pogut carregar els avisos. Pot ser que una part sembli correcta encara que hi hagi un problema.",
+  "box_status.alerts_unavailable": "No s’han pogut carregar els avisos.",
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
@@ -482,6 +481,5 @@ export const valencianBoxStatus = {
     "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Per a parar, ix sense fer canvis. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
-  "box_status.alerts_unavailable":
-    "No s’han pogut carregar els avisos. Pot ser que una part parega correcta encara que hi haja un problema.",
+  "box_status.alerts_unavailable": "No s’han pogut carregar els avisos.",
 } satisfies Partial<Record<BoxStatusKey, string>>;
