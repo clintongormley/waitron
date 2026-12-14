@@ -1,7 +1,17 @@
 import { css, unsafeCSS } from "lit";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tillLockPhoneStyles = css`
+  @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .pin-screen:has(.email-code) .pin-heading {
+      margin-block-end: var(--wt-space-3);
+    }
+
+    .pin-screen .pin-dots:has(+ .pad-wrap) {
+      margin-block: var(--wt-space-2) var(--wt-space-3);
+    }
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .pin-screen {
       min-block-size: 0;
@@ -29,6 +39,10 @@ export const tillLockPhoneStyles = css`
       flex: 0 1 calc(4 * var(--pin-key-row-at-layout-height) + 3 * var(--wt-space-2));
       min-block-size: calc(4 * var(--pin-key-min) + 3 * var(--wt-space-2));
       container-type: size;
+    }
+
+    .pin-screen:has(.recovery-back) .pad-wrap {
+      --pin-key-min: calc(var(--wt-tap-min) + var(--wt-space-1));
     }
 
     .pin-screen .pad-wrap > till-numeric-pad {

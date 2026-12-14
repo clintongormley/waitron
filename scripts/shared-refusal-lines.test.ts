@@ -59,7 +59,7 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/product-browser.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
-  "apps/till/src/screens/till-lock-screen-styles.ts": 2,
+  "apps/till/src/screens/till-lock-screen-styles.ts": 1,
   "apps/till/src/screens/till-pass-screen.ts": 1,
   "apps/till/src/screens/till-station-screen-styles.ts": 1,
   "apps/till/src/till-app-styles.ts": 1,

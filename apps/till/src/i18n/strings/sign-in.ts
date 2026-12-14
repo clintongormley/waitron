@@ -3,6 +3,12 @@ import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
   "visit.pin_mismatch": "Els PIN no coincideixen.",
+  "manager_pin.choose": "{name}, tria el teu PIN",
+  "manager_pin.editor": "Configurat per {name}",
+  "manager_pin.cancel": "Cancel·la",
+  "visit.new_pin": "Introdueix el PIN nou",
+  "visit.repeat_pin": "Repeteix el PIN nou",
+  "visit.save": "Desa",
   "visit.current_pin": "Introdueix el PIN actual",
   "visit.next": "Següent",
   "about.title": "Quant a Waitron",
@@ -144,6 +150,14 @@ export const valencianSignInAndShell = {
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const galicianSignInAndShell = {
+  "manager_pin.choose": "{name}, escolle o teu PIN",
+  "manager_pin.editor": "Configurado por {name}",
+  "manager_pin.cancel": "Cancela",
+  "visit.current_pin": "Introduce o PIN actual",
+  "visit.new_pin": "Introduce o novo PIN",
+  "visit.repeat_pin": "Repite o novo PIN",
+  "visit.next": "Seguinte",
+  "visit.save": "Garda",
   "visit.pin_mismatch": "Os PIN non coinciden.",
   "about.title": "Sobre Waitron",
   "about.title_version": "Sobre Waitron · {version}",

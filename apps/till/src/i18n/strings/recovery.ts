@@ -186,6 +186,12 @@ export const valencianRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianRecovery = {
+  "pin_recovery.forgot": "Esqueciches o PIN?",
+  "pin_recovery.prompt": "Escribe o código do correo",
+  "pin_recovery.resend": "Envía un código novo",
+  "pin_recovery.resend_countdown": "Envía un código novo en {seconds} s",
+  "pin_recovery.invalid": "O código é incorrecto ou xa non é válido.",
+  "pin_recovery.mail_unavailable": "Non se puido enviar o correo de recuperación.",
   "pin_recovery.too_many": "Demasiados intentos.",
   ...galicianBoxTimeWords,
   ...offlineGalician,
