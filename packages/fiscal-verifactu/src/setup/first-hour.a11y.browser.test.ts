@@ -9,8 +9,8 @@ afterEach(() => {
   hosts.splice(0).forEach((h) => h.remove());
 });
 for (const theme of ["light", "dark"] as const)
-  for (const locale of ["en", "es"] as const)
-    it(`${theme} ${locale} hour review and PDF controls fit and expose accessible names`, async () => {
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia"] as const)
+    it(`${theme} ${locale} first-setup controls fit and expose accessible names`, async () => {
       const previous = [innerWidth, innerHeight];
       try {
         for (const width of [390, 1280]) {
@@ -28,6 +28,8 @@ for (const theme of ["light", "dark"] as const)
             "series",
             "pdf",
           ] as const) {
+            const comparing = state === "confirm" || state === "refused" || state === "answered";
+            if ((locale === "ca-ES" || locale === "ca-ES-valencia") && !comparing) continue;
             const host = document.createElement("main");
             document.body.append(host);
             hosts.push(host);
@@ -168,7 +170,6 @@ for (const theme of ["light", "dark"] as const)
             await vi.waitFor(() =>
               expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull(),
             );
-            const comparing = state === "confirm" || state === "refused" || state === "answered";
             if (state !== "review") {
               await checked();
               if (state === "refused" || state === "answered" || state === "second-clock") {
