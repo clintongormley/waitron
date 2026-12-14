@@ -3,7 +3,11 @@ import { baseStyles, fieldFeedbackStyles, visuallyHiddenStyles } from "@waitron/
 
 export const menuPatchDialogStyles = [
   baseStyles,
-  fieldFeedbackStyles,
+  css`
+    :where(.form) {
+      ${fieldFeedbackStyles}
+    }
+  `,
   css`
     .layout {
       display: flex;
@@ -194,7 +198,7 @@ export const menuPatchDialogStyles = [
       padding-inline-start: var(--wt-space-5);
       list-style: disc;
     }
-    .read-error {
+    .error[data-read-error] {
       display: grid;
       justify-items: start;
       gap: var(--wt-space-3);

@@ -145,7 +145,11 @@ export class BackupScreen extends LitElement {
 
   static override styles = [
     baseStyles,
-    fieldFeedbackStyles,
+    css`
+      :where(.cloud-destination) {
+        ${fieldFeedbackStyles}
+      }
+    `,
     FirstListRead.styles,
     pageTitleStyles,
     css`
@@ -243,7 +247,7 @@ export class BackupScreen extends LitElement {
       .guide {
         color: var(--wt-color-primary-text);
       }
-      .page-error {
+      .error[role] {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
       }
@@ -984,7 +988,7 @@ export class BackupScreen extends LitElement {
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
       ${s ? this.#renderBody(s) : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
-      ${alertKey ? html`<p class="page-error" role="alert">${codeMessage(alertKey)}</p>` : nothing}
+      ${alertKey ? html`<p class="error" role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence
         .api=${this.api}
@@ -1084,7 +1088,7 @@ export class BackupScreen extends LitElement {
         ${
           this.reloadErrorCode === null
             ? nothing
-            : html`<p class="page-error" role="status" data-test="reload-failed">
+            : html`<p class="error" role="status" data-test="reload-failed">
                 ${t("backup.reload_failed_after_save")}
                 ${this.#reloadFailedDetail(s, this.reloadErrorCode)}
               </p>`
@@ -1360,7 +1364,7 @@ export class BackupScreen extends LitElement {
       ${this.bucket === "custom-s3" ? this.#renderCustomChoice() : nothing}
       ${
         this.#cloudAvailable
-          ? html`<div>
+          ? html`<div class="cloud-destination">
               <wt-switch
                 data-test="archive-cloud"
                 name="backup-cloud"

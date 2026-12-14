@@ -844,6 +844,20 @@ describe("stream-settings-panel: once set up", () => {
     expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
   });
 
+  it("keeps a refused Test's alert if a later read takes the form away", async () => {
+    const api = stubApi({
+      testStreamBucket: vi.fn().mockRejectedValue({ code: "backup.stream_test_failed" }),
+    });
+    const { el } = await mount(api);
+    fillRequired(el);
+    await press(el, "test");
+    expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
+
+    await refresh(el, api, { ...OFF, isPrimary: false });
+    expect(q(el, "[data-test=test]")).toBeNull();
+    expect(text(el, "[role=alert]")).toBe(codeMessage("backup.stream_test_failed"));
+  });
+
   it("explains, in this panel's words, a save refused because the box's recovery key is too short", async () => {
     const refusal = { code: "backup.recovery_key_too_short", params: { min: 12 } };
     const api = stubApi({ saveStreamSettings: vi.fn().mockRejectedValue(refusal) });

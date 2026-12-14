@@ -75,7 +75,11 @@ export class AddToMenus extends LitElement {
   static override styles = [
     FirstListRead.styles,
     baseStyles,
-    fieldFeedbackStyles,
+    css`
+      :where(.choice-feedback) {
+        ${fieldFeedbackStyles}
+      }
+    `,
     css`
       :host {
         display: block;
@@ -129,11 +133,11 @@ export class AddToMenus extends LitElement {
       .notice {
         color: var(--wt-color-text-muted);
       }
-      .result-error {
+      .error[role] {
         margin-block-end: var(--wt-space-3);
         color: var(--wt-color-danger);
       }
-      .result-error ul {
+      .error[role] ul {
         margin-block-start: var(--wt-space-2);
         padding-inline-start: var(--wt-space-5);
         list-style: disc;
@@ -322,7 +326,7 @@ export class AddToMenus extends LitElement {
 
   #failures() {
     if (!this.failures.length) return nothing;
-    return html`<div class="result-error" role="alert" data-test="placement-error">
+    return html`<div class="error" role="alert" data-test="placement-error">
       <p>${fill("add_to_menus.failed", { name: this.productName })}</p>
       <ul>
         ${this.failures.map(
@@ -334,7 +338,7 @@ export class AddToMenus extends LitElement {
 
   #body() {
     if (this.loadError !== null)
-      return html`<p class="result-error" role="alert" data-test="load-error">
+      return html`<p class="error" role="alert" data-test="load-error">
         ${fill("add_to_menus.load_error", { name: this.productName })} ${this.loadError}
       </p>`;
     if (this.menus === null) return this.#firstRead.render();
@@ -354,9 +358,11 @@ export class AddToMenus extends LitElement {
       )}
       ${
         this.#noneChosen
-          ? html`<p class="error" id="none-chosen" data-test="none-chosen">
-              ${t("add_to_menus.none_chosen")}
-            </p>`
+          ? html`<div class="choice-feedback">
+              <p class="error" id="none-chosen" data-test="none-chosen">
+                ${t("add_to_menus.none_chosen")}
+              </p>
+            </div>`
           : nothing
       }`;
   }

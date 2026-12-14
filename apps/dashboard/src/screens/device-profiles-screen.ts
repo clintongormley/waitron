@@ -637,7 +637,11 @@ export class DeviceProfilesScreen extends LitElement {
     parentLinkStyles,
     profilePurposeStyles,
     baseStyles,
-    fieldFeedbackStyles,
+    css`
+      :where(.editor) {
+        ${fieldFeedbackStyles}
+      }
+    `,
     profileEquipmentStyles,
     profileEditorSectionStyles,
     deviceProfilesListStyles,
@@ -724,7 +728,7 @@ export class DeviceProfilesScreen extends LitElement {
       wt-form-actions {
         margin-top: var(--wt-space-4);
       }
-      .page-error {
+      .error[data-page-error] {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
       }
@@ -2385,7 +2389,7 @@ export class DeviceProfilesScreen extends LitElement {
         onDelete: (profile, event) => this.#openDelete(profile, event),
       })}
       ${this.#renderDeleteDialog()}
-      ${error ? html`<p class="page-error" role="alert">${codeMessage(error)}</p>` : nothing}
+      ${error ? html`<p class="error" role="alert" data-page-error>${codeMessage(error)}</p>` : nothing}
     `;
   }
 

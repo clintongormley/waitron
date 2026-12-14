@@ -2144,7 +2144,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await save(el);
     expect(profileKitchenBar(el)!.shadowRoot!.querySelector("[data-error]")).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".editor .error")).toBeNull();
     expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
       codeMessage("management.request_invalid"),
     );
