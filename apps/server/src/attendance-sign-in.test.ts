@@ -283,6 +283,26 @@ describe("POST /api/session/till-use", () => {
     ]);
   });
 
+  it.each([
+    ["the day before", "2026-10-13", 1],
+    ["three days before", "2026-10-11", 2],
+  ])(
+    "a recorded span filed under %s (%s) that covers the sign-in leaves %i row(s)",
+    async (_, businessDay, rows) => {
+      const api = app();
+      const headers = { cookie: await signIn(api), [PERSON_HEADER]: OPERATOR };
+      await suite.db.insert(staffActivity).values({
+        personId: OPERATOR,
+        businessDay,
+        shiftKey: `rota:covering:${businessDay}`,
+        firstAt: "2026-10-13T20:00:00.000Z",
+        lastAt: "2026-10-14T13:00:00.000Z",
+      });
+      expect((await tillUse(api, headers)).status).toBe(204);
+      expect(await suite.db.select().from(staffActivity)).toHaveLength(rows);
+    },
+  );
+
   it("refuses a visit session as POST /api/session/visit/activity refuses a till session", async () => {
     const api = app();
     const headers = { cookie: await signIn(api, "/api/session/visit"), [PERSON_HEADER]: OPERATOR };
