@@ -227,10 +227,7 @@ describe("SumUp Prepare reader check", () => {
     const { run, calls } = setup({
       reader: () => Response.json({ id: "rdr_1", status: "processing" }),
     });
-    vi.useFakeTimers();
-    const result = run();
-    await vi.runAllTimersAsync();
-    expect(await result).toEqual({
+    expect(await run()).toEqual({
       charge: "refused",
       refund: "not_attempted",
       reference: REFERENCE,
