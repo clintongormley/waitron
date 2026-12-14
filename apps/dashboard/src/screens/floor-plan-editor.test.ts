@@ -1691,3 +1691,26 @@ it("at 1280 px opens a zone whose tables lie far from the grid's corner with the
     )
     .toBe(4);
 });
+
+it("leaves focus the person moved when the retried layout opens", async () => {
+  let answer!: (value: FloorPlan) => void;
+  const getFloorPlan = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(new Promise<FloorPlan>((resolve) => (answer = resolve)));
+  const el = await open(stubApi({ getFloorPlan }));
+  const root = el.shadowRoot!;
+  const retry = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-load-error] [data-first-read-retry]",
+    );
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => getFloorPlan).toHaveBeenCalledTimes(2);
+  const cancel = root.querySelector<HTMLElement>("a[data-action=close]")!;
+  cancel.focus();
+  answer(terrace());
+  await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
+  expect(root.activeElement).toBe(cancel);
+});

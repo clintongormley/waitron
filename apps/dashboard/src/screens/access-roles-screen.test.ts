@@ -964,3 +964,26 @@ it("shows the failed-load panel under the editor's heading when its reload fails
   );
   expect(q(el, "editor-load-error").previousElementSibling?.tagName).toBe("H1");
 });
+it("leaves focus the person moved when the retried list loads", async () => {
+  let answer!: (value: AccessRole[]) => void;
+  const list = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(new Promise<AccessRole[]>((resolve) => (answer = resolve)));
+  const { el } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
+    api: api({ listAccessRoles: list }),
+    viewerPermissions: grants,
+  });
+  const root = el.shadowRoot!;
+  const retry = () =>
+    tablePanel(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => list).toHaveBeenCalledTimes(2);
+  const refresh = root.querySelector<HTMLElement>(".heading .actions wt-button")!;
+  refresh.focus();
+  answer(roles);
+  await expect.poll(() => root.querySelector("wt-data-table")!.rows.length).toBe(3);
+  expect(root.activeElement).toBe(refresh);
+});
