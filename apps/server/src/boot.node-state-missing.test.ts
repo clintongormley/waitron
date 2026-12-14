@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nodes, stampDeployment, writeNodeMembership } from "@waitron/db";
+import { nodes, readNodeMembership, stampDeployment, writeNodeMembership } from "@waitron/db";
 import { useVenueDb, type VenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing } from "@waitron/credentials";
 import { emptyDrainResult } from "@waitron/fiscal";
@@ -23,6 +23,7 @@ import { RESTORE_FLOW_DIR } from "@waitron/store";
 import type { StartedServer } from "./boot.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
 import {
   copyMigrationsRoot,
   TRADING_BOOT_KEY_ENV as KEY_ENV,
@@ -197,6 +198,17 @@ describe("a box that lost its own node.db", () => {
     expect(drain).not.toHaveBeenCalled();
     expect(lines.filter((l) => l.event === "handover.start_check")).toEqual([]);
     expect(venueAnswered(mdns)).toBe(false);
+  }, 60_000);
+
+  it("a former main with a handover mark and no chart refuses to start", async () => {
+    const { cfg } = await setupVenue(suite.db);
+    await stampDeployment(suite.db, "preproduction");
+    expect(await readNodeMembership(suite.db)).toBeNull();
+    const env = await startEnv(suite, cfg.nodeId);
+    await writeRelinquishmentMark(env.WAITRON_STATE_DIR!, cfg.nodeId);
+
+    const { started } = await start(env, fakeMdnsSocket());
+    await expect(started).rejects.toMatchObject({ code: "node.state_missing" });
   }, 60_000);
 
   it("a first box with no mode row still starts as the sole primary", async () => {

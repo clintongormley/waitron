@@ -1097,7 +1097,7 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
 
   it("no later state of the controlled old box lifts its restriction: every start refuses sales and the row is untouched", async () => {
     const boxes = await prepared();
-    // The mark reached disk before the transaction committing the reply.
+    // With node.db intact, the mark must still allow the restricted start.
     const folder = join(boxes.mainEnv.WAITRON_STATE_DIR!, HANDOVER_DIR);
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, `relinquished-${boxes.mainId}`), "");
