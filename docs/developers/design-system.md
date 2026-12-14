@@ -2151,7 +2151,8 @@ across screens. Its stated exceptions:
   rota-shift card, it waits for both times, or just the remaining time when the other is already
   requested (`rotaShiftFilled`). The Rota pill fills the same fields. Read the calendar date the
   shift starts on with `fixMyHoursDayToRead` before calling `fixMyHoursOpening`. The shared
-  `workforce-attendance-questions` card uses the same date for its heading.
+  `workforce-attendance-questions` card and the question in My hours use that same date
+  for the heading and the shift range (`attendanceQuestionDate`).
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use

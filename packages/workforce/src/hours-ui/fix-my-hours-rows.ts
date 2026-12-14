@@ -8,7 +8,14 @@ import { timeZoneOffsetMinutes } from "@waitron/shared";
 import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
 import { nextDate } from "../record-dates.js";
 import { clockKind, type ClockKind } from "./hours-day-editor.js";
-import { storedAttendanceTime, timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
+import {
+  attendanceQuestionDate,
+  storedAttendanceTime,
+  timeDraft,
+  validTime,
+  wallTime,
+  type TimeDraft,
+} from "./time.js";
 
 export interface FixRow extends TimeDraft {
   kind?: ClockKind;
@@ -203,14 +210,12 @@ function questionDayStarts({ startAt }: { startAt: string }, timeZone: string) {
 /** Recorded shifts and their worked totals belong to the calendar date of the clock-in.
  * A rota card can belong to the previous business day. */
 export function fixMyHoursDayToRead(prompt: AskedPrompt): string | null {
-  const { subject } = prompt;
-  if (subject?.kind === "rota-shift" && prompt.day)
-    return storedAttendanceTime(subject.startsAt, subject.startsOffsetMinutes).slice(0, 10);
   const wholeDay =
+    (prompt.subject?.kind === "rota-shift" && prompt.day) ||
     prompt.subject?.kind === "till-use" ||
     prompt.kind === "automatic-out" ||
     (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
-  return wholeDay ? prompt.businessDay : null;
+  return wholeDay ? attendanceQuestionDate(prompt) : null;
 }
 
 export interface FixMyHoursOpening {

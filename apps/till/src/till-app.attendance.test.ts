@@ -996,9 +996,8 @@ describe("till correction editors", () => {
     });
   });
 
-  it("Fix my hours on a rota-shift card starting after midnight opens the shift’s whole day and sends both times on the next date", async () => {
-    const f = await clockApp();
-    const night = attendanceRotaPrompt({
+  const nightRota = () =>
+    attendanceRotaPrompt({
       personId: "p1",
       subject: {
         kind: "rota-shift",
@@ -1008,6 +1007,28 @@ describe("till correction editors", () => {
         endsOffsetMinutes: 60,
       },
     });
+
+  it("opens My hours on the night rota card’s date with the same shift range", async () => {
+    const f = await clockApp({ state: clockState("working", "in") });
+    f.api.getAttendanceInbox.mockResolvedValue({
+      ...attendanceInbox([nightRota()]),
+      personId: "p1",
+    });
+    await signIn(f.el);
+    await working(f.el);
+    await userEvent.click(await myHoursRow(f.el));
+    const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(day()?.querySelector("wt-top-bar")?.heading).toBe("Fri 27 Nov"));
+    await vi.waitFor(() =>
+      expect(day()?.querySelector("[data-prompt=rota] .short-time")?.textContent).toBe(
+        "00:30–03:00",
+      ),
+    );
+  });
+
+  it("Fix my hours on a rota-shift card starting after midnight opens the shift’s whole day and sends both times on the next date", async () => {
+    const f = await clockApp();
+    const night = nightRota();
     f.api.getAttendanceInbox
       .mockResolvedValueOnce({ ...attendanceInbox([night]), personId: "p1" })
       .mockResolvedValue(empty());

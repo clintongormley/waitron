@@ -1,6 +1,7 @@
 import type { AttendancePrompt, CorrectionItem } from "../attendance-contract.js";
 import { originalEntry } from "../attendance-day-edit.js";
 import type { TimeEntryRecord } from "../projection.js";
+import { attendanceQuestionDate } from "./time.js";
 import { loneClockIn } from "./attendance-question-body.js";
 
 export interface DayQuestions {
@@ -38,7 +39,7 @@ export function placeDayQuestions(
   for (const prompt of prompts) {
     const item =
       prompt.kind === "proposal" ? items.find(({ id }) => id === prompt.itemId) : undefined;
-    if (prompt.kind === "proposal" ? !item : prompt.businessDay !== date) continue;
+    if (prompt.kind === "proposal" ? !item : attendanceQuestionDate(prompt) !== date) continue;
     const subject = prompt.subject;
     const target = item
       ? item.changes

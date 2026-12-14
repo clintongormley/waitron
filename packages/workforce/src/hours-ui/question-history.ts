@@ -6,6 +6,7 @@ import { attendanceStatusKey, hoursText } from "./strings.js";
 import {
   attendanceDateInWords,
   attendanceHourArticle,
+  attendanceQuestionDate,
   rotaRangeLabel,
   storedAttendanceTime,
 } from "./time.js";
@@ -231,13 +232,10 @@ export function questionAttendanceProposal(
   });
 }
 
-export function questionRotaSentence(
-  locale: string,
-  shift: RotaShift,
-  { businessDay }: AttendancePrompt,
-) {
+export function questionRotaSentence(locale: string, shift: RotaShift, prompt: AttendancePrompt) {
   const day =
-    businessDay ?? storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10);
+    attendanceQuestionDate(prompt) ??
+    storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10);
   const [before, after] = hoursText(locale, "attendance.rota_unclocked_question").split("{range}");
   return html`${before}<span class="short-time">${rotaRangeLabel(shift, day)}</span>${after}`;
 }

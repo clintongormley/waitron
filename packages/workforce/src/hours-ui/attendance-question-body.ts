@@ -78,7 +78,6 @@ export function loneClockIn(prompt: AttendancePrompt) {
 export function attendanceQuestionBody(options: {
   locale: string;
   prompt: AttendancePrompt;
-  headingDate?: string | null;
   items: readonly CorrectionItem[];
   disabled: boolean;
   emit: QuestionEmit;
@@ -94,11 +93,7 @@ export function attendanceQuestionBody(options: {
   const proposal = prompt.kind === "proposal";
   const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
   const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
-  const sentence = attendanceQuestionSentence(locale, {
-    ...prompt,
-    history,
-    businessDay: options.headingDate ?? prompt.businessDay,
-  });
+  const sentence = attendanceQuestionSentence(locale, { ...prompt, history });
   const notWorking = prompt.subject !== undefined;
   const onlyEdit = prompt.kind === "missing-times" && !notWorking;
   const lines = notWorking

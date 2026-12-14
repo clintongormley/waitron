@@ -3,7 +3,7 @@ import type {
   AttendancePrompt,
   OwnAttendanceCommand,
 } from "@waitron/workforce/attendance-contract";
-import { storedAttendanceTime } from "@waitron/workforce/hours-time";
+import { attendanceQuestionDate, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { AttendanceSnapshot } from "../state/attendance.js";
 
 type Answer = AttendanceCommandPayload & { action: OwnAttendanceCommand["action"] };
@@ -46,7 +46,8 @@ export function questionListeners(actions: {
 export function questionDay(snapshot: AttendanceSnapshot): string | null | undefined {
   if (snapshot.reading) return undefined;
   for (const prompt of snapshot.inbox?.prompts ?? []) {
-    if (prompt.businessDay) return prompt.businessDay;
+    const date = attendanceQuestionDate(prompt);
+    if (date) return date;
     const item = snapshot.inbox!.items.find(({ id }) => id === prompt.itemId);
     // An item with no date of its own belongs to its first change's day, as the server dates it.
     const change = item?.changes[0];
