@@ -63,7 +63,7 @@ async function flush(el: PurchasesScreen): Promise<void> {
 
 const list = (el: PurchasesScreen): PurchaseList | null =>
   el.shadowRoot!.querySelector("dashboard-purchase-list");
-it("returns list focus to Add purchase when the invoice cards become phone rows", async () => {
+it("returns lost list focus to Add purchase and respects focus moved elsewhere", async () => {
   const { el, host } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
     api: stubApi(),
   });
@@ -77,6 +77,23 @@ it("returns list focus to Add purchase when the invoice cards become phone rows"
   host.style.inlineSize = "390px";
   await expect.poll(() => list(el)?.shadowRoot?.querySelector("wt-data-table")).toBeTruthy();
   expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-purchase");
+
+  const listRoot = list(el)!.shadowRoot!;
+  const table = listRoot.querySelector("wt-data-table")!;
+  table.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!.focus();
+  expect(listRoot.activeElement).toBe(table);
+  const elsewhere = document.createElement("button");
+  host.append(elsewhere);
+  const moveFocus = {
+    hostUpdated: () => {
+      el.removeController(moveFocus);
+      elsewhere.focus();
+    },
+  };
+  el.addController(moveFocus);
+  host.style.inlineSize = "1280px";
+  await expect.poll(() => listRoot.querySelector("wt-card")).toBeTruthy();
+  expect(document.activeElement).toBe(elsewhere);
 });
 
 const form = (el: PurchasesScreen): PurchaseForm =>

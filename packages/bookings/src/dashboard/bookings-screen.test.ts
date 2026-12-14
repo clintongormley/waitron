@@ -110,7 +110,13 @@ describe("bookings-screen", () => {
   });
 
   it("keeps keyboard focus and seats a guest from the chooser below the phone list", async () => {
-    const api = stubApi();
+    const bookings = [
+      ...BOOKINGS,
+      ...Array.from({ length: 18 }, (_, i) =>
+        booking({ id: `bk-later-${i}`, bookingTime: "21:00:00" }),
+      ),
+    ];
+    const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
     const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const root = el.shadowRoot!;
@@ -136,6 +142,10 @@ describe("bookings-screen", () => {
     expect(table.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(picker.closest("wt-card")?.textContent).toContain("Morgan");
     await expect.poll(() => root.activeElement).toBe(picker);
+    await expect
+      .poll(() => picker.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(window.innerHeight);
+    expect(picker.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     await chooseOption(picker, "t-2");
     await click(el, "confirm-seat-bk-late");
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });

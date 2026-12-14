@@ -198,6 +198,10 @@ describe("purchase-list", () => {
       );
     }
     expect(actions).toHaveBeenCalledTimes(2);
+
+    host.style.inlineSize = "320px";
+    const words = regime.shadowRoot!.querySelector("span")!;
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
   });
 
   it("emits edit-purchase with the invoice id when a row's Edit control is clicked", async () => {

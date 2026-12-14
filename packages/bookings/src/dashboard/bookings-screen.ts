@@ -456,7 +456,7 @@ export class BookingsScreen extends LitElement {
           "wt-combobox[name=seat-table]",
         );
         await picker?.updateComplete;
-        if (this.seatingId === b.id) picker?.focus({ preventScroll: true });
+        if (this.seatingId === b.id) picker?.focus();
       });
   }
 
