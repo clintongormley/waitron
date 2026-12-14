@@ -1226,7 +1226,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
-  `mockups/2026-12-01-sent-dish-sheets/` phone 1.
+  `mockups/2026-12-01-sent-dish-sheets/` phone 1. Built in #6061.
+  - **Header:** the dish's name, then one muted line with its price each and its state (not sent /
+    fired hh:mm / served hh:mm), then its allergens and diets on their own row through
+    `wt-dish-facts`, chevron at the row's end. The – n + stepper sits at the right (spec §4, owner
+    9 Dec 2026).
+  - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. A served
+    dish has the checkmarked **Served · Undo** / **Servido · Deshacer** button in their place: same
+    size and style, same Undo (frame 9; watcher, 14 Dec 2026 17:57). Buttons and stepper sit inside
+    the sheet's text margins.
+  - **Rows:** `wt-menu-row` with a leading icon and a › on every row except Remove, and no "…"
+    (watcher, 14 Dec 2026 18:31).
+  - **Served dish:** Options first, showing what was recorded, and no Move to another station (frame
+    9; watcher, 14 Dec 2026 18:31).
+  - **Partly served dish:** Options first, showing what was recorded, then **Undo served** /
+    **Deshacer servido** as its own row; it keeps Move to station.
+  - **Remove at one:** – at 1 asks "Remove {dish}?" / «¿Quitar {dish}?» as a step inside the sheet,
+    with a red Remove row (frame 7 caption).
+  - **A table's new dish:** no Discount (watcher, 14 Dec 2026 19:06). The Counter keeps Discount on
+    its saved dish.
+  - **Until A1984's next cuts:** a new dish has no Move to another bill, and a portion of a saved
+    line of several has none either (watcher, 14 Dec 2026 09:01 and 15:48).
 - **Sent-dish sheets (Cancel, Discount, Move to station):**
   `mockups/2026-12-01-sent-dish-sheets/` phones 2–5; the dish's allergens and diets,
   `mockups/2026-12-02-built-twice/dD-chevron-pair.png`. Spec:
