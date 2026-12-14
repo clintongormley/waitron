@@ -185,14 +185,13 @@ export const guestShareStyles = css`
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
     .share wt-choice-tile::part(button) {
-      padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
+      --wt-share-tile-padding: var(--wt-space-2);
+      padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
     }
     .share [data-guest-tip]::part(button) {
       flex-wrap: wrap;
       align-content: center;
       row-gap: 0;
-      --wt-share-tile-padding: var(--wt-space-2);
-      padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
     }
     .share [data-guest-tip]::part(hint) {
       flex: 0 0 100%;

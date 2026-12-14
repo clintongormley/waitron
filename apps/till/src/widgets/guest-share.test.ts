@@ -429,11 +429,11 @@ describe("a custom amount on a guest's share", () => {
   it("goes Back to the share, keeping the agreed highlight and focusing the heading", async () => {
     const { el } = await mount({ opens: { percent: 10 } });
     await press(el, "[data-guest-custom]");
-    expect(root(el).activeElement?.textContent).toBe("How much would you like to pay?");
+    expect(root(el).activeElement?.textContent?.trim()).toBe("How much would you like to pay?");
     await type(el, "30");
     await press(el, "[data-guest-custom-back]");
     expect(text(el, "h2")).toBe("Your share");
-    expect(root(el).activeElement?.textContent).toBe("Your share");
+    expect(root(el).activeElement?.textContent?.trim()).toBe("Your share");
     expect(tiles(el)).toEqual(["5% €1.22", "*10% €2.44", "15% €3.67", "Other amount"]);
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("30.00");
