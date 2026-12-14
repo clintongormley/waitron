@@ -1,4 +1,5 @@
 import { searchBy } from "@waitron/shared";
+import { fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -13,6 +14,8 @@ interface TickListRow {
   description?: string;
   disabled?: boolean;
   hidden?: boolean;
+  required?: boolean;
+  error?: string;
 }
 
 interface TickListRowsOptions {
@@ -130,6 +133,10 @@ export const tickListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  /* Scoped to the rows, so a caller's own error paragraphs outside them keep their look. */
+  .tick-list-rows {
+    ${fieldFeedbackStyles}
+  }
   .tick-list-full-size .tick-list-rows li {
     min-block-size: var(--wt-tap-min);
     border-block-end: 0;
@@ -155,6 +162,9 @@ export const tickListStyles = css`
   .tick-list-full-size .tick-list-rows small {
     grid-row: 2;
     padding-block-end: 0;
+  }
+  .tick-list-full-size .tick-list-rows small ~ small {
+    grid-row: 3;
   }
   .tick-list .notice,
   .tick-list-count {
@@ -182,7 +192,12 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
       (row) => row.id,
       (row) => {
         const id = options.inputIdPrefix ? `${options.inputIdPrefix}${row.id}` : nothing;
-        const descriptionId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}-description`;
+        const rowId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}`;
+        const descriptionId = `${rowId}-description`;
+        const errorId = `${rowId}-error`;
+        const describedBy = [row.description && descriptionId, row.error && errorId]
+          .filter(Boolean)
+          .join(" ");
         return html`<li>
           <label ?data-unavailable=${row.disabled}>
             <input
@@ -193,13 +208,20 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
               value=${row.id}
               .checked=${live(selected.has(row.id))}
               .disabled=${Boolean(options.disabled || row.disabled)}
-              aria-describedby=${row.description ? descriptionId : nothing}
+              ?required=${Boolean(row.required)}
+              aria-invalid=${row.error ? "true" : nothing}
+              aria-describedby=${describedBy || nothing}
               @change=${(event: Event) => toggle(options, event, [row.id])}
             />
-            <span class="name">${row.label}</span>
+            <span class="name"
+              >${row.label}${
+                row.required ? html`<span class="required" aria-hidden="true">*</span>` : nothing
+              }</span
+            >
             ${row.mark ? html`<span class="mark">${row.mark}</span>` : nothing}
           </label>
           ${row.description ? html`<small id=${descriptionId}>${row.description}</small>` : nothing}
+          ${row.error ? html`<small class="error" id=${errorId}>${row.error}</small>` : nothing}
         </li>`;
       },
     )}

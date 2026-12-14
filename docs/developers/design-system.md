@@ -1544,6 +1544,8 @@ listed** changes only visible choices that can be ticked. Keep the selection in 
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
 fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
 that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
+A row's `required: true` adds a red `*` after its label and the box's native `required`.
+A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while
