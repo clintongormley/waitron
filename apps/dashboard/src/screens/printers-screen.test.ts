@@ -15699,15 +15699,17 @@ describe("one table for every printer", () => {
 
   it("opens an existing office printer from its Print Queue row", async () => {
     await showWideTables();
+    const officePrinter = { ...PAGE_ROWS[1]!, id: "pp/2" };
     const officeJob = {
       ...jobs[0]!,
       id: "office-job",
-      printerId: "pp2",
+      printerId: officePrinter.id,
       printerName: "Old name",
       kind: "a4" as const,
       pageDocument: "invoice" as const,
     };
     const { el } = await mountTable({
+      listPagePrinters: vi.fn().mockResolvedValue([officePrinter]),
       listRecentJobs: vi
         .fn()
         .mockResolvedValue([officeJob, { ...officeJob, id: "removed-job", printerId: "removed" }]),
@@ -15717,9 +15719,10 @@ describe("one table for every printer", () => {
     expect(textOf(el, "[data-test=job-printer-removed-job]")).toBe("Old name");
     expect(q(el, "[data-test=job-printer-removed-job]")!.localName).toBe("span");
     const link = q(el, "[data-test=job-printer-office-job]")!.shadowRoot!.querySelector("a");
-    expect(link?.pathname).toBe("/printers/view/queue/printer/pp2");
+    expect(link?.pathname).toBe("/printers/view/queue/printer/pp%2F2");
     await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));
+    expect(location.pathname).toBe(link!.pathname);
   });
 
   it("refreshes the office printer totals after a job changes without re-reading its record", async () => {
