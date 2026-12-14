@@ -56,10 +56,10 @@ type PrintedVersion = Pick<
  * versions from the invoice up to `sale`, never a later one. Refused with
  * `sale.correction_history_unusable` when a counted row names a line not on the invoice, a
  * deduction line is reversed other than by one row with its rate and its gross and base negated, a
- * line naming no line of the invoice that does not add a dish takes off more than is left of the
- * added rows charging what it charges, adds money or takes off base with no gross, or the
- * gross of the lines not reversed, less discounts, set-menu shares taken and reductions, is not
- * `sale`'s restated total.
+ * line naming no line of the invoice, linked to a dish line, that does not add a dish takes off
+ * more than is left of the added rows charging what it charges, adds money or takes off base with
+ * no gross, or the gross of the lines not reversed, less discounts, set-menu shares taken and
+ * reductions, is not `sale`'s restated total.
  */
 export async function readRestatedInvoice(
   tx: Transaction,
@@ -200,8 +200,8 @@ export async function readRestatedInvoice(
       ]);
     }
     // A line naming no row that adds a dish prints as a row. Any other comes off the rows versions
-    // added that charge what it charges (`takeOffAdded`); with no such row it stays in the reduction
-    // as goodwill.
+    // added that charge what it charges (`takeOffAdded`); with no such row, or when `takeOffAdded`
+    // answers "short" for a line linked to no dish, it stays in the reduction as goodwill.
     for (const row of own) {
       if (row.correctsLineId !== null) continue;
       const gross = decimalToCents(grosses.get(row.id)!);
@@ -215,8 +215,10 @@ export async function readRestatedInvoice(
       if (row.quantity > 0 && gross >= 0) {
         reduce(row.vatRate, gross, row.lineTotal);
         added.push({ ...entry, charged: gross });
-      } else if (takeOffAdded(added, entry)) {
-        reduce(row.vatRate, gross, row.lineTotal);
+      } else {
+        const took = takeOffAdded(added, entry);
+        if (took === "taken") reduce(row.vatRate, gross, row.lineTotal);
+        else if (took === "short" && entry.dishLineIds.length > 0) unusable();
       }
     }
     if (namedNoDish.has(corrective.id)) continue;

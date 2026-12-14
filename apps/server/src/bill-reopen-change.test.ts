@@ -18,11 +18,14 @@ import {
   type ReopenVenue,
   type ShownLine,
 } from "./testing/reopened-bill-venue.js";
+import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
   addSpecDishesToFullMenu,
   addSpecLunch,
   lunchBill,
+  sendSpecDraft,
   specDeps,
+  type SpecLunch,
 } from "./testing/set-menu-spec-fixture.js";
 import "./errors.js";
 
@@ -37,6 +40,11 @@ useVenueDb({
 });
 
 const bills = reopenBills(() => current);
+let addedLunch: SpecLunch | undefined;
+/** The Lunch menu, added once: the venue is kept between cases. */
+async function lunchMenu(): Promise<SpecLunch> {
+  return (addedLunch ??= await addSpecLunch(current.spec));
+}
 const {
   add,
   change,
@@ -114,6 +122,27 @@ describe("a bill with nothing changed since its last close", () => {
     const { billId, receiptId } = await reopenedRiceAndWine();
     await discount(billId, "House wine");
     await closedRestating(billId, receiptId);
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+  });
+
+  it("has no change after a correction took an added coffee off on a line of one coffee charging less", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    const coffee = { name: "Coffee", quantity: "1", correctsLineId: null };
+    await correctAsAdmin(receiptId, {
+      ...coffee,
+      unitPrice: "2.00",
+      lineTotal: "2.00",
+      lineGross: "2.20",
+    });
+    const off = await correctAsAdmin(receiptId, {
+      ...coffee,
+      unitPrice: "-2.00",
+      lineTotal: "-2.00",
+      lineGross: "-2.20",
+    });
+    expect(await printedOf(off)).toEqual({ rows: [["Rice pot", "0.00", "0.00"]], reductions: [] });
     await reopen(billId);
     expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
   });
@@ -350,7 +379,7 @@ describe("rows filed from several rates", () => {
   });
 
   it("takes a set menu's course off, charging the rest at their own prices", async () => {
-    const lunch = await addSpecLunch(current.spec);
+    const lunch = await lunchMenu();
     const { partyId, tabId: billId } = await lunchBill(current.spec, lunch);
     const receiptId = await print(billId);
     await reopen(billId);
@@ -528,6 +557,19 @@ describe("a bill whose earlier correction was by differences", () => {
   });
 });
 
+/** The corrected bill the restatement `saleId` prints: each row's name, discount and base taken,
+ * and its reductions. */
+function printedOf(saleId: string) {
+  return run(async (tx) => {
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+    const printed = (await readRestatedInvoice(tx, sale!))!;
+    return {
+      rows: printed.rows.map(({ line, discount, baseTaken }) => [line.name, discount, baseTaken]),
+      reductions: printed.reductions,
+    };
+  });
+}
+
 describe("extras and rows priced together", () => {
   it("adds and takes off a dish's extra under its dish", async () => {
     const { billId } = await taken("Rice pot");
@@ -584,6 +626,93 @@ describe("extras and rows priced together", () => {
       ["Bread", "0.15", "0.13"],
     ]);
 
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+  });
+
+  it("takes a later reopening's lowering of an added extra alone off the extra", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await reopen(billId);
+    const { Soup } = await addSpecDishesToFullMenu(current.spec);
+    await run((tx) =>
+      addTabRound(tx, current.spec.venue.cfg, billId, [
+        { menuItemId: Soup, quantity: "1", extras: [current.spec.bread] },
+      ]),
+    );
+    const first = await closedRestating(billId, receiptId);
+    await reopen(billId);
+    await setLine((await dishOf(billId, "Bread")).id, { unitPriceGross: 50, lineTotal: 50 });
+    const second = await closedRestating(billId, first.saleId);
+    expect(second.lines).toEqual([
+      line("Bread", "-1", "10.00", "-0.91", "-1.00", { dishes: ["Soup"] }),
+    ]);
+    expect(await printedOf(second.saleId)).toEqual({
+      rows: [
+        ["Rice pot", "0.00", "0.00"],
+        ["Soup", "0.00", "0.00"],
+        ["Bread", "1.00", "0.91"],
+      ],
+      reductions: [],
+    });
+
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+  });
+
+  it("takes a later reopening's lowering of an added set menu's extra alone off the extra", async () => {
+    const lunch = await lunchMenu();
+    const { partyId, billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await reopen(billId);
+    const draft = await saveSetMenuDraft(
+      current.spec.venue,
+      { partyId, tabId: billId },
+      ...(["Soup", "Hake", "Lemonade"] as const).map((dish) => ({
+        menuItemId: lunch.items[dish],
+        menuVersionId: lunch.versionId,
+        setMenuId: lunch.menuId,
+        quantity: "1",
+        ...(dish === "Soup" ? { extras: [current.spec.bread] } : {}),
+      })),
+    );
+    await sendSpecDraft(current.spec, partyId, draft.id, "fire");
+    const first = await closedRestating(billId, receiptId);
+    expect(first.lines.map(({ name, under }) => [name, under])).toEqual([
+      ["Soup", null],
+      ["Bread", "Soup"],
+      ["Hake", null],
+      ["Lemonade", null],
+    ]);
+    await reopen(billId);
+    await setLine((await dishOf(billId, "Bread")).id, { unitPriceGross: 50, lineTotal: 50 });
+    const second = await closedRestating(billId, first.saleId);
+    expect(second.lines).toEqual([
+      line("Bread", "-1", "10.00", "-0.91", "-1.00", { dishes: ["Soup"] }),
+    ]);
+    expect(await printedOf(second.saleId)).toEqual({
+      rows: [
+        ["Rice pot", "0.00", "0.00"],
+        ["Soup", "0.00", "0.00"],
+        ["Bread", "1.00", "0.91"],
+        ["Hake", "0.00", "0.00"],
+        ["Lemonade", "0.00", "0.00"],
+      ],
+      reductions: [],
+    });
+    await reopen(billId);
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+
+    const hake = await dishOf(billId, "Hake");
+    await moveToNewBill(current.spec.venue, partyId, billId, [hake.lineNo]);
+    const third = await closedRestating(billId, second.saleId);
+    // Without the Hake the menu no longer applies: the Soup and the Lemonade are charged on their own.
+    expect(third.lines).toEqual([
+      line("Hake", "-1", "10.00", "-7.99", "-8.79", { dishes: ["Hake"] }),
+      line("Soup", "1", "10.00", "2.46", "2.71", { dishes: ["Soup"] }),
+      line("Lemonade", "1", "21.00", "1.30", "1.58", { dishes: ["Lemonade"] }),
+    ]);
+    expect((await printedOf(third.saleId)).reductions).toEqual([]);
     await reopen(billId);
     expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
   });
@@ -779,6 +908,28 @@ describe("what cannot be worked out", () => {
       lineTotal: base,
       lineGross: gross,
       correctsLineId: namesWine ? await receiptRow(receiptId, "House wine") : null,
+    });
+    await reopen(billId);
+    await expect(change(billId)).rejects.toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
+  });
+
+  it("refuses a bill whose earlier correction took off more than an added row of its product", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    const goodwill = { name: "Goodwill", unitPrice: "2.00", correctsLineId: null };
+    await correctAsAdmin(receiptId, {
+      ...goodwill,
+      quantity: "1",
+      lineTotal: "2.00",
+      lineGross: "2.20",
+    });
+    await correctAsAdmin(receiptId, {
+      ...goodwill,
+      quantity: "-2",
+      lineTotal: "-4.00",
+      lineGross: "-4.40",
     });
     await reopen(billId);
     await expect(change(billId)).rejects.toMatchObject({

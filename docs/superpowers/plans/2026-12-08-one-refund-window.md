@@ -633,8 +633,7 @@ moves a cent of base to VAT, so Task 2a.4a needs no test of a close that takes o
 on the receipt.) `checkPartialCorrectionHistory` skips the
 base check at a rate holding a line naming no receipt row, and at every rate for a correction closing a reopened bill (`closesReopening`; owner, 2026-12-13, A1950 rule 1, "drop the check for reopened bills"); the cap on what corrections take off, less
 what they add, applies at every rate where the correction holds a line other than an advance reversal
-(nothing where the receipt has no group). On the restated receipt, a removal comes off every added row
-linked to its dish lines, oldest first._
+(nothing where the receipt has no group)._
 
 Then `recordCorrection` (`packages/core/src/record-correction.ts:197`), authorised by the reopening
 (below), decides: above zero → substitution naming the latest version, unless an earlier correction
@@ -673,8 +672,8 @@ receipt's rows and every earlier correction's lines, matched as "Closing compute
 matches them), never with the original receipt, which does not hold a dish added in an earlier
 reopening. It is `changeSinceLastClose(tx, deps, cfg, billId): Promise<ReopenedBillChange>` in
 `apps/server/src/bill-reopen-change.ts`, the very computation the close files, and "nothing
-changed" is no change line and the priced split equal to the latest version's rate by rate
-(`sameFigures`). One computation decides both whether to file and what to file, so they cannot
+changed" is `changed` false: no change line and the priced split equal to the latest version's at
+every rate. One computation decides both whether to file and what to file, so they cannot
 disagree. Totals alone are not enough: one €5 dish swapped for another €5 dish must file. The till's
 choice between frame 2b's **Close, no changes** and frame 2's **Email** / **Print the bill** comes
 from this same function, served on the bill read as `changedSinceLastClose`.
@@ -736,7 +735,10 @@ builds on A1914 (#5548, landed), which changed `billReopenRefusal`
 - Produces: a restatement may state rates the receipt did not sell at; a restated receipt read
   (`readRestatedInvoice`) returns added lines as ordinary rows (`rows`), not as `reductions`, and nets
   an added row against a later negative line naming no receipt row that stands for the same dish
-  line in `sale_line_dishes` (§7): a dish whose rows net to nothing prints no row.
+  line in `sale_line_dishes` (§7): a dish whose rows net to nothing prints no row. (2026-12-14, PR
+  2a-ii-b: the line must also charge the same product at the same rate, `apps/server/src/added-rows.ts`;
+  a line linked to no dish line nets against added rows of that product linked to none, and stays a
+  reduction when it takes off more than they hold or adds money.)
 
 - [ ] **Step 1: failing tests** (the sale: Paella 10.00 and Wine 5.00, both 10%, total 16.50):
   - add Coffee 2.00 at 21%, no `correctsLineId` → `restatesSaleId` is the receipt and the restated
@@ -842,7 +844,10 @@ minus last version, and "nothing changed", §7), linking every correction line t
 `sale_line_dishes`, and core's `authorizeReopening` (§7); 2a.4b, the close route for `unchanged` and
 `print`, the status after closing, the cancelled-dish state and the party guard admitting the new
 bill a dish moved to (below); 2a.4c, `email`, reprint and email of
-the latest version, and the receipt's payment lines.
+the latest version, and the receipt's payment lines. (2026-12-14, PR 2a-ii-b: when a set menu course's share grows, `changeSinceLastClose` files the
+raise as a plain line with no set-menu share, so the printed corrected bill shows the other
+courses' shares as taken and the raise as separate lines; money and VAT match fresh pricing. 2a.4c
+decides how the latest version prints it.)
 
 **Files:**
 - Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`;

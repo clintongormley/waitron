@@ -116,7 +116,7 @@ interface Draft {
  *
  * Throws a plain `Error` for a bill not reopened, and for one whose invoice is no longer its own
  * sale, whose rows carry no dish links. Refuses `sale.correction_history_unusable` when corrections
- * took off what no row they match charged (`takeOffAdded`), or more than it ever charged.
+ * took off what no row they match charged, or what `takeOffAdded` cannot take in full.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
@@ -259,8 +259,8 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
         named.gross += charged.gross;
         named.base += charged.base;
         named.part += line.setMenuPart ?? 0;
-      } else if (line.quantity > 0) added.push(charged);
-      else if (!takeOffAdded(added, charged)) unusable();
+      } else if (line.quantity > 0 && charged.gross >= 0) added.push(charged);
+      else if (takeOffAdded(added, charged) !== "taken") unusable();
     }
   }
   return {

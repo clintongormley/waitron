@@ -890,6 +890,35 @@ describe("readRestatedInvoice", () => {
     });
   });
 
+  it.each([
+    ["takes off more than", "-4.40", TWO_COFFEES_OFF, "4.40", "4.00", "0.40", "6.80"],
+    [
+      "adds money to",
+      "2.20",
+      line(1, "Coffee", "-1", "-2.00", "10.00", "2.00", "2.20"),
+      "-2.20",
+      "-2.00",
+      "-0.20",
+      "13.40",
+    ],
+  ])(
+    "keeps in a reduction a line linked to no dish that %s the added rows of its product linked to none",
+    async (_name, gross, off, reduced, base, tax, total) => {
+      const invoice = await issue(BEER_AND_CHIPS, "9.00");
+      await goodwill(invoice, "2.20", [COFFEE]);
+      const takenOff = await goodwill(invoice, gross, [off]);
+      expect(discountsAndReductions(await read(takenOff))).toEqual({
+        rows: [
+          { lineGross: 300, discount: "0.00" },
+          { lineGross: 600, discount: "0.00" },
+          { lineGross: 220, discount: "0.00" },
+        ],
+        reductions: [{ rate: "10.00", gross: reduced, base, tax }],
+        total,
+      });
+    },
+  );
+
   it("reads no row for a dish added on two reopenings and then taken off in full on one line", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     const coffee = await dishLine();
