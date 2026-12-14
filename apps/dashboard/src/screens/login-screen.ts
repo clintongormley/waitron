@@ -1641,9 +1641,7 @@ export class LoginScreen extends LitElement {
                               email: this.email,
                               invitation,
                               canResend: !invitation || isValidEmail(this.email.trim()),
-                              showSent:
-                                !invitation ||
-                                this.resetDeadlines.has(this.email.trim().toLowerCase()),
+                              showSent: this.resetDeadlines.has(this.email.trim().toLowerCase()),
                               values: {
                                 email: this.email,
                                 "new-pin": this.pin,
