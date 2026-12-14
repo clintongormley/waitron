@@ -3735,7 +3735,7 @@ export class TillApp extends LitElement {
 
   /** `switched`: a profile switch, which leaves the screen the old profile was on. */
   async #enterSignedIn(
-    { personId, displayName, permissions }: Omit<LoggedInDetail, "locale">,
+    { personId, displayName, permissions, tillUseDeferred }: Omit<LoggedInDetail, "locale">,
     switched = false,
   ): Promise<void> {
     this.pinHandover = undefined;
@@ -3777,8 +3777,8 @@ export class TillApp extends LitElement {
       this.permissions = permissions;
       this.#configureSessionActivity();
       this.#ownTime.startAttendance(personId, signIn, session);
-      this.#ownTime.startClocking(personId, signIn, session, !switched);
-    }
+      this.#ownTime.startClocking(personId, signIn, session, !switched, tillUseDeferred);
+    } else if (tillUseDeferred) this.#ownTime.tillUse.record();
     this.#menuOffers.resetPolledMenus();
     // Refresh restores regular destinations only after login; sale context remains local.
     this.drill = undefined;
@@ -6418,6 +6418,7 @@ export class TillApp extends LitElement {
         false,
       );
     } else {
+      this.#ownTime.tillUse.release();
       this.#ownTime.stopClocking();
       if (this.drill?.kind === "hours") this.#navigation.popDrill();
     }
@@ -12816,6 +12817,7 @@ export class TillApp extends LitElement {
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
         @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
         @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
+        @not-working=${() => void this.#ownTime.notWorking()}
         @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {

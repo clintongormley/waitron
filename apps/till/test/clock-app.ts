@@ -56,6 +56,7 @@ type ClockTestApi = {
       | "getAttendanceDay"
       | "getAttendanceCommand"
       | "sendAttendanceCommand"
+      | "noteTillUse"
   ]: Mock<TillApi[K]>;
 };
 export interface ClockAppFixture {
@@ -203,6 +204,7 @@ export async function clockApp(
     startBreak: vi.fn().mockImplementation(async () => write("on_break")),
     endBreak: vi.fn().mockImplementation(async () => write("working")),
     switchDeviceProfile: vi.fn().mockResolvedValue({ profileId: "other", sessionEnded: false }),
+    noteTillUse: vi.fn().mockResolvedValue(undefined),
   };
   Object.assign(api, options.api);
   const mounted = await mountWidget<TillApp>(

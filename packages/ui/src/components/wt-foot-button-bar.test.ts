@@ -135,3 +135,47 @@ test("an action whose words take two lines leaves no word alone on either", asyn
     ),
   }).toEqual({ lines: 2, lastLine: ["choose"] });
 });
+
+test("--wt-foot-content-max-width centres the actions at that width under a full-width top line", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar style="width: 1024px; --wt-foot-content-max-width: 400px">
+      <wt-button variant="primary">Clock in</wt-button>
+      <wt-button slot="link" variant="ghost">I'm not working</wt-button>
+    </wt-foot-button-bar>`);
+  const footer = element.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+  const action = element.querySelector("wt-button")!.getBoundingClientRect();
+  const link = element.querySelector("[slot=link]")!.getBoundingClientRect();
+  expect(footer.width).toBe(1024);
+  expect(action.width).toBe(400);
+  expect(action.left - footer.left).toBe(footer.right - action.right);
+  expect((link.left + link.right) / 2).toBeCloseTo((footer.left + footer.right) / 2, 0);
+
+  element.style.width = "390px";
+  const narrow = element.querySelector("wt-button")!.getBoundingClientRect();
+  expect(narrow.width).toBe(390 - 2 * 16);
+});
+
+test("without --wt-foot-content-max-width the footer keeps its space-4 padding", async () => {
+  const element = await mount(
+    `<wt-foot-button-bar style="width: 1024px"><wt-button>Next</wt-button></wt-foot-button-bar>`,
+  );
+  const footer = getComputedStyle(element.shadowRoot!.querySelector("footer")!);
+  expect([footer.paddingLeft, footer.paddingRight]).toEqual(["16px", "16px"]);
+});
+
+test.each([1024, 700, 640, 390])(
+  "at %i px a content width pads the footer as a screen's own centring formula for that width plus space-4 on each side did",
+  async (width) => {
+    const dialogWidth = "640px";
+    const element = await mount(`
+      <div>
+        <wt-foot-button-bar style="width: ${width}px; --wt-foot-padding-inline: max(var(--wt-space-4), calc((100% - ${dialogWidth}) / 2 + var(--wt-space-4)))"><wt-button>Next</wt-button></wt-foot-button-bar>
+        <wt-foot-button-bar style="width: ${width}px; --wt-foot-content-max-width: calc(${dialogWidth} - 2 * var(--wt-space-4))"><wt-button>Next</wt-button></wt-foot-button-bar>
+      </div>`);
+    const [formula, option] = [...element.querySelectorAll("wt-foot-button-bar")].map((bar) => {
+      const footer = getComputedStyle(bar.shadowRoot!.querySelector("footer")!);
+      return [footer.paddingLeft, footer.paddingRight];
+    });
+    expect(option).toEqual(formula);
+  },
+);

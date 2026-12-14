@@ -652,7 +652,9 @@ across the lines they take (`text-wrap: balance`).
 A ghost button in the `link` slot goes below the main actions. A line in the `message` slot, such
 as `formMessage(message, "message")`, goes above them as its own row of the `footer` part's grid,
 outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
-own bottom inset. Use the `footer` part to remove the top border when the buttons share the sheet's
+own bottom inset. Set `--wt-foot-content-max-width` on a full-width foot to centre its contents at
+that width while its top border still spans the screen; on a narrower screen the sides keep
+`--wt-space-4`. Use the `footer` part to remove the top border when the buttons share the sheet's
 surface; a rule on that part that puts the link in a column beside the actions assumes the foot
 holds only the actions and the link.
 

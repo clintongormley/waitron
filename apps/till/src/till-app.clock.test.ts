@@ -21,8 +21,24 @@ import {
   shellAction,
   signIn,
   working,
+  type ClockAppFixture,
 } from "../test/clock-app.js";
 const originalLocale = currentLocale();
+function deferTillUse(f: ClockAppFixture) {
+  f.api.login.mockImplementationOnce(async (personId) => ({
+    personId,
+    permissions: [],
+    locale: null,
+    tillUseDeferred: true,
+  }));
+}
+function notWorkingButton(el: ClockAppFixture["el"]) {
+  return vi.waitFor(() => {
+    const button = clockPage(el)?.shadowRoot?.querySelector<HTMLElement>("[data-not-working]");
+    expect(button).toBeTruthy();
+    return button!;
+  });
+}
 afterEach(() => {
   cleanupWidgets();
   localStorage.clear();
@@ -292,12 +308,14 @@ describe("till clocking integration", () => {
     expect(f.state().state).toBe("working");
   });
 
-  it("Not now skips clocking in and the next sign-in asks again", async () => {
+  it("I'm not working skips clocking in without recording till use, and the next sign-in asks again", async () => {
     const f = await clockApp();
+    deferTillUse(f);
     await signIn(f.el);
-    await pageButton(f.el, "[data-cancel]");
+    await userEvent.click(await notWorkingButton(f.el));
     await working(f.el);
     expect(f.api.clockIn).not.toHaveBeenCalled();
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
     await shellAction(f.el, ".logout");
     await vi.waitFor(() =>
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
@@ -306,6 +324,102 @@ describe("till clocking integration", () => {
     await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
     expect(f.api.login).toHaveBeenCalledWith("p1", "5555");
   });
+
+  it("Not now after a failed clock read records till use as it is pressed and opens the till", async () => {
+    const f = await clockApp();
+    f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));
+    await signIn(f.el);
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-first-read-failed]")).not.toBeNull(),
+    );
+    await pageButton(f.el, "[data-cancel]");
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["fails", () => Promise.reject(new Error("Till use refused"))],
+    ["never answers", () => new Promise<void>(() => {})],
+  ])("Not now opens the till when its till-use request %s", async (_, answer) => {
+    const f = await clockApp();
+    f.api.noteTillUse.mockImplementationOnce(answer);
+    const held = deferred<TillClockState>();
+    f.api.getClockState.mockReturnValueOnce(held.promise);
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+    expect(clockPage(f.el)).toBeNull();
+  });
+
+  it("Not now on End break records no till use", async () => {
+    const f = await clockApp({ state: clockState("on_break", "e1") });
+    await signIn(f.el);
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-end-break]")).not.toBeNull(),
+    );
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+  });
+
+  it("Clock in after a deferred sign-in records no till use", async () => {
+    const f = await clockApp();
+    deferTillUse(f);
+    await signIn(f.el);
+    await notWorkingButton(f.el);
+    await pageButton(f.el, "[data-clock-in]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+  });
+
+  const noInPrompt: [string, Parameters<typeof clockApp>[0], (f: ClockAppFixture) => void][] = [
+    ["another device clocked the person in", { state: clockState("working", "e1") }, () => {}],
+    ["they clocked out earlier today", { state: clockState("out", "e1", "p1", false) }, () => {}],
+    [
+      "the clock read is refused",
+      {},
+      (f) => f.api.getClockState.mockRejectedValueOnce({ code: "attendance.not_permitted" }),
+    ],
+    ["the profile does not offer clocking in", { action: false }, () => {}],
+  ];
+
+  it.each(noInPrompt)(
+    "records the held-back till use when the sign-in shows no clock-in prompt because %s",
+    async (_, options, arrange) => {
+      const f = await clockApp(options);
+      arrange(f);
+      deferTillUse(f);
+      await signIn(f.el);
+      await working(f.el);
+      await vi.waitFor(() => expect(f.api.noteTillUse).toHaveBeenCalledTimes(1));
+      expect(clockPage(f.el)).toBeNull();
+    },
+  );
+
+  it("records the held-back till use when the sign-in shows End break instead", async () => {
+    const f = await clockApp({ state: clockState("on_break", "e1") });
+    deferTillUse(f);
+    await signIn(f.el);
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-end-break]")).not.toBeNull(),
+    );
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(noInPrompt)(
+    "records no till use when the login did not hold it back and %s",
+    async (_, options, arrange) => {
+      const f = await clockApp(options);
+      arrange(f);
+      await signIn(f.el);
+      await working(f.el);
+      expect(f.api.noteTillUse).not.toHaveBeenCalled();
+    },
+  );
 
   it("Clock in opens the chosen work destination without exposing it behind the page", async () => {
     history.replaceState(null, "", "/app/tabs/floor");
@@ -342,7 +456,7 @@ describe("till clocking integration", () => {
     f.api.listMyShifts.mockReturnValueOnce(pending.promise);
     await signIn(f.el);
     await vi.waitFor(() => expect(f.api.listMyShifts).toHaveBeenCalledTimes(1));
-    await pageButton(f.el, "[data-cancel]");
+    await userEvent.click(await notWorkingButton(f.el));
     await working(f.el);
     await shellAction(f.el, ".logout");
     await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).toBeTruthy());
@@ -485,7 +599,7 @@ describe("till clocking integration", () => {
         },
       });
       await signIn(f.el);
-      if (clock === "out") await pageButton(f.el, "[data-cancel]");
+      if (clock === "out") await userEvent.click(await notWorkingButton(f.el));
       await working(f.el);
       const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "bills");
       const drawerAction = await vi.waitFor(() => {
@@ -568,7 +682,7 @@ describe("till clocking integration", () => {
       return { personId, permissions: [], locale: "es-ES" };
     });
     await signIn(f.el, "p2");
-    await pageButton(f.el, "[data-cancel]");
+    await userEvent.click(await notWorkingButton(f.el));
     await working(f.el);
     logout.resolve();
     await Promise.resolve();
@@ -592,7 +706,7 @@ describe("till clocking integration", () => {
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
     );
     await signIn(f.el, "p2");
-    await pageButton(f.el, "[data-cancel]");
+    await userEvent.click(await notWorkingButton(f.el));
     await working(f.el);
     old.resolve(clockState("out", "late"));
     await Promise.resolve();

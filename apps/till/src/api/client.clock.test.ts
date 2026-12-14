@@ -56,6 +56,18 @@ describe("own clock client", () => {
     },
   );
 
+  it("noteTillUse posts the sign-in's till use with no body", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    await new TillApi("https://box.test", fetcher).noteTillUse();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect([url, init?.method, init?.body]).toEqual([
+      "https://box.test/api/session/till-use",
+      "POST",
+      undefined,
+    ]);
+  });
+
   it("keeps routing and the dev-device header without replaying a refused POST", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ error: { code: "attendance.state_changed", params: {} } }), {

@@ -129,6 +129,8 @@ export interface SessionResult {
   personId: string;
   permissions: string[];
   dashboardEnrolled?: true;
+  /** The login did not count the sign-in as till use: the till's clock-in prompt decides it. */
+  tillUseDeferred?: true;
   /** The operator's stored UI locale, or `null` when they have never set one. */
   locale: string | null;
 }
@@ -357,6 +359,10 @@ export class DeviceSessionApi extends MenuApi {
       headers: { [PERSON_HEADER]: person.personId },
       namesPerson: false,
     });
+  }
+  /** `POST /api/session/till-use`: counts this sign-in as till use. */
+  async noteTillUse(): Promise<void> {
+    await this.#request("/api/session/till-use", "POST");
   }
   putTelephone(telephone: string | null): Promise<{ telephone: string | null }> {
     return this.#request("/api/session/phone", "PUT", { telephone });

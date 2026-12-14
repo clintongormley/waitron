@@ -24,6 +24,7 @@ export const catalanHoursAndDrawer = {
   "clock.clocked_out": "Fora de torn",
   "clock.unknown": "Estat del fitxatge desconegut",
   "clock.not_now": "Ara no",
+  "clock.not_working": "No estic treballant",
   "clock.hello": "Hola, {name}",
   "clock.welcome_back": "Hola de nou, {name}",
   "clock.not_clocked_in": "Encara no has fitxat l’entrada.",

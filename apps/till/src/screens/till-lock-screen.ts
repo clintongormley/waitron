@@ -598,7 +598,7 @@ export class TillLockScreen extends LitElement {
         await signedOut;
         if (!this.isConnected || submission !== this.#submission) return;
       }
-      const { personId, permissions, locale, dashboardEnrolled } = await (visit
+      const { personId, permissions, locale, dashboardEnrolled, tillUseDeferred } = await (visit
         ? this.api.loginVisit(person.personId, submitted)
         : this.api.login(person.personId, submitted));
       if (!this.isConnected || connection !== this.#connection) return;
@@ -619,6 +619,7 @@ export class TillLockScreen extends LitElement {
             permissions,
             locale,
             dashboardEnrolled,
+            tillUseDeferred,
           },
           bubbles: true,
           composed: true,

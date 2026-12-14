@@ -11,7 +11,10 @@ export class WtFootButtonBar extends LitElement {
         display: block;
         --wt-foot-link-height: var(--wt-tap-min);
         --wt-foot-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        --wt-foot-padding-inline: var(--wt-space-4);
+        --wt-foot-padding-inline: max(
+          var(--wt-space-4),
+          calc((100% - var(--wt-foot-content-max-width, 100%)) / 2)
+        );
         --wt-foot-action-font-size: var(--wt-font-size-lg);
       }
 

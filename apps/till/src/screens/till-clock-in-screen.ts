@@ -156,8 +156,7 @@ export class TillClockInScreen extends LitElement {
         margin-block-start: var(--wt-space-4);
       }
       wt-foot-button-bar {
-        inline-size: min(100%, var(--wt-form-max-width));
-        margin-inline: auto;
+        --wt-foot-content-max-width: 400px;
       }
       wt-foot-button-bar > wt-button:not([slot]) {
         --wt-action-font-size: var(--wt-menu-row-label-size);
@@ -262,14 +261,25 @@ export class TillClockInScreen extends LitElement {
           >${action} · ${clockTime(this.#clock.now)}</wt-button
         >
         ${this.error && !this.readFailure ? html`<wt-button data-check-clock-response variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
-        <wt-button
-          data-cancel
-          slot="link"
-          variant="ghost"
-          .disabled=${this.busy}
-          @click=${() => this.#emit("cancel-clock-in")}
-          >${t("clock.not_now")}</wt-button
-        >
+        ${
+          ready && !endingBreak
+            ? html`<wt-button
+                data-not-working
+                slot="link"
+                variant="ghost"
+                .disabled=${this.busy}
+                @click=${() => this.#emit("not-working")}
+                >${t("clock.not_working")}</wt-button
+              >`
+            : html`<wt-button
+                data-cancel
+                slot="link"
+                variant="ghost"
+                .disabled=${this.busy}
+                @click=${() => this.#emit("cancel-clock-in")}
+                >${t("clock.not_now")}</wt-button
+              >`
+        }
       </wt-foot-button-bar>
     `;
   }
