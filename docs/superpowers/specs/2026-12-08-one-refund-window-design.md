@@ -1,7 +1,9 @@
 # One refund window: fix the bill, then balance the money
 
 Status: approved by the owner, 8 December 2026 (model, drawings and this text). Written for the builders (lanes F, N and
-whoever the watcher picks) and for the plan reader.
+whoever the watcher picks) and for the plan reader. Amended by the owner on 14 December 2026 (O19): a
+reopened bill takes payments and refunds, and closes by itself. Frames 2 and 2b's drawings predate
+O19 and are redrawn (§4).
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-08-one-refund-window/`.
 `html/` holds the pages, `base.css`, `frame.js` and `shoot.mjs` (`node shoot.mjs [prefix…]` retakes
@@ -36,7 +38,7 @@ The owner then set out one model:
 | # | Decision | The owner's words |
 | --- | --- | --- |
 | O1 | Staff **Reopen** a closed bill, make every change, then close it: **one corrective per reopening**. | "neater and has less churn" |
-| O2 | A reopened bill **closes when its new receipt is printed or emailed, when it is paid, or at the day close**. Closing prints or emails. | "closing the bill should trigger printing or emailing. so i think 1 and 3 are really the same thing" |
+| O2 | A reopened bill **closes when its new receipt is printed or emailed, when it is paid, or at the day close**. Closing prints or emails. **Widened by O19 (14 Dec):** it also closes by itself. | "closing the bill should trigger printing or emailing. so i think 1 and 3 are really the same thing" |
 | O3 | **One Reopen** replaces today's **Reopen bill** (split after printing) and **Cancel and refund**. Waitron picks the corrective at close. | "yes" |
 | O4 | A **split** closes bill 1 by **substitution** and gives bill 2 a new receipt. A waiter may still empty bill 1, which takes it to zero. The adviser has the question (5 December email). | "yes. although the waiter could still do the second option […] We have already asked the adviser this - it is in the email" |
 | O5 | **Anyone who can take payments can refund.** **Cash back for a card payment** has its own permission. | "possibly the ability to refund in cash when the payment was made on a card should be its own permission as […] this is a common way to steal money" |
@@ -53,6 +55,7 @@ The owner then set out one model:
 | O16 | **A refund keyed by hand on the separate card terminal** needs the cash permission, a holder's PIN only when the person lacks it. | picker: "Treat it like cash (Recommended)" |
 | O17 | **Finish table's "Cancel and refund €X"** for unserved dishes on a paid bill stays one press, done as a Reopen: reopen, take the dishes off, close (print the corrected receipt, one corrective), then frame 4. | picker: "One press, done as a Reopen (Recommended)" |
 | O18 | **A full invoice splits as a receipt does** (O4): bill 1's invoice is corrected down to what stays on it, by substitution to the same customer (R4 "S" for a split alone, R1 "S" when an amount also changed); bill 2 gets a new full invoice or receipt. Emptying bill 1 still takes it to zero (R4 by differences). Added after approval, 8 December evening. | picker: "Same as tickets (Recommended)", to "Should full invoices work the same way as tickets?" |
+| O19 | **A reopened bill takes payments and refunds, and closes by itself (14 December 2026).** Pay, Refund and Keep as tip work on a reopened bill as on any bill. Nobody closes it to move on: it closes, and its corrected receipt or invoice goes out, as soon as its money is right again (§2.3). Changing its customer closes it at once and issues the new invoice. Replaces §2.3's "an edit never closes a reopened bill" and "Pay is not offered while it is reopened", and §2.4's "Refund and Keep as tip appear only once it is closed". | On #6033, 14 Dec: "I don't understand. Why is everything refused if the bill is open? You make changes when the bill is open." Then: "Okay. First of all, surely payments should be allowed on a reopened bill, because and refunds. In fact, we add a dish which costs extra, so we have to pay for that, or we add a discount, so there's less money, so we have to return the money. My concern is that this is something the waiter shouldn't have to think about. They shouldn't have to think, oh, I need to close it, and then that will issue the corrective, and then we'll do the next step. It should be, oh, I'm reopening it and issuing it to a different client, done. And the closing and issuing of a new receipt or invoice happens automatically." |
 
 Unchanged and relied on: corrections by substitution, naming the latest version, and to zero by
 differences ([28 November design](2026-11-28-corrections-by-substitution-design.md) D1–D3, built by
@@ -67,17 +70,19 @@ two refund windows ("Refund a payment" on the bill, "What is the refund for?" on
 different steps and words, the same-looking "Refund €X" button asks for different permissions in
 two places, and an overpaid bill whose only payment has its own receipt is a dead end.
 
-**Goals.** One idea staff can hold: change the bill, then settle the money. One window for money,
-reached the same way everywhere. Staff never choose a kind of corrective and never see the word.
-No table stuck overnight.
+**Goals.** One idea staff can hold: change the bill and settle the money, in either order; Waitron
+closes it (O19). One window for money, reached the same way everywhere. Staff never choose a kind of
+corrective and never see the word. No table stuck overnight.
 
 **Not goals.** Dividing a payment between bills (O8). Vouchers or credit for next time. Recording
 whether cash refunded went to the guest or the tip jar. Changing the 2 December day-close design
 (its Overpaid bills list stays).
 
 **Anti-goals (a failure even if it works).** A waiter needing to know what a corrective or an
-advance is. A refund window that changes the receipt. A change to a closed bill that files more
-than one corrective per reopening. A screen built from anything but the drawings below.
+advance is. A waiter needing to close a reopened bill before taking or giving back money (O19). A
+refund window that changes the receipt. A change to a closed bill that files more than one
+corrective per reopening (one exception is open with the owner, §2.3's customer change). A screen
+built from anything but the drawings below.
 
 ## 2. The model
 
@@ -89,7 +94,7 @@ than one corrective per reopening. A screen built from anything but the drawings
   discounts to another bill. Nothing is filed until it closes.
 - A **closed** bill changes only through **Reopen**. A reopened bill is open again: every change
   above is allowed, and its earlier receipt stays as it was until the bill closes again.
-- **Closing a reopened bill** (O2) files exactly one document, chosen by Waitron, never by staff:
+- **Closing a reopened bill** (O2, O19) files exactly one document, chosen by Waitron, never by staff:
 
   | What the reopened bill holds when it closes | What Waitron files |
   | --- | --- |
@@ -108,10 +113,10 @@ than one corrective per reopening. A screen built from anything but the drawings
   payments (`apps/server/src/bill-payment-settlement.ts:505-506`); a copy printed after a move or a
   refund shows the payments as they stand then.
 - Payments against the bill's total: **paid** (equal), **overpaid** (more), **still to pay** (less).
-- **Overpaid**, once the bill is closed: **Refund** (to the card, or in cash) or **Keep as tip**
-  (card money only). Any mix of the two, as today.
-- **Still to pay**, once closed: **Pay**, **Record unpaid departure**, or **Reopen bill** and add a
-  discount.
+- **Overpaid**, on a reopened or a closed bill: **Refund** (to the card, or in cash) or **Keep as
+  tip** (card money only). Any mix of the two, as today.
+- **Still to pay**, on a reopened or a closed bill: **Pay** or **Record unpaid departure**; on a
+  closed bill also **Reopen bill** and add a discount.
 - **A refund may leave a closed bill owing** (O14). Money back from what was paid changes no receipt;
   the bill then shows Still to pay with frame 8's choices. A bill left owing at the day close is
   treated like any unpaid bill at the day close today (builder: trace what that is and keep it).
@@ -120,14 +125,46 @@ than one corrective per reopening. A screen built from anything but the drawings
   **An advance is not moved** (its taking-off changes the later bill's filed figures, A1883,
   `apps/server/src/advance-taken-off.ts`): its ⋮ offers Refund only (my call, 8 Dec).
 
-### 2.3 When a reopened bill closes (my calls, 8 Dec)
+### 2.3 When a reopened bill closes (O19, 14 Dec; the split, earlier-day and full-invoice rules are my calls of 8 Dec)
 
-- An edit never closes a reopened bill, even one that leaves it exactly paid: today's
-  `issueIfFullyPaid` calls after an edit (`adjustments-api.ts:192`, `till-bill-move-routes.ts:108`,
-  `line-cancel-api.ts:416`, `till-order-line-routes.ts:232` and others) skip a reopened bill.
-- A reopened bill closes only by **Print the bill**, **Email**, **Close, no changes** or the day
-  close. Pay is not offered while it is reopened (frame 2); once closed, a bill still to pay is paid
-  from frame 8. O2's "paid" is today's closing of an open bill paid in full.
+A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
+to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
+total as it stands now. Then:
+
+- **It closes by itself as soon as it is settled after anything is done to it:** a payment, a
+  refund, Keep as tip, a payment moved onto or off it, or an edit (an equal-price swap leaves it
+  settled at once). Closing files what changed since it was last closed, as 2.1 says (one document,
+  chosen by Waitron), or nothing when nothing changed. Reopening alone does nothing.
+- **Where the corrected document goes:** printed at the receipt printer of the till where it was
+  settled, as **Print the bill** prints it; when the bill's latest receipt or invoice was emailed and
+  not printed, emailed to the same address instead. Settling never fails for want of a printer or
+  email: the money has moved, so the bill closes. A till that can neither print nor email it meets
+  A2011's open gap (`docs/backlog.md`), which other corrections share today.
+- **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
+  bill closes it at once, whatever its money, and issues the new invoice the way the person chose
+  there. If dishes or discounts also changed in this reopening, Waitron first files their correction
+  as at any close, then the customer change files as it does on a closed bill today (a credit to zero
+  and the new invoice). That is two corrective documents for one reopening, against §1's anti-goal:
+  open with the owner (14 Dec).
+- **Left unchanged:** a reopened bill with nothing changed closes, filing nothing, when the waiter
+  presses **Close, no changes** or leaves it (back to the floor, another bill or another table) on
+  the till that reopened it.
+- **Left changed and not settled** (still to pay, or overpaid): it stays reopened, its money shown
+  live, until it is settled, someone prints or emails it by hand (O2; it then closes owing or
+  overpaid, frames 8 and 3), or the day close closes it.
+- **Recorded as an unpaid departure** while reopened and still to pay: Waitron closes it (printing
+  its corrected receipt), then records the departure for what it owes.
+- If settling cannot file at that moment (the box waiting for its time to be confirmed), the money
+  stays taken and the bill stays reopened; it closes at the next payment, edit or press on it, or at
+  the day close.
+- A refund or payment that settles the bill part-way through several changes closes it; a further
+  change is a second reopening and a second correction naming the first, which the law allows
+  (repeated corrections: RD 1619/2012 art. 15.5, `docs/compliance/verifactu-findings.md`). Its date
+  is the day it is filed, as for every correction.
+- Whole-bill actions stay refused while a bill is reopened (`bill.reopened`): merging it, moving it
+  to another table, deleting or cancelling it, Pay later, splitting or joining its table, Finish
+  table while it is emptied, and the open bill's own invoice choice (the customer and invoice type a
+  reopened bill keeps are pinned; the customer changes only through Change customer).
 - **Split order:** when a bill holding dishes moved from a reopened bill closes first, Waitron files
   the reopened bill's corrective first, closing it with what it holds then, then issues the new
   receipt. No dish is ever on two live receipts.
@@ -147,10 +184,11 @@ than one corrective per reopening. A screen built from anything but the drawings
 
 ### 2.4 The order
 
-Fix the bill first (reopen, change, close), then balance the money. While a bill is reopened, its
-totals show what the money will be, but Refund and Keep as tip appear only once it is closed
-(frame 2). On an open bill that was never closed, the money block works as today (frame
-`2026-12-02-overpaid-bills-simpler` 1-bill): mid-meal money still counts towards what they order next.
+Change the bill and balance the money in either order (O19). While a bill is reopened its totals
+show what it owes or overpaid as it stands, and Pay, Refund and Keep as tip work as on any bill
+(frame 2); the bill closes when the money is right (2.3). On an open bill that was never closed, the
+money block works as today (frame `2026-12-02-overpaid-bills-simpler` 1-bill): mid-meal money still
+counts towards what they order next.
 
 ### 2.5 Advances (O10)
 
@@ -180,6 +218,7 @@ an advance." (`bill_refund.excess_on_advance`) goes when PR 3 lands.
 | Remove the charge of a dish already sent or served (O15) | Approve discounts (`adjustment.approve`); storage unchanged (2026-12-09, lane L questions.md, WATCHER 2026-12-09 09:23) | a holder's PIN when the person lacks it |
 | Reopen a bill closed today | anyone who takes payments | none |
 | Reopen a bill closed on an earlier day | Issue corrective receipts and invoices (`sale.rectify`) | a holder's PIN when the person lacks it |
+| Pay, refund or keep as tip on a reopened bill (O19) | as on any bill (the rows above) | as on any bill |
 | Other discounts and cancels inside a reopened bill | today's discount and cancel rights, unchanged | as today |
 | Move a payment | anyone who takes payments | none |
 | Record a stuck card refund's outcome (dashboard) | the cash permission | — |
@@ -215,7 +254,7 @@ Numbers are the review's (section 3 of the handoff file).
 | 6 | Finish with an overpaid bill (#5501) | unchanged layout; its Refund opens frame 4 |
 | 6b | Finish with unserved dishes on a paid bill: "Cancel and refund €X" (`finish-table-dialog.ts:511`, server `till-table-routes.ts:369-405`) | same button and words; done as a Reopen (O17): one corrective, the corrected receipt prints, then frame 4 |
 | 7 | After the day close: Window A capped, needs Refund payments | the day close files any reopened bill; the 2 Dec Overpaid list stays; a card refund needs nothing extra, a cash one needs the cash permission (2.6) |
-| 8 | Cancel a dish on a settled bill → "Cancel and refund" → Window B | **Reopen** (frame 1b) → cancel or discount → close → frame 3 |
+| 8 | Cancel a dish on a settled bill → "Cancel and refund" → Window B | **Reopen** (frame 1b) → cancel or discount → **Refund** (frame 4) → the bill closes by itself and its corrected receipt prints (O19) |
 | 9 | Find a bill → receipt → Refund → Window B (Dishes / An amount / The tip) | frame 7: **Reopen bill** for dishes or an amount; **View payments** → a payment's ⋮ → Refund for the tip or any money |
 | 10 | Nothing was served (void) | unchanged |
 | 11 | Reopen bill (split after print): credit the whole receipt, move dishes and payments to a new bill | **Reopen** keeps the same bill (2.1); moving dishes to another bill splits it (O4) |
@@ -258,26 +297,38 @@ bold muted labels, figures right-aligned, the last line larger with a rule above
 
 ### Frame 2: reopened, changed (`2-reopened`)
 
+The drawing predates O19: lane P redraws frames 2 and 2b to this text (one with Still to pay, one
+with Overpaid) for the owner's approval before PR 3-i-a builds them.
+
 - Picker: **Bill 1 · Reopened**.
 - Above the Sent section, an info notice (`--wt-color-notice-info-tint` fill, medium radius, no
-  border): bold **Reopened**, then muted "Changes go on a corrected receipt when you print or email
-  it." The till's shared notice piece draws it; no icon.
+  border): bold **Reopened**, then muted "When the bill is settled, its corrected receipt prints by
+  itself." The till's shared notice piece draws it; no icon.
 - Dishes act as on an open bill (their ⋮ sheets, Serve all when anything is unserved). A discounted
   dish shows its old price struck through in muted text, then the new price, and a muted second
   line "Discount 100% · Not right" (the discount's share and reason, as the discounts-on-the-bill
   frames `dt-*` draw a discount on a dish).
 - New order and the basket are shown: dishes can be added.
 - Totals update live: Total, Paid (with View payments), and **Overpaid** or **Still to pay** when
-  they differ, with a muted line under Overpaid: "Refund it or keep it as a tip once the bill is
-  closed." **No Refund or Keep as tip buttons while reopened.**
-- Foot: **Email** (secondary) and **Print the bill** (primary), side by side, equal width. Either
-  closes the bill (O2). Email opens today's email step (the full invoice's "Send the invoice" email
-  field, `invoice.email`), now for a receipt too (O11).
+  they differ.
+- **Still to pay:** the foot is the open bill's **Pay €6.50** (today's Pay). Paying it settles the
+  bill (2.3).
+- **Overpaid:** under the totals, the 2 December pair **Refund €9.50** and **Keep €9.50 as tip**,
+  placed as frame 3 places it, then the muted centred line "Either one settles Bill 1." Keep as tip
+  shows only where frame 3 shows it.
+- Settling closes the bill: it then shows frame 1 with "Closed. Corrected receipt printed at 21:32."
+- **Print the bill** and **Email** move to the bill's ⋮ menu while it is reopened, where Print the
+  bill sits for an open bill: either closes the bill by hand as it stands (O2), for instance to hand
+  the guests the corrected bill before they pay. Email opens today's email step (the full invoice's
+  "Send the invoice" email field, `invoice.email`), now for a receipt too (O11).
 
 ### Frame 2b: reopened, nothing changed yet (`2b-reopened-unchanged`)
 
 - As frame 2, with no change made: the foot has one primary button **Close, no changes**, which
-  files nothing and returns to frame 1. As soon as anything changes, the foot becomes frame 2's.
+  files nothing and returns to frame 1. Leaving the bill on the till that reopened it does the same
+  (2.3). As soon as anything changes, the bill shows frame 2's money.
+- A bill that already owed or was overpaid before it was reopened (O14) shows frame 2's Pay or pair
+  instead; settling it closes it, filing nothing.
 
 ### Frame 3: closed again, overpaid (`3-closed-overpaid`)
 
@@ -362,6 +413,9 @@ Till redesign frame `bf` (the receipt screen), with its actions changed:
 
 ### Frame 8: closed again, still to pay (`8-closed-underpaid`)
 
+Shown when a bill closed owing: printed or emailed by hand while reopened, closed by the day close,
+or left owing by a refund after closing (O14). A reopened bill that is paid closes paid (O19).
+
 - Picker: **Bill 1 · €6.50 to pay**. The added dish is a normal row.
 - Totals: Total, Paid with View payments, **Still to pay** (larger line).
 - Muted line: "Closed. Corrected receipt printed at 21:32."
@@ -392,8 +446,7 @@ English and Spanish, reusing the till's keys where they exist.
 | Button / menu | Reopen bill (`split.action`) | Reabrir cuenta |
 | Dish sheet | Bill 1 is closed: its receipt is printed. | La Cuenta 1 está cerrada: su ticket está impreso. |
 | Dish sheet row | Reopen Bill 1 to change this dish | Reabrir la Cuenta 1 para cambiar este plato |
-| Notice | Reopened · Changes go on a corrected receipt when you print or email it. | Reabierta · Los cambios van a un ticket corregido al imprimirlo o enviarlo. |
-| Under Overpaid, reopened | Refund it or keep it as a tip once the bill is closed. | Devuélvelo o déjalo de propina cuando la cuenta esté cerrada. |
+| Notice | Reopened · When the bill is settled, its corrected receipt prints by itself. | Reabierta · Cuando la cuenta quede saldada, su ticket corregido se imprime solo. |
 | Foot | Email · Print the bill (`bill.print`) | Enviar por correo · Imprimir la cuenta |
 | Foot, unchanged | Close, no changes | Cerrar sin cambios |
 | Under the pair | Either one settles Bill 1. | Cualquiera de las dos salda la Cuenta 1. |
@@ -484,6 +537,10 @@ asks.
   first.
 - A split (dishes moved to bill 2) files a substitution on bill 1 and a new receipt on bill 2.
 - The day close closes a reopened bill and files its corrective, once.
+- O19: a paid bill reopened with a discount, then refunded the difference, closes by that refund and
+  files one substitution; a dish added, then paid for, closes by that payment; an equal-price swap
+  closes at the swap; reopening alone closes nothing; a reopened bill left unchanged closes, filing
+  nothing, when left; Change customer on a reopened bill issues the new invoice in the same press.
 - A cash refund on yesterday's bill without the cash permission asks a holder's PIN; with it, none;
   a card refund on yesterday's bill asks nothing.
 - Reopen on yesterday's bill without `sale.rectify` asks a holder's PIN.
