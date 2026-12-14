@@ -2569,6 +2569,19 @@ it.each([
   expect(getComputedStyle(button).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
 });
 
+it.each([
+  ["held", "Aparcado"],
+  ["part-paid", "Pagado en parte"],
+  ["paid-not-handed-over", "Pagado, sen entregar"],
+] as const)("shows the Galician status of a %s counter order", async (state, status) => {
+  const { el } = await mount(owedSource([counterRow(state)]), "gl-ES");
+  await ready(el);
+  const strip = await openSheet(el, "owed-strip");
+  expect(rowLabel(strip.querySelector("[data-counter-orders] [data-bill]")!)).toBe(
+    `#42 · Riley · ${status}`,
+  );
+});
+
 it("names the unpaid bills and counter orders in Spanish", async () => {
   const { el } = await mount(owedSource([departed, counterRow("held")]));
   setLocale("es-ES");
