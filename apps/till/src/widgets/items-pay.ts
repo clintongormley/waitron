@@ -21,6 +21,7 @@ import { billDiscountsViews } from "./bill-discount-row.js";
 import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
+import { dishPickQuantityStyles } from "./row-text.js";
 import "./set-menu-bill-view.js";
 
 export interface PayLine {
@@ -45,6 +46,7 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 
 export const itemsPayStyles = css`
   ${dotPartStyles}
+  ${dishPickQuantityStyles}
 
   .items-question {
     margin: 0;

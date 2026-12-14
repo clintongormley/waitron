@@ -13,9 +13,12 @@ import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settl
 import { counterHandOverButton } from "./counter-waiting.js";
 import { dishSummaryLabel, quantityText } from "./dish-format.js";
 import { rowQuantitiesText } from "./row-quantities.js";
+import { dishPickQuantityStyles } from "./row-text.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
+  ${dishPickQuantityStyles}
+
   .items-paid-card,
   .items-paid-remaining {
     margin-inline: var(--wt-space-3);

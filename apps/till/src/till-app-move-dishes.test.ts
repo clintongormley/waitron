@@ -566,7 +566,7 @@ describe("set menus in Move dishes", () => {
     expect(fallback.querySelectorAll('[data-sent-fallback-line$="sirloin"]')).toHaveLength(1);
     expect(
       fallback.querySelector('[data-sent-fallback-line="sent-sirloin"]')?.textContent,
-    ).toContain("×2");
+    ).toContain("2 × Sirloin");
   });
 
   it("lets staff move a stopped dish with its charge on its own", async () => {

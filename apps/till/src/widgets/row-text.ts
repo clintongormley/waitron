@@ -50,6 +50,14 @@ export const quantitySizerStyles = css`
   }
 `;
 
+export const dishPickQuantityStyles = css`
+  wt-dish-pick-row::part(quantity)::after {
+    ${quantityWidth}
+    content: var(--row-quantities, none);
+    font: inherit;
+  }
+`;
+
 /** An order row's quantity cell: at least a two-digit count's room, and a gap before the name. */
 export const quantityCell = css`
   box-sizing: border-box;

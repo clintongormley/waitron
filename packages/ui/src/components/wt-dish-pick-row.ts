@@ -156,15 +156,6 @@ export class WtDishPickRow extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      #dish-quantity::after {
-        content: var(--row-quantities, none);
-        display: block;
-        block-size: 0;
-        overflow: hidden;
-        visibility: hidden;
-        white-space: pre-line;
-      }
-
       #dish-amount {
         text-align: end;
       }
@@ -204,7 +195,9 @@ export class WtDishPickRow extends LitElement {
     const content = html` <span part="mark" aria-hidden="true"
         ><wt-icon name="choice-check"></wt-icon
       ></span>
-      <span id="dish-quantity" ?hidden=${this.quantity === ""}>${this.quantity}</span>
+      <span id="dish-quantity" part="quantity" ?hidden=${this.quantity === ""}
+        >${this.quantity}</span
+      >
       <span class="words">
         <span id="dish-label">${this.label}</span>
         <span id="dish-description" part="description">${this.description}</span>

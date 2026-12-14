@@ -8,7 +8,13 @@ import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { itemsField, pickedDishCount, reconcileItemPicks, reviewedPicks } from "./items-pay.js";
+import {
+  itemsField,
+  itemsPayStyles,
+  pickedDishCount,
+  reconcileItemPicks,
+  reviewedPicks,
+} from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
 function picker(
@@ -147,6 +153,10 @@ it("shows the saved dish's measure in the priced review", async () => {
 });
 
 it("lines up counted and measured dish names in Items", async () => {
+  const styles = document.createElement("style");
+  styles.textContent = itemsPayStyles.cssText;
+  document.head.append(styles);
+  onTestFinished(() => styles.remove());
   const { row } = picker([
     { ...ham, lineNo: 1, lineId: "burger", name: "Burger", quantity: "2", unitTotal: "3.50" },
     { ...ham, name: "Juice", quantity: "250", unitName: { en: "ml" } },
