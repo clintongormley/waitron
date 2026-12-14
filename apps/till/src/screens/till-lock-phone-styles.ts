@@ -7,12 +7,17 @@ export const tillLockPhoneStyles = css`
       min-block-size: 0;
     }
 
-    .pin-screen:has(.submit):has(.recovery-link) {
+    .language-corner:has(+ .pin-screen .recovery-link),
+    .pin-screen:has(.recovery-link) {
       --pin-space-reduction: clamp(
         0px,
-        calc((700px - 100dvh + var(--wt-till-page-bottom, 0px)) / 3),
+        calc((832px - 100dvh + var(--wt-till-page-bottom, 0px)) / 5),
         var(--wt-space-5)
       );
+    }
+
+    .language-corner {
+      padding-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
     }
 
     /* The notice has the loose space. The pad can give up room after that space runs out. */
