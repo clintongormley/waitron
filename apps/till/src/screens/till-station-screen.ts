@@ -160,7 +160,6 @@ export class TillStationScreen extends LitElement {
   @state() private merged = false;
   @state() private choices?: StationChoice[];
   @state() private settingsOpener?: HTMLElement;
-  @state() private watchFailed = false;
   #canControl = false;
   readonly #stationSettings = new StationScreenSettings();
   /**
@@ -882,10 +881,7 @@ export class TillStationScreen extends LitElement {
       this.deviceStations,
       this.#canControl,
     );
-    const changed =
-      before !== JSON.stringify(this.choices.map(({ station, role }) => [station.id, role]));
-    if (changed) this.watchFailed = false;
-    return changed;
+    return before !== JSON.stringify(this.choices.map(({ station, role }) => [station.id, role]));
   }
 
   #controlledStations(): DeviceStationScreen["stations"] {
@@ -904,10 +900,6 @@ export class TillStationScreen extends LitElement {
       live: this.live,
       host: { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
       status: (showMerge) => this.#renderStatus(showMerge),
-      watchFailed: this.watchFailed,
-      failWatch: () => {
-        this.watchFailed = true;
-      },
       open: (opener) => {
         this.settingsOpener = opener;
       },
@@ -962,10 +954,6 @@ export class TillStationScreen extends LitElement {
       merged: this.merged,
       stale: this.stale,
       lastGoodAt: this.#lastGoodAt,
-      watchFailed: this.watchFailed,
-      retryWatch: () => {
-        this.watchFailed = false;
-      },
       bumpErrorCode: this.bumpErrorCode,
       reprintErrorCode: this.reprintErrorCode,
       moveErrorCode: this.moveErrorCode,

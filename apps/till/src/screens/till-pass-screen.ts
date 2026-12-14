@@ -343,20 +343,11 @@ export class TillPassScreen extends LitElement {
         this.#tableChangedNext = null;
       }
     } catch (error) {
-      if (
-        this.watchedStationIds !== undefined &&
-        (error as { code?: string } | null)?.code === "device.unauthorized"
-      ) {
-        if (this.isConnected && request >= this.#appliedRequest) {
-          this.dispatchEvent(new Event("station-watch-read-failed"));
-        }
-        return;
-      }
-      if (
-        probe &&
-        this.#onDevice() &&
-        (error as { code?: string } | null)?.code === "device.unauthorized"
-      ) {
+      const checkDevice =
+        this.watchedStationIds === undefined
+          ? probe && this.#onDevice()
+          : request >= this.#appliedRequest && this.#isCurrent(boardId);
+      if (checkDevice && (error as { code?: string } | null)?.code === "device.unauthorized") {
         this.dispatchEvent(
           new CustomEvent("device-unauthorized", { bubbles: true, composed: true }),
         );

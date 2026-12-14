@@ -136,8 +136,6 @@ export function renderStationDevice(view: {
   live?: TillLiveConnection;
   host: DeviceBoardHost;
   status(showMerge: boolean): TemplateResult;
-  watchFailed: boolean;
-  failWatch(): void;
   open(opener: HTMLElement): void;
 }): { watch: boolean; body: TemplateResult } {
   const { choices, controlled, watched, merged, host } = view;
@@ -148,7 +146,7 @@ export function renderStationDevice(view: {
           stations: { summary: stationChoiceSummary(choices), open: view.open },
         }
       : view.header;
-  if (controlled.length === 0 && watched.length > 0 && !view.watchFailed) {
+  if (controlled.length === 0 && watched.length > 0) {
     return {
       watch: true,
       body: html`${keyed(
@@ -161,7 +159,6 @@ export function renderStationDevice(view: {
           .deviceHeader=${header}
           .deviceName=${watchedStationHeading(choices!)}
           .watchedStationIds=${watched}
-          @station-watch-read-failed=${view.failWatch}
         ></till-pass-screen>`,
       )}`,
     };
@@ -422,22 +419,12 @@ export function renderStationStatus(view: {
   merged: boolean;
   stale: boolean;
   lastGoodAt: Date;
-  watchFailed: boolean;
-  retryWatch(): void;
   bumpErrorCode?: string;
   reprintErrorCode?: string;
   moveErrorCode?: string;
   acknowledgeError?: { code: string };
 }): TemplateResult {
   return html`<div class="actions">
-      ${
-        view.watchFailed
-          ? html`<p class="error" role="alert">${codeMessage("device.unauthorized")}</p>
-              <wt-button variant="secondary" @click=${view.retryWatch}
-                >${t("server.try_again")}</wt-button
-              >`
-          : nothing
-      }
       ${view.toggleMerged ? renderMergeToggle(view.merged, view.toggleMerged) : nothing}
       <p class="stale" role="status" ?data-stale=${view.stale}>
         ${

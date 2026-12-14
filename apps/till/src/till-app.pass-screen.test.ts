@@ -17,7 +17,6 @@ import {
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { codeMessage } from "./i18n/codes.js";
 import { KITCHEN_HELP_IDLE_MS } from "./state/help-idle.js";
 import { es } from "./i18n/strings.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -659,7 +658,44 @@ describe("A773 pass screen: app", () => {
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
   });
 
-  it("leaves Stations available after a watch refusal and returns to Control during a retry", async () => {
+  it("checks the device again when the watched station read is refused", async () => {
+    const identity = {
+      deviceId: "kd-1",
+      name: "Kitchen display",
+      formFactor: "kds",
+    };
+    const { el } = await mountDisplay("station", [], {
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ...identity,
+          kitchenScreens: [{ kind: "station", available: true, stations: [], zones: null }],
+        })
+        .mockResolvedValue({
+          ...identity,
+          kitchenScreens: [{ kind: "pass_monitor", available: true, stations: [], zones: null }],
+        }),
+      getDeviceStationScreen: vi.fn().mockResolvedValue({
+        canControl: false,
+        stations: [
+          {
+            id: "grill",
+            name: "Grill",
+            available: true,
+            queue: [],
+            notices: [],
+            printersDown: [],
+            today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+          },
+        ],
+      }),
+      getDeviceStationWatchBoard: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
+    });
+    await expect.poll(() => passScreen(el)?.monitor).toBe(true);
+    expect(el.shadowRoot!.querySelector("till-station-screen")).toBeNull();
+  });
+
+  it("returns from Watch to Control while a watched read is in flight", async () => {
     const key = kitchenDeviceStorageKey("stationSettings", {
       venueId: location.origin,
       deviceId: "kd-1",
@@ -679,14 +715,12 @@ describe("A773 pass screen: app", () => {
       },
     ];
     let finish!: (board: DevicePassBoard) => void;
-    const watch = vi
-      .fn(
-        (_ids: readonly string[], _options: ReadOptions) =>
-          new Promise<DevicePassBoard>((resolve) => {
-            finish = resolve;
-          }),
-      )
-      .mockRejectedValueOnce({ code: "device.unauthorized" });
+    const watch = vi.fn(
+      (_ids: readonly string[], _options: ReadOptions) =>
+        new Promise<DevicePassBoard>((resolve) => {
+          finish = resolve;
+        }),
+    );
     const { el } = await mountDisplay("station", ["prepare-orders"], {
       getDeviceStationScreen: vi.fn().mockResolvedValue({ stations, canControl: true }),
       getDeviceStationWatchBoard: watch,
@@ -705,19 +739,11 @@ describe("A773 pass screen: app", () => {
     await userEvent.click(segmentedButton(station, '[data-station-role="grill"]', "watch")!);
     emit(station.querySelector("wt-step-sheet")!, "wt-step-sheet-dismiss");
     await flush(el);
-    expect(station.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("device.unauthorized", "es-ES"),
-    );
-    await open();
-    expect(segmentedButton(station, '[data-station-role="grill"]', "control")).not.toBeNull();
-    emit(station.querySelector("wt-step-sheet")!, "wt-step-sheet-dismiss");
-    await userEvent.click(station.querySelector(".actions wt-button")!);
-    await flush(el);
-    expect(watch).toHaveBeenCalledTimes(2);
+    expect(watch).toHaveBeenCalledOnce();
     await open();
     await userEvent.click(segmentedButton(station, '[data-station-role="grill"]', "control")!);
     await flush(el);
-    expect(watch.mock.calls[1]![1].signal?.aborted).toBe(true);
+    expect(watch.mock.calls[0]![1].signal?.aborted).toBe(true);
     finish(deviceBoard());
     await flush(el);
     expect(station.querySelector("till-pass-screen")).toBeNull();
