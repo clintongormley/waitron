@@ -328,8 +328,8 @@ solicitudes pendientes de aprobación.
 Cuando inicies sesión y aparezca **Fichar entrada**, comprueba tu turno si aparece y pulsa
 **Fichar entrada**, o pulsa **No estoy trabajando** para abrir el TPV sin fichar la entrada; ese
 inicio de sesión no cuenta como uso de la caja. Si inicias sesión durante un descanso, pulsa
-**Terminar descanso** para reanudar el trabajo. Durante un descanso, o si el TPV no pudo leer si has
-fichado la entrada, **Ahora no** abre el TPV, y el inicio de sesión cuenta como uso de la caja.
+**Terminar descanso** para reanudar el trabajo, o **Ahora no** para abrir el TPV; ese inicio de
+sesión cuenta como uso de la caja.
 
 Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece al pulsar
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o

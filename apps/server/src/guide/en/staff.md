@@ -307,9 +307,8 @@ also withdraws offers waiting for a manager’s decision.
 
 When you sign in, check your shift on **Clock in** if one is shown and choose **Clock in**, or
 choose **I'm not working** to open the till without clocking in; that sign-in does not count as
-using the till. If you sign in during a break, choose **End break** to resume. During a break, or
-when the till could not read whether you are clocked in, **Not now** opens the till instead, and the
-sign-in counts as using the till.
+using the till. If you sign in during a break, choose **End break** to resume, or **Not now** to open
+the till; that sign-in counts as using the till.
 
 If Waitron has questions about your times, **Check your times** appears when you choose
 **Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
