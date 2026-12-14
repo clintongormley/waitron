@@ -34,6 +34,13 @@ interface AmountEntryOptions {
 }
 
 export const centeredAmountEntryStyles = css`
+  [data-amount-entry-label] {
+    margin: 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+    text-align: center;
+  }
+
   wt-price-input[data-centered-amount] {
     --wt-text-control-font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2);
     --wt-price-field-width: calc(3 * var(--wt-tap-min));
@@ -190,6 +197,11 @@ export function amountEntry(options: AmountEntryOptions) {
     }
   };
   return {
+    /* A centred field hides its own label, so the screen draws this line above it. The field still
+       carries the same name, so the line is kept from a screen reader to be read only once. */
+    label: options.centered
+      ? html`<p data-amount-entry-label aria-hidden="true">${options.label}</p>`
+      : nothing,
     field: html`<wt-price-input
       ${ref(field)}
       class=${options.className ?? nothing}

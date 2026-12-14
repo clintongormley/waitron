@@ -113,6 +113,21 @@ it.each([
   });
 });
 
+it.each([
+  ["en-GB", "Bar drawer · step 1 of 2"],
+  ["es-ES", "Cajón de Bar · paso 1 de 2"],
+])("names the drawer and the step under the heading in %s", async (locale, subtitle) => {
+  setLocale(locale);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: api(),
+    printerId: "bar",
+    printerName: "Bar",
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-top-bar")?.subtitle).toBe(subtitle),
+  );
+});
+
 it("keeps the count blind until the keypad entry is saved and lets staff count again without opening", async () => {
   setLocale("en-GB");
   const requests = api();
@@ -762,6 +777,51 @@ it("at 1024 × 768 keeps the amount left, the last close's line and the keypad i
     await page.viewport(size.width, size.height);
   }
 });
+
+it.each([
+  [390, 844],
+  [1024, 768],
+])(
+  "at %i × %i draws the count as one big centred amount under its label, the hint under it and the keypad at the foot",
+  async (width, height) => {
+    setLocale("en-GB");
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, height);
+    try {
+      const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+        api: api(),
+        printerId: "bar",
+        printerName: "Bar",
+      });
+      await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+      await userEvent.keyboard("412.30");
+      const root = el.shadowRoot!;
+      const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="counted"]',
+      )!;
+      await field.updateComplete;
+      expect(field.hasAttribute("data-centered-amount")).toBe(true);
+      const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
+      expect(parseFloat(getComputedStyle(typed).fontSize)).toBeGreaterThanOrEqual(40);
+      const label = root.querySelector("[data-amount-entry-label]")!;
+      expect(label.textContent).toBe("Count all the cash in the drawer");
+      const labelBox = label.getBoundingClientRect();
+      const fieldBox = field.getBoundingClientRect();
+      const hint = root.querySelector("#count-note")!.getBoundingClientRect();
+      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
+      const body = root.querySelector(".content")!.getBoundingClientRect();
+      expect(labelBox.bottom).toBeLessThanOrEqual(fieldBox.top + 0.5);
+      expect(
+        Math.abs(labelBox.left + labelBox.width / 2 - (fieldBox.left + fieldBox.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      expect(hint.top).toBeGreaterThanOrEqual(fieldBox.bottom - 0.5);
+      expect(pad.top).toBeGreaterThan(hint.bottom);
+      expect(body.bottom - pad.bottom).toBeLessThanOrEqual(16);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
 
 it("draws the closed tick as the shared success mark, at the drawer close's own size", async () => {
   setLocale("en-GB");

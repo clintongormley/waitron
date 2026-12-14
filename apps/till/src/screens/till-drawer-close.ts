@@ -22,7 +22,11 @@ import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { compactPadWidth } from "../widgets/numeric-pad.js";
-import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
+import {
+  amountEntry,
+  centeredAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type DrawerCloseApi = Pick<
@@ -56,6 +60,7 @@ function describeDifference(value: string) {
 export class TillDrawerClose extends LitElement {
   static override styles = [
     typedAmountEntryStyles,
+    centeredAmountEntryStyles,
     baseStyles,
     firstReadNoticeStyles,
     formMessageStyles,
@@ -140,8 +145,17 @@ export class TillDrawerClose extends LitElement {
       }
 
       .amount-entry {
-        display: grid;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
         gap: var(--wt-space-2);
+      }
+
+      .amount-entry .blind-note {
+        text-align: center;
+      }
+
+      .amount-entry > till-numeric-pad {
         margin-block-start: auto;
       }
 
@@ -433,6 +447,7 @@ export class TillDrawerClose extends LitElement {
       value: this.input,
       error,
       compact: true,
+      centered: true,
       disabled: this.busy,
       change: (event) => this.#changeAmount(event.detail.value),
       keydown: (event) =>
@@ -449,8 +464,9 @@ export class TillDrawerClose extends LitElement {
         aria-label=${label}
         aria-describedby="count-note"
       >
+        ${entry.label} ${entry.field}
         <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
-        ${entry.field} ${entry.pad}
+        ${entry.pad}
       </div>
     `;
   }
