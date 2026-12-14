@@ -141,6 +141,12 @@ it("names the round of dishes in the Galician Counter refresh refusal", () => {
   );
 });
 
+it("names the missing receiving desk in a Galician department transfer refusal", () => {
+  expect(codeMessage("department_transfer.desk_unavailable", "gl-ES")).toBe(
+    "Ese departamento non ten ningún mostrador dispoñible para recibir a conta.",
+  );
+});
+
 it("distinguishes this box from the main box the till follows in Galician", () => {
   expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
     "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",
