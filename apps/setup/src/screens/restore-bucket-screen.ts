@@ -103,7 +103,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property() invalidField?: BucketField;
   /** When the old server last wrote to its bucket (`restore.stream_source_live`). */
   @property() liveSince?: string;
-  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`). */
+  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   @property({ attribute: false }) venue?: RestoredVenue;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
@@ -187,13 +187,10 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.venueConfirmed =
         this.venue !== undefined && this.request?.venueConfirmed === this.venue.taxId;
     }
-    if (
-      this.#oldBoxLine.sync(
-        this.#askingOldBox,
-        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-      )
-    )
-      this.feedback.attempted = false;
+    this.#oldBoxLine.sync(
+      this.#askingOldBox,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -286,17 +283,21 @@ export class SetupRestoreBucketScreen extends LitElement {
     return this.#askingOldBox && !this.oldBoxGone;
   }
 
+  get #oldBoxMarked(): boolean {
+    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+  }
+
   get #venueUnconfirmed(): boolean {
     return this.#venue !== undefined && !this.venueConfirmed;
   }
 
-  get #incomplete(): boolean {
+  #incomplete(oldBoxCounts = true): boolean {
     return (
       requiredBucketFields.some((field) => this.#missing(field)) ||
       this.masterKey === "" ||
       !this.acknowledged ||
       this.recoveryInvalid ||
-      this.#oldBoxUnanswered ||
+      (oldBoxCounts && this.#oldBoxUnanswered) ||
       this.#venueUnconfirmed
     );
   }
@@ -304,7 +305,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   #restore(): void {
     this.feedback.press("refusal");
     this.#oldBoxLine.press();
-    if (this.#incomplete) {
+    if (this.#incomplete()) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
@@ -414,7 +415,7 @@ export class SetupRestoreBucketScreen extends LitElement {
             ? t("restore.check.master_key")
             : undefined;
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete;
+    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
     const fieldErrors = new Map(
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
     );
@@ -422,7 +423,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       ...fieldErrors.values(),
       keyError ?? (this.feedback.attempted && this.masterKey === ""),
       acknowledgeInvalid,
-      refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+      refused === "oldBoxGone" || this.#oldBoxMarked,
       refused === "venueConfirmed" || (this.feedback.attempted && this.#venueUnconfirmed),
       refused !== undefined &&
         refused !== "masterKey" &&
@@ -482,7 +483,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       ${oldBoxQuestion({
         ...oldBox,
         checked: this.oldBoxGone,
-        invalid: this.feedback.attempted && this.#oldBoxUnanswered,
+        invalid: this.#oldBoxMarked,
         refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
         onChange: (checked) => {
           this.oldBoxGone = checked;
@@ -532,12 +533,19 @@ export class SetupRestoreBucketScreen extends LitElement {
               (folder): folder is string => typeof folder === "string",
             );
           }
-          if (error?.code === "restore.stream_source_live")
-            this.previewLiveSince =
-              typeof error.params?.lastChangeAt === "string"
-                ? error.params.lastChangeAt
-                : undefined;
-          if (error?.code === "restore.stream_source_unchecked") this.previewLiveUnknown = true;
+          if (
+            error?.code === "restore.stream_source_live" &&
+            typeof error.params?.lastChangeAt === "string"
+          ) {
+            this.previewLiveSince = error.params.lastChangeAt;
+            this.previewLiveUnknown = false;
+          } else if (
+            error?.code === "restore.stream_source_live" ||
+            error?.code === "restore.stream_source_unchecked"
+          ) {
+            this.previewLiveSince = undefined;
+            this.previewLiveUnknown = true;
+          }
         }}
       ></setup-recovery-copy>
       ${this.#renderVenue(refused)}

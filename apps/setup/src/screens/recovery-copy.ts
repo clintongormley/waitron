@@ -338,9 +338,15 @@ export class SetupRecoveryCopy extends LitElement {
       if (current() && !this.#endIfSetupConflict(cause)) {
         const error = cause as ApiError | undefined;
         const field = error?.params?.field;
+        // The backup location page asks its old-box question for these; its red line says why.
+        const oldBoxQuestion =
+          bucket !== undefined &&
+          (error?.code === "restore.stream_source_live" ||
+            error?.code === "restore.stream_source_unchecked");
         // File and bucket restores take the copy's own environment; only Cloud refuses one.
-        this.error =
-          error?.code === "restore.manifest_invalid"
+        this.error = oldBoxQuestion
+          ? undefined
+          : error?.code === "restore.manifest_invalid"
             ? error.params?.reason === "unsupported"
               ? "unsupported"
               : "manifest"

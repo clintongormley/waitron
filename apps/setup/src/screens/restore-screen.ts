@@ -79,7 +79,7 @@ export class SetupRestoreScreen extends LitElement {
   @property() invalidField?: RestoreField;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
-  /** Set by the shell from `restore.stream_source_unchecked`. */
+  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
@@ -154,13 +154,10 @@ export class SetupRestoreScreen extends LitElement {
       this.oldBoxGone = this.request.oldBoxGone;
       this.#scope?.changed();
     }
-    if (
-      this.#oldBoxLine.sync(
-        this.#askingOldBox,
-        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-      )
-    )
-      this.feedback.attempted = false;
+    this.#oldBoxLine.sync(
+      this.#askingOldBox,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -248,13 +245,17 @@ export class SetupRestoreScreen extends LitElement {
     return this.#askingOldBox && !this.oldBoxGone;
   }
 
-  get #incomplete(): boolean {
+  get #oldBoxMarked(): boolean {
+    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+  }
+
+  #incomplete(oldBoxCounts = true): boolean {
     return (
       this.file === undefined ||
       this.masterKey === "" ||
       !this.acknowledged ||
       this.recoveryInvalid ||
-      this.#oldBoxUnanswered
+      (oldBoxCounts && this.#oldBoxUnanswered)
     );
   }
 
@@ -263,7 +264,7 @@ export class SetupRestoreScreen extends LitElement {
     this.#oldBoxLine.press();
     this.previewRefusal = undefined;
     const file = this.file;
-    if (file === undefined || this.#incomplete) {
+    if (file === undefined || this.#incomplete()) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
@@ -281,7 +282,7 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete;
+    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(
@@ -314,7 +315,7 @@ export class SetupRestoreScreen extends LitElement {
             fileError,
             keyError,
             this.feedback.attempted && !this.acknowledged,
-            this.feedback.attempted && this.#oldBoxUnanswered,
+            this.#oldBoxMarked,
             refused !== undefined && refused !== "file" && refused !== "masterKey",
           ].filter(Boolean).length + this.recoveryInvalidCount,
         ),
@@ -417,7 +418,7 @@ export class SetupRestoreScreen extends LitElement {
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,
         checked: this.oldBoxGone,
-        invalid: this.feedback.attempted && this.#oldBoxUnanswered,
+        invalid: this.#oldBoxMarked,
         onChange: (checked) => {
           this.oldBoxGone = checked;
         },

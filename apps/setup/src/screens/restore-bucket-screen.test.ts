@@ -44,6 +44,32 @@ async function bottomOf(el: SetupRestoreBucketScreen): Promise<string> {
   await actions.updateComplete;
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
+/** The Review backup panel's own red line; "" when there is none. */
+async function reviewLineOf(el: SetupRestoreBucketScreen): Promise<string> {
+  const copy = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "setup-recovery-copy")!;
+  await copy.updateComplete;
+  const actions = copy.shadowRoot!.querySelector<
+    HTMLElement & { updateComplete: Promise<unknown> }
+  >("wt-form-actions")!;
+  await actions.updateComplete;
+  return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
+}
+/** Presses Review backup with the box refusing it with `error`; returns once the question shows. */
+async function reviewRefusedWith(el: SetupRestoreBucketScreen, error: object): Promise<void> {
+  const copy = q<HTMLElement & { api: object; updateComplete: Promise<unknown> }>(
+    el,
+    "setup-recovery-copy",
+  )!;
+  Object.assign(copy.api, {
+    previewBucketRestore: async () => {
+      throw error;
+    },
+  });
+  await copy.updateComplete;
+  copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await el.updateComplete;
+}
 /** The messages shown under the fields, in page order: the screen's own paragraphs, and each
  * shared field's `error`. */
 function fieldMessages(el: SetupRestoreBucketScreen): string[] {
@@ -231,6 +257,77 @@ describe("SetupRestoreBucketScreen", () => {
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
+    const restore = q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!;
+    expect(restore.disabled).toBe(false);
+    restore.click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+  });
+
+  it("when the question appears at Review an earlier press's field errors stay", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    fillBucket(el);
+    await el.updateComplete;
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+    await reviewRefusedWith(el, {
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: new Date(2026, 11, 12, 20, 14).toISOString() },
+    });
+    expect(q(el, "#acknowledge-error")?.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
+    expect(q(el, "[data-test=acknowledge]")!.getAttribute("aria-invalid")).toBe("true");
+    expect(q(el, "#old-box-gone-error")).toBeNull();
+  });
+
+  it.each([
+    [
+      { code: "restore.stream_source_live", params: { lastChangeAt: "2026-12-12T19:14:00.000Z" } },
+      `The old box wrote to its backup location at ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
+    ],
+    [
+      { code: "restore.stream_source_unchecked", params: { reason: "bucket" } },
+      "The box could not check whether the old box still writes to its backup location.",
+    ],
+    [
+      { code: "restore.stream_source_live", params: {} },
+      "The box could not check whether the old box still writes to its backup location.",
+    ],
+  ])("a Review refused with %o says only what the box found", async (error, sentence) => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    fillBucket(el);
+    await el.updateComplete;
+    await reviewRefusedWith(el, error);
+    expect(await bottomOf(el)).toBe(sentence);
+    expect(await reviewLineOf(el)).toBe("");
+  });
+
+  it("any other Review refusal keeps the review's own line", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    fillBucket(el);
+    await el.updateComplete;
+    const copy = q<HTMLElement & { api: object; updateComplete: Promise<unknown> }>(
+      el,
+      "setup-recovery-copy",
+    )!;
+    Object.assign(copy.api, {
+      previewBucketRestore: async () => {
+        throw { code: "restore.something_else" };
+      },
+    });
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(async () =>
+      expect(await reviewLineOf(el)).toBe("Couldn't review this backup."),
+    );
+    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
   });
 
   it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
@@ -321,6 +418,11 @@ describe("SetupRestoreBucketScreen", () => {
     expect(line).toContain(localTime("2026-09-23T11:58:00.000Z", "absolute")!);
     expect(line).toContain("2026");
     expect(line).not.toContain("2026-09-23T11:58:00.000Z");
+    const time = q(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLTimeElement>(
+      "[data-error] time",
+    )!;
+    expect(time.dateTime).toBe("2026-09-23T11:58:00.000Z");
+    expect(time.textContent).toBe(localTime("2026-09-23T11:58:00.000Z", "absolute"));
   });
 
   it("comes back from a refusal with the owner's entries kept", async () => {

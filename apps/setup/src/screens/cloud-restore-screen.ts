@@ -84,7 +84,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
-  /** Set by the shell from `restore.stream_source_unchecked`. */
+  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   @state() private acknowledged = false;
   @state() private masterKey = "";
@@ -143,13 +143,10 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
-    if (
-      this.#oldBoxLine.sync(
-        this.#asksOldBoxNow,
-        (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-      )
-    )
-      this.feedback.attempted = false;
+    this.#oldBoxLine.sync(
+      this.#asksOldBoxNow,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -210,9 +207,16 @@ export class SetupCloudRestoreScreen extends LitElement {
     return this.#askingOldBox && !this.oldBoxGone;
   }
 
-  get #incomplete(): boolean {
+  get #oldBoxMarked(): boolean {
+    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+  }
+
+  #incomplete(oldBoxCounts = true): boolean {
     return (
-      !this.acknowledged || this.masterKey === "" || this.recoveryInvalid || this.#oldBoxUnanswered
+      !this.acknowledged ||
+      this.masterKey === "" ||
+      this.recoveryInvalid ||
+      (oldBoxCounts && this.#oldBoxUnanswered)
     );
   }
 
@@ -227,7 +231,7 @@ export class SetupCloudRestoreScreen extends LitElement {
         return;
       this.feedback.press();
       this.#oldBoxLine.press();
-      if (this.#incomplete) {
+      if (this.#incomplete()) {
         this.feedback.dismiss("refusal");
         void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
         return;
@@ -271,7 +275,8 @@ export class SetupCloudRestoreScreen extends LitElement {
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.reviewing || this.reviewed || notice === "fixed";
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
-    const fieldsInvalid = Boolean(approved) && this.feedback.attempted && this.#incomplete;
+    const fieldsInvalid =
+      Boolean(approved) && this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const previewKeyName = refusedKeyName(this.previewKeyRefusal);
@@ -296,7 +301,7 @@ export class SetupCloudRestoreScreen extends LitElement {
               [
                 keyError,
                 acknowledgeInvalid,
-                refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+                refused === "oldBoxGone" || this.#oldBoxMarked,
                 refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
               ].filter(Boolean).length + this.recoveryInvalidCount,
             )
@@ -475,7 +480,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                           liveSince: this.liveSince,
                           liveUnknown: this.liveUnknown,
                           checked: this.oldBoxGone,
-                          invalid: this.feedback.attempted && this.#oldBoxUnanswered,
+                          invalid: this.#oldBoxMarked,
                           refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
                           onChange: (checked) => {
                             this.oldBoxGone = checked;

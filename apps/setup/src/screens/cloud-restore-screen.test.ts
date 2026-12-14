@@ -458,9 +458,20 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     expect(await bottomOf(el)).toBe(
       `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
     );
+    expect((await bottomElement(el))!.querySelector<HTMLTimeElement>("time")!.dateTime).toBe(
+      liveSince,
+    );
     expect(fieldMessages(el)).toEqual([]);
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+    const restore = q(el, "[data-test=restore]") as HTMLElement & { disabled: boolean };
+    expect(restore.disabled).toBe(false);
+    restore.click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
@@ -479,6 +490,29 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
       "Confirm that the old box is switched off for good.",
     );
     expect(await bottomOf(el)).toBe("1 field is not valid.");
+  });
+
+  it("a new approval of the same snapshot clears the tick's error with the page's others", async () => {
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+      liveUnknown: true,
+    });
+    await tick(el, "[data-test=acknowledge]");
+    await reviewBackup(el);
+    const restore = () => q(el, "[data-test=restore]") as HTMLElement & { disabled: boolean };
+    restore().click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    el.view = { ...el.view!, requestId: "be9c200d-d6ae-4dad-8895-e5eb50fa8ea4" };
+    await el.updateComplete;
+    expect(fieldMessages(el)).toEqual([]);
+    expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+    expect(await bottomOf(el)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
+    expect(restore().disabled).toBe(false);
   });
 
   it("names when the old server last wrote, and restores only once the owner says it is gone", async () => {

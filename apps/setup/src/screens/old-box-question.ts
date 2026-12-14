@@ -24,18 +24,21 @@ export const oldBoxStyles = css`
 export function oldBoxSentence(opts: {
   liveSince: string | undefined;
   liveUnknown: boolean;
-}): string | null {
-  if (opts.liveSince !== undefined)
-    return format("old_box.wrote_at", {
-      time: localTime(opts.liveSince, "absolute") ?? opts.liveSince,
-    });
+}): TemplateResult | string | null {
+  if (opts.liveSince !== undefined) {
+    const local = localTime(opts.liveSince, "absolute");
+    if (local === null) return format("old_box.wrote_at", { time: opts.liveSince });
+    const [before, after] = t("old_box.wrote_at").split("{time}");
+    return html`${before}<time datetime=${opts.liveSince}>${local}</time>${after}`;
+  }
   return opts.liveUnknown ? t("old_box.unchecked") : null;
 }
 
 /**
  * The server refused because the old server may still be writing to its bucket
- * (`restore.stream_source_live`, `liveSince`) or because that could not be checked
- * (`restore.stream_source_unchecked`, `liveUnknown`). Renders the one required tick that lets the
+ * (`restore.stream_source_live` with a time, `liveSince`) or because that could not be checked
+ * (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time;
+ * `liveUnknown`). Renders the one required tick that lets the
  * owner go on; nothing when neither is set. What the box found goes on the screen's red line
  * (`oldBoxSentence`). The calling screen includes `tickListStyles`.
  */
@@ -126,27 +129,34 @@ export function focusOldBoxQuestion(root: ShadowRoot): void {
 export class OldBoxLine {
   #shown = false;
   #answered = false;
+  #pressed = false;
   #appeared = false;
 
-  /**
-   * Call from `willUpdate`. Returns true when the question has just appeared, which is a refusal
-   * the person has not pressed against yet.
-   */
-  sync(shown: boolean, refused: boolean): boolean {
+  /** Call from `willUpdate`. */
+  sync(shown: boolean, refused: boolean): void {
     const appeared = shown && !this.#shown;
     this.#shown = shown;
-    if (appeared) this.#answered = false;
+    if (appeared) {
+      this.#answered = false;
+      this.#pressed = false;
+    }
     if (shown && refused) this.#answered = true;
     this.#appeared ||= appeared && !this.#answered;
-    return appeared;
   }
 
   press(): void {
-    if (this.#shown) this.#answered = true;
+    if (!this.#shown) return;
+    this.#answered = true;
+    this.#pressed = true;
+  }
+
+  /** Whether a press was made since the question last appeared; an earlier press never marks its tick. */
+  get pressed(): boolean {
+    return this.#pressed;
   }
 
   /** The red line: `sentence` while the question shows and nothing newer answers. */
-  line<T>(sentence: string | null, other: T): T | string {
+  line<T>(sentence: TemplateResult | string | null, other: T): T | TemplateResult | string {
     return this.#shown && (!this.#answered || !other) && sentence !== null ? sentence : other;
   }
 

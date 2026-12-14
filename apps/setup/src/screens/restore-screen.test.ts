@@ -232,6 +232,29 @@ describe("SetupRestoreScreen", () => {
     expect(fieldMessages(el)).toEqual([]);
   });
 
+  it.each(["restore.stream_source_live", "restore.stream_source_unchecked"])(
+    "a file's review refused with %s keeps the panel's general refusal, as this page asks no question at Review",
+    async (code) => {
+      const api = new SetupApi("", async () =>
+        Response.json(
+          { error: { code, params: { lastChangeAt: "2026-12-12T19:14:00.000Z" } } },
+          { status: 409 },
+        ),
+      );
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+      await fill(el, { file: true, masterKey: true, acknowledge: true });
+      const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+      await copy.updateComplete;
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const panelError = () =>
+        (copy.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string })
+          .error;
+      await expect.poll(panelError).not.toBe("");
+      expect(panelError()).toBe("Couldn't review this backup.");
+      expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+    },
+  );
+
   it("has no environment field and sends none", async () => {
     const previews: Record<string, unknown>[] = [];
     const api = new SetupApi("", async (_input, init) => {
@@ -586,9 +609,21 @@ describe("SetupRestoreScreen", () => {
     expect(await bottomOf(el)).toBe(
       `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
     );
+    expect(
+      q(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLTimeElement>("[data-error] time")!
+        .dateTime,
+    ).toBe(liveSince);
     expect(fieldMessages(el)).toEqual([]);
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+    const restore = q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!;
+    expect(restore.disabled).toBe(false);
+    restore.click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
