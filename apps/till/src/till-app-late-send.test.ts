@@ -1835,6 +1835,7 @@ describe("counter pay", () => {
     };
     emit(sheet.querySelector("till-party-allergy-dialog")!, "allergy-confirm", { patch });
     await flush(el, 3);
+    expect(sheet.activeElement).toBe(sheet.querySelector("[data-allergy-add]"));
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
     await flush(el, 3);
     const reopened = sheet.querySelector("till-party-allergy-dialog")!;
@@ -2413,6 +2414,7 @@ describe("counter pay of a partly paid order", () => {
     expect(editor.shadowRoot!.querySelector("wt-input")).toBeTruthy();
     emit(editor, "allergy-cancel", {});
     await flush(el, 3);
+    expect(first.activeElement).toBe(first.querySelector("[data-allergy-add]"));
     first.querySelector<HTMLElement>("[data-allergy-none]")!.click();
     await flush(el, 3);
     first.querySelector<HTMLElement>(".check-actions wt-button[variant=link]")!.click();

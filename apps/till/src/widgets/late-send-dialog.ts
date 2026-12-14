@@ -249,7 +249,7 @@ export class TillLateSendDialog extends LitElement {
   @state() private agreed = false;
   readonly #feedback = new FormFeedback(this);
 
-  @state() private editingAllergy = false;
+  @state() private allergyStep: "initial" | "editing" | "returned" = "initial";
 
   #allergyQuestion(check: SendCheck) {
     return html`<div>
@@ -266,10 +266,11 @@ export class TillLateSendDialog extends LitElement {
         ></wt-choice-tile>
         <wt-choice-tile
           data-allergy-add
+          ?data-sheet-start=${this.allergyStep === "returned"}
           .label=${t("allergy.add")}
           .selected=${check.patch?.party?.answer === "allergies"}
           @click=${() => {
-            this.editingAllergy = true;
+            this.allergyStep = "editing";
           }}
         ></wt-choice-tile>
       </div>
@@ -278,7 +279,7 @@ export class TillLateSendDialog extends LitElement {
 
   #sheet(check: SendCheck) {
     const savedGuests = check.allergy?.snapshot?.answer === "allergies";
-    if (check.allergy && (this.editingAllergy || (savedGuests && !check.patch)))
+    if (check.allergy && (this.allergyStep === "editing" || (savedGuests && !check.patch)))
       return html`<till-party-allergy-dialog
         mode="check"
         .view=${check.allergy}
@@ -286,7 +287,7 @@ export class TillLateSendDialog extends LitElement {
         scopeKey="counter-pay"
         @allergy-cancel=${() => {
           if (savedGuests) return this.#emit("wt-late-send-cancelled");
-          this.editingAllergy = false;
+          this.allergyStep = "returned";
         }}
         @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
           check.patch = event.detail.patch;
@@ -295,7 +296,7 @@ export class TillLateSendDialog extends LitElement {
               return this.#emit("wt-late-send-agreed");
             this.requestUpdate();
           }
-          this.editingAllergy = false;
+          this.allergyStep = "returned";
         }}
       ></till-party-allergy-dialog>`;
     const name = check.label?.trim() ?? "";
