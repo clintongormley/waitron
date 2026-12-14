@@ -63,21 +63,23 @@ export class AlertRow extends LitElement {
       }
       /* Each part after the first carries its dot in the space before its words, and the line
          starts that space's width before its box, which clips it: a part that wraps takes its dot
-         to the next line's start, out of sight, so no line starts or ends with a dot. */
+         to the next line's start, out of sight, so no line starts or ends with a dot. The space is
+         about as wide as "· " in the small text, so parts sit as far apart as written ones. */
       .details {
+        --alert-row-dot-space: calc(var(--wt-space-2) - var(--wt-space-1) / 4);
         display: block;
         max-inline-size: 100%;
         overflow-x: clip;
       }
       .parts {
         display: block;
-        margin-inline-start: calc(-1 * var(--wt-space-2));
+        margin-inline-start: calc(-1 * var(--alert-row-dot-space));
       }
       .part {
         display: inline-block;
         position: relative;
         max-inline-size: 100%;
-        padding-inline-start: var(--wt-space-2);
+        padding-inline-start: var(--alert-row-dot-space);
         overflow-wrap: break-word;
       }
       .dot {
