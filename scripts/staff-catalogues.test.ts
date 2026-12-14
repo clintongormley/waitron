@@ -317,6 +317,29 @@ const tillHoursAndDrawerCodes = Object.fromEntries(
   ),
 );
 
+function tillScheduleAndTransfers(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(schedule|department_transfer)\./.test(key)),
+  );
+}
+
+const tillScheduleAndTransferCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(swap\.(not_permitted|return_shift_not_owned|shift_unavailable|not_acceptable|not_found)|shift\.not_found|absence\.overlaps|department_transfer\.desk_unavailable)$/.test(
+      code,
+    ),
+  ),
+);
+
+it.each([
+  ["ca-ES", "Canvis de torn que m’ofereixen", "Introdueix el motiu del rebuig."],
+  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Introduïx el motiu del rebuig."],
+])("uses regional shift offer and transfer reason wording in %s", (locale, offers, reason) => {
+  expect(tillText("schedule.swaps_title", locale)).toBe(offers);
+  expect(tillText("department_transfer.reason_required", locale)).toBe(reason);
+  expect(tillHelpText("help.more.transfers", locale)).toContain("traspàs");
+});
+
 const tillCorrectionCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(deferred_close|invoice_correction|invoice_delivery|customer_change|give_back|tender_refund)\.|^(bill|payment|tender)\.refund_|^bill\.(not_closed|reopened|closed_at_zero)$|^sale\.(correction_|reissue_not_admitted$)|^fiscal\.credit_not_admitted$/.test(
@@ -792,6 +815,18 @@ const topics: {
     english: localizedCodeText(tillHoursAndDrawerCodes, "en"),
     base: localizedCodeText(tillHoursAndDrawerCodes, "ca-ES"),
     overrides: localizedCodeText(tillHoursAndDrawerCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till schedule and department transfers",
+    english: tillScheduleAndTransfers(tillEnglish),
+    base: tillScheduleAndTransfers(tillCatalogues["ca-ES"]),
+    overrides: tillScheduleAndTransfers(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till schedule and department transfer refusals",
+    english: localizedCodeText(tillScheduleAndTransferCodes, "en"),
+    base: localizedCodeText(tillScheduleAndTransferCodes, "ca-ES"),
+    overrides: localizedCodeText(tillScheduleAndTransferCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till payment correction and delivery refusals",

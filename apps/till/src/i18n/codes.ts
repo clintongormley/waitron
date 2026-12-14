@@ -270,6 +270,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "department_transfer.desk_unavailable": {
     en: "That department has no usable receiving desk.",
     es: "Ese departamento no tiene un mostrador receptor disponible.",
+    "ca-ES": "Aquest departament no té cap taulell receptor disponible.",
+    "ca-ES-valencia": "Este departament no té cap mostrador receptor disponible.",
   },
   "copied_bill.unanswered": {
     en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
@@ -1541,30 +1543,44 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "swap.not_permitted": {
     en: "You can only offer your own shifts and accept swaps offered to you",
     es: "Solo puedes ofrecer tus propios turnos y aceptar los cambios que te ofrezcan",
+    "ca-ES": "Només pots oferir els teus torns i acceptar els canvis que t’ofereixin.",
+    "ca-ES-valencia": "Només pots oferir els teus torns i acceptar els canvis que t’oferisquen.",
   },
   "swap.return_shift_not_owned": {
     en: "The shift offered in return is not that colleague's.",
     es: "El turno ofrecido a cambio no es de ese compañero.",
+    "ca-ES": "El torn que s’ofereix a canvi no és d’aquest company o companya.",
+    "ca-ES-valencia": "El torn que s’oferix a canvi no és d’este company o companya.",
   },
   "swap.shift_unavailable": {
     en: "The rota for this shift is being changed.",
     es: "El cuadrante de este turno se está modificando.",
+    "ca-ES": "S’està modificant l’horari d’aquest torn.",
+    "ca-ES-valencia": "S’està modificant l’horari d’este torn.",
   },
   "swap.not_acceptable": {
     en: "That swap can no longer be accepted",
     es: "Ese cambio ya no se puede aceptar",
+    "ca-ES": "Aquest canvi de torn ja no es pot acceptar.",
+    "ca-ES-valencia": "Este canvi de torn ja no es pot acceptar.",
   },
   "swap.not_found": {
     en: "That swap could not be found",
     es: "No se ha encontrado ese cambio de turno",
+    "ca-ES": "No s’ha trobat aquest canvi de torn.",
+    "ca-ES-valencia": "No s’ha trobat este canvi de torn.",
   },
   "shift.not_found": {
     en: "That shift could not be found",
     es: "No se ha encontrado ese turno",
+    "ca-ES": "No s’ha trobat aquest torn.",
+    "ca-ES-valencia": "No s’ha trobat este torn.",
   },
   "absence.overlaps": {
     en: "You already have time off that overlaps those dates",
     es: "Ya tienes una ausencia que se solapa con esas fechas",
+    "ca-ES": "Ja tens una absència que coincideix amb aquestes dates.",
+    "ca-ES-valencia": "Ja tens una absència que coincidix amb estes dates.",
   },
   // The two card reader paths (the counter's card collect and the bill pay dialog) show
   // `card_reader.not_set_up` for the reader's own `device.forbidden_action` (action `pay`).

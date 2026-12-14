@@ -1,9 +1,9 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const sent: DepartmentTransfer = {
@@ -246,9 +246,27 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
   );
 });
 
-it.each(["restaurant", "deli"])(
-  "a department refusal names the chosen field only when its carried id is %s",
-  async (departmentId) => {
+it.each([
+  ["en", "restaurant", "Destination department", "That department has no usable receiving desk."],
+  ["en", "deli", "Destination department", "That department has no usable receiving desk."],
+  [
+    "ca-ES",
+    "restaurant",
+    "Departament de destinació",
+    "Aquest departament no té cap taulell receptor disponible.",
+  ],
+  [
+    "ca-ES-valencia",
+    "restaurant",
+    "Departament de destinació",
+    "Este departament no té cap mostrador receptor disponible.",
+  ],
+])(
+  "a department refusal names the chosen field in %s only when its carried id is %s",
+  async (locale, departmentId, label, message) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
     const api = new TillApi("", async (_, init) =>
       init?.method === "POST"
         ? json(
@@ -284,17 +302,18 @@ it.each(["restaurant", "deli"])(
           .error,
       ).not.toBe(""),
     );
-    const field = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=destinationDepartmentId]",
     )!;
-    if (departmentId === "restaurant")
-      expect(field.error).toBe("That department has no usable receiving desk.");
+    expect(field.label).toBe(label);
+    expect(field.shadowRoot!.textContent).toContain("Restaurant");
+    if (departmentId === "restaurant") expect(field.error).toBe(message);
     else {
       expect(field.error).toBe("");
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
           .error,
-      ).toBe("That department has no usable receiving desk.");
+      ).toBe(message);
     }
   },
 );

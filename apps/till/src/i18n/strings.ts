@@ -18,6 +18,10 @@ import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
 import { catalanRecovery, galicianRecovery, valencianRecovery } from "./strings/recovery.js";
 import {
+  catalanScheduleAndTransfers,
+  valencianScheduleAndTransfers,
+} from "./strings/schedule-and-transfers.js";
+import {
   catalanTableAllergies,
   galicianTableAllergies,
   valencianTableAllergies,
@@ -6191,6 +6195,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "ca-ES": {
     ...hoursViewCatalan,
     ...catalanHoursAndDrawer,
+    ...catalanScheduleAndTransfers,
     ...catalanSignInAndShell,
     ...catalanRecovery,
     ...catalanFloor,
@@ -6205,6 +6210,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "ca-ES-valencia": {
     ...hoursViewValencian,
     ...valencianHoursAndDrawer,
+    ...valencianScheduleAndTransfers,
     ...valencianSignInAndShell,
     ...valencianRecovery,
     ...valencianFloor,

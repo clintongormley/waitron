@@ -883,6 +883,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
   labels, the box’s startup waiting, public handover and restore clock pages, Dashboard Returned
   invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
+  The till’s My schedule and Department transfers wording is also staged in both languages.
   Dashboard Box status has staged Wi-Fi, checked shutdown and automatic upgrade controls.
   Check the shared restore clock window in both previews before enabling them.
   Before offering Galician, finish the staged Till wording and C125 release checks.

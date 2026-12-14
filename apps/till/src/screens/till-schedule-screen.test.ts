@@ -252,8 +252,8 @@ describe("till-schedule-screen", () => {
 
   it.each([
     ["es-ES", ["Solicitada", "Aprobada", "Rechazada"]],
-    ["ca-ES", ["Requested", "Approved", "Rejected"]],
-    ["ca-ES-valencia", ["Requested", "Approved", "Rejected"]],
+    ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"]],
+    ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"]],
   ])("shows time-off statuses in %s", async (locale, labels) => {
     const previous = currentLocale();
     try {
