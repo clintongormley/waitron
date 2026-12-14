@@ -1,4 +1,5 @@
 import "./errors.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { type Database, withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { ClosedZoneConfirmation } from "@waitron/module";
@@ -366,6 +367,7 @@ export async function abandonHeldOrder(
     if (locked === undefined || locked.status !== "open") {
       throw new AppError("working_order.not_open", { workingOrderId: id });
     }
+    await refuseReopenedBills(tx, [id]);
     await requireOrderBillEditor(tx, id, authority);
     await refusePaymentInFlight(tx, [id]);
     await refuseBillHoldingMoney(tx, [id]);

@@ -1,5 +1,6 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
   withTransaction,
@@ -383,6 +384,7 @@ export async function lockPlacedOrder(
           .from(workingOrders)
           .where(eq(workingOrders.id, id))
       : [read];
+  if (locked?.status === "open") await refuseReopenedBills(tx, [id]);
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
