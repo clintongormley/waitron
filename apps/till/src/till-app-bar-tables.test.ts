@@ -329,7 +329,7 @@ const browser = (el: TillApp) =>
   tableOrder(el)!.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser");
 const draft = (el: TillApp) => tableOrder(el)!.draftStore!;
 const unsentRow = (tableName: string) =>
-  page.getByRole("button", { name: new RegExp(`Not sent.*${tableName}`) });
+  page.getByRole("button", { name: new RegExp(`^${tableName}\\b.*Not sent`) });
 
 /** Table shortcuts use brackets for the table on screen and ✎ for unsent dishes. */
 function bar(el: TillApp): string[] {
@@ -1042,7 +1042,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
       if (changeView.query() !== null) await changeView.click();
       await vi.waitFor(() => expect(barButton(el, "t4")).toBeNull());
       if (view === "list") {
-        await page.getByRole("button", { name: /Not sent.*T4/ }).click({ timeout: 1_000 });
+        await page.getByRole("button", { name: /^T4\b.*Not sent/ }).click({ timeout: 1_000 });
       } else if (view === "tray") {
         floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
       } else {
