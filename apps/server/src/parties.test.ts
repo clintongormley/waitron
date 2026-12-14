@@ -1100,7 +1100,6 @@ describe("a merged party's invoiced bill, collected at the till (spec §12 item 
       dining: "eat_in",
       diningChoice: "none",
       reopened: false,
-      changedSinceLastClose: false,
       closedReceipt: {
         number: listed.invoiceNumber,
         at: expect.any(String),

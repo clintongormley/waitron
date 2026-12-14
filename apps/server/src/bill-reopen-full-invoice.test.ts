@@ -185,7 +185,7 @@ describe("the change since a full invoice was last closed", () => {
     );
   });
 
-  it("reads as changed on the till's bill read of a bill whose receipt was made into one", async () => {
+  it("reads as reopened on the till's bill read of a bill whose receipt was made into one", async () => {
     const { billId, invoiceId } = await madeFullInvoice();
     await expectReopenedAs(billId, invoiceId);
     const [bill] = await venue.db
@@ -200,7 +200,7 @@ describe("the change since a full invoice was last closed", () => {
       (read.json as unknown as Record<string, unknown>[]).find(
         (row) => row.workingOrderId === billId,
       ),
-    ).toMatchObject({ reopened: true, changedSinceLastClose: true });
+    ).toMatchObject({ reopened: true });
   });
 });
 

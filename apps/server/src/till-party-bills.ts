@@ -11,7 +11,7 @@ import type { TradingContext } from "./trading-context.js";
  * amount, whether a booking's payment waits at the party, and each bill's reopening. */
 export async function readTillPartyBills(
   tx: Transaction,
-  deps: Pick<TillApiDeps, "bookingPayments" | "clock" | "backend">,
+  deps: Pick<TillApiDeps, "bookingPayments" | "clock">,
   cfg: TradingContext,
   log: Logger,
   partyId: string,
@@ -28,9 +28,7 @@ export async function readTillPartyBills(
     ));
   const reopen = await readPartyBillReopen(
     tx,
-    deps,
-    cfg,
-    log,
+    deps.clock,
     read.map((bill) => bill.workingOrderId),
   );
   return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) => ({

@@ -213,11 +213,9 @@ export interface PartyBill {
    * at a table with two or more unpaid bills, and absent when the box could not price them. A bill
    * this device has just switched away from holds Pay's figure for it until the next bills read. */
   unsentAmount?: string;
-  /** The bill was reopened and has not closed again. The box always sends this and the next two
-   * flags; they are optional here so the screens' bill fixtures need not name them. */
+  /** The bill was reopened and has not closed again. The box always sends this and
+   * `reopenNeedsRectify`; they are optional here so the screens' bill fixtures need not name them. */
   reopened?: boolean;
-  /** Closing the reopened bill now would file a change; false on a bill not reopened. */
-  changedSinceLastClose?: boolean;
   /** The newest document filed for the bill: its receipt or full invoice, or the latest correction
    * of it; absent while none is filed. `filed` when the day close issued it. */
   closedReceipt?: {

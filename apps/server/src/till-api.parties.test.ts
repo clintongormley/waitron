@@ -820,7 +820,6 @@ describe("GET /api/parties/:id/bills", () => {
         dining: "eat_in",
         diningChoice: "none",
         reopened: false,
-        changedSinceLastClose: false,
         reopenNeedsRectify: false,
       },
     ]);

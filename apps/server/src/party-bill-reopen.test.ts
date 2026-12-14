@@ -84,8 +84,8 @@ async function readOf(party: Party, app: Hono = venue.app) {
   const bill = (read.json as unknown as Record<string, unknown>[]).find(
     (row) => row.workingOrderId === party.tabId,
   )!;
-  const { reopened, changedSinceLastClose, closedReceipt, reopenNeedsRectify } = bill;
-  return { reopened, changedSinceLastClose, closedReceipt, reopenNeedsRectify };
+  const { reopened, closedReceipt, reopenNeedsRectify } = bill;
+  return { reopened, closedReceipt, reopenNeedsRectify };
 }
 
 /** The number and time of sale `saleId`, as a closed receipt names them. */
@@ -230,18 +230,25 @@ async function statementsToRead(billIds: string[]): Promise<number> {
   return inTx(venue, async (tx) => {
     const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
     try {
-      await readPartyBillReopen(
-        tx,
-        { clock: venue.clock, backend: venue.backend },
-        venue.cfg,
-        () => {},
-        billIds,
-      );
+      await readPartyBillReopen(tx, venue.clock, billIds);
       return prepare.mock.calls.length;
     } finally {
       prepare.mockRestore();
     }
   });
+}
+
+/** Every statement the venue database prepares or runs while answering the party's bill read. */
+async function statementsOfBillRead(party: Party): Promise<string[]> {
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  const exec = vi.spyOn(DatabaseSync.prototype, "exec");
+  try {
+    await readOf(party);
+    return [...prepare.mock.calls, ...exec.mock.calls].map(([text]) => String(text));
+  } finally {
+    prepare.mockRestore();
+    exec.mockRestore();
+  }
 }
 
 describe("the till's bill read of a bill's reopening", () => {
@@ -250,7 +257,6 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect(await readOf(party)).toEqual({
       reopened: false,
-      changedSinceLastClose: false,
       closedReceipt: undefined,
       reopenNeedsRectify: false,
     });
@@ -261,7 +267,6 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect(await readOf(party)).toEqual({
       reopened: false,
-      changedSinceLastClose: false,
       closedReceipt: {
         ...(await documentOf(await ownSale(party.tabId))),
         how: "printed",
@@ -284,7 +289,6 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect(await readOf(party)).toEqual({
       reopened: true,
-      changedSinceLastClose: false,
       closedReceipt: {
         ...(await documentOf(await ownSale(party.tabId))),
         how: "printed",
@@ -294,13 +298,13 @@ describe("the till's bill read of a bill's reopening", () => {
     });
   });
 
-  it("shows a reopened bill with a dish added as changed, writing nothing", async () => {
+  it("shows a reopened bill with a dish added as reopened, writing nothing", async () => {
     const party = await printedBill("Tarta");
     await reopen(party.tabId);
     await order(party, "Octopus");
     const before = await storedOf(party.tabId);
 
-    expect(await readOf(party)).toMatchObject({ reopened: true, changedSinceLastClose: true });
+    expect(await readOf(party)).toMatchObject({ reopened: true });
 
     expect(await storedOf(party.tabId)).toEqual(before);
   });
@@ -319,16 +323,29 @@ describe("the till's bill read of a bill's reopening", () => {
     expect(bill.discounts).toEqual([expect.objectContaining({ id: expect.any(String) })]);
   });
 
-  it("shows a reopened bill given a discount as changed, writing nothing", async () => {
+  it("shows a reopened bill given a discount as reopened, writing nothing", async () => {
     const party = await printedBill("Tarta", "Croquettes");
     await reopen(party.tabId);
     await tenPercentOff(party.tabId);
     const before = await storedOf(party.tabId);
     expect(before.discounts).not.toEqual([]);
 
-    expect(await readOf(party)).toMatchObject({ reopened: true, changedSinceLastClose: true });
+    expect(await readOf(party)).toMatchObject({ reopened: true });
 
     expect(await storedOf(party.tabId)).toEqual(before);
+  });
+
+  it("reads a reopened bill given a discount without pricing it in a savepoint or writing to it", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await tenPercentOff(party.tabId);
+
+    const statements = await statementsOfBillRead(party);
+
+    expect(statements.filter((text) => /savepoint|release|rollback to/i.test(text))).toEqual([]);
+    expect(
+      statements.filter((text) => /^\s*(insert|update|delete)\b[^;]*\bworking_order/i.test(text)),
+    ).toEqual([]);
   });
 
   it("shows a bill closed again with a dish added as its printed corrected receipt", async () => {
@@ -340,7 +357,6 @@ describe("the till's bill read of a bill's reopening", () => {
 
     expect(await readOf(party)).toEqual({
       reopened: false,
-      changedSinceLastClose: false,
       closedReceipt: { ...(await documentOf(corrective)), how: "printed", corrected: true },
       reopenNeedsRectify: false,
     });

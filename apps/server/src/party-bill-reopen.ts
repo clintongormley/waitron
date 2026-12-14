@@ -8,19 +8,13 @@ import {
   sales,
   type Transaction,
 } from "@waitron/db";
-import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { AppError, earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
-import { ChangeNotWorkedOut, changeSinceLastClose } from "./bill-reopen-change.js";
-import type { Logger } from "./logger.js";
+import type { TrustedClock } from "@waitron/fiscal";
+import { earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
 import { newestDocumentsOf } from "./receipt-version.js";
-import type { TradingContext } from "./trading-context.js";
-import { withWriteUndone } from "./undone-write.js";
 
 export interface PartyBillReopen {
   /** The bill was reopened and has not closed again. */
   reopened: boolean;
-  /** Closing the reopened bill now would file a change; false on a bill not reopened. */
-  changedSinceLastClose: boolean;
   /** The newest document filed for the bill: its receipt or full invoice, or the latest
    * correction of it; absent while none is filed. */
   closedReceipt?: {
@@ -34,16 +28,10 @@ export interface PartyBillReopen {
   reopenNeedsRectify: boolean;
 }
 
-/**
- * {@link PartyBillReopen} of each of `billIds`. Whether a reopened bill changed is what
- * {@link changeSinceLastClose} answers, worked out in a savepoint rolled back, as it writes the
- * bill's discounts into its lines; a bill it refuses, or cannot work out, reads as changed.
- */
+/** {@link PartyBillReopen} of each of `billIds`. */
 export async function readPartyBillReopen(
   tx: Transaction,
-  deps: { clock: TrustedClock; backend: FiscalBackend },
-  cfg: TradingContext,
-  log: Logger,
+  clock: TrustedClock,
   billIds: readonly string[],
 ): Promise<Map<string, PartyBillReopen>> {
   const reopenings = await tx
@@ -88,7 +76,7 @@ export async function readPartyBillReopen(
   const earlier =
     own.length === 0
       ? null
-      : earlierBusinessDayCheck(await readVenueClock(tx), deps.clock.now().instant);
+      : earlierBusinessDayCheck(await readVenueClock(tx), clock.now().instant);
 
   const answers = new Map<string, PartyBillReopen>();
   for (const billId of billIds) {
@@ -98,7 +86,6 @@ export async function readPartyBillReopen(
     const newest = documents.find((doc) => doc.id === version?.newest);
     answers.set(billId, {
       reopened,
-      changedSinceLastClose: reopened && (await changed(tx, deps, cfg, log, billId)),
       ...(newest === undefined
         ? {}
         : {
@@ -130,23 +117,4 @@ function howSent(
     (row) => row.correctiveSaleId === newest.id && row.closedHow === "day_close",
   );
   return dayClosed || newest.source === "business_day_close" ? "filed" : "printed";
-}
-
-async function changed(
-  tx: Transaction,
-  deps: { clock: TrustedClock; backend: FiscalBackend },
-  cfg: TradingContext,
-  log: Logger,
-  billId: string,
-): Promise<boolean> {
-  try {
-    return (await withWriteUndone(tx, () => changeSinceLastClose(tx, deps, cfg, billId))).changed;
-  } catch (error) {
-    if (!(error instanceof AppError) && !(error instanceof ChangeNotWorkedOut)) throw error;
-    log("warn", "bill.change_unread", {
-      billId,
-      errorCode: error instanceof AppError ? error.code : "change_not_worked_out",
-    });
-    return true;
-  }
 }
