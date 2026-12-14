@@ -151,9 +151,9 @@ export const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }
 };
 
 const ORDER: readonly SentSheetAction[] = [
+  "recorded",
   "unserve",
   "change",
-  "recorded",
   "comp",
   "station",
   "bill",
@@ -318,7 +318,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const undoWords = `${t("table.row_served")} · ${t("expo.undo")}`;
   const offered = ORDER.filter(
     (action) =>
-      (action !== "change" || change?.cancelOnly !== true) &&
+      (action !== "change" || (recordedOptions === undefined && change?.cancelOnly !== true)) &&
       (action !== "unserve" || undo === undefined),
   );
   const choices: readonly SentSheetChoice[] =

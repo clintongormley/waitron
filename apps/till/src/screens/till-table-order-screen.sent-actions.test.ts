@@ -73,7 +73,10 @@ function capture(el: TillTableOrderScreen, type: string) {
   el.addEventListener(type, (event) => events.push(event as CustomEvent));
   return events;
 }
-async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScreen> = {}) {
+async function openLine(
+  kind: "held" | "fired" | "served",
+  over: Partial<TillTableOrderScreen> = {},
+) {
   const { el } = await mount({ currentOrders: current(), groups, now, ...over });
   await resizeTestWindow(1280);
   el.style.width = "1280px";
@@ -82,7 +85,7 @@ async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScr
   await panel.updateComplete;
   await (kind === "held"
     ? openSentDetails(panel, "l-flan")
-    : openSentDetails(panel, "l-croq", "served"));
+    : openSentDetails(panel, "l-croq", kind));
   await el.updateComplete;
   await panel.updateComplete;
   return el;
@@ -168,6 +171,21 @@ it("opens a served dish’s recorded options and lets staff return to its action
   await userEvent.click(rows[0]!.closest("button")!);
   expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("No salt");
   expect(sheetOf(el).querySelector("[data-sent-line-unserve]")).toBeNull();
+  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  await userEvent.click(s(el, "[data-sent-options-back]"));
+  expect(s(el, "[data-sent-line-unserve]")).toBeVisible();
+});
+
+it("shows recorded Options above Undo served for a partly served dish", async () => {
+  const orders = structuredClone(current());
+  orders.groups[0]!.rows[0]!.note = "No salt";
+  const el = await openLine("fired", { currentOrders: orders });
+  const rows = [
+    ...(await openMore(el)).querySelectorAll<WtMenuRow>("[data-sent-action] wt-menu-row"),
+  ];
+  expect(rows.slice(0, 2).map(({ label }) => label)).toEqual(["Options", "Undo served"]);
+  await userEvent.click(rows[0]!.closest("button")!);
+  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("No salt");
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   await userEvent.click(s(el, "[data-sent-options-back]"));
   expect(s(el, "[data-sent-line-unserve]")).toBeVisible();

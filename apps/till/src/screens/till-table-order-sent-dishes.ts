@@ -777,7 +777,7 @@ export class TableOrderSentDishes {
               remove: offers.void ? () => this.#actOnSentLine(pending, "void") : undefined,
             },
       recordedOptions:
-        row.state === "served" && this.billOpen(lead)
+        (row.state === "served" || partlyServed(share)) && this.billOpen(lead)
           ? {
               show: () => this.#recordedOptions(pending, true),
               ...(this.#recordedOptionsFor === pending && {

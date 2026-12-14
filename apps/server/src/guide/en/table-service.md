@@ -754,7 +754,8 @@ such as **Serve 3** serves them all. To serve a particular portion, tap the arro
 tap that portion, then choose **Serve 1**. The sheet also shows the dish's details and actions.
 
 If you mark a dish served by mistake on an open bill, tap its row and choose
-**Undo served**.
+**Undo served**. Once you have served any portion, tap **Options**
+on its sheet to see the recorded choices.
 
 **Move to another bill…**, where offered, opens [**Move dishes**](table-service.md#move-dishes)
 with the dish or group selected. **Discount…** and **Cancel…** let you choose how many dishes to

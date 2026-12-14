@@ -225,7 +225,11 @@ describe("removing a draft dish from its sheet", () => {
     await userEvent.click(step(el, 1, -1));
     await settled(el);
     const pane = controls(el, 1)!;
-    expect(pane.textContent).toContain(fill(es["action.remove_named"], { label: "Flan" }));
+    const openingQuestionMark = "\u00bf";
+    const removeLabel = fill(es["action.remove_named"], { label: "Flan" });
+    expect(pane.querySelector("[data-sheet-question]")?.textContent?.trim()).toBe(
+      `${openingQuestionMark}${removeLabel}?`,
+    );
     await userEvent.click(pane.querySelector("[data-sent-change-back]")!);
     await settled(el);
     expect(stepper(el, 1)?.value).toBe(1);

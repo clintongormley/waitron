@@ -222,7 +222,6 @@ export class OpenDraftRow implements ReactiveController {
         ?.openLineDetails(line, { note, group: group?.lines });
     };
     if (this.sheet && this.#confirmRemove === line && remove?.allowed) {
-      const label = fill(t("action.remove_named"), { label: name });
       return html`<div slot=${slot} data-draft-open=${index}>
         ${sentStepBack("data-sent-change-back", name, () => {
           this.#confirmRemove = undefined;
@@ -230,7 +229,7 @@ export class OpenDraftRow implements ReactiveController {
         })}
         ${sentChangeQuestion(
           null,
-          `${label}?`,
+          fill(t("action.remove_question"), { label: name }),
           html`<wt-answer-row
             data-draft-remove-confirm
             tone="danger"

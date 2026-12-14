@@ -796,7 +796,8 @@ Para servir una porción concreta, toca la flecha que sigue al precio, toca la p
 **Servir 1**. La hoja también muestra los detalles del plato y sus acciones.
 
 Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
-elige **Deshacer servido**.
+elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opciones**
+en su hoja para ver las opciones registradas.
 
 **Mover a otra cuenta…**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
 con el plato o el grupo seleccionado. **Descuento…** y **Cancelar…** te dejan elegir cuántos platos

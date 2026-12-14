@@ -9,6 +9,7 @@ export const galicianOrderEntry = {
   "action.pay_and_send": "Cobra e envía",
   "action.remove": "Retira",
   "action.remove_named": "Retira {label}",
+  "action.remove_question": "Retirar {label}?",
   "action.send": "Envía",
   "basket_refresh.blocked": "Non se pode cobrar con estes pratos",
   "basket_refresh.blocked_send": "Agora non están dispoñibles. Quedan no pedido sen enviar.",
