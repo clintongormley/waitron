@@ -352,3 +352,24 @@ it("hides its unreachable panel while the page shows one, not a failure of its o
   expect(el.retryConnectionRead()).toBeUndefined();
   expect(listCopiedBills).toHaveBeenCalledTimes(3);
 });
+
+it("does not say there are no bills while the page's panel stands for its failed read", async () => {
+  setLocale("en-GB");
+  const listCopiedBills = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" });
+  const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
+    api: stubApi({ listCopiedBills }),
+    connectionShown: true,
+  });
+  await vi.waitFor(() => expect(table(el).loading).toBe(false));
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(table(el).readError).toBeUndefined();
+  expect(table(el).shadowRoot!.textContent).not.toContain(en["copied_bills.empty"]);
+  await el.retryConnectionRead();
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(table(el).shadowRoot!.textContent).toContain(en["copied_bills.empty"]);
+});

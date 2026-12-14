@@ -233,7 +233,7 @@ export class CopiedBillsList extends LitElement {
         .rowKey=${(row: CopiedBillRow) => row.billId}
         .loading=${this.loading}
         .loadingMessage=${t("copied_bills.loading")}
-        .emptyMessage=${t("copied_bills.empty")}
+        .emptyMessage=${this.error === null ? t("copied_bills.empty") : ""}
         .readError=${
           this.error === null || (this.connectionShown && isUnreachableReadError(this.error.error))
             ? undefined

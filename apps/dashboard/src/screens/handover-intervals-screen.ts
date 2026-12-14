@@ -367,7 +367,7 @@ export class HandoverIntervalsScreen extends LitElement {
           .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
           .loading=${this.invoiceLoading}
           .loadingMessage=${t("returned_invoices.loading")}
-          .emptyMessage=${t("returned_invoices.empty")}
+          .emptyMessage=${this.invoiceError === null ? t("returned_invoices.empty") : ""}
           .readError=${
             this.invoiceError && !(intervalsUnreachable && invoicesUnreachable)
               ? {

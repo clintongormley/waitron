@@ -770,3 +770,47 @@ it("moves keyboard focus from Try again to the page's heading once the intervals
   expect(heading?.textContent).toBe(en["handover_intervals.title"]);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
 });
+
+it("does not say a list is empty when its read failed and the page's one panel stands for it", async () => {
+  setLocale("en-GB");
+  const unreachable = { code: "connection.failed" };
+  const listHandoverIntervals = vi
+    .fn()
+    .mockRejectedValueOnce(unreachable)
+    .mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" });
+  const listReturnedInvoices = vi
+    .fn()
+    .mockRejectedValueOnce(unreachable)
+    .mockResolvedValue(noInvoices);
+  const listCopiedBills = vi
+    .fn()
+    .mockRejectedValueOnce(unreachable)
+    .mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" });
+  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
+    api: {
+      listHandoverIntervals,
+      listReturnedInvoices,
+      listCopiedBills,
+    } as unknown as DashboardApi,
+  });
+  await vi.waitFor(async () => {
+    await drawn(el);
+    expect(panelsOn(el)).toEqual([1, 0, 0]);
+  });
+  const sentences = () => pageTables(el).map((table) => table.shadowRoot!.textContent ?? "");
+  const [intervalsText, invoicesText, billsText] = sentences();
+  expect(intervalsText).not.toContain(en["handover_intervals.empty"]);
+  expect(invoicesText).not.toContain(en["returned_invoices.empty"]);
+  expect(billsText).not.toContain(en["copied_bills.empty"]);
+
+  await userEvent.click(
+    pageTables(el)[0]!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!,
+  );
+  await vi.waitFor(async () => {
+    await drawn(el);
+    const [intervals, invoices, bills] = sentences();
+    expect(intervals).toContain(en["handover_intervals.empty"]);
+    expect(invoices).toContain(en["returned_invoices.empty"]);
+    expect(bills).toContain(en["copied_bills.empty"]);
+  });
+});
