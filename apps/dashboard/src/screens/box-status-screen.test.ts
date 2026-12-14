@@ -2743,6 +2743,36 @@ describe("couldn't-load panels across the page's reads", () => {
   const retryOf = (node: Element | null) =>
     node?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
   const unreachableText = () => readStateCopy(currentLocale()).unreachable;
+  const notice = (el: BoxStatusScreen) => panel(el)?.querySelector<HTMLElement>(".first-read-notice") ?? null;
+  const opacity = (node: Element) => Number(getComputedStyle(node).opacity);
+  /** DESIGN.md "Couldn't load": over content already on screen the panel floats, with a shadow,
+   * and the content kept under it is greyed. */
+  const expectFloatsOverGreyedRows = (el: BoxStatusScreen) => {
+    const floating = notice(el)!;
+    expect(getComputedStyle(floating).position).toBe("absolute");
+    expect(getComputedStyle(floating).boxShadow).not.toBe("none");
+    const rows = q(el, "ul.rows")!;
+    const at = floating.getBoundingClientRect();
+    expect(at.top).toBeLessThan(rows.getBoundingClientRect().bottom);
+    expect(at.bottom).toBeGreaterThan(q(el, "[data-test=legend]")!.getBoundingClientRect().top);
+    for (const kept of [q(el, "[data-test=legend]")!, rows, q(el, "[data-test=fillers]")!])
+      expect(opacity(kept)).toBeLessThan(1);
+  };
+
+  it("floats the panel over the kept rows, greyed, when a later read of the box fails", async () => {
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const api = stubApi({ getBoxHealth });
+    const { el } = await mount(api);
+    expect(opacity(q(el, "ul.rows")!)).toBe(1);
+    getBoxHealth.mockRejectedValueOnce({ code: "server.internal" });
+    api.liveData.refresh();
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    expect(qa(el, "ul.rows > li")).toHaveLength(7);
+    expectFloatsOverGreyedRows(el);
+    retryOf(panel(el))!.click();
+    await expect.poll(() => panel(el)).toBeNull();
+    expect(opacity(q(el, "ul.rows")!)).toBe(1);
+  });
 
   it("keeps a refused press's line beside the one panel when the box cannot be reached, and Try again recovers", async () => {
     const getBoxHealth = vi.fn().mockResolvedValue(health());
@@ -2764,6 +2794,10 @@ describe("couldn't-load panels across the page's reads", () => {
     await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
     expect(text(panel(el)?.querySelector("[role=alert]") ?? null)).toBe(unreachableText());
     expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+    expectFloatsOverGreyedRows(el);
+    expect(q(el, "p.error[role=alert]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      notice(el)!.getBoundingClientRect().top,
+    );
 
     retryOf(panel(el))!.click();
     await expect.poll(() => panel(el)).toBeNull();
@@ -2851,6 +2885,9 @@ describe("couldn't-load panels across the page's reads", () => {
     await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
     expect(text(panel(el)?.querySelector("[role=alert]") ?? null)).toBe(unreachableText());
     expect(qa(el, "ul.rows > li")).toHaveLength(7);
+    // The rows were read fresh, so nothing on the page is kept from a failed read.
+    expect(getComputedStyle(notice(el)!).position).not.toBe("absolute");
+    expect(opacity(q(el, "ul.rows")!)).toBe(1);
     retryOf(panel(el))!.click();
     await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
     expect(qa(el, "[data-first-read-retry]")).toHaveLength(0);

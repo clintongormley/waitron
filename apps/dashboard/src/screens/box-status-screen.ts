@@ -770,7 +770,8 @@ export class BoxStatusScreen extends LitElement {
     if (health === null) return nothing;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
-    return html`
+    return html`<div class="health">
+      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
@@ -817,12 +818,11 @@ export class BoxStatusScreen extends LitElement {
             </p>`
       }
       <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
-    `;
+    </div>`;
   }
 
   /** The press's refusal and the page's read panel: a read's failure never replaces the refusal. */
   #renderError(): TemplateResult {
-    const outage = this.#outage();
     const refused = this.actionError;
     return html`${
       refused === null
@@ -831,13 +831,22 @@ export class BoxStatusScreen extends LitElement {
             ${refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused)}
           </p>`
     }
-    ${
-      outage === undefined && !this.failingReads.has("getBoxHealth")
-        ? nothing
-        : html`<div class="load-error" data-test="load-error">
-            ${dashboardReadNotice(outage ?? this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"))}
-          </div>`
-    }`;
+    ${this.#keptUnderPanel() ? nothing : this.#renderPanel(true)}`;
+  }
+
+  #renderPanel(inline: boolean): TemplateResult | typeof nothing {
+    const outage = this.#outage();
+    return outage === undefined && !this.failingReads.has("getBoxHealth")
+      ? nothing
+      : html`<div class="load-error" data-test="load-error">
+          ${dashboardReadNotice(outage ?? this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"), false, inline)}
+        </div>`;
+  }
+
+  /** Whether the rows on screen are from before the box's read failed, so the page's panel floats
+   * over them and they are greyed. */
+  #keptUnderPanel(): boolean {
+    return this.health !== null && this.failingReads.has("getBoxHealth") && !this.#healthPending;
   }
 
   /** The first failed read's error when several failed because the box cannot be reached. */

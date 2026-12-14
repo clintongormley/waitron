@@ -135,6 +135,15 @@ export const boxStatusStyles = css`
   .load-error {
     margin: 0 0 var(--wt-space-4);
   }
+  .health {
+    position: relative;
+  }
+  .health > [data-test="load-error"] {
+    margin: 0;
+  }
+  .health:has(> [data-test="load-error"]) > :not(.load-error) {
+    opacity: var(--wt-opacity-disabled);
+  }
   .box-network,
   .box-upgrades,
   .box-restart {
