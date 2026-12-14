@@ -16,6 +16,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { reopenBill } from "./bill-reopen.js";
 import { requestBill } from "./bill-request.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { createPartyBill } from "./parties.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
@@ -522,12 +523,20 @@ describe("cancelling it", () => {
     await credited(bill, await print(bill), "R5");
   });
 
-  it("no receipt and 5.00 paid: refused, and cancels once it is given back", async () => {
+  it("no receipt and 5.00 paid: cancels and waits, filing nothing, and the refund ends it with no sale", async () => {
     const bill = await nothingServed();
     const giveBack = await payFive(bill);
-    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    const before = (await records()).length;
+    expect(await post(bill, await requestFor(bill))).toEqual({
+      status: 200,
+      body: { state: "open", departures: [] },
+    });
+    expect(await statusOf(venue, bill.tabId)).toBe("open");
+    expect(await billsOfParty(venue, bill.partyId)).toEqual([bill.tabId]);
     await giveBack();
-    expect((await cancelled(bill)).filed).toEqual([]);
+    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+    expect(await billsOfParty(venue, bill.partyId)).toHaveLength(2);
+    expect(await records(before)).toEqual([]);
   });
 
   async function tipping() {
@@ -535,7 +544,7 @@ describe("cancelling it", () => {
     onTestFinished(() => setTipsForTest(venue.db, false));
   }
 
-  it("a payment given back without its tip: shows the tip, and is refused while it is held", async () => {
+  it("a payment given back without its tip: shows the tip, and cancels and waits while it is held", async () => {
     await tipping();
     const bill = await nothingServed();
     const { shown } = await read(bill);
@@ -544,7 +553,15 @@ describe("cancelling it", () => {
     const view = await read(bill);
     expect(view).toMatchObject({ paid: "0.00", tips: "1.00", refusal: null });
     expect(view.shown).not.toBe(shown);
-    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    const before = (await records()).length;
+    expect(await post(bill, await requestFor(bill))).toEqual({
+      status: 200,
+      body: { state: "open", departures: [] },
+    });
+    expect(await records(before)).toEqual([]);
+    expect(await statusOf(venue, bill.tabId)).toBe("open");
+    expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
+    expect(await billsOfParty(venue, bill.partyId)).toEqual([bill.tabId]);
   });
 
   it("a full invoice and 5.00 held: one R1 at once, printed as the invoice was, then the refund ends it", async () => {

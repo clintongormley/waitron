@@ -58,7 +58,7 @@ export const STORED_WAY_CHANGED: ReadonlySet<string> = new Set([
   "order.dining_fixed",
 ]);
 
-/** A draft save naming a bill that has left its party's open bills: merged away (`tab.not_open`) or
+/** A draft save naming a bill that has left its party's open bills: merged away or cancelled (`tab.not_open`) or
  * moved to another table (`bill.other_party`). */
 export const BILL_LEFT_REFUSALS: ReadonlySet<string> = new Set([
   "tab.not_open",

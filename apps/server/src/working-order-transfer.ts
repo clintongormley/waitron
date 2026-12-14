@@ -34,6 +34,7 @@ import {
   type DiscountMove,
 } from "./bill-discounts-moves.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
+import { CANCELLED } from "./cancelled-bill.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
 import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
@@ -114,6 +115,7 @@ export async function moveOrderLines(
       status: workingOrders.status,
       orderNumber: workingOrders.orderNumber,
       dining: workingOrders.dining,
+      cancelled: CANCELLED,
     })
     .from(workingOrders)
     .where(or(eq(workingOrders.id, fromTabId), eq(workingOrders.id, toTabId)));
@@ -122,7 +124,7 @@ export async function moveOrderLines(
   if (from === undefined || from.status !== "open") {
     throw new AppError("tab.not_open", { tabId: fromTabId });
   }
-  if (to === undefined || to.status !== "open") {
+  if (to === undefined || to.status !== "open" || to.cancelled) {
     throw new AppError("tab.not_open", { tabId: toTabId });
   }
   // A line is rated by its order's way, so a move across ways would change a sent line's rate.

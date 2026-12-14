@@ -116,14 +116,15 @@ export async function recordUnpaidDeparture(
   if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
+  if (await isCancelled(tx, req.billId))
+    throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
 
   const { saleId, amountDue: due } =
     issued ?? (await issueOwing(tx, deps, cfg, bill, reading, operator.personId));
   const owed = await stillOwedOnIssuedBill(tx, req.billId, due);
   const standing = issuedBillStanding(due, owed);
   if (standing === "overpaid") throw new AppError("bill.overpaid", { workingOrderId: req.billId });
-  // A cancelled bill owing nothing can still hold a card's tip to give back.
-  if (standing === "nothing_owed" || (await isCancelled(tx, req.billId)))
+  if (standing === "nothing_owed")
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   return leaveUnpaid(tx, deps, cfg, {
     bill,

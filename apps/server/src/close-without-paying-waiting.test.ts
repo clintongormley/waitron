@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
-import { orderAmendments, refunds, saleSettlements, sales, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  orderAmendments,
+  refunds,
+  saleSettlements,
+  sales,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { filedInvoiceOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -11,10 +19,12 @@ import { findPaymentByBillPayment } from "@waitron/payments";
 import { getBillBalance } from "./bill-balance.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { readBillEditState } from "./bill-editing.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueAdvanceIfOwed, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { readBillsOfParties } from "./parties.js";
+import { printerLookup } from "./receipt-print.js";
+import { storedDeviceOrigin } from "./request-config.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -23,17 +33,19 @@ import {
   seatedWith,
   send,
   statusOf,
+  tartaByReaderBody,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
+import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { deferredCloseKit, refusal as refusalOf } from "./testing/deferred-close-fixture.js";
+import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { insertContextlessLines } from "./testing/working-order.test-support.js";
 
-// A printed table bill with nothing served, cancelled while its guests' money is still held: it is
-// credited to zero at once, and waits until the last of the money has been given back.
 let venue: BillVenue;
 
 useVenueDb({
@@ -82,18 +94,19 @@ async function partyRevision(partyId: string) {
   return row!.revision;
 }
 
+const printing = async ({ partyId, tabId }: Bill) =>
+  send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/end-meal`, {
+    billId: tabId,
+    expectedPartyRevision: await partyRevision(partyId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+    submissionId: randomUUID(),
+    printAnyway: true,
+  });
+
 /** Prints the bill, answering its receipt. */
-async function print({ partyId, tabId }: Bill) {
-  await ok(
-    send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/end-meal`, {
-      billId: tabId,
-      expectedPartyRevision: await partyRevision(partyId),
-      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
-      submissionId: randomUUID(),
-      printAnyway: true,
-    }),
-  );
-  return (await inTx(venue, (tx) => readOrderInvoice(tx, tabId)))!.id;
+async function print(bill: Bill) {
+  await ok(printing(bill));
+  return (await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId)))!.id;
 }
 
 const closePath = (bill: Bill) => `/api/bills/${bill.tabId}/close-without-paying`;
@@ -266,6 +279,255 @@ describe("a printed bill cancelled while its guests' money is held", () => {
   });
 });
 
+/** A bill holding these payments, cancelled with no receipt: it stays open, holding them. */
+async function unprinted(...payments: Pay[]) {
+  const bill = await nothingServed();
+  const ids: string[] = [];
+  for (const payment of payments) ids.push(await pay(bill, payment));
+  const [{ productId }] = await venue.db
+    .select({ productId: workingOrderLines.productId })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, bill.tabId))
+    .limit(1);
+  const before = recordCount();
+  await cancel(bill);
+  await expectUnprintedWaiting(bill);
+  return { bill, ids, before, productId: productId! };
+}
+
+async function expectUnprintedWaiting(bill: Bill) {
+  expect(await statusOf(venue, bill.tabId)).toBe("open");
+  expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
+  expect((await familyBills(bill)).map((row) => row.workingOrderId)).toEqual([bill.tabId]);
+}
+
+/** The bill ended with no receipt, nothing filed since `before`, and its table has a new empty bill. */
+async function expectEndedUnsold(bill: Bill, before: number) {
+  expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+  expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
+  expect(recordCount()).toBe(before);
+  const others = (await familyBills(bill)).filter((row) => row.workingOrderId !== bill.tabId);
+  expect(others).toMatchObject([{ status: "open", lines: 0, total: "0.00" }]);
+}
+
+describe("a bill with no receipt cancelled while its guests' money is held", () => {
+  it("waits for each payment back, cash and card, then ends with no receipt", async () => {
+    const { bill, ids, before } = await unprinted(
+      { amount: "5.00" },
+      { amount: "3.00", method: "reader" },
+    );
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    await expectUnprintedWaiting(bill);
+    await giveBack(bill, ids[1]!, { applied: "3.00", overpaid: true });
+    await expectEndedUnsold(bill, before);
+  });
+
+  it("waits for a card's tip left behind, then ends when it goes back alone", async () => {
+    const tipped = { amount: "5.00", tip: "1.00", method: "manual" } as const;
+    const { bill, ids, before } = await unprinted(tipped);
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true, manualConfirmed: true });
+    await expectUnprintedWaiting(bill);
+    await giveBack(bill, ids[0]!, { tip: "1.00", manualConfirmed: true });
+    await expectEndedUnsold(bill, before);
+  });
+
+  // Every route refuses to put a dish on a cancelled bill, so it is inserted.
+  it("issues nothing at a refund that leaves a dish on it exactly paid", async () => {
+    const { bill, ids, before, productId } = await unprinted(
+      { amount: "5.00" },
+      { amount: "1.50" },
+    );
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId]));
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    await expectUnprintedWaiting(bill);
+    expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
+    expect(recordCount()).toBe(before);
+  });
+
+  it("issues no advance for a payment asking for its own receipt", async () => {
+    const { bill, ids, before, productId } = await unprinted({ amount: "0.50" });
+    await inTx(venue, async (tx) => {
+      await insertContextlessLines(tx, bill.tabId, [productId]);
+      const [payment] = await tx.select().from(billPayments).where(eq(billPayments.id, ids[0]!));
+      const origin = storedDeviceOrigin(payment!);
+      const deps = { ...venue, admission: testTradingAdmission() };
+      const printers = printerLookup(tx, origin);
+      // The database refuses the choice on a stored payment, so only the row handed in carries it.
+      const asked = { ...payment!, ownReceipt: true, invoiceType: "F2" as const };
+      await issueAdvanceIfOwed(tx, deps, { ...venue.cfg, origin }, asked, printers, undefined);
+    });
+    expect(recordCount()).toBe(before);
+  });
+
+  it("is refused while a card paying for some of its dishes is at the reader", async () => {
+    const bill = await nothingServed();
+    venue.card.stallNextCollect();
+    const itemsPath = `/api/working-orders/${bill.tabId}/item-payments`;
+    const items = await tartaByReaderBody(venue, bill.tabId, "10.00");
+    expect((await send(venue.app, venue.cookie, "POST", itemsPath, items)).json).toMatchObject({
+      payment: { outcome: "timeout" },
+    });
+    const { shown } = await ok(send(venue.app, venue.cookie, "GET", closePath(bill)));
+    const request = await cancelRequest(bill, shown);
+    expect(await send(venue.app, venue.cookie, "POST", closePath(bill), request)).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight" },
+    });
+    expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(false);
+  });
+});
+
+describe("a cancelled bill waiting for its refunds takes nothing new", () => {
+  const cancelled = (bill: Bill) => ({
+    code: "bill.nothing_outstanding",
+    params: { workingOrderId: bill.tabId },
+  });
+  const closed = (bill: Bill) => ({ code: "tab.not_open", params: { tabId: bill.tabId } });
+  const linesOf = (billId: string) =>
+    venue.db
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId))
+      .orderBy(workingOrderLines.lineNo);
+
+  it("no round sent to it", async () => {
+    const { bill, before } = await unprinted({ amount: "5.00" });
+    const sending = send(venue.app, venue.cookie, "POST", `/api/parties/${bill.partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.tabId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: await partyRevision(bill.partyId),
+      groups: [
+        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "fire" },
+      ],
+    });
+    expect(await sending).toEqual({ status: 409, json: closed(bill) });
+    expect(await linesOf(bill.tabId)).toEqual([]);
+    expect(recordCount()).toBe(before);
+  });
+
+  const tarta = () => [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+  const editOf = (bill: Bill) => inTx(venue, (tx) => readBillEditState(tx, bill.tabId));
+  const saves = {
+    basket: async (bill: Bill) => {
+      const [held] = await venue.db
+        .select({ revision: workingOrders.revision, dining: workingOrders.dining })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.tabId));
+      return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${bill.tabId}`, {
+        ...held,
+        expectedEdit: await editOf(bill),
+        lines: tarta(),
+      });
+    },
+    draft: async (bill: Bill) =>
+      send(venue.app, venue.cookie, "PUT", `/api/parties/${bill.partyId}/drafts`, {
+        billId: bill.tabId,
+        draftId: null,
+        revision: 0,
+        expectedEdit: await editOf(bill),
+        lines: tarta(),
+      }),
+  };
+
+  it.each(["basket", "draft"] as const)(
+    "no %s saved to it, so its last refund ends it",
+    async (kind) => {
+      const { bill, ids, before } = await unprinted({ amount: "5.00" });
+      expect(await saves[kind](bill)).toEqual({ status: 409, json: closed(bill) });
+      await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+      await expectEndedUnsold(bill, before);
+    },
+  );
+
+  it("no dishes merged or moved onto it, so nothing is filed", async () => {
+    const bill = await nothingServed();
+    const command = async () => ({
+      operatorId: venue.operatorId,
+      expectedPartyRevision: await partyRevision(bill.partyId),
+    });
+    const [, croquettes] = await linesOf(bill.tabId);
+    const split = await command();
+    const { billId: other } = await inTx(venue, (tx) =>
+      moveDishes(tx, venue.cfg, bill.tabId, null, [croquettes!.id], split),
+    );
+    await pay(bill, { amount: "5.00" });
+    const before = recordCount();
+    await cancel(bill);
+
+    const moved = (await linesOf(other)).map(({ id }) => id);
+    const asked = await command();
+    await expect(
+      inTx(venue, (tx) => moveDishes(tx, venue.cfg, other, bill.tabId, moved, asked)),
+    ).rejects.toMatchObject(closed(bill));
+    await expect(
+      inTx(venue, (tx) => mergeBills(tx, venue.cfg, bill.tabId, other, asked)),
+    ).rejects.toMatchObject(closed(bill));
+    expect(await linesOf(bill.tabId)).toEqual([]);
+    expect(recordCount()).toBe(before);
+  });
+
+  it("no payment, even with a dish on it owing more than it holds", async () => {
+    const { bill, before, productId } = await unprinted({ amount: "0.50" });
+    await inTx(venue, (tx) => insertContextlessLines(tx, bill.tabId, [productId]));
+    const paying = send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${bill.tabId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "0.50",
+        method: "cash",
+        tendered: "0.50",
+        applied: "0.50",
+        tip: "0.00",
+      },
+    );
+    expect(await paying).toEqual({ status: 409, json: cancelled(bill) });
+    expect(recordCount()).toBe(before);
+  });
+
+  /** An unprinted cancelled bill holding 0.50, with a sent dish of 1.50 put straight onto it. */
+  async function withSentDish() {
+    const held = await unprinted({ amount: "0.50" });
+    await inTx(venue, async (tx) => {
+      await insertContextlessLines(tx, held.bill.tabId, [held.productId]);
+      await tx
+        .update(workingOrderLines)
+        .set({ sentAt: new Date().toISOString() })
+        .where(eq(workingOrderLines.workingOrderId, held.bill.tabId));
+    });
+    return held;
+  }
+
+  it("no receipt from the day close, even with a dish on it owing more than it holds", async () => {
+    const { bill, before } = await withSentDish();
+    expect((await closeBillOnNextDay(venue, bill.tabId)).outcome).toEqual({ kind: "not_due" });
+    expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
+    expect(recordCount()).toBe(before);
+  });
+
+  it.each([
+    ["with a dish on it owing more than it holds", "1.50", withSentDish],
+    [
+      "once printed",
+      "0.00",
+      async () => ({ ...(await waiting({ amount: "5.00" })), before: recordCount() }),
+    ],
+  ] as const)("no Pay later and no Print the bill, %s", async (_, owed, cancelledBill) => {
+    const { bill, before } = await cancelledBill();
+    const kit = deferredCloseKit(venue, "");
+    const payLater = kit.close(await kit.requestFor(bill.tabId, owed, bill.partyId));
+    expect(await refusalOf(payLater)).toMatchObject({
+      code: "deferred_close.ineligible",
+      params: { workingOrderId: bill.tabId, reason: "void" },
+    });
+    expect(await printing(bill)).toEqual({ status: 409, json: closed(bill) });
+    expect(recordCount()).toBe(before);
+  });
+});
+
 describe("a waiting bill that", () => {
   it("was copied to another box ends once staff answer for it, its money already back", async () => {
     const { bill, ids, saleId } = await waiting({ amount: "5.00" });
@@ -360,6 +622,21 @@ describe("a reader card's refund that completes later", () => {
       });
     }
     expect(recordCount()).toBe(before);
+  });
+
+  it.each(["completed", "failed"] as const)("%s, on a bill with no receipt", async (outcome) => {
+    const { bill, ids, before } = await unprinted({ amount: "5.00", method: "reader" });
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    const resend = vi.spyOn(venue.card, "refundResendWindowMs", "get").mockReturnValue(null);
+    try {
+      await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+      await expectUnprintedWaiting(bill);
+      await complete(outcome);
+    } finally {
+      resend.mockRestore();
+    }
+    if (outcome === "failed") await expectUnprintedWaiting(bill);
+    else await expectEndedUnsold(bill, before);
   });
 });
 

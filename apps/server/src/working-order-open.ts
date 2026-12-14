@@ -29,6 +29,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, sql } from "drizzle-orm";
 import { refuseBelowAdvances } from "./bill-advances.js";
+import { refuseCancelledBill } from "./cancelled-bill.js";
 import {
   type CustomItemConfirmation,
   type CustomOrderLine,
@@ -548,6 +549,7 @@ export async function insertTabRound(
   round: PricedTabRound,
   rows: WorkingOrderLineInsert[],
 ): Promise<(FireableLine & { lineNo: number; groupId: string | null })[]> {
+  await refuseCancelledBill(tx, round.tabId);
   const before = await totalBeforeEdit(tx, cfg, round.tabId);
   const inserted: (FireableLine & { lineNo: number; groupId: string | null })[] = [];
   const contextByLine = await VENUE_SERVICE.lineContextColumns(

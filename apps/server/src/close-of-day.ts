@@ -1,4 +1,4 @@
-import { and, count, eq, exists, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, exists, inArray, isNull, not, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   parties,
@@ -26,6 +26,7 @@ import {
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { readBillFigures, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -155,7 +156,7 @@ async function standingAtClose(tx: Transaction, billId: string, due: Decimal) {
 }
 
 /** The bill the close considers once its business day is over: a table bill with lines and a
- * trusted opening time, that no restore or emergency switch left for staff. */
+ * trusted opening time, not cancelled, that no restore or emergency switch left for staff. */
 async function readCloseableBill(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
@@ -173,6 +174,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
         eq(workingOrders.id, billId),
         inArray(workingOrders.status, ["open", "placed"]),
         eq(workingOrders.beforeRestore, false),
+        not(CANCELLED),
       ),
     )
     .groupBy(workingOrders.id);
@@ -251,6 +253,7 @@ async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]
       and(
         inArray(workingOrders.status, ["open", "placed"]),
         eq(workingOrders.beforeRestore, false),
+        not(CANCELLED),
         exists(
           tx
             .select({ id: workingOrderLines.id })

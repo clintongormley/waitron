@@ -72,6 +72,7 @@ import {
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import "./errors.js";
+import { isCancelled } from "./cancelled-bill.js";
 
 export interface DeferredCloseDeps {
   db: Database;
@@ -273,6 +274,7 @@ async function refuseUndeferrableBill(
 ): Promise<typeof sales.$inferSelect | undefined> {
   const billId = order.id;
   const ineligible = (reason: IneligibleReason) => ineligibleBill(billId, reason);
+  if (await isCancelled(tx, billId)) throw ineligible("void");
   await assertBillHasNoUnsent(tx, billId);
   if (
     (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true &&

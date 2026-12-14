@@ -384,7 +384,7 @@ describe("Print the bill", () => {
     await refused(
       end(party, { billId: cancelled, printAnyway: true }),
       cancelled,
-      { code: "bill.nothing_outstanding", params: { workingOrderId: cancelled } },
+      { code: "tab.not_open", params: { tabId: cancelled } },
       "abandoned",
     );
     expect(fiscalRecordCount(venue, cancelled)).toBe(0);

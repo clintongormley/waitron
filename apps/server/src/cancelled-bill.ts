@@ -1,5 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { orderAmendments, workingOrders, type Transaction } from "@waitron/db";
+import { AppError } from "@waitron/shared";
+import "./errors.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import type { Logger } from "./logger.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
@@ -11,13 +13,17 @@ export const CANCELLED = sql<boolean>`exists (select 1 from ${orderAmendments} a
     where cancelled.working_order_id = ${workingOrders}.id
       and cancelled.kind = 'order_cancelled')`.mapWith(Boolean);
 
-/** {@link CANCELLED} for one bill. One still `placed` waits for its guests' money to be given back. */
+/** {@link CANCELLED} for one bill. */
 export async function isCancelled(tx: Transaction, billId: string): Promise<boolean> {
   const [bill] = await tx
     .select({ cancelled: CANCELLED })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   return bill?.cancelled === true;
+}
+
+export async function refuseCancelledBill(tx: Transaction, billId: string): Promise<void> {
+  if (await isCancelled(tx, billId)) throw new AppError("tab.not_open", { tabId: billId });
 }
 
 /** Ends a cancelled bill holding no money, leaving its table a bill. */

@@ -40,7 +40,7 @@ import {
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
-import { endCancelledBill, isCancelled } from "./cancelled-bill.js";
+import { CANCELLED, endCancelledBill, isCancelled } from "./cancelled-bill.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import {
   ORDER_INVOICE_CHOICE,
@@ -133,8 +133,8 @@ export async function latestHeldAcceptance(
   );
 }
 /**
- * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
- * invoice (neither before it nor from it), and the meal less the received money of this payment
+ * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill is not
+ * cancelled and has no invoice (neither before it nor from it), and the meal less the received money of this payment
  * and of the payments received by the time its row was written (each advance by what is left of
  * it) still leaves something owed. Which payments were received by then is read from the order the
  * database wrote them in, never from a clock ({@link receivedBefore}). A flagged payment that paid
@@ -164,6 +164,8 @@ export async function issueAdvanceIfOwed(
   );
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
+  // Not a refusal: money already charged is still stored, and given back later.
+  if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, cfg, payment, printers);
 }
 /**
@@ -242,7 +244,7 @@ interface ReadyBill {
   ownReceived: PaymentRow[];
   held: PaymentMoney[];
   figures: BillFigures;
-  /** Cancelled and credited to zero, with the last of its money given back. */
+  /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
 }
 
@@ -265,6 +267,7 @@ async function readyToIssue(
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
+      cancelled: CANCELLED,
       ...ORDER_INVOICE_CHOICE,
     })
     .from(workingOrders)
@@ -306,8 +309,9 @@ async function readyToIssue(
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
   const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;
-  const cancelled = zero && issued !== undefined && (await isCancelled(tx, workingOrderId));
+  const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
+  if (order.cancelled && !zero) return unpaid;
   if (zero && options.closeZero !== true && !advancesPaidAll && !issuedAfterRefund && !cancelled)
     return unpaid;
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
@@ -389,9 +393,11 @@ async function issueOrSettleWhenFullyPaid(
       (latest, at) => (latest === undefined || at > latest ? at : latest),
       undefined,
     );
-  if (issued !== undefined && found.ready.cancelled) {
-    await settleSale(tx, { saleId: issued.saleId, tenders: [] });
-    await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
+  if (found.ready.cancelled) {
+    if (issued !== undefined) {
+      await settleSale(tx, { saleId: issued.saleId, tenders: [] });
+      await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
+    }
     await endCancelledBill(tx, cfg, { billId: workingOrderId, partyId: order.partyId }, deps.log);
     return { invoice: null, figures };
   }
