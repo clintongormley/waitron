@@ -16,7 +16,7 @@ import { invoiceSeries, openVenueDatabase, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { completeAccountAction, queueAccountMail } from "@waitron/identity";
+import { completeInvitationByCode, queueAccountMail } from "@waitron/identity";
 import { ALL_MODULES } from "./modules.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { formatEnvFile } from "./env-file.js";
@@ -28,7 +28,7 @@ import { runMailPass } from "./mail-sender.js";
 
 describe("queued account mail after a real backup and restore", () => {
   const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
-  it("expires the old reset and sends the still-valid invitation with a working link", async () => {
+  it("expires the old reset and sends the still-valid invitation with a working code", async () => {
     await seedVenue(suite.db);
     await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
     const nodeId = await seedNode(suite.db);
@@ -111,11 +111,12 @@ describe("queued account mail after a real backup and restore", () => {
       try {
         const messages: Array<{ to: string; text: string }> = [];
         const now = new Date("2026-11-09T13:00:00Z");
+        const keyRing = { current: { version: 1, key: Buffer.alloc(32, 17) } };
         await runMailPass({
           db: restored.venue,
           owners: [
             accountActionMail({
-              keyRing: { current: { version: 1, key: Buffer.alloc(32, 17) } },
+              keyRing,
               emailChangeUrl: "https://entry.test",
               venueLocale: "en-GB",
               readTimeZone: async () => "UTC",
@@ -144,15 +145,16 @@ describe("queued account mail after a real backup and restore", () => {
           { person_id: admin!.id, requested_by: null, status: "expired" },
           { person_id: invited!.id, requested_by: admin!.id, status: "sent" },
         ]);
-        const link = new URL(
-          messages[0]!.text.split("\n").find((line) => line.startsWith("https://"))!,
-        );
-        expect(link.origin).toBe("https://entry.test");
+        const text = messages[0]!.text;
+        expect(text).toContain("https://entry.test");
+        const code = /^Code: ([0-9]{6})$/m.exec(text)?.[1];
+        expect(code).toMatch(/^[0-9]{6}$/);
         expect(
           await withTransaction(restored.venue, (tx) =>
-            completeAccountAction(tx, {
-              token: link.searchParams.get("token")!,
-              purpose: "invitation",
+            completeInvitationByCode(tx, {
+              email: "invite@example.test",
+              code: code!,
+              keyRing,
               password: "a replacement password",
               pin: "1357",
               now,

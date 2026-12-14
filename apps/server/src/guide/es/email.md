@@ -100,14 +100,15 @@ En un servidor configurado para enviar registros fiscales de prueba, los encarga
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba
 si activas el correo de Cloud y dejas en blanco el servidor de correo.
 
-Los enlaces de invitación de Cloud vuelven a tu servidor. Ábrelos desde una red que pueda acceder a él. La
+Introduce el código de invitación en **¿Tienes un código?**. Abre el panel desde una red que
+pueda acceder al servidor. La
 invitación de Cloud no incluye tus roles ni el enlace opcional de privacidad del local. Si no
-llega un correo, solicita un enlace o código nuevo; un mensaje anterior aún puede llegar después.
+llega un correo, solicita un código nuevo. Un mensaje anterior aún puede llegar después.
 Si dependes del correo de Cloud y deja de estar disponible, restablece Cloud. Fuera de
 Demostración, también puedes añadir un servidor de correo en **Sistema → Correo**. Si los ajustes
 de correo guardados no funcionan, las invitaciones, los códigos para restablecer contraseñas y
 los códigos de cambio de correo que ya están en cola quedan pendientes. Corrige los ajustes y
-envía otra prueba antes de solicitar un enlace o código nuevo.
+envía otra prueba antes de solicitar un código nuevo.
 
 ## Consulta los fallos de entrega {#delivery-failures}
 

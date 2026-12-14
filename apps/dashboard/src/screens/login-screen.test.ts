@@ -955,9 +955,7 @@ describe("login-screen", () => {
     expect(field(el, "reset-code")).toBeTruthy();
     const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
     expect(notice).toContain("pending@example.test");
-    expect(notice).toContain(
-      "Type the code from it, then choose a password. If it is an invitation, open its link.",
-    );
+    expect(notice).toContain("with a code.");
   });
 
   it("cancels account setup and returns to a blank email form", async () => {
@@ -1371,6 +1369,53 @@ describe("login-screen", () => {
     expect(resend().disabled).toBe(true);
     el.remove();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("sets up the invited account from sign-in without requesting another code", async () => {
+    const completeInvitationByCode = vi
+      .fn()
+      .mockResolvedValue({ personId: "p1", authenticated: true });
+    const api = stubApi({ completeInvitationByCode });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    expect(el.shadowRoot!.querySelector("[data-test=have-code]")).not.toBeNull();
+    click(el, "have-code");
+    await flush(el);
+    expect(field(el, "email")).not.toBeNull();
+    expect(field(el, "reset-code")).not.toBeNull();
+    expect(field(el, "new-password")).not.toBeNull();
+    expect(field(el, "new-pin")).not.toBeNull();
+    input(el, "email", "new@example.test");
+    input(el, "reset-code", " 012 345");
+    input(el, "new-password", "a secure new password");
+    input(el, "new-pin", "4321");
+    pressEnter(el, "new-pin");
+    await flush(el);
+    expect(completeInvitationByCode).toHaveBeenCalledExactlyOnceWith({
+      email: "new@example.test",
+      code: "012345",
+      password: "a secure new password",
+      pin: "4321",
+    });
+    expect(el.shadowRoot!.querySelector("[data-test=skip-passkey]")).not.toBeNull();
+    expect(api.requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("carries the address and resend countdown into invitation setup after a neutral reset", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await openPassword(el, "bea@x.com");
+    click(el, "reset-by-email");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=have-code]")).not.toBeNull();
+    click(el, "have-code");
+    await flush(el);
+
+    expect(field(el, "email").value).toBe("bea@x.com");
+    const resend = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=resend-reset]",
+    )!;
+    expect(resend.shadowRoot!.querySelector("button")!.disabled).toBe(true);
+    expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("bea@x.com");
   });
 
   it("checks the repeated password before asking the box to redeem the email code", async () => {

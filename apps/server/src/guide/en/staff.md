@@ -51,7 +51,11 @@ you hold all its permissions. A person with **No access role** can still sign in
 pages. Role changes leave invitations and password reset codes usable. Save names and contact
 details separately.
 
-To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest link works. If a retry says nothing changed, wait a minute before trying again.
+To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest code works. If a retry says nothing changed, wait a minute before trying again.
+
+To set up an invited account, open the Dashboard on a network that can reach your box.
+Choose **Have a code?** and enter your email and the six-digit invitation code. Choose a password
+for the Dashboard and a PIN for the till. The invitation code lasts 24 hours and works once.
 
 To sign in with a different email address, choose **Change** beside the address on the sign-in screen.
 

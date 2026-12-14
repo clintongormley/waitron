@@ -41,7 +41,7 @@ import {
   startManagementSession,
   loginWithPin,
   queueAccountMail,
-  completeAccountAction,
+  completeInvitationByCode,
   completePasswordResetByCode,
 } from "@waitron/identity";
 import { deviceCookieForTest } from "./testing/enrol.js";
@@ -1287,7 +1287,12 @@ describe("queued account mail at a fresh server start", () => {
         status: "active",
         locale: "en-GB",
       },
-      { displayName: "Restart invited", email: "invite-restart@example.test", status: "pending" },
+      {
+        displayName: "Restart invited",
+        email: "invite-restart@example.test",
+        status: "pending",
+        locale: "en-GB",
+      },
     ]);
     const now = new Date();
     await withTransaction(suite.db, async (tx) => {
@@ -1349,15 +1354,17 @@ describe("queued account mail at a fresh server start", () => {
           ).toMatchObject({ personId: admin!.id });
           continue;
         }
-        const link = new URL(
-          text.split(/\r?\n/).find((line) => line.startsWith("https://entry.test/account"))!,
-        );
-        expect(link.searchParams.get("purpose")).toBe("invitation");
+        expect(text).toContain("https://entry.test");
+        expect(text).toContain("Have a code?");
+        expect(text).not.toContain("/account?");
+        const code = /^Code: ([0-9]{6})\r?$/m.exec(text)?.[1];
+        expect(code).toMatch(/^[0-9]{6}$/);
         expect(
           await withTransaction(suite.db, (tx) =>
-            completeAccountAction(tx, {
-              token: link.searchParams.get("token")!,
-              purpose: "invitation",
+            completeInvitationByCode(tx, {
+              email: "invite-restart@example.test",
+              code: code!,
+              keyRing: loadKeyRing(ctx.env),
               password: "a replacement password",
               pin: "1357",
             }),

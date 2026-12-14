@@ -88,13 +88,14 @@ open Demo's **Email inbox**.
 On a box configured for test filings, managers with an email address can receive certificate
 expiry reminders through test Cloud when Cloud email is on and the box has no mail server.
 
-Cloud invitation links lead back to your box. Open them on a network that can reach it. Cloud's
+Enter your invitation code under **Have a code?** on your Dashboard. Open the Dashboard on a
+network that can reach the box. Cloud's
 invitation does not list your roles or include the venue's optional privacy link. If an email
-does not arrive, request a fresh link or code; an earlier message may still arrive later.
+does not arrive, request a fresh code. An earlier message may still arrive later.
 If you rely on Cloud email and it becomes unavailable, restore Cloud. Outside Demo, you can
 also add a mail server in **System → Email**. If your saved mail settings are unusable,
 queued invitations, password resets and email-change codes wait for working settings. Correct
-the settings and send another test before requesting a fresh link or code.
+the settings and send another test before requesting a fresh code.
 
 ## Check delivery failures {#delivery-failures}
 

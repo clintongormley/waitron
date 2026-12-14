@@ -2088,8 +2088,8 @@ export const en = {
   "login.reset_by_email": "I’ve forgotten my password",
   "login.reset_by_email_hint": "Get a code by email to choose a new password.",
   "login.check_email": "Check your email",
-  "login.reset_sent":
-    "If there is an account for {email}, you’ll receive an email. Type the code from it, then choose a password. If it is an invitation, open its link.",
+  "login.have_code": "Have a code?",
+  "login.reset_sent": "If there is an account for {email}, you’ll receive an email with a code.",
   "login.reset_code": "Code",
   "login.reset_code_required": "Enter the six-digit code",
   "login.reset_code_invalid": "This code is incorrect or no longer valid.",
@@ -7523,8 +7523,8 @@ export const es: Record<StringKey, string> = {
   "login.reset_by_email": "¿Has olvidado tu contraseña?",
   "login.reset_by_email_hint": "Recibe un código por correo para elegir una contraseña nueva.",
   "login.check_email": "Revisa tu correo",
-  "login.reset_sent":
-    "Si hay una cuenta para {email}, recibirás un correo. Escribe el código que contiene y elige una contraseña. Si es una invitación, abre su enlace.",
+  "login.have_code": "¿Tienes un código?",
+  "login.reset_sent": "Si hay una cuenta para {email}, recibirás un correo con un código.",
   "login.reset_code": "Código",
   "login.reset_code_required": "Introduce el código de seis dígitos",
   "login.reset_code_invalid": "Este código no es correcto o ya no es válido.",

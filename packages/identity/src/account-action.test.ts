@@ -19,6 +19,7 @@ import {
   ACCOUNT_ACTION_TTL_MS,
   assertPasswordResetAttemptAvailable,
   completeAccountAction,
+  completeInvitationByCode,
   completePasswordResetByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
@@ -172,6 +173,107 @@ describe("management account actions", () => {
         data: { reason: "account_action_completed" },
       }),
     ]);
+  });
+
+  it("issues the pending invitee a six-digit code valid for 24 hours", async () => {
+    const personId = await seedManager(suite.db, { email: "invitation-code@x.com" });
+    await makePending(personId);
+    const now = new Date("2026-12-14T08:30:00Z");
+    vi.mocked(randomInt).mockImplementationOnce(() => 12345);
+
+    const issued = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING, now }),
+    );
+
+    expect(issued.code).toBe("012345");
+    expect(issued.codeExpiresAt).toBe("2026-12-15T08:30:00.000Z");
+    expect(suite.db.get(sql`select code_hash from account_actions where id=${issued.id}`)).toEqual({
+      code_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    await expect(
+      run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "invitation", now })),
+    ).rejects.toMatchObject({ code: "account_action.invalid" });
+  });
+
+  describe("redeeming invitation codes", () => {
+    const keyRing = TOTP_KEY_RING;
+    const now = new Date("2026-12-14T08:30:00Z");
+    const redeem = (email: string, code: string, at: Date) =>
+      run((tx) =>
+        completeInvitationByCode(tx, {
+          email,
+          code,
+          now: at,
+          keyRing,
+          password: "a new secure password",
+          pin: "4321",
+        }),
+      );
+
+    it("redeems the newest code exactly once before the deadline", async () => {
+      const email = "invite-latest@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await makePending(personId);
+      vi.mocked(randomInt)
+        .mockImplementationOnce(() => 123456)
+        .mockImplementationOnce(() => 654321);
+      for (const at of [new Date(now.getTime() - 1_000), now])
+        await run((tx) =>
+          issueAccountAction(tx, { personId, purpose: "invitation", keyRing, now: at }),
+        );
+
+      const beforeExpiry = new Date("2026-12-15T08:29:59.999Z");
+      await expect(redeem(email, "123456", now)).resolves.toBeNull();
+      await expect(redeem(email, "654321", beforeExpiry)).resolves.toMatchObject({
+        personId,
+        session: { token: expect.any(String) },
+      });
+      await expect(redeem(email, "654321", beforeExpiry)).resolves.toBeNull();
+    });
+
+    it("refuses an unspent code at its deadline", async () => {
+      const email = "invite-expired@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await makePending(personId);
+      const issued = await run((tx) =>
+        issueAccountAction(tx, { personId, purpose: "invitation", keyRing, now }),
+      );
+      await expect(
+        redeem(email, issued.code!, new Date("2026-12-15T08:30:00Z")),
+      ).resolves.toBeNull();
+    });
+
+    it("keeps the invitation entry limit through resend without locking password reset", async () => {
+      const email = "invite-limit@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await makePending(personId);
+      vi.mocked(randomInt)
+        .mockImplementationOnce(() => 123456)
+        .mockImplementationOnce(() => 654321);
+      const issue = () =>
+        run((tx) =>
+          issueQueuedAccountAction(
+            tx,
+            { personId, params: { purpose: "invitation" } },
+            { keyRing, now },
+          ),
+        );
+      await issue();
+      for (let attempt = 0; attempt < 5; attempt++)
+        await expect(redeem(email, "000000", now)).resolves.toBeNull();
+
+      const resent = await issue();
+      expect(resent?.code).toBe("654321");
+      await expect(redeem(email, "654321", now)).rejects.toMatchObject({
+        code: "account_action.rate_limited",
+      });
+      await expect(
+        run((tx) => assertPasswordResetAttemptAvailable(tx, email, now)),
+      ).resolves.toBeUndefined();
+      await expect(
+        redeem(email, "654321", new Date("2026-12-14T09:00:00Z")),
+      ).resolves.toMatchObject({ personId });
+    });
   });
 
   describe("PIN recovery codes", () => {
@@ -390,25 +492,6 @@ describe("management account actions", () => {
         ),
       ).toBeUndefined();
     });
-  });
-
-  it("does not mint a hidden invitation code even when a code key is supplied", async () => {
-    const personId = await seedManager(suite.db, { email: "no-hidden-code@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) =>
-      issueAccountAction(tx, {
-        personId,
-        purpose: "invitation",
-        keyRing: { current: { version: 1, key: Buffer.alloc(32, 19) } },
-      }),
-    );
-    expect(issued.code).toBeUndefined();
-    expect(issued.codeExpiresAt).toBeUndefined();
-    const row = await suite.db.execute<{
-      code_hash: string | null;
-      code_expires_at: string | null;
-    }>(sql`select code_hash,code_expires_at from account_actions where id=${issued.id}`);
-    expect(row.rows).toEqual([{ code_hash: null, code_expires_at: null }]);
   });
 
   it("inspects an invitation proof without consuming it, then completes the same action", async () => {

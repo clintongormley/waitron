@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, personRoles, roles, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
-  completeAccountAction,
+  completeInvitationByCode,
   completePasswordResetByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
@@ -122,15 +122,15 @@ describe("account mail owner", () => {
         displayName: "Recipient",
         locale: "en-GB",
         timeZone: "Europe/Madrid",
-        ...(purpose === "invitation"
-          ? { token: expect.any(String), expiresAt: "2026-11-10T12:00:00.000Z" }
-          : { code: expect.stringMatching(/^\d{6}$/), expiresAt: "2026-11-09T12:10:00.000Z" }),
+        code: expect.stringMatching(/^\d{6}$/),
+        expiresAt:
+          purpose === "invitation" ? "2026-11-10T12:00:00.000Z" : "2026-11-09T12:10:00.000Z",
       });
       expect(suite.db.get<{ status: string }>(sql`select status from outgoing_mail`)?.status).toBe(
         "sent",
       );
       expect(JSON.stringify(suite.db.all(sql`select * from outgoing_mail`))).not.toContain(
-        submitted!.code ?? submitted!.token,
+        submitted!.code,
       );
       expect(
         await withTransaction(suite.db, async (tx) => {
@@ -145,20 +145,16 @@ describe("account mail owner", () => {
               }),
             };
           }
-          const credentials = { password: "a new secure password", now: time };
+          const credentials = {
+            password: "a new secure password",
+            now: time,
+            code: submitted!.code!,
+            email: submitted!.recipient,
+            keyRing,
+          };
           return purpose === "invitation"
-            ? completeAccountAction(tx, {
-                ...credentials,
-                token: submitted!.token!,
-                purpose,
-                pin: "123456",
-              })
-            : completePasswordResetByCode(tx, {
-                ...credentials,
-                code: submitted!.code!,
-                email: submitted!.recipient,
-                keyRing,
-              });
+            ? completeInvitationByCode(tx, { ...credentials, pin: "123456" })
+            : completePasswordResetByCode(tx, credentials);
         }),
       ).toMatchObject({ personId });
     },
@@ -532,8 +528,7 @@ describe("account mail owner", () => {
       expect(messages[0]).toContain("https://box.test/privacy");
       expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.es.hello("Recipient"));
       const action = messages[0]!.split("\n").find((line) => line.startsWith("https://"));
-      if (purpose === "email_change") expect(action).toBe("https://box.test/");
-      else expect(new URL(action!).pathname).toBe("/account");
+      expect(action).toBe("https://box.test/");
       expect(
         suite.db.get<{ recipient: string }>(sql`select recipient from outgoing_mail`)?.recipient,
       ).toBe(purpose === "email_change" ? "changed@example.test" : "person@example.test");

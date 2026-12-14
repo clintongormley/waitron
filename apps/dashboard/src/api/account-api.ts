@@ -207,6 +207,17 @@ export class AccountApi extends VenueApi {
       purpose: "password_reset",
     });
   }
+  completeInvitationByCode(input: {
+    email: string;
+    code: string;
+    password: string;
+    pin: string;
+  }): Promise<{ personId: string; authenticated: true }> {
+    return this.#request("/management-api/account-actions/complete", "POST", {
+      ...input,
+      purpose: "invitation",
+    });
+  }
   logout(): Promise<void> {
     return this.#request<void>("/management-api/session", "DELETE");
   }

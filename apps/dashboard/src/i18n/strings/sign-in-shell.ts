@@ -61,8 +61,8 @@ export const catalanSignInAndShell = {
   "login.reset_by_email": "He oblidat la contrasenya",
   "login.reset_by_email_hint": "Rep un codi per correu per triar una contrasenya nova.",
   "login.check_email": "Comprova el correu",
-  "login.reset_sent":
-    "Si hi ha un compte per a {email}, rebràs un correu. Escriu el codi que conté i tria una contrasenya. Si és una invitació, obre’n l’enllaç.",
+  "login.have_code": "Tens un codi?",
+  "login.reset_sent": "Si hi ha un compte per a {email}, rebràs un correu amb un codi.",
   "login.reset_code": "Codi",
   "login.reset_code_required": "Introdueix el codi de sis dígits",
   "login.reset_code_invalid": "Aquest codi no és correcte o ja no és vàlid.",
@@ -261,8 +261,7 @@ export const valencianSignInAndShell = {
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
   "login.reset_by_email_hint": "Rep un codi per correu per a triar una contrasenya nova.",
-  "login.reset_sent":
-    "Si hi ha un compte per a {email}, rebràs un correu. Escriu el codi que conté i tria una contrasenya. Si és una invitació, obri’n l’enllaç.",
+  "login.reset_sent": "Si hi ha un compte per a {email}, rebràs un correu amb un codi.",
   "login.reset_code_required": "Introduïx el codi de sis dígits",
   "login.reset_code_invalid": "Este codi no és correcte o ja no és vàlid.",
   "login.save_password": "Guarda la contrasenya",

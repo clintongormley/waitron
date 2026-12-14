@@ -125,6 +125,19 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
+  it("renders invitation code setup accessibly", async () => {
+    const { el, host } = await mountWidget<LoginScreen>(
+      "dashboard-login-screen",
+      { api: stubApi() },
+      theme,
+    );
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=have-code]")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-input[name=new-pin]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("renders factor and reset confirmation accessibly", async () => {
     const { el, host } = await mountWidget<LoginScreen>(
       "dashboard-login-screen",
