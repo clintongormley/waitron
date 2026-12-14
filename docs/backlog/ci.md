@@ -140,6 +140,14 @@ the service-status browser suite failed with Playwright's "Frame was detached" d
 whole-workspace run, and then passed on its own with no code change. The original log and screenshot were kept; the cause is unexplained, so retain them
 again on the next sighting rather than re-running to green.
 
+**The Till lost the held-course label after reopening Move dishes once on CI (2026-12-14).**
+On #6061 at `03dc128b72`, [Till shard 4](https://github.com/clintongormley/waitron/actions/runs/49382756149/job/151988129146)
+failed `till-app-split-table.snapshot.test.ts`, "Move dishes draws it from its own rows' read".
+After Back and reopening Move dishes, the expected `Held · Mains` label was absent and the failure
+screenshot showed the order screen with the panel closed. The file passed all 33 tests locally on
+both `ea9eeafb8e` and the PR head. On recurrence, retain the log and screenshot and check which
+screen is open when the second Move dishes read returns.
+
 **The Till printed-invoice case "a declined reader card on a bill already reopened leaves no choice
 for the next guest" failed once on CI (2026-12-11).** On #5754 at
 `53ed31eb3e851a920ee3ad8b9b9c14822bc2e87c`, [Till shard 3](https://github.com/clintongormley/waitron/actions/runs/48805104390/job/150054207156)
