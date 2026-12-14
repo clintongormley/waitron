@@ -1500,28 +1500,25 @@ it.each([390, 844, 1280])(
 );
 
 it.each([
-  [800, "an upright till"],
-  [844, "a sideways phone"],
-  [390, "an upright phone"],
-] as const)(
-  "in Spanish, at %s px (%s), the Serve choices fit in the sheet",
-  async (width, _screen) => {
-    setLocale("es");
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
-    await page.viewport(width, 800);
-    el.parentElement!.style.width = `${width}px`;
-    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
-    await tap(el, toggle("croquetas"));
-    const li = find(el, "li[data-open]")!;
-    expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
-    const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
-    expect(serves.map(text)).toEqual([serveN("1"), serveN("12")]);
-    for (const serve of serves) {
-      const button = serve.shadowRoot!.querySelector("button")!;
-      expect(button.getBoundingClientRect().height).toBe(44);
-      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
-    }
-  },
-);
+  { width: 800, screen: "an upright till" },
+  { width: 844, screen: "a sideways phone" },
+  { width: 390, screen: "an upright phone" },
+])("in Spanish, at $width px ($screen), the Serve choices fit in the sheet", async ({ width }) => {
+  setLocale("es");
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
+  await page.viewport(width, 800);
+  el.parentElement!.style.width = `${width}px`;
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  await tap(el, toggle("croquetas"));
+  const li = find(el, "li[data-open]")!;
+  expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
+  const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+  expect(serves.map(text)).toEqual([serveN("1"), serveN("12")]);
+  for (const serve of serves) {
+    const button = serve.shadowRoot!.querySelector("button")!;
+    expect(button.getBoundingClientRect().height).toBe(44);
+    expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+  }
+});
