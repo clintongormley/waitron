@@ -97,9 +97,9 @@ After a send to the tax agency has failed, the **Tax agency** row says how many 
 waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
 **Unsent since** and when the oldest of them was made.
 
-If the alerts could not be loaded, the page still shows every row and says that a part may look
-fine when it is not; choose **Try again** to load them. If some checks could not be made, the page
-says it may not show every problem.
+If the alerts could not be loaded, the page still shows every row, though a part may look fine
+when it is not; choose **Try again** to load them. If some checks could not be made, the page says
+it may not show every problem.
 
 ## Set the overnight upgrade hours {#automatic-upgrades}
 

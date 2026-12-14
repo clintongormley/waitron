@@ -109,9 +109,9 @@ Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos r
 el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.
 
-Si no se han podido cargar los avisos, la página sigue mostrando todas las filas y avisa de que una
-parte puede parecer bien aunque no lo esté; pulsa **Reintentar** para cargarlos. Si algunas
-comprobaciones no se han podido hacer, la página avisa de que puede no mostrar todos los problemas.
+Si no se han podido cargar los avisos, la página sigue mostrando todas las filas, aunque una parte
+puede parecer bien sin estarlo; pulsa **Reintentar** para cargarlos. Si algunas comprobaciones no
+se han podido hacer, la página avisa de que puede no mostrar todos los problemas.
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
