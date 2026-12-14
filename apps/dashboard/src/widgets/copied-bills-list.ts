@@ -193,6 +193,7 @@ export class CopiedBillsList extends LitElement {
     ];
   }
   override render() {
+    const held = this.connectionShown && isUnreachableReadError(this.error?.error);
     return html`<h2>${t("copied_bills.title")}</h2>
       <p>${t("copied_bills.intro")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -216,7 +217,7 @@ export class CopiedBillsList extends LitElement {
           : html`<p class="refusal" role="alert">${codeMessage(this.downloadError)}</p>`
       }
       ${
-        this.connectionShown && isUnreachableReadError(this.error?.error)
+        held && this.rows.length === 0
           ? nothing
           : html`<wt-data-table
               aria-label=${t("copied_bills.title")}
@@ -238,7 +239,7 @@ export class CopiedBillsList extends LitElement {
               .loadingMessage=${t("copied_bills.loading")}
               .emptyMessage=${t("copied_bills.empty")}
               .readError=${
-                this.error === null
+                this.error === null || held
                   ? undefined
                   : {
                       ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),

@@ -194,3 +194,83 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
     },
   );
 });
+
+describe.each(["light", "dark"] as const)("lists kept under the page's one panel (%s)", (theme) => {
+  it("keeps loaded rows accessible while the intervals' panel stands for every list", async () => {
+    setLocale("en-GB");
+    const unreachable = { code: "connection.failed" };
+    const page = {
+      rows: [
+        {
+          recordId: "original",
+          saleId: "sale",
+          sourceNodeId: "old",
+          sourceName: "Old box",
+          generationId: "chain",
+          installation: "ABCDE",
+          sequence: 2,
+          invoiceNumber: "A/42",
+          issueDate: "2026-07-20",
+          kind: "F2",
+          category: "simplified",
+          correctsRecordId: null,
+          taxable: "100.00",
+          gross: "121.00",
+          tax: "21.00",
+          receivedAt: "2026-07-21T23:30:00Z",
+        },
+      ],
+      total: 1,
+      page: 0,
+      pageSize: 50,
+      timeZone: "Europe/Madrid",
+    };
+    const bills = {
+      rows: [
+        {
+          billId: "b1",
+          openedAt: "2026-11-30T19:00:00Z",
+          markedBy: "emergency_switch",
+          orderNumber: 41,
+          label: null,
+          tables: ["7"],
+          counter: false,
+          total: "48.50",
+          ending: "not_answered",
+          answer: null,
+          invoices: [],
+          oldInvoice: null,
+          twoInvoices: null,
+        },
+      ],
+      timeZone: "Europe/Madrid",
+    };
+    const { el, host } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals: vi.fn().mockRejectedValue(unreachable),
+          listReturnedInvoices: vi.fn().mockResolvedValueOnce(page).mockRejectedValue(unreachable),
+          listCopiedBills: vi.fn().mockResolvedValueOnce(bills).mockRejectedValue(unreachable),
+        } as unknown as DashboardApi,
+      },
+      theme,
+    );
+    const list = el.shadowRoot!.querySelector("dashboard-copied-bills-list")!;
+    const tables = () => [
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+        ".returned-invoices wt-data-table",
+      ),
+      list.shadowRoot!.querySelector("wt-data-table"),
+    ];
+    await vi.waitFor(() => expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]));
+    await userEvent.click(el.shadowRoot!.querySelector("[data-invoices=refresh]")!);
+    await userEvent.click(list.shadowRoot!.querySelector("wt-button")!);
+    await vi.waitFor(() => {
+      expect(el.shadowRoot!.querySelector("wt-data-table")!.readError?.unreachable).toBe(true);
+      expect(tables().map((table) => table?.readError)).toEqual([undefined, undefined]);
+      expect(list.shadowRoot!.querySelector("wt-data-table")!.loading).toBe(false);
+    });
+    await expectNoA11yViolations(host);
+  });
+});

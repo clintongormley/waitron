@@ -96,6 +96,8 @@ export class HandoverIntervalsScreen extends LitElement {
   @state() private invoiceSearch = "";
   #shownInvoiceQuery?: Omit<ReturnedInvoicesQuery, "page">;
   @state() private invoiceZone = "";
+  @state() private connectionRetry = false;
+  #retryRun = 0;
 
   readonly #queries = new DashboardQueries(
     this,
@@ -265,15 +267,27 @@ export class HandoverIntervalsScreen extends LitElement {
   #invoicesUnreachable(): boolean {
     return isUnreachableReadError(this.invoiceError?.error);
   }
-  readonly #retryConnection = () =>
-    Promise.all([
-      this.#intervalsUnreachable() && this.#load(true),
-      this.#invoicesUnreachable() && this.#pages.reload(),
-      this.renderRoot.querySelector("dashboard-copied-bills-list")?.retryConnectionRead(),
-    ]);
+  /** Until every read it repeats has settled, Returned invoices and Copied bills draw no panel of
+   * their own for a box that cannot be reached. */
+  readonly #retryConnection = async () => {
+    const run = ++this.#retryRun;
+    this.connectionRetry = true;
+    const invoices = this.#invoicesUnreachable();
+    if (invoices && this.invoiceRows.length === 0) this.invoiceLoading = true;
+    try {
+      await Promise.all([
+        this.#intervalsUnreachable() && this.#load(true),
+        invoices && this.#pages.reload(),
+        this.renderRoot.querySelector("dashboard-copied-bills-list")?.retryConnectionRead(),
+      ]);
+    } finally {
+      if (run === this.#retryRun) this.connectionRetry = false;
+    }
+  };
   override render() {
     const intervalsUnreachable = this.#intervalsUnreachable();
     const invoicesUnreachable = this.#invoicesUnreachable();
+    const invoicesHeld = invoicesUnreachable && (intervalsUnreachable || this.connectionRetry);
     return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -328,7 +342,7 @@ export class HandoverIntervalsScreen extends LitElement {
           >
         </div>
         ${
-          intervalsUnreachable && invoicesUnreachable
+          invoicesHeld && this.invoiceRows.length === 0 && !this.invoiceLoading
             ? nothing
             : html`<wt-data-table
                 aria-label=${t("returned_invoices.title")}
@@ -372,7 +386,7 @@ export class HandoverIntervalsScreen extends LitElement {
                 .loadingMessage=${t("returned_invoices.loading")}
                 .emptyMessage=${t("returned_invoices.empty")}
                 .readError=${
-                  this.invoiceError
+                  this.invoiceError && !invoicesHeld
                     ? {
                         ...dashboardReadError(
                           this.invoiceError.error,
@@ -390,7 +404,7 @@ export class HandoverIntervalsScreen extends LitElement {
       <dashboard-copied-bills-list
         .api=${this.api}
         .canExport=${this.canExport}
-        .connectionShown=${intervalsUnreachable || invoicesUnreachable}
+        .connectionShown=${intervalsUnreachable || invoicesUnreachable || this.connectionRetry}
       ></dashboard-copied-bills-list>`;
   }
 }
