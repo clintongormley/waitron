@@ -110,7 +110,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
- * prints at `credit.askedAt`'s device or, for a background pass, goes out as that function sends it.
+ * goes out as that function sends it.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit, and the caller checks the economic write
  * (`requireEconomicWrite`). Answers the corrective's id.
