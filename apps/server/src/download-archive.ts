@@ -57,13 +57,23 @@ export function zipArchive(files: readonly PersonalDataFile[], at: Date): Uint8A
   return zipSync(entries);
 }
 
-function addEntry(zip: Zip, name: string, content: string | Uint8Array, mtime: Date): void {
+function addEntry(
+  zip: Zip,
+  name: string,
+  content: string | Uint8Array,
+  mtime: Date,
+  failure: () => Error | null,
+): void {
   const data = typeof content === "string" ? strToU8(content) : content;
   const entry = /\.pdf$/i.test(name)
     ? new ZipPassThrough(name)
     : new ZipDeflate(name, { level: 6 });
   entry.mtime = mtime;
   zip.add(entry);
+  // fflate reports a refused entry through the Zip's callback and leaves it unwired, so pushing
+  // to it would throw "no stream handler" in place of the refusal.
+  const refusal = failure();
+  if (refusal) throw refusal;
   entry.push(data, true);
 }
 
@@ -82,7 +92,7 @@ export async function zipArchiveInTurns(
   });
   const mtime = zipTime(at);
   for (const file of files) {
-    addEntry(zip, file.name, file.content, mtime);
+    addEntry(zip, file.name, file.content, mtime, () => failure);
     if (failure) throw failure;
     await nextTurn();
   }
@@ -127,7 +137,7 @@ export function zipStream(
                 `a ZIP without ZIP64 holds at most ${limits.entries.toLocaleString("en")} entries`,
               );
             added++;
-            addEntry(zip, next.value.name, next.value.content, mtime);
+            addEntry(zip, next.value.name, next.value.content, mtime, () => failure);
             if (failure) throw failure;
             for (const chunk of chunks) written += chunk.length;
             if (written > limits.bytesBeforeDirectory)
