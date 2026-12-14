@@ -38,7 +38,7 @@ import {
   billPaymentTotal,
 } from "./bill-payment-rows.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
+import { reopenedColumn } from "./copied-bill-mark.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { CANCELLED, endCancelledBill, isCancelled } from "./cancelled-bill.js";
@@ -269,6 +269,7 @@ async function readyToIssue(
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
       cancelled: CANCELLED,
+      reopened: reopenedColumn,
       ...ORDER_INVOICE_CHOICE,
     })
     .from(workingOrders)
@@ -277,7 +278,7 @@ async function readyToIssue(
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   // A reopened bill has its receipt; only closeReopenedBill closes it again.
-  if (order.status === "open" && (await isReopenedIn(tx, null, workingOrderId))) return notYet;
+  if (order.status === "open" && order.reopened) return notYet;
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
