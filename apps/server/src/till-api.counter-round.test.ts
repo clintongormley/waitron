@@ -140,6 +140,7 @@ it("assigns the first allergy answer before firing a later round and matches it 
   const snapshot = await withTransaction(venue.db, (tx) =>
     VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }),
   );
+  expect(snapshot.ticks).toHaveLength(3);
   expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(
     (await orderLines(venue, id))
       .filter((_, index) => index === 2 || index >= 4)

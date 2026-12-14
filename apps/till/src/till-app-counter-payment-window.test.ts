@@ -2460,10 +2460,28 @@ it.each(counterItemsPaidScenarios)(
       } else {
         const bravas = screen.store.lines[1]!;
         screen.store.appendLines([{ ...bravas, product: { ...bravas.product, name: "Soup" } }]);
+        const preview = (names: string[]) => ({
+          sends: true,
+          needsPreparation: true,
+          numbered: true,
+          stations: [],
+          deadEnds: [],
+          allergy: {
+            snapshot: null,
+            dishes: names.map((name, lineIndex) => ({
+              name,
+              quantity: "1",
+              allergens: null,
+              extras: [],
+              line: { kind: "submitted", groupIndex: 0, lineIndex },
+            })),
+          },
+        });
         api.askSaleDeadEnds = vi
           .fn()
+          .mockResolvedValueOnce(preview(["Bravas", "Soup"]))
           .mockResolvedValueOnce({
-            sends: true,
+            ...preview(["Bravas", "Soup"]),
             deadEnds: [
               {
                 key: "1",
@@ -2474,16 +2492,42 @@ it.each(counterItemsPaidScenarios)(
                 why: "closed",
               },
             ],
-            stations: [],
           })
+          .mockResolvedValueOnce(preview(["Bravas"]))
           .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
-        sendCounterRound.mockRejectedValueOnce({ code: "working_order.out_of_date" });
+        sendCounterRound
+          .mockRejectedValueOnce({ code: "route.station_inactive" })
+          .mockRejectedValueOnce({ code: "working_order.out_of_date" });
         roundRevision += 1;
         await expect.poll(() => text(foot("send"))).toBe("Send 2");
         await userEvent.click(foot("send")!);
+        const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+        await expect.poll(() => sheet()?.querySelector("[data-allergy-add]")).toBeTruthy();
+        await userEvent.click(sheet()!.querySelector("[data-allergy-add]")!);
+        await expect.poll(() => sheet()?.querySelector("till-party-allergy-dialog")).toBeTruthy();
+        emit(sheet()!.querySelector("till-party-allergy-dialog")!, "allergy-confirm", {
+          patch: {
+            party: {
+              answer: "allergies",
+              guests: [{ who: "May", allergens: { milk: {} }, note: null }],
+            },
+            ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 }],
+          },
+        });
+        await expect.poll(() => sheet()?.querySelector("[data-confirm]")).toBeTruthy();
+        await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
         const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
         await expect.poll(routing).toBeTruthy();
         emit(routing()!, "dead-ends-continue", { choices: {}, removed: ["1"] });
+        await expect.poll(() => sheet()?.querySelector("[data-allergy-none]")).toBeTruthy();
+        await userEvent.click(sheet()!.querySelector("[data-allergy-none]")!);
+        await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
+        await expect
+          .poll(() => sendCounterRound.mock.calls[1])
+          .toMatchObject([
+            left.workingOrderId,
+            { allergy: { party: { answer: "none" }, ticks: [] } },
+          ]);
         await expect.poll(() => screen.store.revision).toBe(2);
         expect(screen.store.lines.map(({ product }) => product.name)).toEqual(["Beer", "Bravas"]);
         expect(el.shadowRoot!.textContent).toContain(t("held.changed_elsewhere"));
@@ -2504,7 +2548,7 @@ it.each(counterItemsPaidScenarios)(
         emit(screen, "pay-waiting-order", { id: left.workingOrderId });
       }
       await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);
-      expect(sendCounterRound).toHaveBeenCalledTimes(phone ? 2 : 3);
+      expect(sendCounterRound).toHaveBeenCalledTimes(3);
       if (!phone) {
         expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);
         expect(sendCounterRound.mock.calls[1]).toEqual(sendCounterRound.mock.calls[2]);
