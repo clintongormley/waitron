@@ -626,6 +626,7 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
 `wt-back`. Set `back-icon="home"` for the order’s 24 px Home icon and use `back-label` to name it.
 Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button.
+Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 

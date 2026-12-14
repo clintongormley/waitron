@@ -26,7 +26,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "account_action.rate_limited": {
     en: "Too many attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
-    "ca-ES": "Hi ha hagut massa intents. Els nous intents queden bloquejats temporalment.",
+    "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
   },
   "module.disabled": {
     en: "Connected card payments are off.",

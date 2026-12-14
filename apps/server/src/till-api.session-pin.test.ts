@@ -200,6 +200,7 @@ it("acknowledges missing and ineligible people and limits sends for a person acr
   const [active, suspended, withoutPin] = await seedPersons(suite.db, [
     {
       displayName: "Active colleague",
+      // Match the missing person's substitute address to exercise the person-ID filter.
       email: `${missingId}@pin-recovery.invalid`,
       pinHash: hashPin("1234"),
       role: "staff",

@@ -179,7 +179,7 @@ export class TillLockScreen extends LitElement {
       }
 
       .pin-status {
-        block-size: calc(var(--wt-till-pin-status-height) - var(--pin-space-reduction, 0px));
+        block-size: var(--wt-till-pin-status-height);
         flex: none;
         margin-block-end: var(--wt-space-3);
         line-height: 1.35;
@@ -193,7 +193,7 @@ export class TillLockScreen extends LitElement {
       .pin-screen .pin-heading {
         overflow-wrap: anywhere;
         text-align: center;
-        margin-block-end: var(--wt-space-3);
+        margin-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
       }
 
       .pin-screen .pin-status {
@@ -358,6 +358,7 @@ export class TillLockScreen extends LitElement {
   readonly #throttle = new CountdownController(this);
   readonly #recoveryWait = new CountdownController(this);
   readonly #resendWait = new CountdownController(this);
+  readonly #resendDeadlines = new Map<string, number>();
   readonly #boxCheck = new CountdownController(this);
   #connection = 0;
   /** Advanced by Cancel and by leaving the page, so a sign-in still waiting to be sent is dropped. */
@@ -667,6 +668,7 @@ export class TillLockScreen extends LitElement {
       api: this.api,
       wait: this.#recoveryWait,
       resend: this.#resendWait,
+      resendDeadlines: this.#resendDeadlines,
       redraw: () => this.requestUpdate(),
       done: (saved) => {
         this.recovery?.dispose();

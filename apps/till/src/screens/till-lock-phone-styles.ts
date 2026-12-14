@@ -82,14 +82,19 @@ export const tillLockActionStyles = css`
     align-self: center;
   }
 
-  .recovery-link,
-  .recovery-back {
+  .recovery-link {
     --wt-action-text: var(--wt-color-primary-text);
   }
 
   .recovery-back {
-    align-self: start;
     margin-block-end: var(--wt-space-6);
+  }
+
+  .recovery-back::part(bar) {
+    min-block-size: var(--wt-tap-min);
+    padding-inline: var(--wt-space-3);
+    border: 0;
+    background: transparent;
   }
 
   .recovery-initials {

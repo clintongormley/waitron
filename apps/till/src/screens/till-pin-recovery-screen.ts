@@ -1,6 +1,6 @@
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-initials.js";
-import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -10,6 +10,8 @@ import type { CountdownController } from "../state/countdown-controller.js";
 import { pinDots } from "../widgets/pin-dots.js";
 import { EMAIL_CODE_LENGTH, emailCodeDots } from "../widgets/till-email-code-dots.js";
 import { NewPinStep } from "../widgets/till-new-pin-step.js";
+
+const RESEND_SECONDS = 60;
 
 export function pinWaitLine(seconds: number) {
   return seconds > 0
@@ -24,6 +26,7 @@ interface RecoveryView {
   api: TillApi;
   wait: CountdownController;
   resend: CountdownController;
+  resendDeadlines: Map<string, number>;
   redraw: () => void;
   done: (saved: boolean) => void;
 }
@@ -40,7 +43,9 @@ export class TillPinRecoveryScreen {
   constructor(view: RecoveryView) {
     this.#view = view;
     this.#newPin = new NewPinStep(view.redraw);
-    void this.#run("request");
+    const remaining = (view.resendDeadlines.get(view.person.personId) ?? 0) - performance.now();
+    if (remaining > 0) view.resend.start(remaining / 1000);
+    else void this.#run("request");
   }
 
   dispose(): void {
@@ -59,13 +64,12 @@ export class TillPinRecoveryScreen {
     if (step !== "complete") this.#draft = "";
     redraw();
     try {
-      const body =
-        step === "request"
-          ? { personId: person.personId }
-          : { personId: person.personId, code, pin };
-      await api.recoverPin(step, body, this.#abort.signal);
+      await api.recoverPin(step, { personId: person.personId, code, pin }, this.#abort.signal);
       if (this.#abort.signal.aborted) return;
-      if (step === "request") resend.start(60);
+      if (step === "request") {
+        this.#view.resendDeadlines.set(person.personId, performance.now() + RESEND_SECONDS * 1000);
+        resend.start(RESEND_SECONDS);
+      }
       if (step === "check") this.#code = code;
       if (step === "complete") done(true);
     } catch (error) {
@@ -128,13 +132,12 @@ export class TillPinRecoveryScreen {
         ? "visit.repeat_pin"
         : "visit.new_pin";
     return html`
-      <wt-button
+      <wt-top-bar
         class="recovery-back"
-        variant="ghost"
-        .disabled=${this.#pending === "complete"}
-        @click=${this.#back}
-        ><wt-icon name="chevron-left"></wt-icon>${t("action.back")}</wt-button
-      >
+        .backLabel=${t("action.back")}
+        .backDisabled=${this.#pending === "complete"}
+        @wt-back=${this.#back}
+      ></wt-top-bar>
       <wt-initials
         class="recovery-initials"
         size="lg"

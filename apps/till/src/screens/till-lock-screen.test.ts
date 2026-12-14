@@ -157,6 +157,8 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByText("This code is incorrect or no longer valid."))
       .toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Forgot PIN?" }).click();
     await expect.element(page.getByRole("button", { name: /^Send a new code in/ })).toBeDisabled();
     advance = 61_000;
     await page.getByRole("button", { name: "Send a new code", exact: true }).click();
@@ -176,10 +178,7 @@ describe("till-lock-screen", () => {
     const save = page.getByRole("button", { name: "Save", exact: true });
     await save.click();
     if (!visit) {
-      const back = page
-        .getByRole("button", { name: "Back", exact: true })
-        .element() as HTMLButtonElement;
-      expect.soft(back.disabled).toBe(true);
+      await expect.element(page.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
       failSave(Response.json({ error: { code: "server.internal" } }, { status: 500 }));
       await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
       await save.click();
