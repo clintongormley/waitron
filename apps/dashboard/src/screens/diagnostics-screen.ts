@@ -16,6 +16,8 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLevel, DiagnosticsLog, Verbosity } from "../api/servers-api.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 
 const POLL_MS = 1500;
 const LINE_LIMIT = 200;
@@ -28,6 +30,8 @@ export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     pageTitleStyles,
     css`
       :host {
@@ -103,9 +107,6 @@ export class DiagnosticsScreen extends LitElement {
       .lvl-trace {
         color: var(--wt-color-text-muted);
       }
-      .empty {
-        color: var(--wt-color-text-muted);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -131,8 +132,8 @@ export class DiagnosticsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
   #readErrorShown = false;
-  @state() private logReadFailed = false;
-  readonly #logRead = new FirstListRead(this, () => !this.recent && !this.logReadFailed);
+  @state() private logReadError: { error: unknown } | null = null;
+  readonly #logRead = new FirstListRead(this, () => !this.recent && this.logReadError === null);
 
   /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
    * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
@@ -218,7 +219,7 @@ export class DiagnosticsScreen extends LitElement {
       >
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
       ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
-      ${this.descriptions?.length === 0 ? html`<p>${t("problem_report.review_empty")}</p>` : nothing}
+      ${this.descriptions?.length === 0 ? emptyReadMessage(t("problem_report.review_empty")) : nothing}
       ${this.descriptions?.map(
         ({ reportId, description, time }) => html`
           <div data-problem-description>
@@ -258,6 +259,7 @@ export class DiagnosticsScreen extends LitElement {
       if (level !== this.level) return;
       this.recent = recent;
       this.verbosity = verbosity;
+      this.logReadError = null;
       if (this.#readErrorShown) this.#showError(null);
     } catch (error) {
       if (level === this.level) this.#showReadError(error);
@@ -286,7 +288,7 @@ export class DiagnosticsScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    this.logReadFailed = true;
+    this.logReadError = { error };
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
@@ -323,9 +325,9 @@ export class DiagnosticsScreen extends LitElement {
           ? html`<ol class="log" role="list" data-test="log">
               ${rows}
             </ol>`
-          : html`<p class="empty" data-test=${noMatches ? "no-matches" : "empty"}>
-              ${t(noMatches ? "diagnostics.no_matches" : "diagnostics.empty")}
-            </p>`
+          : html`<div data-test=${noMatches ? "no-matches" : "empty"}>
+              ${emptyReadMessage(t(noMatches ? "diagnostics.no_matches" : "diagnostics.empty"))}
+            </div>`
       }
       ${
         oldest
@@ -402,9 +404,15 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.recent ? this.#renderLog() : this.logReadFailed ? nothing : this.#logRead.render()}
       ${
-        this.errorKey
+        this.recent
+          ? this.#renderLog()
+          : this.logReadError
+            ? dashboardReadNotice(this.logReadError.error, () => this.#refresh())
+            : this.#logRead.render()
+      }
+      ${
+        this.errorKey && !(this.#readErrorShown && !this.recent)
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
           : nothing
       }

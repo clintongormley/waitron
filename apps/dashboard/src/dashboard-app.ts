@@ -3322,8 +3322,8 @@ export class DashboardApp extends LitElement {
           status:
             selected !== undefined ? "unavailable" : candidates.length === 0 ? "empty" : "choose",
         };
-    } catch {
-      if (isCurrent()) this.settingSearch = { ...this.settingSearch!, status: "failed" };
+    } catch (error) {
+      if (isCurrent()) this.settingSearch = { ...this.settingSearch!, status: "failed", error };
     }
   }
 
@@ -3334,7 +3334,7 @@ export class DashboardApp extends LitElement {
       loading: this.#settingRead.render(),
       close: () => this.#closeSettingSearch(),
       select: (selected) => (this.settingSearch = { ...state, selected }),
-      resolve: (selected) => void this.#resolveSetting(state.destination, selected),
+      resolve: (selected) => this.#resolveSetting(state.destination, selected),
     });
   }
 

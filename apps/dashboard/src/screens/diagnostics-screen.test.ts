@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { catalanDiagnostics } from "../i18n/strings/diagnostics.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLine, DiagnosticsLog } from "../api/servers-api.js";
@@ -73,7 +74,7 @@ describe("diagnostics-screen", () => {
     input.value = "outside this log";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(q(el, "[data-test=no-matches]")?.textContent).toContain(noMatches);
+    expect(q(el, "[data-test=no-matches] .empty-read-message")?.textContent).toContain(noMatches);
   });
 
   it.each([
@@ -229,6 +230,9 @@ describe("diagnostics-screen", () => {
     await flush(el);
     expect(q(el, "[data-test=empty]")?.closest(".log")).toBeNull();
     expect(q(el, "[data-test=empty]")?.checkVisibility()).toBe(true);
+    expect(q(el, "[data-test=empty] .empty-read-message")?.textContent?.trim()).toBe(
+      t("diagnostics.empty"),
+    );
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=log]")).toBeNull();
   });
@@ -461,6 +465,33 @@ describe("diagnostics-screen messages across an outage", () => {
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=empty]")).toBeNull();
     expect(q(el, ".error")?.textContent).toBe(codeMessage("authorization.not_permitted"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+  });
+
+  it("offers Try again when the first log read fails, and moves focus to the heading once it loads", async () => {
+    const retried = deferredLog();
+    const getRecentLogs = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(retried.promise);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi({ getRecentLogs }),
+    });
+    await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      codeMessage("server.internal"),
+    );
+    expect(q(el, ".error")).toBeNull();
+    expect(q(el, "wt-placeholder")).toBeNull();
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(getRecentLogs).toHaveBeenCalledTimes(2);
+    retried.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: SEED });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
   });
 
   it("keeps a raise's connection failure when the polls recover", async () => {
@@ -525,6 +556,16 @@ beforeEach(() => {
   setLocale("es-ES");
 });
 afterEach(() => setLocale(previousLocale));
+
+it("says when no description waits for review", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  await expect
+    .poll(() => q(el, ".empty-read-message")?.textContent?.trim())
+    .toBe(t("problem_report.review_empty"));
+});
 
 it.each(["send", "discard"] as const)(
   "shows a draft for the administrator to %s",
@@ -662,7 +703,10 @@ it("clears a failed poll's message once a later poll succeeds", async () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
-    expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+    expect(q(el, ".error")).toBeNull();
     await vi.advanceTimersByTimeAsync(1500);
     await el.updateComplete;
     expect(q(el, "[role=alert]")).toBeNull();

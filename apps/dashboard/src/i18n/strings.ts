@@ -1493,12 +1493,9 @@ export const en = {
   "nav.destination": "{label} — in {page}",
   "nav.setting_choose": "Choose where to open",
   "nav.setting_empty": "No available window has this setting.",
-  "nav.setting_failed":
-    "The available windows could not be loaded. Retry to check again, or Cancel to return to your search.",
-  "nav.setting_unavailable":
-    "This setting is no longer available here. Cancel to return to your search.",
+  "nav.setting_failed": "The available windows could not be loaded.",
+  "nav.setting_unavailable": "This setting is no longer available here.",
   "nav.setting_open": "Open",
-  "nav.setting_retry": "Retry",
   "nav.no_matches": "No pages match.",
   "alerts.bell": "Alerts",
   "alerts.bell_count": "Alerts, {count} open",
@@ -6905,12 +6902,9 @@ export const es: Record<StringKey, string> = {
   "nav.destination": "{label} — en {page}",
   "nav.setting_choose": "Elige dónde abrir",
   "nav.setting_empty": "Ninguna ventana disponible tiene este ajuste.",
-  "nav.setting_failed":
-    "No se han podido cargar las ventanas disponibles. Reintenta para comprobarlo de nuevo o cancela para volver a la búsqueda.",
-  "nav.setting_unavailable":
-    "Este ajuste ya no está disponible aquí. Cancela para volver a la búsqueda.",
+  "nav.setting_failed": "No se han podido cargar las ventanas disponibles.",
+  "nav.setting_unavailable": "Este ajuste ya no está disponible aquí.",
   "nav.setting_open": "Abrir",
-  "nav.setting_retry": "Reintentar",
   "nav.no_matches": "Ninguna página coincide.",
   "business_day.title": "Inicio del día de trabajo",
   "business_day.starts_at": "Empieza a las",
