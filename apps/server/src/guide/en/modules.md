@@ -56,8 +56,8 @@ staff take the payment off the table's bill instead of charging it again
 ([Take off a booking's payment](table-service.md#booking-payment)). You need **Manage bookings**,
 which managers have by default.
 
-In **Bookings**, find the booking and choose **Record a payment**. On a phone, open the booking's
-row menu to find **Record a payment…**. You can record a payment while the booking is **Booked**.
+In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
+You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
 on**, the day the transfer arrived, which cannot be after today. Choose **Receipt**, or **Full
 invoice** and the company's name, tax number, address and country, then **Record payment**.
