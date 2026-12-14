@@ -920,9 +920,10 @@ What each element sends, and what its code does not show at a glance:
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
-  `wt-close`. When Escape asked for the close, `slideAway()` closes it now and keeps it
-  drawn, inert and no longer modal while its sheet goes, and answers a promise that settles once it
-  has gone; otherwise it answers `undefined` and does nothing. Set `form-width` and wrap a short form in one block in the body slot. The block uses
+  `wt-close`. When Escape asked for the close and nothing has been pressed since, `slideAway()`
+  closes it now and keeps it drawn, inert and no longer modal while its sheet goes, answering a
+  promise that settles once the sheet has gone; it answers `undefined` when nothing moves, and does
+  nothing when Escape did not ask. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `form-width` sets
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
@@ -1125,7 +1126,8 @@ A menu the browser would close itself slides away too: after a tap outside it (t
 on the bar kept clear below it as anywhere), Escape pressed with focus outside it, or a window
 opening over it. `wt-row-actions` keeps its layer for the slide with `holdLayer` and
 `onWindowOpening` (`packages/ui/src/leaving-layer.ts`). A tap on the page or a window opened while a
-menu slides away ends its slide, and so does Escape unless a keypad on the screen takes it first.
+menu slides away ends its slide, and so does Escape, unless something else on the screen, such as
+a keypad, takes it first.
 
 A dialog (a `modal` step sheet, or a `rising` panel in a `wt-dialog`) closed by Escape slides or
 fades away too. Its `wt-dialog` stops being modal at once and stays drawn, inert, while its sheet goes. A page
