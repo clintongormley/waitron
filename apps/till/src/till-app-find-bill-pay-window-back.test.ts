@@ -337,7 +337,7 @@ it("a card out on the reader keeps Pay on Back; its answer puts the receipt in t
 
   await pressBack(el);
   await expect.poll(() => receipt(el)).toBeNull();
-  await settledAt(page.index, "/pos/tabs/floor/zone/z1");
+  await settledAt(page.index, "/app/tabs/floor/zone/z1");
   expect(openDialogs()).toEqual([]);
 });
 
