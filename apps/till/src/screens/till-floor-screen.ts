@@ -466,7 +466,7 @@ export class TillFloorScreen extends LitElement {
     this.#tableDialogs.showDetails(
       tableId,
       () => opener?.focus({ preventScroll: true }),
-      this.#compactFloor,
+      this.useFloorFooter,
     );
   }
 
