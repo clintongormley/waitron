@@ -17,7 +17,7 @@ import {
   tabBill,
   tabLine,
 } from "../test/party-app-fixture.js";
-import { openSentDetails } from "../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../test/open-sent-row.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { AdjustmentReason } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -159,15 +159,14 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine();
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
-    const dishSheetHeading = panelOf(el)
-      .shadowRoot!.querySelector("[data-sent-facts]")!
-      .getAttribute("heading");
+    const facts = sentFacts(panelOf(el));
+    expect(facts.getAttribute("heading")).toBe("Vino");
+    expect(facts.querySelector("wt-stepper")!.value).toBe(1);
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(dishSheetHeading).toBe("1 Vino");
     expect(cancelSheet(el)!.backLabel).toBe("1 Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),

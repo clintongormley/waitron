@@ -65,7 +65,7 @@ import type {
 import type { TabLine } from "./api/kitchen-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
-import { openSentDetails } from "../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../test/open-sent-row.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import {
   approvalIn,
@@ -5839,9 +5839,9 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await flush(el);
     expect(sheet(el)).toBeNull();
     await expect.poll(() => dishSheetOpen(el)).toBe(true);
-    expect(
-      sentPanel(el).shadowRoot!.querySelector("[data-sent-facts]")!.getAttribute("heading"),
-    ).toBe("1 Wine");
+    const facts = sentFacts(sentPanel(el));
+    expect(facts.getAttribute("heading")).toBe("Wine");
+    expect(facts.querySelector("wt-stepper")!.value).toBe(1);
   });
 
   it("names a weighed dish's Back bare", async () => {

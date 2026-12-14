@@ -44,7 +44,12 @@ import {
 } from "../widgets/count-row.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { ChangeLineDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentChange, openSentDetails, sentFacts } from "../../test/open-sent-row.js";
+import {
+  openedSentRowPrice,
+  openSentChange,
+  openSentDetails,
+  sentFacts,
+} from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -158,10 +163,6 @@ async function openRow(
 /** The open row's ⋮ sheet facts. */
 function facts(el: TillTableOrderScreen) {
   return sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
-}
-
-function openedRowPrice(el: TillTableOrderScreen): string {
-  return facts(el).closest("li")!.querySelector(".row-price")!.textContent!.trim();
 }
 
 /** Whether the open window offers Change dish, with the dish's fields inside it. */
@@ -1433,7 +1434,7 @@ it.each([
     const sheet = facts(el);
     expect(sheet.getAttribute("heading")).toBe(heading);
     expect(sheet.querySelector("wt-stepper")?.value).toBe(stepper);
-    expect(openedRowPrice(el)).toBe(total);
+    expect(openedSentRowPrice(sheet)).toBe(total);
     const said = sheet.subtitle!;
     if (served === null) expect(said).not.toMatch(/ of .* served/);
     else expect(said).toContain(served);
@@ -1470,7 +1471,7 @@ it.each([
       "l-patatas",
       null,
     );
-    expect(openedRowPrice(el)).toBe(price);
+    expect(openedSentRowPrice(facts(el))).toBe(price);
   },
 );
 
@@ -1500,7 +1501,7 @@ it("adds up a dish's to-serve row's window to its Total, the rest cancelled but 
     null,
   );
   // The row takes €6.63 of €13.27.
-  expect(openedRowPrice(el)).toBe("€6.63");
+  expect(openedSentRowPrice(facts(el))).toBe("€6.63");
 });
 
 it("localises the sent dish, extras and served quantity", async () => {

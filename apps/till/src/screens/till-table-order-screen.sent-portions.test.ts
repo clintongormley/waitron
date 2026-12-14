@@ -23,7 +23,12 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails, sentFacts, undoServedCount } from "../../test/open-sent-row.js";
+import {
+  openedSentRowPrice,
+  openSentDetails,
+  sentFacts,
+  undoServedCount,
+} from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -185,9 +190,11 @@ async function openMore(el: TillTableOrderScreen) {
 it("A803 portion grouping: the sheet of a grouped row shows the group's count and amounts", async () => {
   const el = await openGrouped("held");
   const sheet = facts(el);
-  expect(sheet.getAttribute("heading")).toBe("2 Steak");
+  expect(sheet.getAttribute("heading")).toBe("Steak");
+  expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
   expect(text(sheet)).toContain("2 × Lime");
-  expect(sheet.getAttribute("price")).toBe("€21.00");
+  expect(openedSentRowPrice(sheet)).toBe("€21.00");
+  expect(sheet.subtitle).toContain("€10.50 each");
 });
 
 it("shows each dish’s extras and the shared options and note on a folded sent row", async () => {
@@ -228,7 +235,7 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const sheet = facts(el);
   expect(text(sheet)).toContain("2 × Lime");
-  expect(sheet.getAttribute("price")).toBe("€21.00");
+  expect(openedSentRowPrice(sheet)).toBe("€21.00");
   const summary = panel.shadowRoot!.querySelector<HTMLElement>('[data-held-line="s-1"] .row-more')!;
   expect(text(summary)).toBe("2 × Lime · Medium · No salt");
   summary.style.inlineSize = "max-content";
@@ -428,7 +435,9 @@ it("A803 portion grouping: a served row whose portions became ready at different
     ungrouped: [],
   });
   const el = await openGrouped("served", { currentOrders });
-  expect(facts(el).getAttribute("heading")).toBe("2 Steak");
+  const sheet = facts(el);
+  expect(sheet.getAttribute("heading")).toBe("Steak");
+  expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
   const events = capture(el, "unserve-lines");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
@@ -488,20 +497,21 @@ async function openPartServed(
   return el;
 }
 
-it("A803 portion grouping: a part-served row's window is headed with the row's count and price", async () => {
+it("A803 portion grouping: a part-served row shows the remaining quantity and its price per dish", async () => {
   const el = await openPartServed();
-  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-  const rowPrice = text(panel.shadowRoot!.querySelector('[data-fired-line="s-2"] .row-price')!);
   const sheet = facts(el);
-  expect(sheet.getAttribute("heading")).toBe("2 Steak");
+  expect(sheet.getAttribute("heading")).toBe("Steak");
+  expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
   expect(text(sheet)).toContain("2 × Lime");
-  expect(sheet.getAttribute("price")).toBe(rowPrice);
-  expect(rowPrice).toBe("€21.00");
-  expect(text(sheet)).toContain("1 of 3 served");
+  expect(openedSentRowPrice(sheet)).toBe("€21.00");
+  expect(sheet.subtitle).toContain("€10.50 each");
+  expect(sheet.subtitle).toContain("1 of 3 served");
   cleanupWidgets();
 
   const served = await openGrouped("served", {}, 3);
-  expect(facts(served).getAttribute("heading")).toBe("3 Steak");
+  const servedFacts = facts(served);
+  expect(servedFacts.getAttribute("heading")).toBe("Steak");
+  expect(servedFacts.querySelector("wt-stepper")!.value).toBe(3);
 });
 
 it("A803 portion grouping: a part-served row takes back only its served portion and serves only what is left", async () => {
@@ -706,7 +716,7 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
     ungrouped: [],
   });
   const el = await openGrouped("served", { currentOrders });
-  expect(text(facts(el))).toContain("Cancelled, charged");
+  expect(facts(el).subtitle).toContain("Cancelled, charged");
   const events = capture(el, "adjust");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));
@@ -866,7 +876,7 @@ it.each(["en", "es"] as const)(
     const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
     await panel.updateComplete;
     await openSentDetails(panel, "j-1");
-    expect(text(facts(el))).toContain(
+    expect(facts(el).subtitle).toContain(
       strings["table.row_served_of"].replace("{served}", "100 ml").replace("{quantity}", "250 ml"),
     );
   },

@@ -108,6 +108,11 @@ export const dishOptionsPanelStyles = [
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
+    /* A note at the end needs room to scroll clear of the footer when the keyboard opens. */
+    .dish-options-note:last-child {
+      margin-block-end: var(--wt-space-3);
+    }
+
     /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
        instead of a line, from the shadow colour the menu sheet's edge already uses. */
     .dish-options-foot {

@@ -232,7 +232,9 @@ export async function openRowControls(
   const row = basket.shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`);
   if (row === null) throw new Error(`No row for line ${index}`);
   const sheet = row.closest("wt-row-actions")!;
-  if (!sheet.hasAttribute("data-open")) await userEvent.click(row);
+  await sheet.updateComplete;
+  const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+  if (!popup.matches(":popover-open")) await userEvent.click(row);
   await el.updateComplete;
   await basket.updateComplete;
   await slidIn(actionSheetPart(sheet.shadowRoot!));

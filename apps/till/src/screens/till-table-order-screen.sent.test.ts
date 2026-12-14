@@ -697,7 +697,9 @@ it("a dish at a Not allowed station opens its ⋮ sheet read-only, with no Chang
   const { el } = await sent({ lines: [flanLine], bills: [partyBill("wo-4", 1, "10.00")] });
   const events = collect(el, "serve-lines");
   await details(el, "l-flan");
-  expect(sentFacts(panel(el)).getAttribute("heading")).toBe("2 Flan");
+  const facts = sentFacts(panel(el));
+  expect(facts.getAttribute("heading")).toBe("Flan");
+  expect(facts.querySelector("wt-stepper")!.value).toBe(2);
   expect(inside(el, "[data-sent-line-change]")).toBeNull();
   expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   expect(
@@ -776,7 +778,7 @@ it("keeps a charged cancellation read-only with no service action", async () => 
     }),
   });
   await details(el, "cancelled");
-  expect(sentFacts(panel(el)).textContent).toContain("Cancelled, charged");
+  expect(sentFacts(panel(el)).subtitle).toContain("Cancelled, charged");
   expect(
     panel(el).shadowRoot!.querySelector(
       "li[data-open] :is([data-sent-serve],[data-sent-line-unserve])",

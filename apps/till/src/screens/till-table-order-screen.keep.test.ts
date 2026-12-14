@@ -8,9 +8,12 @@ import { cleanupWidgets, pickerCancel } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
+  draftRow,
   mount,
   openDraftLine,
+  openRowControls,
   resized,
+  showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
 
@@ -60,6 +63,25 @@ async function chooseKeep(el: TillTableOrderScreen) {
 }
 
 describe("till-table-order-screen: Keep after a saved draft is refreshed", () => {
+  it("dismisses the open sheet when a saved read replaces its draft line", async () => {
+    const { el, draft } = await holding();
+    await showView(el, "order", { ifShown: true });
+    await openRowControls(el, 0);
+    const open = () =>
+      draftRow(el, 0)!
+        .closest("wt-row-actions")!
+        .shadowRoot!.querySelector("[popover]")!
+        .matches(":popover-open");
+    expect(open()).toBe(true);
+
+    draft.loadFrom(draft.id, [line()], undefined, 2);
+    el.billEdit = { ...edit, draftRevision: 2 };
+    await expect.poll(open).toBe(false);
+
+    await openDraftLine(el, 0);
+    expect(keep(el)?.checkVisibility()).toBe(true);
+  });
+
   for (const locale of ["en", "es"] as const)
     for (const width of [390, 1280]) {
       it(`keeps the same saved line acknowledged in ${locale} at ${width}px`, async () => {

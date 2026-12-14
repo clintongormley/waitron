@@ -88,13 +88,16 @@ async function showDishSheet(button: HTMLButtonElement) {
   return sheet;
 }
 
-/** The open ⋮ sheet's facts (`wt-dish-facts`), after `openSentDetails`: its `heading`, `price` and
- * `caption` attributes and its text are what the sheet says about the dish. */
+/** The open dish sheet's facts, after `openSentDetails`. */
 export function sentFacts(panel: LitElement): HTMLElementTagNameMap["wt-dish-facts"] {
   const facts =
     panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-facts"]>("[data-sent-facts]");
   expect(facts, "the ⋮ sheet shows the dish's facts").not.toBeNull();
   return facts!;
+}
+
+export function openedSentRowPrice(facts: HTMLElementTagNameMap["wt-dish-facts"]): string {
+  return facts.closest("li")!.querySelector(".row-price")!.textContent!.trim();
 }
 
 /** Opens `lineId`'s ⋮ sheet, a fired dish the kitchen has not started, and taps its Change…,
