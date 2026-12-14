@@ -147,6 +147,12 @@ it("names the missing receiving desk in a Galician department transfer refusal",
   );
 });
 
+it("explains which shift swaps staff can accept in Galician", () => {
+  expect(codeMessage("swap.not_permitted", "gl-ES")).toBe(
+    "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
+  );
+});
+
 it("distinguishes this box from the main box the till follows in Galician", () => {
   expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
     "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",

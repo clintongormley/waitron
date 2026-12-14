@@ -1676,7 +1676,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Solo puedes ofrecer tus propios turnos y aceptar los cambios que te ofrezcan",
     "ca-ES": "Només pots oferir els teus torns i acceptar els canvis que t’ofereixin.",
     "ca-ES-valencia": "Només pots oferir els teus torns i acceptar els canvis que t’oferisquen.",
-    "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrecen.",
+    "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
     en: "The shift offered in return is not that colleague's.",
