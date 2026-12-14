@@ -16,7 +16,7 @@ Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se det
 el botón para aplicarlo.
 
 En un pedido aparcado del **Mostrador**, si un plato no tiene **Descuento…** a su lado, tócalo para
-abrir su línea y pulsa **Más** (⋮). La hoja muestra las cantidades de extras de un solo plato.
+abrir su línea y pulsa **Más** (⋮). Las cantidades de extras de la hoja son por plato.
 Elige **Descuento…**.
 
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
