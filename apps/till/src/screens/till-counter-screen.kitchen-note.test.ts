@@ -1,7 +1,7 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, menuOpen, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -54,6 +54,8 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     store.sending = false;
     await basket.updateComplete;
     await userEvent.click(note);
+    expect(menuOpen(menu!)).toBe(false);
+    await endSlideOf(menu!);
     expect(menu!.shadowRoot!.querySelector("[popover]")?.matches(":popover-open")).toBe(false);
     const editor = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
     const dialog = editor.shadowRoot!.querySelector("wt-dialog");
