@@ -1348,10 +1348,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Card readers, the Venue tab, Translations, the Menus editor, Box status and the till's Department transfers each use one retry for reads
   that lose the box connection together. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
-  menu preview, the set menu editor and the list of menus to copy dishes from. So do the setting
-  lookup window, Diagnostics' log, Cloud services' status, and the Backups page's status, backup
-  location settings, recovery pack and What the box recorded window; their empty lists use the
-  shared sentence. Access roles, the Floor plan editor and Box status still need retry controls.
+  menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
+  Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
+  services' status, and the Backups page's status, backup location settings, recovery pack and What
+  the box recorded window; their empty lists use the shared sentence.
   Devices, Handover intervals, the device profiles' printer list and the printing pages still need
   the shared failed-load panel, and the sign-in's session check keeps its own Read again.
   After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
