@@ -3,8 +3,10 @@ import { formatInvoiceNumber } from "@waitron/core";
 import { type Transaction } from "@waitron/db";
 import { decimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { oldBoxPaid } from "./old-box-paid-sql.js";
 import { listOrders, readCorrectiveNumbers, type OrderStatus } from "./orders-list.js";
+import type { WorkingOrderStatus } from "./working-order-context.js";
 
 export type CopiedBillEnding = "not_answered" | "sold_on_old_box" | "paid_on_old_box" | OrderStatus;
 
@@ -41,8 +43,9 @@ export interface CopiedBillRow {
 
 interface Facts extends Record<string, unknown> {
   id: string;
-  status: string;
+  status: WorkingOrderStatus;
   marked: number;
+  reopened: number;
   switched: number;
   answer: "normal" | "paid_on_old_box" | "sold_on_old_box" | null;
   by: string | null;
@@ -97,7 +100,9 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
   // The latest answer is the one with the highest bill revision; the old box's invoice for the
   // bill is its ordinary sale linked to it, a paid one first, then the latest issued.
   const { rows: facts } = await tx.execute<Facts>(sql`
-    select wo.id as id, wo.status as status, wo.before_restore as marked, wo.copied_fingerprint is not null as switched,
+    select wo.id as id, wo.status as status, wo.before_restore as marked,
+           exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null) as reopened,
+           wo.copied_fingerprint is not null as switched,
            a.answer as answer, p.display_name as by, a.answered_at as answered_at,
            a.old_invoice_number as typed,
            os.id as own_id, os.node_id as own_node, ${oldBoxPaid(sql`os.id`)} as own_paid,
@@ -183,12 +188,15 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
       tables: order.tables,
       counter: order.counter,
       total: order.total,
-      ending:
-        fact.marked === 1 && (fact.status === "open" || fact.status === "placed")
-          ? "not_answered"
-          : fact.answer === "sold_on_old_box" || fact.answer === "paid_on_old_box"
-            ? fact.answer
-            : order.status,
+      ending: isUnansweredCopy({
+        beforeRestore: fact.marked === 1,
+        reopened: fact.reopened === 1,
+        status: fact.status,
+      })
+        ? "not_answered"
+        : fact.answer === "sold_on_old_box" || fact.answer === "paid_on_old_box"
+          ? fact.answer
+          : order.status,
       answer:
         fact.answer === null
           ? null

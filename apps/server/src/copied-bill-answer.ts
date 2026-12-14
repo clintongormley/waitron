@@ -8,6 +8,7 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 import type { TillSaleDeps, WorkingOrderStatus } from "./working-order-context.js";
@@ -52,6 +53,7 @@ export async function answerCopiedBill(
       workingOrderId: billId,
       revision: order.revision,
     });
+  if (order.status === "open") await refuseReopenedBills(tx, [billId]);
   if ((order.status !== "open" && order.status !== "placed") || !order.beforeRestore)
     throw new AppError("copied_bill.not_marked", { workingOrderId: billId });
   await requireOrderBillEditor(tx, billId, {
@@ -100,7 +102,7 @@ export async function answerCopiedBill(
   return { revision: await endCopiedBillAsPaid(tx, cfg, billId, order.partyId) };
 }
 
-/** Refuses ending a copied bill as paid on the old box while a card payment on it, or a refund of
+/** Refuses ending a copied bill as paid on the old box while it is reopened, a card payment on it, or a refund of
  * one of its part payments, is under way, it holds money, or a dish on it is unsent. A pending
  * refund of one of its sales is not seen here. */
 export async function refuseEndingCopiedBill(
@@ -108,6 +110,7 @@ export async function refuseEndingCopiedBill(
   billId: string,
   status: WorkingOrderStatus,
 ): Promise<void> {
+  await refuseReopenedBills(tx, [billId]);
   // A copied card payment with no reader row stays pending only while its bill is marked.
   await refuseBillPaymentInFlight(tx, billId, status);
   await refuseBillHoldingMoney(tx, [billId]);

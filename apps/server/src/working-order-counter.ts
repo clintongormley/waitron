@@ -1,4 +1,4 @@
-import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
@@ -193,6 +193,7 @@ export function sendCounterRound(
           partyId: workingOrders.partyId,
           serviceMode: workingOrders.serviceMode,
           beforeRestore: workingOrders.beforeRestore,
+          reopened: reopenedColumn,
           collectedAt: workingOrders.collectedAt,
         })
         .from(workingOrders)
@@ -388,7 +389,8 @@ export async function lockPlacedOrder(
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
-  if (isUnansweredCopy(locked))
+  // A placed bill holds no open reopening: reopening a bill sets it open.
+  if (isUnansweredCopy({ ...locked, reopened: false }))
     throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
 }
@@ -600,6 +602,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
         beforeRestore: workingOrders.beforeRestore,
+        reopened: reopenedColumn,
         readyAt: sql<
           string | null
         >`max(case when ${ticketItems.state} = 'ready' then ${ticketItems.readyAt} end)`,
