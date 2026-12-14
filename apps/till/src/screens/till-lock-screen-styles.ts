@@ -93,8 +93,9 @@ export const tillLockScreenStyles = css`
 
   .pin-screen .pin-line {
     flex: none;
-    padding-block: 0 var(--wt-space-1);
-    min-block-size: calc(1lh + var(--wt-space-1));
+    padding-block: 0;
+    min-block-size: 1lh;
+    margin-block-end: max(0px, calc(var(--wt-space-1) - var(--wt-till-page-bottom, 0px)));
   }
 
   .pin-line .error {
