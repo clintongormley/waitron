@@ -550,9 +550,13 @@ describe("dashboard-courses-screen", () => {
     },
   );
 
-  it.each(["first read", "no courses", "read only"] as const)(
-    "puts an in-page failed panel outside the list's frame at 1280 px (%s)",
-    async (which) => {
+  it.each([
+    ["first read", true],
+    ["no courses", true],
+    ["read only", false],
+  ] as const)(
+    "puts a failed panel at 1280 px (%s): in the page outside the list's frame, or floating inside it",
+    async (which, inPage) => {
       const previous = [window.innerWidth, window.innerHeight] as const;
       try {
         await page.viewport(1280, 900);
@@ -579,8 +583,16 @@ describe("dashboard-courses-screen", () => {
         }
         const panel = () => list(el).shadowRoot!.querySelector("[data-first-read-failed]");
         await expect.poll(panel).not.toBeNull();
-        expect(panel()!.classList.contains("inline")).toBe(true);
-        expect(getComputedStyle(q(el, ".card")!).borderTopWidth).toBe("0px");
+        expect(panel()!.classList.contains("inline")).toBe(inPage);
+        const card = q(el, ".card")!;
+        expect(getComputedStyle(card).borderTopWidth).toBe(inPage ? "0px" : "1px");
+        if (!inPage) {
+          const frame = card.getBoundingClientRect();
+          const box = panel()!.getBoundingClientRect();
+          expect(box.top).toBeGreaterThanOrEqual(frame.top);
+          expect(box.left).toBeGreaterThanOrEqual(frame.left);
+          expect(box.right).toBeLessThanOrEqual(frame.right);
+        }
       } finally {
         await page.viewport(...previous);
       }

@@ -291,11 +291,19 @@ describe("loading", () => {
     );
   });
 
-  it("shows the empty state when there are no courses", async () => {
+  it.each([
+    ["en-GB", "No courses yet."],
+    ["es-ES", "Todavía no hay órdenes de plato."],
+    ["ca-ES", "Encara no hi ha cap ordre de plat."],
+    ["ca-ES-valencia", "Encara no hi ha cap ordre de plat."],
+  ])("shows the empty state in %s when there are no courses", async (locale, sentence) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
     const api = stubApi({}, []);
     const { el } = await mount(api, false);
     await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
-    expect(q(el, ".empty-read-message")!.textContent!.trim()).toBe(t("kitchen.no_courses"));
+    expect(q(el, ".empty-read-message")!.textContent!.trim()).toBe(sentence);
     expect(q(el, "table")).toBeNull();
   });
 
@@ -384,28 +392,42 @@ describe("loading", () => {
     expect(box.bottom <= row.top || box.top >= row.bottom).toBe(true);
   });
 
-  it("puts a failed refresh's panel in the page above a read-only list, leaving the list showing", async () => {
-    const liveData = new LiveData();
-    const api = Object.assign(stubApi(), { liveData });
-    const { el } = await mountWidget<CourseList>("dashboard-course-list", { api, readOnly: true });
-    const items = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>("li[data-course]")];
-    await vi.waitFor(() => expect(items()).toHaveLength(3));
-    vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
-    liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
-    const panel = q(el, "[data-first-read-failed]")!;
-    expect(panel.classList.contains("inline")).toBe(true);
-    expect(getComputedStyle(panel).position).not.toBe("absolute");
-    expect(items().map((item) => item.getAttribute("data-course"))).toEqual(["c1", "c2", "c3"]);
-    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      items()[0]!.getBoundingClientRect().top + 0.5,
-    );
-    for (const item of items()) {
-      const { left, top, bottom } = item.getBoundingClientRect();
-      expect(el.shadowRoot!.elementFromPoint(left + 2, (top + bottom) / 2)).toBe(item);
-    }
-    expect(Number(getComputedStyle(q(el, "ul")!).opacity)).toBe(1);
-  });
+  it.each([false, true])(
+    "floats a failed refresh's panel over the read-only list it keeps, greying the list (editable first: %s)",
+    async (editableFirst) => {
+      const liveData = new LiveData();
+      const api = Object.assign(stubApi(), { liveData });
+      const { el } = await mountWidget<CourseList>("dashboard-course-list", {
+        api,
+        readOnly: !editableFirst,
+      });
+      if (editableFirst) {
+        await vi.waitFor(() => expect(rowIds(el)).toEqual(["c1", "c2", "c3"]));
+        el.readOnly = true;
+      }
+      const items = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>("li[data-course]")];
+      await vi.waitFor(() => expect(items()).toHaveLength(3));
+      vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
+      liveData.refresh();
+      await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+      const panel = q(el, "[data-first-read-failed]")!;
+      expect(panel.classList.contains("inline")).toBe(false);
+      expect(el.hasAttribute("data-read-notice-inline")).toBe(false);
+      expect(panel.querySelector("[role=alert]")!.textContent!.trim()).toBe(
+        t("courses.load_error"),
+      );
+      expect(getComputedStyle(panel).position).toBe("absolute");
+      expect(items().map((item) => item.getAttribute("data-course"))).toEqual(["c1", "c2", "c3"]);
+      expect(Number(getComputedStyle(q(el, "ul")!).opacity)).toBeLessThan(1);
+      const list = q(el, "ul")!.getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      expect(Math.abs(box.top - list.top)).toBeLessThan(0.5);
+      const { left, top, bottom } = items()[0]!.getBoundingClientRect();
+      expect(panel.contains(el.shadowRoot!.elementFromPoint(left + 2, (top + bottom) / 2))).toBe(
+        true,
+      );
+    },
+  );
 
   it("clears a failed load's message once the server answers again", async () => {
     const liveData = new LiveData();
