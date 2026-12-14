@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -274,6 +274,23 @@ describe("the forms contract", () => {
       true,
     ]);
     expect(["abs-kind", "abs-note"].map(required)).toEqual([false, false]);
+  });
+
+  it("keeps cover fields in place when one shows its error", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(1280, 900);
+    const { el } = await mountLoaded();
+    const shift = q(el, "[name=cover-shift]")!;
+    const colleague = q(el, "[name=cover-colleague]")!;
+    await choose(el, "cover-colleague", "col1");
+    const top = colleague.getBoundingClientRect().top;
+    expect(shift.getBoundingClientRect().top).toBeCloseTo(top);
+    await press(el, "cover-submit");
+    await settle(el);
+    expect(fieldError(el, "cover-shift")).toBe(t("schedule.cover_shift_required"));
+    expect(shift.getBoundingClientRect().top).toBeCloseTo(top);
+    expect(colleague.getBoundingClientRect().top).toBeCloseTo(top);
   });
 
   it("a cover press with no shift marks it, keeps the footer empty, focuses it and sends nothing; choosing it lets the press send", async () => {
