@@ -2,7 +2,7 @@ import type { Transaction } from "@waitron/db";
 import { AppError, subtractDecimal } from "@waitron/shared";
 import type { Approval } from "@waitron/adjustments";
 import {
-  applyAdjustment,
+  giveDiscount,
   planAdjustment,
   type AdjustmentArgs,
   type AdjustmentAsk,
@@ -21,19 +21,14 @@ import { giveHeldDiscount } from "./bill-discounts-give.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import { refuseOtherPartysBill, requireReopenedBillParty } from "./reopened-party-guard.js";
-import {
-  dishSubmissionId,
-  fingerprintDishes,
-  type DishLines,
-  type SeveralDishesAnswer,
-} from "./several-dishes.js";
+import { fingerprintDishes, type DishLines, type SeveralDishesAnswer } from "./several-dishes.js";
 import {
   assertTabOpen,
   storedOrderFigures,
   type StoredOrderFigures,
 } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
-import type { TradingAdmission } from "./trading-admission.js";
+import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
@@ -145,16 +140,20 @@ async function stillOneRow(
   }
 }
 
-/** Runs `give` on every dish `ask` names, in line order, once {@link requireDiscountable} admits
- * them; a row an earlier dish broke up is given portion by portion. */
+/** Runs `first` and then `give` on every dish `ask` names, in line order, once
+ * {@link requireDiscountable} admits them; a row an earlier dish broke up is given portion by
+ * portion. */
 async function eachDish(
   tx: Transaction,
   partyId: string,
   ask: DiscountItemsTerms,
   give: (dish: DishLines) => Promise<void>,
+  first?: () => Promise<void>,
 ): Promise<void> {
   const { billId } = ask.expectedEdit;
-  for (const { lineId, lineIds } of await requireDiscountable(tx, partyId, ask)) {
+  const dishes = await requireDiscountable(tx, partyId, ask);
+  await first?.();
+  for (const { lineId, lineIds } of dishes) {
     if (lineIds === undefined || (await stillOneRow(tx, billId, { lineId, lineIds }))) {
       await give({ lineId, ...(lineIds === undefined ? {} : { lineIds }) });
       continue;
@@ -218,21 +217,24 @@ export async function discountItems(
       approverId: ask.approver?.personId,
     },
     async () => {
-      const give = async (dish: DishLines) => {
-        await applyAdjustment(
-          tx,
-          cfg,
-          {
-            admission: ask.admission,
-            ...(await dishAdjustment(tx, ask, operatorId, dish)),
-            submissionId: dishSubmissionId(ask.submissionId, dish.lineId),
-            ...(ask.approver === undefined ? {} : { approver: ask.approver }),
-          },
-          policy.fallbackLocale,
-          attendance,
-        );
+      let figures: StoredOrderFigures | undefined;
+      // A request the bill or its dishes refuse answers that refusal, not the trading one.
+      const first = async () => {
+        await requireEconomicWrite(tx, cfg, ask.admission);
+        figures = await storedOrderFigures(tx, billId);
       };
-      await eachDish(tx, partyId, ask, give);
+      const give = async (dish: DishLines) => {
+        const args: AdjustmentArgs = {
+          ...(await dishAdjustment(tx, ask, operatorId, dish)),
+          submissionId: "",
+          ...(ask.approver === undefined ? {} : { approver: ask.approver }),
+        };
+        ({ figures } = await giveDiscount(tx, cfg, args, policy.fallbackLocale, {
+          attendance,
+          ...(figures === undefined ? {} : { figures }),
+        }));
+      };
+      await eachDish(tx, partyId, ask, give, first);
       const invoice = await policy.complete(billId);
       return {
         revision: await partyRevision(tx, partyId),
@@ -259,7 +261,7 @@ export async function previewDiscountItems(
   await requireReopenedBillParty(tx, partyId, billId);
   return withWriteUndone(tx, async () => {
     // Each dish hands the next the bill's figures as it read them after holding its discount.
-    let figures: StoredOrderFigures | undefined = await storedOrderFigures(tx, billId);
+    let figures = await storedOrderFigures(tx, billId);
     const totalBefore = figures.total;
     let approval: Approval | null = null;
     await eachDish(tx, partyId, ask, async (dish) => {
@@ -267,7 +269,6 @@ export async function previewDiscountItems(
         ...(await dishAdjustment(tx, ask, operatorId, dish)),
         submissionId: "",
       };
-      figures ??= await storedOrderFigures(tx, billId);
       // As `applyAdjustment` gives a comp or discount, its approval left unchecked.
       const before = cfg.simplifiedInvoiceLimit === null ? null : figures.total;
       const plan = await planAdjustment(tx, cfg, args, fallbackLocale, {
@@ -276,14 +277,16 @@ export async function previewDiscountItems(
         figures,
       });
       approval ??= plan.approval;
-      ({ figures } = await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
+      const given = await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
         before,
         approvedBy: null,
         given: plan.dish?.given,
         at: undefined,
-      }));
+      });
+      // Approving nothing and issuing nothing, it always hands its figures back.
+      figures = given.figures!;
     });
-    const totalAfter = (figures ?? (await storedOrderFigures(tx, billId))).total;
+    const totalAfter = figures.total;
     return {
       reduction: money(subtractDecimal(totalBefore, totalAfter)),
       billTotal: { before: money(totalBefore), after: money(totalAfter) },

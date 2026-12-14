@@ -97,6 +97,7 @@ import {
   refuseOrderOverSimplifiedLimit,
   storedOrderTotal,
   totalBeforeEdit,
+  type StoredOrderFigures,
 } from "./stored-order-lines.js";
 import {
   captureOrderEdit,
@@ -778,6 +779,52 @@ export async function approvedBy(
 }
 
 /**
+ * Holds a comp or discount on one dish of an open bill, its trading check and replay record left to
+ * the caller. With `figures` (the bill's, read since anything last wrote its lines or held
+ * discounts) it reads the bill no earlier, and it answers the figures the next dish may take.
+ */
+export async function giveDiscount(
+  tx: Transaction,
+  cfg: TradingContext,
+  args: AdjustmentArgs,
+  fallbackLocale: string,
+  opts: {
+    attendance?: OrderAttendance;
+    complete?: () => Promise<TillSaleResult | null>;
+    figures?: StoredOrderFigures;
+  },
+): Promise<{
+  adjustmentIds: string[];
+  revision: number;
+  invoice?: TillSaleResult;
+  figures?: StoredOrderFigures;
+}> {
+  const { attendance, complete, figures } = opts;
+  const before =
+    figures === undefined
+      ? await totalBeforeEdit(tx, cfg, args.orderId)
+      : cfg.simplifiedInvoiceLimit === null
+        ? null
+        : figures.total;
+  const at = attendance?.clock.now().instant;
+  const plan = await planAdjustment(tx, cfg, args, fallbackLocale, {
+    before,
+    at,
+    ...(figures === undefined ? {} : { figures }),
+  });
+  const approved = await approvedBy(tx, plan.approval, args.approver, plan.pastLimits ?? {});
+  // A comp or discount is always held: the plan refuses one naming no line of the bill.
+  return giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
+    before,
+    approvedBy: approved,
+    attendance,
+    complete,
+    given: plan.dish?.given,
+    at,
+  });
+}
+
+/**
  * Apply a cancellation, comp or discount to an open bill, a table's or a counter order, at most once
  * per submission id on the bill (plan D8): a cancel removes the part ({@link removeFromLine}),
  * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or
@@ -805,24 +852,15 @@ export async function applyAdjustment(
     "adjustment.apply",
     { ...command, expectedEdit, approverId: approver?.personId },
     async () => {
-      const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
-      const at = attendance?.clock.now().instant;
-      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, { before, at });
-      const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
-      // A comp or discount is always held: the plan refuses one naming no line of the bill.
       if (args.action !== "cancel") {
-        const given = await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
-          before,
-          approvedBy: approved,
-          attendance,
-          complete,
-          given: plan.dish?.given,
-          at,
-        });
+        const given = await giveDiscount(tx, cfg, args, fallbackLocale, { attendance, complete });
         // The recorded answer and the route's never carry the bill's figures.
         delete given.figures;
         return given;
       }
+      const at = attendance?.clock.now().instant;
+      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, { before: null, at });
+      const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       const activity =
         attendance === undefined
           ? undefined

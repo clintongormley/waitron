@@ -15,7 +15,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import { readRows, standInRow } from "./adjustment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
@@ -43,6 +43,7 @@ import {
 } from "./testing/set-menu-spec-fixture.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { mountTillApi } from "./till-api.js";
+import type { TradingContext } from "./trading-context.js";
 import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
 
@@ -70,6 +71,8 @@ interface Kit {
   db: Database;
   app: Hono;
   cookie: string;
+  /** The routes' own settings, read on every request. */
+  cfg?: TradingContext;
 }
 type Bill = { partyId: string; billId: string };
 type Terms = Record<string, unknown>;
@@ -240,8 +243,11 @@ async function severalAtOnce(kit: Kit, bill: Bill, dishes: Named[], terms: Terms
   const request = await discountItemsRequest(kit.db, bill.billId, dishes, terms);
   const preview = previewOf(request);
   const shown = await send(kit.app, kit.cookie, "POST", preview.path, preview.body);
-  if (shown.status !== 200) return { refused: shown };
   const saved = await send(kit.app, kit.cookie, "POST", request.path, request.body);
+  if (shown.status !== 200) {
+    expect(saved, "the save, as its preview").toEqual(shown);
+    return { refused: shown };
+  }
   if (saved.status !== 200) return { refused: saved };
   const { reduction, ...rest } = shown.json as { reduction: string; needsApproval: unknown };
   const { invoice } = saved.json as { invoice?: unknown };
@@ -260,6 +266,8 @@ interface Case {
   /** The dishes the request names, of the bill's rows once `first` is held. */
   pick: (billId: string, rows: Row[], held: Set<number>) => Promise<Named[]>;
   terms: Terms;
+  /** Sets a simplified-invoice limit of 1.00 once the earlier discounts are held. */
+  overLimit?: boolean;
 }
 
 const rowsOf = (kit: Kit, billId: string) => withTransaction(kit.db, (tx) => readRows(tx, billId));
@@ -276,6 +284,8 @@ async function bothWays(kit: Kit, spec: Case) {
       expect(held.status, JSON.stringify(held.json)).toBe(200);
     }
   }
+  // Restored by `runAll`.
+  if (spec.overLimit) kit.cfg!.simplifiedInvoiceLimit = decimal("1.00");
   const before = await rowsOf(kit, together.billId);
   const menuDiscounts = async () =>
     (await withTransaction(kit.db, (tx) => discountRowsHeldOn(tx, together.billId))).filter(
@@ -380,7 +390,14 @@ function shapesOf({ named, before, results, menuDiscountsLeft }: Outcome, terms:
   if (dishes.some((id) => of(before, id)?.setMenuLineId != null)) met.push("a dish in a set menu");
   // Not named by the request: it names dishes only.
   if (menuDiscountsLeft > 0) met.push("a set menu's held discount dropped from its set menu");
-  if ("refused" in results.together) return [...met, "refused"];
+  if ("refused" in results.together)
+    return [
+      ...met,
+      "refused",
+      ...(results.together.refused?.json.code === "sale.total_exceeds_simplified_limit"
+        ? ["refused over the limit"]
+        : []),
+    ];
   if (results.together.preview.needsApproval != null) met.push("an approval needed");
   if (results.together.invoice !== undefined) met.push("the 0.00 invoice");
   return met;
@@ -416,7 +433,9 @@ async function runAll(
   const seen: Record<string, number> = {};
   for (let seed = 1; seed <= cases; seed += 1) {
     const { spec, shapes } = generate(generator(seed), seed);
-    const outcome = await bothWays(kit, spec);
+    const outcome = await bothWays(kit, spec).finally(() => {
+      if (kit.cfg !== undefined) kit.cfg.simplifiedInvoiceLimit = null;
+    });
     compare(outcome, seed);
     for (const shape of [...shapes, ...shapesOf(outcome, spec.terms)])
       seen[shape] = (seen[shape] ?? 0) + 1;
@@ -487,11 +506,17 @@ describe("several dishes at once against one at a time, on the adjustment venue"
       },
       pick: (billId, rows, held) => choose(kit(), billId, random, rows, { all, held }),
       terms,
+      overLimit: seed % 2 === 0,
     };
     return { spec, shapes };
   }
 
-  const kit = (): Kit => ({ db: venue.db, app: venue.app, cookie: venue.cookie.staff });
+  const kit = (): Kit => ({
+    db: venue.db,
+    app: venue.app,
+    cookie: venue.cookie.staff,
+    cfg: venue.cfg,
+  });
 
   it(
     "leaves every generated bill as giving its dishes one at a time does",
@@ -605,6 +630,7 @@ describe("several dishes at once against one at a time, on bills with set menus"
           ...(soups ? { only: spec.productIds.Soup } : { acrossMenus: chance(0.5) }),
         }),
       terms,
+      overLimit: seed % 2 === 0,
     };
     return { spec: caseSpec, shapes: [...(onMenu ? ["a held set-menu discount"] : [])] };
   }
@@ -613,7 +639,8 @@ describe("several dishes at once against one at a time, on bills with set menus"
     "leaves every generated bill as giving its dishes one at a time does",
     { timeout: 600_000 },
     async () => {
-      const seen = await runAll({ db: spec.venue.db, app, cookie }, CASES_B, generate);
+      const kit = { db: spec.venue.db, app, cookie, cfg: spec.venue.cfg };
+      const seen = await runAll(kit, CASES_B, generate);
       for (const shape of [
         "a dish in a set menu",
         "a row named as one",
@@ -622,6 +649,7 @@ describe("several dishes at once against one at a time, on bills with set menus"
         "a set menu's held discount dropped from its set menu",
         "a row of portions in a set menu",
         "the 0.00 invoice",
+        "refused over the limit",
       ])
         expect(seen[shape] ?? 0, shape).toBeGreaterThanOrEqual(2);
     },
