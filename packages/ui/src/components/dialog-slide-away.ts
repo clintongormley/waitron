@@ -2,8 +2,8 @@ import { css } from "lit";
 import { endLeaving, layerGone, layerLeaving, leaveLayer } from "../leaving-layer.js";
 import type { EscapeMark } from "./escape-mark.js";
 
-/** Where the page sends a sheet that Escape closes (`slideAway`); the frost fades over whatever fade
- * in its page gives it. */
+/** Where the page sends a sheet that Escape closes (`WtDialog.slideAway`); the frost fades over
+ * whatever fade in its page gives it. */
 export const slideStyles = css`
   @media (prefers-reduced-motion: no-preference) {
     dialog[data-leaving] {
@@ -26,12 +26,11 @@ export function dialogSheet(host: HTMLElement, dialog: HTMLDialogElement): HTMLE
   return host.querySelector<HTMLElement>("wt-full-screen-panel[rising]") ?? dialog;
 }
 
-/** While `dialog` slides away, what settles once it has gone. Otherwise, if `escaped` is on, calls
- * `takeOut`, closes `dialog` now, no longer modal, and keeps it drawn, inert, while its sheet slides
- * away; calls `closed` in a microtask and answers what settles once the sheet has gone. */
+/** The work of `WtDialog.slideAway`: `takeOut` runs just before `dialog` closes, and `closed` in a
+ * microtask after. */
 export function slideDialogAway(
   host: HTMLElement,
-  dialog: HTMLDialogElement,
+  dialog: HTMLDialogElement | null,
   escaped: EscapeMark,
   takeOut: () => void,
   closed: () => void,

@@ -46,7 +46,7 @@ export class WtFullScreenPanel extends LitElement {
         :host([rising]) {
           ${sheetSlideStyles}
         }
-        /* Set by the window it is in as Escape closes that (\`slideAway\`). */
+        /* Set by the window it is in as Escape closes that (\`WtDialog.slideAway\`). */
         :host([rising][data-leaving]) {
           translate: ${sheetGone};
           transition-timing-function: ease-in;
