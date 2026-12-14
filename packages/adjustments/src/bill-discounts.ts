@@ -14,6 +14,7 @@ import {
   type PendingDiscountView,
 } from "@waitron/shared";
 import { groupFiledRows } from "./filed-rows.js";
+import { FiledTally, type TalliedDish } from "./filed-tally.js";
 import {
   percentReduction,
   spreadBillDiscount,
@@ -384,13 +385,32 @@ export function byQuantityWithin(
   return shares;
 }
 
-/**
- * The rows a bill files `members` as, each listing the members it stands for in filing order, by
- * the invoice's rule ({@link groupFiledRows}). Here a portion group stands for everything but the
+type Member = { row: Part; quantity: number };
+
+const priced = ({ row }: Member) => [row.unit, row.priceQuantity, row.unitPrecision];
+
+/** What a filed row of `quantity` at `row`'s price costs. */
+const rowCost = (row: Measured["row"], quantity: number) =>
+  decimalToCents(lineGross(row, quantity));
+
+/** What the bill files a dish and an extra under. A portion group stands for everything but the
  * price and the quantity, with the list price a discount would stamp (see {@link BillDiscountLine}),
- * so the price is compared beside it.
- */
-function filedRows<M extends { row: Part; quantity: number }>(members: readonly M[]): M[][] {
+ * so the price is compared beside it. */
+const FILED = {
+  dishKey: (dish: Member) =>
+    dish.row.portion === null ? null : JSON.stringify([dish.row.portion.group, ...priced(dish)]),
+  extraKey: (extra: Member) =>
+    JSON.stringify([
+      extra.row.portion?.group ?? `line:${extra.row.id}`,
+      ...priced(extra),
+      extra.quantity,
+    ]),
+  cost: rowCost,
+};
+
+/** The rows a bill files `members` as, each listing the members it stands for in filing order, by
+ * the invoice's rule ({@link groupFiledRows}). */
+function filedRows<M extends Member>(members: readonly M[]): M[][] {
   const extrasOf = new Map<string, M[]>();
   const dishes: M[] = [];
   for (const member of members) {
@@ -403,24 +423,16 @@ function filedRows<M extends { row: Part; quantity: number }>(members: readonly 
     if (extras === undefined) extrasOf.set(parentLineId, [member]);
     else extras.push(member);
   }
-  const priced = ({ row }: M) => [row.unit, row.priceQuantity, row.unitPrecision];
   return groupFiledRows(dishes, {
     extrasOf: ({ row }) => (row.id === row.lineId ? extrasOf.get(row.id) : undefined) ?? [],
-    dishKey: (dish) =>
-      dish.row.portion === null ? null : JSON.stringify([dish.row.portion.group, ...priced(dish)]),
-    extraKey: (extra) =>
-      JSON.stringify([
-        extra.row.portion?.group ?? `line:${extra.row.id}`,
-        ...priced(extra),
-        extra.quantity,
-      ]),
+    ...FILED,
   }).flatMap((row) => [row.dishes, ...row.extras]);
 }
 
 /** What a filed row of `members` costs: their quantities at the first one's price. */
 function filedCost(members: readonly Measured[]): number {
   const quantity = members.reduce((sum, member) => sum + member.quantity, 0);
-  return decimalToCents(lineGross(members[0]!.row, quantity));
+  return rowCost(members[0]!.row, quantity);
 }
 
 /** What `rows` of `row`'s line cost, each at its own price. */
@@ -433,18 +445,15 @@ function pricedCost(row: Part, rows: readonly PricedRow[]): number {
   );
 }
 
-type Member = { row: Part; quantity: number };
-
 /** What the bill files `members` for. */
 function filedTotal(members: readonly Member[]): number {
   return filedRows(members).reduce((sum, row) => sum + filedCost(row), 0);
 }
 
-/** `parts` with `shares` written into them, each share's further rows as parts after them all. */
-function written(parts: readonly Part[], shares: readonly PricedShare<Subject>[]): Member[] {
+/** Each part with `shares` written into it: its first row under its own id, then its further rows. */
+function piecesWith(shares: readonly PricedShare<Subject>[]): (part: Part) => Member[] {
   const rowsOf = new Map(shares.map(({ row, rows }) => [row, rows]));
-  const splits: Member[] = [];
-  const at = (part: Part, { quantity, unitGross }: PricedRow, id = part.id): Member => {
+  const at = (part: Part, { quantity, unitGross }: PricedRow, id: string): Member => {
     const row = {
       ...part,
       id,
@@ -453,11 +462,23 @@ function written(parts: readonly Part[], shares: readonly PricedShare<Subject>[]
     };
     return { row, quantity: row.quantity };
   };
+  return (part) => {
+    const rows = rowsOf.get(part) ?? [];
+    if (rows.length === 0) return [{ row: part, quantity: part.quantity }];
+    return rows.map((row, index) =>
+      at(part, row, index === 0 ? part.id : `${part.id}~${index - 1}`),
+    );
+  };
+}
+
+/** `parts` with `shares` written into them, each share's further rows as parts after them all. */
+function written(parts: readonly Part[], shares: readonly PricedShare<Subject>[]): Member[] {
+  const piecesOf = piecesWith(shares);
+  const splits: Member[] = [];
   const members = parts.map((part) => {
-    const [first, ...rest] = rowsOf.get(part) ?? [];
-    if (first === undefined) return { row: part, quantity: part.quantity };
-    rest.forEach((row, index) => splits.push(at(part, row, `${part.id}~${index}`)));
-    return at(part, first);
+    const [first, ...rest] = piecesOf(part);
+    splits.push(...rest);
+    return first!;
   });
   return [...members, ...splits];
 }
@@ -540,6 +561,7 @@ export function workOutBillDiscounts(
   discounts: readonly PendingBillDiscount[],
 ): WorkedBill {
   const byId = new Map(lines.map((line) => [line.id, line]));
+  const indexOf = new Map(lines.map(({ id }, at) => [id, at]));
   const lineOf = (id: string) => {
     const line = byId.get(id);
     if (line === undefined) throw new RangeError(`line ${id} is not on the bill`);
@@ -706,12 +728,25 @@ export function workOutBillDiscounts(
     };
   };
 
-  const filedOf = new Map<string, number>();
-  if (bound) {
-    for (const [cluster, members] of partsByCluster) {
-      filedOf.set(cluster, filedTotal(written(members, [])));
+  const member = (part: Part): Member => ({ row: part, quantity: part.quantity });
+  const extrasOfDish = (dish: Part) =>
+    dish.id === dish.lineId ? (extrasByDish.get(dish.lineId) ?? []) : [];
+  const tallied = (dish: Part): TalliedDish<Part> => ({
+    dish: member(dish),
+    extras: extrasOfDish(dish).map(member),
+  });
+  const dishesIn = (members: readonly Part[]) =>
+    members.filter(({ parentLineId }) => parentLineId === null);
+  const tallies = new Map<string, FiledTally<Part>>();
+  const tallyOf = (cluster: string) => {
+    let tally = tallies.get(cluster);
+    if (tally === undefined) {
+      tally = new FiledTally<Part>(FILED);
+      tally.move([], dishesIn(partsByCluster.get(cluster)!).map(tallied));
+      tallies.set(cluster, tally);
     }
-  }
+    return tally;
+  };
   const worked: WorkedBillDiscount[] = ordered.map(({ discount }) => {
     const copies = copiesOf(discount);
     if (copies === null) return { id: discount.id, holds: "set_menu_gone", takes: 0, lines: [] };
@@ -720,30 +755,55 @@ export function workOutBillDiscounts(
     let takes = shares.reduce((sum, { reduction }) => sum + decimalToCents(reduction), 0);
     const spreadTakes = (filed: number) =>
       discount.action === "discount_amount" && took !== filed ? { spreadTakes: took } : {};
+    // The dishes whose filed rows the discount moves, by tallied cluster: an extra moves its dish's.
+    const touched = new Map<string, Set<Part>>();
     if (bound) {
       const sharesByCluster = new Map<string, PricedShare<Subject>[]>();
       shares.forEach((share) => listUnder(sharesByCluster, clusterOf(share.row), share));
-      const after = new Map<string, number>();
-      sharesByCluster.forEach((own, cluster) =>
-        after.set(cluster, filedTotal(written(partsByCluster.get(cluster)!, own))),
-      );
+      const piecesOf = piecesWith(shares);
       let drop = 0;
-      after.forEach((filed, cluster) => (drop += filedOf.get(cluster)! - filed));
+      sharesByCluster.forEach((own, cluster) => {
+        const members = partsByCluster.get(cluster)!;
+        const dishes = new Set(
+          own.map(({ row }) => (row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!)),
+        );
+        // Costing a cluster whole is cheaper than building its tally to move every dish in it;
+        // once a cluster has a tally, every move goes through it to keep it in step.
+        if (!tallies.has(cluster) && dishes.size === dishesIn(members).length) {
+          drop += filedTotal(written(members, [])) - filedTotal(written(members, own));
+          return;
+        }
+        touched.set(cluster, dishes);
+        const joining = [...dishes].flatMap(piecesOf).map((piece) => ({
+          dish: piece,
+          extras: extrasOfDish(piece.row).flatMap(piecesOf),
+        }));
+        drop -= tallyOf(cluster).costChange(dishes, joining);
+      });
       if (drop < 0 || (drop === 0 && takes > 0)) {
         return { id: discount.id, holds, takes: 0, ...spreadTakes(0), lines: [] };
       }
       takes = drop;
-      after.forEach((filed, cluster) => filedOf.set(cluster, filed));
     }
+    const firstNew = parts.length;
     const moved = apply(shares);
+    if (touched.size > 0) {
+      const now = new Map([...touched].map(([cluster, dishes]) => [cluster, [...dishes]]));
+      for (const piece of parts.slice(firstNew)) {
+        if (piece.parentLineId === null) now.get(clusterOf(piece))?.push(piece);
+      }
+      now.forEach((dishes, cluster) =>
+        tallies.get(cluster)!.move(touched.get(cluster)!, dishes.map(tallied)),
+      );
+    }
     return {
       id: discount.id,
       holds,
       takes,
       ...spreadTakes(takes),
-      lines: lines
-        .filter(({ id }) => moved.has(id))
-        .map(({ id }) => ({
+      lines: [...moved]
+        .sort((a, b) => indexOf.get(a)! - indexOf.get(b)!)
+        .map((id) => ({
           lineId: id,
           rows: partsOf(id).map((part) => ({
             id: part.id,

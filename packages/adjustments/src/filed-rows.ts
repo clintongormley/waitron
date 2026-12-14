@@ -13,6 +13,11 @@ export interface FiledRowParts<D, E> {
   extraKey: (extra: E) => string;
 }
 
+/** What a bound dish files under with its extras: dishes with the same key file as one row. */
+export function filedRowKey(dishKey: string, extraKeys: readonly string[]): string {
+  return JSON.stringify([dishKey, [...extraKeys].sort()]);
+}
+
 /**
  * The one rule for which bound dishes file as one row (decision D7), shared by the invoice and the
  * discount calculator: bound dishes join while their keys match and they take the same extras per
@@ -37,10 +42,7 @@ export function groupFiledRows<D, E>(
   const bound = new Map<string, D[]>();
   for (const dish of dishes) {
     const dishKey = parts.dishKey(dish);
-    const key =
-      dishKey === null
-        ? null
-        : JSON.stringify([dishKey, parts.extrasOf(dish).map(extraKey).sort()]);
+    const key = dishKey === null ? null : filedRowKey(dishKey, parts.extrasOf(dish).map(extraKey));
     const row = key === null ? undefined : bound.get(key);
     if (row !== undefined) {
       row.push(dish);

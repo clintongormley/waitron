@@ -677,6 +677,30 @@ describe("workOutBillDiscounts: bound portions", () => {
     expectHonest(pair(), five);
   });
 
+  it("takes from a later discount on a bound portion what its filed row loses after a set-menu discount covering every portion", () => {
+    const menu = () => [
+      line("menu", 1, 3000),
+      ...["p1", "p2", "p3"].map((id, ordinal) =>
+        line(id, ordinal + 2, 550, {
+          setMenuLineId: "menu",
+          portion: { group: "croquettes", ordinal },
+        }),
+      ),
+    ];
+    const result = workOutBillDiscounts(menu(), [
+      percent("third", on("p1"), 3333, 1),
+      percent("tenth", setMenu("menu"), 1000, 2),
+      amount("some", on("p2"), 39, 3, "bill_share"),
+    ]);
+    expect(result.discounts.map(({ id, takes }) => [id, takes])).toEqual([
+      ["third", 183],
+      ["tenth", 447],
+      ["some", 39],
+    ]);
+    expect(rowsOf(worked(result, "some"))).toEqual({ p2: ["1000@456"] });
+    expectHonest(menu(), result);
+  });
+
   it("files bound portions apart once their extras are at different prices", () => {
     const lines = [
       portion("d1", 1, 0),
