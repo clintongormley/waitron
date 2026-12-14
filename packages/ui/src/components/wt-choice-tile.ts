@@ -95,8 +95,9 @@ export class WtChoiceTile extends LitElement {
         display: contents;
       }
 
-      /* The label grows to fill its line, which pushes a hint that fits there to the row's end; a
-         hint that does not fit starts the next line, at the label's left edge. */
+      /* The label grows to fill its line, which pushes a hint that fits there to the end of the
+         words, before any ›; a hint that does not fit starts the next line, at the label's left
+         edge. */
       :host([size="row"]) .words {
         display: flex;
         flex: 1;
@@ -104,6 +105,8 @@ export class WtChoiceTile extends LitElement {
         align-items: center;
         column-gap: var(--wt-choice-gap);
         min-inline-size: 0;
+        /* Space for words that wrap; a one-line row stays at its minimum height. */
+        padding-block: var(--wt-space-2);
       }
 
       :host([size="row"]) .text {
@@ -121,6 +124,11 @@ export class WtChoiceTile extends LitElement {
 
       :host([size="row"]) button[data-hint-under] [part="hint"] {
         text-align: start;
+      }
+
+      [part="chevron"] {
+        flex: none;
+        color: var(--wt-color-text-muted);
       }
 
       :host([size="row"]) ::slotted(wt-icon) {
@@ -141,7 +149,7 @@ export class WtChoiceTile extends LitElement {
 
       :host([size="row"]) button[data-label-wraps] ::slotted(wt-icon) {
         align-self: flex-start;
-        margin-block-start: calc((1lh - var(--wt-menu-row-icon-size)) / 2);
+        margin-block-start: calc(var(--wt-space-2) + (1lh - var(--wt-menu-row-icon-size)) / 2);
         /* So 1lh is the label's line, not the icon's own smaller font. */
         font: inherit;
       }
@@ -238,10 +246,10 @@ export class WtChoiceTile extends LitElement {
   /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
-  /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
-   * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
-   * it has no room there, under the label. `large` is a 64px tile with a 20px label and an `lg`
-   * hint at its end. */
+  /** `row` is an action row: at least the menu row's height, taller when its label wraps or its
+   * hint drops under it, any leading icon at `--wt-menu-row-icon-size` in the primary text colour,
+   * and a smaller medium hint at the end of the label's line or, when it has no room there, under
+   * the label. `large` is a 64px tile with a 20px label and an `lg` hint at its end. */
   @property({ reflect: true }) size: "default" | "row" | "large" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
@@ -250,6 +258,8 @@ export class WtChoiceTile extends LitElement {
    * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
+  /** Draws a › at a row's end, for a row that opens a further step. Rows only. */
+  @property({ type: Boolean, reflect: true }) chevron = false;
   @property({ attribute: "aria-expanded" }) override ariaExpanded: string | null = null;
 
   /** Whether a row's label takes more than one line, which CSS cannot tell from a hint that
@@ -281,9 +291,9 @@ export class WtChoiceTile extends LitElement {
     // Observing again delivers a fresh reading. Each of these can change how many lines the
     // visible label takes, or whether the hint drops, while the label's box keeps its size, so
     // the observer would not fire.
-    const remeasure = (["size", "label", "labelWeight", "hint", "selected"] as const).some((key) =>
-      changed.has(key),
-    );
+    const remeasure = (
+      ["size", "label", "labelWeight", "hint", "selected", "chevron"] as const
+    ).some((key) => changed.has(key));
     if (remeasure && this.isConnected) this.#watchLabel();
   }
 
@@ -344,6 +354,16 @@ export class WtChoiceTile extends LitElement {
         >${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}</span
       >
       ${checkPosition === "end" ? check : nothing}
+      ${
+        this.chevron && this.size === "row"
+          ? html`<wt-icon
+              part="chevron"
+              name="chevron-right"
+              size="lg"
+              aria-hidden="true"
+            ></wt-icon>`
+          : nothing
+      }
     </button>`;
   }
 }

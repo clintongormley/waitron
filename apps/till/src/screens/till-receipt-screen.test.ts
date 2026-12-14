@@ -418,7 +418,7 @@ describe("the receipt's print status", () => {
 });
 
 describe("the receipt screen's rows", () => {
-  it("offers Print again, Make it a full invoice and Refund, in that order, each an action row with its icon", async () => {
+  it("offers Print again, Make it a full invoice and Refund, in that order, each an action row with its icon and a ›", async () => {
     const { el } = await mountFound({
       refundable: true,
       fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
@@ -439,6 +439,7 @@ describe("the receipt screen's rows", () => {
     ] as const) {
       expect(row.getAttribute("size"), label).toBe("row");
       expect(row.getAttribute("check-position"), label).toBe("none");
+      expect(row.hasAttribute("chevron"), label).toBe(true);
       expect(iconOf(row), label).toBe(icon);
       expect(row.label).toBe(label);
     }

@@ -343,6 +343,7 @@ export class PrintAgainSheet {
         slot="opener"
         size="row"
         check-position="none"
+        chevron
         data-test="reprint"
         aria-expanded=${String(this.#open)}
         .label=${t("receipt_screen.print_again")}

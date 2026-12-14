@@ -37,13 +37,16 @@ const mount = (times: Times, tillUse: string) =>
   mountDialog({ initialChanges: [], workerDay: fixDay(times), tillUse: used(tillUse) });
 const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
 const dialog = (el: AttendanceCorrectionDialog) => root(el).querySelector("wt-dialog")!;
-/** Each choice's label, its time at the row's end, and whether it is the shared boxed row with
- * no leading icon and no check. */
+/** Each choice's label, its time, and whether it is the shared boxed row with no leading icon, no
+ * check and a ›. */
 const choices = (el: AttendanceCorrectionDialog) =>
   [...root(el).querySelectorAll("wt-choice-tile")].map((tile) => [
     tile.label,
     tile.hint,
-    tile.size === "row" && tile.checkPosition === "none" && tile.childElementCount === 0,
+    tile.size === "row" &&
+      tile.checkPosition === "none" &&
+      tile.childElementCount === 0 &&
+      tile.chevron,
   ]);
 const groupLabels = (el: AttendanceCorrectionDialog) =>
   [...root(el).querySelectorAll("[data-group-label]")].map((label) => label.textContent!.trim());
@@ -518,11 +521,13 @@ describe("Fix my hours from a till-use question: the look", () => {
     await out!.updateComplete;
     const button = out!.shadowRoot!.querySelector("button")!;
     const hint = out!.shadowRoot!.querySelector('[part="hint"]')!;
+    const chevron = out!.shadowRoot!.querySelector('[part="chevron"]')!;
     const choice = getComputedStyle(button);
     expect({
       hostBorder: getComputedStyle(out!).borderTopWidth,
       hintOnLabelLine: !button.hasAttribute("data-hint-under"),
-      hintFromEnd: Math.round(box(button).right - box(hint).right),
+      hintBeforeChevron: Math.round(box(chevron).left - box(hint).right),
+      chevronFromEnd: Math.round(box(button).right - box(chevron).right),
       tillRowLabelColumn: getComputedStyle(tillRow).gridTemplateColumns.split(" ")[0],
       tillRowFill: getComputedStyle(tillRow).backgroundColor,
       choiceFill: choice.backgroundColor,
@@ -539,7 +544,8 @@ describe("Fix my hours from a till-use question: the look", () => {
       tillRowFill: "rgba(0, 0, 0, 0)",
       hostBorder: "0px",
       hintOnLabelLine: true,
-      hintFromEnd: Math.round(
+      hintBeforeChevron: Math.round(parseFloat(choice.columnGap)),
+      chevronFromEnd: Math.round(
         parseFloat(choice.paddingInlineEnd) + parseFloat(choice.borderRightWidth),
       ),
       choiceFill: getComputedStyle(probe).backgroundColor,

@@ -91,11 +91,12 @@ describe("Find a bill's Reopen bill", () => {
     },
   );
 
-  it("is offered for a left-unpaid table bill whose party closed, with the folded map and no hint", async () => {
+  it("is offered for a left-unpaid table bill whose party closed, with the folded map, no hint and a ›", async () => {
     const el = await mount();
     expect(tile(el)!.label).toBe("Reopen bill");
     expect(tile(el)!.hint).toBe("");
     expect(tile(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("menu-map");
+    expect(tile(el)!.chevron).toBe(true);
   });
 
   it.each([

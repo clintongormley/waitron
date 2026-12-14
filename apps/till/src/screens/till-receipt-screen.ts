@@ -70,6 +70,7 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
   return html`<wt-choice-tile
     size="row"
     check-position="none"
+    chevron
     data-test=${test}
     ?data-give-back=${test === "give-back"}
     .label=${label}

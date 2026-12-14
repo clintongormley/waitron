@@ -52,6 +52,7 @@ describe("till-receipt-full-invoice", () => {
     expect(read).toHaveBeenCalledWith("sale-1");
     const button = root(el).querySelector("wt-choice-tile[data-full-invoice-make]")!;
     expect(button.getAttribute("size")).toBe("row");
+    expect(button.hasAttribute("chevron")).toBe(true);
     expect(text(el)).toBe("Make it a full invoice for a company");
     const sent = vi.fn();
     el.addEventListener("full-invoice-open", sent);
@@ -131,6 +132,7 @@ describe("till-receipt-full-invoice", () => {
     expect(root(el).querySelector("[data-full-invoice-make]")).toBeNull();
     const button = root(el).querySelector<HTMLElement>("wt-choice-tile[data-full-invoice-show]")!;
     expect(button.getAttribute("size")).toBe("row");
+    expect(button.hasAttribute("chevron")).toBe(true);
     expect(text(el)).toBe("Open the full invoice");
     const shown = vi.fn();
     el.addEventListener("full-invoice-show", shown);

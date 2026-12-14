@@ -143,6 +143,7 @@ describe("Change customer from Find a bill", () => {
     ]);
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     expect(readCustomerChange).toHaveBeenCalledWith("invoice-7");
+    expect(tile()!.hasAttribute("chevron")).toBe(true);
     tile()!.click();
     await flush(el);
     const screen = el.shadowRoot!.querySelector("till-customer-change-screen")!;

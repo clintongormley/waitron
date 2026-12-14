@@ -130,6 +130,7 @@ function tillUseChoiceRows(
         class="till-use-choice"
         size="row"
         check-position="none"
+        chevron
         .label=${label}
         .hint=${choice.kind === "change" ? choice.time : ""}
         .disabled=${disabled}
