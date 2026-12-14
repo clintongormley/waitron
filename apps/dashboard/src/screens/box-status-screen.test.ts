@@ -2876,6 +2876,25 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(el.shadowRoot!.activeElement).toBe(guide);
   });
 
+  it("moves focus from the page's Try again to the network's when only the alerts come back", async () => {
+    const listAlerts = vi
+      .fn()
+      .mockRejectedValueOnce(unreachable)
+      .mockResolvedValue({ visible: true, alerts: [] });
+    const getBoxNetwork = vi.fn().mockRejectedValue(unreachable);
+    const { el } = await mount(stubApi({ listAlerts, getBoxNetwork }));
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    retryOf(panel(el))!.focus();
+    await userEvent.keyboard("{Enter}");
+    const networkRetry = () => retryOf(q(el, "[data-test=network-load-error]"));
+    await expect.poll(networkRetry).toBeTruthy();
+    await expect.poll(() => getBoxNetwork).toHaveBeenCalledTimes(2);
+    await flush(el);
+    expect(panel(el)).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(el.shadowRoot!.activeElement).toBe(networkRetry());
+  });
+
   it("keeps focus on the page's Try again when the read fails again", async () => {
     const getBoxHealth = vi.fn().mockRejectedValue({ code: "server.internal" });
     const { el } = await mount(stubApi({ getBoxHealth }));

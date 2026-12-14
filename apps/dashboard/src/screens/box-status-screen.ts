@@ -49,6 +49,7 @@ import "./upgrade-settings-dialog.js";
 import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
+import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
@@ -367,29 +368,17 @@ export class BoxStatusScreen extends LitElement {
   }
 
   override willUpdate(): void {
-    const active = this.shadowRoot?.activeElement;
-    this.#focusedRetry = active?.hasAttribute("data-first-read-retry")
-      ? (active.closest("[data-test]")?.getAttribute("data-test") ?? null)
-      : null;
+    this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
   }
 
-  /** A focused Try again that is gone hands focus to the page's panel when that panel took over its
-   * still-failing read, and otherwise to its section's heading. */
   override updated(): void {
     const panel = this.#focusedRetry;
-    const root = this.renderRoot;
-    if (panel === null || root.querySelector(`[data-test=${panel}] [data-first-read-retry]`))
-      return;
+    if (panel === null) return;
     const network = panel === "network-load-error";
     const stillFailing = network
       ? this.networkState === "failed"
       : panel === "alerts-unavailable" && this.failingReads.has("listAlerts");
-    const target = network ? "#network-title" : "h1";
-    root
-      .querySelector<HTMLElement>(
-        stillFailing ? "[data-test=load-error] [data-first-read-retry]" : target,
-      )
-      ?.focus();
+    refocusGoneRetry(this.renderRoot, panel, stillFailing);
   }
 
   /** Each named read waits for one already in flight, and asks again only if it is still failing. */

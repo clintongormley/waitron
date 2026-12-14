@@ -408,3 +408,20 @@ it("leaves focus the person moved when the retried network loads", async () => {
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
   expect(el.shadowRoot!.activeElement).toBe(guide);
 });
+
+it("moves focus from the network's Try again to the page heading when the box turns out to have no network to show", async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "box_host.failed" })
+    .mockRejectedValue({ code: "box_host.unavailable", params: { reason: "unsupported" } });
+  const el = await mount(api(read));
+  const retry = () =>
+    card(el)?.querySelector<HTMLElement>("[data-test=network-load-error] [data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => card(el)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+});
