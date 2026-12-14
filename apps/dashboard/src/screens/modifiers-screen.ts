@@ -717,6 +717,7 @@ export class ModifiersScreen extends LitElement {
       sortKey="name"
       sortDirection="ascending"
       .loading=${this.usage === null}
+      loadingMessage=${t("products.loading")}
       .rows=${rows}
       .columns=${[this.#nameColumn<UsageDependant>()]}
       .rowKey=${(entry: UsageDependant) => `${entry.type}:${entry.id}`}

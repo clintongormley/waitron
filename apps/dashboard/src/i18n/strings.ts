@@ -2158,6 +2158,7 @@ export const en = {
   "products.view_list": "List",
   "products.view_tree": "Tree",
   "products.loading": "Loading products…",
+  "products.load_error": "Products could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
   "units.description":
@@ -2305,6 +2306,7 @@ export const en = {
   "kitchen.courses_title": "Courses",
   "courses.address_unavailable": "This course is no longer available.",
   "courses.address_forbidden": "You don’t have permission to edit courses.",
+  "courses.load_error": "Courses could not be loaded.",
   "courses.name_hint": "e.g. Starters",
   "courses.help_label": "Set up courses",
   "courses.help_guide": "Courses guide",
@@ -7586,6 +7588,7 @@ export const es: Record<StringKey, string> = {
   "products.view_list": "Lista",
   "products.view_tree": "Árbol",
   "products.loading": "Cargando productos…",
+  "products.load_error": "No se pudieron cargar los productos.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
   "units.description":
@@ -7733,6 +7736,7 @@ export const es: Record<StringKey, string> = {
   "kitchen.courses_title": "Orden de platos",
   "courses.address_unavailable": "Este orden de plato ya no está disponible.",
   "courses.address_forbidden": "No tienes permiso para editar el orden de platos.",
+  "courses.load_error": "No se pudieron cargar los órdenes de plato.",
   "courses.name_hint": "p. ej. Entradas",
   "courses.help_label": "Configurar el orden de platos",
   "courses.help_guide": "Guía del orden de platos",

@@ -526,6 +526,39 @@ describe("dashboard-courses-screen", () => {
     },
   );
 
+  it.each(["first read", "refresh"] as const)(
+    "moves keyboard focus from Try again to the heading once a failed %s loads",
+    async (which) => {
+      const api = Object.assign(stubApi(), { liveData: new LiveData() });
+      let answer!: (rows: Course[]) => void;
+      const answered = new Promise<Course[]>((resolve) => (answer = resolve));
+      if (which === "first read")
+        vi.mocked(api.listCourses)
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockReturnValueOnce(answered);
+      const { el } =
+        which === "first read"
+          ? await mountWidget<CoursesScreen>("dashboard-courses-screen", { api })
+          : await mount(false, api);
+      if (which === "refresh") {
+        vi.mocked(api.listCourses)
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockReturnValueOnce(answered);
+        api.liveData.refresh();
+      }
+      const root = list(el).shadowRoot!;
+      const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+      await expect.poll(retry).not.toBeNull();
+      const reads = vi.mocked(api.listCourses).mock.calls.length;
+      retry()!.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => vi.mocked(api.listCourses).mock.calls.length).toBe(reads + 1);
+      answer(COURSES.map((course) => ({ ...course })));
+      await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+      await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+    },
+  );
+
   it("returns focus to the header's Add course after Enter creates a course", async () => {
     const { el, api } = await mount();
     await openNew(el, "Desserts");

@@ -3,6 +3,7 @@ import type { StringKey } from "../strings.js";
 export const catalanCataloguePages = {
   "courses.address_unavailable": "Aquest ordre de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per editar els ordres de plat.",
+  "courses.load_error": "No s’han pogut carregar els ordres de plat.",
   "courses.description":
     "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a preparar.",
   "courses.fire_any_time": "Prepareu ara, en qualsevol moment",

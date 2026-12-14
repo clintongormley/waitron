@@ -2072,6 +2072,9 @@ it("shows the products table loading, then Close in the detail modal, and closes
   await vi.waitFor(() =>
     expect(usage()!.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull(),
   );
+  expect(
+    usage()!.shadowRoot!.querySelector(".table-loading [role=status]")?.textContent?.trim(),
+  ).toBe(t("products.loading"));
   resolve({ products: [] });
   await vi.waitFor(() => expect(usage()!.loading).toBe(false));
   expect(usage()!.rows).toEqual([]);

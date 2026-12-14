@@ -329,13 +329,82 @@ describe("loading", () => {
     const { el } = await mount(api, false);
     await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
     expect(q(el, ".empty-read-message")).toBeNull();
+    expect(q(el, "[data-first-read-failed]")!.classList.contains("inline")).toBe(true);
     expect(q(el, "[data-first-read-failed] [role=alert]")!.textContent!.trim()).toBe(
-      codeMessage("server.internal"),
+      t("courses.load_error"),
     );
     (q(el, "[data-first-read-retry]") as HTMLElement).click();
     await vi.waitFor(() => expect(rowIds(el)).toEqual(["c1", "c2", "c3"]));
     expect(q(el, "[data-first-read-failed]")).toBeNull();
     expect(api.listCourses).toHaveBeenCalledTimes(2);
+  });
+
+  it("floats a failed refresh's panel below the headings over the greyed rows it keeps", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mount(api);
+    vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
+    liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    const panel = q(el, "[data-first-read-failed]")!;
+    expect(panel.classList.contains("inline")).toBe(false);
+    expect(panel.querySelector("[role=alert]")!.textContent!.trim()).toBe(t("courses.load_error"));
+    expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
+    expect(getComputedStyle(panel).position).toBe("absolute");
+    expect(Number(getComputedStyle(q(el, "tbody")!).opacity)).toBeLessThan(1);
+    const rows = q(el, "tbody")!.getBoundingClientRect();
+    await vi.waitFor(() => {
+      const box = panel.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(q(el, "thead")!.getBoundingClientRect().bottom - 0.5);
+      expect(box.top).toBeLessThan(rows.bottom);
+    });
+  });
+
+  it("puts a failed refresh's panel in the page, clear of the new row, when there are no courses to keep", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({}, []), { liveData });
+    const { el } = await mount(api, false);
+    await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
+    await openNew(el);
+    await typeName(el, "Tapas");
+    vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
+    liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    const panel = q(el, "[data-first-read-failed]")!;
+    expect(panel.classList.contains("inline")).toBe(true);
+    expect(getComputedStyle(panel).position).not.toBe("absolute");
+    const name = field(el)!;
+    expect(name.value).toBe("Tapas");
+    const input = name.shadowRoot!.querySelector("input")!.getBoundingClientRect();
+    const x = (input.left + input.right) / 2;
+    const y = (input.top + input.bottom) / 2;
+    expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(name);
+    const row = q(el, 'tr[data-course="new"]')!.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    expect(box.bottom <= row.top || box.top >= row.bottom).toBe(true);
+  });
+
+  it("puts a failed refresh's panel in the page above a read-only list, leaving the list showing", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mountWidget<CourseList>("dashboard-course-list", { api, readOnly: true });
+    const items = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>("li[data-course]")];
+    await vi.waitFor(() => expect(items()).toHaveLength(3));
+    vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal", status: 500 });
+    liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    const panel = q(el, "[data-first-read-failed]")!;
+    expect(panel.classList.contains("inline")).toBe(true);
+    expect(getComputedStyle(panel).position).not.toBe("absolute");
+    expect(items().map((item) => item.getAttribute("data-course"))).toEqual(["c1", "c2", "c3"]);
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      items()[0]!.getBoundingClientRect().top + 0.5,
+    );
+    for (const item of items()) {
+      const { left, top, bottom } = item.getBoundingClientRect();
+      expect(el.shadowRoot!.elementFromPoint(left + 2, (top + bottom) / 2)).toBe(item);
+    }
+    expect(Number(getComputedStyle(q(el, "ul")!).opacity)).toBe(1);
   });
 
   it("clears a failed load's message once the server answers again", async () => {

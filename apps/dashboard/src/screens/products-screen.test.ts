@@ -882,6 +882,18 @@ describe("menu-screen", () => {
     expect(list(el).routingError).toBeNull();
   });
 
+  it("names the products in a failed first read's panel", async () => {
+    const api = stubApi({
+      listProducts: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+      ).toBe(t("products.load_error")),
+    );
+  });
+
   it("uses one retry when both the Products list and routing lose the connection", async () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
@@ -2969,7 +2981,7 @@ describe("menu-screen", () => {
       (await productTable(el))
         .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
         ?.textContent?.trim(),
-    ).toBeTruthy();
+    ).toBe(t("products.load_error"));
   });
 
   it("creates a related unit without replacing the dirty parent draft", async () => {

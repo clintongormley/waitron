@@ -26,10 +26,13 @@ import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { ANY_TIME, timingOptions, timingPatch, timingValue } from "./course-timing.js";
 import { courseDeleteCopy } from "./course-delete-copy.js";
 import {
+  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
   deletePreviewReadError,
 } from "./dashboard-read-notice.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "./first-list-read.js";
 import { courseSettingsStyles } from "./course-settings.styles.js";
@@ -38,7 +41,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListWriteQueue } from "./section-writes.js";
@@ -139,8 +142,21 @@ export class CourseList extends LitElement {
         position: relative;
         display: inline-block;
       }
-      .add {
+      .add,
+      .table-read > .first-read-notice.inline + * {
         margin-top: var(--wt-space-3);
+      }
+      .table-read {
+        position: relative;
+      }
+      .table-read > [data-first-read-failed]:not(.inline) {
+        inset-block-start: var(--wt-floating-refusal-offset);
+      }
+      .table-read:has(> [data-first-read-failed]:not(.inline)) > .table-wrap {
+        isolation: isolate;
+      }
+      .table-read:has(> [data-first-read-failed]:not(.inline)) tbody {
+        opacity: var(--wt-opacity-disabled);
       }
     `,
     courseSettingsStyles,
@@ -158,19 +174,18 @@ export class CourseList extends LitElement {
   /** The active courses, in firing order: the only ones a move reorders. */
   @state() private courses: Course[] = [];
   @state() private edit: Edit | null = null;
+  /** An action's refusal; a read's failure is `readFailure`, and the two never show together. */
   @state() private errorKey: string | null = null;
+  @state() private readFailure: { error: unknown } | null = null;
   /** A Delete waiting for its confirmation; a refused one stays open with its refusal. */
   @state() private deleting: Deleting | null = null;
   /** Woken whenever `deleting` changes. */
   #deletingWaiters: (() => void)[] = [];
-  /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
-  #readErrorShown = false;
-  #readError: unknown = null;
-  readonly #firstRead = new FirstListRead(this, () => !this.#coursesRead && !this.#readFailed);
+  readonly #firstRead = new FirstListRead(this, () => !this.#coursesRead && !this.readFailure);
   @state() private addressRefusal: CourseAddressError | null = null;
   readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
     this.addressRefusal = null;
-    if (this.#listRefusal) this.#showError(null);
+    if (this.errorKey) this.#showError(null);
   });
 
   readonly #headingSize = new ResizeObserver(([entry]) => this.#setHeadingOffset(entry?.target));
@@ -188,13 +203,6 @@ export class CourseList extends LitElement {
     if (heading) this.#headingSize.observe(heading);
   };
 
-  get #readFailed(): boolean {
-    return this.errorKey !== null && this.#readErrorShown;
-  }
-
-  get #listRefusal(): string | null {
-    return this.#readErrorShown ? null : this.errorKey;
-  }
   readonly #writes = new ListWriteQueue();
   /** Moves shown on screen but not yet answered: a list read meanwhile would put their rows back. */
   #movesOut = 0;
@@ -213,7 +221,7 @@ export class CourseList extends LitElement {
     () => this.api,
     (error) => this.#showReadError(error),
     () => {
-      if (this.#readErrorShown) this.#showError(null);
+      this.readFailure = null;
     },
   );
 
@@ -314,16 +322,24 @@ export class CourseList extends LitElement {
     await this.#queries.watch("listCourses", [], (rows) => this.#show(rows)).catch(() => undefined);
   }
 
-  #showError(code: string | null, fromRead = false): void {
+  #showError(code: string | null): void {
     this.errorKey = code;
-    this.#readErrorShown = fromRead;
+    this.readFailure = null;
   }
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (this.errorKey !== null && !this.#readErrorShown) return;
-    this.#readError = error;
-    this.#showError(codeOf(error), true);
+    if (this.errorKey === null) this.readFailure = { error };
+  }
+
+  #readNotice({ error }: { error: unknown }) {
+    const retry = () => this.#load();
+    const subject = t("courses.load_error");
+    // Floats only over table rows it can keep greyed below their headings.
+    if (this.readOnly || !this.courses.length) return dashboardReadNotice(error, retry, subject);
+    const { message, unreachable } = dashboardReadError(error, subject);
+    const view = unreachable ? "unreachable" : { failed: message };
+    return firstReadNotice(view, readStateCopy(currentLocale()), retry);
   }
 
   #show(rows: Course[]): void {
@@ -923,19 +939,21 @@ export class CourseList extends LitElement {
               ? "courses.address_unavailable"
               : this.addressRefusal,
           )
-        : this.#listRefusal && codeMessage(this.#listRefusal),
+        : this.errorKey && codeMessage(this.errorKey),
       t("action.close"),
     )}
     ${
       this.courses.length > 0 || adding !== null
-        ? this.#table(adding)
-        : this.#coursesRead
-          ? emptyReadMessage(t("kitchen.no_courses"))
-          : this.#readFailed
-            ? nothing
+        ? html`<div class="table-read">
+            ${this.readFailure ? this.#readNotice(this.readFailure) : nothing}
+            ${this.#table(adding)}
+          </div>`
+        : this.readFailure
+          ? this.#readNotice(this.readFailure)
+          : this.#coursesRead
+            ? emptyReadMessage(t("kitchen.no_courses"))
             : this.#firstRead.render()
     }
-    ${this.#readFailed ? dashboardReadNotice(this.#readError, () => this.#load()) : nothing}
     ${
       this.readOnly || !this.showAddButton
         ? nothing

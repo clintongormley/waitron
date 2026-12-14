@@ -29,6 +29,7 @@ export const catalanProducts = {
   "products.view_list": "Llista",
   "products.view_tree": "Arbre",
   "products.loading": "S’estan carregant els productes…",
+  "products.load_error": "No s’han pogut carregar els productes.",
   "products.add_product": "Afegeix un producte",
   "products.add_needs_unit": "Cal una unitat per afegir productes.",
   "products.add_needs_language": "Cal un idioma principal per afegir productes.",

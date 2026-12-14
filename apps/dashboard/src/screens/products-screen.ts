@@ -41,9 +41,14 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { restartSharedLanguagesRead } from "./products-list-load-feedback.js";
-
+import { dashboardQuery } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+
+function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
+  api.liveData?.invalidate(dashboardQuery(api, "getContentLanguages", []).dependencies);
+  // Start the scheduled read before a new watch can reuse the shell's failed snapshot.
+  return Promise.resolve();
+}
 
 @customElement("dashboard-products-screen")
 export class ProductsScreen extends LitElement {
@@ -585,13 +590,18 @@ export class ProductsScreen extends LitElement {
       </div>
       ${
         tableHidden && readError !== null
-          ? dashboardReadNotice(readError.error, retry, undefined, this.retrying !== null)
+          ? dashboardReadNotice(
+              readError.error,
+              retry,
+              t("products.load_error"),
+              this.retrying !== null,
+            )
           : nothing
       }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
         .tableLoading=${tableHidden && readError === null}
-        .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error), retry }}
+        .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error, t("products.load_error")), retry }}
         .api=${this.api}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {
