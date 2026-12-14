@@ -491,11 +491,15 @@ describe("reading the status", () => {
     );
   });
 
-  it("names the recovery pack's state when its read is refused", async () => {
+  it("names the recovery pack when its read is refused, with room before the actions", async () => {
     const api = stubApi(STATES["up to date"]);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
     const el = await mount(api);
     expect(failedWords(el)).toBe(t("recovery_pack.load_failed"));
+    expect(en["recovery_pack.load_failed"]).toBe("The recovery pack could not be loaded.");
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    const action = el.shadowRoot!.querySelector(".pack-actions wt-button")!.getBoundingClientRect();
+    expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
   });
 
   it("leaves a failed read to the Backups screen while it shows its own", async () => {

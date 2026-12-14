@@ -59,6 +59,9 @@ export class RecoveryPackCard extends LitElement {
         background: var(--wt-color-surface-raised);
         color: var(--wt-color-text);
       }
+      [data-test="pack-load-failed"] {
+        margin-block-end: var(--wt-space-4);
+      }
       .line.warn {
         border-inline-start-color: var(--wt-color-warning);
       }

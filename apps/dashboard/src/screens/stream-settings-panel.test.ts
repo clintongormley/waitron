@@ -1060,7 +1060,7 @@ describe("stream-settings-panel: once set up", () => {
       .mockRejectedValueOnce({ code: "server.internal" })
       .mockResolvedValue(OFF);
     const { el } = await mount(stubApi({ getStreamSettings }));
-    expect(text(el, "[data-first-read-failed] [role=alert]")).toBe(codeMessage("server.internal"));
+    expect(text(el, "[data-first-read-failed] [role=alert]")).toBe(t("stream.settings_load_error"));
     expect(q(el, "[data-test=read-failure]")).toBeNull();
     q(el, "[data-first-read-retry]")!.click();
     await expect.poll(() => q(el, "wt-input")).not.toBeNull();

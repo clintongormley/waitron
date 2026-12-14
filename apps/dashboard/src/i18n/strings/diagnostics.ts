@@ -9,8 +9,9 @@ export const catalanDiagnostics = {
   "diagnostics.action.pause": "Posa en pausa",
   "diagnostics.action.resume": "Reprèn",
   "diagnostics.action.clear": "Esborra",
-  "diagnostics.empty": "Encara no hi ha cap línia al registre",
-  "diagnostics.no_matches": "Cap línia del registre no coincideix amb la cerca",
+  "diagnostics.empty": "Encara no hi ha cap línia al registre.",
+  "diagnostics.no_matches": "Cap línia del registre no coincideix amb la cerca.",
+  "diagnostics.load_error": "No s’ha pogut carregar el registre.",
   "diagnostics.searched_since":
     "Fins a {limit} coincidències. S’ha consultat el registre des de les {time}.",
   "diagnostics.request_id": "Sol·licitud",
@@ -58,7 +59,7 @@ export const catalanDiagnostics = {
 
 export const valencianDiagnostics = {
   "diagnostics.action.resume": "Reprén",
-  "diagnostics.no_matches": "Cap línia del registre no coincidix amb la busca",
+  "diagnostics.no_matches": "Cap línia del registre no coincidix amb la busca.",
   "diagnostics.filter.search": "Busca en el registre",
   "problem_report.scope":
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res en el servidor ni s’envia enlloc.",

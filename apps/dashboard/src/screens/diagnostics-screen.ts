@@ -70,15 +70,18 @@ export class DiagnosticsScreen extends LitElement {
         flex: 1 1 calc(var(--wt-tap-min) * 5.5);
         min-width: 0;
       }
-      .log {
-        list-style: none;
+      .log,
+      .log-frame {
         margin: 0;
         padding: var(--wt-space-2);
-        max-height: 60vh;
-        overflow: auto;
         background: var(--wt-color-surface);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
+      }
+      .log {
+        list-style: none;
+        max-height: 60vh;
+        overflow: auto;
         font-family: var(--wt-font-family-mono);
         font-size: var(--wt-font-size-sm);
       }
@@ -328,7 +331,7 @@ export class DiagnosticsScreen extends LitElement {
           ? html`<ol class="log" role="list" data-test="log">
               ${rows}
             </ol>`
-          : html`<div data-test=${noMatches ? "no-matches" : "empty"}>
+          : html`<div class="log-frame" data-test=${noMatches ? "no-matches" : "empty"}>
               ${emptyReadMessage(t(noMatches ? "diagnostics.no_matches" : "diagnostics.empty"))}
             </div>`
       }
@@ -411,7 +414,11 @@ export class DiagnosticsScreen extends LitElement {
         this.recent
           ? this.#renderLog()
           : this.logReadError
-            ? dashboardReadNotice(this.logReadError.error, () => this.#refresh())
+            ? dashboardReadNotice(
+                this.logReadError.error,
+                () => this.#refresh(),
+                t("diagnostics.load_error"),
+              )
             : this.#logRead.render()
       }
       ${

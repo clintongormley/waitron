@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, css, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
@@ -68,8 +68,13 @@ export class CloudServicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         margin: var(--wt-space-5) 0 0;
       }
-      wt-card {
+      wt-card,
+      .status-read {
         max-width: calc(var(--wt-space-6) * 18);
+      }
+      /* Only script focuses this, and it is not a control, so it draws no ring. */
+      [data-test="cloud-error"][tabindex="-1"]:focus-visible {
+        outline: none;
       }
       p,
       dl {
@@ -891,8 +896,11 @@ export class CloudServicesScreen extends LitElement {
         >${label}</wt-button
       >`;
     const error = this.error || (s && (this.readError || s.replacementError));
+    // Until the status arrives, the shapes and the failed panel draw the only frame.
+    const frame = (content: TemplateResult) =>
+      s ? html`<wt-card>${content}</wt-card>` : html`<div class="status-read">${content}</div>`;
     return html`<h1>${t("nav.cloud")}</h1>
-      <wt-card>
+      ${frame(html`
         ${
           error
             ? html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
@@ -1080,6 +1088,6 @@ export class CloudServicesScreen extends LitElement {
                 }
               </section>`
         }
-      </wt-card>`;
+      `)}`;
   }
 }

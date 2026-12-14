@@ -506,7 +506,11 @@ export class StreamSettingsPanel extends LitElement {
             : s === undefined && this.readFailure.code !== "authorization.not_permitted"
               ? this.hideReadFailure
                 ? nothing
-                : dashboardReadNotice(this.readFailure.error, () => this.retryRead())
+                : dashboardReadNotice(
+                    this.readFailure.error,
+                    () => this.retryRead(),
+                    t("stream.settings_load_error"),
+                  )
               : html`<p class="error" role="alert" data-test="read-failure">
                   ${this.#failureText(this.readFailure)}
                 </p>`

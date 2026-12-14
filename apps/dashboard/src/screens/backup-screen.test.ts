@@ -109,6 +109,63 @@ it("offers the manager the recovery pack card first, even with archives and buck
   expect(el.shadowRoot!.querySelector(".card")!.contains(panel)).toBe(true);
 });
 
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+  "names what could not be loaded on Backups in %s",
+  (locale) => {
+    const keys = [
+      "backup.status_load_error",
+      "stream.settings_load_error",
+      "recovery_pack.load_failed",
+    ] as const;
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const english = keys.map((key) => t(key));
+    expect(english).toEqual([
+      "The backup status could not be loaded.",
+      "The backup location settings could not be loaded.",
+      "The recovery pack could not be loaded.",
+    ]);
+    setLocale(locale);
+    const words = keys.map((key) => t(key));
+    words.forEach((sentence, index) => {
+      expect(sentence).toMatch(/\.$/);
+      expect(sentence).not.toBe(codeMessage("server.internal"));
+      if (locale !== "en-GB") expect(sentence).not.toBe(english[index]);
+    });
+  },
+);
+
+it.each([390, 1280])(
+  "spaces the status's failed-load panel from the card above and the section below, at the content's width, at %i pixels",
+  async (viewport) => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(viewport, 800);
+    await expect.poll(() => innerWidth).toBe(viewport);
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({
+        getBackupStatus: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        getRecoveryPackStatus: async () => PACK_UP_TO_DATE,
+      }),
+      canManage: true,
+    });
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      "The backup status could not be loaded.",
+    );
+    const panel = q(el, "[data-first-read-failed]")!.getBoundingClientRect();
+    const above = q(el, ".card.recovery-pack")!.getBoundingClientRect();
+    const below = q(el, "dashboard-stream-settings")!.closest(".card")!.getBoundingClientRect();
+    expect(panel.top - above.bottom).toBeGreaterThanOrEqual(16);
+    expect(below.top - panel.bottom).toBeGreaterThanOrEqual(16);
+    expect(panel.width).toBe(below.width);
+  },
+);
+
 it.each(["en-GB", "es-ES"])(
   "fits the recovery-pack action labels on one line each on a desktop in %s",
   async (locale) => {
@@ -1066,7 +1123,7 @@ describe("the status watcher's read alerts", () => {
     });
     await flush(el);
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
-      codeMessage("server.internal"),
+      t("backup.status_load_error"),
     );
     expect(q(el, "[data-local-error]")).toBeNull();
     q(el, "[data-first-read-retry]")!.focus();

@@ -55,6 +55,9 @@ it("shows Cloud loading shapes before the connection status answers", async () =
   await expect.poll(() => root.querySelector("wt-placeholder")?.checkVisibility()).toBe(true);
   expect(root.querySelector("h1")?.checkVisibility()).toBe(true);
   expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+  // The shapes draw their own frame, so no page card frames them a second time.
+  expect(root.querySelector("wt-card")).toBeNull();
+  expect(getComputedStyle(root.querySelector(".read-list-shapes")!).borderTopStyle).toBe("solid");
   answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
   await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
   expect(root.querySelector("wt-placeholder")).toBeNull();
@@ -589,6 +592,9 @@ it("shows a failed request's refusal as one alert, with no form summary, and mov
   expect(panel?.textContent!.trim()).toBe(codeMessage("cloud.unavailable"));
   expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
   expect(el.shadowRoot!.activeElement).toBe(alert);
+  // Focus placed by script draws no ring, and the panel's outline is its only frame.
+  expect(getComputedStyle(alert).outlineStyle).toBe("none");
+  expect(el.shadowRoot!.querySelector("wt-card")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
 it("ignores a delayed reply after removal and reloads when the screen is reconnected", async () => {

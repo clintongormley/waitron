@@ -177,6 +177,9 @@ export class BackupScreen extends LitElement {
       .card {
         max-width: var(--wt-form-max-width);
       }
+      .read-failed {
+        margin-block: var(--wt-space-4);
+      }
       .recovery-pack {
         /* The desktop row needs room for the full Spanish action labels. */
         max-width: calc(var(--wt-form-max-width) * 1.6);
@@ -1002,7 +1005,7 @@ export class BackupScreen extends LitElement {
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${readFailed} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${s ? this.#renderBody(s) : readFailed ? dashboardReadNotice({ code: this.refreshErrorKey }, () => this.#retryReads()) : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
+      ${s ? this.#renderBody(s) : readFailed ? html`<div class="card read-failed">${dashboardReadNotice({ code: this.refreshErrorKey }, () => this.#retryReads(), t("backup.status_load_error"))}</div>` : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
       ${alertKey ? html`<p class="error" data-local-error role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence

@@ -378,7 +378,8 @@ it("a late answer after Stop does not redraw, even once the panel is open again"
   await new Promise((resolve) => setTimeout(resolve, 50));
   await el.updateComplete;
   expect(qa(el, "[data-test=failure-cause]")).toEqual([]);
-  expect(button(el, "evidence-read-again")!.loading).toBe(true);
+  expect(q(el, "[data-test=loading]")).not.toBeNull();
+  expect(button(el, "evidence-read-again")).toBeNull();
   second.resolve(
     evidence({ failures: [failure({ code: "backup.recovery_key_missing", detail: null })] }),
   );
@@ -460,8 +461,13 @@ it("shows the shared shapes, not words, while the first read is out", async () =
   expect(q(el, "[data-test=loading]")).not.toBeNull();
   expect(q(el, ".body [role=status]")?.textContent?.trim() ?? "").toBe("");
   await expect.poll(() => q(el, "[data-test=loading] wt-placeholder")).not.toBeNull();
+  // The shapes are the one loading signal: no busy Read again beside them.
+  expect(button(el, "evidence-read-again")).toBeNull();
+  expect(qa(el, "wt-button[loading]")).toEqual([]);
+  expect(button(el, "evidence-stop")).not.toBeNull();
   first.resolve(evidence());
   await expect.poll(() => q(el, "[data-test=loading]")).toBeNull();
+  expect(button(el, "evidence-read-again")!.loading).toBe(false);
 });
 
 it("says when no failure has been recorded with the shared empty sentence", async () => {

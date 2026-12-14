@@ -432,7 +432,7 @@ export class BackupSettingsEvidenceDialog extends LitElement {
                 @click=${() => this.#signIn()}
                 >${t("staff.sign_in_as_admin")}</wt-button
               >`
-            : this.failure === null
+            : this.failure === null && this.evidence !== null
               ? html`<wt-button
                   variant="primary"
                   data-test="evidence-read-again"

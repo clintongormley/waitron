@@ -2006,7 +2006,7 @@ export const en = {
     "Recovery pack {number}, made on {date}, is ready. Print it or save it, and keep it locked away, off the box.",
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
-  "recovery_pack.load_failed": "The recovery pack's state could not be read.",
+  "recovery_pack.load_failed": "The recovery pack could not be loaded.",
   "recovery_pack.row.master_key": "Master key",
   "recovery_pack.master_key_in": "{name}, in pack {number}",
   "recovery_pack.master_key_none": "None yet",
@@ -2752,8 +2752,9 @@ export const en = {
   "diagnostics.action.pause": "Pause",
   "diagnostics.action.resume": "Resume",
   "diagnostics.action.clear": "Clear",
-  "diagnostics.empty": "No log lines yet",
-  "diagnostics.no_matches": "No log lines match",
+  "diagnostics.empty": "No log lines yet.",
+  "diagnostics.no_matches": "No log lines match.",
+  "diagnostics.load_error": "The log could not be loaded.",
   "diagnostics.searched_since": "Up to {limit} matching lines. Log checked back to {time}.",
   "diagnostics.request_id": "Request",
   "diagnostics.filter.level": "Level",
@@ -2875,6 +2876,7 @@ export const en = {
     "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that box again, reset it and add it as a new spare.",
   "backup.title": "Backups",
   "backup.guide": "Backups guide",
+  "backup.status_load_error": "The backup status could not be loaded.",
   "backup.configuration.title": "Configuration export",
   "backup.configuration.explanation":
     "Download an encrypted copy of menus, layouts, staff profiles and settings to set up a new venue. Sales, fiscal records and credentials stay behind.",
@@ -3057,6 +3059,7 @@ export const en = {
   "backup.weekday.sat": "Sat",
   "backup.weekday.sun": "Sun",
   "stream.title": "Continuous copy to your backup location",
+  "stream.settings_load_error": "The backup location settings could not be loaded.",
   "stream.explanation":
     "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
@@ -7426,7 +7429,7 @@ export const es: Record<StringKey, string> = {
     "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo o guárdalo, y guárdalo bajo llave, lejos del servidor.",
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
-  "recovery_pack.load_failed": "No se ha podido leer el estado del paquete de recuperación.",
+  "recovery_pack.load_failed": "No se ha podido cargar el paquete de recuperación.",
   "recovery_pack.row.master_key": "Clave maestra",
   "recovery_pack.master_key_in": "{name}, en el paquete {number}",
   "recovery_pack.master_key_none": "Ninguna todavía",
@@ -8184,8 +8187,9 @@ export const es: Record<StringKey, string> = {
   "diagnostics.action.pause": "Pausar",
   "diagnostics.action.resume": "Reanudar",
   "diagnostics.action.clear": "Borrar",
-  "diagnostics.empty": "Todavía no hay líneas de registro",
-  "diagnostics.no_matches": "No hay líneas de registro que coincidan",
+  "diagnostics.empty": "Todavía no hay líneas de registro.",
+  "diagnostics.no_matches": "No hay líneas de registro que coincidan.",
+  "diagnostics.load_error": "No se ha podido cargar el registro.",
   "diagnostics.searched_since":
     "Hasta {limit} líneas coincidentes. Registro consultado desde {time}.",
   "diagnostics.request_id": "Solicitud",
@@ -8318,6 +8322,7 @@ export const es: Record<StringKey, string> = {
     "Quitarlo libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal lo rechaza. Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
   "backup.title": "Copias de seguridad",
   "backup.guide": "Guía de copias de seguridad",
+  "backup.status_load_error": "No se ha podido cargar el estado de las copias de seguridad.",
   "backup.configuration.title": "Exportar la configuración",
   "backup.configuration.explanation":
     "Descarga una copia cifrada de cartas, planos, perfiles del personal y ajustes para crear un local nuevo. Las ventas, los registros fiscales y las credenciales no se copian.",
@@ -8506,6 +8511,8 @@ export const es: Record<StringKey, string> = {
   "backup.weekday.sat": "Sáb",
   "backup.weekday.sun": "Dom",
   "stream.title": "Copia continua en tu ubicación de la copia de seguridad",
+  "stream.settings_load_error":
+    "No se ha podido cargar la configuración de la ubicación de la copia de seguridad.",
   "stream.explanation":
     "El servidor envía cada cambio a tu ubicación de la copia de seguridad, un almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde ella con el paquete de recuperación.",
   "stream.not_primary":

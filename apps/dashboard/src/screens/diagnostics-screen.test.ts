@@ -228,8 +228,9 @@ describe("diagnostics-screen", () => {
     expect(q(el, "[name=log-search]")?.checkVisibility()).toBe(true);
     read.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: [] });
     await flush(el);
-    expect(q(el, "[data-test=empty]")?.closest(".log")).toBeNull();
+    expect(q(el, "[data-test=empty]")?.closest("ol, [role=list]")).toBeNull();
     expect(q(el, "[data-test=empty]")?.checkVisibility()).toBe(true);
+    expect(getComputedStyle(q(el, "[data-test=empty]")!).borderTopStyle).toBe("solid");
     expect(q(el, "[data-test=empty] .empty-read-message")?.textContent?.trim()).toBe(
       t("diagnostics.empty"),
     );
@@ -481,7 +482,7 @@ describe("diagnostics-screen messages across an outage", () => {
     });
     await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
-      codeMessage("server.internal"),
+      t("diagnostics.load_error"),
     );
     expect(q(el, ".error")).toBeNull();
     expect(q(el, "wt-placeholder")).toBeNull();
@@ -556,6 +557,65 @@ beforeEach(() => {
   setLocale("es-ES");
 });
 afterEach(() => setLocale(previousLocale));
+
+it("draws an empty or unmatched log inside the frame the filled log draws, in English", async () => {
+  setLocale("en");
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi(),
+  });
+  await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+  const frameOf = (node: HTMLElement) => {
+    const style = getComputedStyle(node);
+    return [
+      style.borderTopStyle,
+      style.borderTopWidth,
+      style.borderTopColor,
+      style.borderTopLeftRadius,
+      style.backgroundColor,
+    ];
+  };
+  const filled = frameOf(q(el, "[data-test=log]")!);
+  expect(filled[0]).toBe("solid");
+  const input = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
+  input.value = "outside this log";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  const frame = q(el, "[data-test=no-matches]")!;
+  expect(frameOf(frame)).toEqual(filled);
+  const sentence = frame.querySelector<HTMLElement>(".empty-read-message")!;
+  expect(sentence.textContent?.trim()).toBe("No log lines match.");
+  const outer = frame.getBoundingClientRect();
+  const inner = sentence.getBoundingClientRect();
+  expect(inner.top).toBeGreaterThan(outer.top);
+  expect(inner.bottom).toBeLessThan(outer.bottom);
+  expect(t("diagnostics.empty")).toBe("No log lines yet.");
+});
+
+it("names the log when its read fails, in English", async () => {
+  setLocale("en");
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getRecentLogs: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+  });
+  await expect
+    .poll(() => q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim())
+    .toBe("The log could not be loaded.");
+});
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
+  "ends the log's sentences with a full stop, and names the log when it fails, in %s",
+  (locale) => {
+    const keys = ["diagnostics.empty", "diagnostics.no_matches", "diagnostics.load_error"] as const;
+    setLocale("en");
+    const english = keys.map((key) => t(key));
+    setLocale(locale);
+    const words = keys.map((key) => t(key));
+    words.forEach((sentence, index) => {
+      expect(sentence).toMatch(/\.$/);
+      expect(sentence).not.toBe(english[index]);
+    });
+    expect(words[2]).not.toBe(codeMessage("server.internal"));
+  },
+);
 
 it("says when no description waits for review", async () => {
   const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
