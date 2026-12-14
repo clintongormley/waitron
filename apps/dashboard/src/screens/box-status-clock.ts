@@ -1,8 +1,47 @@
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
+import type { DashboardApi } from "../api/client.js";
 import type { BoxHealth } from "../api/servers-api.js";
 import { identityChangeBlocked, type PartRow } from "./box-status-rows.js";
+
+/** The server's margin for an administrator's device agreeing with the box. */
+const AGREE_WITHIN_MS = 60_000;
+
+/** How far the box's time may be from the Clock row's, carried forward, when "The date and time
+ * are right" is pressed: the row shows the box's time to the minute. */
+export const STILL_SHOWN_WITHIN_MS = 60_000;
+
+/** Refused sets a second press could only meet again, so the question goes. */
+export const SET_ENDS_THE_QUESTION: ReadonlySet<string> = new Set([
+  "same_machine",
+  "not_stopped",
+  "stale",
+]);
+
+/** LOCAL copy of `IDLE_TIMEOUT_MS` (`packages/identity/src/management-session.ts`): a step
+ * past it either way ends the dashboard session that asked for it. */
+export const SESSION_IDLE_MS = 30 * 60_000;
+
+export interface ClockReading {
+  boxAt: number;
+  deviceAt: number;
+  agrees: boolean;
+}
+
+/** Asks the box for its time, with the round trip's half as the reading's uncertainty. */
+export async function readBoxTime(
+  api: Pick<DashboardApi, "clockChallenge">,
+): Promise<{ challengeId: string; reading: ClockReading }> {
+  const sentAt = Date.now();
+  const { challengeId, boxAt } = await api.clockChallenge();
+  const halfMs = (Date.now() - sentAt) / 2;
+  const deviceAt = sentAt + halfMs;
+  const box = Date.parse(boxAt);
+  // The box refuses a set within the same margin (`agrees`); a confirmation trusts this one.
+  const agrees = Math.abs(deviceAt - box) + halfMs <= AGREE_WITHIN_MS;
+  return { challengeId, reading: { boxAt: box, deviceAt, agrees } };
+}
 
 /** The reasons a refused set names that have their own sentence. */
 const SET_REFUSALS = {

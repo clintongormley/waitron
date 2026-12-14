@@ -31,9 +31,14 @@ import { streamFailureAlert } from "./stream-status-guidance.js";
 import {
   clockDoneWords,
   clockUnusable,
+  type ClockReading,
   offersConfirm,
+  readBoxTime,
+  SESSION_IDLE_MS,
+  SET_ENDS_THE_QUESTION,
   setRefusal,
   setRefusalReason,
+  STILL_SHOWN_WITHIN_MS,
 } from "./box-status-clock.js";
 import {
   dashboardReadNotice,
@@ -61,30 +66,6 @@ const LEAST_TO_FREE = 500_000;
 /** After a restart, a read this long after it was accepted counts as the box being back, even
  * when no read caught the box away: the whole outage can fall between two health reads. */
 const RESTART_AWAY_MS = 30_000;
-
-/** The server's margin for an administrator's device agreeing with the box. */
-const AGREE_WITHIN_MS = 60_000;
-
-/** How far the box's time may be from the Clock row's, carried forward, when "The date and time
- * are right" is pressed: the row shows the box's time to the minute. */
-const STILL_SHOWN_WITHIN_MS = 60_000;
-
-/** Refused sets a second press could only meet again, so the question goes. */
-const SET_ENDS_THE_QUESTION: ReadonlySet<string> = new Set([
-  "same_machine",
-  "not_stopped",
-  "stale",
-]);
-
-/** LOCAL copy of `IDLE_TIMEOUT_MS` (`packages/identity/src/management-session.ts:11`): a step
- * past it either way ends the dashboard session that asked for it. */
-const SESSION_IDLE_MS = 30 * 60_000;
-
-interface ClockReading {
-  boxAt: number;
-  deviceAt: number;
-  agrees: boolean;
-}
 
 type ReadName = "getBoxHealth" | "listAlerts";
 
@@ -506,18 +487,6 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  /** Asks the box for its time, with the round trip's half as the reading's uncertainty. */
-  async #readBoxTime(): Promise<{ challengeId: string; reading: ClockReading }> {
-    const sentAt = Date.now();
-    const { challengeId, boxAt } = await this.api.clockChallenge();
-    const halfMs = (Date.now() - sentAt) / 2;
-    const deviceAt = sentAt + halfMs;
-    const box = Date.parse(boxAt);
-    // The box refuses a set within the same margin (`agrees`); a confirmation trusts this one.
-    const agrees = Math.abs(deviceAt - box) + halfMs <= AGREE_WITHIN_MS;
-    return { challengeId, reading: { boxAt: box, deviceAt, agrees } };
-  }
-
   #clockRefused(error: unknown): void {
     this.clockCheckError = setRefusal(error);
     this.api.liveData.refresh();
@@ -530,7 +499,7 @@ export class BoxStatusScreen extends LitElement {
     this.clockDone = null;
     this.clockCheckOpen = true;
     try {
-      const { challengeId, reading } = await this.#readBoxTime();
+      const { challengeId, reading } = await readBoxTime(this.api);
       if (run !== this.#clockCheckRun) return;
       if (reading.agrees && this.health?.clock.waiting !== undefined) {
         await this.api.clockConfirm({ challengeId, asShown: true });
@@ -550,7 +519,7 @@ export class BoxStatusScreen extends LitElement {
     this.clockCheckError = "";
     let fresh: ClockReading | null = null;
     try {
-      const { challengeId, reading } = await this.#readBoxTime();
+      const { challengeId, reading } = await readBoxTime(this.api);
       fresh = reading;
       const { stepMs } = await this.api.clockSet({ challengeId, deviceAt: Date.now() });
       this.clockDone = Math.abs(stepMs) > SESSION_IDLE_MS ? "set-sign-in" : "set";
