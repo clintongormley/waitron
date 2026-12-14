@@ -20,7 +20,7 @@ their full text.
   Discounts still need wording.
   Check Counter-specific invoice limits, email-to-print fallback, bill payment and refund wording
   where those flows appear. Before offering Galician, match the till’s pairing instructions to the
-  Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  Dashboard’s device labels and run the [release checks in the till plan](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add

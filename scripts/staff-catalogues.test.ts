@@ -342,10 +342,12 @@ function tillHoursAndDrawer(
 
 it("keeps the Galician hour inflection wherever the till adds a time article", () => {
   const galician = tillHoursAndDrawer(tillCatalogues["gl-ES"]);
-  for (const [key, spanish] of Object.entries(tillHoursAndDrawer(tillSpanish))) {
-    if (spanish.includes("{plural}")) {
-      expect(galician[key], key).toContain("{plural}");
-    }
+  const timed = Object.entries(tillHoursAndDrawer(tillSpanish)).filter(([, text]) =>
+    text.includes("{plural}"),
+  );
+  expect(timed.length).toBeGreaterThan(0);
+  for (const [key] of timed) {
+    expect(galician[key], key).toContain("{plural}");
   }
 });
 
