@@ -213,6 +213,27 @@ describe("SetupRestoreBucketScreen", () => {
     });
   });
 
+  it("draws the This is my business tick as a required tick-list row under the venue", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+      venue: VENUE,
+    });
+    const box = q<HTMLInputElement>(el, "[data-test=venue-confirmed]")!;
+    expect(box.id).toBe("venue-confirmed");
+    expect(box.closest(".tick-list.tick-list-full-size")).not.toBeNull();
+    expect(box.closest("label.field")).toBeNull();
+    expect(el.shadowRoot!.querySelector("label.field input[type=checkbox]")).toBeNull();
+    const group = box.closest(".tick-list")!;
+    expect(group.previousElementSibling!.matches("[data-test=venue]")).toBe(true);
+    expect(box.closest("label")!.querySelector(".required")!.textContent).toBe("*");
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    const error = box.closest("li")!.querySelector("small.error")!;
+    expect(error.id).toBe("venue-confirmed-error");
+    expect(error.textContent).toBe("Confirm that this is your business.");
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(box.getAttribute("aria-describedby")).toBe("venue-confirmed-error");
+  });
+
   // #646: the restored copy's names, and nothing is sent until the owner confirms them.
   it("shows whose copy the bucket holds and sends its tax id only once the owner confirms it", async () => {
     const { el, host } = await mountWidget<SetupRestoreBucketScreen>(

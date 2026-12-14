@@ -4829,7 +4829,7 @@ describe("restore from my bucket", () => {
     input.click();
     await screen.updateComplete;
     expect(screen.shadowRoot!.querySelector(`#${box}-error`)).toBeNull();
-    expect(input.getAttribute("aria-invalid")).toBe(box === "old-box-gone" ? null : "false");
+    expect(input.getAttribute("aria-invalid")).toBe(null);
   });
 
   it("says the server rejected the details, naming no field, when its request check names none", async () => {

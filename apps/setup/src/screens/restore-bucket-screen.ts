@@ -385,23 +385,23 @@ export class SetupRestoreBucketScreen extends LitElement {
         ${t("restore_bucket.venue_owner")} <strong>${venue.legalName}</strong>
         ${format("restore_bucket.venue_details", { taxId: venue.taxId, venue: venue.venueName })}
       </p>
-      <label class="field">
-        <input
-          name="venue-confirmed"
-          type="checkbox"
-          required
-          data-test="venue-confirmed"
-          aria-invalid=${error === undefined ? "false" : "true"}
-          aria-describedby=${error === undefined ? nothing : "venue-confirmed-error"}
-          .checked=${this.venueConfirmed}
-          @change=${(e: Event) => {
-            this.venueConfirmed = (e.currentTarget as HTMLInputElement).checked;
-            this.#edited("venueConfirmed");
-          }}
-        />
-        ${t("restore_bucket.venue_confirm")}
-      </label>
-      ${error === undefined ? nothing : html`<p class="error" id="venue-confirmed-error">${error}</p>`}`;
+      ${tickGroup({
+        name: "venue-confirmed",
+        inputIdPrefix: "venue-",
+        rows: [
+          {
+            id: "confirmed",
+            label: t("restore_bucket.venue_confirm"),
+            required: true,
+            error,
+          },
+        ],
+        getSelected: () => new Set(this.venueConfirmed ? ["confirmed"] : []),
+        change: (selected) => {
+          this.venueConfirmed = selected.has("confirmed");
+          this.#edited("venueConfirmed");
+        },
+      })}`;
   }
 
   override render(): TemplateResult {
