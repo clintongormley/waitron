@@ -40,7 +40,7 @@ import { invalidFieldsMessage, passwordVisibility, t, format } from "../i18n/t.j
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
-  OldBoxLine,
+  OldBoxPrompt,
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
@@ -126,7 +126,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private previewLiveSince?: string;
   @state() private previewLiveUnknown = false;
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxLine = new OldBoxLine();
+  readonly #oldBoxPrompt = new OldBoxPrompt();
   #baseline?: BucketCopy;
   #scope?: DraftScope<BucketCopy>;
 
@@ -188,7 +188,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.venueConfirmed =
         this.venue !== undefined && this.request?.venueConfirmed === this.venue.taxId;
     }
-    this.#oldBoxLine.sync(
+    this.#oldBoxPrompt.sync(
       this.#askingOldBox,
       (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
     );
@@ -196,7 +196,7 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
-    this.#oldBoxLine.focus(this.shadowRoot!);
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (changed.has("request") && this.request !== undefined) this.#fillMasterKey();
     if (changed.has("invalidField") && this.#refusalUnder(this.#shownRefusal) !== undefined) {
       void focusFirstInvalid(this.shadowRoot!);
@@ -285,7 +285,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   get #oldBoxMarked(): boolean {
-    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
   }
 
   get #venueUnconfirmed(): boolean {
@@ -305,7 +305,7 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   #restore(): void {
     this.feedback.press("refusal");
-    this.#oldBoxLine.press();
+    this.#oldBoxPrompt.press();
     if (this.#incomplete()) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
@@ -416,7 +416,7 @@ export class SetupRestoreBucketScreen extends LitElement {
             ? t("restore.check.master_key")
             : undefined;
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
+    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const fieldErrors = new Map(
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
     );

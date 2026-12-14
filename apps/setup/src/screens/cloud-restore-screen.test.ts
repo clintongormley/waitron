@@ -688,7 +688,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     ).toEqual([q(el, "#acknowledge-description")]);
   });
 
-  it("makes Restore the page's only filled button", async () => {
+  it("makes Restore the only filled button among the page's own buttons and Review backup", async () => {
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       view: approvedView(),
     });
@@ -759,7 +759,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(await bottomOf(el)).toBe("");
   });
 
-  it("says only what the box found and leaves Restore working before the first press", async () => {
+  it("before the first press the red line above Restore is empty, the reason sits under the heading and Restore stays enabled", async () => {
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       view: approvedView(),
       liveUnknown: true,

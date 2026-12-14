@@ -47,7 +47,7 @@ async function bottomOf(el: SetupRestoreBucketScreen): Promise<string> {
   await actions.updateComplete;
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
-/** The Review backup panel's own red line; "" when there is none. */
+/** The red line directly above Review backup; "" when there is none. */
 async function reviewLineOf(el: SetupRestoreBucketScreen): Promise<string> {
   const copy = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "setup-recovery-copy")!;
   await copy.updateComplete;
@@ -271,7 +271,7 @@ describe("SetupRestoreBucketScreen", () => {
     );
   });
 
-  it("makes Restore the page's only filled button", async () => {
+  it("makes Restore the only filled button among the page's own buttons and Review backup", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
     fillBucket(el);
     await el.updateComplete;

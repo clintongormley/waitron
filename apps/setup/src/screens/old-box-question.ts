@@ -75,8 +75,15 @@ export function oldBoxQuestion(opts: {
   if (opts.liveSince === undefined && !opts.liveUnknown) return nothing;
   const heading = t("old_box.heading");
   return html`<div class="old-box-question">
-    <h2 class="confirm-heading" tabindex="-1" data-test="old-box-heading">${heading}</h2>
-    <p data-test="old-box-reason">${oldBoxSentence(opts)}</p>
+    <h2
+      class="confirm-heading"
+      tabindex="-1"
+      aria-describedby="old-box-reason"
+      data-test="old-box-heading"
+    >
+      ${heading}
+    </h2>
+    <p id="old-box-reason" data-test="old-box-reason">${oldBoxSentence(opts)}</p>
     ${tickGroup({
       name: "old-server-gone",
       inputIdPrefix: "old-box-",
@@ -144,7 +151,7 @@ export function focusOldBoxQuestion(root: ShadowRoot): void {
  * Tracks, for a screen, whether a press was made since the question last appeared, and focuses
  * the question once when it appears unless a refusal arrived with it.
  */
-export class OldBoxLine {
+export class OldBoxPrompt {
   #shown = false;
   #pressed = false;
   #appeared = false;

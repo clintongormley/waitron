@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
+  preparationRefusalOf,
   reviewRefusalOf,
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
@@ -412,11 +413,12 @@ it.each([
     );
     await expect(prepare()(request())).rejects.toMatchObject({ code });
     await el.updateComplete;
-    expect(reviewRefusalOf(el)).toBe(t(words));
+    expect(preparationRefusalOf(el)).toBe(t(words));
+    expect(reviewRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file"]);
     await prepare()(request());
     await el.updateComplete;
-    expect(reviewRefusalOf(el)).toBe("");
+    expect(preparationRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file", undefined]);
   },
 );
@@ -429,10 +431,48 @@ it("explains an interrupted staging request and clears the message after retry",
     code: "restore.connection_interrupted",
   });
   await el.updateComplete;
-  expect(reviewRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
+  expect(preparationRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
+  expect(reviewRefusalOf(el)).toBe("");
   await prepare()(request());
   await el.updateComplete;
-  expect(reviewRefusalOf(el)).toBe("");
+  expect(preparationRefusalOf(el)).toBe("");
+});
+
+it("draws a timed-out preparation request's message directly under the review panel", async () => {
+  const { el, prepare } = await mounted(() => new Response("Request Timeout", { status: 408 }));
+  await expect(prepare()(request())).rejects.toMatchObject({
+    code: "restore.connection_interrupted",
+  });
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const panel = root.querySelector("[data-test=selected-copy]")!.getBoundingClientRect();
+  const lines = [...root.querySelectorAll(".form-message[data-error]")].filter(
+    (line) => line.textContent!.trim() !== "",
+  );
+  expect(lines.map((line) => line.textContent!.trim())).toEqual([
+    t("shell.restore.connection_interrupted"),
+  ]);
+  const line = lines[0]!.getBoundingClientRect();
+  expect(line.height).toBeGreaterThan(0);
+  expect(line.top).toBeGreaterThan(panel.bottom);
+  expect(line.top - panel.bottom).toBeLessThan(40);
+});
+
+it("draws Review backup's own refusal directly above the button, with no panel under it", async () => {
+  const api = new SetupApi("", async () =>
+    Response.json({ error: { code: "restore.connection_interrupted" } }, { status: 409 }),
+  );
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.file = driveChoice(DRIVE_BACKUP);
+  el.masterKey = "key";
+  await el.updateComplete;
+  const review = el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!;
+  review.click();
+  await expect.poll(() => reviewRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
+  const line = review.previousElementSibling!.getBoundingClientRect();
+  expect(line.height).toBeGreaterThan(0);
+  expect(line.bottom).toBeLessThanOrEqual(review.getBoundingClientRect().top);
+  expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
 });
 
 it.each(["invalid", "unsupported"])(

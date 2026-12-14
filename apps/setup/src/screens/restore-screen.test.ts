@@ -651,6 +651,18 @@ describe("SetupRestoreScreen", () => {
     expect(q(el, "[data-test=old-box-gone]")).not.toBeNull();
   });
 
+  it("keeps what the box found under the heading once the old-box tick is ticked", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
+    expect(reasonOf(el)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
+  });
+
   it("moves focus to the old-box question when it appears", async () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     expect(q(el, "[data-test=old-box-heading]")).toBeNull();
@@ -683,7 +695,7 @@ describe("SetupRestoreScreen", () => {
     expect(before.textContent!.trim()).toBe("Before you restore");
   });
 
-  it("makes Restore the page's only filled button", async () => {
+  it("makes Restore the only filled button among the page's own buttons and Review backup", async () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     await fill(el, { file: true, masterKey: true, acknowledge: true });
     const copy = q(el, "setup-recovery-copy")!;
@@ -1094,7 +1106,7 @@ describe("SetupRestoreScreen in Spanish", () => {
       "El servidor anterior escribió en su ubicación de la copia de seguridad el 23 sep 2026 11:58.",
     );
     expect(await bottomOf(el)).toBe("");
-    expect(q(el, "[data-test=old-box-heading]")!.textContent).toBe(
+    expect(q(el, "[data-test=old-box-heading]")!.textContent!.trim()).toBe(
       "Puede que el servidor anterior siga funcionando",
     );
     await fill(el, { file: true, masterKey: true, acknowledge: true });

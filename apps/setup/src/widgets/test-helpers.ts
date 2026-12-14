@@ -350,8 +350,17 @@ export const CONFIRMATION_ORDER = [
   "wt-form-actions",
 ];
 
-/** Review backup's own refusal: the red line drawn directly above the button; "" when none. */
+/** The red line directly above Review backup, which holds only Review's own refusals; "" when none. */
 export function reviewRefusalOf(copy: HTMLElement): string {
   const line = copy.shadowRoot!.querySelector("[data-test=preview]")!.previousElementSibling;
+  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
+}
+
+/**
+ * The red line directly under the review panel, which holds failures from preparing the restore;
+ * "" when none or no panel shows.
+ */
+export function preparationRefusalOf(copy: HTMLElement): string {
+  const line = copy.shadowRoot!.querySelector("[data-test=selected-copy]")?.nextElementSibling;
   return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
 }

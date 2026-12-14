@@ -39,6 +39,9 @@ export class SetupRecoveryCopy extends LitElement {
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-4);
       }
+      section + .form-message {
+        margin-block-start: var(--wt-space-2);
+      }
       dl {
         display: grid;
         gap: var(--wt-space-2);
@@ -435,7 +438,8 @@ export class SetupRecoveryCopy extends LitElement {
       (this.cloudPointId !== undefined && this.error === "key")
         ? ""
         : t(errors[this.error]);
-    return html`${formMessage(refusal)}
+    // A review on screen means Review succeeded, so a refusal then came from preparing the restore.
+    return html`${formMessage(preview === undefined ? refusal : "")}
       <wt-button
         data-test="preview"
         variant="secondary"
@@ -447,56 +451,57 @@ export class SetupRecoveryCopy extends LitElement {
         preview === undefined
           ? nothing
           : html` <section aria-label=${t("restore.preview_heading")} data-test="selected-copy">
-              <h2>${t("restore.preview_heading")}</h2>
-              <dl>
-                <dt>${t("restore.preview_source")}</dt>
-                <dd>${preview.sourceId}</dd>
-                <dt>${t("restore.preview_business")}</dt>
-                <dd>${preview.taxpayer.legalName} (${preview.taxpayer.taxId})</dd>
-                <dt>${t("restore.preview_venue")}</dt>
-                <dd>${preview.venueName}</dd>
-                <dt>${t("restore.preview_date")}</dt>
-                <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
-                <dt>${t("restore.preview_environment")}</dt>
-                <dd>
-                  ${t(
-                    preview.environment === "production"
-                      ? "restore.environment_production"
-                      : "restore.environment_preproduction",
-                  )}
-                </dd>
-                <dt>${t("restore.preview_node")}</dt>
-                <dd>${shortNodeId(preview.nodeId)}</dd>
+                <h2>${t("restore.preview_heading")}</h2>
+                <dl>
+                  <dt>${t("restore.preview_source")}</dt>
+                  <dd>${preview.sourceId}</dd>
+                  <dt>${t("restore.preview_business")}</dt>
+                  <dd>${preview.taxpayer.legalName} (${preview.taxpayer.taxId})</dd>
+                  <dt>${t("restore.preview_venue")}</dt>
+                  <dd>${preview.venueName}</dd>
+                  <dt>${t("restore.preview_date")}</dt>
+                  <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
+                  <dt>${t("restore.preview_environment")}</dt>
+                  <dd>
+                    ${t(
+                      preview.environment === "production"
+                        ? "restore.environment_production"
+                        : "restore.environment_preproduction",
+                    )}
+                  </dd>
+                  <dt>${t("restore.preview_node")}</dt>
+                  <dd>${shortNodeId(preview.nodeId)}</dd>
+                  ${
+                    preview.nodeRecoveryKeyName
+                      ? html`<dt>${t("restore.preview_node_key")}</dt>
+                          <dd>${preview.nodeRecoveryKeyName}</dd>`
+                      : nothing
+                  }
+                </dl>
                 ${
-                  preview.nodeRecoveryKeyName
-                    ? html`<dt>${t("restore.preview_node_key")}</dt>
-                        <dd>${preview.nodeRecoveryKeyName}</dd>`
-                    : nothing
+                  preview.fiscalSelection === undefined
+                    ? nothing
+                    : html`<p>${t("restore.preview_older_key")}</p>
+                        <p>${t("restore.preview_keep_keys")}</p>`
                 }
-              </dl>
-              ${
-                preview.fiscalSelection === undefined
-                  ? nothing
-                  : html`<p>${t("restore.preview_older_key")}</p>
-                      <p>${t("restore.preview_keep_keys")}</p>`
-              }
-              <setup-recovery-allocation
-                @recovery-edit-details=${(event: Event) => {
-                  event.stopPropagation();
-                  this.#invalidate();
-                }}
-                .preview=${preview}
-                .masterKey=${this.masterKey}
-                .prepare=${this.#prepare}
-                .boxAddress=${this.boxAddress}
-                .errorMessage=${
-                  this.ownKeyName === undefined
-                    ? this.errorMessage
-                    : masterKeyFieldWords().wrongKey(this.ownKeyName)
-                }
-                .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
-              ></setup-recovery-allocation>
-            </section>`
+                <setup-recovery-allocation
+                  @recovery-edit-details=${(event: Event) => {
+                    event.stopPropagation();
+                    this.#invalidate();
+                  }}
+                  .preview=${preview}
+                  .masterKey=${this.masterKey}
+                  .prepare=${this.#prepare}
+                  .boxAddress=${this.boxAddress}
+                  .errorMessage=${
+                    this.ownKeyName === undefined
+                      ? this.errorMessage
+                      : masterKeyFieldWords().wrongKey(this.ownKeyName)
+                  }
+                  .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
+                ></setup-recovery-allocation>
+              </section>
+              ${formMessage(refusal)}`
       }`;
   }
 }

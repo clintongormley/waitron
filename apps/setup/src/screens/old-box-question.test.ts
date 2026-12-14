@@ -103,6 +103,22 @@ it.each([
   expect(time?.getAttribute("datetime") ?? null).toBe(opts.liveSince ?? null);
 });
 
+it.each([
+  [
+    { liveSince: "2026-12-12T19:14:00.000Z", liveUnknown: false },
+    `The old box wrote to its backup location at ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
+  ],
+  [
+    { liveSince: undefined, liveUnknown: true },
+    "The box could not check whether the old box still writes to its backup location.",
+  ],
+])("the heading is described by what the box found (%o)", async (opts, sentence) => {
+  mount({ ...opts, invalid: false });
+  await expect
+    .element(page.getByRole("heading", { name: "The old box may still be working" }))
+    .toHaveAccessibleDescription(sentence);
+});
+
 it("names the time in the page's date format, without the ISO time", () => {
   const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
   const { text: sentence, time } = drawn({ liveSince, liveUnknown: false });

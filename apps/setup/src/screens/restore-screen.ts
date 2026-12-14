@@ -25,7 +25,7 @@ import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
-  OldBoxLine,
+  OldBoxPrompt,
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
@@ -96,7 +96,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private previewKeyName?: string;
 
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxLine = new OldBoxLine();
+  readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
@@ -152,7 +152,7 @@ export class SetupRestoreScreen extends LitElement {
       this.oldBoxGone = this.request.oldBoxGone;
       this.#scope?.changed();
     }
-    this.#oldBoxLine.sync(
+    this.#oldBoxPrompt.sync(
       this.#askingOldBox,
       (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
     );
@@ -160,7 +160,7 @@ export class SetupRestoreScreen extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
-    this.#oldBoxLine.focus(this.shadowRoot!);
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (changed.has("request") && this.request !== undefined)
       this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!.fill(
         this.request.masterKey,
@@ -244,7 +244,7 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   get #oldBoxMarked(): boolean {
-    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
   }
 
   #incomplete(oldBoxCounts = true): boolean {
@@ -259,7 +259,7 @@ export class SetupRestoreScreen extends LitElement {
 
   #restore(): void {
     this.feedback.press("refusal");
-    this.#oldBoxLine.press();
+    this.#oldBoxPrompt.press();
     this.previewRefusal = undefined;
     const file = this.file;
     if (file === undefined || this.#incomplete()) {
@@ -280,7 +280,7 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
+    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(

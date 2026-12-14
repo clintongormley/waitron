@@ -27,7 +27,7 @@ import { errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
-  OldBoxLine,
+  OldBoxPrompt,
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
@@ -95,7 +95,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @state() private reviewing = false;
   @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxLine = new OldBoxLine();
+  readonly #oldBoxPrompt = new OldBoxPrompt();
   #approvalBinding?: string;
   #returnChoiceFocus = false;
 
@@ -140,14 +140,14 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
-    this.#oldBoxLine.sync(
+    this.#oldBoxPrompt.sync(
       this.#asksOldBoxNow,
       (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
     );
   }
 
   override updated(changed: PropertyValues<this>): void {
-    this.#oldBoxLine.focus(this.shadowRoot!);
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -205,7 +205,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   get #oldBoxMarked(): boolean {
-    return this.feedback.attempted && this.#oldBoxLine.pressed && this.#oldBoxUnanswered;
+    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
   }
 
   #incomplete(oldBoxCounts = true): boolean {
@@ -227,7 +227,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       )
         return;
       this.feedback.press();
-      this.#oldBoxLine.press();
+      this.#oldBoxPrompt.press();
       if (this.#incomplete()) {
         this.feedback.dismiss("refusal");
         void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
@@ -273,7 +273,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     const selectionLocked = this.busy || this.reviewing || this.reviewed || notice === "fixed";
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
     const fieldsInvalid =
-      Boolean(approved) && this.feedback.attempted && this.#incomplete(this.#oldBoxLine.pressed);
+      Boolean(approved) && this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const previewKeyName = refusedKeyName(this.previewKeyRefusal);
