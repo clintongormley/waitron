@@ -1,4 +1,4 @@
-# Move Table Order’s line lookups, labels and types
+# Move Table Order’s line lookups and labels
 
 ## Reuse search
 
@@ -16,7 +16,10 @@
 Lane F · SPLIT-TILL-APP-REST · PR 54 · Three hours to open. You can find how Table Order looks up
 and names a dish in one file. Staff see the same rows, prices and choices and send the same
 requests. Leave payment, Send, Split, Move, Change, pane layout, styles and copy out of this cut.
-About 300 original lines belong together here. A 1,000-line cut would pull in those separate flows.
+The previous split moved 259 product lines out of their old locations and used 2,445 seconds
+for the first review (Lane F, 14 December, #5998). Allow 50 minutes for the move and baseline,
+40 for the checks below and their controls, 45 for review and 45 for fixes, reread and push.
+That leaves no allowance for a second screen’s checks. Ask the watcher to clear this smaller cut.
 
 **Current drawings.** Order boards `b1` 1–3, `b3` 11–12, `b5`, wide `b6` 13 and dish sheets `b4`
 7–9 were approved 9 December 2026. Use `till/af` 2–3 and `bi` for selection and dragging, with the
@@ -37,22 +40,19 @@ Paths below are under `apps/till/src/screens/`. Before and after each move, run 
 with `pnpm --filter @waitron/till exec vitest run <files> --reporter=default` using `src/screens/`
 paths. Check the reported test counts and keep the assertions.
 
-1. **Types.** Move the exported type declarations from `SubmitDraftDetail` through `LinesIndex`
-   to `till-table-order-types.ts`. Leave element registration and `HTMLElementTagNameMap` in
-   `till-table-order-screen.ts`, and re-export the same types there. Keep every caller’s import
-   path. Run `till-table-order-screen.arranged-send.test.ts` (two new groups of the same course
-   keep a held anchor) and `till-table-order-screen.others.test.ts` (take over once at the shown
-   revision, with Confirm disabled while waiting). For the deletion control, drop the
-   `SubmitDraftDetail` re-export and expect Till typecheck to report the missing export in
-   `till-table-order-draft-dishes.ts`.
+1. **Line index.** Move only `LinesIndex` into `till-table-order-lines.ts`. Re-export it from
+   `till-table-order-screen.ts` for `till-table-order-sent-dishes.ts`. Leave all event types in
+   place. Prove the import path by Till typecheck. Removing the re-export in isolation should
+   fail on the sent-dishes import.
 2. **Lookups and labels.** Move the line, product, gross and picker group caches to
    `till-table-order-lines.ts`, with `nameForLine`/`nameFor`, `isChild`, `adjustName`, `pickContents`,
    `waitingMark`, `shownName`, `displayQty`, `nutrition` and `lineSummary`. Use one `TableOrderLines`
-   per screen. Check for replaced line and product arrays at lookup time so clicks can read them
+   per screen, constructed before its consumers with one options object. Give it live getters
+   for `lines` and `products` and a lazy `draftAllergyMark: (line) => this.#draftDishes.draftAllergyMark(line)`
+   so construction never reads the later field. Check for replaced line and product arrays at lookup time so clicks can read them
    before redraw. Keep first-match product selection, offer before product ID, recorded names
    before live names, and the picker’s supplied bill lines. Keep `dishSources` and the gross
-   rebuild trigger in the screen, with the rebuild before Pay refresh. Pass the existing draft
-   allergy-mark function as a callback.
+   rebuild trigger in the screen, with the rebuild before Pay refresh.
 
    Run the `till-table-order-screen.*.test.ts` files for `sent-change` (a station that forbids
    changes blocks Change, including an extra’s station), `sent-actions` (retained Discount uses
@@ -61,17 +61,18 @@ paths. Check the reported test counts and keep the assertions.
    splitting two picked portions), `split-table` (set-menu contents distinguish identical dishes
    and Held includes the course), `sent-fallback` (recorded names and nutrition on read-only rows)
    and `others` (draft summary with answers, extras and note, plus the no-longer-offered label).
-   Delete the extra-station veto and expect Change to appear. Drop the draft’s unavailable-name
-   fallback and expect the assertion for the “not offered” label to fail.
+   Delete the extra-station veto and expect Change to appear. Remove the fallback in
+   `shownName`, then separately the extra’s fallback in `lineSummary`. Expect the first and then
+   second entry at `others.test.ts` lines 162–165 to lose the unavailable label.
 
 Run the controls one at a time in a disposable checkout under `mktemp -d`. Restore each change,
 rerun its check, and remove only your scratch files. Run `pnpm --filter @waitron/till typecheck`
-and `pnpm exec vitest run scripts/product-file-size.test.ts` with both new files in Git’s file list.
+and `pnpm exec vitest run scripts/product-file-size.test.ts` with the new file in Git’s file list.
 
-**Size and backlog.** Estimate screen 2,115 to 1,845 lines, types 0 to 165, lookups 0 to 200.
-Product about +420/−325, net +95 against a limit of 135 (half the screen’s estimated loss).
+**Size and backlog.** Estimate screen 2,115 to 1,965 lines, lookups 0 to 210.
+Product about +245/−185, net +60 against a target of 75 (half the screen’s estimated loss).
 Tests +0/−0, test support +0/−0, cap and backlog about +5/−2. In
 `scripts/product-file-size-limits.json`, subtract the actual screen loss from 2,140 to keep 25
-lines of room (estimated cap 1,870). Record each touched file’s before and after counts in the PR.
+lines of room (estimated cap 1,990). Record each touched file’s before and after counts in the PR.
 Update `docs/backlog.md` and `docs/backlog/till.md` with the move and link the plan from the
 detail entry. Keep the split item open.
