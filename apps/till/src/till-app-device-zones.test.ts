@@ -1666,6 +1666,9 @@ it("a save refusal naming a field is shown beside that field", async () => {
   expect(startError.hidden).toBe(false);
   expect(startError.textContent).toBe(codeMessage("device_zones.invalid"));
   expect(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-error]")!.hidden).toBe(true);
+  await expect
+    .poll(() => dialog.shadowRoot!.activeElement?.getAttribute("aria-describedby"))
+    .toBe(startError.id);
   expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 it("opens Equipment from Counter More and device zones from its chooser", async () => {
