@@ -4870,7 +4870,7 @@ it("Enter guards a pending details save and allows retry after rejection", async
 });
 
 describe("printer settings table layout", () => {
-  it("draws a printer's name as ordinary table text and the queue link in the brand colour", async () => {
+  it("draws a printer's name as ordinary table text and underlines its queue link", async () => {
     await showWideTables();
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue(printers) });
     const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -4881,8 +4881,10 @@ describe("printer settings table layout", () => {
     host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
     expect(getComputedStyle(q(el, "[data-test=printer-row-p1]")!).color).toBe("rgb(7, 8, 9)");
     await selectTab(el, "queue");
-    const link = q(el, "[data-test=job-printer-j1]")!.shadowRoot!.querySelector("a")!;
-    expect(getComputedStyle(link).color).toBe("rgb(4, 5, 6)");
+    const style = getComputedStyle(q(el, "a[data-test=job-printer-j1]")!);
+    expect(style.color).toBe("rgb(4, 5, 6)");
+    expect.soft(style.textDecorationLine).toBe("underline");
+    expect.soft(style.fontWeight).toBe("400");
   });
 
   it("shows agents, printers and recent jobs in three named tables", async () => {
@@ -5632,8 +5634,7 @@ it("opens the details from the print queue and closes back to the queue", async 
     api: stubApi(),
   });
   await flush(el);
-  const control = q(el, "[data-test=job-printer-j1]")!;
-  const link = control.shadowRoot!.querySelector("a");
+  const link = q(el, "a[data-test=job-printer-j1]") as HTMLAnchorElement | null;
   expect(link?.pathname).toBe("/printers/view/queue/printer/p1");
 
   const browserDefault = vi.fn((event: Event) => {
@@ -5957,6 +5958,22 @@ it("opens the selected printer’s jobs from its details and restores the saved 
   await expect.poll(() => selectedTab(el)).toBe("printers");
   await selectTab(el, "queue");
   expect(table().shownKeys()).toEqual(["j2"]);
+});
+
+it("fits the printer window to its details", async () => {
+  await showWideTables();
+  history.replaceState(null, "", "/printers/view/queue/printer/p1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi({ listPrinters: vi.fn().mockResolvedValue([{ ...printers[0], pendingJobs: 1 }]) }),
+  });
+  await flush(el);
+
+  const modal = q(el, "[data-test=printer-details-modal]")!;
+  const body = modal.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  const content = q(el, "[data-test=printer-details-body]")!;
+  const spaceBelowContent =
+    body.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom;
+  expect(spaceBelowContent).toBeCloseTo(parseFloat(getComputedStyle(body).paddingBottom), 0);
 });
 
 it("links from the Print queue help badge to its guide section", async () => {
@@ -15718,7 +15735,7 @@ describe("one table for every printer", () => {
     expect(textOf(el, "[data-test=job-printer-office-job]")).toBe("Back office");
     expect(textOf(el, "[data-test=job-printer-removed-job]")).toBe("Old name");
     expect(q(el, "[data-test=job-printer-removed-job]")!.localName).toBe("span");
-    const link = q(el, "[data-test=job-printer-office-job]")!.shadowRoot!.querySelector("a");
+    const link = q(el, "a[data-test=job-printer-office-job]") as HTMLAnchorElement | null;
     expect(link?.pathname).toBe("/printers/view/queue/printer/pp%2F2");
     await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));

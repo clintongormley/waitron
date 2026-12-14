@@ -110,6 +110,7 @@ import "../widgets/print-job-reprint-dialog.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deleteAgentCopy, printerDeleteCopy } from "../widgets/printer-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -297,6 +298,7 @@ export class PrintersScreen extends LitElement {
     printerCalibrationStyles,
     printAgentsStyles,
     printerListStyles,
+    tableTextLinkStyles,
     printerQueueStyles,
     printerPurposeStyles,
     discoveryStyles,
@@ -3210,6 +3212,7 @@ export class PrintersScreen extends LitElement {
         : undefined;
     return html`<wt-modal
       size=${editing ? "compact" : "standard"}
+      class=${editing || a4Errors ? nothing : "printer-details-window"}
       data-test="printer-details-modal"
       heading=${editing ? t("printers.edit_printer") : (p?.name ?? a4?.name ?? nothing)}
       aria-label=${p || a4 ? nothing : t("printers.list_title")}
@@ -3938,9 +3941,8 @@ export class PrintersScreen extends LitElement {
     return html`<span data-test=${`job-row-${j.id}`}
       >${
         printer && link
-          ? html`<wt-button
-              variant="ghost"
-              part="printer-name"
+          ? html`<a
+              part="table-text-link"
               data-test=${`job-printer-${j.id}`}
               data-own-click
               href=${printerAddress("queue", printer.id)}
@@ -3949,7 +3951,7 @@ export class PrintersScreen extends LitElement {
                 event.preventDefault();
                 this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement);
               }}
-              >${printer.name}</wt-button
+              >${printer.name}</a
             >`
           : html`<span data-test=${`job-printer-${j.id}`}>${printer?.name ?? j.printerName}</span>`
       }</span

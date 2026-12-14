@@ -58,6 +58,9 @@ export function printQueuePagination(
 }
 
 export const printerQueueStyles = css`
+  wt-data-table::part(table-text-link) {
+    text-decoration: underline;
+  }
   wt-data-table::part(job-reason) {
     overflow-wrap: anywhere;
   }
