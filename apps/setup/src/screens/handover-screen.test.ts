@@ -395,11 +395,11 @@ describe("This device on the handover's clock step", () => {
     expect(set.body.moduleOperation).toEqual({ binding, input: null });
   });
 
-  it("a spare whose start the internet confirmed says its time is right and what to do", async () => {
+  it("a spare whose start the internet confirmed says its time is right", async () => {
     const { entry, posts } = await mount({ status: "refused", reason: "not_stopped" });
     await vi.waitFor(() =>
       expect(entry.shadowRoot!.querySelector("[data-test=device-clock]")?.textContent?.trim()).toBe(
-        "The box keeps its time over the internet, so its time is right. Correct the time on this device, then reconnect to the box.",
+        "The box keeps its time over the internet, so its time is right.",
       ),
     );
     expect(actions(posts)).not.toContain("select");
