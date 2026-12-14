@@ -31,7 +31,7 @@ import {
   updatePrinter,
   type EscSetting,
 } from "@waitron/printing";
-import { decimal, AppError } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { clearOldPrintPayloads } from "./housekeeping.js";
 import { deletePrinter } from "./printer-delete.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -66,8 +66,7 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
-import { formatCategorySalesPage, type CategorySalesPageInput } from "./category-sales-page.js";
-import { formatTenderRefundAcknowledgment } from "./tender-refund-receipt.js";
+import { payment, rollSamples } from "./testing/print-job-samples.js";
 import { formatPaymentSlip } from "./payment-slip.js";
 import "./errors.js";
 
@@ -961,110 +960,33 @@ describe("the print queue's resend to another printer", () => {
     expect(audit).toMatchObject({ saleId, personId: venue.adminId });
   });
 
-  const payment = {
-    issuer: { venueName: "The long name of the restaurant by the sea", nif: "B12345678" },
-    paidAt: "2026-09-12T12:32:00.000Z",
-    offsetMinutes: 120,
-    orderLabel: "Terrace",
-    orderNumber: 41,
-    amount: "12.30",
-    tip: "0.50",
-    charged: "12.80",
-    cash: null,
-    card: null,
-    method: "card",
-    reference: "R417",
-    invoiceLocale: "es-ES",
-  } as const;
-
-  const gross = decimal("12.10"),
-    net = decimal("11.00");
-  const salesPage: Omit<CategorySalesPageInput, "printer"> = {
-    from: "2026-09-10",
-    to: "2026-09-12",
-    extrasIntoDish: true,
-    locale: "en-GB",
-    report: {
-      mode: "current",
-      gross,
-      net,
-      grossComplete: true,
-      linesWithoutGross: 0,
-      tree: [
-        {
-          kind: "category",
-          id: "a",
-          name: "House specials",
-          gross,
-          net,
-          depth: 0,
-          direct: { gross, net, lines: 1 },
-          children: [],
-        },
-      ],
+  it.each(rollSamples)(
+    "offers and lays out $builder on narrower paper",
+    async ({ kind, render, ...document }) => {
+      const source = await printerAt(at80);
+      const target = await printerAt(at58);
+      const { jobId } = await inTx(venue, (tx) =>
+        enqueuePrintJob(tx, source, render(at80), kind, {
+          reprintDocument: { version: 1, ...document },
+        }),
+      );
+      await setJob(jobId, exhausted);
+      const listing = await printApi().request("/management-api/print-jobs", {
+        headers: { cookie: venue.adminDashboard },
+      });
+      const jobs = (await listing.json()) as { id: string }[];
+      expect(jobs.find((job) => job.id === jobId)).toMatchObject({
+        canResend: true,
+        reprintRule: "any",
+        reprintPrinterIds: expect.arrayContaining([target]),
+      });
+      const response = await resend(jobId, target);
+      expect(response.status).toBe(202);
+      const copy = await jobRow(((await response.json()) as { jobId: string }).jobId);
+      expect(copy.payload).toEqual(render(at58));
+      expect(opensDrawer(copy.payload)).toBe(false);
     },
-  };
-  const refund = {
-    parent: "sale",
-    invoiceNumber: "A/1234",
-    method: "cash",
-    printQueued: false,
-    issuer: payment.issuer,
-    customerName: null,
-    last4: null,
-    refund: {
-      id: "cad29ac6-b863-4efb-8539-f4cbcbfa2341",
-      saleId: "s",
-      tenderId: "t",
-      state: "completed",
-      createdAt: payment.paidAt,
-      completedAt: payment.paidAt,
-      appliedAmount: "3.00",
-      tipAmount: "0.30",
-    },
-  } as const;
-
-  it.each([
-    {
-      builder: "payment_slip",
-      input: payment,
-      render: (printer: EscSetting) => formatPaymentSlip({ ...payment, printer }),
-    },
-    {
-      builder: "category_sales",
-      input: salesPage,
-      render: (printer: EscSetting) => formatCategorySalesPage({ ...salesPage, printer }),
-    },
-    {
-      builder: "tender_refund",
-      language: "en-GB",
-      input: refund,
-      render: (printer: EscSetting) => formatTenderRefundAcknowledgment(refund, "en-GB", printer),
-    },
-  ])("offers and lays out $builder on narrower paper", async ({ render, ...document }) => {
-    const source = await printerAt(at80);
-    const target = await printerAt(at58);
-    const { jobId } = await inTx(venue, (tx) =>
-      enqueuePrintJob(tx, source, render(at80), null, {
-        reprintDocument: { version: 1, ...document },
-      }),
-    );
-    await setJob(jobId, exhausted);
-    const listing = await printApi().request("/management-api/print-jobs", {
-      headers: { cookie: venue.adminDashboard },
-    });
-    const jobs = (await listing.json()) as { id: string }[];
-    expect(jobs.find((job) => job.id === jobId)).toMatchObject({
-      canResend: true,
-      reprintRule: "any",
-      reprintPrinterIds: expect.arrayContaining([target]),
-    });
-    const response = await resend(jobId, target);
-    expect(response.status).toBe(202);
-    const copy = await jobRow(((await response.json()) as { jobId: string }).jobId);
-    expect(copy.payload).toEqual(render(at58));
-    expect(opensDrawer(copy.payload)).toBe(false);
-  });
+  );
 
   it("lays out a payment slip again after the original printer changes roll", async () => {
     const source = await printerAt(at80);

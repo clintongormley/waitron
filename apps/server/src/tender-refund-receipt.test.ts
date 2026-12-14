@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { formatTenderRefundAcknowledgment } from "./tender-refund-receipt.js";
 import type { TenderRefundAcknowledgment } from "./tender-refund-types.js";
-import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
+import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 const acknowledgment: TenderRefundAcknowledgment = {
   parent: "sale",
   printQueued: false,
@@ -22,6 +22,17 @@ const acknowledgment: TenderRefundAcknowledgment = {
   method: "card",
   last4: "5838",
 };
+it("labels the tax number on its own line on a narrow roll", () => {
+  const lines = printedLines(
+    formatTenderRefundAcknowledgment(acknowledgment, "es-ES", {
+      paperWidth: "58mm",
+      resolution: "180dpi",
+    }),
+  );
+  expect(lines).toContain("Saved issuer");
+  expect(lines).toContain("NIF: B12345678");
+});
+
 it("names the returned tip on the Spanish refund slip", () => {
   const text = decodeTicket(
     formatTenderRefundAcknowledgment(acknowledgment, "es-ES", {

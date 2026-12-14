@@ -180,6 +180,17 @@ it("A1378 lists only each printer's affected bills on a party note change", asyn
       .sort((a, b) => a - b)
       .join(", ")}`,
   );
+  expect(jobs.find((job) => job.printerId === bar.printerId)!.reprintDocument).toMatchObject({
+    version: 1,
+    builder: "kitchen_note",
+    timeZone: "Europe/Madrid",
+    input: {
+      orderNumber: numbers.get(second),
+      locale: "es-ES",
+      orderNoteChange: { before: null, after: "Together" },
+      stations: [{ items: [{ name: "PAELLA" }] }],
+    },
+  });
   expect(printedLines(jobs.find((job) => job.printerId === bar.printerId)!.payload)[3]).toBe(
     `${spanish.order} ${numbers.get(second)}`,
   );

@@ -527,6 +527,15 @@ it.each(["en-GB", "ca-ES"])(
   },
 );
 
+async function checkCollectionTicket(printerId: string, orderNumber: number) {
+  const jobs = await suite.db.select().from(printJobs).where(eq(printJobs.printerId, printerId));
+  expect(jobs.find((job) => job.printoutKind === "collection_ticket")?.reprintDocument).toEqual({
+    version: 1,
+    builder: "collection_ticket",
+    input: { orderNumber, language: "es-ES" },
+  });
+}
+
 it("prints one non-fiscal numbered collection ticket when a pay-on-collection order is placed", async () => {
   const { cfg, each, zoneId } = await setupVenue("ticket_then_pay");
   const printerId = await makePrinter();
@@ -559,6 +568,7 @@ it("prints one non-fiscal numbered collection ticket when a pay-on-collection or
     .from(printJobs)
     .where(eq(printJobs.printerId, printerId));
   expect(job).toEqual({ kind: "document", saleId: null, printoutKind: "collection_ticket" });
+  await checkCollectionTicket(printerId, orderNumber);
   const ticket = decodeTicket(new Uint8Array(jobs[0]!.payload));
   expect(ticket).toContain("Pedido");
   expect(ticket).toContain(String(orderNumber));
@@ -630,6 +640,7 @@ it("prints a separate numbered collection ticket when a prepaid order is paid", 
   const papers = jobs.map((job) => decodeTicket(new Uint8Array(job.payload))).filter(Boolean);
   expect(papers).toHaveLength(2);
   const collection = papers.find((paper) => !paper.includes("TOTAL"))!;
+  await checkCollectionTicket(printerId, orderNumber);
   expect(collection).toContain(String(orderNumber));
   expect(collection).not.toContain("FACTURA");
   expect(collection).not.toContain("TOTAL");

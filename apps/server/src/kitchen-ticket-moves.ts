@@ -1,3 +1,4 @@
+import type { PrintJobDocument } from "./print-job-document.js";
 import {
   type Transaction,
   workingOrderLines,
@@ -324,20 +325,23 @@ async function printMovedSlips(
       language,
     );
     for (const group of groupByLayout(targets)) {
-      const bytes = formatMovedSlip(
-        {
-          ...slip,
-          stationName: stationNames.get(stationId)!.name,
-          at,
-          items: mainItems,
-          held,
-          locale: language,
-        },
-        group[0]!,
+      const input = {
+        ...slip,
+        stationName: stationNames.get(stationId)!.name,
+        at,
+        items: mainItems,
+        held,
+        locale: language,
+      };
+      const reprintDocument: PrintJobDocument = {
+        version: 1,
+        builder: "moved_slip",
+        input,
         timeZone,
-      );
+      };
+      const bytes = formatMovedSlip(input, group[0]!, timeZone);
       for (const printer of group) {
-        await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
+        await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice", { reprintDocument });
       }
     }
   }

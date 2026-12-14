@@ -163,20 +163,21 @@ Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. S
 el original, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
 impresora de tickets, usa **Pedidos**.
 
-Al elegir impresora para una comanda o un aviso de corrección de cocina, puedes encontrar
-opciones con papel más estrecho. Para un justificante de devolución, elige una impresora con
-papel al menos tan ancho como el de la impresión original. Puedes reimprimir un justificante de
-devolución durante siete días. Las demás impresiones solo se reimprimen en su impresora original.
+Puedes elegir un rollo más estrecho para los justificantes de pago y de devolución, los
+informes de ventas por categoría, las comandas y los avisos de cocina y los tickets de recogida.
+La cola conserva los datos originales y ajusta la impresión al nuevo ancho. Para los trabajos
+antiguos puede haber menos impresoras disponibles. Las demás impresiones solo se reimprimen
+en su impresora original.
+
+Puedes reimprimir un justificante de devolución durante siete días.
 
 Puedes trasladar una impresión en espera en una impresora deshabilitada o que ningún agente ve.
-Al trasladarla, la cola cancela la impresión en la primera impresora. Puedes reimprimir un
-justificante de pago desde aquí mientras sus datos sigan disponibles. Elige **Trabajos de
+Al trasladarla, la cola cancela la impresión en la primera impresora. Elige **Trabajos de
 impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 
 Si la cola indica que los datos guardados de una impresión han caducado, abre **Pedidos**
-para imprimir el ticket o la factura desde la venta. Solo puedes reimprimir comandas, avisos
-de corrección, justificantes de devolución o de pago e informes mientras el trabajo conserve
-sus datos.
+para imprimir el ticket o la factura desde la venta. Solo puedes reimprimir justificantes, informes, comandas,
+avisos de cocina y tickets de recogida desde la cola mientras el trabajo conserve sus datos.
 
 ## Agentes de impresión {#print-agents}
 

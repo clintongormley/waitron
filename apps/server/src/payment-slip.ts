@@ -28,6 +28,16 @@ export interface PaymentSlipInput {
   printer: EscSetting;
 }
 
+export function slipIssuerLines(
+  { venueName, nif }: PaymentSlipInput["issuer"],
+  label: string,
+  printer: EscSetting,
+): string[] {
+  return printer.paperWidth === "58mm"
+    ? [venueName, `${label}: ${nif}`]
+    : [`${venueName} · ${nif}`];
+}
+
 export function formatPaymentSlip(input: PaymentSlipInput): Uint8Array {
   const labels = receiptLabelsFor(input.invoiceLocale);
   const b = esc(input.printer).init();
@@ -42,7 +52,7 @@ export function formatPaymentSlip(input: PaymentSlipInput): Uint8Array {
   };
   text(labels.paymentHeading);
   text(labels.paymentNotice);
-  text(`${input.issuer.venueName} · ${input.issuer.nif}`);
+  for (const line of slipIssuerLines(input.issuer, labels.nif, input.printer)) text(line);
   text(receiptDateTime(input.paidAt, input.invoiceLocale, input.offsetMinutes));
   text([input.orderLabel, `${labels.order} ${input.orderNumber}`].filter(Boolean).join(" · "));
   b.line();
