@@ -810,6 +810,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
   rows or Edit links. In the Adjustment report, person and Guests links open their entries with
   the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
+  The Edit links in receipt and A4 printer row menus open their editors over Printers.
   Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
   Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
   item mentions are still open. A saved invoice address opens its preview over the dated Invoices
