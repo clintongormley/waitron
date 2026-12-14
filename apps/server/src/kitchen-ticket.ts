@@ -26,6 +26,7 @@ import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import { kitchenAllergenLabel, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
+import { trimQuantityForDisplay } from "./receipt-lines.js";
 import {
   kitchenLanguageFor as ticketLanguage,
   kitchenTicketWords,
@@ -205,12 +206,7 @@ export function arrangeTicketItems(
 }
 
 export function kitchenQuantityText(qty: number | string, locale: string): string {
-  return formatDecimalInput(
-    String(qty)
-      .replace(/(\.\d*?)0+$/, "$1")
-      .replace(/\.$/, ""),
-    locale,
-  );
+  return formatDecimalInput(trimQuantityForDisplay(String(qty)), locale);
 }
 
 /** What comes before a dish's name: `2 × ` for a counted dish, `0,5 kg ` for a measured one. */
