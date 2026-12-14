@@ -1,6 +1,17 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
-import { billReopenings, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
+import {
+  correctionTargetFor,
+  correctionTargetsFor,
+  earlierCorrectionTotalsOf,
+  latestVersionOf,
+} from "@waitron/core";
+import {
+  billReopenings,
+  correctivesOf,
+  invoiceDeliveries,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
@@ -50,33 +61,41 @@ export async function receiptDocumentsOf(
   const delivered =
     requestKey === undefined ? undefined : await firstDeliveredUnder(tx, saleId, requestKey);
   if (delivered !== undefined) return [delivered];
-  return (await versionDocumentsOf(tx, saleId)).documents;
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const version = await latestVersionOf(tx, target);
+  return [version, ...(await correctionsByDifferencesAfter(tx, target, version))];
 }
 
 /**
- * The invoice the corrections of sale `saleId` are filed against, and the newest document filed
- * for it: the last of its latest version and each correction filed after that version, in the
- * order this box filed them. Not by `issued_at`: a correction filed on a clock behind an earlier
- * document's is still the newer.
+ * For each of `saleIds`, the invoice its corrections are filed against and the newest document filed
+ * for it: the last of that invoice's latest version and each correction filed after that version,
+ * in the order this box filed them, as {@link receiptDocumentsOf} lists them. Every version is
+ * itself a correction of that invoice, so the last is the one of the invoice and its corrections
+ * this box wrote last (`rowid`), never chosen by `issued_at`, which a clock stepped back reorders.
+ * Three statements whatever the number of sales.
  */
-export async function newestDocumentOf(
+export async function newestDocumentsOf(
   tx: Transaction,
-  saleId: string,
-): Promise<{ target: SaleId; newest: SaleId }> {
-  const { target, documents } = await versionDocumentsOf(tx, saleId);
-  return { target, newest: documents.at(-1)! };
-}
-
-async function versionDocumentsOf(
-  tx: Transaction,
-  saleId: string,
-): Promise<{ target: SaleId; documents: SaleId[] }> {
-  const target = await correctionTargetFor(tx, brandSaleId(saleId));
-  const version = await latestVersionOf(tx, target);
-  return {
-    target,
-    documents: [version, ...(await correctionsByDifferencesAfter(tx, target, version))],
-  };
+  saleIds: readonly SaleId[],
+): Promise<Map<SaleId, { target: SaleId; newest: SaleId }>> {
+  const targets = await correctionTargetsFor(tx, saleIds);
+  if (targets.size === 0) return new Map();
+  // A replacement's corrections are read through the invoice it replaced, as core reads them.
+  const read = sql`case when t.replaces_original = 1 and t.corrects_sale_id is not null
+    then t.corrects_sale_id else t.id end`;
+  const rows = await tx
+    .select({
+      target: sql<string>`t.id`,
+      newest: sql<string>`(select s.id from ${sales} s
+        where s.id = t.id or ${correctivesOf(sql`s`, read)}
+        order by s.rowid desc limit 1)`,
+    })
+    .from(sql`${sales} t`)
+    .where(inArray(sql`t.id`, [...new Set(targets.values())]));
+  const newestOf = new Map(rows.map((row) => [row.target, brandSaleId(row.newest)]));
+  return new Map(
+    [...targets].map(([saleId, target]) => [saleId, { target, newest: newestOf.get(target)! }]),
+  );
 }
 
 /** The first of the sale `saleId`, the invoice its corrections are filed against and each of

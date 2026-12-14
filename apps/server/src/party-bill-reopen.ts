@@ -2,16 +2,17 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   billReopenings,
+  invoiceDeliveries,
   invoiceSeries,
   readVenueClock,
   sales,
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { AppError, earlierBusinessDayCheck } from "@waitron/shared";
+import { AppError, earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
 import { ChangeNotWorkedOut, changeSinceLastClose } from "./bill-reopen-change.js";
 import type { Logger } from "./logger.js";
-import { newestDocumentOf } from "./receipt-version.js";
+import { newestDocumentsOf } from "./receipt-version.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
 
@@ -59,8 +60,10 @@ export async function readPartyBillReopen(
     .select({ id: sales.id, billId: sales.workingOrderId, issuedAt: sales.issuedAt })
     .from(sales)
     .where(inArray(sales.workingOrderId, [...billIds]));
-  const versions = new Map<string, { target: string; newest: string }>();
-  for (const sale of own) versions.set(sale.billId!, await newestDocumentOf(tx, sale.id));
+  const versions = await newestDocumentsOf(
+    tx,
+    own.map((sale) => brandSaleId(sale.id)),
+  );
   const documents =
     versions.size === 0
       ? []
@@ -71,6 +74,8 @@ export async function readPartyBillReopen(
             number: sales.invoiceNumber,
             issuedAt: sales.issuedAt,
             source: sales.source,
+            emailed: sql<boolean>`exists (select 1 from ${invoiceDeliveries} d
+              where d.sale_id = ${sales.id} and d.medium = 'email')`.mapWith(Boolean),
           })
           .from(sales)
           .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
@@ -89,7 +94,7 @@ export async function readPartyBillReopen(
   for (const billId of billIds) {
     const reopened = reopenings.some((row) => row.billId === billId && row.closedAt === null);
     const sale = own.find((row) => row.billId === billId);
-    const version = versions.get(billId);
+    const version = sale === undefined ? undefined : versions.get(brandSaleId(sale.id));
     const newest = documents.find((doc) => doc.id === version?.newest);
     answers.set(billId, {
       reopened,
@@ -115,8 +120,8 @@ type Reopening = Pick<
   "closedAt" | "closedHow" | "correctiveSaleId"
 > & { billId: string };
 
-/** The latest close of bill `billId` among `reopenings`, in the order this box wrote them, that sent
- * the guest something: a close with no changes sends nothing. */
+/** The latest close of bill `billId` among `reopenings`, in the order this box wrote them, leaving
+ * out a close `unchanged`, which sends nothing. */
 function lastSendingClose(reopenings: readonly Reopening[], billId: string): Reopening | undefined {
   return reopenings
     .filter(
@@ -126,15 +131,16 @@ function lastSendingClose(reopenings: readonly Reopening[], billId: string): Reo
 }
 
 /** How `newest`, the newest document filed for a bill, last reached the guest: as `close` sent it
- * when that close filed nothing or filed `newest`; otherwise as it was issued. */
+ * when that close filed `newest`, or emailed, filing nothing, and `newest` has an email; otherwise
+ * as it was issued. */
 function howSent(
-  newest: { id: string; source: string },
+  newest: { id: string; source: string; emailed: boolean },
   close: Reopening | undefined,
 ): "printed" | "emailed" | "filed" {
-  const closedHow =
-    close !== undefined && (close.correctiveSaleId === null || close.correctiveSaleId === newest.id)
-      ? close.closedHow
-      : null;
+  const sentNewest =
+    close?.correctiveSaleId === newest.id ||
+    (close?.correctiveSaleId === null && close.closedHow === "emailed" && newest.emailed);
+  const closedHow = sentNewest ? close!.closedHow : null;
   if (closedHow === "emailed") return "emailed";
   if (closedHow === "day_close" || newest.source === "business_day_close") return "filed";
   return "printed";

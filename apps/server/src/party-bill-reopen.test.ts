@@ -1,20 +1,46 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { DatabaseSync } from "node:sqlite";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Hono } from "hono";
-import { describe, expect, it } from "vitest";
-import { formatInvoiceNumber } from "@waitron/core";
-import { invoiceSeries, sales, workingOrderLines, workingOrders } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import {
+  correctionTargetFor,
+  earlierCorrectionTotalsOf,
+  formatInvoiceNumber,
+  latestVersionOf,
+} from "@waitron/core";
+import {
+  invoiceSeries,
+  sales,
+  taxpayer,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readPartyBillReopen } from "./party-bill-reopen.js";
+import { newestDocumentsOf } from "./receipt-version.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { type Answer, inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  CANCEL_REASON,
+  cancelItemHttp,
+  COMP_BILL_REASON,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
+import { replaceRefused } from "./testing/customer-fix.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
+  dishesOf,
+  payInCash,
   printed,
   reopenInPlace,
   revisionOf,
@@ -25,6 +51,7 @@ import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
 let venue: OrderVenue;
+let adminCookie: string;
 
 useVenueDb({
   resetPerTest: false,
@@ -32,7 +59,12 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
-    await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
+    await inTx(venue, async (tx) => {
+      await offerProducts(tx, { zone: "tables" });
+      // A full invoice names the issuer's domicile.
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      adminCookie = await adminTillCookie(tx, venue);
+    });
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
     // A receipt can be emailed only from a department with an address to send it from.
@@ -143,6 +175,60 @@ async function close(billId: string, how: "print" | "email" | "unchanged", clock
       ...(how === "email" ? { recipient: "guest@example.test", requestKey: randomUUID() } : {}),
     }),
   );
+}
+
+/** Cancels every dish on the reopened bill, as a supervisor. */
+async function cancelEveryDish(billId: string) {
+  for (const dish of await dishesOf(venue, billId))
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      }),
+    );
+}
+
+/** A printed bill of a Tarta reopened, an Octopus added and closed again with Print. */
+async function closedWithOctopus(): Promise<Party> {
+  const party = await printedBill("Tarta");
+  await reopen(party.tabId);
+  await order(party, "Octopus");
+  await close(party.tabId, "print");
+  return party;
+}
+
+/** The newest document filed for sale `saleId` worked out the long way, from core's own reads: the
+ * last of its correction target's latest version and each correction filed after that version, in
+ * the order the box wrote them. */
+async function newestTheLongWay(tx: Transaction, saleId: string) {
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const version = await latestVersionOf(tx, target);
+  const ids = [version, ...(await earlierCorrectionTotalsOf(tx, target)).map(({ id }) => id)];
+  const filed = await tx
+    .select({ id: sales.id, rowid: sql<number>`${sales}.rowid` })
+    .from(sales)
+    .where(inArray(sales.id, ids));
+  const versionRow = filed.find(({ id }) => id === version)!.rowid;
+  const after = filed.filter(({ rowid }) => rowid >= versionRow).sort((a, b) => a.rowid - b.rowid);
+  return { target, newest: after.at(-1)!.id };
+}
+
+/** How many statements the venue database prepares for the bill read of `billIds`. */
+async function statementsToRead(billIds: string[]): Promise<number> {
+  return inTx(venue, async (tx) => {
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    try {
+      await readPartyBillReopen(
+        tx,
+        { clock: venue.clock, backend: venue.backend },
+        venue.cfg,
+        () => {},
+        billIds,
+      );
+      return prepare.mock.calls.length;
+    } finally {
+      prepare.mockRestore();
+    }
+  });
 }
 
 describe("the till's bill read of a bill's reopening", () => {
@@ -307,6 +393,120 @@ describe("the till's bill read of a bill's reopening", () => {
       how: "emailed",
       corrected: true,
     });
+  });
+
+  it("shows a bill closed again unchanged by email, then corrected outside any close, as its printed correction", async () => {
+    const party = await printedBill("Tarta");
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    await reopen(party.tabId);
+    await close(party.tabId, "email");
+    const corrective = await fileCorrectiveOf(
+      venue,
+      brandSaleId(await ownSale(party.tabId)),
+      "1.00",
+      await adminSessionOf(venue),
+    );
+
+    expect((await readOf(party)).closedReceipt).toEqual({
+      ...(await documentOf(corrective)),
+      how: "printed",
+      corrected: true,
+    });
+  });
+
+  it("names each bill's newest document as core's own reads work it out, for every bill in one read", async () => {
+    const never = await printedBill("Tarta");
+    const corrected = await printedBill("Tarta");
+    await fileCorrectiveOf(
+      venue,
+      brandSaleId(await ownSale(corrected.tabId)),
+      "1.00",
+      await adminSessionOf(venue),
+    );
+    const madeInvoice = await printedBill("Tarta");
+    await payInCash(venue, madeInvoice.tabId, "18.00");
+    const { invoiceSaleId } = await makeFullInvoice(
+      venue.app,
+      adminCookie,
+      await ownSale(madeInvoice.tabId),
+    );
+    const invoiceCorrected = await printedBill("Tarta");
+    await payInCash(venue, invoiceCorrected.tabId, "18.00");
+    const madeAgain = await makeFullInvoice(
+      venue.app,
+      adminCookie,
+      await ownSale(invoiceCorrected.tabId),
+    );
+    const invoiceCorrection = await fileCorrectiveOf(
+      venue,
+      brandSaleId(madeAgain.invoiceSaleId),
+      "1.00",
+      await adminSessionOf(venue),
+    );
+    const twice = await closedWithOctopus();
+    await reopen(twice.tabId);
+    await cancelEveryDish(twice.tabId);
+    await close(twice.tabId, "print");
+    const stepped = await printedBill("Tarta");
+    const receiptAt = (await documentOf(await ownSale(stepped.tabId))).at;
+    await reopen(stepped.tabId);
+    await order(stepped, "Octopus");
+    await close(stepped.tabId, "print", clockAt(Date.parse(receiptAt) - 1000));
+    const replaced = await printedBill("Tarta");
+    await payInCash(venue, replaced.tabId, "18.00");
+    const refused = await makeFullInvoice(venue.app, adminCookie, await ownSale(replaced.tabId));
+    const replacement = await replaceRefused(venue, refused.invoiceSaleId);
+    const replacedCorrected = await printedBill("Tarta");
+    await payInCash(venue, replacedCorrected.tabId, "18.00");
+    const refusedAgain = await makeFullInvoice(
+      venue.app,
+      adminCookie,
+      await ownSale(replacedCorrected.tabId),
+    );
+    const replacementAgain = await replaceRefused(venue, refusedAgain.invoiceSaleId);
+    const replacementCorrection = await fileCorrectiveOf(
+      venue,
+      brandSaleId(replacementAgain),
+      "1.00",
+      await adminSessionOf(venue),
+    );
+    const bills = [
+      never,
+      corrected,
+      madeInvoice,
+      invoiceCorrected,
+      twice,
+      stepped,
+      replaced,
+      replacedCorrected,
+    ];
+    const saleIds = await Promise.all(bills.map(({ tabId }) => ownSale(tabId)));
+
+    const { batched, longWay } = await inTx(venue, async (tx) => ({
+      batched: await newestDocumentsOf(tx, saleIds.map(brandSaleId)),
+      longWay: await Promise.all(saleIds.map((id) => newestTheLongWay(tx, id))),
+    }));
+
+    expect(saleIds.map((id) => batched.get(brandSaleId(id)))).toEqual(longWay);
+    expect(longWay[0]).toEqual({ target: saleIds[0], newest: saleIds[0] });
+    expect(longWay[2]).toEqual({ target: invoiceSaleId, newest: invoiceSaleId });
+    expect(longWay[3]).toEqual({ target: madeAgain.invoiceSaleId, newest: invoiceCorrection });
+    expect(longWay[6]).toEqual({ target: replacement, newest: replacement });
+    expect(longWay[7]).toEqual({ target: replacementAgain, newest: replacementCorrection });
+    for (const index of [1, 4, 5]) expect(longWay[index]!.newest).not.toBe(saleIds[index]);
+  });
+
+  it("reads any number of corrected bills in the same statements", async () => {
+    const bills: string[] = [];
+    for (let i = 0; i < 8; i++) bills.push((await closedWithOctopus()).tabId);
+
+    const counts = {
+      one: await statementsToRead(bills.slice(0, 1)),
+      four: await statementsToRead(bills.slice(0, 4)),
+      eight: await statementsToRead(bills),
+    };
+
+    expect(counts).toEqual({ one: counts.one, four: counts.one, eight: counts.one });
   });
 
   it("shows a bill the day close issued as its filed receipt", async () => {
