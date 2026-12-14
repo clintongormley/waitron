@@ -12,6 +12,7 @@ import {
   mountWithLeave,
   REVIEWED_CREDENTIALS,
   reviewBackup,
+  timesShown,
 } from "../widgets/test-helpers.js";
 import type { BucketRestoreRequestDetail, KeptBucketRestoreRequest } from "../events.js";
 import { SetupRestoreBucketScreen } from "./restore-bucket-screen.js";
@@ -411,6 +412,30 @@ describe("SetupRestoreBucketScreen", () => {
       expect(await reviewLineOf(el)).toBe("Couldn't review this backup."),
     );
     expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+  });
+
+  it("a master key refused at Review says so once, under the field", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    fillBucket(el);
+    await el.updateComplete;
+    const copy = q<HTMLElement & { api: object; updateComplete: Promise<unknown> }>(
+      el,
+      "setup-recovery-copy",
+    )!;
+    Object.assign(copy.api, {
+      previewBucketRestore: async () => {
+        throw { code: "promotion.break_glass_invalid" };
+      },
+    });
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    const sentence = "The master key was not accepted.";
+    await vi.waitFor(() =>
+      expect(q<HTMLElement & { error: string }>(el, "wt-master-key-input")!.error).toBe(sentence),
+    );
+    expect(await reviewLineOf(el)).toBe("");
+    expect(timesShown(el, sentence)).toBe(1);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {

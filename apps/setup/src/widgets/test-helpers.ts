@@ -350,6 +350,20 @@ export const CONFIRMATION_ORDER = [
   "wt-form-actions",
 ];
 
+/** How many times `sentence` appears in the text drawn under `root`, shadow roots included. */
+export function timesShown(root: Node, sentence: string): number {
+  const text = (node: Node): string =>
+    node.nodeType === Node.TEXT_NODE
+      ? node.textContent!
+      : node.nodeName === "STYLE"
+        ? ""
+        : [
+            ...(node instanceof Element && node.shadowRoot ? [text(node.shadowRoot)] : []),
+            ...[...node.childNodes].map(text),
+          ].join("\n");
+  return text(root).split(sentence).length - 1;
+}
+
 /** The red line directly above Review backup, which holds only Review's own refusals; "" when none. */
 export function reviewRefusalOf(copy: HTMLElement): string {
   const line = copy.shadowRoot!.querySelector("[data-test=preview]")!.previousElementSibling;

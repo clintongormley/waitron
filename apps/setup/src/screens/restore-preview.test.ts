@@ -1,7 +1,7 @@
 import { LitElement } from "lit";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SetupApi, type DriveFileChoice } from "../api/client.js";
-import { setLocale, t } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import type { SetupDriveBackups } from "../widgets/drive-backups.js";
 import {
   DRIVE_BACKUP,
@@ -62,7 +62,7 @@ it("shows the selected backup's key name and date without exposing the typed mas
   review(el);
   await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Amber Hill"));
   const text = child(el)!.shadowRoot!.textContent!;
-  expect(text).toContain("2026-10-01");
+  expect(text).toContain(localTime(saved.createdAt, "absolute"));
   expect(text).toContain("Saved venue");
   expect(text).toContain("89890001K");
   expect(text).toContain("Saved venue");
@@ -316,7 +316,7 @@ it("shows a filing backup's environment under Selected backup as well as under C
     [...venue.querySelectorAll("dt")].filter((term) => term.textContent!.trim() === "Environment"),
   ).toHaveLength(1);
 });
-it("shows a refusal beside the review action and allows another attempt", async () => {
+it("shows a master key refusal under its field alone and allows another attempt", async () => {
   const transport = vi
     .fn()
     .mockResolvedValueOnce(
@@ -329,11 +329,13 @@ it("shows a refusal beside the review action and allows another attempt", async 
   await fill(el);
   review(el);
   await vi.waitFor(() =>
-    expect(reviewRefusalOf(child(el)!)).toBe("The master key was not accepted."),
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=master-key]")!
+        .error,
+    ).toBe("The master key was not accepted."),
   );
-  expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=master-key]")!.error,
-  ).toBe("The master key was not accepted.");
+  await child(el)!.updateComplete;
+  expect(reviewRefusalOf(child(el)!)).toBe("");
   review(el);
   await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Amber Hill"));
 });

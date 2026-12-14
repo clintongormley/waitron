@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
-import { setLocale, t } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import {
   preparationRefusalOf,
   reviewRefusalOf,
@@ -141,6 +141,34 @@ it("keeps the review and the staged copy when the same file is named again as a 
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
 });
 
+it.each(["en-GB", "es-ES"])(
+  "shows the selected backup's date through the shared formatter (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mounted();
+    const time = el.shadowRoot!.querySelector("[data-test=selected-copy] dl time")!;
+    expect(time.getAttribute("datetime")).toBe(copy.createdAt);
+    expect(time.textContent!.trim()).toBe(localTime(copy.createdAt, "absolute"));
+    expect(time.textContent).not.toContain(copy.createdAt);
+  },
+);
+
+it("shows a backup date the formatter cannot read as the box sent it", async () => {
+  const api = new SetupApi("", async () => Response.json({ ...copy, createdAt: "not a date" }));
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  sources.file(el);
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).not.toBeNull(),
+  );
+  const date = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] dt")].find(
+    (term) => term.textContent!.trim() === t("restore.preview_date"),
+  )!.nextElementSibling!;
+  expect(date.textContent!.trim()).toBe("not a date");
+  expect(date.querySelector("time")).toBeNull();
+});
+
 it("draws Review backup as an outlined button on its own, never in a button row", async () => {
   const { el } = await mounted();
   const review = el.shadowRoot!.querySelector("[data-test=preview]")!;
@@ -159,7 +187,7 @@ it("changing only the drive of the chosen file discards the review", async () =>
 });
 
 it.each([
-  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "setup.request_invalid", params: { field: "file" } }, undefined],
   [{ code: "restore.drive_file_unreadable" }, "shell.restore.drive_file_unreadable"],
 ] as const)("names the file for a refused drive file %o at Review", async (refusal, words) => {
   const api = new SetupApi("", async () => Response.json({ error: refusal }, { status: 409 }));
@@ -172,8 +200,10 @@ it.each([
   el.masterKey = "key";
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await expect.poll(() => reviewRefusalOf(el)).toBe(t(words));
-  expect(fields.at(-1)).toBe("file");
+  // The page draws a file refusal under its file row; only words that differ show here too.
+  await expect.poll(() => fields.at(-1)).toBe("file");
+  await el.updateComplete;
+  expect(reviewRefusalOf(el)).toBe(words === undefined ? "" : t(words));
 });
 
 it("stages again after a refused staging request", async () => {
@@ -399,7 +429,7 @@ it("Edit these details from the restore page goes back to choosing the backup an
   expect(calls).toHaveLength(sent);
 });
 it.each([
-  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "setup.request_invalid", params: { field: "file" } }, undefined],
   [{ code: "restore.drive_file_unreadable", params: {} }, "shell.restore.drive_file_unreadable"],
 ] as const)(
   "names the file for a drive file %o refused while it is copied, and clears it on retry",
@@ -413,7 +443,7 @@ it.each([
     );
     await expect(prepare()(request())).rejects.toMatchObject({ code });
     await el.updateComplete;
-    expect(preparationRefusalOf(el)).toBe(t(words));
+    expect(preparationRefusalOf(el)).toBe(words === undefined ? "" : t(words));
     expect(reviewRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file"]);
     await prepare()(request());
@@ -554,6 +584,47 @@ it.each([
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await expect.poll(() => reviewRefusalOf(el)).toBe(words);
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+  },
+);
+
+const sources = {
+  file: (el: SetupRecoveryCopy) => {
+    el.file = driveChoice(DRIVE_BACKUP);
+    el.masterKey = "key";
+  },
+  bucket: (el: SetupRecoveryCopy) => {
+    el.bucket = REVIEWED_BUCKET.bucket;
+    el.masterKey = REVIEWED_BUCKET.masterKey;
+  },
+  Cloud: (el: SetupRecoveryCopy) => {
+    el.cloudPointId = "point";
+    el.masterKey = REVIEWED_BUCKET.masterKey;
+  },
+};
+it.each([
+  ["file", "backup.archive_invalid", "file", ""],
+  ["bucket", "backup.archive_invalid", "file", "The backup file was not accepted."],
+  ["Cloud", "backup.archive_invalid", "file", "The backup file was not accepted."],
+  ["file", "promotion.break_glass_invalid", "masterKey", ""],
+  ["bucket", "promotion.break_glass_invalid", "masterKey", ""],
+  ["Cloud", "promotion.break_glass_invalid", "masterKey", ""],
+] as const)(
+  "a %s copy refused %s at Review names the %s field, drawing only what its page does not",
+  async (source, code, field, line) => {
+    const api = new SetupApi("", async () =>
+      Response.json({ error: { code, params: {} } }, { status: 422 }),
+    );
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    const fields: unknown[] = [];
+    el.addEventListener("preview-refusal", (event) =>
+      fields.push((event as CustomEvent<{ field?: string }>).detail.field),
+    );
+    sources[source](el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await expect.poll(() => fields.at(-1)).toBe(field);
+    await el.updateComplete;
+    expect(reviewRefusalOf(el)).toBe(line);
   },
 );
 

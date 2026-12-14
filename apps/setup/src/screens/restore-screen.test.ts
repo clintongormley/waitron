@@ -22,6 +22,7 @@ import {
   fakeDriveList,
   reviewBackup,
   stubRestoreDrives,
+  timesShown,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -1141,10 +1142,7 @@ describe("SetupRestoreScreen drive file refusals", () => {
   }
 
   it.each([
-    [
-      { code: "setup.request_invalid", params: { field: "file" } },
-      "The backup file was not accepted.",
-    ],
+    [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
     [{ code: "restore.drive_file_unreadable" }, "The backup file could not be read."],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
     const { el, copy } = await mountWith(previewsAs(refusal));
@@ -1153,6 +1151,48 @@ describe("SetupRestoreScreen drive file refusals", () => {
     expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
     await copy.updateComplete;
     expect(reviewRefusalOf(copy)).toBe(bottom);
+  });
+
+  it.each([
+    [{ code: "setup.request_invalid", params: { field: "file" } }, 400],
+    [{ code: "recovery.passphrase_invalid" }, 422],
+  ] as const)(
+    "a file refused with %o at Review says so once, under the list, and the bottom line counts it",
+    async (refusal, status) => {
+      const api = new SetupApi("", async () => Response.json({ error: refusal }, { status }));
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+      await fill(el, { file: true, masterKey: true, acknowledge: true });
+      const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+      await copy.updateComplete;
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const sentence = "The backup file was not accepted.";
+      await vi.waitFor(() => expect(filePicker(el).error).toBe(sentence));
+      await copy.updateComplete;
+      expect(reviewRefusalOf(copy)).toBe("");
+      expect(timesShown(el, sentence)).toBe(1);
+      expect(await bottomOf(el)).toBe("1 field is not valid.");
+    },
+  );
+
+  it("a master key refused at Review says so once, under the field", async () => {
+    const api = new SetupApi("", async () =>
+      Response.json({ error: { code: "promotion.break_glass_invalid" } }, { status: 400 }),
+    );
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    const sentence = "The master key was not accepted.";
+    await vi.waitFor(() =>
+      expect(q<HTMLElement & { error: string }>(el, "[data-test=master-key]")!.error).toBe(
+        sentence,
+      ),
+    );
+    await copy.updateComplete;
+    expect(reviewRefusalOf(copy)).toBe("");
+    expect(timesShown(el, sentence)).toBe(1);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it.each([

@@ -13,7 +13,7 @@ import {
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
-import { t } from "../i18n/t.js";
+import { localTime, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameDriveFile } from "../api/client.js";
 
@@ -432,12 +432,15 @@ export class SetupRecoveryCopy extends LitElement {
             ? "shell.cloud.other_version"
             : "shell.restore.other_version",
     } as const;
+    // The host page draws these under the master key field or the file row.
     const refusal =
       this.error === undefined ||
       this.error === "namedKey" ||
-      (this.cloudPointId !== undefined && this.error === "key")
+      this.error === "key" ||
+      (this.error === "file" && this.#fileSource)
         ? ""
         : t(errors[this.error]);
+    const madeShown = preview === undefined ? null : localTime(preview.createdAt, "absolute");
     // A review on screen means Review succeeded, so a refusal then came from preparing the restore.
     return html`${formMessage(preview === undefined ? refusal : "")}
       <wt-button
@@ -460,7 +463,13 @@ export class SetupRecoveryCopy extends LitElement {
                   <dt>${t("restore.preview_venue")}</dt>
                   <dd>${preview.venueName}</dd>
                   <dt>${t("restore.preview_date")}</dt>
-                  <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
+                  <dd>
+                    ${
+                      madeShown === null
+                        ? preview.createdAt || "—"
+                        : html`<time datetime=${preview.createdAt}>${madeShown}</time>`
+                    }
+                  </dd>
                   <dt>${t("restore.preview_environment")}</dt>
                   <dd>
                     ${t(
