@@ -367,6 +367,8 @@ describe("A669 allergy dialog", () => {
     expect(el.view.snapshot!.answer).toBeNull();
   });
   it("validates Who and allergens, requires cereal/nut kinds and sends multiple guests", async () => {
+    await pageAt(480, 844);
+    onTestFinished(resetPage);
     const el = await mount();
     const results = confirmations(el);
     await click(el, "[data-allergies]");
