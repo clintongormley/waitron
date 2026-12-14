@@ -1017,7 +1017,7 @@ export class MenuPatchDialog extends LitElement {
 
   #renderBody(): TemplateResult | typeof nothing {
     if (this.notPublished)
-      return html`<p class="error" data-read-error data-test="read-error">
+      return html`<p class="error" data-local-error data-test="read-error">
         ${codeMessage("menu_patch.not_published")}
       </p>`;
     if (this.readError !== null)

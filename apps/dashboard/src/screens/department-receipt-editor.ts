@@ -69,11 +69,7 @@ export class DepartmentReceiptEditor extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
-    css`
-      :where(.fields) {
-        ${fieldFeedbackStyles}
-      }
-    `,
+    fieldFeedbackStyles,
     paperStyles,
     css`
       :host {
@@ -114,7 +110,11 @@ export class DepartmentReceiptEditor extends LitElement {
       .note {
         color: var(--wt-color-text-muted);
       }
-      .error[role] {
+      .error[data-local-error] {
+        contain: none;
+        overflow-wrap: inherit;
+        font-size: inherit;
+        margin: 0;
         color: var(--wt-color-danger);
       }
     `,
@@ -899,7 +899,7 @@ export class DepartmentReceiptEditor extends LitElement {
                     ></wt-combobox>`
                   : nothing
               }
-              ${this.previewError ? html`<p class="error" role="alert">${this.previewError}</p>` : nothing}
+              ${this.previewError ? html`<p class="error" data-local-error role="alert">${this.previewError}</p>` : nothing}
               ${this.preview ? this.#paper.render(this.preview.preview, marks) : nothing}
               ${paperStrut(columnsFor("80mm"))}
             </section>

@@ -839,7 +839,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
   feature-package forms, painters, and list and page actions. Decide placement for the Devices and
   Device profiles page errors. The menu-preview Publish refusal belongs with the Menus page header
-  actions. Review the Backups page alert and reload notice, the receipt and Menu patch read messages,
+  actions. Review the Backups page alert and reload notice, the receipt preview error, Menu patch's failed read,
   and Add to menus' failed read and structured placement result at their own surfaces. Check Split
   joined’s field styles after
   [A1976 PR 2b](superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),

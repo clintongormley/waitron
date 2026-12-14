@@ -312,11 +312,7 @@ export class DevicesScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
     baseStyles,
-    css`
-      :where(.approved-profiles) {
-        ${fieldFeedbackStyles}
-      }
-    `,
+    fieldFeedbackStyles,
     tickListStyles,
     FirstListRead.styles,
     pageTitleStyles,
@@ -418,7 +414,11 @@ export class DevicesScreen extends LitElement {
         font-size: calc(var(--wt-font-size-xl) * 2);
         font-variant-numeric: tabular-nums;
       }
-      .error[role] {
+      .error[data-local-error] {
+        contain: none;
+        overflow-wrap: inherit;
+        font-size: inherit;
+        margin: revert;
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
       }
@@ -2418,7 +2418,7 @@ export class DevicesScreen extends LitElement {
 
       ${
         this.errorKey && !this.#listRefusal
-          ? html`<p class="error" role="alert" data-test="page-error">
+          ? html`<p class="error" data-local-error role="alert" data-test="page-error">
               ${codeMessage(this.errorKey)}
             </p>`
           : nothing
