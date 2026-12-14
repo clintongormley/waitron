@@ -2793,6 +2793,8 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
     expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
+    expect(el.shadowRoot!.querySelectorAll(".error")).toHaveLength(1);
+    expect(banner(el)!.closest("[data-refusal-stack]")).not.toBeNull();
     expect(c.store.lines).toHaveLength(1);
   });
 

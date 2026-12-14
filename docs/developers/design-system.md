@@ -670,7 +670,10 @@ holds only the actions and the link.
 
 In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows and foot. The menu
 callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
-you switch views. Give the rows a `draft-title` heading when you supply a menu. Use
+you switch views. On a table, give the rows a `draft-title` heading when you supply a menu.
+On the Counter, pass `counter` with `headScrolls` and `round`, and give the heading the ID
+`counter-title`. The phone menu covers the order while the dishes and payment controls stay
+in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
 For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,

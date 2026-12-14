@@ -943,7 +943,13 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
           expect(rect.bottom, name).toBeLessThanOrEqual(height);
         }
         const basket = grid.shadowRoot!.querySelector<HTMLElement>("till-basket")!;
-        const scroller = basket.parentElement!;
+        const scroller = inShadow(grid, "[data-draft-pane]");
+        expect(scroller).toBe(basket.parentElement);
+        const dock = inShadow(grid, "[data-order-dock]");
+        expect(dock).toContainElement(grid.shadowRoot!.querySelector("till-tender-pay"));
+        expect(scroller.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          dock.getBoundingClientRect().top,
+        );
         expect(scroller.clientHeight).toBeGreaterThanOrEqual(44);
         expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
         scroller.scrollTop = scroller.scrollHeight;

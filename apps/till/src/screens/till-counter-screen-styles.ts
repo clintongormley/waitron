@@ -5,7 +5,7 @@ import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
-import { orderColumnShared } from "./order-column-styles.js";
+import { orderColumnShared, orderColumnStyles } from "./order-column-styles.js";
 import { receiptStatusStyles } from "../widgets/service-period.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
@@ -27,6 +27,7 @@ export const counterScreenStyles = [
   customItemTileStyles,
   receiptStatusStyles,
   orderNumberStyles,
+  orderColumnStyles,
   orderColumnShared(
     ":host([wide]) .sale-grid",
     ":host([wide]) till-tender-pay::part(order-foot)",
@@ -48,7 +49,7 @@ export const counterScreenStyles = [
       padding-inline: 0;
     }
 
-    .screen {
+    :host > .screen {
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -68,12 +69,27 @@ export const counterScreenStyles = [
       margin: var(--wt-space-2);
     }
 
-    .sale-grid {
+    .sale-grid:not(.screen) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) var(--order-column-width);
       grid-template-rows: minmax(0, 1fr) auto auto;
       flex: 1;
       min-height: 0;
+    }
+    .sale-grid .browsing:not(.menu-sheet) {
+      padding: 0;
+    }
+    .sale-grid .browsing:not(.menu-sheet)::part(body) {
+      overflow: visible;
+    }
+    .sale-grid .layout,
+    .sale-grid .ordering {
+      display: contents;
+    }
+    .sale-grid .basket-cell {
+      padding: 0;
+      min-height: 0;
+      min-width: 0;
     }
     .sale-grid > div {
       min-width: 0;
@@ -81,7 +97,7 @@ export const counterScreenStyles = [
     }
     .menu-cell {
       grid-column: 1;
-      grid-row: 1 / span 3;
+      grid-row: 1 / -1;
       overflow: auto;
       /* Room inside the scrolling box for a help badge hung over its first part's top corner. */
       padding-block-start: calc(var(--wt-help-badge-target) / 2);
@@ -96,7 +112,7 @@ export const counterScreenStyles = [
       scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
     }
     .basket-cell[data-counter-paid-pane] {
-      grid-row: 1 / span 3;
+      grid-row: 1 / -1;
       overflow: hidden;
     }
     .basket-cell[data-counter-round],
@@ -183,10 +199,7 @@ export const counterScreenStyles = [
     :host([wide]) .sale-grid[data-keyboard-band] {
       background: var(--wt-color-bg);
     }
-    :host([wide]) .sale-grid > .total-cell,
-    :host([wide]) .payment-cell {
-      border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
-    }
+
     .basket-cell[data-head-scrolls] {
       scroll-padding-block-start: 0;
     }
@@ -223,6 +236,8 @@ export const counterScreenStyles = [
       }
     }
     :host(:not([wide])) .sale-grid {
+      flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
     }
