@@ -340,7 +340,7 @@ export class BoxStatusScreen extends LitElement {
     () => this.api,
     (error) => {
       this.#networkError = error;
-      // A repeated failure can change only the error, which the panel words.
+      // A repeated failure can change only the error, which words the panel and decides whether the page's one panel covers it.
       this.requestUpdate();
       this.network = null;
       this.networkState = codeOf(error) === "box_host.unavailable" ? "unavailable" : "failed";
