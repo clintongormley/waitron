@@ -7,7 +7,7 @@ import {
   baseStyles,
   pageTitleStyles,
   bottomMessage,
-  tickListRows,
+  tickGroup,
   tickListStyles,
   focusFirstInvalid,
 } from "@waitron/ui";
@@ -461,27 +461,24 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .reviewDisabled=${this.busy}
                         ></setup-recovery-copy>
                         <p class="warning">${t("cloud_restore.later_changes")}</p>
-                        <fieldset class="tick-list tick-list-full-size">
-                          <legend>${t("cloud_restore.acknowledge")}</legend>
-                          ${tickListRows({
-                            name: "no-running-server",
-                            inputIdPrefix: "",
-                            rows: [
-                              {
-                                id: "acknowledge",
-                                label: t("cloud_restore.acknowledge"),
-                                required: true,
-                                error: acknowledgeInvalid
-                                  ? t("cloud_restore.acknowledge_missing")
-                                  : undefined,
-                              },
-                            ],
-                            getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-                            change: (selected) => {
-                              this.acknowledged = selected.has("acknowledge");
+                        ${tickGroup({
+                          name: "no-running-server",
+                          inputIdPrefix: "",
+                          rows: [
+                            {
+                              id: "acknowledge",
+                              label: t("cloud_restore.acknowledge"),
+                              required: true,
+                              error: acknowledgeInvalid
+                                ? t("cloud_restore.acknowledge_missing")
+                                : undefined,
                             },
-                          })}
-                        </fieldset>
+                          ],
+                          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+                          change: (selected) => {
+                            this.acknowledged = selected.has("acknowledge");
+                          },
+                        })}
                         ${oldBoxQuestion({
                           liveSince: this.liveSince,
                           liveUnknown: this.liveUnknown,

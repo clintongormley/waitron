@@ -47,12 +47,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("reads the heading once: no group title repeats it", () => {
+  const host = mount();
+  const heading = text(host.querySelector("[data-test=old-box-heading]")!);
+  expect(heading).toBe("The old box may still be working");
+  const legends = [...host.querySelectorAll("legend")].map(text);
+  expect(legends).not.toContain(heading);
+  expect(legends).not.toContain(label(host));
+});
+
 it("asks about the old server in English by default", () => {
   const host = mount();
   expect(text(host.querySelector("[data-test=old-box-heading]")!)).toBe(
     "The old box may still be working",
   );
-  expect(text(host.querySelector("legend")!)).toBe("The old box may still be working");
   expect(label(host)).toBe("The old box is switched off for good.");
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(oldBoxProblem());
   expect(oldBoxProblem()).toBe("Confirm that the old box is switched off for good.");

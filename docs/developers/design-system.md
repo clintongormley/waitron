@@ -1546,6 +1546,12 @@ fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px chec
 that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.
 A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
+`tickGroup(options)` takes the same options as `tickListRows` and draws its rows full size in a
+plain `div class="tick-list tick-list-full-size"`, with no fieldset and no legend. Use it for a
+stand-alone tick, or a tick under a visible heading, where a legend would only repeat the tick's
+sentence or the heading, so a screen reader would read it twice. It looks the same as the fieldset
+version. A group that needs a title of its own still uses a fieldset and legend around
+`tickListRows`.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

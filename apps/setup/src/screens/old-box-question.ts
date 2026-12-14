@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { tickListRows } from "@waitron/ui";
+import { tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
@@ -56,24 +56,21 @@ export function oldBoxQuestion(opts: {
   const heading = t("old_box.heading");
   return html`<div class="old-box-question">
     <h2 tabindex="-1" data-test="old-box-heading">${heading}</h2>
-    <fieldset class="tick-list tick-list-full-size">
-      <legend>${heading}</legend>
-      ${tickListRows({
-        name: "old-server-gone",
-        inputIdPrefix: "old-box-",
-        rows: [
-          {
-            id: "gone",
-            label: t("old_box.gone"),
-            description: t("old_box.consequence"),
-            required: true,
-            error: opts.invalid ? oldBoxProblem() : opts.refusal,
-          },
-        ],
-        getSelected: () => new Set(opts.checked ? ["gone"] : []),
-        change: (selected) => opts.onChange(selected.has("gone")),
-      })}
-    </fieldset>
+    ${tickGroup({
+      name: "old-server-gone",
+      inputIdPrefix: "old-box-",
+      rows: [
+        {
+          id: "gone",
+          label: t("old_box.gone"),
+          description: t("old_box.consequence"),
+          required: true,
+          error: opts.invalid ? oldBoxProblem() : opts.refusal,
+        },
+      ],
+      getSelected: () => new Set(opts.checked ? ["gone"] : []),
+      change: (selected) => opts.onChange(selected.has("gone")),
+    })}
   </div>`;
 }
 

@@ -229,6 +229,15 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
   </ul>`;
 }
 
+/**
+ * A stand-alone full-size tick group with no group name: its ticks' own sentences are its only
+ * words, so a screen reader reads each once. A group that needs a title of its own wraps
+ * `tickListRows` in a fieldset with a legend instead.
+ */
+export function tickGroup(options: TickListRowsOptions): TemplateResult {
+  return html`<div class="tick-list tick-list-full-size">${tickListRows(options)}</div>`;
+}
+
 export function tickList(options: TickListOptions) {
   const { rows, getSelected, disabled, search, selectListed } = options;
   const selected = getSelected();

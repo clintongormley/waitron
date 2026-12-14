@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { applyTokens, tickList, tickListRows, tickListStyles } from "./index.js";
+import { applyTokens, tickGroup, tickList, tickListRows, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
@@ -340,4 +340,48 @@ it("an empty id prefix names the box by its row id alone", () => {
   expect(box.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
   expect(host.querySelector("small.error")!.id).toBe("acknowledge-error");
   expect(host.querySelector("small:not(.error)")!.id).toBe("acknowledge-description");
+});
+
+it("a tick group names no group, so its one tick's sentence is read once", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    tickGroup({
+      name: "acknowledge",
+      inputIdPrefix: "",
+      rows: [{ id: "acknowledge", label: "I confirm", required: true }],
+      getSelected: () => new Set(),
+      change: () => {},
+    }),
+    host,
+  );
+  const group = host.querySelector(".tick-list.tick-list-full-size")!;
+  expect(group).not.toBeNull();
+  expect(host.querySelector("fieldset, legend, [aria-label], [aria-labelledby]")).toBeNull();
+  expect(group.textContent!.match(/I confirm/g)).toHaveLength(1);
+  expect(group.querySelector<HTMLInputElement>("input")!.id).toBe("acknowledge");
+});
+
+it("a tick group draws its row where a full-size fieldset with a hidden legend does", () => {
+  const tick = { id: "gone", label: "Gone", description: "Why", required: true, error: "Tick it." };
+  const fieldsetBox = mountRows(tick, true).closest("li")!.getBoundingClientRect();
+  host.remove();
+  host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    html`<style>
+        ${tickListStyles.cssText}
+      </style>
+      ${tickGroup({
+        name: "old-server-gone",
+        inputIdPrefix: "old-box-",
+        rows: [tick],
+        getSelected: () => new Set(),
+        change: () => {},
+      })}`,
+    host,
+  );
+  const groupBox = host.querySelector("li")!.getBoundingClientRect();
+  expect(groupBox.toJSON()).toEqual(fieldsetBox.toJSON());
 });

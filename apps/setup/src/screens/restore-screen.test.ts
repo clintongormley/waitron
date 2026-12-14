@@ -125,14 +125,24 @@ describe("SetupRestoreScreen", () => {
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(3);
   });
 
+  it("reads the I confirm sentence once: no group title repeats it", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+    const sentence = words(ack.closest("label")!.querySelector(".name")!).replace(/\*$/, "");
+    expect(sentence).toMatch(/^I confirm/);
+    const legends = [...el.shadowRoot!.querySelectorAll("legend")].map(words);
+    expect(legends).not.toContain(sentence);
+  });
+
   it("draws the I confirm tick as a required tick-list row with its reason under it", async () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
-    expect(ack.closest("fieldset.tick-list.tick-list-full-size")).not.toBeNull();
+    expect(ack.closest(".tick-list.tick-list-full-size")).not.toBeNull();
     const star = ack.closest("label")!.querySelector(".required")!;
     expect(star.textContent).toBe("*");
     expect(star.getAttribute("aria-hidden")).toBe("true");
-    expect(ack.closest("fieldset")!.querySelector("wt-help-tooltip")).toBeNull();
+    expect(ack.closest(".tick-list")!.querySelector("wt-help-tooltip")).toBeNull();
     expect(q(el, "#acknowledge-description")!.textContent).toBe(
       "A backup may be older than a box that is still running.",
     );

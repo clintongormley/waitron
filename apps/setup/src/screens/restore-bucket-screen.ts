@@ -7,7 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
-  tickListRows,
+  tickGroup,
   tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
@@ -465,25 +465,22 @@ export class SetupRestoreBucketScreen extends LitElement {
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      <fieldset class="tick-list tick-list-full-size">
-        <legend>${t("restore_bucket.acknowledge")}</legend>
-        ${tickListRows({
-          name: "no-running-server",
-          inputIdPrefix: "",
-          rows: [
-            {
-              id: "acknowledge",
-              label: t("restore_bucket.acknowledge"),
-              required: true,
-              error: acknowledgeInvalid ? t("restore_bucket.acknowledge_missing") : undefined,
-            },
-          ],
-          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-          change: (selected) => {
-            this.acknowledged = selected.has("acknowledge");
+      ${tickGroup({
+        name: "no-running-server",
+        inputIdPrefix: "",
+        rows: [
+          {
+            id: "acknowledge",
+            label: t("restore_bucket.acknowledge"),
+            required: true,
+            error: acknowledgeInvalid ? t("restore_bucket.acknowledge_missing") : undefined,
           },
-        })}
-      </fieldset>
+        ],
+        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+        change: (selected) => {
+          this.acknowledged = selected.has("acknowledge");
+        },
+      })}
       ${oldBoxQuestion({
         ...oldBox,
         checked: this.oldBoxGone,

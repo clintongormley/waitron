@@ -129,10 +129,20 @@ describe("SetupRestoreBucketScreen", () => {
     );
   });
 
+  it("reads the I confirm sentence once: no group title repeats it", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+    const sentence = words(ack.closest("label")!.querySelector(".name")!).replace(/\*$/, "");
+    expect(sentence).toMatch(/^I confirm/);
+    const legends = [...el.shadowRoot!.querySelectorAll("legend")].map(words);
+    expect(legends).not.toContain(sentence);
+  });
+
   it("draws the I confirm tick as a required tick-list row", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
     const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
-    expect(ack.closest("fieldset.tick-list.tick-list-full-size")).not.toBeNull();
+    expect(ack.closest(".tick-list.tick-list-full-size")).not.toBeNull();
     const star = ack.closest("label")!.querySelector(".required")!;
     expect(star.textContent).toBe("*");
     expect(star.getAttribute("aria-hidden")).toBe("true");

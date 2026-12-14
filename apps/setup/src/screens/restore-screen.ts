@@ -7,7 +7,7 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
-  tickListRows,
+  tickGroup,
   tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
@@ -389,29 +389,26 @@ export class SetupRestoreScreen extends LitElement {
           this.previewKeyName = refusedKeyName(event.detail.cause);
         }}
       ></setup-recovery-copy>
-      <fieldset class="tick-list tick-list-full-size">
-        <legend>${t("restore.acknowledge")}</legend>
-        ${tickListRows({
-          name: "no-running-server",
-          inputIdPrefix: "",
-          rows: [
-            {
-              id: "acknowledge",
-              label: t("restore.acknowledge"),
-              description: t("restore.acknowledge_help"),
-              required: true,
-              error:
-                this.feedback.attempted && !this.acknowledged
-                  ? t("restore.acknowledge_missing")
-                  : undefined,
-            },
-          ],
-          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-          change: (selected) => {
-            this.acknowledged = selected.has("acknowledge");
+      ${tickGroup({
+        name: "no-running-server",
+        inputIdPrefix: "",
+        rows: [
+          {
+            id: "acknowledge",
+            label: t("restore.acknowledge"),
+            description: t("restore.acknowledge_help"),
+            required: true,
+            error:
+              this.feedback.attempted && !this.acknowledged
+                ? t("restore.acknowledge_missing")
+                : undefined,
           },
-        })}
-      </fieldset>
+        ],
+        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+        change: (selected) => {
+          this.acknowledged = selected.has("acknowledge");
+        },
+      })}
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,
