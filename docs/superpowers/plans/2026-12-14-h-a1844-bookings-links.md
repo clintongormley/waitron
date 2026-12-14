@@ -18,3 +18,5 @@
 - [ ] Run the Bookings browser files for the list, payments, accessibility and draft form, the focused Dashboard navigation case, and the Bookings typecheck. On the demo box open a second tab from each control and inspect the list, editor and unavailable address at 390 and 1280 px in English and Spanish and both themes. Send the pictures to Lane P. Update the English and Spanish `apps/server/src/guide/*/table-service.md` Bookings instructions and `docs/backlog.md`. Record `Design rule change: none` and follow the current-head checks before landing.
 
 Expect 120–190 product lines added and 10–30 removed, 95–155 test lines added and up to 10 removed, and up to 10 guide and backlog lines. Count any moved CSS as added and removed in the size report. One pull request gives staff working booking links at both widths.
+
+Build note, 14 December. The review found the shared modal already restored focus to all three Edit controls. The build reuses that focus behavior and explicitly focuses the heading when closing from a copied address.

@@ -140,9 +140,7 @@ export class BookingsScreen extends LitElement {
   @state() private date = today();
   @state() private formOpen = false;
   @state() private linkRefusal: BookingLinkRefusal | null = null;
-  #formOpener: HTMLElement | null = null;
   #editAddress: { id: string; date: string | null; pending: boolean } | null = null;
-  #requestedEdit?: { id: string; date: string; opener: HTMLElement };
   #started = false;
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), bookingsPath);
   readonly #history = new DialogEntryHistory(this.#url, "booking");
@@ -213,7 +211,10 @@ export class BookingsScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+    if (this.errorKey === null || this.#readErrorShown) {
+      if (this.bookingsDate !== this.date) this.#listRefusal.clear();
+      this.#showError(codeOf(error), true);
+    }
   }
 
   /** Bookings load first because `#load()` clears `errorKey`, which would hide a table-load failure. */
@@ -318,7 +319,7 @@ export class BookingsScreen extends LitElement {
     if (id === null) {
       if (this.#editAddress) {
         this.#editAddress = null;
-        if (this.formOpen) this.#endForm();
+        this.formOpen = false;
       }
       return;
     }
@@ -345,15 +346,8 @@ export class BookingsScreen extends LitElement {
       return;
     address.pending = false;
     const found = this.bookings.find((b) => b.id === address.id);
-    if (found?.status === "booked") {
-      const requested = this.#requestedEdit;
-      this.#openForm(
-        found,
-        requested?.id === address.id && requested.date === address.date ? requested.opener : null,
-      );
-    } else {
-      this.#refuseAddress(found ? "unavailable" : "missing");
-    }
+    if (found?.status === "booked") this.#openForm(found);
+    else this.#refuseAddress(found ? "unavailable" : "missing");
   }
 
   #refuseAddress(reason: BookingLinkRefusal): void {
@@ -364,45 +358,35 @@ export class BookingsScreen extends LitElement {
     this.#focusHeading();
   }
 
-  #openForm(booking: Booking | null = null, opener: HTMLElement | null = null): void {
+  #openForm(booking: Booking | null = null): void {
     this.#listRefusal.clear();
     if (booking || !this.#readErrorShown) this.#showError(null);
     this.tableRefusal = null;
     this.formRefusal = null;
     this.editingBooking = booking;
-    this.#formOpener = opener;
     this.formOpen = true;
   }
 
-  #endForm(): void {
-    this.formOpen = false;
-    if (this.editingBooking && !this.#formOpener?.isConnected) this.#focusHeading();
-  }
-
   #closeForm(): void {
-    this.#endForm();
+    this.formOpen = false;
     const id = this.editingBooking?.id;
-    if (id && !navigationGuardFor(window)?.hasPendingNavigation) {
+    if (id === undefined || this.#url.read("booking") !== id) return;
+    if (!this.#history.owns(id)) this.#focusHeading();
+    if (!navigationGuardFor(window)?.hasPendingNavigation) {
       this.#history.close(id, ["date"]);
       this.#restoreAddress();
     }
   }
 
-  async #onEdit(id: string, opener: HTMLElement): Promise<void> {
+  async #onEdit(id: string): Promise<void> {
     const found = this.bookings.find((b) => b.id === id);
     if (found?.status !== "booked") return;
     if (this.#url.read("dashboard") !== "bookings") {
-      this.#openForm(found, opener);
+      this.#openForm(found);
       return;
     }
-    const date = found.bookingDate;
-    const requested = { id, date, opener };
-    this.#requestedEdit = requested;
-    await this.#history.writeStep(id, { date }, { start: true });
-    if (this.#requestedEdit === requested) {
-      this.#restoreAddress();
-      this.#requestedEdit = undefined;
-    }
+    await this.#history.writeStep(id, { date: found.bookingDate }, { start: true });
+    this.#restoreAddress();
   }
 
   async #onCreate(event: CustomEvent<BookingInput>): Promise<void> {
@@ -649,7 +633,7 @@ export class BookingsScreen extends LitElement {
           @click=${(event: MouseEvent) => {
             if (leftToBrowser(event)) return;
             event.preventDefault();
-            void this.#onEdit(b.id, event.currentTarget as HTMLElement);
+            void this.#onEdit(b.id);
           }}
           >${t("action.edit")}…</wt-button
         >
@@ -701,7 +685,7 @@ export class BookingsScreen extends LitElement {
                 open: (link) => {
                   const menu = link.closest("wt-row-actions")!;
                   menu.hide();
-                  void this.#onEdit(b.id, menu);
+                  void this.#onEdit(b.id);
                 },
               })}`
           : b.status === "seated"
@@ -765,7 +749,7 @@ export class BookingsScreen extends LitElement {
       .phoneRow=${phoneRow}
       .rowKey=${(b: Booking) => b.id}
       .rowHref=${(b: Booking) => bookingHref(b.bookingDate, b.id)}
-      .rowClick=${(b: Booking, opener: HTMLElement) => void this.#onEdit(b.id, opener)}
+      .rowClick=${(b: Booking) => void this.#onEdit(b.id)}
       .rowClickLabel=${(b: Booking) => `${t("action.edit")}: ${b.contactName}`}
       .rowActivation=${(b: Booking) => (b.status === "booked" ? "click" : "none")}
     ></wt-data-table>`;
@@ -932,7 +916,6 @@ export class BookingsScreen extends LitElement {
       <dashboard-booking-form
         .open=${this.formOpen}
         .booking=${this.editingBooking}
-        .opener=${this.#formOpener}
         .tables=${this.tables}
         .defaultDate=${this.date}
         .busy=${this.busy}

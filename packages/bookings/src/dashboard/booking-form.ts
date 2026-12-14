@@ -76,7 +76,6 @@ export class BookingForm extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
 
   @property({ attribute: false }) booking: Booking | null = null;
-  @property({ attribute: false }) opener: HTMLElement | null = null;
 
   @property({ attribute: false }) tables: DashboardTable[] = [];
 
@@ -339,7 +338,6 @@ export class BookingForm extends LitElement {
           }}
           heading=${this.booking ? t("booking.edit") : t("booking.new")}
           .open=${this.open}
-          .opener=${this.opener}
           .dismissible=${!this.busy}
           .beforeClose=${this.#leave ? this.#beforeClose : undefined}
           @wt-close=${(e: Event) => this.#onClose(e, opening)}

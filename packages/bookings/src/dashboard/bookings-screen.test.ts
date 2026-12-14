@@ -341,6 +341,38 @@ describe("bookings-screen", () => {
     expect(picker.value).toBe("2026-08-21");
   });
 
+  it("shows the day read failure when an invalid copied link also fails to open", async () => {
+    startAt("/bookings/date/2026-02-31/booking/bk-late");
+    const api = stubApi({ listBookings: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("p[role=alert]")?.textContent)
+      .toBe(codeMessage("server.internal", "es-ES"));
+    expect(location.pathname).toBe("/bookings");
+  });
+
+  it("keeps the open editor's save refusal when its day refreshes", async () => {
+    startAt("/bookings/date/2026-08-20/booking/bk-late");
+    const liveData = new LiveData();
+    const api = Object.assign(
+      stubApi({
+        updateBooking: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      }),
+      { liveData },
+    );
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await expect.poll(() => form(el).booking?.id).toBe("bk-late");
+    emitFromChild(form(el), "update-booking", { id: "bk-late", patch: { partySize: 6 } });
+    await expect.poll(() => form(el).error).toBe(codeMessage("server.internal", "es-ES"));
+    vi.mocked(api.listBookings).mockResolvedValue([{ ...BOOKINGS[0]!, contactName: "Riley" }]);
+    liveData.invalidate([{ type: "bookings", id: "bk-late" }]);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[data-test=row-name]")?.textContent)
+      .toBe("Riley");
+    expect(form(el).open).toBe(true);
+    expect(form(el).error).toBe(codeMessage("server.internal", "es-ES"));
+  });
+
   it("opens the linked booking once the failed day read recovers", async () => {
     const address = "/bookings/date/2026-08-20/booking/bk-late";
     startAt(address);
