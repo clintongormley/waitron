@@ -6,8 +6,7 @@ import type { ClockingSnapshot } from "./clocking.js";
 /**
  * Whether this sign-in still owes its till-use record: "held" when the PIN login held it back for
  * the clock-in prompt, "unknown" when no login reply came with this sign-in (a reload's restore, a
- * profile switch), "none" when the login recorded it, once it is recorded, once I'm not working or
- * a made clock-in dropped it, and before any sign-in.
+ * profile switch), "none" when nothing is owed.
  */
 type Owed = "held" | "unknown" | "none";
 

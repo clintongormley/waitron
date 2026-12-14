@@ -42,8 +42,8 @@ function record(
 /** Records a till session's sign-in as till use, at the session's stored opening time, unless a
  * recorded span already covers that time: a rota published since could otherwise file the same
  * instant again under another shift. A span is filed under the business day its times fall on, or
- * under its shift's start day, so looking at the sign-in's business day and the days either side
- * misses only a span of a shift that began before the previous business day. */
+ * under its shift's start day, so looking at the sign-in's business day and the day before misses
+ * only a span of a shift that began before the previous business day. */
 export async function recordSignIn(
   recorder: AttendanceRecorder,
   tx: Transaction,
@@ -57,7 +57,7 @@ export async function recordSignIn(
     .from(staffActivity)
     .where(
       and(
-        between(staffActivity.businessDay, addDay(day, -1), addDay(day, 1)),
+        between(staffActivity.businessDay, addDay(day, -1), day),
         eq(staffActivity.personId, session.personId),
         lte(staffActivity.firstAt, second),
         gte(staffActivity.lastAt, second),
