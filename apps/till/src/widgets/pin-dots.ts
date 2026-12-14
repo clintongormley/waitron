@@ -69,10 +69,18 @@ interface PinLine {
   countdown?: number;
 }
 
+export function pinCountdown(countdown: number) {
+  return countdown > 0
+    ? html` <span aria-hidden="true"
+        >${t("login.throttled").replace("{n}", String(countdown))}</span
+      >`
+    : nothing;
+}
+
 export function pinLine({ prompt = "", line = "", countdown = 0 }: PinLine) {
   return html`<p class="pin-line">
     <span role="status">${line ? "" : prompt}</span
-    >${line ? html`<span role="alert" data-error>${line}</span>` : nothing}${countdown > 0 ? html` <span aria-hidden="true">${t("login.throttled").replace("{n}", String(countdown))}</span>` : nothing}
+    >${line ? html`<span role="alert" data-error>${line}</span>` : nothing}${pinCountdown(countdown)}
   </p>`;
 }
 

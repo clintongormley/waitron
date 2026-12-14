@@ -8,7 +8,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CountdownController } from "../state/countdown-controller.js";
-import { pinLine, pinCircles } from "../widgets/pin-dots.js";
+import { pinLine, pinCircles, pinCountdown } from "../widgets/pin-dots.js";
 import { EMAIL_CODE_LENGTH, emailCodeDots } from "../widgets/till-email-code-dots.js";
 import { NewPinStep } from "../widgets/till-new-pin-step.js";
 
@@ -150,7 +150,6 @@ export class TillPinRecoveryScreen {
                 this.#error && !this.#newPin.repeating
                   ? html`<span class="error">${this.#error}</span>`
                   : t(prompt),
-              countdown: wait.remaining,
             })
       }
       ${codeStep ? emailCodeDots(this.#draft) : nothing}
@@ -173,7 +172,7 @@ export class TillPinRecoveryScreen {
                 @click=${() => void this.#run("request")}
                 >${resend.remaining > 0 ? fill(t("pin_recovery.resend_countdown"), { seconds: String(resend.remaining) }) : t("pin_recovery.resend")}</wt-button
               >`
-          : html`${this.#newPin.repeating ? formMessage(this.#error) : nothing}
+          : html`${this.#newPin.repeating && this.#error ? formMessage(html`${this.#error}${pinCountdown(wait.remaining)}`) : nothing}
               <div class="actions">
                 <wt-button
                   variant="primary"

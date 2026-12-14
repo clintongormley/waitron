@@ -158,9 +158,9 @@ describe("till-lock-screen", () => {
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: t(action), exact: true }).click();
     }
-    expect(query(el, ".pin-line [aria-hidden=true]")?.textContent).toBe("30 s");
+    expect(query(el, ".form-message [aria-hidden=true]")?.textContent).toBe("30 s");
     expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
-    expect(query(el, ".form-message")?.textContent).toBe(
+    expect(query(el, ".form-message")?.textContent).toContain(
       codeMessage("account_action.rate_limited"),
     );
   });
@@ -232,7 +232,12 @@ describe("till-lock-screen", () => {
     } else {
       await userEvent.keyboard("1358");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("visit.pin_mismatch"));
+      const mismatch = query(el, '.pin-line [role="status"] .error')!;
+      expect(mismatch.textContent).toBe(t("visit.pin_mismatch"));
+      expect(getComputedStyle(mismatch).color).toBe(
+        tokenColour(el.shadowRoot!, "--wt-color-danger"),
+      );
+      expect(getComputedStyle(mismatch).fontWeight).toBe("400");
       expect(query(el, "[data-wrong]")).toBeNull();
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: "Next", exact: true }).click();

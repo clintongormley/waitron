@@ -731,7 +731,7 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-On a till PIN step, include `pinCirclesStyles` and call `pinCircles({ typed, sent, prompt, line, countdown })` above the keypad. Pass digit counts for `typed` and `sent`. A wrong PIN replaces the prompt with `line` as an alert and turns the circles red. If you cleared the entry, the circles still show how many digits you sent. Pass the seconds left as `countdown`. They appear beside the alert, hidden from screen readers. Use `pinLine({ prompt, line, countdown })` alone above the email code boxes.
+On a till PIN step, include `pinCirclesStyles` and call `pinCircles({ typed, sent, prompt, line, countdown })` above the keypad. Pass digit counts for `typed` and `sent`. A wrong PIN replaces the prompt with `line` as an alert and turns the circles red. If you cleared the entry, the circles still show how many digits you sent. Pass the seconds left as `countdown`. They appear beside the alert, hidden from screen readers. Use `pinLine({ prompt, line, countdown })` alone above the email code boxes. When Save has its own refusal, put `pinCountdown(seconds)` beside the message above Save.
 
 Create `new PinShake(this)` once on the host and call its `shake()` for each wrong PIN. The dots shake for 300 ms unless motion is reduced. Typing clears the refusal and stops the shake. When two new PINs differ, pass the message as `mismatch` to show it in place of the circles.
 
