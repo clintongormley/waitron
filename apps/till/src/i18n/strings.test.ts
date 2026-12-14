@@ -44,6 +44,14 @@ it.each([
   expect(t("modifier.no_compatible_size", locale)).toBe(sentence);
 });
 
+it.each([
+  ["ca-ES", "Aquest compte ha de retenir {amount} pels pagaments rebuts o reservats."],
+  ["ca-ES-valencia", "Este compte ha de retenir {amount} pels pagaments rebuts o reservats."],
+  ["gl-ES", "Esta conta debe reter {amount} para os pagamentos recibidos ou reservados."],
+])("gives the retained payment amount in %s", (locale, sentence) => {
+  expect(t("table.move_dishes_floor", locale)).toBe(sentence);
+});
+
 it("says why a zone cannot be hidden in Spanish", () => {
   expect(t("device_zones.order_in_zone", "es-ES")).toBe(
     "No se puede ocultar la zona mientras este pedido esté en curso.",

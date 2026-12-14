@@ -1438,6 +1438,11 @@ save at that table, say "This device can no longer serve this table's zone. Leav
 it.", and leaving the table applies the narrowing (found by review). [Build
 plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-24-a797-device-screens-build.md), slice 4.
 
+On 14 December 2026 (A1879), the waiting line for unsent dishes says “This zone can't be hidden
+while this table has unsent dishes.” If the profile has dropped the zone, the waiting line and the
+zone settings refusal say “This device can no longer serve this table's zone.”
+[Wording plan](../superpowers/plans/2026-12-14-d-a1879-till-refusal-copy.md).
+
 
 - **Party allergy answers on a join (owner, 2026-10-16; A669).** Keep Allergies whenever either
   party has that answer. Otherwise an unanswered party leaves the combined party unanswered, so
