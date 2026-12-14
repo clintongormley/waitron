@@ -111,6 +111,7 @@ import {
   type UnpaidDepartureDeps,
 } from "./unpaid-departure.js";
 import { takeUnservedDishesOff, type DishTakenOff } from "./unserved-dishes-off.js";
+import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { holdCancellations } from "./working-order-removal.js";
 import "./errors.js";
 
@@ -766,7 +767,9 @@ export async function closeWithoutPaying(
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       refuseStaleRevision(billId, prepared, req);
       if (cancels) {
-        if (prepared.saleId === null) await refuseBillHoldingMoney(tx, [billId]);
+        if (prepared.saleId === null && bill.status === "placed")
+          await refuseBillHoldingMoney(tx, [billId]);
+        await refusePendingItemsPayment(tx, [billId]);
         approvedBy = await approved(prepared.rights[0]!);
       }
       if (partyId !== null) await bumpPartyRevision(tx, partyId);

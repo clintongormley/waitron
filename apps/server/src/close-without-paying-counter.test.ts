@@ -663,6 +663,17 @@ describe("the cancel ending on a Counter order", () => {
     expect(await waitingIds()).not.toContain(billId);
     expect(await filedSaleIds()).toHaveLength(filedBefore);
   });
+  it("placed with no receipt and 5.00 held: refused, filing nothing", async () => {
+    const billId = await payLaterOrder();
+    await payCash({ partyId: "", tabId: billId }, "5.00");
+    const filedBefore = (await filedSaleIds()).length;
+    expect(await post(billId, await cancelRequest(billId))).toEqual({
+      status: 409,
+      body: { error: { code: "bill.payments_received", params: { workingOrderId: billId } } },
+    });
+    expect(await statusOf(venue, billId)).toBe("placed");
+    expect(await filedSaleIds()).toHaveLength(filedBefore);
+  });
   it.each([
     ["cancel", false],
     ["unpaid", true],

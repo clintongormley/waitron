@@ -40,7 +40,7 @@ import {
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
-import { endCancelledBill, isCancelled } from "./cancelled-bill.js";
+import { CANCELLED, endCancelledBill } from "./cancelled-bill.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import {
   ORDER_INVOICE_CHOICE,
@@ -242,7 +242,7 @@ interface ReadyBill {
   ownReceived: PaymentRow[];
   held: PaymentMoney[];
   figures: BillFigures;
-  /** Cancelled and credited to zero, with the last of its money given back. */
+  /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
 }
 
@@ -265,6 +265,7 @@ async function readyToIssue(
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
+      cancelled: CANCELLED,
       ...ORDER_INVOICE_CHOICE,
     })
     .from(workingOrders)
@@ -306,7 +307,7 @@ async function readyToIssue(
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
   const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;
-  const cancelled = zero && issued !== undefined && (await isCancelled(tx, workingOrderId));
+  const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (zero && options.closeZero !== true && !advancesPaidAll && !issuedAfterRefund && !cancelled)
     return unpaid;
@@ -389,9 +390,11 @@ async function issueOrSettleWhenFullyPaid(
       (latest, at) => (latest === undefined || at > latest ? at : latest),
       undefined,
     );
-  if (issued !== undefined && found.ready.cancelled) {
-    await settleSale(tx, { saleId: issued.saleId, tenders: [] });
-    await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
+  if (found.ready.cancelled) {
+    if (issued !== undefined) {
+      await settleSale(tx, { saleId: issued.saleId, tenders: [] });
+      await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
+    }
     await endCancelledBill(tx, cfg, { billId: workingOrderId, partyId: order.partyId }, deps.log);
     return { invoice: null, figures };
   }

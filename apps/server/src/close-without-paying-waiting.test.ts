@@ -23,6 +23,7 @@ import {
   seatedWith,
   send,
   statusOf,
+  tartaByReaderBody,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -266,6 +267,70 @@ describe("a printed bill cancelled while its guests' money is held", () => {
   });
 });
 
+/** A bill holding these payments, cancelled with no receipt: it stays open, holding them. */
+async function unprinted(...payments: Pay[]) {
+  const bill = await nothingServed();
+  const ids: string[] = [];
+  for (const payment of payments) ids.push(await pay(bill, payment));
+  const before = recordCount();
+  await cancel(bill);
+  await expectUnprintedWaiting(bill);
+  return { bill, ids, before };
+}
+
+async function expectUnprintedWaiting(bill: Bill) {
+  expect(await statusOf(venue, bill.tabId)).toBe("open");
+  expect((await familyBills(bill)).map((row) => row.workingOrderId)).toEqual([bill.tabId]);
+}
+
+/** The bill ended with no receipt, nothing filed since `before`, and its table has a new empty bill. */
+async function expectEndedUnsold(bill: Bill, before: number) {
+  expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+  expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
+  expect(recordCount()).toBe(before);
+  const others = (await familyBills(bill)).filter((row) => row.workingOrderId !== bill.tabId);
+  expect(others).toMatchObject([{ status: "open", lines: 0, total: "0.00" }]);
+}
+
+describe("a bill with no receipt cancelled while its guests' money is held", () => {
+  it("waits for each payment back, cash and card, then ends with no receipt", async () => {
+    const { bill, ids, before } = await unprinted(
+      { amount: "5.00" },
+      { amount: "3.00", method: "reader" },
+    );
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    await expectUnprintedWaiting(bill);
+    await giveBack(bill, ids[1]!, { applied: "3.00", overpaid: true });
+    await expectEndedUnsold(bill, before);
+  });
+
+  it("waits for a card's tip left behind, then ends when it goes back alone", async () => {
+    const tipped = { amount: "5.00", tip: "1.00", method: "manual" } as const;
+    const { bill, ids, before } = await unprinted(tipped);
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true, manualConfirmed: true });
+    await expectUnprintedWaiting(bill);
+    await giveBack(bill, ids[0]!, { tip: "1.00", manualConfirmed: true });
+    await expectEndedUnsold(bill, before);
+  });
+
+  it("is refused while a card paying for some of its dishes is at the reader", async () => {
+    const bill = await nothingServed();
+    venue.card.stallNextCollect();
+    const itemsPath = `/api/working-orders/${bill.tabId}/item-payments`;
+    const items = await tartaByReaderBody(venue, bill.tabId, "10.00");
+    expect((await send(venue.app, venue.cookie, "POST", itemsPath, items)).json).toMatchObject({
+      payment: { outcome: "timeout" },
+    });
+    const { shown } = await ok(send(venue.app, venue.cookie, "GET", closePath(bill)));
+    const request = await cancelRequest(bill, shown);
+    expect(await send(venue.app, venue.cookie, "POST", closePath(bill), request)).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight" },
+    });
+    expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(false);
+  });
+});
+
 describe("a waiting bill that", () => {
   it("was copied to another box ends once staff answer for it, its money already back", async () => {
     const { bill, ids, saleId } = await waiting({ amount: "5.00" });
@@ -360,6 +425,21 @@ describe("a reader card's refund that completes later", () => {
       });
     }
     expect(recordCount()).toBe(before);
+  });
+
+  it.each(["completed", "failed"] as const)("%s, on a bill with no receipt", async (outcome) => {
+    const { bill, ids, before } = await unprinted({ amount: "5.00", method: "reader" });
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    const resend = vi.spyOn(venue.card, "refundResendWindowMs", "get").mockReturnValue(null);
+    try {
+      await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+      await expectUnprintedWaiting(bill);
+      await complete(outcome);
+    } finally {
+      resend.mockRestore();
+    }
+    if (outcome === "failed") await expectUnprintedWaiting(bill);
+    else await expectEndedUnsold(bill, before);
   });
 });
 

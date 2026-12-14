@@ -12,9 +12,9 @@ import { recordOrderCancelled } from "./working-order-counter.js";
 /**
  * Cancels the bill, with nothing served. Its receipt, when it has one, is annulled under `sale.void`
  * or credited whole under `sale.rectify`. A placed bill's dishes stay on it and are stopped here; an
- * open bill's are already off, and it holds no money. It ends now ({@link endCancelledBill}) unless it holds money:
- * then its receipt stays unsettled and it waits, and `issueIfFullyPaid` ends it once the last of the
- * money has been given back. The PIN in `authz` must already have been checked under a wrong-PIN
+ * open bill's are already off. It ends now ({@link endCancelledBill}) unless it holds money: then
+ * it waits, any receipt unsettled, and `issueIfFullyPaid` ends it once the last of the money has
+ * been given back. The PIN in `authz` must already have been checked under a wrong-PIN
  * limit.
  */
 export async function cancelBill(

@@ -522,12 +522,20 @@ describe("cancelling it", () => {
     await credited(bill, await print(bill), "R5");
   });
 
-  it("no receipt and 5.00 paid: refused, and cancels once it is given back", async () => {
+  it("no receipt and 5.00 paid: cancels and waits, filing nothing, and the refund ends it with no sale", async () => {
     const bill = await nothingServed();
     const giveBack = await payFive(bill);
-    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    const before = (await records()).length;
+    expect(await post(bill, await requestFor(bill))).toEqual({
+      status: 200,
+      body: { state: "open", departures: [] },
+    });
+    expect(await statusOf(venue, bill.tabId)).toBe("open");
+    expect(await billsOfParty(venue, bill.partyId)).toEqual([bill.tabId]);
     await giveBack();
-    expect((await cancelled(bill)).filed).toEqual([]);
+    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+    expect(await billsOfParty(venue, bill.partyId)).toHaveLength(2);
+    expect(await records(before)).toEqual([]);
   });
 
   async function tipping() {
