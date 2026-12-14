@@ -119,7 +119,7 @@ export const en = {
   "allergy.avoid_invalid": "Choose at least one allergen and its cereal or nut kinds.",
   "allergy.note_invalid": "Use up to 2000 characters for the station note.",
   "allergy.empty": "No allergic guests recorded.",
-  "allergy.unanswered": "Record an allergy answer before sending dishes.",
+  "allergy.unanswered": "An allergy answer is missing.",
   "allergy.stale": "The table changed.",
 
   "finish_table.unserved": "{n} dishes not served",
@@ -155,11 +155,11 @@ export const en = {
   "device_zones.settings": "Settings",
   "device_zones.read_failed": "The zones could not be loaded.",
   "device_zones.write_failed": "The zones could not be saved.",
-  "device_zones.order_in_zone": "Park, send or cancel this order before hiding its zone.",
-  "device_zones.table_order_in_zone": "Send or remove the unsent dishes before hiding their zone.",
-  "device_zones.table_order_pending": "Send or remove this table's unsent dishes to hide its zone.",
-  "device_zones.table_zone_removed":
-    "This device can no longer serve this table's zone. Leave the table to hide it.",
+  "device_zones.order_in_zone": "This zone can't be hidden while this order is in progress.",
+  "device_zones.table_order_in_zone": "This zone can't be hidden while there are unsent dishes.",
+  "device_zones.table_order_pending":
+    "This zone can't be hidden while this table has unsent dishes.",
+  "device_zones.table_zone_removed": "This device can no longer serve this table's zone.",
 
   "refund_ack.title": "Payment refund acknowledgment",
   "refund_ack.reference": "Refund reference",
@@ -861,8 +861,7 @@ export const en = {
   "basket.not_offered": "Not offered now",
   "modifier.save": "Save",
   "modifier.variant": "Variant",
-  "modifier.no_compatible_size":
-    "No size matches the active allergen filter: close this and change the filter on the menu to add this dish.",
+  "modifier.no_compatible_size": "No size matches the active allergen filter.",
   "modifier.remove_extras_question": "These extras do not match the allergen filter. Remove them?",
   "modifier.recorded_extras": "Extras",
   "modifier.remove_extras_continue": "Remove extras and continue",
@@ -2190,7 +2189,7 @@ export const en = {
     "The invoice to {customer} is cancelled and the bill reopened. The dishes are on {shown}.",
   "table.new_bill_menu": "New bill",
   "table.pick_count": "{count} of {total}",
-  "table.move_dishes_floor": "Payments keep {amount} on this bill: move fewer dishes",
+  "table.move_dishes_floor": "This bill must keep {amount} for payments received or reserved.",
   "table.move_dishes_none": "No dishes to move",
   // A refusal that names another bill than the one on screen: that bill's label, then its words.
   "table.refused_on_bill": "{bill}: {message}",
@@ -2668,8 +2667,7 @@ export const en = {
   "paid.own_invoice_no_printer":
     "Separate invoice not printed: no receipt printer is assigned to this device",
   "paid.own_invoice_printer_off": "Separate invoice not printed: {printer} is switched off",
-  "bill_pay.unconfirmed":
-    "This payment could not be confirmed. Checking the same payment may complete the card charge or record the cash payment if it did not go through.",
+  "bill_pay.unconfirmed": "This payment could not be confirmed. It may have gone through.",
   "bill_pay.unconfirmed_elsewhere": "A payment on this bill could not be confirmed.",
   "bill_pay.unconfirmed_elsewhere_handheld": "A payment on this bill could not be confirmed.",
   "bill_pay.unanswered_title": "Payment not confirmed",
@@ -2694,7 +2692,8 @@ export const en = {
   "bill_pay.stop_refused": "Could not stop the reader.",
   "bill_pay.stop_unknown": "The reader may still be waiting.",
   "bill_pay.no_payment_taken": "No payment was taken.",
-  "bill_pay.chargeable": "This venue does not take tips, so charge at most {amount} to this card",
+  "bill_pay.chargeable":
+    "The card payment limit is {amount} because this venue does not take tips.",
   "bill_pay.items_set_menu_dish":
     "{dishName}’s discount means it can only be paid for with its set menu.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
@@ -3204,7 +3203,7 @@ export const es: Record<StringKey, string> = {
   "allergy.avoid_invalid": "Elige al menos un alérgeno y los tipos de cereal o fruto de cáscara.",
   "allergy.note_invalid": "Usa un máximo de 2000 caracteres para la nota de estación.",
   "allergy.empty": "No hay personas con alergias registradas.",
-  "allergy.unanswered": "Indica si hay alergias antes de enviar los platos.",
+  "allergy.unanswered": "Falta una respuesta sobre alergias.",
   "allergy.stale": "La mesa ha cambiado.",
 
   "finish_table.unserved": "{n} platos sin servir",
@@ -3240,13 +3239,12 @@ export const es: Record<StringKey, string> = {
   "device_zones.settings": "Ajustes",
   "device_zones.read_failed": "No se pudieron cargar las zonas.",
   "device_zones.write_failed": "No se han podido guardar las zonas.",
-  "device_zones.order_in_zone": "Aparca, envía o cancela este pedido antes de ocultar su zona.",
+  "device_zones.order_in_zone": "No se puede ocultar la zona mientras este pedido esté en curso.",
   "device_zones.table_order_in_zone":
-    "Envía o quita los platos sin enviar antes de ocultar su zona.",
+    "No se puede ocultar la zona mientras haya platos sin enviar.",
   "device_zones.table_order_pending":
-    "Envía o quita los platos sin enviar de esta mesa para ocultar su zona.",
-  "device_zones.table_zone_removed":
-    "Este dispositivo ya no puede atender la zona de esta mesa. Sal de la mesa para ocultarla.",
+    "No se puede ocultar la zona mientras esta mesa tenga platos sin enviar.",
+  "device_zones.table_zone_removed": "Este dispositivo ya no puede atender la zona de esta mesa.",
 
   "refund_ack.title": "Justificante de devolución del pago",
   "refund_ack.reference": "Referencia de la devolución",
@@ -3961,8 +3959,7 @@ export const es: Record<StringKey, string> = {
   "basket.not_offered": "No se ofrece ahora",
   "modifier.save": "Guardar",
   "modifier.variant": "Variante",
-  "modifier.no_compatible_size":
-    "Ningún tamaño cumple el filtro de alérgenos activo: cierra esta pantalla y cambia el filtro en la carta para añadir este plato.",
+  "modifier.no_compatible_size": "Ningún tamaño cumple el filtro de alérgenos activo.",
   "modifier.remove_extras_question":
     "Estos extras no cumplen el filtro de alérgenos. ¿Quieres quitarlos?",
   "modifier.recorded_extras": "Extras",
@@ -5271,7 +5268,8 @@ export const es: Record<StringKey, string> = {
     "Se ha anulado la factura a {customer} y se ha reabierto la cuenta. Los platos están en {shown}.",
   "table.new_bill_menu": "Cuenta nueva",
   "table.pick_count": "{count} de {total}",
-  "table.move_dishes_floor": "Los pagos retienen {amount} en esta cuenta: mueve menos platos",
+  "table.move_dishes_floor":
+    "Esta cuenta debe retener {amount} por los pagos recibidos o reservados.",
   "table.move_dishes_none": "No hay platos para mover",
   "table.refused_on_bill": "{bill}: {message}",
   "table.action_move_dishes": "Mover platos",
@@ -5748,8 +5746,7 @@ export const es: Record<StringKey, string> = {
   "paid.own_invoice_no_printer":
     "Factura propia sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
   "paid.own_invoice_printer_off": "Factura propia sin imprimir: {printer} está desactivada",
-  "bill_pay.unconfirmed":
-    "No se pudo confirmar este pago. Al comprobar el mismo pago, se puede completar el cobro con tarjeta o registrar el pago en efectivo si aún no se hizo.",
+  "bill_pay.unconfirmed": "No se pudo confirmar este pago. Es posible que se haya completado.",
   "bill_pay.unconfirmed_elsewhere": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unconfirmed_elsewhere_handheld": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unanswered_title": "Cobro sin confirmar",
@@ -5777,7 +5774,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.stop_unknown": "El lector puede seguir esperando.",
   "bill_pay.no_payment_taken": "No se ha cobrado nada.",
   "bill_pay.chargeable":
-    "Este local no acepta propinas, así que cobra como mucho {amount} en esta tarjeta",
+    "El límite de pago con esta tarjeta es de {amount} porque este local no acepta propinas.",
   "bill_pay.items_set_menu_dish":
     "Por su descuento, {dishName} solo se puede pagar junto con su menú.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",

@@ -208,8 +208,7 @@ export const catalanPay = {
   "bill_pay.uncertain":
     "El lector no ha respost. Es reserven {amount} en el compte i la pantalla s’actualitza automàticament.",
   "bill_pay.uncertain_title": "Encara no se sap si s’ha cobrat",
-  "bill_pay.unconfirmed":
-    "No s’ha pogut confirmar el pagament. Si encara no s’ha fet, la comprovació pot completar el cobrament amb targeta o registrar el pagament en efectiu.",
+  "bill_pay.unconfirmed": "No s’ha pogut confirmar el pagament. És possible que s’hagi fet.",
   "bill_pay.unconfirmed_elsewhere": "Hi ha un pagament del compte que no s’ha pogut confirmar.",
   "bill_pay.unconfirmed_elsewhere_handheld":
     "Hi ha un pagament del compte que no s’ha pogut confirmar.",
@@ -559,6 +558,7 @@ export const valencianPay = {
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
+  "bill_pay.unconfirmed": "No s’ha pogut confirmar el pagament. És possible que s’haja fet.",
   "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1",
   "bill_pay.receipt_for_amount": "Tiquet d’este import",
   "bill_pay.reader_not_held":

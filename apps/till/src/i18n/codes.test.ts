@@ -9,6 +9,11 @@ import {
 } from "./codes.js";
 import { formatMoney } from "@waitron/shared";
 
+it("says that an allergy answer is missing in English and Spanish", () => {
+  expect(codeMessage("allergy.unanswered", "en")).toBe("An allergy answer is missing.");
+  expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
+});
+
 it("explains an empty order in English and Spanish", () => {
   expect(codeMessage("sale.empty_basket", "en")).toBe("This order has no items.");
   expect(codeMessage("sale.empty_basket", "es")).toBe("Este pedido no tiene artículos.");
