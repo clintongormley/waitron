@@ -1129,6 +1129,12 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
       ],
       lines: [
         {
+          lineId: "sent-sirloin",
+          charge: "0.00",
+          setMenu: { key: "daily-2", place: 1 },
+          extras: [],
+        },
+        {
           draftLineId: dish!.draftLineId,
           portion: 0,
           quantity: "1.000",
@@ -1148,7 +1154,10 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
         setMenuCopies: [daily, special],
       }),
     ]),
-    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [tabRow({ id: "sent-sirloin", lineNo: 4, name: "Sirloin" })],
+      revision: 1,
+    }),
   });
   await vi.waitFor(() => expect(payAmount(screen)).toBe("€47.00"), { timeout: 2000 });
   screen.draftStore!.addProduct(
@@ -1159,8 +1168,12 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
   await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
   const picker = screen.shadowRoot!.querySelector("[data-set-menu-discount-picker]")!;
-  const labels = [...picker.querySelectorAll("wt-menu-row")].map((row) => row.label);
-  expect(labels.slice(1)).toEqual(["Daily menu 1", "Daily menu 2"]);
+  const choices = [...picker.querySelectorAll("[data-discount-menu-key] wt-menu-row")];
+  expect(choices.map(({ label }) => label)).toEqual(["Daily menu 1", "Daily menu 2"]);
+  const firstMenu = picker.querySelector('[data-discount-menu-key="daily-1"] wt-menu-row');
+  const secondMenu = picker.querySelector('[data-discount-menu-key="daily-2"] wt-menu-row');
+  expect(firstMenu?.description).toBe("Sirloin");
+  expect(secondMenu?.description).toBe("");
 });
 
 it("shows Pay without an amount from adding a set-menu dish until the box's price for it arrives", async () => {
@@ -1604,6 +1617,7 @@ it("identifies each saved menu by its own dishes in the discount picker", async 
         tabRow({ id: "sent-sirloin", lineNo: 3, name: "Sirloin" }),
         tabRow({ id: "sent-soup", lineNo: 4, name: "Soup" }),
         tabRow({ id: "sent-flan", lineNo: 5, name: "Flan" }),
+        tabRow({ id: "cancelled-starter", lineNo: 6, name: "Salad", cancelledQuantity: "1" }),
       ],
       revision: 1,
     }),
@@ -1616,6 +1630,7 @@ it("identifies each saved menu by its own dishes in the discount picker", async 
           setMenus: bill.setMenus.slice(0, 2),
           dishes: [
             sirloin,
+            { ...sirloin, lineId: "cancelled-starter", place: 0 },
             { ...sirloin, lineId: "sent-soup", setMenuLineId: "daily-2", place: 0 },
             { ...sirloin, lineId: "sent-flan", setMenuLineId: "daily-2", place: 1 },
           ],
@@ -1627,10 +1642,12 @@ it("identifies each saved menu by its own dishes in the discount picker", async 
   await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
   await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
   await expect.element(order.getByRole("button", { name: /Daily menu 2/ })).toBeVisible();
-  expect(order.getByRole("button", { name: /Daily menu 1.*Sirloin/ }).elements()).toHaveLength(1);
-  expect(order.getByRole("button", { name: /Daily menu 2.*Soup · Flan/ }).elements()).toHaveLength(
-    1,
-  );
+  expect(
+    order.getByRole("button", { name: /Daily menu 1 Sirloin €14\.00/ }).elements(),
+  ).toHaveLength(1);
+  expect(
+    order.getByRole("button", { name: /Daily menu 2 Soup · Flan €14\.00/ }).elements(),
+  ).toHaveLength(1);
 });
 
 it("goes back to the bill menu from the set-menu discount picker", async () => {

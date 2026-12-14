@@ -265,8 +265,8 @@ The till duration table packs the parties file and its three moved closing group
 
 On 14 December, Till shard 8 hit its 360-second limit on [#5990] and [#5993]. Its
 file reporter still showed passing files in the final seconds of both runs, with
-`till-enrol-screen.a11y.test.ts` unfinished in both. The same shard on #5990 reached
-the local limit with two different files unfinished, `till-app-split-table.test.ts`
+`till-enrol-screen.a11y.test.ts` unfinished in both. A local run of #5990’s shard 8 reached
+the limit with two different files unfinished, `till-app-split-table.test.ts`
 and `till-table-order-screen.split-table.test.ts`. Trace the slow files and check
 how the work is distributed before changing the limit. The job logs and local run
 are in Lane K’s `receipts/a1984-drop-course-bill-switch/`.
