@@ -2193,7 +2193,9 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
       lines: tab.lines.filter(({ lineNo }) => (id === "wo-11") === lineNo > 2),
     }));
     history.back();
-    await flush(el);
+    await expect
+      .poll(() => inDialog(el, '[data-quiet-pay-way="whole"], input[name="way"][value="whole"]'))
+      .not.toBeNull();
     await choosePayWay(el, "whole");
     await type(el, "cardTip", "2.30");
     await expect.poll(() => amount(el)).toBe(money("20.00"));
