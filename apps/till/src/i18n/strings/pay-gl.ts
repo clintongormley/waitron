@@ -43,7 +43,7 @@ export const galicianPay = {
   "bill_pay.change": "Cambio que devolver",
   "bill_pay.charge_on_reader": "Cobra {amount}",
   "bill_pay.chargeable":
-    "O local non acepta propinas, así que nesta tarxeta podes cobrar como máximo {amount}",
+    "O límite de pagamento con esta tarxeta é de {amount} porque o local non acepta propinas.",
   "bill_pay.charged": "Cobrado con tarxeta",
   "bill_pay.charged_clock_unconfirmed":
     "Cobrouse a tarxeta, pero o pagamento queda sen rexistrar ata que se confirme a hora do servidor.",
@@ -187,8 +187,7 @@ export const galicianPay = {
   "bill_pay.uncertain":
     "O lector aínda non respondeu. Os {amount} seguen retidos na conta e esta pantalla actualízase automaticamente.",
   "bill_pay.uncertain_title": "Aínda non se sabe se se cobrou",
-  "bill_pay.unconfirmed":
-    "Non se puido confirmar este pagamento. Ao comprobalo de novo pódese completar o cobramento con tarxeta ou rexistrar o efectivo se non se fixo antes.",
+  "bill_pay.unconfirmed": "Non se puido confirmar este pagamento. Pode que se completase.",
   "bill_pay.unconfirmed_elsewhere": "Non se puido confirmar un pagamento desta conta.",
   "bill_pay.unconfirmed_elsewhere_handheld": "Non se puido confirmar un pagamento desta conta.",
   "bill_pay.unsent": "Esta conta non se pode cobrar mentres teña pratos sen enviar.",

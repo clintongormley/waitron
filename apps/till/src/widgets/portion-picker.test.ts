@@ -124,7 +124,7 @@ describe("till-portion-picker", () => {
     const group = stepper.shadowRoot!.querySelector('[role="group"]')!;
     expect(stepper.shadowRoot!.activeElement).toBe(group);
     expect(group.getAttribute("aria-description")).toEqual(
-      expect.stringContaining("Payments keep"),
+      expect.stringContaining("This bill must keep"),
     );
   });
   it("registers as a custom element", () => {
@@ -267,8 +267,11 @@ describe("till-portion-picker", () => {
   });
 
   it.each([
-    ["en", (kept: string) => `Payments keep ${kept} on this bill: move fewer dishes`],
-    ["es", (kept: string) => `Los pagos retienen ${kept} en esta cuenta: mueve menos platos`],
+    ["en", (kept: string) => `This bill must keep ${kept} for payments received or reserved.`],
+    [
+      "es",
+      (kept: string) => `Esta cuenta debe retener ${kept} por los pagos recibidos o reservados.`,
+    ],
   ])(
     "a dish held back by a reserved payment stays blocked, its reason in %s",
     async (locale, expected) => {
@@ -306,14 +309,14 @@ describe("till-portion-picker", () => {
         expect(steak.disabled).toBe(true);
         const reason = el.shadowRoot!.getElementById(steak.getAttribute("aria-describedby")!)!;
         expect(reason.textContent!.trim()).toBe(
-          "Payments keep €40.00 on this bill: move fewer dishes",
+          "This bill must keep €40.00 for payments received or reserved.",
         );
         setLocale("es-ES");
         await el.updateComplete;
         expect(reason.isConnected).toBe(true);
         const spanish = el.shadowRoot!.getElementById(steak.getAttribute("aria-describedby")!)!;
         expect(spanish.textContent!.trim()).toBe(
-          `Los pagos retienen ${formatMoney(decimal("40.00"), "es-ES")} en esta cuenta: mueve menos platos`,
+          `Esta cuenta debe retener ${formatMoney(decimal("40.00"), "es-ES")} por los pagos recibidos o reservados.`,
         );
       } finally {
         setLocale(previous);
@@ -334,7 +337,7 @@ describe("till-portion-picker", () => {
     expect(disabled(dec(el, "c1"))).toBe(false);
     const reasonId = tick(el, "c1").getAttribute("aria-describedby");
     const reason = el.shadowRoot!.getElementById(reasonId!)!.textContent!.trim();
-    expect(reason).toBe("Payments keep €40.00 on this bill: move fewer dishes");
+    expect(reason).toBe("This bill must keep €40.00 for payments received or reserved.");
     const plus = inc(el, "c1") as WtButton;
     await plus.updateComplete;
     expect(plus.shadowRoot!.querySelector("button")!.getAttribute("aria-description")).toBe(reason);

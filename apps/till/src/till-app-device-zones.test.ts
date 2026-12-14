@@ -327,7 +327,7 @@ describe("live device zones", () => {
     expect(store.id).toBe(id);
     expect(
       el.shadowRoot!.querySelector("[data-device-zones-pending]")?.textContent ?? "",
-    ).toContain("Park, send or cancel this order");
+    ).toContain("This zone can't be hidden while this order is in progress.");
     store.addProduct(product, "1");
     expect(
       store.lines.map((line) => [line.product.productId, line.quantity, line.product.unitPrice]),
@@ -1812,7 +1812,7 @@ it("refuses hiding a zone with basket lines, while allowing only the future star
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-save]")!);
   expect(api.setDeviceZones).not.toHaveBeenCalled();
   expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(
-    "Park, send or cancel",
+    "This zone can't be hidden while this order is in progress.",
   );
   expect(store.lines).toHaveLength(1);
   await userEvent.click(
@@ -3635,7 +3635,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(savedLines(opened.drafts)).toHaveLength(1));
       return opened;
     }
-    const tableWaiting = "Send or remove this table's unsent dishes to hide its zone.";
+    const tableWaiting = "This zone can't be hidden while this table has unsent dishes.";
 
     it.each(["phone-portrait", "till"])(
       "the table holding back a waiting narrowing can send its dishes, and sending applies it with no poll, and a till returns to the Floor (%s)",
@@ -3709,8 +3709,7 @@ describe("a handheld's zones", () => {
       });
       await tick(el);
     }
-    const tableZoneRemoved =
-      "This device can no longer serve this table's zone. Leave the table to hide it.";
+    const tableZoneRemoved = "This device can no longer serve this table's zone.";
 
     it.each(["phone-portrait", "till"])(
       "the table whose zone left the profile cannot send its dishes, and leaving it applies the waiting narrowing (%s)",
@@ -3880,7 +3879,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(screen()?.draftStore).toBeTruthy());
       expect(screen().orderingAllowed).toBe(true);
       await narrowToGarden(el);
-      expect(waiting(el)).toBe("Park, send or cancel this order before hiding its zone.");
+      expect(waiting(el)).toBe("This zone can't be hidden while this order is in progress.");
       await screen().updateComplete;
       expect(screen().orderingAllowed).toBe(false);
     });
@@ -3903,7 +3902,7 @@ describe("a handheld's zones", () => {
       );
       await vi.waitFor(() =>
         expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-          "Send or remove the unsent dishes before hiding their zone.",
+          "This zone can't be hidden while there are unsent dishes.",
         ),
       );
       expect(api.setDeviceZones).not.toHaveBeenCalled();

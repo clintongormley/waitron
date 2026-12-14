@@ -6,6 +6,60 @@ import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
+  ["en-GB", "The card payment limit is {amount} because this venue does not take tips."],
+  [
+    "es-ES",
+    "El límite de pago con esta tarjeta es de {amount} porque este local no acepta propinas.",
+  ],
+  [
+    "ca-ES",
+    "L’import màxim per a aquesta targeta és {amount} perquè l’establiment no accepta propines.",
+  ],
+  [
+    "ca-ES-valencia",
+    "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
+  ],
+  [
+    "gl-ES",
+    "O límite de pagamento con esta tarxeta é de {amount} porque o local non acepta propinas.",
+  ],
+])("gives the no-tip card payment limit in %s", (locale, sentence) => {
+  expect(t("bill_pay.chargeable", locale)).toBe(sentence);
+});
+
+it.each([
+  ["en-GB", "This payment could not be confirmed. It may have gone through."],
+  ["es-ES", "No se pudo confirmar este pago. Es posible que se haya completado."],
+  ["ca-ES", "No s’ha pogut confirmar el pagament. És possible que s’hagi fet."],
+  ["ca-ES-valencia", "No s’ha pogut confirmar el pagament. És possible que s’haja fet."],
+  ["gl-ES", "Non se puido confirmar este pagamento. Pode que se completase."],
+])("keeps the payment outcome uncertain in %s", (locale, sentence) => {
+  expect(t("bill_pay.unconfirmed", locale)).toBe(sentence);
+});
+
+it.each([
+  ["en-GB", "No size matches the active allergen filter."],
+  ["es-ES", "Ningún tamaño cumple el filtro de alérgenos activo."],
+])("says why no size is available in %s", (locale, sentence) => {
+  expect(t("modifier.no_compatible_size", locale)).toBe(sentence);
+});
+
+it("says why a zone cannot be hidden in Spanish", () => {
+  expect(t("device_zones.order_in_zone", "es-ES")).toBe(
+    "No se puede ocultar la zona mientras este pedido esté en curso.",
+  );
+  expect(t("device_zones.table_order_in_zone", "es-ES")).toBe(
+    "No se puede ocultar la zona mientras haya platos sin enviar.",
+  );
+  expect(t("device_zones.table_order_pending", "es-ES")).toBe(
+    "No se puede ocultar la zona mientras esta mesa tenga platos sin enviar.",
+  );
+  expect(t("device_zones.table_zone_removed", "es-ES")).toBe(
+    "Este dispositivo ya no puede atender la zona de esta mesa.",
+  );
+});
+
+it.each([
   ["en-GB", "Check card payments / sign in", "This device has no card reader it can use."],
   [
     "es-ES",

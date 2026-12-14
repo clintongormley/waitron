@@ -463,7 +463,7 @@ export const galicianOrderEntry = {
   "table.move_dishes_count_one": "1 prato",
   "table.move_dishes_destination": "a {bill}",
   "table.move_dishes_floor":
-    "Os pagos reteñen {amount} nesta conta e non se poden mover tantos pratos",
+    "Esta conta debe reter {amount} para os pagamentos recibidos ou reservados.",
   "table.move_dishes_heading": "de {bill}",
   "table.move_dishes_how_many": "Cantos de cada prato",
   "table.move_dishes_includes": "Con {dishes}",
