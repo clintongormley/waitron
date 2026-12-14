@@ -14,6 +14,8 @@ import type { WtCombobox } from "@waitron/ui";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
+import { galicianFindBill } from "../i18n/strings/find-bill-gl.js";
 import type {
   CorrectiveChoice,
   GiveBackPreview,
@@ -220,8 +222,12 @@ describe("the corrective invoice's way on the form", () => {
 
     const heading = bar.shadowRoot!.querySelector('[part="heading"]')!;
     const back = bar.shadowRoot!.querySelector('[part="back-label"]')!;
-    expect(linesOf(drawnRange(heading, bar.heading))).toBe(1);
-    expect(linesOf(drawnRange(back, bar.backLabel))).toBe(1);
+    const subtitle = bar.shadowRoot!.querySelector('[part="subtitle"]')!;
+    expect(linesOf(drawnRange(heading, galicianCorrections["give_back.how"]))).toBe(1);
+    expect(linesOf(drawnRange(back, galicianCorrections["give_back.goodwill"]))).toBe(1);
+    expect(linesOf(drawnRange(subtitle, `${galicianFindBill["give_back.title"]} · 5,00 €`))).toBe(
+      1,
+    );
   });
 
   it("says it is printed on the A4 printer it goes to", async () => {
