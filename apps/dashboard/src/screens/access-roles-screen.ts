@@ -31,6 +31,10 @@ import { dashboardPath } from "../navigation.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -51,6 +55,7 @@ export class AccessRolesScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -122,7 +127,7 @@ export class AccessRolesScreen extends LitElement {
   );
   @state() private roles: AccessRole[] = [];
   @state() private loaded = false;
-  @state() private loadError = false;
+  @state() private readError: unknown;
   @state() private editing: AccessRole | "new" | null = null;
   @state() private name = "";
   @state() private permissions: string[] = [];
@@ -151,11 +156,8 @@ export class AccessRolesScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadError = true;
-    },
-    () => {
-      this.loadError = false;
+    (error) => {
+      this.readError = error;
     },
   );
 
@@ -176,6 +178,7 @@ export class AccessRolesScreen extends LitElement {
    * closes too. Delete is offered only while the editor's draft is unchanged, so refreshing the
    * editor from the list discards nothing the person typed. */
   override willUpdate(changed: PropertyValues): void {
+    this.#keepRetryFocus();
     const asked = this.deleteAsked;
     if (!(changed.has("roles") || changed.has("busy"))) return;
     if (this.confirmation !== "delete" || asked === null || this.busy) return;
@@ -199,17 +202,25 @@ export class AccessRolesScreen extends LitElement {
       this.renderRoot.querySelector("wt-delete-dialog")!.opener =
         this.renderRoot.querySelector<HTMLElement>("[data-test=create]");
   }
+  private get loadError(): boolean {
+    return this.#queries.failing("listAccessRoles");
+  }
   async #load(): Promise<void> {
-    try {
-      await this.#queries.watch("listAccessRoles", [], (roles) => {
+    await this.#queries
+      .watch("listAccessRoles", [], (roles) => {
         this.roles = roles;
         this.loaded = true;
-        this.loadError = false;
         this.#restoreAddress();
-      });
-    } catch {
-      this.loadError = true;
-    }
+      })
+      .catch(() => {});
+  }
+  async #retry(): Promise<void> {
+    await this.#queries.settled("listAccessRoles");
+    if (this.loadError) await this.#load();
+  }
+  #keepRetryFocus(): void {
+    if (!this.loadError && this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry"))
+      this.renderRoot.querySelector("h1")?.focus();
   }
   #draft(): Draft {
     return { name: this.name.trim(), permissions: [...this.permissions].sort() };
@@ -760,7 +771,7 @@ export class AccessRolesScreen extends LitElement {
     </wt-dialog>`;
   }
   override render() {
-    return html` ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${t("access_roles.load_error")}</p>` : nothing}
+    return html` ${this.loadError ? html`<div data-test="load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
     ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
     ${
       this.editing

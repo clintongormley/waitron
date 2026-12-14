@@ -922,3 +922,27 @@ it.each(["en-GB", "es-ES"])(
     expect(rowKeys()).toEqual(["admin"]);
   },
 );
+it("shows the failed-load panel when the list fails, and Try again loads it with focus on the heading", async () => {
+  setLocale("en-GB");
+  const list = vi.fn().mockRejectedValueOnce({ code: "server.internal" }).mockResolvedValue(roles);
+  const { el } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
+    api: api({ listAccessRoles: list }),
+    viewerPermissions: grants,
+  });
+  const root = el.shadowRoot!;
+  const retry = () =>
+    q(el, "load-error")?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-first-read-retry]",
+    );
+  await expect.poll(() => retry()).toBeTruthy();
+  expect(q(el, "load-error").querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    t("access_roles.load_error"),
+  );
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => root.querySelector("wt-data-table")?.rows.length).toBe(3);
+  expect(q(el, "load-error")).toBeNull();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+});
