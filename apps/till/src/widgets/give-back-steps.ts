@@ -165,6 +165,8 @@ export type Step =
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
       before?: string;
+      /** What the press sends, when this device saved it. */
+      amount?: string;
     }
   | {
       kind: "done";
@@ -261,6 +263,14 @@ export function terminalStep(
 
 export const refundCardDigits = (last4: string | null | undefined): string =>
   last4 ? `··${last4}` : "";
+
+/** A payment as "Payment to refund" names it. */
+export const wayName = (way: Pick<GiveBackWay, "way" | "manual" | "last4">): string =>
+  way.way === "cash"
+    ? t("give_back.method_cash")
+    : way.manual
+      ? t("give_back.method_terminal")
+      : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
 
 const cardBack = (amount: string, card: string) =>
   card === ""
@@ -554,6 +564,7 @@ export const sendAgain = (sending: boolean, resend: () => void) =>
 /** A press whose answer was lost: sending it again reuses its ids, so nothing goes back twice. */
 export function lostStep(
   step: Extract<Step, { kind: "lost" }>,
+  ways: readonly GiveBackWay[] | undefined,
   sending: boolean,
   on: { close: () => void; resend: () => void },
 ): { body: TemplateResult; footer: RefundFoot } {
@@ -563,8 +574,15 @@ export function lostStep(
       ? t("give_back.lost")
       : (recoveryText(step.refusal) ??
         codeMessage(step.refusal.code, currentLocale(), step.refusal.params)));
+  const named = ways?.find((row) => row.way === step.way);
   return {
-    body: html``,
+    body:
+      step.amount === undefined
+        ? html``
+        : html`<div class="body-step" data-lost>
+            <p class="total">${money(step.amount)}</p>
+            ${named === undefined ? nothing : html`<p>${wayName(named)}</p>`}
+          </div>`,
     footer: {
       error: said,
       recovery: recoveryLinkOf(step.refusal),
@@ -726,6 +744,7 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   needs: sent.needs,
   refusal: sent.refusal,
   ids: sent.submissionIds,
+  amount: sumOf(sent.expected.map((part) => part.amount)),
 });
 
 /** `saved`, unless it is another press than the one `ids` name. */

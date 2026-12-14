@@ -15,7 +15,7 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 import { payoutAvailable, refundsCancellationFirst, startOf } from "./give-back-draft.js";
-import { refundCardDigits } from "./give-back-steps.js";
+import { wayName } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
 
@@ -175,12 +175,7 @@ export function wayLines(
         options.purpose === "extra" ? way.extraLeft : way.moneyLeft,
         currentLocale(),
       );
-      const label =
-        way.way === "cash"
-          ? t("give_back.method_cash")
-          : way.manual
-            ? t("give_back.method_terminal")
-            : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
+      const label = wayName(way);
       const reason = payoutAvailable(way)
         ? ""
         : way.reason === null

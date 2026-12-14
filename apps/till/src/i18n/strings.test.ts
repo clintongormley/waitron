@@ -541,7 +541,7 @@ it("says no receipt printer is chosen for the device in both languages", () => {
     es["give_back.no_receipt_printer_chosen"],
   ]).toEqual([
     "No receipt printer is chosen for this device.",
-    "No hay ninguna impresora de tickets elegida para este dispositivo.",
+    "No se ha elegido ninguna impresora de tickets para este dispositivo.",
   ]);
 });
 

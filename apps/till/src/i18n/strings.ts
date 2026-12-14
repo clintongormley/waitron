@@ -3368,7 +3368,7 @@ export const es: Record<StringKey, string> = {
   "give_back.nothing_refunded": "No se devolvió nada",
   "give_back.not_recorded": "No se pudo registrar la devolución.",
   "give_back.no_receipt_printer_chosen":
-    "No hay ninguna impresora de tickets elegida para este dispositivo.",
+    "No se ha elegido ninguna impresora de tickets para este dispositivo.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
   "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":

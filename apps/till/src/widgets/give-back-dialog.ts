@@ -823,7 +823,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #stepBody(step: Step) {
     if (step.kind === "lost")
-      return lostStep(step, this.sending, {
+      return lostStep(step, this.view?.ways, this.sending, {
         close: this.#close,
         resend: () =>
           void this.#send(

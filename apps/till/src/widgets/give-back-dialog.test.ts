@@ -3527,6 +3527,23 @@ describe("sending", () => {
     expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
   });
 
+  it.each([
+    ["cash", "Cash"],
+    ["card-1", "Card ··4242"],
+  ])(
+    "shows the refund a lost first answer was sending, by %s, above the red line",
+    async (wayId, wayName) => {
+      const api = fakeGiveBackApi();
+      api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const el = await press(api, wayId);
+      await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
+      const body = root(el).querySelector("[data-lost]");
+      expect(text(body?.querySelector(".total") ?? null)).toBe("€5.00");
+      expect(text(body)).toBe(`€5.00 ${wayName}`);
+      expect(root(el).querySelector("[data-send-again]")).not.toBeNull();
+    },
+  );
+
   it("sends a lost answer again once when Send again is pressed twice", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
