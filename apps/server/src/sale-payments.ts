@@ -13,12 +13,15 @@ import {
 } from "@waitron/db";
 import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import {
   listed,
+  owing,
   readBillTenderLines,
   readReceiptPayments,
   type TenderRefund,
 } from "./receipt-payments.js";
+import { readIssuedSales } from "./sale-due.js";
 import { readTenderBlock } from "./till-sale.js";
 
 type PaidSale = Pick<
@@ -134,9 +137,20 @@ export async function readSalePayments(
   const saleId = brandSaleId(sale.id);
   const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
   if (bill !== undefined) {
+    const { workingOrderId } = bill;
     return {
-      tender: await readTenderBlock(tx, bill.saleId, bill.workingOrderId),
-      ...(await readReceiptPayments(tx, bill.saleId, bill.workingOrderId, bill.settled)),
+      tender: await readTenderBlock(tx, bill.saleId, workingOrderId),
+      ...(await readReceiptPayments(tx, bill.saleId, workingOrderId, bill.settled)),
+      // Its settlement was for the total before the close, which may have raised it.
+      ...(bill.settled
+        ? owing(
+            await stillOwedOnIssuedBill(
+              tx,
+              workingOrderId,
+              (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!.amountDue,
+            ),
+          )
+        : {}),
     };
   }
   const receiptId =

@@ -181,6 +181,11 @@ export function listed(lines: BillTenderLine[]): { payments?: BillTenderLine[] }
   return lines.length === 0 ? {} : { payments: lines };
 }
 
+/** `owed` as a receipt prints it: only when something is owed. */
+export function owing(owed: Decimal): { owed?: string } {
+  return compareDecimal(owed, ZERO) > 0 ? { owed: money(owed) } : {};
+}
+
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
  * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them; an issued,
@@ -198,9 +203,5 @@ export async function readReceiptPayments(
     return listed(await readBillTenderLines(tx, saleId, settledRefunds));
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;
   const { lines, keptApplied } = await readUnsettledBill(tx, workingOrderId);
-  const owed = owedOf(amountDue, keptApplied);
-  return {
-    ...listed(lines),
-    ...(compareDecimal(owed, ZERO) > 0 ? { owed: money(owed) } : {}),
-  };
+  return { ...listed(lines), ...owing(owedOf(amountDue, keptApplied)) };
 }

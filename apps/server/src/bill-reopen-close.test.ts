@@ -27,6 +27,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { readBillUnsent } from "./bill-unsent.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
 import { readIssuedSales } from "./sale-due.js";
 import { TradingAdmission } from "./trading-admission.js";
 import {
@@ -432,6 +433,57 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(ticket!.lines.slice(ticket!.lines.indexOf("TOTAL 48,00 €"))).toContain(
       "Efectivo 28,00 €",
     );
+  });
+
+  it("prints and emails what a paid bill owes for a dish its close added", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "28.00");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = await jobs();
+
+    ok(await close(party.tabId, "print"));
+
+    const [ticket] = await ticketsSince(was);
+    expect(ticket!.lines.slice(ticket!.lines.indexOf("TOTAL 48,00 €"))).toEqual(
+      expect.arrayContaining(["Efectivo 28,00 €", "Pendiente 20,00 €"]),
+    );
+    const { result } = await inTx(venue, (tx) =>
+      readReceiptEmailDocument(venue.backend, tx, venue.cfg, ticket!.saleId!),
+    );
+    expect(result.owed).toBe("20.00");
+  });
+
+  it("prints a bill's payments and nothing owed on the correction its close filed below what was paid", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "28.00");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    ok(await close(party.tabId, "print"));
+    await reopen(party.tabId);
+    for (const name of ["Croquettes", "Octopus"]) {
+      const dish = (await dishesOf(venue, party.tabId)).find((row) => row.name === name)!;
+      ok(
+        await cancelItemHttp(
+          venue.db,
+          venue.app,
+          venue.supervisorTill,
+          party.tabId,
+          dish.lineNo,
+          "1",
+          { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
+        ),
+      );
+    }
+    const was = await jobs();
+
+    ok(await close(party.tabId, "print"));
+
+    expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "-10.00" });
+    const [ticket] = await ticketsSince(was);
+    const payment = ticket!.lines.slice(ticket!.lines.indexOf("TOTAL 18,00 €"));
+    expect(payment).toContain("Efectivo 28,00 €");
+    expect(payment.filter((line) => line.startsWith("Pendiente"))).toEqual([]);
   });
 
   it("settles a placed bill the close leaves paid in full", async () => {
