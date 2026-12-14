@@ -37,6 +37,7 @@ import {
   pressCollect,
   pressCashFoot,
   pressCashKeys,
+  takeCash,
   typeCash,
 } from "../test/cash-pay.js";
 import { leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
@@ -21838,18 +21839,8 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         await flush(el);
         emit(c, "collect-card", {});
         await flush(el);
-        const window = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
-        expect(window).not.toBeNull();
-        const amount = window
-          .shadowRoot!.querySelector('wt-price-input[name="tendered"]')!
-          .shadowRoot!.querySelector("input")!;
-        amount.value = "5";
-        amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-        await flush(el);
-        window.shadowRoot!.querySelector<HTMLElement>("[data-pay-continue]")!.click();
-        await flush(el);
-        window.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
-        await flush(el);
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+        await takeCash(el, { tendered: "5" });
         expect(takeBillPayment).toHaveBeenCalledOnce();
         await closeBillPay(el);
         emit(c, "new-sale");

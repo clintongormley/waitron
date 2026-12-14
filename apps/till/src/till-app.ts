@@ -5159,13 +5159,7 @@ export class TillApp extends LitElement {
                 whole ? "whole" : "contribution",
                 this.#counterPayLines(),
                 unpaid && !whole ? row.stillOwed : undefined,
-                {
-                  surface: "counter",
-                  billId: row.workingOrderId,
-                  visit: session,
-                  counterPayPanel: whole,
-                  startAtAmount: whole ? undefined : true,
-                },
+                { surface: "counter", billId: row.workingOrderId, visit: session },
               );
             }
           } else this.errorKey = "held.stale";

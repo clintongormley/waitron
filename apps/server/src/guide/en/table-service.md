@@ -1608,9 +1608,9 @@ On a printed table bill, **Split equally** and **An amount** ask you to confirm 
 before they take you to the payment. When you select only some dishes in **Items**, the review
 warns that the payment cancels the printed receipt or full invoice.
 
-In **Pay**, choose **An amount** and enter what the guest is paying. When the Counter opens
-an amount after a short card payment or from **Find a bill**, use the same keypad. Check
-**Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
+In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
+Counter’s reader takes less than the bill, or when you reopen a printed, part-paid table bill in
+**Find a bill**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
 choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
 and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
 For a card tip on this payment, choose **Add a tip**.
