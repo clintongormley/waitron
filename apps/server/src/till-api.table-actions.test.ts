@@ -2251,6 +2251,25 @@ describe("a party holding a bill reopened in place", () => {
     );
   });
 
+  it("Split a table moving one dish off the reopened bill is refused", async () => {
+    const anna = await reopened("Tarta", "Small beer");
+    const [, beer] = lineIdsOf(anna.tabId);
+    const second = await freeTable();
+    const joined = await post(`/api/parties/${anna.partyId}/join`, {
+      tableId: second,
+      expectedPartyRevision: revisionOf(anna.partyId),
+    });
+    expect(joined.status, JSON.stringify(joined.json)).toBe(200);
+    await expectReopenedRefusal(anna.tabId, [anna.partyId], () =>
+      post(`/api/parties/${anna.partyId}/split-table`, {
+        tableId: second,
+        selection: { wholeBillIds: [], loose: [{ billId: anna.tabId, lineIds: [beer] }] },
+        expectedPartyRevision: revisionOf(anna.partyId),
+      }),
+    );
+    expect(lineIdsOf(anna.tabId)).toHaveLength(2);
+  });
+
   it("Move guests onto a seated table is refused", async () => {
     const anna = await reopened("Small beer");
     const lewis = await seatedWith(venue, "Octopus");

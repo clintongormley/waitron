@@ -409,6 +409,7 @@ export async function splitTable(
   const looseMoves: { billId: string; transfers: { lineNo: number }[]; empties: boolean }[] = [];
   for (const billId of looseSourceIds) {
     await requireBillOfParty(tx, partyId, billId);
+    await refuseReopenedBills(tx, [billId]);
     const { lineIds } = loose.find((entry) => entry.billId === billId)!;
     const { transfers } = await resolveMoveLines(tx, billId, lineIds);
     looseMoves.push({ billId, transfers, empties: await takesEveryDish(tx, billId, transfers) });
