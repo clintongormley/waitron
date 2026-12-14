@@ -24,6 +24,7 @@ import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingPartPayment } from "./working-order-edit-state.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 
 export interface TakeOffBookingAdvanceRequest {
   workingOrderId: string;
@@ -114,6 +115,7 @@ export async function takeOffBookingAdvance(
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
+  await refuseReopenedBills(tx, [workingOrderId]);
   await refusePendingPartPayment(tx, [workingOrderId], "any");
   const left = await waitingLeft(tx, deps.bookingPayments, advanceSaleId, reading.instant);
   if (left === undefined) throw new AppError("advance.not_waiting", { advanceSaleId });

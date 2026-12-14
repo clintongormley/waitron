@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readVenueClock, saleLines, sales, withTransaction, workingOrders } from "@waitron/db";
+import {
+  readVenueClock,
+  saleLines,
+  sales,
+  withTransaction,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -11,6 +18,8 @@ import { getBillBalance } from "./bill-balance.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   bookedParty as bookedPartyAt,
   provisionBookingVenue,
@@ -172,6 +181,28 @@ describe("Take off a booking's payment", () => {
     expect(refused).toEqual({
       status: 409,
       json: { code: "bill.overpaid", params: { workingOrderId: billId } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("on a bill reopened in place and added to, Take off is refused bill.reopened and writes nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await pay(billId, "cash", "1400.00")).status).toBe(200);
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    await inTx(venue, async (tx) => {
+      const [line] = await tx
+        .select({ menuItemId: workingOrderLines.menuItemId })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, billId));
+      await addTabRound(tx, venue.cfg, billId, [{ menuItemId: line!.menuItemId!, quantity: "40" }]);
+    });
+    const before = written();
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: billId } },
     });
     expect(written()).toEqual(before);
   });
