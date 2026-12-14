@@ -262,7 +262,7 @@ export class TillClockInScreen extends LitElement {
         >
         ${this.error && !this.readFailure ? html`<wt-button data-check-clock-response variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}
         ${
-          ready && !endingBreak
+          this.canAct && !endingBreak
             ? html`<wt-button
                 data-not-working
                 slot="link"

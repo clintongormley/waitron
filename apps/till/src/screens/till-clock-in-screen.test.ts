@@ -154,7 +154,7 @@ describe("first-sign-in clock page", () => {
   });
 
   it.each<[string, Partial<TillClockInScreen>]>([
-    ["while the clock state is being read", { reading: true }],
+    ["while the clock state is first being read", { reading: true, canAct: false }],
     ["on End break", { action: "break-end", canAct: true }],
   ])("offers Not now, not I'm not working, %s", async (_, props) => {
     const { el } = await mount(props);
@@ -166,6 +166,18 @@ describe("first-sign-in clock page", () => {
       el.addEventListener(type, () => seen.push(type));
     await userEvent.click(link);
     expect(seen).toEqual(["cancel-clock-in"]);
+  });
+
+  it("keeps I'm not working while a known clocked-out state is read again", async () => {
+    const { el } = await mount({ reading: true, canAct: true });
+    const link = el.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
+    expect([link.textContent?.trim(), link.hasAttribute("data-not-working")]).toEqual([
+      "I'm not working",
+      true,
+    ]);
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-clock-in]")!.disabled,
+    ).toBe(true);
   });
 
   it("says I'm not working in Spanish", async () => {

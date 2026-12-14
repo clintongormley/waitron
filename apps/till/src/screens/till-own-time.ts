@@ -306,7 +306,7 @@ export class TillOwnTime {
   ): void {
     const api = this.callbacks.api();
     this.#clockNeedsInitialRead = prompt;
-    this.tillUse.hold(prompt && tillUseDeferred);
+    this.tillUse.hold(tillUseDeferred);
     this.clockPage = prompt ? "in" : false;
     const current = () =>
       this.host.isConnected &&

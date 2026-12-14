@@ -376,6 +376,79 @@ describe("till clocking integration", () => {
     expect(f.api.noteTillUse).not.toHaveBeenCalled();
   });
 
+  it("keeps I'm not working through a background clock read, and pressing it records no till use", async () => {
+    const stream = liveReadFixture();
+    const f = await clockApp({ api: { readLiveEvents: stream.read } });
+    deferTillUse(f);
+    await signIn(f.el);
+    await notWorkingButton(f.el);
+    const reread = deferred<TillClockState>();
+    f.api.getClockState.mockReturnValueOnce(reread.promise);
+    stream.event("ready");
+    await vi.waitFor(() =>
+      expect((clockPage(f.el) as HTMLElement & { reading: boolean }).reading).toBe(true),
+    );
+    const link = clockPage(f.el)!.shadowRoot!.querySelector<HTMLElement>("[slot=link]")!;
+    expect([link.textContent?.trim(), link.hasAttribute("data-not-working")]).toEqual([
+      "I'm not working",
+      true,
+    ]);
+    await userEvent.click(link);
+    await working(f.el);
+    reread.resolve(clockState("out", "reread", "p1", true));
+    await vi.waitFor(() =>
+      expect(f.el.shadowRoot!.querySelector("till-shell")!.clockState?.lastEntryId).toBe("reread"),
+    );
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("Clock in after a held-back sign-in records no till use when a later clock read is refused", async () => {
+    const f = await clockApp();
+    deferTillUse(f);
+    await signIn(f.el);
+    await notWorkingButton(f.el);
+    await pageButton(f.el, "[data-clock-in]");
+    await working(f.el);
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    await vi.waitFor(() => expect(shell.clockState?.state).toBe("working"));
+    expect(shell.shadowRoot!.querySelector("[data-clock-action]")).not.toBeNull();
+    f.api.getClockState.mockRejectedValueOnce({ code: "attendance.not_permitted", status: 403 });
+    shell.dispatchEvent(new CustomEvent("retry-clock-read", { bubbles: true, composed: true }));
+    await vi.waitFor(() =>
+      expect(shell.shadowRoot!.querySelector("[data-clock-action]")).toBeNull(),
+    );
+    expect(f.api.noteTillUse).not.toHaveBeenCalled();
+  });
+
+  it("records the held-back till use when a profile change removes clocking in while the prompt is open", async () => {
+    const stream = liveReadFixture();
+    const menuState = vi.fn().mockResolvedValue({
+      service: {
+        open: true,
+        zoneOpen: true,
+        periodName: null,
+        periodOccurrenceKey: null,
+        keepOpen: null,
+        closedZoneName: null,
+      },
+      menus: [],
+      unavailable: { products: [], optionLabels: [] },
+      liveFields: "lf",
+      setupRevision: "no-clock",
+    });
+    const f = await clockApp({ api: { readLiveEvents: stream.read, menuState } });
+    deferTillUse(f);
+    await signIn(f.el);
+    await notWorkingButton(f.el);
+    f.api.getTill.mockResolvedValue({ ...f.info, capabilities: [], setupRevision: "no-clock" });
+    stream.event("ready");
+    await vi.waitFor(() => expect(clockPage(f.el)).toBeNull());
+    await working(f.el);
+    expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
   const noInPrompt: [string, Parameters<typeof clockApp>[0], (f: ClockAppFixture) => void][] = [
     ["another device clocked the person in", { state: clockState("working", "e1") }, () => {}],
     ["they clocked out earlier today", { state: clockState("out", "e1", "p1", false) }, () => {}],

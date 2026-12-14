@@ -164,7 +164,7 @@ test("without --wt-foot-content-max-width the footer keeps its space-4 padding",
 });
 
 test.each([1024, 700, 640, 390])(
-  "at %i px a content width pads the footer as a screen's own centring formula for that width plus space-4 on each side did",
+  "at %i px a content width pads the footer as centring a box of that width plus space-4 on each side would",
   async (width) => {
     const dialogWidth = "640px";
     const element = await mount(`

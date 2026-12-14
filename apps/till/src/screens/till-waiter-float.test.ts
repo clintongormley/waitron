@@ -521,3 +521,22 @@ it.each([
     }
   },
 );
+
+it.each([1024, 700, 390])(
+  "at %i px centres the foot's action at the chooser dialog's width less its sides, never closer than space-4 to the edge",
+  async (width) => {
+    try {
+      await pageAt(width, 768);
+      setLocale("en-GB");
+      const { el } = await mountFloat(floatApi(), "withdraw");
+      const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+      await vi.waitFor(() => expect(bar.querySelector("[data-float-save]")).toBeTruthy());
+      const foot = bar.getBoundingClientRect();
+      const save = bar.querySelector("[data-float-save]")!.getBoundingClientRect();
+      expect(save.width).toBe(Math.min(640, foot.width) - 32);
+      expect(save.left - foot.left).toBe(foot.right - save.right);
+    } finally {
+      await resetPage();
+    }
+  },
+);
