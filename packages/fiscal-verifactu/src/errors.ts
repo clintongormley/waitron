@@ -29,6 +29,8 @@ declare module "@waitron/shared" {
     "fiscal.certificate_diagnosis_unavailable": Record<string, never>;
     /** Keep these params identical to `apps/server/src/errors.ts` so the server can merge both declarations. */
     "credentials.unusable": { purpose: string; field: string };
+    /** Keep these params identical to `apps/server/src/errors.ts` so the server can merge both declarations. */
+    "bill.reopened": { workingOrderId: string };
 
     /**
      * Thrown by ./provisioning-secret.ts for a malformed AEAT-cert blob, and by ./venue-fields.ts

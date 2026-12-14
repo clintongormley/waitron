@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { recordReissue, recordSale } from "@waitron/core";
 import { invoiceSeries, taxpayer, type Transaction } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { deviceOrigin, seriesId } from "@waitron/shared";
+import { deviceOrigin, seriesId, workingOrderId } from "@waitron/shared";
 import type { VerifactuBackend } from "../src/backend.js";
 import { openFilingCase } from "../src/filing-cases.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
@@ -28,6 +28,8 @@ export async function refusedReceiptCredit(
     caseOpenedAt: Date;
     invoiceEstado: Estado;
     receiptEstado?: "rechazado" | "aceptado";
+    /** The bill the receipt stands for. */
+    workingOrderId?: string;
   },
 ) {
   const { backend, node, soldAt } = params;
@@ -37,6 +39,9 @@ export async function refusedReceiptCredit(
     saleInput({
       nodeId: node.nodeId,
       seriesId: seriesId(node.seriesId),
+      ...(params.workingOrderId !== undefined && {
+        workingOrderId: workingOrderId(params.workingOrderId),
+      }),
       origin: deviceOrigin(node.deviceId),
       operationDescription: "Food and drink",
       locale: "en",

@@ -32,6 +32,7 @@ export const REMEDY_REFUSALS = {
   "venue.time_zone_target_invalid": 400,
   "fiscal.operation_date_invalid": 400,
   "sale.replacement_not_first": 400,
+  "bill.reopened": 409,
   "fiscal.correction_unsupported": 409,
   "sale.correction_not_admitted": 409,
   "series.no_corrective_for_node": 409,
