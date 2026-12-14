@@ -1,8 +1,9 @@
 import { render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { applyTokens } from "@waitron/ui";
 import { localTime, setLocale } from "../i18n/t.js";
-import { oldBoxProblem, oldBoxQuestion, oldBoxSentence } from "./old-box-question.js";
+import { oldBoxProblem, oldBoxQuestion, oldBoxSentence, oldBoxStyles } from "./old-box-question.js";
 
 const hosts: HTMLElement[] = [];
 
@@ -118,6 +119,56 @@ it.each([
     .element(page.getByRole("heading", { name: "The old box may still be working" }))
     .toHaveAccessibleDescription(sentence);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  it(`draws what the box found as the red line with the warning triangle (${theme})`, () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    hosts.push(host);
+    applyTokens(host);
+    host.setAttribute("data-theme", theme);
+    const root = host.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [oldBoxStyles.styleSheet!];
+    render(
+      oldBoxQuestion({
+        liveSince: undefined,
+        liveUnknown: true,
+        checked: false,
+        invalid: false,
+        onChange: () => {},
+      }),
+      root,
+    );
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    danger.style.fontWeight = "var(--wt-font-weight-bold)";
+    root.append(danger);
+
+    const reason = root.querySelector<HTMLElement>("[data-test=old-box-reason]")!;
+    const [icon, words] = [...reason.children] as HTMLElement[];
+    expect(reason.children).toHaveLength(2);
+    expect(
+      icon.matches("svg[data-danger-icon]") || icon.querySelector("svg[data-danger-icon]"),
+    ).toBeTruthy();
+    const svg = icon.matches("svg") ? icon : icon.querySelector("svg")!;
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    const box = svg.getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([20, 20]);
+    expect(text(words)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
+    expect(words.getBoundingClientRect().left - box.right).toBe(8);
+
+    const look = getComputedStyle(words);
+    expect(look.color).toBe(getComputedStyle(danger).color);
+    expect(getComputedStyle(svg).color).toBe(getComputedStyle(danger).color);
+    expect(look.fontWeight).toBe(getComputedStyle(danger).fontWeight);
+    expect(Number(look.fontWeight)).toBeGreaterThanOrEqual(600);
+    expect(look.fontSize).toBe("16px");
+    expect(look.lineHeight).toBe(`${16 * 1.35}px`);
+    expect(look.textWrap).toContain("pretty");
+  });
+}
 
 it("names the time in the page's date format, without the ISO time", () => {
   const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();

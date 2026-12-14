@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { tickGroup } from "@waitron/ui";
+import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
 import { format, localTime, t } from "../i18n/t.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
@@ -30,6 +31,27 @@ export const oldBoxStyles = css`
   }
   .old-box-question p {
     margin: 0 0 var(--wt-space-2);
+  }
+  /* Not formMessage: that marks a form refusal (role="alert"); this is the heading's description. */
+  .old-box-reason {
+    display: flex;
+    gap: var(--wt-space-2);
+    align-items: flex-start;
+    font-size: var(--wt-space-4);
+    font-weight: var(--wt-font-weight-bold);
+    line-height: 1.35;
+    text-wrap: pretty;
+    color: var(--wt-color-danger);
+  }
+  .old-box-reason-icon {
+    flex: none;
+    display: inline-flex;
+    inline-size: calc(var(--wt-space-5) - var(--wt-space-1));
+    block-size: calc(var(--wt-space-5) - var(--wt-space-1));
+  }
+  .old-box-reason-icon svg {
+    inline-size: 100%;
+    block-size: 100%;
   }
 `;
 
@@ -83,7 +105,10 @@ export function oldBoxQuestion(opts: {
     >
       ${heading}
     </h2>
-    <p id="old-box-reason" data-test="old-box-reason">${oldBoxSentence(opts)}</p>
+    <p id="old-box-reason" class="old-box-reason" data-test="old-box-reason">
+      <span class="old-box-reason-icon">${dangerPanelIcon("warning")}</span
+      ><span>${oldBoxSentence(opts)}</span>
+    </p>
     ${tickGroup({
       name: "old-server-gone",
       inputIdPrefix: "old-box-",

@@ -722,19 +722,34 @@ describe("SetupRestoreScreen", () => {
     expect(before.marginBottom).toBe("7px");
   });
 
-  it("draws the old box's reason as ordinary text between its heading and tick", async () => {
+  it("draws the old box's reason as the bold red line with the warning triangle between its heading and tick", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       liveUnknown: true,
     });
     host.style.setProperty("--wt-space-2", "7px");
-    const reason = getComputedStyle(q(el, "[data-test=old-box-reason]")!);
+    const line = q(el, "[data-test=old-box-reason]")!;
+    const reason = getComputedStyle(line);
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    danger.style.fontWeight = "var(--wt-font-weight-bold)";
+    el.shadowRoot!.append(danger);
     const intro = getComputedStyle(q(el, "h1 ~ p:not(:has(wt-button))")!);
-    expect(reason.color).toBe(intro.color);
-    expect(reason.fontSize).toBe(intro.fontSize);
-    expect(reason.fontWeight).toBe("400");
+    const svg = line.querySelector<SVGElement>("svg[data-danger-icon]")!;
+    expect(line.firstElementChild!.contains(svg)).toBe(true);
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    const icon = svg.getBoundingClientRect();
+    expect([icon.width, icon.height]).toEqual([20, 20]);
+    const words = line.lastElementChild as HTMLElement;
+    expect(words.getBoundingClientRect().left - icon.right).toBe(7);
+    const look = getComputedStyle(words);
+    expect(look.color).toBe(getComputedStyle(danger).color);
+    expect(look.color).not.toBe(intro.color);
+    expect(look.fontWeight).toBe(getComputedStyle(danger).fontWeight);
+    expect(look.fontWeight).not.toBe(intro.fontWeight);
+    expect(look.fontSize).toBe("16px");
+    expect(look.lineHeight).toBe(`${16 * 1.35}px`);
     expect(reason.marginTop).toBe("0px");
     expect(reason.marginBottom).toBe("7px");
-    expect(q(el, "[data-test=old-box-reason] svg, [data-test=old-box-reason] wt-icon")).toBeNull();
   });
 
   it("shows no ring on the old-box heading when a keyboard press brought the question", async () => {
