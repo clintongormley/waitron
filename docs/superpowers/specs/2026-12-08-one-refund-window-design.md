@@ -81,7 +81,7 @@ whether cash refunded went to the guest or the tip jar. Changing the 2 December 
 **Anti-goals (a failure even if it works).** A waiter needing to know what a corrective or an
 advance is. A waiter needing to close a reopened bill before taking or giving back money (O19). A
 refund window that changes the receipt. A change to a closed bill that files more than one
-corrective per reopening (one exception is open with the owner, §2.3's customer change). A screen
+corrective per reopening (one exception, accepted by the owner on 14 Dec: §2.3's customer change). A screen
 built from anything but the drawings below.
 
 ## 2. The model
@@ -147,7 +147,7 @@ total as it stands now. Then:
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction
   as at any close, then the customer change files as it does on a closed bill today (a credit to zero
   and the new invoice). That is two corrective documents for one reopening, against §1's anti-goal:
-  watcher-cleared, 14 Dec, and open with the owner (14 Dec).
+  accepted by the owner, 14 Dec 23:02: "Two is fine (Recommended)".
 - **Left unchanged** (watcher-cleared, 14 Dec)**:** a reopened bill with nothing changed closes,
   filing nothing, when the waiter presses **Close, no changes** or leaves it (back to the floor, another bill or another table) on
   the till that reopened it.

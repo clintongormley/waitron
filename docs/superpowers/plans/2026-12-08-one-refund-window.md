@@ -166,8 +166,7 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **2c, new (box), as two pull requests (watcher, 14 Dec).** **2c-i** (Tasks 2c.1 and 2c.2): money
   on a reopened bill, and it closes by itself; after #6033 and 4a-i land, before 4a-ii, 2b-i and
   3-i-a; code ~400, tests ~700 (plan read, 14 Dec). **2c-ii** (Task 2c.3): Change customer, Make it a full invoice and a
-  walk-out close a reopened bill first; after 2c-i, the owner's answer on point 2, and the
-  `admitReissue` check (Task 2c.3); code ~150, tests ~200. No migration in either. The owner lands
+  walk-out close a reopened bill first; after 2c-i, and the `admitReissue` check (Task 2c.3); code ~150, tests ~200. No migration in either. The owner lands
   both: they change when a correction is filed.
 - **4a-ii:** Task 4a.3's move runs the settle check on both bills; a reopened one closes when the
   move settles it.
@@ -319,8 +318,8 @@ Task 2b.1 says. Tests: `bill-reopen-settle.test.ts`, `settled-bill-refunds.test.
 
 ### Task 2c.3 (PR 2c-ii): customer change, full invoice and walk-out on a reopened bill
 
-Waits for the owner's answer on point 2 below (two corrections when the customer changes after the
-dishes did), and starts with the `admitReissue` check in its tests.
+The owner accepted two corrections when the customer changes after the dishes did (point 2 below).
+Starts with the `admitReissue` check in its tests.
 
 **Files:** `apps/server/src/customer-change.ts` (`standingRefusal` admits a reopened bill;
 `changeCustomer` closes it first, sending any correction the way the person chose), the
@@ -338,13 +337,13 @@ what it owes). Tests: `customer-change.test.ts`, `full-invoice-reissue-api.test.
   Record unpaid departure → one correction, the corrected receipt printed, the departure recorded for
   €6.50.
 
-**Open points** (watcher's answers, 14 December 18:41; 1 and 2 are with the owner):
+**Open points** (watcher's answers, 14 December 18:41; the owner answered 1 and 2 on 14 December at 23:02):
 
-1. **With the owner.** #6033 lands with every refusal, the ones that go lifted by 2c-i, 2c-ii and
-   2b-i (above), rather than cutting them now. Neither #6033 nor 2c-i lands before the owner answers.
-2. **With the owner.** Change customer on a reopened bill whose dishes also changed files two
-   corrections (the dishes', then the credit to zero) and the new invoice. Building one (a credit to
-   zero and a new invoice at the new amounts) is a new shape in core. 2c-ii waits for the answer.
+1. **Owner, 23:02: "Land #6033 as is (Recommended)".** #6033 lands with every refusal; the ones
+   that go are lifted by 2c-i, 2c-ii and 2b-i (above).
+2. **Owner, 23:02: "Two is fine (Recommended)".** Change customer on a reopened bill whose dishes
+   also changed files two corrections (the dishes', then the credit to zero) and the new invoice; no
+   new shape in core.
 3. **Yes:** a bill that closes by itself prints its corrected receipt at the till where it settled, or
    emails it when its latest receipt was emailed and not printed.
 4. **Yes, inside the owner's ask:** a walk-out on a reopened bill closes it and records the departure.
@@ -524,7 +523,7 @@ payments set's).
 | 2a-iii | 2a.5–2a.6 | Nothing else closes, pays, issues or changes the customer of a reopened bill; the till's bill read | 2a-ii-c | no | ~420 | ~580 | 0 | owner (changes when today's issuing paths file: `readyToIssue`, `issueUnpaidInvoice`) |
 | 4a-i | 4a.1–4a.2 | The bill read tells the whole money story; one refund route for any payment | 1-i (Task 1.2's rule), 2a-iii (its `bill.reopened` refusals and the settled-bill status of §7) | no | ~550 | ~700 | 0 | lane L |
 | 2c-i | 2c.1–2c.2 (§0) | Money on a reopened bill, and it closes by itself (O19) | 2a-iii, 4a-i (its money read, refund route and settled-bill Pay); 3-i-a waits for it | no | ~400 | ~700 | 0 | owner (changes when a correction is filed) |
-| 2c-ii | 2c.3 (§0) | Change customer, Make it a full invoice and a walk-out close a reopened bill first | 2c-i; the owner's answer on §0 point 2 | no | ~150 | ~200 | 0 | owner (files) |
+| 2c-ii | 2c.3 (§0) | Change customer, Make it a full invoice and a walk-out close a reopened bill first | 2c-i (two corrections accepted, owner 14 Dec) | no | ~150 | ~200 | 0 | owner (files) |
 | 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
 | 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move, and works on a reopened bill; full invoices (O18) | 2a-iii, 2c-i; the owner's answer on point 14's fallback (Task 2b.5) | no | ~500 | ~850 | 0 | owner (files) |
 | 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
