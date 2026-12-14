@@ -26,9 +26,17 @@ const CATALAN: PrinterDetailWords = {
   switchedOff: "desactivada",
 };
 
+const GALICIAN: PrinterDetailWords = {
+  receipt: "papel de tícket",
+  letter: "Carta",
+  busy: "ocupada",
+  switchedOff: "desactivada",
+};
+
 /** Valencian has no forms of its own for these words, so it shares Catalan's. */
 export function printerDetailWords(language: string): PrinterDetailWords {
   const primary = language.toLowerCase().split("-")[0];
   if (primary === "ca") return CATALAN;
+  if (primary === "gl") return GALICIAN;
   return primary === "es" ? SPANISH : ENGLISH;
 }

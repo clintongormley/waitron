@@ -8,6 +8,7 @@ import {
 } from "@waitron/workforce/hours-strings";
 import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
+import { galicianCorrections } from "./strings/corrections-gl.js";
 import { catalanDiscounts, valencianDiscounts } from "./strings/discounts.js";
 import { catalanFindBill, valencianFindBill } from "./strings/find-bill.js";
 import { galicianFindBill } from "./strings/find-bill-gl.js";
@@ -6246,6 +6247,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...galicianKitchen,
     ...galicianPay,
     ...galicianFindBill,
+    ...galicianCorrections,
     ...galicianTableAllergies,
   },
 };

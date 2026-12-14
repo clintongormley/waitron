@@ -1,10 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, shownGroups, shownOptions } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  drawnRange,
+  linesOf,
+  mountWidget,
+  pageAt,
+  resetPage,
+  shownGroups,
+  shownOptions,
+  usePhoneFont,
+} from "./test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
+import { galicianFindBill } from "../i18n/strings/find-bill-gl.js";
 import type {
   CorrectiveChoice,
   GiveBackPreview,
@@ -200,6 +212,26 @@ describe("what a press sends for the corrective invoice's way", () => {
 });
 
 describe("the corrective invoice's way on the form", () => {
+  it("fits the Galician refund method heading and back label on a phone", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 844);
+    await usePhoneFont();
+    setLocale("gl-ES");
+    const { el } = await mount();
+    const bar = root(el).querySelector("wt-top-bar")!;
+    await bar.updateComplete;
+    await document.fonts.ready;
+
+    const heading = bar.shadowRoot!.querySelector('[part="heading"]')!;
+    const back = bar.shadowRoot!.querySelector('[part="back-label"]')!;
+    const subtitle = bar.shadowRoot!.querySelector('[part="subtitle"]')!;
+    expect(linesOf(drawnRange(heading, galicianCorrections["give_back.how"]))).toBe(1);
+    expect(linesOf(drawnRange(back, galicianCorrections["give_back.goodwill"]))).toBe(1);
+    expect(linesOf(drawnRange(subtitle, `${galicianFindBill["give_back.title"]} · 5,00 €`))).toBe(
+      1,
+    );
+  });
+
   it("says it is printed on the A4 printer it goes to", async () => {
     const { el } = await mount();
     expect(line(el)).toBe("Invoice correction: printed on A4 · Office");
