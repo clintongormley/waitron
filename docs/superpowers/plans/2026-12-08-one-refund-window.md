@@ -1024,7 +1024,9 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
   for a bill left unpaid (A1914's own entry reopens it until Task 3.8 ports that entry here);
   `bill.closed_at_zero` when its corrections leave nothing on what stands for the bill (§6 D1);
   `authorization.not_permitted {permission: "sale.rectify"}`. Not `bill.not_at_table`: a Counter order
-  reopens, and a bill in a closed party reopens in that party (§7).
+  reopens, and a bill in a closed party reopens in that party (§7). (2026-12-14, PR 2a-iii's review:
+  `invoice_correction.already_open` while the bill's own sale has a correction waiting to be filed;
+  filed while reopened, it would postdate the reopening's recorded version and strand the bill.)
 - Creates `apps/server/src/reopened-party-guard.ts` (`guardReopenedBillParty`, §7) and moves the cancel
   and dish-move routes' party checks onto it.
 
