@@ -1,5 +1,6 @@
 import { render } from "lit";
 import { afterEach, expect, it, onTestFinished } from "vitest";
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { paymentTaken } from "./payment-taken.js";
 import {
@@ -18,6 +19,19 @@ const originalLocale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
   setLocale(originalLocale);
+});
+
+it.each([
+  ["pay-1", "declined", "bill_pay.late_not_charged"],
+  ["pay-1", "failed", "bill_pay.late_not_charged"],
+  ["pay-2", "declined", "bill_pay.card_pending"],
+] as const)("shows the outcome for the pending card when %s is %s", (id, state, key) => {
+  setLocale("en");
+  const taken = { paymentId: "pay-1", pending: "40.00", change: null };
+  const payment = cardPaymentOf({ id, state, applied: "40.00", receivedAt: null });
+  const el = document.createElement("div");
+  render(paymentTaken(taken, false, undefined, false, balanceOf({ payments: [payment] })), el);
+  expect(el.textContent?.trim()).toBe(t(key).replace("{amount}", "€40.00"));
 });
 
 it.each([

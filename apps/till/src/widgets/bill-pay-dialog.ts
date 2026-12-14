@@ -1978,6 +1978,7 @@ export class TillBillPayDialog extends LitElement {
       this.handheld,
       this.showsTaken ? this.paymentSlip : undefined,
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
+      this.balance,
     );
     const body = html`${billPayBalance(this.balance)}
     ${payCaptureWarning(this.balance?.captureWarning)} ${taken} ${refundNotice(this.refunded)}
