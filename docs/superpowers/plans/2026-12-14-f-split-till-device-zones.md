@@ -1,0 +1,24 @@
+# Move the till’s device-zone flow into Device Settings
+
+## Reuse search
+
+- `rg -n 'TillDeviceSettings|state/device-zones|page-notices|deviceZone|DeviceZones' apps/till/src apps/dashboard/src` found the till’s `DeviceSettings` class. Extend it so the live read and the editor share their existing API, session and request checks. Use `state/device-zones.ts` for navigation and `widgets/page-notices.ts` for the pending message as they stand.
+- `rg -n -i 'choose zones|device settings|staff notices|no zones|zone picker|page notices|restricted zones|till zone|zone selection' DESIGN.md docs/developers/shared-pieces.md docs/developers/design-system.md` found the existing notice and sheet patterns. Keep the Floor zone sheet and Counter `c4` in [Current drawings](../../../DESIGN.md#current-drawings) and the zone rules in [A1761 §3.4](../specs/2026-12-01-a1761-pos-device-design.md#34-zones-and-where-a-device-opens). Reuse `emptyZones` and `zoneReadNotice` in `screens/till-device-settings.ts`, `packages/ui/src/first-read-notice.ts` for read failures, and `widgets/device-zones-dialog.ts` for Choose zones. Preserve the wording, controls, markup and placement.
+
+## Move one flow
+
+Lane F · SPLIT-TILL-APP-REST · PR 55. Move the code mechanically and preserve its behavior. Allow three hours to open the PR, with 45 minutes each for the baseline and move, checks, review, and fixes and push. Get the lane’s plan review before building.
+
+1. Move the zone methods in `apps/till/src/till-app.ts` (6103–6256), queued selection and setup, and their reset into `apps/till/src/screens/till-device-settings.ts`. Pass one options object including the host directly to `DeviceSettings` and read it in place. Use live getters and setters for the app’s reactive fields. Keep setup numbering, general profile setup and sign-in in the app. Preserve the poll and the order of reconciliation at basket changes, request completion and `updated`. After each await check abort, connection, session, API, device, profile, editor opening and write. Keep the unchanged-scope shortcut and retry a failed setup read on the next tick. A save replaces the queued selection and clears its setup. Sign-out clears both. Apply setup, payment mode and navigation in order when the basket, table and outgoing requests allow it. Block new picks in a narrowing zone and let the holding table send or remove only while its zone remains on the profile.
+2. Move the zone branches at 12304–12371 and the page notice render into the same class. Keep the sign-in loading view, tab body and box connection check in the app. Use the existing menu refresh for notice Retry and same-person sign-in for empty-view Retry. Keep the newest Retry’s busy state and the wide till’s Settings button. Suppress the zone read failure when the box connection notice takes over.
+
+## Prove the move
+
+Before and after, run `pnpm --filter @waitron/till exec vitest run <files> --reporter=default` and record counts. The files below are under `apps/till/src/`.
+
+- `till-app-device-zones.test.ts`. Live narrowing keeps basket identity and price, a late poll leaves the saved Counter at Bar, a departed operator’s pending scope leaves the next operator free to edit, and a table whose zone left the profile keeps its draft with Send disabled. Failed-read Retry recovers the Floor and overlapping Retry never mounts it early.
+- `till-app-setup-refresh.test.ts`. A changed zone applies new courses and an older reply leaves them in place. `state/device-zones.test.ts` checks that an empty permitted intersection opens no Counter. `screens/till-counter-screen.phone-edge.test.ts` checks notice spacing at 390, 700 and 1024 px.
+
+In a disposable checkout under `mktemp -d`, drop both editor opening and write checks from the live read, skip the pending selection reset, drop the holding table’s profile check, and remove the newest-Retry check in separate runs. Expect the Bar, next operator’s quantity, disabled Send and no-early-Floor assertions respectively to fail. Restore each change, rerun and remove only your scratch files. Run `pnpm --filter @waitron/till typecheck` and `pnpm exec vitest run scripts/product-file-size.test.ts`. Check CI on the PR head.
+
+**Size and backlog.** Estimate about 230 lines moved in one flow. `wc -l` gives 13,470 for the app and 454 for Device Settings. Expect about 13,270 and 704 respectively. Product about +285/−235, net +50 within half the app’s loss. Tests and test support each +0/−0. Device Settings fits under 1,000 and the app still needs later cuts. Lower the 13,493 cap in `scripts/product-file-size-limits.json` by the measured app loss to preserve 23 lines of room, about 13,293. List each touched file’s before and after counts in the PR. Record the move in `docs/backlog.md`, link this plan in `docs/backlog/till.md` and keep the split open.
