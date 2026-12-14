@@ -25,6 +25,8 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 
 import "./errors.js";
 import { billActionBody, splitBill } from "./testing/bill-action-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace, written } from "./testing/split-after-print-fixture.js";
 
 // The HTTP surface of merge and move dishes between a party's bills: the session guard, the id
 // and body screens, the answers and the status of each code. Move dishes' own cases are in
@@ -616,5 +618,36 @@ describe("A803 rename: PUT /api/bills/:id/name", () => {
     expect(answer.status).toBe(409);
     expect(answer.json).toMatchObject({ code: "draft.out_of_date", params: { billId: second } });
     expect(await nameOf(second)).toBeNull();
+  });
+});
+
+describe("merge on a bill reopened in place", () => {
+  it("is refused bill.reopened from either side, writing nothing", async () => {
+    const { partyId, main, second } = await twoBills();
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      second,
+      venue.operatorId,
+    );
+    const reopened = await reopenInPlace(venue, second);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const before = written(venue);
+
+    for (const [into, from] of [
+      [main, second],
+      [second, main],
+    ] as const) {
+      const merged = await post(`/api/bills/${into}/merge`, {
+        fromBillId: from,
+        expectedPartyRevision: await revisionOf(partyId),
+      });
+      expect({ status: merged.status, code: merged.json.code }).toEqual({
+        status: 409,
+        code: "bill.reopened",
+      });
+    }
+    expect(written(venue)).toEqual(before);
+    expect([await statusOf(venue, main), await statusOf(venue, second)]).toEqual(["open", "open"]);
   });
 });

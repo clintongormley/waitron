@@ -114,3 +114,13 @@ export async function refuseOtherPartysBill(
   )
     throw new AppError("bill.other_party", { workingOrderId: billId });
 }
+
+/** Refuses `bill.reopened` for the first of the bills that is reopened and not closed again. */
+export async function refuseReopenedBills(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<void> {
+  for (const billId of billIds)
+    if (await isReopenedIn(tx, null, billId))
+      throw new AppError("bill.reopened", { workingOrderId: billId });
+}

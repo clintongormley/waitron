@@ -8,6 +8,7 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { partyFamily } from "./parties.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
@@ -29,6 +30,7 @@ export async function closeEmptyBill(
   const { partyId, status } = await guardPathParty(tx, billId, command);
   if (partyId === null) throw new AppError("bill.other_party", { workingOrderId: billId });
   refuseClosedBill(billId, status);
+  await refuseReopenedBills(tx, [billId]);
   await refuseBillWithPayments(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
   const [line] = await tx

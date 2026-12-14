@@ -19,7 +19,10 @@ import {
   rowsOf,
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
-import { cashPayment, send } from "./testing/bill-venue.js";
+import { cashPayment, send, type BillVenue } from "./testing/bill-venue.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { reopenInPlace, written } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { observedClosingBody } from "./testing/party-close-fixture.js";
 
@@ -425,6 +428,36 @@ describe("POST /api/bills/:id/close", () => {
       code: "venue.time_zone_not_ready",
       params: { reason: "unchecked" },
     });
+    expect(await billOf(p.billId)).toEqual(billBefore);
+    expect((await partyOf(p.partyId)).revision).toBe(body.expectedPartyRevision);
+  });
+});
+
+describe("POST /api/bills/:id/close on a bill reopened in place", () => {
+  it("is refused bill.reopened, writing nothing", async () => {
+    const p = await billWith(venue, [{ name: "Water" }]);
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      p.billId,
+      venue.staffId,
+    );
+    const reopened = await reopenInPlace(venue as unknown as BillVenue, p.billId, {
+      cookie: venue.cookie.manager,
+    });
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await openBill(p.partyId);
+    const body = await closeBody(p);
+    const before = written(venue as unknown as BillVenue);
+    const billBefore = await billOf(p.billId);
+
+    const answer = await close(p.billId, body);
+
+    expect({ status: answer.status, code: answer.json.code }).toEqual({
+      status: 409,
+      code: "bill.reopened",
+    });
+    expect(written(venue as unknown as BillVenue)).toEqual(before);
     expect(await billOf(p.billId)).toEqual(billBefore);
     expect((await partyOf(p.partyId)).revision).toBe(body.expectedPartyRevision);
   });
