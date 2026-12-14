@@ -2104,7 +2104,7 @@ it("words the refusals of Reopen bill and of closing a reopened bill in both lan
       "This bill has changed since it was closed",
       "Esta cuenta ha cambiado desde que se cerró",
     ],
-    ["bill.not_reopened", "This bill is already closed", "Esta cuenta ya está cerrada"],
+    ["bill.not_reopened", "This bill has not been reopened", "Esta cuenta no se ha reabierto"],
   ] as const) {
     expect(codeMessage(code, "en")).toBe(en);
     expect(codeMessage(code, "es")).toBe(es);

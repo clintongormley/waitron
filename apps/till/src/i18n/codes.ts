@@ -1071,9 +1071,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte ha canviat des que es va tancar.",
   },
   "bill.not_reopened": {
-    en: "This bill is already closed",
-    es: "Esta cuenta ya está cerrada",
-    "ca-ES": "El compte ja està tancat.",
+    en: "This bill has not been reopened",
+    es: "Esta cuenta no se ha reabierto",
+    "ca-ES": "El compte no s’ha reobert.",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
