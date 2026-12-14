@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-`rg -n 'wt-course-heading|section-title|data-group-drag' apps/till/src packages/ui/src` found the shared course toggle in `wt-course-heading.ts` and the Till’s drag target in `sent-orders-styles.ts`. Adjust the shared toggle’s layout. Keep the existing drag target, its tap height and the separate More, Fire and Serve all controls.
+`rg -n 'wt-course-heading|section-title|data-group-drag' apps/till/src packages/ui/src packages/ui/demo` found the shared toggle in `wt-course-heading.ts` and the Till’s drag target in `sent-orders-styles.ts`. The demo headings are plain headings. Adjust the existing toggle and keep its tap height, the drag target and the separate More, Fire and Serve all controls.
 
 ## Current design and pieces used
 
@@ -12,8 +12,9 @@ The owner approved order boards b1 and b6 and sections 2 and 10 of the [order sp
 
 Staff see the fold mark beside the first line of the course name, even when a long title wraps. The same 390 px Till check failed before #6061 on the Mac and passes in #6061’s Linux CI. On current main, the held title’s inline drag area takes 167.81 px of a 170.23 px title column. The triangle and its margin take another 14.25 px, so the title drops to the next line. A browser probe that gave the existing toggle a flex row with aligned text baselines kept the triangle and first title line together and passed the ten English heading checks.
 
-- In `packages/ui/src/components/wt-course-heading.ts`, place the triangle and the title on a flex row. Keep the existing rule that moves the whole action group below the title when the heading is too narrow.
-- In `wt-course-heading.test.ts`, use a wrapping title that consumes the left column and check that its first line and the triangle stay together. Watch it fail before the CSS change. Rerun the shared heading tests and the existing `sent-orders.test.ts` checks in English and Spanish, including the 309 px stacked case and drag. Leave the existing checks intact.
-- Check the held heading in Chromium at 390 px and at till width in both themes and languages. Update the course-heading descriptions in `shared-pieces.md` and `design-system.md` to name where the triangle sits. The remaining order-screen work in the Till backlog stays open.
+- In `packages/ui/src/components/wt-course-heading.ts`, place the triangle and the title on a flex row with aligned first text baselines. Keep the separate action group’s current wrap and the toggle’s tap area.
+- In `wt-course-heading.test.ts`, give a boxed title the full title-column width so it cannot fit after an inline triangle in any font. Check that the triangle stays by the first line. Observe failure with the old CSS on the Mac and in Linux Chromium before checking the repair. Rerun the shared heading suite and the Till’s `sent-orders.test.ts` in English and Spanish, including the 309 px stacked layout and drag. Keep the existing assertions.
+- Check the gap from the triangle to the title against b1 and b6 and inspect the heading at 390 px and till width, in both languages and themes. Update the two existing course-heading descriptions in `shared-pieces.md` and `design-system.md` as the shared-piece rule requires. The remaining order-screen work stays in the Till backlog.
+- Record the cause and exact-head comparison in Lane K’s `questions.md`. Complete finish-branch and the lane’s picture check, then land on green current-head CI and record the main run.
 
-Expected size is two or three CSS lines, about 20 test lines and one sentence in each shared-piece description.
+Expected size is two or three CSS lines, about 20 test lines and a phrase in each shared-piece description.
