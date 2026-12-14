@@ -7686,8 +7686,33 @@ describe("till-app: a bill payment on the card reader", () => {
       await expect.poll(() => dialog(el)?.balance?.revision).toBe(revision);
       await flush(el);
     }
-    return { el, confirm, printPaymentSlip };
+    return { el, confirm, printPaymentSlip, getBillBalance, payment };
   }
+
+  it("does not open Paid for an older reader contribution reply after settlement", async () => {
+    const { el, getBillBalance, payment } = await lateContribution();
+    const earlier = deferred<BillBalance>();
+    getBillBalance.mockReturnValueOnce(earlier.promise);
+    const read = dialog(el)!.keep!.reread();
+    getBillBalance.mockResolvedValue(
+      balanceOf({
+        status: "settled",
+        received: "120.00",
+        outstanding: "0.00",
+        payments: [
+          payment,
+          cardPaymentOf({ id: "pay-2", submissionId: "sub-2", applied: "80.00" }),
+        ],
+      }),
+    );
+    await dialog(el)!.keep!.reread();
+    await flush(el);
+    expect(paidScreen(el)).toBeNull();
+    earlier.resolve(balanceOf({ received: "40.00", outstanding: "80.00", payments: [payment] }));
+    await read;
+    await flush(el);
+    expect(paidScreen(el)).toBeNull();
+  });
 
   it("shows Paid on a wide till when a live update confirms a reader contribution after timeout", async () => {
     const { el, confirm, printPaymentSlip } = await lateContribution();
