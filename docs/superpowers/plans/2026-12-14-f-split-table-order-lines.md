@@ -44,20 +44,22 @@ paths. Check the reported test counts and keep the assertions.
    step 2. Import the type in the screen and re-export it. Till typecheck proves the type move.
    Removing the re-export should fail in `till-table-order-sent-dishes.ts`. Keep event types
    in place, so the control leaves `SubmitDraftDetail` available to `table-draft-rest.ts`,
-   `table-draft-send.ts` and `till-table-order-draft-dishes.ts`. Main run 49213170409 passed.
+   `table-draft-send.ts` and `till-table-order-draft-dishes.ts`.
+   Main run 49213170409 on bb7a5ab31d passed and skipped the till tests.
 2. **Lookups and labels.** Move the line, product, gross and picker group caches to
    `till-table-order-lines.ts`, with `nameForLine`/`nameFor`, `isChild`, `adjustName`, `pickContents`,
    `waitingMark`, `shownName`, `displayQty`, `nutrition` and `lineSummary`. Use one `TableOrderLines`
    per screen, constructed before its consumers with one options object. Give it live getters
    for `lines` and `products` and a lazy `draftAllergyMark: (line) => this.#draftDishes.draftAllergyMark(line)`
    so construction never reads the later field. Check for replaced line and product arrays at lookup time so clicks can read them
-   before redraw. Keep first-match product selection, offer before product ID, recorded names
-   before live names, and the picker’s supplied bill lines. Keep `dishSources` and the gross
+   before redraw. Keep recorded names before live names and the picker’s supplied bill lines.
+   Keep `dishSources` and the gross
    rebuild trigger in the screen, with the rebuild before Pay refresh.
 
    Run the `till-table-order-screen.*.test.ts` files for `sent-change` (a station that forbids
    changes blocks Change, including an extra’s station), `sent-actions` (retained Discount uses
-   newly read lines before redraw), `panel-total` (different revisions show the lines’ €10 total),
+   newly read lines before redraw). These two suites check the refresh when lines change.
+   Run `panel-total` for the rebuild before Pay reads the totals (different revisions show €10),
    `move-dishes` (recorded extra names, raw ID fallback and measured weight, plus a discount reread
    splitting two picked portions), `split-table` (set-menu contents distinguish identical dishes
    and Held includes the course), `sent-fallback` (recorded names and nutrition on read-only rows)
