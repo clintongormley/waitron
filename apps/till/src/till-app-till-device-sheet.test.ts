@@ -375,16 +375,14 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
             discounts: [],
             lines: [],
           }),
-          getBillBalance: vi
-            .fn()
-            .mockResolvedValue(
-              balanceOf({
-                status: "placed",
-                total: "30.00",
-                received: "5.00",
-                outstanding: "25.00",
-              }),
-            ),
+          getBillBalance: vi.fn().mockResolvedValue(
+            balanceOf({
+              status: "placed",
+              total: "30.00",
+              received: "5.00",
+              outstanding: "25.00",
+            }),
+          ),
           previewBillPayment: vi
             .fn()
             .mockResolvedValue({ ...wholeCard, applied: "25.00", charged: "25.00" }),
