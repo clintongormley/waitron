@@ -2255,6 +2255,7 @@ export const en = {
   "floor_plan_editor.delete_on_save": "This table will be removed when you press Save.",
   "floor_plan_editor.unnamed": "Unnamed",
   "floor_plan_editor.reload": "Reload",
+  "floor_plan_editor.load_error": "The floor plan could not be loaded.",
   "floor_plan_editor.fixed": "Fixed",
   "floor_plan_editor.rotate": "Rotate {name}",
   "floor_plan_editor.keys": "Arrow keys move it. Shift and arrow keys resize it.",
@@ -5182,7 +5183,7 @@ export const en = {
   "box_status.network.disconnected": "Not connected",
   "box_status.network.no_address": "Address not reported",
   "box_status.network.not_reported": "Not reported",
-  "box_status.network.failed": "Couldn't read the network.",
+  "box_status.network.failed": "The network could not be loaded.",
   "box_status.network.guide": "Network guide",
 
   "box_status.legend":
@@ -5411,9 +5412,8 @@ export const en = {
     "Some checks could not be made, so this page may not show every problem.",
   "box_status.other_alerts": "{count} other alerts",
   "box_status.other_alerts_one": "1 other alert",
-  "box_status.read_error": "The box's status could not be read.",
-  "box_status.alerts_unavailable":
-    "The alerts could not be read, so a part may look fine when it is not.",
+  "box_status.read_error": "The box's status could not be loaded.",
+  "box_status.alerts_unavailable": "The alerts could not be loaded.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -7686,6 +7686,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.delete_on_save": "Esta mesa se eliminará al pulsar Guardar.",
   "floor_plan_editor.unnamed": "Sin nombre",
   "floor_plan_editor.reload": "Recargar",
+  "floor_plan_editor.load_error": "No se ha podido cargar el plano de sala.",
   "floor_plan_editor.fixed": "Fija",
   "floor_plan_editor.rotate": "Girar {name}",
   "floor_plan_editor.keys": "Las flechas la mueven. Mayús y las flechas cambian su tamaño.",
@@ -10694,7 +10695,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.disconnected": "Sin conexión",
   "box_status.network.no_address": "Dirección no indicada",
   "box_status.network.not_reported": "No indicado",
-  "box_status.network.failed": "No se ha podido leer la red.",
+  "box_status.network.failed": "No se ha podido cargar la red.",
   "box_status.network.guide": "Guía de red",
 
   "box_status.legend":
@@ -10939,9 +10940,8 @@ export const es: Record<StringKey, string> = {
     "Algunas comprobaciones no se han podido hacer, así que esta página puede no mostrar todos los problemas.",
   "box_status.other_alerts": "{count} avisos más",
   "box_status.other_alerts_one": "1 aviso más",
-  "box_status.read_error": "No se ha podido leer el estado del servidor.",
-  "box_status.alerts_unavailable":
-    "No se han podido leer los avisos, así que puede parecer que una parte está bien cuando no lo está.",
+  "box_status.read_error": "No se ha podido cargar el estado del servidor.",
+  "box_status.alerts_unavailable": "No se han podido cargar los avisos.",
 };
 
 export const regionalDashboardCatalogues = {

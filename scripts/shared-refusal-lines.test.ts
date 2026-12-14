@@ -20,7 +20,7 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/approvals-screen.ts": 1,
   "apps/dashboard/src/screens/attendance-corrections-screen.styles.ts": 1,
   "apps/dashboard/src/screens/backup-screen.ts": 1,
-  "apps/dashboard/src/screens/box-status-screen.ts": 1,
+  "apps/dashboard/src/screens/box-status-styles.ts": 1,
   "apps/dashboard/src/screens/business-day-start-editor.ts": 1,
   "apps/dashboard/src/screens/cloud-services-screen.ts": 1,
   "apps/dashboard/src/screens/dashboard-overview-screen.ts": 1,

@@ -129,6 +129,27 @@ export function withSentShortNames(draft: FloorPlanDraft, sent: FloorPlanDraft):
   };
 }
 
+/** The server stores labels and short names trimmed; a table sent with either padded takes the
+ *  trimmed one, while it still holds what was sent. */
+export function trimLabels(draft: FloorPlanDraft, sent: FloorPlanDraft = draft): FloorPlanDraft {
+  const padded = new Map(
+    sent.tables.flatMap((t) =>
+      t.label === t.label.trim() && t.shortName === t.shortName.trim() ? [] : [[t.key, t] as const],
+    ),
+  );
+  if (padded.size === 0) return draft;
+  return {
+    ...draft,
+    tables: draft.tables.map((t) => {
+      const was = padded.get(t.key);
+      if (was === undefined) return t;
+      const label = was.label === t.label ? t.label.trim() : t.label;
+      const shortName = was.shortName === t.shortName ? t.shortName.trim() : t.shortName;
+      return label === t.label && shortName === t.shortName ? t : { ...t, label, shortName };
+    }),
+  };
+}
+
 /** Each table keyed as in `from` takes its live table from there; the same draft when none moves. */
 export function withLiveTables(draft: FloorPlanDraft, from: FloorPlanDraft): FloorPlanDraft {
   const live = new Map(from.tables.map((t) => [t.key, t.liveTableId]));

@@ -1,9 +1,9 @@
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatBytes } from "@waitron/dashboard-kit";
+import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { subscribeLocalDay } from "@waitron/shared";
-import { baseStyles, ChangeObserver, pageTitleStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -28,22 +28,39 @@ import {
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { streamFailureAlert } from "./stream-status-guidance.js";
+import {
+  clockDoneWords,
+  clockUnusable,
+  type ClockReading,
+  offersConfirm,
+  readBoxTime,
+  SESSION_IDLE_MS,
+  SET_ENDS_THE_QUESTION,
+  setRefusal,
+  setRefusalReason,
+  STILL_SHOWN_WITHIN_MS,
+} from "./box-status-clock.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
+import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
   boxStatusRecentTime,
   boxStatusRows,
-  identityChangeBlocked,
   ssidName,
   networkOutcome,
   type PartRow,
 } from "./box-status-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { boxStatusStyles } from "./box-status-styles.js";
 
 /** The least `formatBytes` writes in megabytes. */
 const LEAST_TO_FREE = 500_000;
@@ -52,47 +69,6 @@ const LEAST_TO_FREE = 500_000;
  * when no read caught the box away: the whole outage can fall between two health reads. */
 const RESTART_AWAY_MS = 30_000;
 
-/** The server's margin for an administrator's device agreeing with the box. */
-const AGREE_WITHIN_MS = 60_000;
-
-/** How far the box's time may be from the Clock row's, carried forward, when "The date and time
- * are right" is pressed: the row shows the box's time to the minute. */
-const STILL_SHOWN_WITHIN_MS = 60_000;
-
-/** The reasons a refused set names that have their own sentence. */
-const SET_REFUSALS = {
-  same_machine: "box_status.clock.admin.set.refused.same_machine",
-  not_stopped: "box_status.clock.admin.set.refused.not_stopped",
-  synchronised: "box_status.clock.admin.set.refused.synchronised",
-  stopped: "box_status.clock.admin.set.refused.stopped",
-  stale: "box_status.clock.admin.set.refused.stale",
-  host_unavailable: "box_status.clock.admin.set.refused.host_unavailable",
-  target_invalid: "box_status.clock.admin.set.refused.target_invalid",
-  pending_step: "box_status.clock.admin.set.refused.pending_step",
-} as const satisfies Record<string, StringKey>;
-
-const SET_FAILURES = {
-  refused: "box_status.clock.admin.set.failed.refused",
-  unverified: "box_status.clock.admin.set.failed.unverified",
-} as const satisfies Record<string, StringKey>;
-
-/** Refused sets a second press could only meet again, so the question goes. */
-const SET_ENDS_THE_QUESTION: ReadonlySet<string> = new Set([
-  "same_machine",
-  "not_stopped",
-  "stale",
-]);
-
-/** LOCAL copy of `IDLE_TIMEOUT_MS` (`packages/identity/src/management-session.ts:11`): a step
- * past it either way ends the dashboard session that asked for it. */
-const SESSION_IDLE_MS = 30 * 60_000;
-
-interface ClockReading {
-  boxAt: number;
-  deviceAt: number;
-  agrees: boolean;
-}
-
 type ReadName = "getBoxHealth" | "listAlerts";
 
 @customElement("dashboard-box-status-screen")
@@ -100,180 +76,10 @@ export class BoxStatusScreen extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     wholeTimesStyles,
-    css`
-      :host {
-        display: block;
-        container-type: inline-size;
-        color: var(--wt-color-text);
-      }
-      .title {
-        margin: 0 0 var(--wt-space-2);
-      }
-      .legend,
-      .note {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .rows {
-        list-style: none;
-        margin: 0 0 var(--wt-space-4);
-        padding: 0;
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) minmax(0, 3fr) auto;
-        gap: var(--wt-space-2);
-      }
-      .rows > li {
-        grid-column: 1 / -1;
-        display: grid;
-        grid-template-columns: subgrid;
-        grid-template-areas: "dot name words actions";
-        gap: var(--wt-space-3);
-        align-items: start;
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-      .dot {
-        grid-area: dot;
-        display: inline-block;
-        width: var(--wt-space-3);
-        height: var(--wt-space-3);
-        margin-top: var(--wt-space-1);
-        border-radius: var(--wt-radius-full);
-      }
-      .dot.ok {
-        background: var(--wt-color-success);
-      }
-      .dot.attention {
-        background: var(--wt-color-warning);
-      }
-      .dot.stopped {
-        background: var(--wt-color-danger);
-      }
-      .state-words {
-        ${visuallyHiddenStyles}
-      }
-      .name {
-        grid-area: name;
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .words {
-        grid-area: words;
-        overflow-wrap: anywhere;
-      }
-      .line,
-      .detail,
-      .alert,
-      .aside {
-        margin: 0;
-      }
-      .detail,
-      .alert,
-      .aside {
-        font-size: var(--wt-font-size-sm);
-      }
-      .detail,
-      .aside {
-        color: var(--wt-color-text-muted);
-      }
-      .refusal {
-        margin: 0;
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-danger);
-      }
-      .actions {
-        grid-area: actions;
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        align-items: center;
-        justify-content: flex-end;
-      }
-      @container (max-width: 600px) {
-        .rows {
-          grid-template-columns: auto minmax(0, 1fr);
-        }
-        .rows > li {
-          grid-template-areas:
-            "dot name"
-            ". words"
-            ". actions";
-          row-gap: var(--wt-space-1);
-        }
-        .actions {
-          justify-content: flex-start;
-          margin-top: var(--wt-space-1);
-        }
-      }
-      .free,
-      .restart-action,
-      .retry,
-      .clock-check-action {
-        position: relative;
-        display: flex;
-        gap: var(--wt-space-1);
-        align-items: center;
-      }
-      /* Room for the half of its help badge that hangs past its end, help on or off, so the
-         badge never covers a Go to after it and turning help on moves nothing. */
-      .retry:not(:last-child) {
-        margin-inline-end: max(0px, calc(var(--wt-help-badge-target) / 2 - var(--wt-space-2)));
-      }
-      .other {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
-        margin: 0 0 var(--wt-space-4);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin: 0 0 var(--wt-space-4);
-      }
-      .box-network,
-      .box-upgrades,
-      .box-restart {
-        margin: 0 0 var(--wt-space-4);
-      }
-      .box-restart > p {
-        margin: 0 0 var(--wt-space-2);
-        overflow-wrap: anywhere;
-      }
-      .box-network {
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-      .box-network dl {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      .box-network dd {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .box-network dt {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .words a,
-      .box-network a,
-      .box-restart a {
-        color: var(--wt-color-primary-text);
-      }
-      .box-network h2,
-      .box-restart h2 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-      .clock-check p {
-        margin: 0 0 var(--wt-space-2);
-      }
-    `,
+    boxStatusStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
@@ -340,13 +146,19 @@ export class BoxStatusScreen extends LitElement {
   #clockCheckRun = 0;
   /** When the health read now shown arrived, on this device's steady clock. */
   #healthReadAt = 0;
+  #healthError: unknown;
+  #alertsError: unknown;
+  #networkError: unknown;
+  /** The `data-test` of the panel whose Try again had focus as this update began. */
+  #focusedRetry: string | null = null;
 
   // One controller per read: a controller's error callback does not say which query failed.
   readonly #healthQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
+    (error) => {
       if (this.#restartAccepted !== null) this.#restartAccepted.outageSeen = true;
+      this.#healthError = error;
       this.#readFailed("getBoxHealth");
     },
   );
@@ -354,6 +166,9 @@ export class BoxStatusScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
+      this.#networkError = error;
+      // A repeated failure can change only the error, which words the panel and decides whether the page's one panel covers it.
+      this.requestUpdate();
       this.network = null;
       this.networkState = codeOf(error) === "box_host.unavailable" ? "unavailable" : "failed";
       if (this.networkState === "unavailable") this.#networkQueries.release("getBoxNetwork");
@@ -362,7 +177,10 @@ export class BoxStatusScreen extends LitElement {
   readonly #alertQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => this.#readFailed("listAlerts"),
+    (error) => {
+      this.#alertsError = error;
+      this.#readFailed("listAlerts");
+    },
   );
   constructor() {
     super();
@@ -371,7 +189,43 @@ export class BoxStatusScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#networkQueries
+    void this.#watchNetwork();
+    void this.#watchHealth();
+    void this.#watchAlerts();
+  }
+
+  override willUpdate(): void {
+    this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
+  }
+
+  override updated(): void {
+    const panel = this.#focusedRetry;
+    if (panel === null) return;
+    const network = panel === "network-load-error";
+    const stillFailing = network
+      ? this.networkState === "failed"
+      : panel === "alerts-unavailable" && this.failingReads.has("listAlerts");
+    refocusGoneRetry(this.renderRoot, panel, stillFailing);
+  }
+
+  /** Each named read waits for one already in flight, and asks again only if it is still failing. */
+  #retryReads(names: readonly (ReadName | "getBoxNetwork")[]): Promise<unknown> {
+    return Promise.all(
+      names.map(async (name) => {
+        const [queries, watch] =
+          name === "getBoxHealth"
+            ? [this.#healthQueries, () => this.#watchHealth()]
+            : name === "listAlerts"
+              ? [this.#alertQueries, () => this.#watchAlerts()]
+              : [this.#networkQueries, () => this.#watchNetwork()];
+        await queries.settled(name);
+        if (queries.failing(name)) await watch();
+      }),
+    );
+  }
+
+  #watchNetwork(): Promise<void> {
+    return this.#networkQueries
       .watchSent(
         "getBoxNetwork",
         [],
@@ -386,7 +240,10 @@ export class BoxStatusScreen extends LitElement {
         },
       )
       .catch(() => undefined);
-    void this.#healthQueries
+  }
+
+  #watchHealth(): Promise<void> {
+    return this.#healthQueries
       .watch("getBoxHealth", [], (health) => {
         this.health = health;
         this.#healthReadAt = performance.now();
@@ -400,7 +257,10 @@ export class BoxStatusScreen extends LitElement {
         this.#readSucceeded("getBoxHealth");
       })
       .catch(() => undefined);
-    void this.#alertQueries
+  }
+
+  #watchAlerts(): Promise<void> {
+    return this.#alertQueries
       .watch("listAlerts", [], (response) => {
         // The bell shows nothing when the list is not visible.
         this.alerts = response.visible ? response.alerts : [];
@@ -469,18 +329,6 @@ export class BoxStatusScreen extends LitElement {
     );
   }
 
-  /** Asks the box for its time, with the round trip's half as the reading's uncertainty. */
-  async #readBoxTime(): Promise<{ challengeId: string; reading: ClockReading }> {
-    const sentAt = Date.now();
-    const { challengeId, boxAt } = await this.api.clockChallenge();
-    const halfMs = (Date.now() - sentAt) / 2;
-    const deviceAt = sentAt + halfMs;
-    const box = Date.parse(boxAt);
-    // The box refuses a set within the same margin (`agrees`); a confirmation trusts this one.
-    const agrees = Math.abs(deviceAt - box) + halfMs <= AGREE_WITHIN_MS;
-    return { challengeId, reading: { boxAt: box, deviceAt, agrees } };
-  }
-
   #clockRefused(error: unknown): void {
     this.clockCheckError = setRefusal(error);
     this.api.liveData.refresh();
@@ -493,7 +341,7 @@ export class BoxStatusScreen extends LitElement {
     this.clockDone = null;
     this.clockCheckOpen = true;
     try {
-      const { challengeId, reading } = await this.#readBoxTime();
+      const { challengeId, reading } = await readBoxTime(this.api);
       if (run !== this.#clockCheckRun) return;
       if (reading.agrees && this.health?.clock.waiting !== undefined) {
         await this.api.clockConfirm({ challengeId, asShown: true });
@@ -513,7 +361,7 @@ export class BoxStatusScreen extends LitElement {
     this.clockCheckError = "";
     let fresh: ClockReading | null = null;
     try {
-      const { challengeId, reading } = await this.#readBoxTime();
+      const { challengeId, reading } = await readBoxTime(this.api);
       fresh = reading;
       const { stepMs } = await this.api.clockSet({ challengeId, deviceAt: Date.now() });
       this.clockDone = Math.abs(stepMs) > SESSION_IDLE_MS ? "set-sign-in" : "set";
@@ -922,7 +770,7 @@ export class BoxStatusScreen extends LitElement {
     if (health === null) return nothing;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
-    return html`
+    return html`<div class="health">
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
@@ -933,6 +781,7 @@ export class BoxStatusScreen extends LitElement {
               ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
             </p>`
       }
+      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       <ul class="rows">
         ${rows.map((row) => this.#renderRow(row, health))}
       </ul>
@@ -944,10 +793,10 @@ export class BoxStatusScreen extends LitElement {
           : nothing
       }
       ${
-        alertsFailed
-          ? html`<p class="note" data-test="alerts-unavailable">
-              ${t("box_status.alerts_unavailable")}
-            </p>`
+        alertsFailed && !this.#inOutage(this.#alertsError)
+          ? html`<div class="load-error" data-test="alerts-unavailable">
+              ${dashboardReadNotice(this.#alertsError, () => this.#retryReads(["listAlerts"]), t("box_status.alerts_unavailable"))}
+            </div>`
           : nothing
       }
       ${
@@ -969,22 +818,50 @@ export class BoxStatusScreen extends LitElement {
             </p>`
       }
       <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
-    `;
+    </div>`;
   }
 
-  #renderError(): TemplateResult | typeof nothing {
-    // A read's failure never replaces the press's refusal.
-    if (this.actionError !== null)
-      return html`<p class="error" role="alert">
-        ${
-          this.actionError === "node.read_only"
-            ? t("box_status.free_read_only")
-            : codeMessage(this.actionError)
-        }
-      </p>`;
-    if (this.failingReads.has("getBoxHealth"))
-      return html`<p class="error" role="alert">${t("box_status.read_error")}</p>`;
-    return nothing;
+  /** The press's refusal and the page's read panel: a read's failure never replaces the refusal. */
+  #renderError(): TemplateResult {
+    const refused = this.actionError;
+    return html`${
+      refused === null
+        ? nothing
+        : html`<p class="error" role="alert">
+            ${refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused)}
+          </p>`
+    }
+    ${this.#keptUnderPanel() ? nothing : this.#renderPanel(true)}`;
+  }
+
+  #renderPanel(inline: boolean): TemplateResult | typeof nothing {
+    const outage = this.#outage();
+    return outage === undefined && !this.failingReads.has("getBoxHealth")
+      ? nothing
+      : html`<div class="load-error" data-test="load-error">
+          ${dashboardReadNotice(outage ?? this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"), false, inline)}
+        </div>`;
+  }
+
+  /** Whether the rows on screen are from before the box's read failed, so the page's panel floats
+   * over them and they are greyed. */
+  #keptUnderPanel(): boolean {
+    return this.health !== null && this.failingReads.has("getBoxHealth") && !this.#healthPending;
+  }
+
+  /** The first failed read's error when several failed because the box cannot be reached. */
+  #outage(): unknown {
+    const errors = [
+      this.failingReads.has("getBoxHealth") && this.#healthError,
+      this.failingReads.has("listAlerts") && this.#alertsError,
+      this.networkState === "failed" && this.#networkError,
+    ].filter(isUnreachableReadError);
+    return errors.length > 1 ? errors[0] : undefined;
+  }
+
+  /** Whether the page's one panel speaks for a read that failed with this error. */
+  #inOutage(error: unknown): boolean {
+    return isUnreachableReadError(error) && this.#outage() !== undefined;
   }
 
   /** Ends the restarting note at a successful read after one that failed since the box accepted
@@ -1346,11 +1223,15 @@ export class BoxStatusScreen extends LitElement {
       data-test="box-network"
       aria-labelledby="network-title"
     >
-      <h2 id="network-title">${t("box_status.network.title")}</h2>
+      <h2 id="network-title" tabindex="-1">${t("box_status.network.title")}</h2>
       ${
         network === null
           ? this.networkState === "failed"
-            ? html`<p role="status">${t("box_status.network.failed")}</p>`
+            ? this.#inOutage(this.#networkError)
+              ? nothing
+              : html`<div class="load-error" data-test="network-load-error">
+                  ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
+                </div>`
             : this.#networkRead.render("box-network-loading", !this.#healthPending)
           : html`<dl>
                 <dt>${t("box_status.network.wired")}</dt>
@@ -1403,7 +1284,7 @@ export class BoxStatusScreen extends LitElement {
 
   override render(): TemplateResult {
     return html`
-      <h1 class="title">${t("box_status.title")}</h1>
+      <h1 class="title" tabindex="-1">${t("box_status.title")}</h1>
       ${this.#renderError()} ${this.#renderBody()}
       ${
         this.canManageUpgrades
@@ -1435,52 +1316,6 @@ export class BoxStatusScreen extends LitElement {
       ></dashboard-box-wifi-dialog>
     `;
   }
-}
-
-function clockDoneWords(done: "set" | "set-sign-in" | "confirmed"): string {
-  if (done === "confirmed") return t("box_status.clock.admin.confirmed");
-  const set = t("box_status.clock.admin.set.done");
-  return done === "set" ? set : `${set} ${t("box_status.clock.admin.set.sign_in_again")}`;
-}
-
-/** A waiting start's time as it stands, which the box refuses before 28-10-2024; a blocked row
- * does not show it. */
-function offersConfirm(health: BoxHealth, row: PartRow): boolean {
-  return (
-    health.clock.waiting !== undefined &&
-    !clockUnusable(health) &&
-    identityChangeBlocked(row.alerts) === undefined
-  );
-}
-
-/** A clock before 28-10-2024. */
-function clockUnusable(health: BoxHealth): boolean {
-  return health.notices.some((notice) => notice.code === "clock.unusable");
-}
-
-function reasonOf(error: unknown, code: string): string | null {
-  if (codeOf(error) !== code) return null;
-  const reason = (error as { params?: { reason?: unknown } } | null)?.params?.reason;
-  return typeof reason === "string" ? reason : null;
-}
-
-function setRefusalReason(error: unknown): string | null {
-  return reasonOf(error, "clock.set_refused");
-}
-
-function setRefusal(error: unknown): string {
-  const code = codeOf(error);
-  if (code === "clock.set_failed") {
-    const failure = reasonOf(error, code);
-    return failure !== null && Object.hasOwn(SET_FAILURES, failure)
-      ? t(SET_FAILURES[failure as keyof typeof SET_FAILURES])
-      : codeMessage(code);
-  }
-  if (code !== "clock.set_refused") return codeMessage(code);
-  const reason = setRefusalReason(error);
-  return reason !== null && Object.hasOwn(SET_REFUSALS, reason)
-    ? t(SET_REFUSALS[reason as keyof typeof SET_REFUSALS])
-    : codeMessage(code);
 }
 
 declare global {

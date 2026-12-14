@@ -514,7 +514,7 @@ together at a smaller width.
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, give the notice a positioned parent so it floats over
-that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
+that content with a shadow, and grey that content. For a connection failure, `connectionDetail` appears below the bold
 title. On Schedule, Purchases and the till's Department transfers, use the in-page panel for a reload so the retained content's
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
@@ -526,6 +526,9 @@ screen's `wt-top-bar` or `h1`, unless the screen has already moved it. Pass `ret
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
+`dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
+Box status floats that panel itself; the second Dashboard screen that needs a floating panel moves
+the float into `dashboardReadNotice` instead of copying Box status's.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
 Pass the name of the failed read as its failure sentence. The retry callback receives the click
 event. Set the notice's `retrying` argument

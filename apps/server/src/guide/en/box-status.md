@@ -97,9 +97,9 @@ After a send to the tax agency has failed, the **Tax agency** row says how many 
 waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
 **Unsent since** and when the oldest of them was made.
 
-If the alerts could not be read, the page still shows every row and says that a part may look
-fine when it is not. If some checks could not be made, the page says it may not show every
-problem.
+If the alerts could not be loaded, the page still shows every row, though a part may look fine
+when it is not; choose **Try again** to load them. If some checks could not be made, the page says
+it may not show every problem.
 
 ## Set the overnight upgrade hours {#automatic-upgrades}
 
@@ -129,7 +129,7 @@ Acceptance means the request reached the box. **Last change** reports what happe
 running connection; the boot copy is reported separately. A pending or failed boot copy does
 not promise Wi-Fi at the next boot. The card refreshes about once a minute, so the outcome can
 take a couple of minutes to appear. If the request's outcome is unknown, check **Last change**
-before trying again. If a read fails, wait for the next automatic attempt. If the card is
+before trying again. If the network could not be loaded, choose **Try again**. If the card is
 missing, reopen **Box status** to ask the box again.
 
 ## Try the waiting records again {#retry-now}

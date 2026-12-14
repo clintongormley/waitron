@@ -31,6 +31,11 @@ import { dashboardPath } from "../navigation.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -51,6 +56,7 @@ export class AccessRolesScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -103,6 +109,9 @@ export class AccessRolesScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      .load-error {
+        margin-block-end: var(--wt-space-3);
+      }
       .note {
         color: var(--wt-color-text-muted);
       }
@@ -122,7 +131,7 @@ export class AccessRolesScreen extends LitElement {
   );
   @state() private roles: AccessRole[] = [];
   @state() private loaded = false;
-  @state() private loadError = false;
+  @state() private readError: unknown;
   @state() private editing: AccessRole | "new" | null = null;
   @state() private name = "";
   @state() private permissions: string[] = [];
@@ -151,11 +160,8 @@ export class AccessRolesScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
-      this.loadError = true;
-    },
-    () => {
-      this.loadError = false;
+    (error) => {
+      this.readError = error;
     },
   );
 
@@ -176,6 +182,7 @@ export class AccessRolesScreen extends LitElement {
    * closes too. Delete is offered only while the editor's draft is unchanged, so refreshing the
    * editor from the list discards nothing the person typed. */
   override willUpdate(changed: PropertyValues): void {
+    this.#keepRetryFocus();
     const asked = this.deleteAsked;
     if (!(changed.has("roles") || changed.has("busy"))) return;
     if (this.confirmation !== "delete" || asked === null || this.busy) return;
@@ -199,17 +206,28 @@ export class AccessRolesScreen extends LitElement {
       this.renderRoot.querySelector("wt-delete-dialog")!.opener =
         this.renderRoot.querySelector<HTMLElement>("[data-test=create]");
   }
+  private get loadError(): boolean {
+    return this.#queries.failing("listAccessRoles");
+  }
   async #load(): Promise<void> {
-    try {
-      await this.#queries.watch("listAccessRoles", [], (roles) => {
+    await this.#queries
+      .watch("listAccessRoles", [], (roles) => {
         this.roles = roles;
         this.loaded = true;
-        this.loadError = false;
         this.#restoreAddress();
-      });
-    } catch {
-      this.loadError = true;
-    }
+      })
+      .catch(() => {});
+  }
+  async #retry(): Promise<void> {
+    await this.#queries.settled("listAccessRoles");
+    if (this.loadError) await this.#load();
+  }
+  /** The list's Try again sits in the table's own shadow root. */
+  #keepRetryFocus(): void {
+    const active = this.shadowRoot?.activeElement;
+    const retry = active?.localName === "wt-data-table" ? active.shadowRoot?.activeElement : active;
+    if (!this.loadError && retry?.hasAttribute("data-first-read-retry"))
+      this.renderRoot.querySelector("h1")?.focus();
   }
   #draft(): Draft {
     return { name: this.name.trim(), permissions: [...this.permissions].sort() };
@@ -599,6 +617,7 @@ export class AccessRolesScreen extends LitElement {
         }
       </div>
       <h1 tabindex="-1">${role ? accessRoleName(role) : t("access_roles.add")}</h1>
+      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -760,8 +779,7 @@ export class AccessRolesScreen extends LitElement {
     </wt-dialog>`;
   }
   override render() {
-    return html` ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${t("access_roles.load_error")}</p>` : nothing}
-    ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
+    return html` ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
     ${
       this.editing
         ? this.#renderEditor()
@@ -808,6 +826,7 @@ export class AccessRolesScreen extends LitElement {
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}
               .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
               .loading=${!this.loaded && !this.loadError}
+              .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}
               >${this.#savedLinkRefusal.render(
                 this.linkUnavailable ? codeMessage("role.not_found") : null,

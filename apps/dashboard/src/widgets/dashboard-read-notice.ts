@@ -35,13 +35,14 @@ export function dashboardReadNotice(
   retry?: (event: Event) => unknown,
   subject?: string,
   retrying = false,
+  inline = true,
 ) {
   const { message, unreachable } = dashboardReadError(error, subject);
   return firstReadNotice(
     unreachable ? "unreachable" : { failed: message },
     readStateCopy(currentLocale()),
     retry,
-    true,
+    inline,
     retrying,
   );
 }

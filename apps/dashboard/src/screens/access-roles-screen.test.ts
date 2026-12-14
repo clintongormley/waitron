@@ -279,7 +279,9 @@ it("creates a role with the selected permissions, then closes before a failed re
     .poll(() => create.mock.calls)
     .toEqual([[{ name: "Accounts", permissions: ["payment.take", "report.view"] }]]);
   await expect.poll(() => q(el, "editor")).toBeNull();
-  await expect.poll(() => q(el, "load-error")?.textContent).toContain(t("access_roles.load_error"));
+  await expect
+    .poll(() => tablePanel(el)?.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe(t("access_roles.load_error"));
 });
 it("shows labelled areas, disables unheld permissions and falls back to the module ID", async () => {
   const { el } = await mount({}, ["payment.take", "person.admin"]);
@@ -922,3 +924,66 @@ it.each(["en-GB", "es-ES"])(
     expect(rowKeys()).toEqual(["admin"]);
   },
 );
+const tablePanel = (el: AccessRolesScreen) =>
+  el
+    .shadowRoot!.querySelector("wt-data-table")
+    ?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-failed]") ?? null;
+it("shows the failed-load panel in the table below the heading, and Try again loads it with focus on the heading", async () => {
+  setLocale("en-GB");
+  const list = vi.fn().mockRejectedValueOnce({ code: "server.internal" }).mockResolvedValue(roles);
+  const { el } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
+    api: api({ listAccessRoles: list }),
+    viewerPermissions: grants,
+  });
+  const root = el.shadowRoot!;
+  const table = () => root.querySelector("wt-data-table")!;
+  const retry = () =>
+    tablePanel(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  expect(tablePanel(el)!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    t("access_roles.load_error"),
+  );
+  expect(table().shadowRoot!.textContent).not.toContain(t("access_roles.empty"));
+  expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => table().rows.length).toBe(3);
+  expect(tablePanel(el)).toBeNull();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+});
+it("shows the failed-load panel under the editor's heading when its reload fails", async () => {
+  const list = vi.fn().mockResolvedValueOnce(roles).mockRejectedValue({ code: "server.internal" });
+  const { el } = await mount({ listAccessRoles: list });
+  await edit(el, "accounts");
+  q(el, "reload").click();
+  await expect.poll(() => q(el, "editor-load-error")).toBeTruthy();
+  expect(q(el, "editor-load-error").querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    t("access_roles.load_error"),
+  );
+  expect(q(el, "editor-load-error").previousElementSibling?.tagName).toBe("H1");
+});
+it("leaves focus the person moved when the retried list loads", async () => {
+  let answer!: (value: AccessRole[]) => void;
+  const list = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(new Promise<AccessRole[]>((resolve) => (answer = resolve)));
+  const { el } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
+    api: api({ listAccessRoles: list }),
+    viewerPermissions: grants,
+  });
+  const root = el.shadowRoot!;
+  const retry = () =>
+    tablePanel(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => list).toHaveBeenCalledTimes(2);
+  const refresh = root.querySelector<HTMLElement>(".heading .actions wt-button")!;
+  refresh.focus();
+  answer(roles);
+  await expect.poll(() => root.querySelector("wt-data-table")!.rows.length).toBe(3);
+  expect(root.activeElement).toBe(refresh);
+});

@@ -94,14 +94,16 @@ it("shows loading, hides stale observations on failure and recovers independentl
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
   read.mockRejectedValue({ code: "box_host.failed", params: { detail: "PRIVATE" } });
   client.liveData.refresh();
-  await vi.waitFor(() => expect(card(el)?.textContent).toContain("Couldn't read the network"));
+  await vi.waitFor(() =>
+    expect(card(el)?.textContent).toContain("The network could not be loaded"),
+  );
   expect(card(el)!.textContent).not.toContain("192.0.2.8");
   expect(card(el)!.textContent).not.toContain("PRIVATE");
   read.mockResolvedValue({ ...observation, wired: { connected: false, address: null } });
   client.liveData.refresh();
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("Not connected"));
-  expect(card(el)!.textContent).not.toContain("Couldn't read");
-  expect(el.shadowRoot!.querySelector(".error")).not.toBeNull();
+  expect(card(el)!.textContent).not.toContain("could not be loaded");
+  expect(el.shadowRoot!.querySelector("[data-test=load-error]")).not.toBeNull();
 });
 
 it("hides the card when the box cannot report its network", async () => {
@@ -147,7 +149,7 @@ it("closes accepted Join before refresh, keeps acceptance across failed reads, t
   read.mockRejectedValueOnce({ code: "box_host.failed" });
   await userEvent.click(button);
   await expect.poll(() => wifi.shadowRoot!.querySelector("wt-dialog")?.open).toBe(false);
-  await expect.poll(() => card(el)?.textContent).toContain("Couldn't read");
+  await expect.poll(() => card(el)?.textContent).toContain("could not be loaded");
   expect(card(el)!.textContent).toContain("accepted");
   expect(card(el)!.querySelector("[data-test=wifi-scan]")).toBeNull();
   read.mockResolvedValue({
@@ -296,7 +298,7 @@ it("forgets the named saved network, closes before reading the outcome and retai
   const closed = dialogClosed(dialog);
   accepted();
   await closed;
-  await expect.poll(() => card(el)?.textContent).toContain("Couldn't read");
+  await expect.poll(() => card(el)?.textContent).toContain("could not be loaded");
   expect(card(el)!.textContent).toContain("accepted");
   expect(opensAtRefresh.length).toBeGreaterThan(0);
   expect(opensAtRefresh).not.toContain(true);
@@ -361,4 +363,67 @@ it("explains a definite not-saved refusal instead of calling the outcome unknown
     .poll(() => dialog.querySelector("wt-form-actions")?.error)
     .toContain("no longer has this network saved");
   expect(dialog.querySelector("wt-form-actions")?.error).not.toContain("unknown");
+});
+
+it("shows a panel with Try again when the network read fails, and focuses its heading once it loads", async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "box_host.failed" })
+    .mockResolvedValue(observation);
+  const el = await mount(api(read));
+  const retry = () =>
+    card(el)?.querySelector<HTMLElement>("[data-test=network-load-error] [data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  expect(card(el)!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    "The network could not be loaded.",
+  );
+  const panel = card(el)!.querySelector("[data-test=network-load-error]")!;
+  expect(getComputedStyle(panel).marginBlockEnd).not.toBe("0px");
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(retry()).toBeFalsy();
+  expect(document.activeElement).not.toBe(document.body);
+  expect(el.shadowRoot!.activeElement).toBe(card(el)!.querySelector("h2"));
+});
+
+it("leaves focus the person moved when the retried network loads", async () => {
+  let answer!: (value: BoxNetwork) => void;
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "box_host.failed" })
+    .mockReturnValueOnce(new Promise<BoxNetwork>((resolve) => (answer = resolve)))
+    .mockResolvedValue(observation);
+  const el = await mount(api(read));
+  const retry = () =>
+    card(el)?.querySelector<HTMLElement>("[data-test=network-load-error] [data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => read).toHaveBeenCalledTimes(2);
+  el.requestUpdate();
+  await el.updateComplete;
+  const guide = card(el)!.querySelector<HTMLElement>("a")!;
+  guide.focus();
+  answer(observation);
+  await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
+  expect(el.shadowRoot!.activeElement).toBe(guide);
+});
+
+it("moves focus from the network's Try again to the page heading when the box turns out to have no network to show", async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "box_host.failed" })
+    .mockRejectedValue({ code: "box_host.unavailable", params: { reason: "unsupported" } });
+  const el = await mount(api(read));
+  const retry = () =>
+    card(el)?.querySelector<HTMLElement>("[data-test=network-load-error] [data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => card(el)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
 });
