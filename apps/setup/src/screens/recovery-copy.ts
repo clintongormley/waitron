@@ -1,9 +1,8 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { shortNodeId } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   SetupApi,
   type ApiError,
@@ -28,12 +27,14 @@ interface StagedCopy {
 export class SetupRecoveryCopy extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
         margin-block: var(--wt-space-4);
       }
       section {
+        margin-block-start: var(--wt-space-4);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-4);
@@ -428,7 +429,21 @@ export class SetupRecoveryCopy extends LitElement {
             ? "shell.cloud.other_version"
             : "shell.restore.other_version",
     } as const;
-    return html` ${
+    const refusal =
+      this.error === undefined ||
+      this.error === "namedKey" ||
+      (this.cloudPointId !== undefined && this.error === "key")
+        ? ""
+        : t(errors[this.error]);
+    return html`${formMessage(refusal)}
+      <wt-button
+        data-test="preview"
+        variant="secondary"
+        ?disabled=${!this.#canReview || this.busy || this.reviewDisabled}
+        ?loading=${this.busy}
+        @click=${() => void this.#review()}
+        >${t("restore.preview_action")}</wt-button
+      >${
         preview === undefined
           ? nothing
           : html` <section aria-label=${t("restore.preview_heading")} data-test="selected-copy">
@@ -482,19 +497,7 @@ export class SetupRecoveryCopy extends LitElement {
                 .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
               ></setup-recovery-allocation>
             </section>`
-      }
-      <wt-form-actions
-        .error=${this.error === undefined || this.error === "namedKey" || (this.cloudPointId !== undefined && this.error === "key") ? "" : t(errors[this.error])}
-      >
-        <wt-button
-          data-test="preview"
-          variant=${this.#canReview ? "primary" : "secondary"}
-          ?disabled=${!this.#canReview || this.busy || this.reviewDisabled}
-          ?loading=${this.busy}
-          @click=${() => void this.#review()}
-          >${t("restore.preview_action")}</wt-button
-        >
-      </wt-form-actions>`;
+      }`;
   }
 }
 

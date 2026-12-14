@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
+  reviewRefusalOf,
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
@@ -139,6 +140,16 @@ it("keeps the review and the staged copy when the same file is named again as a 
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
 });
 
+it("draws Review backup as an outlined button on its own, never in a button row", async () => {
+  const { el } = await mounted();
+  const review = el.shadowRoot!.querySelector("[data-test=preview]")!;
+  expect(review.getAttribute("variant")).toBe("secondary");
+  expect(review.closest("wt-form-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  const panel = el.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+  expect(review.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("changing only the drive of the chosen file discards the review", async () => {
   const { el } = await mounted();
   el.file = { ...driveChoice(DRIVE_BACKUP), drive: "sdc1" };
@@ -160,15 +171,7 @@ it.each([
   el.masterKey = "key";
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await expect
-    .poll(
-      () =>
-        (
-          el.shadowRoot!.querySelector("wt-form-actions") as
-            (HTMLElement & { error: string }) | null
-        )?.error,
-    )
-    .toBe(t(words));
+  await expect.poll(() => reviewRefusalOf(el)).toBe(t(words));
   expect(fields.at(-1)).toBe("file");
 });
 
@@ -407,15 +410,13 @@ it.each([
     el.addEventListener("preview-refusal", (event) =>
       fields.push((event as CustomEvent<{ field?: string }>).detail.field),
     );
-    const actions = () =>
-      el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string };
     await expect(prepare()(request())).rejects.toMatchObject({ code });
     await el.updateComplete;
-    expect(actions().error).toBe(t(words));
+    expect(reviewRefusalOf(el)).toBe(t(words));
     expect(fields).toEqual(["file"]);
     await prepare()(request());
     await el.updateComplete;
-    expect(actions().error).toBe("");
+    expect(reviewRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file", undefined]);
   },
 );
@@ -428,14 +429,10 @@ it("explains an interrupted staging request and clears the message after retry",
     code: "restore.connection_interrupted",
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-    t("shell.restore.connection_interrupted"),
-  );
+  expect(reviewRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
   await prepare()(request());
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).not.toContain(
-    t("shell.restore.connection_interrupted"),
-  );
+  expect(reviewRefusalOf(el)).toBe("");
 });
 
 it.each(["invalid", "unsupported"])(
@@ -453,13 +450,7 @@ it.each(["invalid", "unsupported"])(
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await expect
-      .poll(
-        () =>
-          (
-            el.shadowRoot!.querySelector("wt-form-actions") as
-              (HTMLElement & { error: string }) | null
-          )?.error,
-      )
+      .poll(() => reviewRefusalOf(el))
       .toBe(
         reason === "unsupported"
           ? "This backup uses an unsupported format."
@@ -521,15 +512,7 @@ it.each([
     choose(el);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await expect
-      .poll(
-        () =>
-          (
-            el.shadowRoot!.querySelector("wt-form-actions") as
-              (HTMLElement & { error: string }) | null
-          )?.error,
-      )
-      .toBe(words);
+    await expect.poll(() => reviewRefusalOf(el)).toBe(words);
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   },
 );
@@ -552,13 +535,7 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await expect
-    .poll(
-      () =>
-        (
-          el.shadowRoot!.querySelector("wt-form-actions") as
-            (HTMLElement & { error: string }) | null
-        )?.error,
-    )
+    .poll(() => reviewRefusalOf(el))
     .toBe(
       "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
     );

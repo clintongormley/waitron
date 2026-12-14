@@ -7,20 +7,41 @@ export function oldBoxProblem(): string {
   return t("old_box.problem");
 }
 
-/** The question's own look; a screen adds it beside `tickListStyles`. */
+/**
+ * The look of the restore page's confirmation part, the "Before you restore" heading and the
+ * old-box question; a screen adds it beside `tickListStyles`. A heading focused from code is not
+ * a control, so it shows no ring however focus reached it.
+ */
 export const oldBoxStyles = css`
+  .confirm-heading {
+    margin: var(--wt-space-5) 0 var(--wt-space-2);
+    font-size: var(--wt-font-size-lg);
+  }
+  .confirm-heading[tabindex="-1"]:focus {
+    outline: none;
+  }
+  .confirm-heading.before-restore {
+    margin-block-start: var(--wt-space-6);
+  }
   .old-box-question {
     margin-block-end: var(--wt-space-5);
     scroll-margin-block-start: var(--wt-space-2);
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
-  .old-box-question h2 {
-    margin: var(--wt-space-5) 0 var(--wt-space-2);
-    font-size: var(--wt-font-size-lg);
+  .old-box-question p {
+    margin: 0 0 var(--wt-space-2);
   }
 `;
 
-/** What the box found, for the page's red line; null when it asked nothing. */
+/** The heading over the page's I confirm tick. */
+export function beforeRestoreHeading(): TemplateResult {
+  const heading = t("restore.before");
+  return html`<h2 class="confirm-heading before-restore" data-test="before-restore">
+    ${heading}
+  </h2>`;
+}
+
+/** What the box found, the question's lead sentence; null when it asked nothing. */
 export function oldBoxSentence(opts: {
   liveSince: string | undefined;
   liveUnknown: boolean;
@@ -38,9 +59,8 @@ export function oldBoxSentence(opts: {
  * The server refused because the old server may still be writing to its bucket
  * (`restore.stream_source_live` with a time, `liveSince`) or because that could not be checked
  * (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time;
- * `liveUnknown`). Renders the one required tick that lets the
- * owner go on; nothing when neither is set. What the box found goes on the screen's red line
- * (`oldBoxSentence`). The calling screen includes `tickListStyles`.
+ * `liveUnknown`). Renders the heading, what the box found and the one required tick that lets
+ * the owner go on; nothing when neither is set. The calling screen includes `tickListStyles`.
  */
 export function oldBoxQuestion(opts: {
   liveSince: string | undefined;
@@ -55,7 +75,8 @@ export function oldBoxQuestion(opts: {
   if (opts.liveSince === undefined && !opts.liveUnknown) return nothing;
   const heading = t("old_box.heading");
   return html`<div class="old-box-question">
-    <h2 tabindex="-1" data-test="old-box-heading">${heading}</h2>
+    <h2 class="confirm-heading" tabindex="-1" data-test="old-box-heading">${heading}</h2>
+    <p data-test="old-box-reason">${oldBoxSentence(opts)}</p>
     ${tickGroup({
       name: "old-server-gone",
       inputIdPrefix: "old-box-",
@@ -120,12 +141,11 @@ export function focusOldBoxQuestion(root: ShadowRoot): void {
 }
 
 /**
- * Which answer a screen's red line gives while the question shows: what the box found, until a
- * press, or a refusal, made while the question showed has an answer of its own.
+ * Tracks, for a screen, whether a press was made since the question last appeared, and focuses
+ * the question once when it appears unless a refusal arrived with it.
  */
 export class OldBoxLine {
   #shown = false;
-  #answered = false;
   #pressed = false;
   #appeared = false;
 
@@ -133,28 +153,17 @@ export class OldBoxLine {
   sync(shown: boolean, refused: boolean): void {
     const appeared = shown && !this.#shown;
     this.#shown = shown;
-    if (appeared) {
-      this.#answered = false;
-      this.#pressed = false;
-    }
-    if (shown && refused) this.#answered = true;
-    this.#appeared ||= appeared && !this.#answered;
+    if (appeared) this.#pressed = false;
+    this.#appeared ||= appeared && !refused;
   }
 
   press(): void {
-    if (!this.#shown) return;
-    this.#answered = true;
-    this.#pressed = true;
+    if (this.#shown) this.#pressed = true;
   }
 
   /** Whether a press was made since the question last appeared; an earlier press never marks its tick. */
   get pressed(): boolean {
     return this.#pressed;
-  }
-
-  /** The red line: `sentence` while the question shows and nothing newer answers. */
-  line<T>(sentence: TemplateResult | string | null, other: T): T | TemplateResult | string {
-    return this.#shown && (!this.#answered || !other) && sentence !== null ? sentence : other;
   }
 
   /** Call from `updated`: focuses the question once after it appeared. */

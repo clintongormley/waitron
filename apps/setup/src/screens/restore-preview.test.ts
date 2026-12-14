@@ -10,6 +10,7 @@ import {
   cleanupWidgets,
   driveChoice,
   mountWidget,
+  reviewRefusalOf,
   stubRestoreDrives,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
@@ -214,10 +215,7 @@ it("refuses a filing backup that holds no master key beside the review action, o
   );
   await fill(el);
   review(el);
-  const refusal = () =>
-    child(el)!
-      .shadowRoot!.querySelector("wt-form-actions")!
-      .shadowRoot!.querySelector("[data-error]")?.textContent;
+  const refusal = () => reviewRefusalOf(child(el)!);
   await vi.waitFor(() =>
     expect(refusal()).toBe("This backup holds no master key, so it cannot be restored."),
   );
@@ -331,9 +329,7 @@ it("shows a refusal beside the review action and allows another attempt", async 
   await fill(el);
   review(el);
   await vi.waitFor(() =>
-    expect(
-      child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent,
-    ).toContain("The master key was not accepted."),
+    expect(reviewRefusalOf(child(el)!)).toBe("The master key was not accepted."),
   );
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=master-key]")!.error,
@@ -371,12 +367,9 @@ it.each(["en-GB", "es-ES"])(
     );
     await fill(el);
     review(el);
-    await vi.waitFor(() => {
-      const actions = child(el)!.shadowRoot!.querySelector("wt-form-actions")!;
-      expect(actions.shadowRoot!.querySelector("[data-error]")?.textContent).toContain(
-        t("shell.restore.archive_resource_limit"),
-      );
-    });
+    await vi.waitFor(() =>
+      expect(reviewRefusalOf(child(el)!)).toBe(t("shell.restore.archive_resource_limit")),
+    );
     expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
   },
 );
@@ -385,7 +378,7 @@ it("explains an interrupted review and keeps the selected file for retry", async
   await fill(el);
   review(el);
   await expect
-    .poll(() => child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent)
-    .toContain(t("shell.restore.connection_interrupted"));
+    .poll(() => reviewRefusalOf(child(el)!))
+    .toBe(t("shell.restore.connection_interrupted"));
   expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
 });

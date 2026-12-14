@@ -76,6 +76,33 @@ it("draws nothing when the box asked nothing", () => {
   expect(oldBoxSentence({ liveSince: undefined, liveUnknown: false })).toBeNull();
 });
 
+it.each([
+  [
+    { liveSince: "2026-12-12T19:14:00.000Z", liveUnknown: false },
+    `The old box wrote to its backup location at ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
+  ],
+  [
+    { liveSince: undefined, liveUnknown: true },
+    "The box could not check whether the old box still writes to its backup location.",
+  ],
+])("reads heading, then what the box found, then the tick (%o)", (opts, sentence) => {
+  const host = mount({ ...opts, invalid: false });
+  const block = host.querySelector(".old-box-question")!;
+  const parts = [...block.children].map((child) =>
+    child.matches("h2")
+      ? "heading"
+      : child.matches("p[data-test=old-box-reason]")
+        ? "reason"
+        : child.matches(".tick-list")
+          ? "tick"
+          : child.localName,
+  );
+  expect(parts).toEqual(["heading", "reason", "tick"]);
+  expect(text(block.querySelector("[data-test=old-box-reason]")!)).toBe(sentence);
+  const time = block.querySelector("[data-test=old-box-reason] time");
+  expect(time?.getAttribute("datetime") ?? null).toBe(opts.liveSince ?? null);
+});
+
 it("names the time in the page's date format, without the ISO time", () => {
   const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
   const { text: sentence, time } = drawn({ liveSince, liveUnknown: false });
@@ -105,8 +132,9 @@ it("gives the tick its reason and no instruction", async () => {
   expect(text(host.querySelector("#old-box-gone-description")!)).toBe(
     "If two boxes sell, it cannot be undone.",
   );
+  const row = host.querySelector(".tick-list")!;
   expect(host.textContent).not.toContain("Switch it off for good");
-  expect(host.textContent).not.toContain("backup location");
+  expect(row.textContent).not.toContain("backup location");
   await expect
     .element(page.getByRole("checkbox", { name: "The old box is switched off for good." }))
     .toHaveAccessibleDescription("If two boxes sell, it cannot be undone.");

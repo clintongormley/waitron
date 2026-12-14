@@ -63,6 +63,7 @@ export const restoreEn = {
   "restore.drive.failed": "The box could not read its USB drives.",
   "restore.drive.list_failed": "Request unsuccessful, please try again.",
   "restore.master_key_missing": "Enter the master key.",
+  "restore.before": "Before you restore",
   "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore.acknowledge_help": "A backup may be older than a box that is still running.",
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
@@ -251,6 +252,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.drive.failed": "El servidor no ha podido leer las memorias USB.",
   "restore.drive.list_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
+  "restore.before": "Antes de restaurar",
   "restore.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore.acknowledge_help":
@@ -447,6 +449,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.drive.failed": "El servidor no ha pogut llegir les unitats USB.",
   "restore.drive.list_failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",
+  "restore.before": "Abans de restaurar",
   "restore.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":

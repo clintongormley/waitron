@@ -39,6 +39,7 @@ import {
   REVIEWED_PREVIEW,
   enterRecoveryDetails,
   reviewBackup,
+  reviewRefusalOf,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -5015,13 +5016,14 @@ describe("restoring a backup file whose old server may still be running", () => 
       )!;
       await actions.updateComplete;
       const row = actions.getBoundingClientRect();
-      const line = actions.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+      expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
+      const reason = root.querySelector("[data-test=old-box-reason]")!.getBoundingClientRect();
       const block = root.querySelector(".old-box-question")!.getBoundingClientRect();
       expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      expect(reason.top).toBeGreaterThanOrEqual(heading.getBoundingClientRect().bottom);
+      expect(reason.bottom).toBeLessThanOrEqual(row.top);
       expect(block.bottom).toBeLessThanOrEqual(row.top);
       expect(row.bottom).toBeLessThanOrEqual(innerHeight);
-      expect(line.top).toBeGreaterThanOrEqual(row.top);
-      expect(line.bottom).toBeLessThanOrEqual(innerHeight);
 
       root.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await screen.updateComplete;
@@ -7348,6 +7350,9 @@ describe("a recovery request refused because another setup holds the server", ()
           ...(node.shadowRoot ? errors(node.shadowRoot) : []),
           ...(node.localName === "wt-form-actions"
             ? [(node as HTMLElement & { error: string }).error]
+            : []),
+          ...(node.localName === "setup-recovery-copy"
+            ? [reviewRefusalOf(node as HTMLElement)]
             : []),
         ]);
       await vi.waitFor(() => expect(errors(host.shadowRoot!)).toContain(words));

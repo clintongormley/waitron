@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { localTime, setLocale } from "../i18n/t.js";
 import {
+  CONFIRMATION_ORDER,
   cleanupWidgets,
+  confirmationOrder,
   mountWidget,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
@@ -46,6 +48,9 @@ async function bottomElement(el: SetupCloudRestoreScreen): Promise<HTMLElement |
 async function bottomOf(el: SetupCloudRestoreScreen): Promise<string> {
   return (await bottomElement(el))?.textContent?.trim() ?? "";
 }
+/** What the box found, drawn under the old-box question's heading; null when it asks nothing. */
+const reasonOf = (el: SetupCloudRestoreScreen): string | null =>
+  q(el, "[data-test=old-box-reason]")?.textContent?.replace(/\s+/g, " ").trim() ?? null;
 /** The messages shown under the fields, in page order. */
 function fieldMessages(el: SetupCloudRestoreScreen): string[] {
   return [...el.shadowRoot!.querySelectorAll(".error[id$='-error']")].map((p) =>
@@ -439,7 +444,7 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
   });
 
-  it("when the question appears the red line holds the box's sentence and the tick shows no error", async () => {
+  it("when the question appears the red line is empty, the reason sits under the heading and the tick shows no error", async () => {
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       view: approvedView(),
     });
@@ -455,12 +460,11 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     el.busy = false;
     el.liveSince = liveSince;
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
     );
-    expect((await bottomElement(el))!.querySelector<HTMLTimeElement>("time")!.dateTime).toBe(
-      liveSince,
-    );
+    expect(await bottomOf(el)).toBe("");
+    expect(q(el, "[data-test=old-box-reason] time")!.getAttribute("datetime")).toBe(liveSince);
     expect(fieldMessages(el)).toEqual([]);
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
@@ -472,6 +476,9 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
       "Confirm that the old box is switched off for good.",
     );
     expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(reasonOf(el)).toBe(
+      `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
+    );
   });
 
   it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
@@ -509,9 +516,10 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([]);
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
     expect(restore().disabled).toBe(false);
   });
 
@@ -523,9 +531,10 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     });
     const listener = vi.fn();
     host.addEventListener("cloud-restore-action", listener);
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       `El servidor anterior escribió en su ubicación de la copia de seguridad el ${localTime("2026-09-23T11:58:00.000Z", "absolute")}.`,
     );
+    expect(await bottomOf(el)).toBe("");
     await tick(el, "[data-test=acknowledge]");
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -593,9 +602,10 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     });
     const listener = vi.fn();
     host.addEventListener("cloud-restore-action", listener);
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
     await tick(el, "[data-test=old-box-gone]");
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -642,14 +652,54 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(acknowledge.required).toBe(true);
     expect(acknowledge.name).toBe("no-running-server");
     expect(acknowledge.hasAttribute("aria-invalid")).toBe(false);
-    expect(acknowledge.hasAttribute("aria-describedby")).toBe(false);
+    expect(acknowledge.getAttribute("aria-describedby")).toBe("acknowledge-description");
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM]);
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(acknowledge.getAttribute("aria-invalid")).toBe("true");
-    expect(acknowledge.getAttribute("aria-describedby")).toBe("acknowledge-error");
+    expect(acknowledge.getAttribute("aria-describedby")).toBe(
+      "acknowledge-description acknowledge-error",
+    );
     expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
+  });
+
+  it("puts Review backup above Before you restore and its tick, and the old-box question last", async () => {
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+      liveUnknown: true,
+    });
+    expect(confirmationOrder(el.shadowRoot!)).toEqual(CONFIRMATION_ORDER);
+    expect(q(el, "[data-test=before-restore]")!.textContent!.trim()).toBe("Before you restore");
+  });
+
+  it("says that later changes are lost on the I confirm tick's grey line, not in a note", async () => {
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+    });
+    expect(q(el, "#acknowledge-description")!.textContent!.trim()).toBe(
+      "Later changes will not be in this restored venue.",
+    );
+    expect(q(el, ".warning")).toBeNull();
+    expect(
+      [...el.shadowRoot!.querySelectorAll("p, small")].filter((p) =>
+        p.textContent!.includes("Later changes"),
+      ),
+    ).toEqual([q(el, "#acknowledge-description")]);
+  });
+
+  it("makes Restore the page's only filled button", async () => {
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view: approvedView(),
+    });
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
+    const copy = q(el, "setup-recovery-copy")!;
+    const filled = [
+      ...el.shadowRoot!.querySelectorAll("wt-button"),
+      ...copy.shadowRoot!.querySelectorAll("wt-button"),
+    ].filter((button) => button.getAttribute("variant") === "primary");
+    expect(filled.map((button) => button.getAttribute("data-test"))).toEqual(["restore"]);
   });
 
   it("reads the I confirm sentence once: no group title repeats it", async () => {
@@ -676,7 +726,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(ack.getAttribute("aria-invalid")).toBe("true");
-    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-error");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
     expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
   });
 
@@ -697,15 +747,16 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(q(el, "#acknowledge-error")).toBeNull();
     const acknowledge = q(el, "[data-test=acknowledge]")!;
     expect(acknowledge.hasAttribute("aria-invalid")).toBe(false);
-    expect(acknowledge.hasAttribute("aria-describedby")).toBe(false);
+    expect(acknowledge.getAttribute("aria-describedby")).toBe("acknowledge-description");
     await tick(el, "[data-test=acknowledge]", false);
     await tick(el, "[data-test=old-box-gone]");
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM]);
     await tick(el, "[data-test=acknowledge]");
     expect(fieldMessages(el)).toEqual([]);
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("says only what the box found and leaves Restore working before the first press", async () => {
@@ -713,9 +764,10 @@ describe("Cloud restore screen listing what is still unanswered", () => {
       view: approvedView(),
       liveUnknown: true,
     });
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
     expect(fieldMessages(el)).toEqual([]);
     expect(q(el, "wt-form-error-summary")).toBeNull();
     expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(false);
@@ -778,9 +830,10 @@ describe("Cloud restore screen showing the server's refusal of a detail", () => 
     await tick(el, "[data-test=old-box-gone]");
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("shows a second old-server refusal after the owner dropped the first", async () => {

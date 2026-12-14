@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { localTime, setLocale } from "../i18n/t.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
+  CONFIRMATION_ORDER,
   cleanupWidgets,
+  confirmationOrder,
+  reviewRefusalOf,
   enterBucket,
   REVIEWED_BUCKET,
   mountWidget,
@@ -48,12 +51,11 @@ async function bottomOf(el: SetupRestoreBucketScreen): Promise<string> {
 async function reviewLineOf(el: SetupRestoreBucketScreen): Promise<string> {
   const copy = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "setup-recovery-copy")!;
   await copy.updateComplete;
-  const actions = copy.shadowRoot!.querySelector<
-    HTMLElement & { updateComplete: Promise<unknown> }
-  >("wt-form-actions")!;
-  await actions.updateComplete;
-  return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
+  return reviewRefusalOf(copy);
 }
+/** What the box found, drawn under the old-box question's heading; null when it asks nothing. */
+const reasonOf = (el: SetupRestoreBucketScreen): string | null =>
+  q(el, "[data-test=old-box-reason]")?.textContent?.replace(/\s+/g, " ").trim() ?? null;
 /** Presses Review backup with the box refusing it with `error`; returns once the question shows. */
 async function reviewRefusedWith(el: SetupRestoreBucketScreen, error: object): Promise<void> {
   const copy = q<HTMLElement & { api: object; updateComplete: Promise<unknown> }>(
@@ -146,11 +148,11 @@ describe("SetupRestoreBucketScreen", () => {
     const star = ack.closest("label")!.querySelector(".required")!;
     expect(star.textContent).toBe("*");
     expect(star.getAttribute("aria-hidden")).toBe("true");
-    expect(ack.hasAttribute("aria-describedby")).toBe(false);
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description");
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(ack.getAttribute("aria-invalid")).toBe("true");
-    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-error");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
     expect(q(el, "#acknowledge-error")!.textContent).toBe(
       "Confirm that no other running box has newer data.",
     );
@@ -244,10 +246,41 @@ describe("SetupRestoreBucketScreen", () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveUnknown: true,
     });
-    expect(await bottomOf(el)).toBe(
+    expect(reasonOf(el)).toBe(
       "The box could not check whether the old box still writes to its backup location.",
     );
+    expect(await bottomOf(el)).toBe("");
     expect(q(el, "[data-test=old-box-gone]")).not.toBeNull();
+  });
+
+  it("puts Review backup above Before you restore and its tick, and the old-box question last", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+      liveUnknown: true,
+    });
+    expect(confirmationOrder(el.shadowRoot!)).toEqual(CONFIRMATION_ORDER);
+    expect(q(el, "[data-test=before-restore]")!.textContent!.trim()).toBe("Before you restore");
+  });
+
+  it("gives the I confirm tick its reason on the grey line", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    expect(q(el, "#acknowledge-description")!.textContent!.trim()).toBe(
+      "A backup may be older than a box that is still running.",
+    );
+    expect(q(el, "[data-test=acknowledge]")!.getAttribute("aria-describedby")).toBe(
+      "acknowledge-description",
+    );
+  });
+
+  it("makes Restore the page's only filled button", async () => {
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
+    fillBucket(el);
+    await el.updateComplete;
+    const copy = q(el, "setup-recovery-copy")!;
+    const filled = [
+      ...el.shadowRoot!.querySelectorAll("wt-button"),
+      ...copy.shadowRoot!.querySelectorAll("wt-button"),
+    ].filter((button) => button.getAttribute("variant") === "primary");
+    expect(filled.map((button) => button.getAttribute("data-test"))).toEqual(["restore"]);
   });
 
   it("moves focus to the old-box question when it appears", async () => {
@@ -257,7 +290,7 @@ describe("SetupRestoreBucketScreen", () => {
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
   });
 
-  it("when the question appears at Review the red line holds the box's sentence and the tick shows no error", async () => {
+  it("when the question appears at Review the red line is empty, the reason sits under the heading and the tick shows no error", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {});
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -278,9 +311,9 @@ describe("SetupRestoreBucketScreen", () => {
     await copy.updateComplete;
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
-    expect(await bottomOf(el)).toBe(
-      `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
-    );
+    const sentence = `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`;
+    expect(await bottomOf(el)).toBe("");
+    expect(reasonOf(el)).toBe(sentence);
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
@@ -292,6 +325,7 @@ describe("SetupRestoreBucketScreen", () => {
       "Confirm that the old box is switched off for good.",
     );
     expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(reasonOf(el)).toBe(sentence);
   });
 
   it("when the question appears at Review an earlier press's field errors stay", async () => {
@@ -332,7 +366,8 @@ describe("SetupRestoreBucketScreen", () => {
     fillBucket(el);
     await el.updateComplete;
     await reviewRefusedWith(el, error);
-    expect(await bottomOf(el)).toBe(sentence);
+    expect(reasonOf(el)).toBe(sentence);
+    expect(await bottomOf(el)).toBe("");
     expect(await reviewLineOf(el)).toBe("");
   });
 
@@ -405,9 +440,9 @@ describe("SetupRestoreBucketScreen", () => {
       "setup-restore-bucket-screen",
       { liveSince: "2026-09-23T11:58:00.000Z" },
     );
-    expect(await bottomOf(el)).toBe(
-      `The old box wrote to its backup location at ${localTime("2026-09-23T11:58:00.000Z", "absolute")}.`,
-    );
+    const sentence = `The old box wrote to its backup location at ${localTime("2026-09-23T11:58:00.000Z", "absolute")}.`;
+    expect(reasonOf(el)).toBe(sentence);
+    expect(await bottomOf(el)).toBe("");
     fillBucket(el);
     tick(el, "[data-test=acknowledge]");
     await el.updateComplete;
@@ -418,6 +453,7 @@ describe("SetupRestoreBucketScreen", () => {
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual(["Confirm that the old box is switched off for good."]);
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
+    expect(reasonOf(el)).toBe(sentence);
     expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("true");
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(
       "Confirm that the old box is switched off for good.",
@@ -479,20 +515,19 @@ describe("SetupRestoreBucketScreen", () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveSince: "not a time",
     });
-    expect(await bottomOf(el)).toBe("The old box wrote to its backup location at not a time.");
+    expect(reasonOf(el)).toBe("The old box wrote to its backup location at not a time.");
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("shows a readable time without the exact one beside it", async () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
-    const line = await bottomOf(el);
+    const line = reasonOf(el)!;
     expect(line).toContain(localTime("2026-09-23T11:58:00.000Z", "absolute")!);
     expect(line).toContain("2026");
     expect(line).not.toContain("2026-09-23T11:58:00.000Z");
-    const time = q(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLTimeElement>(
-      "[data-error] time",
-    )!;
+    const time = q<HTMLTimeElement>(el, "[data-test=old-box-reason] time")!;
     expect(time.dateTime).toBe("2026-09-23T11:58:00.000Z");
     expect(time.textContent).toBe(localTime("2026-09-23T11:58:00.000Z", "absolute"));
   });
@@ -746,12 +781,13 @@ describe("SetupRestoreBucketScreen", () => {
   });
 
   describe("messages above Restore (design-system.md, Forms)", () => {
-    it("says only what the box found and leaves Restore working before the first press", async () => {
+    it("says nothing above Restore, the reason under its heading, and leaves Restore working before the first press", async () => {
       const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
         venue: VENUE,
         liveUnknown: true,
       });
-      expect(await bottomOf(el)).toBe(
+      expect(await bottomOf(el)).toBe("");
+      expect(reasonOf(el)).toBe(
         "The box could not check whether the old box still writes to its backup location.",
       );
       expect(fieldMessages(el)).toEqual([]);
@@ -832,8 +868,8 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
       ...Array<string>(4).fill(
         "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
       ),
-      "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
       "Confirma que este es tu negocio.",
+      "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
     ]);
     const key = el.shadowRoot!.querySelector("wt-master-key-input")!;
     expect(key.attempted).toBe(true);

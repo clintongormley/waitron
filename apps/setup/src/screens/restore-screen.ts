@@ -26,8 +26,8 @@ import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
   OldBoxLine,
+  beforeRestoreHeading,
   oldBoxQuestion,
-  oldBoxSentence,
   oldBoxStyles,
   revealOldBoxTick,
 } from "./old-box-question.js";
@@ -297,26 +297,20 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
-    const bottom = this.#oldBoxLine.line(
-      oldBoxSentence({
-        liveSince: this.#askingOldBox ? this.liveSince : undefined,
-        liveUnknown: this.#askingOldBox && this.liveUnknown,
-      }),
-      bottomMessage(
-        this.feedback.shows("refusal") && this.invalidField === undefined
-          ? (this.errorMessage ?? null)
-          : null,
-        invalidFieldsMessage(
-          [
-            fileError,
-            keyError,
-            this.feedback.attempted && !this.acknowledged,
-            this.#oldBoxMarked,
-            refused !== undefined && refused !== "file" && refused !== "masterKey",
-          ].filter(Boolean).length + this.recoveryInvalidCount,
-        ),
-        this.reviewNeeded ? t("restore.review_first") : null,
+    const bottom = bottomMessage(
+      this.feedback.shows("refusal") && this.invalidField === undefined
+        ? (this.errorMessage ?? null)
+        : null,
+      invalidFieldsMessage(
+        [
+          fileError,
+          keyError,
+          this.feedback.attempted && !this.acknowledged,
+          this.#oldBoxMarked,
+          refused !== undefined && refused !== "file" && refused !== "masterKey",
+        ].filter(Boolean).length + this.recoveryInvalidCount,
       ),
+      this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
       <h1>${t("restore.heading")}</h1>
@@ -389,6 +383,7 @@ export class SetupRestoreScreen extends LitElement {
           this.previewKeyName = refusedKeyName(event.detail.cause);
         }}
       ></setup-recovery-copy>
+      ${beforeRestoreHeading()}
       ${tickGroup({
         name: "no-running-server",
         inputIdPrefix: "",

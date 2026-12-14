@@ -28,8 +28,8 @@ import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
   OldBoxLine,
+  beforeRestoreHeading,
   oldBoxQuestion,
-  oldBoxSentence,
   oldBoxStyles,
   revealOldBoxTick,
 } from "./old-box-question.js";
@@ -60,10 +60,6 @@ export class SetupCloudRestoreScreen extends LitElement {
         font-size: var(--wt-font-size-xl);
         letter-spacing: var(--wt-space-1);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .warning {
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
-        padding: var(--wt-space-2) var(--wt-space-4);
       }
       fieldset {
         display: grid;
@@ -291,24 +287,21 @@ export class SetupCloudRestoreScreen extends LitElement {
           : this.feedback.attempted && this.masterKey === ""
             ? t("restore.master_key_missing")
             : undefined;
-    const bottom = this.#oldBoxLine.line(
-      oldBoxSentence({ liveSince: this.liveSince, liveUnknown: this.liveUnknown }),
-      bottomMessage(
-        this.#shows(this.invalidField)
-          ? null
-          : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
-        approved
-          ? invalidFieldsMessage(
-              [
-                keyError,
-                acknowledgeInvalid,
-                refused === "oldBoxGone" || this.#oldBoxMarked,
-                refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
-              ].filter(Boolean).length + this.recoveryInvalidCount,
-            )
-          : "",
-        approved && this.reviewNeeded ? t("restore.review_first") : null,
-      ),
+    const bottom = bottomMessage(
+      this.#shows(this.invalidField)
+        ? null
+        : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
+      approved
+        ? invalidFieldsMessage(
+            [
+              keyError,
+              acknowledgeInvalid,
+              refused === "oldBoxGone" || this.#oldBoxMarked,
+              refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
+            ].filter(Boolean).length + this.recoveryInvalidCount,
+          )
+        : "",
+      approved && this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
       <h1>${t("cloud_restore.heading")}</h1>
@@ -460,7 +453,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .selectionId=${this.#currentApprovalBinding()}
                           .reviewDisabled=${this.busy}
                         ></setup-recovery-copy>
-                        <p class="warning">${t("cloud_restore.later_changes")}</p>
+                        ${beforeRestoreHeading()}
                         ${tickGroup({
                           name: "no-running-server",
                           inputIdPrefix: "",
@@ -468,6 +461,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                             {
                               id: "acknowledge",
                               label: t("cloud_restore.acknowledge"),
+                              description: t("cloud_restore.later_changes"),
                               required: true,
                               error: acknowledgeInvalid
                                 ? t("cloud_restore.acknowledge_missing")

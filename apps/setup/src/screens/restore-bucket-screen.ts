@@ -41,8 +41,8 @@ import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
   OldBoxLine,
+  beforeRestoreHeading,
   oldBoxQuestion,
-  oldBoxSentence,
   oldBoxStyles,
   revealOldBoxTick,
 } from "./old-box-question.js";
@@ -436,13 +436,10 @@ export class SetupRestoreBucketScreen extends LitElement {
       liveSince: this.previewLiveSince ?? (this.#sourceChanged ? undefined : this.liveSince),
       liveUnknown: this.previewLiveUnknown || (!this.#sourceChanged && this.liveUnknown),
     };
-    const bottom = this.#oldBoxLine.line(
-      oldBoxSentence(oldBox),
-      bottomMessage(
-        this.#shows(this.invalidField) ? null : (shownRefusal ?? null),
-        invalidFieldsMessage(marked + this.recoveryInvalidCount),
-        this.reviewNeeded ? t("restore.review_first") : null,
-      ),
+    const bottom = bottomMessage(
+      this.#shows(this.invalidField) ? null : (shownRefusal ?? null),
+      invalidFieldsMessage(marked + this.recoveryInvalidCount),
+      this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
       <h1>${t("restore_bucket.heading")}</h1>
@@ -465,32 +462,6 @@ export class SetupRestoreBucketScreen extends LitElement {
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      ${tickGroup({
-        name: "no-running-server",
-        inputIdPrefix: "",
-        rows: [
-          {
-            id: "acknowledge",
-            label: t("restore_bucket.acknowledge"),
-            required: true,
-            error: acknowledgeInvalid ? t("restore_bucket.acknowledge_missing") : undefined,
-          },
-        ],
-        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-        change: (selected) => {
-          this.acknowledged = selected.has("acknowledge");
-        },
-      })}
-      ${oldBoxQuestion({
-        ...oldBox,
-        checked: this.oldBoxGone,
-        invalid: this.#oldBoxMarked,
-        refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
-        onChange: (checked) => {
-          this.oldBoxGone = checked;
-          this.#edited("oldBoxGone");
-        },
-      })}
       <setup-recovery-copy
         @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
           event.stopPropagation();
@@ -549,7 +520,34 @@ export class SetupRestoreBucketScreen extends LitElement {
           }
         }}
       ></setup-recovery-copy>
-      ${this.#renderVenue(refused)}
+      ${this.#renderVenue(refused)} ${beforeRestoreHeading()}
+      ${tickGroup({
+        name: "no-running-server",
+        inputIdPrefix: "",
+        rows: [
+          {
+            id: "acknowledge",
+            label: t("restore_bucket.acknowledge"),
+            description: t("restore.acknowledge_help"),
+            required: true,
+            error: acknowledgeInvalid ? t("restore_bucket.acknowledge_missing") : undefined,
+          },
+        ],
+        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+        change: (selected) => {
+          this.acknowledged = selected.has("acknowledge");
+        },
+      })}
+      ${oldBoxQuestion({
+        ...oldBox,
+        checked: this.oldBoxGone,
+        invalid: this.#oldBoxMarked,
+        refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
+        onChange: (checked) => {
+          this.oldBoxGone = checked;
+          this.#edited("oldBoxGone");
+        },
+      })}
       <wt-form-actions .error=${bottom}>
         <wt-button
           variant="ghost"

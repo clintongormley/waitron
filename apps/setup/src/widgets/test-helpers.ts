@@ -326,3 +326,32 @@ export async function enterRecoveryDetails(
   tick("retained");
   await (entry as Updating).updateComplete;
 }
+
+/**
+ * The restore page's confirmation part in page order: the Review backup copy, the "Before you
+ * restore" heading, the I confirm tick, the old-box heading, its reason and tick, the button row.
+ */
+export function confirmationOrder(root: ShadowRoot): string[] {
+  return [
+    ...root.querySelectorAll(
+      "setup-recovery-copy, [data-test=before-restore], [data-test=acknowledge], [data-test=old-box-heading], [data-test=old-box-reason], [data-test=old-box-gone], wt-form-actions",
+    ),
+  ].map((node) => node.getAttribute("data-test") ?? node.localName);
+}
+
+/** The order `confirmationOrder` reads while the old-box question shows. */
+export const CONFIRMATION_ORDER = [
+  "setup-recovery-copy",
+  "before-restore",
+  "acknowledge",
+  "old-box-heading",
+  "old-box-reason",
+  "old-box-gone",
+  "wt-form-actions",
+];
+
+/** Review backup's own refusal: the red line drawn directly above the button; "" when none. */
+export function reviewRefusalOf(copy: HTMLElement): string {
+  const line = copy.shadowRoot!.querySelector("[data-test=preview]")!.previousElementSibling;
+  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
+}

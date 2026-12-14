@@ -6,6 +6,7 @@ import {
   driveChoice,
   expectNoA11yViolations,
   mountWidget,
+  reviewRefusalOf,
 } from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
 import { setLocale } from "../i18n/t.js";
@@ -59,11 +60,7 @@ it.each(["light", "dark"] as const)(
         status: 400,
       }),
     );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-        "The master key was not accepted.",
-      ),
-    );
+    await vi.waitFor(() => expect(reviewRefusalOf(el)).toBe("The master key was not accepted."));
     await expectNoA11yViolations(host);
   },
 );
