@@ -204,6 +204,10 @@ describe("purchase addresses", () => {
     expect(back).not.toHaveBeenCalled();
     expect(form(el).open).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+
+    emitFromChild(list(el)!, "edit-purchase", { id: "pi-1" });
+    await expect.poll(() => location.pathname).toBe(address);
+    expect(form(el).open).toBe(true);
   });
 
   it("pushes one step for wide Edit and returns focus on Back", async () => {
@@ -234,9 +238,9 @@ describe("purchase addresses", () => {
     await expect.poll(() => location.pathname).toBe("/purchases");
     expect(list(el)?.invoices).toEqual(invoices);
     expect(form(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("wt-banner[role=alert]")?.message).toBe(
-      codeMessage("purchase.not_found"),
-    );
+    const notice =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner[role=alert]");
+    expect(notice?.message).toBe(codeMessage("purchase.not_found"));
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
@@ -280,6 +284,7 @@ describe("purchase addresses", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await el.updateComplete;
     expect(form(el).open).toBe(false);
+    expect(list(el)?.invoices).toEqual(invoices);
     expect(location.pathname).toBe(address);
     await userEvent.click(retryRead(el));
     await expect.poll(() => form(el).invoice?.id).toBe("pi-1");

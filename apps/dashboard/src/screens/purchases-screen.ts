@@ -216,8 +216,10 @@ export class PurchasesScreen extends LitElement {
     const id = this.editingInvoice?.id;
     this.#endForm();
     if (id === undefined) return;
-    if (this.#url.read("purchase") === id && !navigationGuardFor(window)?.hasPendingNavigation)
+    if (this.#url.read("purchase") === id && !navigationGuardFor(window)?.hasPendingNavigation) {
       this.#editHistory.close(id);
+      this.#restoreAddress();
+    }
     if (!this.#formOpener?.isConnected) this.#focusHeading();
   }
 
