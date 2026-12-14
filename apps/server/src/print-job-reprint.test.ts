@@ -31,7 +31,7 @@ import {
   updatePrinter,
   type EscSetting,
 } from "@waitron/printing";
-import { AppError } from "@waitron/shared";
+import { decimal, AppError } from "@waitron/shared";
 import { clearOldPrintPayloads } from "./housekeeping.js";
 import { deletePrinter } from "./printer-delete.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -66,6 +66,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { formatCategorySalesPage, type CategorySalesPageInput } from "./category-sales-page.js";
+import { formatTenderRefundAcknowledgment } from "./tender-refund-receipt.js";
 import { formatPaymentSlip } from "./payment-slip.js";
 import "./errors.js";
 
@@ -975,11 +977,69 @@ describe("the print queue's resend to another printer", () => {
     invoiceLocale: "es-ES",
   } as const;
 
+  const gross = decimal("12.10"),
+    net = decimal("11.00");
+  const salesPage: Omit<CategorySalesPageInput, "printer"> = {
+    from: "2026-09-10",
+    to: "2026-09-12",
+    extrasIntoDish: true,
+    locale: "en-GB",
+    report: {
+      mode: "current",
+      gross,
+      net,
+      grossComplete: true,
+      linesWithoutGross: 0,
+      tree: [
+        {
+          kind: "category",
+          id: "a",
+          name: "House specials",
+          gross,
+          net,
+          depth: 0,
+          direct: { gross, net, lines: 1 },
+          children: [],
+        },
+      ],
+    },
+  };
+  const refund = {
+    parent: "sale",
+    invoiceNumber: "A/1234",
+    method: "cash",
+    printQueued: false,
+    issuer: payment.issuer,
+    customerName: null,
+    last4: null,
+    refund: {
+      id: "cad29ac6-b863-4efb-8539-f4cbcbfa2341",
+      saleId: "s",
+      tenderId: "t",
+      state: "completed",
+      createdAt: payment.paidAt,
+      completedAt: payment.paidAt,
+      appliedAmount: "3.00",
+      tipAmount: "0.30",
+    },
+  } as const;
+
   it.each([
     {
       builder: "payment_slip",
       input: payment,
       render: (printer: EscSetting) => formatPaymentSlip({ ...payment, printer }),
+    },
+    {
+      builder: "category_sales",
+      input: salesPage,
+      render: (printer: EscSetting) => formatCategorySalesPage({ ...salesPage, printer }),
+    },
+    {
+      builder: "tender_refund",
+      language: "en-GB",
+      input: refund,
+      render: (printer: EscSetting) => formatTenderRefundAcknowledgment(refund, "en-GB", printer),
     },
   ])("offers and lays out $builder on narrower paper", async ({ render, ...document }) => {
     const source = await printerAt(at80);
