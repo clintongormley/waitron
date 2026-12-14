@@ -1,6 +1,6 @@
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -82,6 +82,12 @@ async function click(el: BookingsScreen, testId: string): Promise<void> {
 
 afterEach(cleanupWidgets);
 
+function startAt(address: string): void {
+  const previous = { state: history.state, href: location.href };
+  history.replaceState(null, "", address);
+  onTestFinished(() => history.replaceState(previous.state, "", previous.href));
+}
+
 describe("bookings-screen", () => {
   it("loads the tables and today's bookings on connect", async () => {
     const api = stubApi();
@@ -160,7 +166,8 @@ describe("bookings-screen", () => {
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
   });
 
-  it("opens the booked guest's editor from its phone row", async () => {
+  it("links the booked guest's phone row and Edit menu to the same editor", async () => {
+    startAt("/bookings");
     const api = stubApi({
       listBookings: vi
         .fn()
@@ -180,7 +187,113 @@ describe("bookings-screen", () => {
       rows.querySelector(`[data-row-key="${id}"] [part="phone-row-title"]`)!;
     await userEvent.click(title("bk-seated"));
     expect(form(el).open).toBe(false);
-    await userEvent.click(rows.querySelector('[data-row-key="bk-late"] button.row-activate')!);
+    const booked = rows.querySelector('[data-row-key="bk-late"]')!;
+    const address = "/bookings/date/2026-08-20/booking/bk-late";
+    const rowLink = booked.querySelector("a.row-activate");
+    expect(rowLink?.getAttribute("href")).toBe(address);
+    const actions = booked.querySelector("wt-row-actions")!;
+    await userEvent.click(actions.shadowRoot!.querySelector("button")!);
+    const edit = actions.querySelector('[data-test="phone-edit-bk-late"]');
+    expect(edit?.getAttribute("href")).toBe(address);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(rowLink!);
+    await expect.poll(() => form(el).booking?.id).toBe("bk-late");
+    expect(form(el).open).toBe(true);
+  });
+
+  it("leaves a modified click on wide Edit to the browser", async () => {
+    startAt("/bookings");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    const edit = el.shadowRoot!.querySelector("[data-test=edit-bk-late]")!;
+    const link = edit.shadowRoot!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/bookings/date/2026-08-20/booking/bk-late");
+    link!.addEventListener(
+      "click",
+      (event) => {
+        expect(event.defaultPrevented).toBe(false);
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+    );
+    await flush(el);
+    expect(location.pathname).toBe("/bookings");
+    expect(form(el).open).toBe(false);
+  });
+
+  it.each(["cancel", "save"] as const)(
+    "opens a copied booking after its own day loads and clears the address on %s",
+    async (action) => {
+      startAt("/bookings/date/2026-08-20/booking/bk-late");
+      const { promise, resolve } = Promise.withResolvers<Booking[]>();
+      const listBookings = vi.fn().mockReturnValueOnce(promise).mockResolvedValue(BOOKINGS);
+      const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+        api: stubApi({ listBookings }),
+      });
+      expect(listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
+      expect(form(el).open).toBe(false);
+      resolve(BOOKINGS);
+      await expect.poll(() => form(el).booking?.id).toBe("bk-late");
+      expect(form(el).open).toBe(true);
+      if (action === "save") {
+        emitFromChild(form(el), "update-booking", { id: "bk-late", patch: { partySize: 6 } });
+      } else {
+        await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+      }
+      await expect.poll(() => location.pathname).toBe("/bookings");
+      expect(form(el).open).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-input")!.value).toBe("2026-08-20");
+      await expect
+        .poll(() => el.shadowRoot!.activeElement)
+        .toBe(el.shadowRoot!.querySelector("h1"));
+    },
+  );
+
+  it.each([
+    ["/date/2026-02-31/booking/bk-late", today(), codeMessage("booking.not_found", "es-ES")],
+    ["/booking/bk-late", today(), codeMessage("booking.not_found", "es-ES")],
+    ["/date/2026-08-20/booking/missing", "2026-08-20", codeMessage("booking.not_found", "es-ES")],
+    [
+      "/date/2026-08-20/booking/bk-seated",
+      "2026-08-20",
+      BOOKINGS_STRINGS.es["booking.edit_unavailable"],
+    ],
+  ])("shows why %s cannot open over its list", async (address, date, message) => {
+    startAt(`/bookings${address}`);
+    const listBookings = vi
+      .fn()
+      .mockResolvedValue([...BOOKINGS, booking({ id: "bk-seated", status: "seated" })]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listBookings }),
+    });
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(listBookings).toHaveBeenCalledExactlyOnceWith(date);
+    expect(form(el).open).toBe(false);
+    await expect.poll(() => el.shadowRoot!.querySelector(".list wt-banner")?.message).toBe(message);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+  });
+
+  it("opens the linked booking once the failed day read recovers", async () => {
+    const address = "/bookings/date/2026-08-20/booking/bk-late";
+    startAt(address);
+    const liveData = new LiveData();
+    const listBookings = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(BOOKINGS);
+    const api = Object.assign(stubApi({ listBookings }), { liveData });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent)
+      .toContain(codeMessage("server.internal"));
+    expect(location.pathname).toBe(address);
+    expect(form(el).open).toBe(false);
+    liveData.invalidate([{ type: "bookings", id: "bk-late" }]);
     await expect.poll(() => form(el).booking?.id).toBe("bk-late");
     expect(form(el).open).toBe(true);
   });
