@@ -107,9 +107,9 @@ it("says there is nothing to copy from when this is the only set menu", async ()
   const api = fakeApi();
   api.listMenus.mockResolvedValue([lunch, daily]);
   await mountCopy(api);
-  await expect
-    .element(page.getByText("There are no other set menus to copy dishes from."))
-    .toBeVisible();
+  const sentence = page.getByText("There are no other set menus to copy dishes from.");
+  await expect.element(sentence).toBeVisible();
+  expect(sentence.element().classList.contains("empty-read-message")).toBe(true);
   expect(page.getByRole("combobox", { name: /^Set menu/ }).elements()).toHaveLength(0);
   expect(copyButton().elements()).toHaveLength(0);
 });

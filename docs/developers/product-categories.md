@@ -454,7 +454,7 @@ contents after passing the empty-category shortcut, the same refusal opens the d
 action keeps its dialog open and puts its message below the choices.
 Deleting a category removes every routing cell on its row through `routing_cells_category_fk`.
 Move shows a table of products changing station, with old and new destinations, zones and periods.
-Choose **Retry preview** if it fails to load. The preview request accepts a Move selection.
+Choose **Try again** in the panel if it fails to load; Move stays unavailable until it loads. The preview request accepts a Move selection.
 A variant is routed by its product's category, and a variant still storing a deleted category has it cleared.
 
 ## API

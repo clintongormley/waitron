@@ -18,6 +18,7 @@ import {
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { LeaveController, NavigationGuard, setHelpMode, WtCombobox } from "@waitron/ui";
 import { ModifiersScreen } from "./modifiers-screen.js";
 import type {
@@ -2055,7 +2056,7 @@ it("lists only products in an options list's Used by table, with no Type column"
   expect(usage.getAttribute("aria-label")).toBe(heading);
 });
 
-it("shows a spinner then Close in the detail modal, and closes it", async () => {
+it("shows the products table loading, then Close in the detail modal, and closes it", async () => {
   let resolve!: (value: ExtraListDependants) => void;
   const client = api({
     getExtraListDependants: vi
@@ -2065,9 +2066,15 @@ it("shows a spinner then Close in the detail modal, and closes it", async () => 
   const el = await mount(client);
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   const modal = detailModal(el);
-  expect(modal.querySelector("wt-spinner")).not.toBeNull();
+  const usage = () => modal.querySelector<WtDataTable<never>>('[data-test="list-usage"]');
+  expect(modal.querySelector("wt-spinner")).toBeNull();
+  expect(usage()?.loading).toBe(true);
+  await vi.waitFor(() =>
+    expect(usage()!.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull(),
+  );
   resolve({ products: [] });
-  await vi.waitFor(() => expect(modal.querySelector("wt-spinner")).toBeNull());
+  await vi.waitFor(() => expect(usage()!.loading).toBe(false));
+  expect(usage()!.rows).toEqual([]);
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
   await el.updateComplete;
   expect(modal.open).toBe(false);
@@ -2161,7 +2168,9 @@ it("ignores a retry that fails after the detail modal was closed and opened agai
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
   expect(usageMessage(el)).toBeUndefined();
-  expect(detailModal(el).querySelector("wt-spinner")).not.toBeNull();
+  expect(
+    detailModal(el).querySelector<WtDataTable<never>>('[data-test="list-usage"]')?.loading,
+  ).toBe(true);
 });
 
 it("dismisses the detail modal when it closes itself", async () => {

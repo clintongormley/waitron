@@ -1735,7 +1735,10 @@ describe("units-screen", () => {
     const el = await mount(stubApi({ listUnitProducts: vi.fn().mockResolvedValue([]) }));
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
-    expect(dialog.textContent).toContain(t("units.in_use_empty"));
+    expect(dialog.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
+      t("units.in_use_empty"),
+    );
+    expect(dialog.querySelector(".in-use-summary")).toBeNull();
     expect(dialog.querySelector("wt-data-table")).toBeNull();
   });
 

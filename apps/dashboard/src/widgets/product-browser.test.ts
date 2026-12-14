@@ -6340,6 +6340,39 @@ it.each([
   },
 );
 
+it("shows grey shapes while a destination's preview loads, never the previous destination's", async () => {
+  const el = await mountBrowser();
+  const cola = {
+    productId: "cola",
+    productName: "Cola",
+    zoneId: null,
+    zoneName: null,
+    from: null,
+    to: { kind: "station" as const, stationId: "kitchen" },
+    toNoReplacement: false,
+    periodIds: null,
+  };
+  vi.mocked(el.api.previewProductItemsRouting)
+    .mockResolvedValueOnce({
+      moves: [cola],
+      stations: [{ id: "kitchen", name: "Kitchen" }],
+      periods: [],
+    })
+    .mockReturnValueOnce(new Promise(() => {}));
+  await selectKeys(el, ["folder:d"]);
+  await press(el, "move");
+  await destination(el, "f");
+  const box = () => el.shadowRoot!.querySelector('[data-test="folder-routing-preview"]')!;
+  await vi.waitFor(() =>
+    expect(box().querySelector('[data-test="routing-preview-table"]')).not.toBeNull(),
+  );
+  await destination(el, "top");
+  await vi.waitFor(() => expect(box().querySelector("wt-placeholder")).not.toBeNull());
+  expect(box().querySelector('[data-test="routing-preview-table"]')).toBeNull();
+  expect(box().querySelector("p[role=status]")).toBeNull();
+  expect(operationConfirm(el)!.disabled).toBe(true);
+});
+
 it("retries a failed folder preview without saving and lets a refused destination change", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.previewProductItemsRouting).mockRejectedValueOnce(new Error("offline"));
@@ -6362,13 +6395,22 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
   await destination(el, "f");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-test="retry-routing-preview"]')).not.toBeNull(),
+  const failed = () =>
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="folder-routing-preview"] [data-first-read-failed]',
+    );
+  await vi.waitFor(() => expect(failed()).not.toBeNull());
+  expect(failed()!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
+    t("folders.preview_error"),
   );
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-routing-preview"]')!,
+  expect(el.shadowRoot!.querySelector(".operation-footer")!.textContent).not.toContain(
+    t("folders.preview_error"),
   );
+  expect(operationConfirm(el)!.disabled).toBe(true);
+  await userEvent.click(failed()!.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+  expect(failed()).toBeNull();
+  expect(el.api.previewProductItemsRouting).toHaveBeenCalledTimes(2);
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
   vi.mocked(el.api.previewProductItemsRouting).mockRejectedValueOnce({
     code: "category.name_taken",
@@ -6380,7 +6422,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   );
   expect(el.shadowRoot!.querySelector('[data-test="routing-preview-table"]')).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-combobox")!.disabled).toBe(false);
-  expect(el.shadowRoot!.querySelector('[data-test="retry-routing-preview"]')).toBeNull();
+  expect(failed()).toBeNull();
   await destination(el, "f");
   await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
 });

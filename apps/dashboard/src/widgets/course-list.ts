@@ -25,7 +25,13 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { ANY_TIME, timingOptions, timingPatch, timingValue } from "./course-timing.js";
 import { courseDeleteCopy } from "./course-delete-copy.js";
-import { deletePreviewReadError } from "./dashboard-read-notice.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+  deletePreviewReadError,
+} from "./dashboard-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "./first-list-read.js";
 import { courseSettingsStyles } from "./course-settings.styles.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -83,6 +89,9 @@ export class CourseList extends LitElement {
     ReorderController.styles,
     ReorderController.tableStyles,
     rowActivateStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -130,16 +139,6 @@ export class CourseList extends LitElement {
         position: relative;
         display: inline-block;
       }
-      .empty {
-        margin: 0;
-        padding: var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-      }
-      .error {
-        margin: 0;
-        padding: var(--wt-space-3);
-        color: var(--wt-color-danger);
-      }
       .add {
         margin-top: var(--wt-space-3);
       }
@@ -166,6 +165,8 @@ export class CourseList extends LitElement {
   #deletingWaiters: (() => void)[] = [];
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  #readError: unknown = null;
+  readonly #firstRead = new FirstListRead(this, () => !this.#coursesRead && !this.#readFailed);
   @state() private addressRefusal: CourseAddressError | null = null;
   readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
     this.addressRefusal = null;
@@ -186,6 +187,10 @@ export class CourseList extends LitElement {
     this.#setHeadingOffset(heading);
     if (heading) this.#headingSize.observe(heading);
   };
+
+  get #readFailed(): boolean {
+    return this.errorKey !== null && this.#readErrorShown;
+  }
 
   get #listRefusal(): string | null {
     return this.#readErrorShown ? null : this.errorKey;
@@ -316,7 +321,9 @@ export class CourseList extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+    if (this.errorKey !== null && !this.#readErrorShown) return;
+    this.#readError = error;
+    this.#showError(codeOf(error), true);
   }
 
   #show(rows: Course[]): void {
@@ -920,15 +927,15 @@ export class CourseList extends LitElement {
       t("action.close"),
     )}
     ${
-      this.courses.length === 0 && adding === null
-        ? html`<p class="empty" data-test="empty">${t("kitchen.no_courses")}</p>`
-        : this.#table(adding)
+      this.courses.length > 0 || adding !== null
+        ? this.#table(adding)
+        : this.#coursesRead
+          ? emptyReadMessage(t("kitchen.no_courses"))
+          : this.#readFailed
+            ? nothing
+            : this.#firstRead.render()
     }
-    ${
-      this.errorKey && this.#readErrorShown
-        ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-        : nothing
-    }
+    ${this.#readFailed ? dashboardReadNotice(this.#readError, () => void this.#load()) : nothing}
     ${
       this.readOnly || !this.showAddButton
         ? nothing

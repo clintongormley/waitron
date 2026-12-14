@@ -1,5 +1,6 @@
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -62,6 +63,7 @@ export class ContentTranslationsDialog extends LitElement {
   static override styles = [
     dashboardReadNoticeStyles,
     baseStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -857,9 +859,11 @@ export class ContentTranslationsDialog extends LitElement {
     >
       ${
         closeOnly
-          ? html`<p data-test="complete">
-              ${fill("content_gaps.complete", { language: this.#name(this.missing, false) })}
-            </p>`
+          ? html`<div data-test="complete">
+              ${emptyReadMessage(
+                fill("content_gaps.complete", { language: this.#name(this.missing, false) }),
+              )}
+            </div>`
           : html`<p class="help">${intro}</p>`
       }
       ${
@@ -1098,7 +1102,7 @@ export class ContentTranslationsDialog extends LitElement {
                 }
               </div>
               ${this.#reviews()} ${this.#suggestionNotes()}
-              ${reader.page?.rows.length === 0 ? html`<p data-test="complete">${this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: this.#name(this.missing, false) })}</p>` : nothing}
+              ${reader.page?.rows.length === 0 ? html`<div data-test="complete">${emptyReadMessage(this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: this.#name(this.missing, false) }))}</div>` : nothing}
               ${
                 !this.languageView ||
                 reader.canNext ||

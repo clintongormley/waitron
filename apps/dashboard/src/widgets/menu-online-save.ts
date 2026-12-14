@@ -1,4 +1,5 @@
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   CUSTOMER_MENU_PHOTO_SIZES,
@@ -41,6 +42,7 @@ import { fill, t } from "../i18n/t.js";
 import { menuPrintStyles, printSectionChoicesChanged } from "./menu-print-editor.js";
 
 export const menuOnlineStyles = css`
+  ${FirstListRead.styles}
   ${menuPrintStyles}
   .customer-menu-toolbar {
     display: flex;
@@ -349,6 +351,7 @@ type CopyTarget = "link" | "embed";
 
 export class MenuOnlineSave implements ReactiveController {
   #menuId: string | null = null;
+  readonly #firstRead: FirstListRead;
   #generation = 0;
   #saved: CustomerMenuDraft | null = null;
   #pickedStyle?: { id: string | null; appearance: CustomerMenuStyleAppearance };
@@ -379,6 +382,7 @@ export class MenuOnlineSave implements ReactiveController {
     readonly printOnly = false,
   ) {
     this.#feedback = new FormFeedback(host);
+    this.#firstRead = new FirstListRead(host, () => this.#menuId !== null && this.loading);
     host.addController(this);
   }
 
@@ -918,7 +922,7 @@ export class MenuOnlineSave implements ReactiveController {
                       },
                       t("customer_menu.settings_load_error"),
                     )
-                  : html`<p role="status">${t("customer_menu.settings_loading")}</p>`
+                  : this.#firstRead.render()
               }
               ${availability}
             </div>`

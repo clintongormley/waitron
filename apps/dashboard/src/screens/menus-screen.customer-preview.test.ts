@@ -200,7 +200,14 @@ describe("the customer menu Online preview", () => {
       const title = page.getByRole("heading", { name: "Lunch for guests" });
       await vi.waitFor(() => expect(readPreview).toHaveBeenCalled());
       await readPreview.mock.results[0]?.value;
-      await expect.element(page.getByText("Loading Online settings…")).toBeVisible();
+      await vi.waitFor(() =>
+        expect(
+          el.shadowRoot!.querySelector(
+            '.online-settings-status [data-test="loading"] wt-placeholder',
+          ),
+        ).not.toBeNull(),
+      );
+      expect(el.shadowRoot!.querySelector(".online-settings-status p[role=status]")).toBeNull();
       await expect.element(page.getByText("Customers cannot open this page yet.")).toBeVisible();
       await new Promise(requestAnimationFrame);
       expect(title.query()).toBeNull();

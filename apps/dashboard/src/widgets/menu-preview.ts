@@ -1,5 +1,6 @@
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -98,6 +99,7 @@ export class MenuPreviewPanel extends LitElement {
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     baseStyles,
+    emptyReadMessageStyles,
     publishWarningStyles,
     css`
       :host {
@@ -475,8 +477,7 @@ export class MenuPreviewPanel extends LitElement {
       body = html`<p data-test="nothing">
         ${fill("menu_preview.nothing", { number: String(previewLiveVersion(preview)) })}
       </p>`;
-    else if (preview.changes.length === 0)
-      body = html`<p class="note" data-test="no-changes">${t("menu_preview.no_changes")}</p>`;
+    else if (preview.changes.length === 0) body = emptyReadMessage(t("menu_preview.no_changes"));
     else
       body = keyed(
         preview,

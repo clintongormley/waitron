@@ -821,7 +821,7 @@ it("keeps the click that asks for a publish or a retry from reaching the page ar
 
 it("offers the publish when the menu differs from its live version but no change can be listed", async () => {
   const el = await mount({ preview: preview([]) });
-  expect(text(q(el, '[data-test="no-changes"]'))).toBe(t("menu_preview.no_changes"));
+  expect(text(q(el, ".empty-read-message"))).toBe(t("menu_preview.no_changes"));
   expect(q(el, '[data-test="publish"]')).not.toBeNull();
 });
 

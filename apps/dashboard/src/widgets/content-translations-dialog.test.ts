@@ -204,7 +204,7 @@ describe("staged translation dialog", () => {
           (o) => o.value === language,
         )!.label,
       ).toBe(name);
-      expect(q(el, "[data-test=complete]")!.textContent!.trim()).toBe(sentence);
+      expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(sentence);
     },
   );
   it.each([
@@ -225,7 +225,7 @@ describe("staged translation dialog", () => {
         { api, config, language, open: true },
       );
       await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
-      expect(q(el, "[data-test=complete]")!.textContent!.trim()).toBe(sentence);
+      expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(sentence);
     },
   );
   it("puts a name and a language tag holding a replacement pattern in as written", async () => {
@@ -245,7 +245,7 @@ describe("staged translation dialog", () => {
       { api, config: settings, language, open: true },
     );
     await vi.waitFor(() => expect(q(mounted.el, "[data-test=complete]")).not.toBeNull());
-    expect(q(mounted.el, "[data-test=complete]")!.textContent!.trim()).toBe(
+    expect(q(mounted.el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
       t("content_gaps.complete").split("{language}").join(language),
     );
   });
@@ -563,7 +563,7 @@ describe("staged translation dialog", () => {
     }
     await searchFor(el, "not present");
     expect(windowFor(el)!.rows).toEqual([]);
-    expect(q(el, "[data-test=complete]")!.textContent!.trim()).toBe(
+    expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
       "Nada coincide con tu búsqueda ni con tus filtros.",
     );
   });

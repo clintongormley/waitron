@@ -562,7 +562,7 @@ describe("dashboard-courses-screen", () => {
     await courseList.settled();
     await settle(el);
     await vi.waitFor(() =>
-      expect(courseList.shadowRoot!.querySelector("[data-test=empty]")).not.toBeNull(),
+      expect(courseList.shadowRoot!.querySelector(".empty-read-message")).not.toBeNull(),
     );
     expect(el.shadowRoot!.activeElement).toBe(headerAdd(el));
   });

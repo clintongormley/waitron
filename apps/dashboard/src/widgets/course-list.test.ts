@@ -7,6 +7,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
 import { CourseList } from "./course-list.js";
@@ -293,9 +294,48 @@ describe("loading", () => {
   it("shows the empty state when there are no courses", async () => {
     const api = stubApi({}, []);
     const { el } = await mount(api, false);
-    await vi.waitFor(() => expect(q(el, '[data-test="empty"]')).not.toBeNull());
-    expect(q(el, '[data-test="empty"]')!.textContent!.trim()).toBe(t("kitchen.no_courses"));
+    await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
+    expect(q(el, ".empty-read-message")!.textContent!.trim()).toBe(t("kitchen.no_courses"));
     expect(q(el, "table")).toBeNull();
+  });
+
+  it("shows grey shapes, not the empty sentence, until the first read answers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    let answer!: (courses: Course[]) => void;
+    const api = stubApi({
+      listCourses: vi.fn(() => new Promise<Course[]>((resolve) => (answer = resolve))),
+    });
+    const { el } = await mount(api, false);
+    expect(q(el, ".empty-read-message")).toBeNull();
+    expect(q(el, "wt-placeholder")).toBeNull();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(q(el, '[data-test="loading"] wt-placeholder')).not.toBeNull();
+    expect(q(el, ".empty-read-message")).toBeNull();
+    answer([]);
+    await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
+    expect(q(el, "wt-placeholder")).toBeNull();
+  });
+
+  it("offers Try again on a failed first read, and reads the courses again", async () => {
+    const api = stubApi({
+      listCourses: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal", status: 500 })
+        .mockResolvedValue(copy(COURSES)),
+    });
+    const { el } = await mount(api, false);
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    expect(q(el, ".empty-read-message")).toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")!.textContent!.trim()).toBe(
+      codeMessage("server.internal"),
+    );
+    (q(el, "[data-first-read-retry]") as HTMLElement).click();
+    await vi.waitFor(() => expect(rowIds(el)).toEqual(["c1", "c2", "c3"]));
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    expect(api.listCourses).toHaveBeenCalledTimes(2);
   });
 
   it("clears a failed load's message once the server answers again", async () => {
@@ -311,7 +351,9 @@ describe("loading", () => {
     );
     const { el } = await mount(api, false);
     await vi.waitFor(() =>
-      expect(q(el, "p[role=alert]")?.textContent?.trim()).toBe(codeMessage("connection.failed")),
+      expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        readStateCopy(currentLocale()).unreachable,
+      ),
     );
     expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
     liveData.refresh();
@@ -328,7 +370,7 @@ describe("loading", () => {
     const { el } = await mount(api);
     vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alertText(el)).toBe(readStateCopy(currentLocale()).unreachable));
     await openRename(el, "c2");
     await typeName(el, "Main dishes");
     await press(el, "Enter");
@@ -348,7 +390,7 @@ describe("loading", () => {
     const { el } = await mount(api);
     vi.mocked(api.listCourses).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alertText(el)).toBe(readStateCopy(currentLocale()).unreachable));
     await openRename(el, "c2");
     await typeName(el, "Main dishes");
     await press(el, "Enter");
@@ -822,7 +864,7 @@ describe("adding", () => {
   it("creates the first course at position 0", async () => {
     const api = stubApi({}, []);
     const { el } = await mount(api, false);
-    await vi.waitFor(() => expect(q(el, '[data-test="empty"]')).not.toBeNull());
+    await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
     await openNew(el);
     expect(q(el, "table")).not.toBeNull();
     await typeName(el, "Starters");
@@ -917,7 +959,7 @@ describe("adding", () => {
     await settle(el);
     expect(api.createCourse).toHaveBeenCalledTimes(1);
     expect(field(el)).toBeNull();
-    expect(alertText(el)).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(readStateCopy(currentLocale()).unreachable);
   });
 });
 
@@ -1632,7 +1674,7 @@ describe("permanent delete lifecycle", () => {
 
   it("shows an empty state when no live course remains", async () => {
     const { el } = await mount(stubApi({}, DISABLED), false);
-    await vi.waitFor(() => expect(q(el, '[data-test="empty"]')).not.toBeNull());
+    await vi.waitFor(() => expect(q(el, ".empty-read-message")).not.toBeNull());
     expect(rowIds(el)).toEqual([]);
   });
 
@@ -1819,7 +1861,7 @@ describe("permanent delete lifecycle", () => {
     await settle(el);
     expect(deleteDialog(el)).toBeNull();
     expect(rowIds(el)).toEqual(["c2", "c3"]);
-    expect(alertText(el)).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(readStateCopy(currentLocale()).unreachable);
     expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c2"));
     expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c1");
   });

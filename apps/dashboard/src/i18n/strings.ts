@@ -698,9 +698,7 @@ export const en = {
   "folders.no_active_station": "No active station assigned",
   "folders.routing_unavailable":
     "Station routing unavailable: categories with no station are not marked.",
-  "folders.preview_loading": "Checking which products change station…",
   "folders.preview_error": "The routing preview could not be loaded.",
-  "folders.preview_retry": "Retry preview",
   "folders.summary_loading": "Checking what this affects…",
   "folders.summary_error":
     "What these categories hold could not be read, so they cannot be deleted yet.",
@@ -4474,7 +4472,6 @@ export const en = {
   "customer_menu.photos_small": "Small",
   "customer_menu.photos_large": "Large",
   "customer_menu.settings_load_error": "The Online settings could not be loaded.",
-  "customer_menu.settings_loading": "Loading Online settings…",
   "customer_menu.not_public": "Customers cannot open this page yet.",
   "customer_menu.status_failed": "Could not check whether customers can open this menu.",
   "customer_menu.sharing_disconnected":
@@ -6094,9 +6091,7 @@ export const es: Record<StringKey, string> = {
   "folders.no_active_station": "Ninguna estación activa asignada",
   "folders.routing_unavailable":
     "Envío a la estación no disponible: las categorías sin estación no se marcan.",
-  "folders.preview_loading": "Comprobando qué productos cambian de estación…",
   "folders.preview_error": "No se ha podido cargar la vista previa de los destinos.",
-  "folders.preview_retry": "Reintentar vista previa",
   "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_error":
     "No se pudo leer lo que contienen estas categorías, así que aún no se pueden eliminar.",
@@ -9958,7 +9953,6 @@ export const es: Record<StringKey, string> = {
   "customer_menu.photos_small": "Pequeñas",
   "customer_menu.photos_large": "Grandes",
   "customer_menu.settings_load_error": "No se han podido cargar los ajustes de En línea.",
-  "customer_menu.settings_loading": "Cargando los ajustes de En línea…",
   "customer_menu.not_public": "Los clientes aún no pueden abrir esta página.",
   "customer_menu.status_failed":
     "No se ha podido comprobar si los clientes pueden abrir esta carta.",

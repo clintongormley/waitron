@@ -272,13 +272,12 @@ it("drops a ticked product from what it adds once the section holds it", async (
 it("says every product is already in the section when it holds them all", async () => {
   const el = await mount({ inSection: products.map(({ id }) => id) });
   expect(listed(el)).toEqual([]);
-  expect(q(el, '[data-test="all-in-section"]').textContent!.trim()).toBe(
-    t("add_products.all_in_section"),
-  );
+  expect(
+    [...el.shadowRoot!.querySelectorAll(".empty-read-message")].map((p) => p.textContent!.trim()),
+  ).toEqual([t("add_products.all_in_section")]);
   expect(el.shadowRoot!.querySelector('fieldset [role="status"]')?.textContent?.trim()).not.toBe(
     t("add_products.no_matches"),
   );
-  expect(el.shadowRoot!.querySelector('[data-test="empty"]')).toBeNull();
 });
 
 it("shows no On this menu mark outside a menu", async () => {
@@ -320,7 +319,9 @@ it("while busy, disables its controls and emits nothing", async () => {
 it("says so when there are no products at all", async () => {
   const el = await mount({ products: [] });
   expect(listed(el)).toEqual([]);
-  expect(q(el, '[data-test="empty"]').textContent!.trim()).toBe(t("add_products.empty"));
+  expect(
+    [...el.shadowRoot!.querySelectorAll(".empty-read-message")].map((p) => p.textContent!.trim()),
+  ).toEqual([t("add_products.empty")]);
   expect(el.shadowRoot!.querySelector('fieldset [role="status"]')?.textContent?.trim()).not.toBe(
     t("add_products.no_matches"),
   );

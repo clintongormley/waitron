@@ -36,11 +36,12 @@ import {
 } from "../widgets/delete-extra-lists.js";
 import { refusalText } from "../widgets/delete-refusal.js";
 import { productsWithAvailability } from "../widgets/product-tree-availability.js";
-import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import {
-  productsListLoadFeedback,
-  restartSharedLanguagesRead,
-} from "./products-list-load-feedback.js";
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { restartSharedLanguagesRead } from "./products-list-load-feedback.js";
 
 import { titleRowStyles } from "../widgets/title-row.js";
 
@@ -584,7 +585,7 @@ export class ProductsScreen extends LitElement {
       </div>
       ${
         tableHidden && readError !== null
-          ? productsListLoadFeedback(readError.error, this.retrying !== null, retry)
+          ? dashboardReadNotice(readError.error, retry, undefined, this.retrying !== null)
           : nothing
       }
       <dashboard-product-browser

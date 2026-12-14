@@ -1,4 +1,5 @@
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
   ListRefusalActions,
   rowActionTail,
@@ -77,6 +78,7 @@ export class UnitsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -850,7 +852,7 @@ export class UnitsScreen extends LitElement {
       >
         ${
           this.inUseProducts.length === 0
-            ? html`<p class="in-use-summary">${t("units.in_use_empty")}</p>`
+            ? emptyReadMessage(t("units.in_use_empty"))
             : html`<p class="in-use-summary">
                 ${t(this.inUseProducts.length === 1 ? "units.products_one" : "units.products_many").replace("{count}", String(this.inUseProducts.length))}
               </p>`

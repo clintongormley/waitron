@@ -52,7 +52,7 @@ async function mount(courses: Course[], theme: "light" | "dark", readOnly = fals
   const row = readOnly ? "li[data-course]" : "tbody tr[data-course]";
   await vi.waitFor(() =>
     expect(
-      list.shadowRoot!.querySelector(courses.length ? row : "[data-test=empty]"),
+      list.shadowRoot!.querySelector(courses.length ? row : ".empty-read-message"),
     ).not.toBeNull(),
   );
   return mounted;
