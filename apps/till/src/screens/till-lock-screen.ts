@@ -5,6 +5,8 @@ import {
   ThemeChoiceController,
   VenueLogoController,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
 } from "@waitron/ui";
@@ -26,7 +28,7 @@ import {
 import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
-import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
+import { pinCircles, pinCirclesStyles, PinShake } from "../widgets/pin-dots.js";
 import { chooserStyles } from "../widgets/chooser-styles.js";
 import { emailCodeDotsStyles } from "../widgets/till-email-code-dots.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
@@ -55,7 +57,7 @@ import {
 import { visitPanelStyles, type AccountVisitor } from "./till-account-visit-screen.js";
 import { tillLockActionStyles } from "./till-lock-phone-styles.js";
 import { tillLockScreenStyles } from "./till-lock-screen-styles.js";
-import { TillPinRecoveryScreen, pinWaitLine } from "./till-pin-recovery-screen.js";
+import { TillPinRecoveryScreen } from "./till-pin-recovery-screen.js";
 import * as pageSignIn from "../state/page-sign-in.js";
 
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
@@ -94,7 +96,8 @@ export class TillLockScreen extends LitElement {
     serverConnectionNoticeStyles,
     visitPickerStyles,
     visitPanelStyles,
-    pinDotsStyles,
+    pinCirclesStyles,
+    formMessageStyles,
     emailCodeDotsStyles,
     tillLockActionStyles,
     tillLockScreenStyles,
@@ -147,6 +150,9 @@ export class TillLockScreen extends LitElement {
   @state() private staff?: StaffMember[];
   /** Its presence is what puts the screen in PIN mode. */
   @state() private selected?: StaffMember;
+  @property({ attribute: false }) reducedMotion?: boolean;
+  readonly #shake = new PinShake(this);
+  #sent = 0;
   @state() private pin = "";
   @state() private errorKey?: StringKey | "storage.disk_full";
   /** Stays set after a successful login: the till keeps this screen up while its first reads wait. */
@@ -439,6 +445,8 @@ export class TillLockScreen extends LitElement {
         return;
       this.signingIn = false;
       const code = (error as { code?: string }).code ?? "server.internal";
+      this.#sent = submitted.length;
+      if (code === "pin.invalid" || code === "pin.throttled") this.#shake.shake();
       if (code === "pin.throttled") {
         this.#startThrottle((error as { retryAfterSeconds?: number }).retryAfterSeconds);
         return;
@@ -736,18 +744,15 @@ export class TillLockScreen extends LitElement {
     const changedOwnPin = this.changedOwnPinFor === person.personId;
     const hasNotices =
       this.notices.length > 0 || this.loggedOutByOther || this.clockNotice !== undefined;
-    let status = "";
-    if (throttled) status = t("pin.throttled");
-    else if (this.signingIn) status = t("login.signing_in");
-    else if (error === "storage.disk_full") status = codeMessage(error);
-    else if (error) status = t(error);
-    else if (this.pin === "") status = t(changedOwnPin ? "visit.pin_changed" : "login.enter_pin");
+    const line = throttled ? t("pin.throttled") : error === "pin.invalid" ? t(error) : "";
+    const prompt = this.signingIn
+      ? t("login.signing_in")
+      : t(changedOwnPin ? "visit.pin_changed" : "login.enter_pin");
+    const refusal =
+      error === "storage.disk_full" ? codeMessage(error) : error && !line ? t(error) : "";
     return html`
       <h1 class="heading pin-heading">${person.displayName}</h1>
-      <div class="pin-status">
-        <span role="status" class=${error || throttled ? "error" : nothing}>${status}</span>
-        ${pinDots(this.pin, status !== "")} ${pinWaitLine(this.#throttle.remaining)}
-      </div>
+      ${pinCircles({ typed: this.pin.length, sent: this.#sent, prompt, line, countdown: this.#throttle.remaining })}
       <div
         class="pin-notices"
         role=${hasNotices ? "region" : nothing}
@@ -777,6 +782,9 @@ export class TillLockScreen extends LitElement {
               >${t("pin_recovery.forgot")}</wt-button
             >`
       }
+      <div class="pin-refusal" data-longest=${codeMessage("storage.disk_full")}>
+        ${formMessage(refusal)}
+      </div>
       <div class="actions">
         <wt-button
           class="cancel"

@@ -3051,8 +3051,6 @@ export const en = {
   "payments_paused.title": "Payments are paused",
   "payments_paused.order_open": "The order stays open.",
   "payments_paused.close": "Close",
-  "box_time.admin_refused.pin_invalid": "Wrong PIN.",
-  "box_time.admin_refused.pin_throttled": "Too many wrong PINs.",
   "box_time.admin_refused.not_permitted":
     "The person who signed in is no longer an administrator, so they cannot set the box's clock.",
   "box_time.refused.not_stopped": "The box's clock no longer needs checking.",
@@ -6132,8 +6130,6 @@ export const es: Record<StringKey, string> = {
   "payments_paused.title": "Los cobros están en pausa",
   "payments_paused.order_open": "El pedido sigue abierto.",
   "payments_paused.close": "Cerrar",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
-  "box_time.admin_refused.pin_throttled": "Demasiados PIN incorrectos.",
   "box_time.admin_refused.not_permitted":
     "La persona que inició sesión ya no es administradora, así que no puede ajustar el reloj del servidor.",
   "box_time.refused.not_stopped": "Ya no hace falta comprobar el reloj del servidor.",

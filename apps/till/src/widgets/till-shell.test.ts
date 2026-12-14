@@ -57,7 +57,12 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
   const next = page.getByRole("button", { name: "Next", exact: true });
   expect.soft(next.element().getBoundingClientRect().width).toBeCloseTo(padWidth, 0);
   await page.getByRole("button", { name: "2", exact: true }).click();
-  await expect.element(page.getByText("●", { exact: true })).toBeVisible();
+  const entry = page
+    .getByRole("heading", { name: "Lucy, choose your PIN" })
+    .element()
+    .closest(".entry")!;
+  expect(entry.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
+  await expect.element(page.elementLocator(entry.querySelector("[data-pin-dot]")!)).toBeVisible();
   await userEvent.keyboard("468");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   expect(putManagerPin).not.toHaveBeenCalled();
@@ -99,6 +104,7 @@ it.each([
   const refusal = page.getByRole("alert");
   await expect.element(refusal).toBeVisible();
   expect(refusal.element().textContent?.trim()).toBe(message);
+  expect(refusal.element().previousElementSibling?.localName).toBe("till-numeric-pad");
 });
 
 it("keeps the failed roster's retry outlined and centres the empty result", async () => {

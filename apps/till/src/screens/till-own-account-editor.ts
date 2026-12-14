@@ -9,7 +9,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
-import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
+import { pinCircles, pinCirclesStyles, PinShake } from "../widgets/pin-dots.js";
 import { NewPinStep } from "../widgets/till-new-pin-step.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -79,7 +79,7 @@ export class TillOwnAccountEditor extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
-    pinDotsStyles,
+    pinCirclesStyles,
     css`
       :host {
         display: block;
@@ -116,16 +116,6 @@ export class TillOwnAccountEditor extends LitElement {
       .pin-back::part(heading) {
         visibility: hidden;
       }
-      .pin-status {
-        margin-block: var(--wt-space-4);
-        block-size: var(--wt-till-pin-status-height);
-        inline-size: 100%;
-        overflow: auto;
-      }
-      .pin-status .form-message {
-        margin-block-end: 0;
-        text-align: center;
-      }
       .pin .pad-wrap,
       .pin-next {
         inline-size: 100%;
@@ -144,6 +134,10 @@ export class TillOwnAccountEditor extends LitElement {
   @state() private error = "";
   @state() private phoneError = "";
   @state() private busy = false;
+  @property({ attribute: false }) reducedMotion?: boolean;
+  readonly #shake = new PinShake(this);
+  @state() private wrongPin = false;
+  #sent = 0;
   @state() private currentPin?: string;
   readonly #newPinStep = new NewPinStep(() => this.requestUpdate());
   readonly #throttle = new CountdownController(this);
@@ -173,16 +167,16 @@ export class TillOwnAccountEditor extends LitElement {
       if (!this.isConnected) return;
       const { code, retryAfterSeconds } = error as { code?: string; retryAfterSeconds?: number };
       if (phone && code === "person.telephone_invalid") this.phoneError = t("visit.phone_invalid");
-      else
-        this.error =
-          code === "pin.invalid" || code === "pin.throttled"
-            ? t(code)
-            : codeMessage(code ?? "server.internal");
+      else if (this.view === "pin" && (code === "pin.invalid" || code === "pin.throttled")) {
+        this.wrongPin = code === "pin.invalid";
+        this.#sent = this.currentPin?.length ?? 0;
+        this.#shake.shake();
+        if (code === "pin.throttled") this.#throttle.start(retryAfterSeconds ?? 1);
+      } else this.error = codeMessage(code ?? "server.internal");
       if (this.view === "pin") {
         this.currentPin = undefined;
         this.draft = "";
         this.#newPinStep.reset();
-        if (code === "pin.throttled") this.#throttle.start(retryAfterSeconds ?? 1);
       }
     } finally {
       this.busy = false;
@@ -310,20 +304,23 @@ export class TillOwnAccountEditor extends LitElement {
         );
       }
       case "pin": {
+        const mismatch = this.currentPin !== undefined && this.error !== "";
+        const line = this.#throttle.remaining
+          ? t("pin.throttled")
+          : this.wrongPin
+            ? t("pin.invalid")
+            : "";
         const pinStep = this.currentPin === undefined ? 0 : this.#newPinStep.repeating ? 2 : 1;
         return this.#editor(
           "",
           html`<h1>${t(pinPrompts[pinStep])}</h1>
-            <p class="muted">${fill(t("visit.pin_step"), { step: String(pinStep + 1) })}</p>
-            <div class="pin-status">
-              ${pinDots(this.draft, Boolean(this.error))}${formMessage(this.error)}
-              ${this.#throttle.remaining > 0 ? html`<span aria-hidden="true">${fill(t("login.throttled"), { n: String(this.#throttle.remaining) })}</span>` : nothing}
-            </div>
+            ${pinCircles({ typed: this.draft.length, sent: this.#sent, prompt: fill(t("visit.pin_step"), { step: String(pinStep + 1) }), line, countdown: this.#throttle.remaining, mismatch: mismatch ? formMessage(this.error) : undefined })}
             <div class="pad-wrap" ?inert=${this.busy || this.#throttle.remaining > 0}>
               <till-numeric-pad
                 mode="pin"
                 .value=${this.draft}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  this.wrongPin = false;
                   this.draft = event.detail.value;
                   this.error = "";
                 }}
@@ -331,6 +328,7 @@ export class TillOwnAccountEditor extends LitElement {
                 @pad-escape=${() => this.#backFromPin()}
               ></till-numeric-pad>
             </div>
+            ${mismatch ? nothing : formMessage(this.error)}
             <wt-button
               class="pin-next"
               variant="primary"

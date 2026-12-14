@@ -393,7 +393,7 @@ async function keyIn(el: TillApp, person: typeof ANA, pin: string): Promise<void
     );
     pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
     await vi.waitFor(() =>
-      expect(lock().querySelector(".pin-display")!.textContent).toBe("●".repeat(index + 1)),
+      expect(lock().querySelectorAll("[data-pin-dot]")).toHaveLength(index + 1),
     );
   }
   lock().querySelector<HTMLElement>(".submit")!.click();

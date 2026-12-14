@@ -496,8 +496,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** Where there is a row of buttons
   (every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
-  red line above the buttons, restyled bold with the warning sign; a wrong PIN turns the dots red,
-  shakes them and puts "Wrong PIN." in the prompt's place; the floating red box is only for places
+  red line above the buttons, restyled bold with the warning sign. The look for two new PINs that
+  differ still awaits the owner’s decision. The floating red box is only for places
   with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
   screen and in windows. Spec and full inventory:
   `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.

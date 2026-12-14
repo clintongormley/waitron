@@ -96,8 +96,6 @@ export const catalanRecovery = {
   "payments_paused.title": "Els cobraments estan en pausa",
   "payments_paused.order_open": "La comanda continua oberta.",
   "payments_paused.close": "Tanca",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecte.",
-  "box_time.admin_refused.pin_throttled": "Massa PIN incorrectes.",
   "box_time.admin_refused.not_permitted":
     "La persona que ha iniciat la sessió ja no és administradora i no pot posar en hora el servidor.",
   "box_time.refused.not_stopped": "Ja no cal comprovar l’hora del servidor.",
@@ -273,8 +271,6 @@ export const galicianRecovery = {
   "payments_paused.title": "Os cobramentos están en pausa",
   "payments_paused.order_open": "O pedido segue aberto.",
   "payments_paused.close": "Pecha",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
-  "box_time.admin_refused.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "box_time.admin_refused.not_permitted":
     "A persoa que iniciou sesión xa non é administradora e non pode poñer en hora o reloxo do servidor.",
   "box_time.refused.not_stopped": "Xa non cómpre comprobar a hora do servidor.",

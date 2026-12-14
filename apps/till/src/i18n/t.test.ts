@@ -70,14 +70,13 @@ it.each([
 });
 
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
-  "says a wrong PIN and too many wrong PINs alike on sign-in, an approval and the box clock in %s",
+  "says a wrong PIN and too many wrong PINs alike on sign-in, an approval including the box clock in %s",
   (locale) => {
-    for (const [signIn, approval, boxClock] of [
-      ["pin.invalid", "override.pin_invalid", "box_time.admin_refused.pin_invalid"],
-      ["pin.throttled", "override.pin_throttled", "box_time.admin_refused.pin_throttled"],
+    for (const [signIn, approval] of [
+      ["pin.invalid", "override.pin_invalid"],
+      ["pin.throttled", "override.pin_throttled"],
     ] as const) {
       expect(t(approval, locale)).toBe(t(signIn, locale));
-      expect(t(boxClock, locale)).toBe(t(signIn, locale));
     }
   },
 );

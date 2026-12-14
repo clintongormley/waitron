@@ -21,7 +21,7 @@ import {
   type FirstReadView,
 } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
-import { pinDots, pinDotsStyles } from "./pin-dots.js";
+import { pinCircles, pinCirclesStyles } from "./pin-dots.js";
 import { NewPinStep } from "./till-new-pin-step.js";
 import "./numeric-pad.js";
 import { trackDialog } from "./track-dialog.js";
@@ -164,8 +164,11 @@ export class TillManagerPin extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
-    pinDotsStyles,
+    pinCirclesStyles,
     css`
+      wt-top-bar::part(heading) {
+        visibility: hidden;
+      }
       .entry {
         display: grid;
         justify-items: center;
@@ -182,22 +185,9 @@ export class TillManagerPin extends LitElement {
       .entry h1 {
         font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
       }
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
-      .pin-status,
       .entry till-numeric-pad,
       .entry wt-button {
         inline-size: 100%;
-      }
-      .pin-status {
-        margin-block: var(--wt-space-4);
-        block-size: var(--wt-till-pin-status-height);
-        overflow: auto;
-      }
-      .pin-status .form-message {
-        margin-block-end: 0;
-        text-align: center;
       }
     `,
   ];
@@ -209,6 +199,7 @@ export class TillManagerPin extends LitElement {
   @state() private draft = "";
   @state() private error = "";
   @state() private busy = false;
+  @state() private mismatch = false;
   readonly #pinStep = new NewPinStep(() => this.requestUpdate());
 
   #done(saved: boolean) {
@@ -225,7 +216,7 @@ export class TillManagerPin extends LitElement {
     }
     if ("mismatch" in result) {
       this.draft = "";
-      this.error = t("visit.pin_mismatch");
+      this.mismatch = true;
       return;
     }
     this.busy = true;
@@ -274,20 +265,19 @@ export class TillManagerPin extends LitElement {
             .locale=${currentLocale()}
           ></wt-initials>
           <h1>${title}</h1>
-          <p class="muted">${fill(t("manager_pin.editor"), { name: this.manager })}</p>
-          <div class="pin-status">
-            ${pinDots(this.draft, Boolean(this.error))}${formMessage(this.error)}
-          </div>
+          ${pinCircles({ typed: this.draft.length, prompt: fill(t("manager_pin.editor"), { name: this.manager }), mismatch: this.mismatch ? formMessage(t("visit.pin_mismatch")) : undefined })}
           <till-numeric-pad
             mode="pin"
             .value=${this.draft}
             .disabled=${this.busy}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               this.draft = event.detail.value;
+              this.mismatch = false;
               this.error = "";
             }}
             @pad-enter=${() => void this.#next()}
           ></till-numeric-pad>
+          ${formMessage(this.error)}
           <wt-button
             variant="primary"
             .loading=${this.busy}
