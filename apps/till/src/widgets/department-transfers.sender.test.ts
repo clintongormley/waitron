@@ -1,9 +1,11 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
-import { t } from "../i18n/t.js";
+import { CODE_TABLES } from "../i18n/codes.js";
+import { catalanScheduleAndTransfers } from "../i18n/strings/schedule-and-transfers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const sent: DepartmentTransfer = {
@@ -246,9 +248,21 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
   );
 });
 
-it.each(["restaurant", "deli"])(
-  "a department refusal names the chosen field only when its carried id is %s",
-  async (departmentId) => {
+const transferDepartmentLabel = catalanScheduleAndTransfers["department_transfer.department"];
+const transferCodeMessages = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
+const missingReceivingDesk = transferCodeMessages["department_transfer.desk_unavailable"]!;
+
+it.each([
+  ["en", "restaurant", "Destination department", "That department has no usable receiving desk."],
+  ["en", "deli", "Destination department", "That department has no usable receiving desk."],
+  ["ca-ES", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES"]],
+  ["ca-ES-valencia", "restaurant", transferDepartmentLabel, missingReceivingDesk["ca-ES-valencia"]],
+] as const)(
+  "a department refusal names the chosen field in %s only when its carried id is %s",
+  async (locale, departmentId, label, message) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
     const api = new TillApi("", async (_, init) =>
       init?.method === "POST"
         ? json(
@@ -284,17 +298,21 @@ it.each(["restaurant", "deli"])(
           .error,
       ).not.toBe(""),
     );
-    const field = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=destinationDepartmentId]",
     )!;
-    if (departmentId === "restaurant")
-      expect(field.error).toBe("That department has no usable receiving desk.");
-    else {
+    expect(field.label).toBe(label);
+    expect(field.shadowRoot!.textContent).toContain("Restaurant");
+    if (departmentId === "restaurant") {
+      expect(field.error).toBe(message);
+      if (locale !== "en")
+        expect(field.error).toContain(t("tab.counter").toLocaleLowerCase(locale));
+    } else {
       expect(field.error).toBe("");
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
           .error,
-      ).toBe("That department has no usable receiving desk.");
+      ).toBe(message);
     }
   },
 );

@@ -335,6 +335,15 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits en quantitats superiors a 10 mg/kg» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | The shared staff group name omits the guide’s concentration threshold. |
 | Nous de macadàmia o d’Austràlia | Editorial wording carried from the kitchen ticket. | Valencian retains «Anous». |
 
+### Till schedule and department wording checked on 14 December 2026
+
+| Till wording | Source wording | Use in Waitron |
+| --- | --- | --- |
+| «Torn», «canvi de torn» | «torn de matí» and «canvis de torn» in [TERMCAT’s labour dictionary](https://termcat.cat/ca/diccionaris-en-linia/5/ca/T) and its [working-time entry](https://termcat.cat/ca/diccionaris-en-linia/5/ca/H). | Name the shift and the offer to swap it. |
+| «Absència», «baixa mèdica», «vacances», «permís», «permís sense sou» | «l’absència per un motiu de salut» and «baixa mèdica» in [Canal Salut](https://canalsalut.gencat.cat/ca/salut-a-z/a/avaluacions-mediques/baixa-medica/). The [Valencian staff guidance](https://www.san.gva.es/va/web/recursos-humans/regim-juridic-jornada-drets-i-obligacions) uses «els permisos, les llicències i les vacances». The [Valencian gazette](https://dogv.gva.es/datos/2013/04/19/pdf/2013_3645.pdf#page=11) and [Catalan Health Institute](https://ics.gencat.cat/web/.content/Documents/transparencia/Instruccions/03_22.pdf#page=2) both use «permís sense sou». | Propose «Vacances», «Baixa mèdica», «Permís» and «Permís sense sou» for the four existing absence types in both locales. Lane K can use these labels for the Dashboard. |
+| «Ofereix» / «Oferix», «Introdueix» / «Introduïx» | The [Catalan employment service](https://serveiocupacio.gencat.cat/ca/soc/ambits-actuacio/intermediacio-laboral/serveis-dintermediacio-en-les-oficines-de-treball/) uses «empreses que ofereixen llocs de treball». Valencian public services use «oferix una resposta» in [IVASS](https://www.ivass.gva.es/Actualitat/Actualitat-detall.html?name=EstanciasVacacionales_Verano2026) and «Introduïx el teu DNI» in [PROJOVE](https://projove.gva.es/projove/carnet/va/registro). The till’s existing drawer form already uses «Introdueix» / «Introduïx». | Use the regional endings in shift offers and the reason field. |
+| «Traspàs», «compte» | The [IEC dictionary](https://dcvb.iec.cat/results.asp?word=traspas) gives «Acció i efecte de traspassar». The till’s transfer menu and notices already use «Traspàs entrant d’un compte». | Carry the existing till terms into the transfer forms and help. |
+
 ### Galician staff allergen wording checked on 12 December 2026
 
 | Staff label | Source wording | Use in Waitron |

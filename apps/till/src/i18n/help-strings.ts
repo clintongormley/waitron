@@ -108,6 +108,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   es: helpEs,
   "es-ES": helpEs,
   "ca-ES": {
+    "help.more.transfers":
+      "Sol·licita el traspàs del compte actual a un altre departament. Els traspassos entrants es poden acceptar o rebutjar. El teu departament continua sent responsable del compte fins que l’altre accepti el traspàs.",
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. Al tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
@@ -150,6 +152,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en aquesta taula fins que s’hagi resolt. Deixa-la aquí manté la taula al seu lloc fins que es torni a preparar la sala i permet fer-la servir de seguida.",
   },
   "ca-ES-valencia": {
+    "help.more.transfers":
+      "Sol·licita el traspàs del compte actual a un altre departament. Els traspassos entrants es poden acceptar o rebutjar. El teu departament continua sent responsable del compte fins que l’altre accepte el traspàs.",
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. En el tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
