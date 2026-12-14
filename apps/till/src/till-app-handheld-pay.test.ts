@@ -5619,6 +5619,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     await userEvent.click(charge);
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    expect(inDialog(el, 'input[name="way"]')).toBeNull();
+    expect(inDialog(el, "[data-quiet-pay] [data-pay-card-ask-take]")).not.toBeNull();
     const questionPath = sharePath.replace(/share$/, "second-card");
     expect(
       push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
@@ -5647,6 +5649,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
     await choosePayMethod(el, "cash");
     await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "cash"));
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     expect(location.pathname).toBe(sharePath);
 
     history.back();

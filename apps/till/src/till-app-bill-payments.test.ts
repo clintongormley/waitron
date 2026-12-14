@@ -7647,7 +7647,8 @@ describe("till-app: a bill payment on the card reader", () => {
 
   async function lateContribution() {
     const stream = liveReadFixture();
-    const getBillBalance = vi.fn(async () => balanceOf());
+    let latest = balanceOf();
+    const getBillBalance = vi.fn(async () => latest);
     const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
     const payment = cardPaymentOf({ applied: "40.00" });
     const pending = { ...payment, state: "pending" as const, receivedAt: null };
@@ -7659,12 +7660,17 @@ describe("till-app: a bill payment on the card reader", () => {
     const terminal = equipmentItem(readers[1]!.id, readers[1]!.name, { provider: "stripe" });
     const el = await takeOnReader(
       vi.fn(async () => {
-        getBillBalance.mockResolvedValue(held.balance);
+        latest = held.balance;
         return { ...held, outcome: "timeout" };
       }),
       {
         getBillBalance,
         printPaymentSlip,
+        previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+          const applied =
+            ask.amount === undefined ? latest.outstanding : Number(ask.amount).toFixed(2);
+          return { ...cardPreview, applied, charged: applied };
+        }),
         readLiveEvents: stream.read,
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [
@@ -7679,7 +7685,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(dialog(el)!.taken?.pending).toBe("40.00");
     expect(paidScreen(el)).toBeNull();
     async function update(balance: BillBalance) {
-      getBillBalance.mockResolvedValue(balance);
+      latest = balance;
       stream.event("change", '[{"type":"bill_payments"}]');
       await expect.poll(() => dialog(el)?.balance?.revision).toBe(balance.revision);
       await flush(el);
@@ -7691,21 +7697,41 @@ describe("till-app: a bill payment on the card reader", () => {
     return { el, confirm, decline, printPaymentSlip, getBillBalance, payment };
   }
 
+  it("asks on Pay before taking another card and keeps the amount on Back", async () => {
+    const { el } = await lateContribution();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
+    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-pay-reserved]"))).toContain(money("40.00"));
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "25");
+    await userEvent.click(await readyBillCharge(el));
+    await expect.poll(() => inDialog(el, "[data-quiet-pay] [data-pay-card-ask]")).not.toBeNull();
+    expect(inDialog(el, 'input[name="way"]')).toBeNull();
+    await press(el, "[data-pay-card-ask-back]");
+    expect(sent()).toHaveLength(1);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
+    await userEvent.click(await readyBillCharge(el));
+    await press(el, "[data-pay-card-ask-take]");
+    await expect.poll(() => sent().length).toBe(2);
+    expect(sent()[1]).toMatchObject({ kind: "contribution", amount: "25", entry: "reader" });
+  });
+
   it("keeps Pay open and shows the amount still owed after a late decline", async () => {
     const { el, decline } = await lateContribution();
     await decline();
+    await readyBillCharge(el);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
     expect(text(inDialog(el, '[data-payment="pay-1"]'))).toContain(t("bill_pay.state_declined"));
     expect(paidScreen(el)).toBeNull();
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
-    const payWindow = inDialog(el, "wt-dialog")!;
-    await expect
-      .poll(() => text(payWindow.shadowRoot!.querySelector('[data-error][role="alert"]')))
-      .toBe(t("bill_pay.late_not_charged").replace("{amount}", money("40.00")));
+    expect(inDialog(el, "[data-quiet-pay] wt-form-actions")?.error).toBeTruthy();
     expect(inDialog(el, "[data-pay-taken]")).toBeNull();
   });
 
   it("keeps the next guest's amount focused after a late decline", async () => {
     const { el, decline } = await lateContribution();
+    await choosePayWay(el, "contribution");
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
     await type(el, "amount", "25");
     const amount = inDialog(el, 'wt-price-input[name="amount"]')!;
     const field = amount.shadowRoot!.querySelector("input")!;
@@ -7714,13 +7740,10 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(paidScreen(el)).toBeNull();
     expect(field.matches(":focus")).toBe(true);
     expect(amount).toHaveProperty("value", "25");
-    const payWindow = inDialog(el, "wt-dialog")!;
-    const refusal = () => payWindow.shadowRoot!.querySelector('[data-error][role="alert"]');
-    await expect
-      .poll(() => text(refusal()))
-      .toBe(t("bill_pay.late_not_charged").replace("{amount}", money("40.00")));
+    const refusal = () => inDialog(el, "[data-amount-pay] wt-form-actions")?.error;
+    expect(refusal()).toBeTruthy();
     await type(el, "amount", "26");
-    await expect.poll(refusal).toBeNull();
+    await expect.poll(refusal).toBe("");
     expect(inDialog(el, "[data-pay-taken]")).toBeNull();
   });
 
@@ -7763,7 +7786,10 @@ describe("till-app: a bill payment on the card reader", () => {
 
   it("keeps the next guest's amount when the last guest's reader contribution confirms late", async () => {
     const { el, confirm } = await lateContribution();
+    await choosePayWay(el, "contribution");
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
     await type(el, "amount", "25");
+    await answerOwnReceipt(el, "yes");
     const amount = inDialog(el, 'wt-price-input[name="amount"]')!;
     const field = amount.shadowRoot!.querySelector("input")!;
     field.focus();
@@ -7771,11 +7797,17 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(paidScreen(el)).toBeNull();
     expect(field.matches(":focus")).toBe(true);
     expect(amount).toHaveProperty("value", "25");
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+    expect(inDialog(el, "[data-amount-pay] [data-pay-taken]")).not.toBeNull();
+    expect(inDialog(el, 'wt-segmented-control[name="ownReceipt"]')).toHaveProperty(
+      "value",
+      "separate",
+    );
+    expect(sent()).toHaveLength(1);
   });
 
   it("does not jump to Paid on a later update after the next guest clears their amount", async () => {
     const { el, confirm } = await lateContribution();
+    await choosePayWay(el, "contribution");
     await type(el, "amount", "25");
     await confirm(1);
     await type(el, "amount", "");
@@ -7807,10 +7839,10 @@ describe("till-app: a bill payment on the card reader", () => {
 
     expect(takeBillPayment.mock.calls).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
-      t("bill_pay.card_pending").replace("{amount}", money("40.00")),
-    );
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "80.00", "40.00"));
+    expect(text(inDialog(el, "[data-pay-uncertain]"))).toContain(money("40.00"));
+    expect(text(inDialog(el, "[data-pay-reserved]"))).toContain(money("40.00"));
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
     expect(paymentStart(el)).not.toBeNull();
     expect(getTabLines.mock.calls.length).toBeGreaterThan(readsAtTake[0]!);
