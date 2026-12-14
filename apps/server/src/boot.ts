@@ -194,7 +194,7 @@ import { withDevMigrationHint } from "./dev-migration-hint.js";
 import { createRotatingFileSink, createLogReader, tee } from "./log-file.js";
 import { createVerbosityController } from "./verbosity.js";
 import { buildHeaderMiddleware } from "./build-header.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
 import { restartProcess, whenShutdownStarts, SHUTDOWN_DEADLINE_MS } from "./run-server.js";
 import { LITESTREAM_SHUTDOWN_TIMEOUT_MS } from "@waitron/stream";
 import { unrefTimer, type Timer } from "./unref-timer.js";
@@ -1221,7 +1221,7 @@ async function bootServer(
 
   const build = applicationVersion(process.env);
   const health = createHealthState(now());
-  const app = healthApp(health, now, { venueDir: config.venueDir });
+  const app = trackRequestRoutes(healthApp(health, now, { venueDir: config.venueDir }));
   seams.observeApp?.(app);
   // Used by the full, waiting and restricted starts and the stepdown gate, so all answer the same
   // origins.

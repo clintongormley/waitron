@@ -1,4 +1,4 @@
-import { requestIdMiddleware } from "./request-id.js";
+import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -284,7 +284,7 @@ const NAME_TAKEN = {
 describe("the recovery page, the log file and stdout carry no person's details", () => {
   it("keeps only safe request metadata in the unauthenticated log tail", async () => {
     const r = await rig();
-    const app = new Hono();
+    const app = trackRequestRoutes(new Hono());
     const run = createErrorBoundary({}, "sale.failed");
     app.use(
       "*",

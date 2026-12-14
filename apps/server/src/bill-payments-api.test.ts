@@ -98,7 +98,7 @@ import {
 import { deploymentEnvironment } from "./config.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import type { Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
 import { ALL_MODULES } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
@@ -5832,7 +5832,7 @@ describe("a reader payment on a device that changes profile while it is starting
       db: suite.db,
       poll: { maxAttempts: 3, intervalMs: 0, sleep: () => Promise.resolve() },
     });
-    const app = new Hono();
+    const app = trackRequestRoutes(new Hono());
     app.use(
       "*",
       requestIdMiddleware(

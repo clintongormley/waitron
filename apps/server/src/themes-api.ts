@@ -91,7 +91,7 @@ export interface ThemeLogoPrint {
   >;
 }
 
-function requireImageQuery(queries: Record<string, string[]>): string {
+function requireImageQuery(queries: Record<string, string[] | undefined>): string {
   const keys = Object.keys(queries);
   const values = queries.image;
   if (keys.length !== 1 || values?.length !== 1 || !MEDIA_FILENAME.test(values[0]!)) {

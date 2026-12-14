@@ -19,7 +19,7 @@ import {
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { createLogger, type Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
 import { createLogReader, type LogEvent, type LogReader } from "./log-file.js";
 import { ALL_MODULES } from "./modules.js";
 import { createVerbosityController } from "./verbosity.js";
@@ -135,7 +135,7 @@ function stubReader(): { reader: LogReader; lastRecentOpts: () => { limit?: numb
 /** One Hono app for a venue, wiring the diagnostics routes with a real verbosity controller (default
  * `info`) and the given stub reader. `now` is fixed so `revertsAt` is deterministic. */
 function mountApp(reader: LogReader, requestLog?: Logger) {
-  const app = new Hono();
+  const app = trackRequestRoutes(new Hono());
   const now = () => new Date("2026-08-31T12:00:00.000Z");
   if (requestLog) app.use("*", requestIdMiddleware(requestLog, now));
   const verbosity = createVerbosityController({

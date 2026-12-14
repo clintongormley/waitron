@@ -65,7 +65,7 @@ import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js"
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { deploymentEnvironment } from "./config.js";
 import type { Logger } from "./logger.js";
-import { requestIdMiddleware } from "./request-id.js";
+import { requestIdMiddleware, trackRequestRoutes } from "./request-id.js";
 import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -1555,7 +1555,7 @@ describe("reader payments over HTTP", () => {
     const each = available.find((p) => p.pricingUnit === "each")!;
     const client = new FakeStripe();
     client.declineNext();
-    const app = new Hono();
+    const app = trackRequestRoutes(new Hono());
     const log = vi.fn<Logger>();
     app.use(
       "*",
