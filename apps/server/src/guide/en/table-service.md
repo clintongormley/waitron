@@ -822,7 +822,8 @@ Send or remove the unsent dishes before taking the next payment.
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
 Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
-to reopen your unsent dishes. On a narrow Tables screen, open **List** to see the jobs, and look for
+to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
+too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow Tables screen, open **List** to see the jobs, and look for
 **✎** at the top of Tables when the room is off screen, when the dishes
 are saved only on this device, or when Tables could not refresh. For tables pushed together, the
 shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
