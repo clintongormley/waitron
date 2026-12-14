@@ -2980,6 +2980,24 @@ describe("sending", () => {
       expect(Object.values(sent(api, 0).submissionIds)).not.toContain(id);
   });
 
+  it("shows only what a lost rest sends now when its correction leaves money under way", async () => {
+    const api = fakeGiveBackApi();
+    withRest(api);
+    api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.getTenderRefund.mockResolvedValueOnce({ state: "completed" });
+    const el = await press(api, "card-1");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).not.toBeNull());
+    answering(api, {
+      parts: [{ kind: "correction", amount: "3.00", way: "card-1", lineIds: [] }],
+      leftUnderWay: "1.00",
+    });
+    root(el).querySelector<HTMLElement>("[data-check-again]")!.click();
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
+    expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", restRequest);
+    expect(api.giveBack).toHaveBeenCalledTimes(2);
+    expect(text(root(el).querySelector("[data-lost]"))).toBe("€2.00 Card ··4242");
+  });
+
   it("sends no rest when the window is taken away while Check again reads the card company's answer", async () => {
     const api = fakeGiveBackApi();
     withRest(api);
@@ -3888,6 +3906,19 @@ describe("sending", () => {
     it("sends neither press, however often it is pressed, and still says its own answer is not known", async () => {
       const api = fakeGiveBackApi();
       const el = await lostWindow(api);
+      await sendsNothing(el, api, await pressNewer(api));
+    });
+
+    it("still names cash under its own press paid in cash instead of to a card, on a receipt paid by card alone", async () => {
+      const api = withView({ ways: [{ ...CARD, cashInstead: { available: true, reason: null } }] });
+      api.giveBack.mockRejectedValueOnce(failed());
+      const ask = {
+        ...goodwillAsk,
+        request: { ...goodwillAsk.request, way: "card-1", cashInstead: true as const },
+      };
+      await expect(new GiveBackSession(SCOPE, api).submit("sale-1", ask)).rejects.toThrow();
+      const { el } = await mount(api);
+      expect(text(root(el).querySelector("[data-lost]"))).toBe("€5.00 Cash");
       await sendsNothing(el, api, await pressNewer(api));
     });
 
