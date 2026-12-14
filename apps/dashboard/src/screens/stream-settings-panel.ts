@@ -93,12 +93,11 @@ function stateKey(status: StreamStatusView): StringKey {
 interface Failure {
   code: string;
   reason: string | null;
-  error: unknown;
 }
 
 function failureOf(error: unknown): Failure {
   const reason = (error as { params?: Record<string, unknown> }).params?.reason;
-  return { code: codeOf(error), reason: typeof reason === "string" ? reason : null, error };
+  return { code: codeOf(error), reason: typeof reason === "string" ? reason : null };
 }
 
 /** The bucket copy on the Backups screen: the bucket settings, Test, and how current the copy is. */
@@ -183,14 +182,14 @@ export class StreamSettingsPanel extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  /** Set while the Backups screen shows its own failed read, so the page shows one failed-load panel. */
+  /** Set while another failed-load panel on the Backups screen stands for this panel's failed read. */
   @property({ type: Boolean }) hideReadFailure = false;
 
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.readFailure = failureOf(error);
+      this.readFailure = { error };
     },
   );
 
@@ -205,7 +204,7 @@ export class StreamSettingsPanel extends LitElement {
   /** A refusal of something the owner did; `#clearMessages` takes it away. */
   @state() private failure: Failure | null = null;
   /** A failed read of the settings; the next successful read takes it away. */
-  @state() private readFailure: Failure | null = null;
+  @state() private readFailure: { error: unknown } | null = null;
   @state() private turnOffArmed = false;
   @state() private busy = false;
 
@@ -260,11 +259,13 @@ export class StreamSettingsPanel extends LitElement {
           detail: {
             refused:
               this.failure?.code === "authorization.not_permitted" ||
-              this.readFailure?.code === "authorization.not_permitted",
+              codeOf(this.readFailure?.error) === "authorization.not_permitted",
           },
         }),
       );
     }
+    if (changed.has("readFailure") || changed.has("settings"))
+      this.dispatchEvent(new CustomEvent("read-failure", { detail: this.#firstReadFailure }));
   }
 
   override connectedCallback(): void {
@@ -300,7 +301,7 @@ export class StreamSettingsPanel extends LitElement {
     try {
       await this.#queries.watch("getStreamSettings", [], (value) => this.#arrived(value));
     } catch (error) {
-      this.readFailure = failureOf(error);
+      this.readFailure = { error };
     }
   }
 
@@ -491,8 +492,17 @@ export class StreamSettingsPanel extends LitElement {
     return reasonKey === undefined ? message : `${message} ${t(reasonKey)}`;
   }
 
+  /** A failed read with no settings yet to show, drawn as the failed-load panel. */
+  get #firstReadFailure(): { error: unknown } | null {
+    const failure = this.readFailure;
+    return this.settings === undefined && codeOf(failure?.error) !== "authorization.not_permitted"
+      ? failure
+      : null;
+  }
+
   override render(): TemplateResult {
     const s = this.settings;
+    const firstReadFailure = this.#firstReadFailure;
     const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
       <section aria-labelledby="stream-title">
@@ -503,16 +513,16 @@ export class StreamSettingsPanel extends LitElement {
         ${
           this.readFailure === null
             ? nothing
-            : s === undefined && this.readFailure.code !== "authorization.not_permitted"
+            : firstReadFailure !== null
               ? this.hideReadFailure
                 ? nothing
                 : dashboardReadNotice(
-                    this.readFailure.error,
+                    firstReadFailure.error,
                     () => this.retryRead(),
                     t("stream.settings_load_error"),
                   )
               : html`<p class="error" role="alert" data-test="read-failure">
-                  ${this.#failureText(this.readFailure)}
+                  ${this.#failureText(failureOf(this.readFailure.error))}
                 </p>`
         }
       </section>

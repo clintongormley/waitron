@@ -34,8 +34,7 @@ import "@waitron/ui/src/components/wt-number-stepper.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { alertMessage } from "../i18n/alerts.js";
-import type { StreamSettingsPanel } from "./stream-settings-panel.js";
-import type { RecoveryPackCard } from "./recovery-pack-card.js";
+import { BackupReadGroup } from "./backup-read-group.js";
 import "./stream-settings-panel.js";
 import "./recovery-pack-card.js";
 import "../widgets/backup-settings-evidence.js";
@@ -272,7 +271,7 @@ export class BackupScreen extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.refreshErrorKey = codeOf(error);
+      this.refreshError = { code: codeOf(error), error };
     },
   );
   /** Counts write answers taken, so a status read that began before one cannot replace it. */
@@ -281,11 +280,16 @@ export class BackupScreen extends LitElement {
   @state() private status?: BackupStatusView;
   @state() private errorKey: string | null = null;
   /** Kept apart from `errorKey` so a later good read clears its own failure and never an action's. */
-  @state() private refreshErrorKey: string | null = null;
+  @state() private refreshError: { code: string; error: unknown } | null = null;
   readonly #statusRead = new FirstListRead(
     this,
-    () => this.status === undefined && this.refreshErrorKey === null,
+    () => this.status === undefined && this.refreshError === null,
   );
+  readonly #reads = new BackupReadGroup(this, () => !this.status && this.refreshError?.error, {
+    status: () => this.#load(),
+    pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")!.retryRead(),
+    stream: () => this.renderRoot.querySelector("dashboard-stream-settings")!.retryRead(),
+  });
 
   // The configure and settings forms share this draft: only ONE of them renders at a time.
   @state() private cloudOn = false;
@@ -479,7 +483,7 @@ export class BackupScreen extends LitElement {
   }
 
   async #load(): Promise<void> {
-    this.refreshErrorKey = null;
+    this.refreshError = null;
     this.errorKey = null;
     const query = dashboardQuery(this.api, "getBackupStatus", []);
     try {
@@ -494,7 +498,7 @@ export class BackupScreen extends LitElement {
           },
         },
         async ({ writeAnswers, value }) => {
-          this.refreshErrorKey = null;
+          this.refreshError = null;
           if (writeAnswers !== this.#writeAnswers) return;
           if (this.#archiveMode === "configure" && this.#archiveScope?.isDirty() && value.enabled)
             this.configureAfterApply = true;
@@ -508,15 +512,8 @@ export class BackupScreen extends LitElement {
         },
       );
     } catch (error) {
-      this.refreshErrorKey = codeOf(error);
+      this.refreshError = { code: codeOf(error), error };
     }
-  }
-
-  #retryReads(): Promise<unknown> {
-    const parts = this.renderRoot.querySelectorAll<StreamSettingsPanel | RecoveryPackCard>(
-      "dashboard-stream-settings, dashboard-recovery-pack-card",
-    );
-    return Promise.all([this.#load(), ...[...parts].map((part) => part.retryRead())]);
   }
 
   get #retentionInvalid(): boolean {
@@ -699,7 +696,7 @@ export class BackupScreen extends LitElement {
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
     this.errorKey = null;
-    this.refreshErrorKey = null;
+    this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
     const submitted = this.#archiveValue();
@@ -732,7 +729,7 @@ export class BackupScreen extends LitElement {
       return;
     this.#disarmTurnOff();
     this.errorKey = null;
-    this.refreshErrorKey = null;
+    this.refreshError = null;
     this.submitting = true;
     const generation = this.#generation;
     try {
@@ -754,7 +751,7 @@ export class BackupScreen extends LitElement {
       return;
     }
     this.errorKey = null;
-    this.refreshErrorKey = null;
+    this.refreshError = null;
     this.submitting = true;
     this.#editOpenings++;
     const generation = this.#generation;
@@ -855,7 +852,7 @@ export class BackupScreen extends LitElement {
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
     this.errorKey = null;
-    this.refreshErrorKey = null;
+    this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
     const submitted = this.#archiveValue();
@@ -998,14 +995,16 @@ export class BackupScreen extends LitElement {
 
   override render(): TemplateResult {
     const s = this.status;
-    const readFailed = !s && ![null, "authorization.not_permitted"].includes(this.refreshErrorKey);
-    const alertKey = this.errorKey ?? (readFailed ? null : this.refreshErrorKey);
+    const refresh = this.refreshError;
+    const readFailed = !s && refresh !== null && refresh.code !== "authorization.not_permitted";
+    const alertKey = this.errorKey ?? (readFailed ? null : (refresh?.code ?? null));
+    const groupRetry = this.#reads.retryAt("status");
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${readFailed} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
+      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} .retryReads=${this.#reads.retryAt("pack")} @read-failure=${(event: CustomEvent<{ error: unknown } | null>) => this.#reads.report("pack", event.detail)} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${s ? this.#renderBody(s) : readFailed ? html`<div class="card read-failed">${dashboardReadNotice({ code: this.refreshErrorKey }, () => this.#retryReads(), t("backup.status_load_error"))}</div>` : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
+      ${groupRetry || readFailed ? html`<div class="card read-failed">${groupRetry ? dashboardReadNotice({ code: "connection.failed" }, groupRetry) : dashboardReadNotice(refresh!.error, () => this.#load(), t("backup.status_load_error"))}</div>` : s ? this.#renderBody(s) : refresh === null ? this.#statusRead.render() : nothing}
       ${alertKey ? html`<p class="error" data-local-error role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence
@@ -1022,7 +1021,8 @@ export class BackupScreen extends LitElement {
               </section>`
             : html`<dashboard-stream-settings
                   .api=${this.api}
-                  .hideReadFailure=${readFailed}
+                  .hideReadFailure=${this.#reads.hides("stream")}
+                  @read-failure=${(event: CustomEvent<{ error: unknown } | null>) => this.#reads.report("stream", event.detail)}
                   @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
                 ></dashboard-stream-settings>
                 ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`

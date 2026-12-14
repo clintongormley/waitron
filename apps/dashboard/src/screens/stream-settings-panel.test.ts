@@ -1068,6 +1068,32 @@ describe("stream-settings-panel: once set up", () => {
     expect(q(el, "[data-first-read-failed]")).toBeNull();
   });
 
+  it.each([
+    ["the box cannot be reached", { code: "connection.failed" }, true],
+    [
+      "the read is refused for want of rights",
+      { code: "authorization.not_permitted", status: 403 },
+      false,
+    ],
+  ])(
+    "tells the Backups screen when its first read fails because %s, and when it loads again",
+    async (_, error, reported) => {
+      let reject!: (reason: unknown) => void;
+      const first = new Promise<StreamSettingsView>((_, no) => (reject = no));
+      const getStreamSettings = vi.fn().mockReturnValueOnce(first).mockResolvedValue(OFF);
+      const { el } = await mount(stubApi({ getStreamSettings }));
+      const reports: unknown[] = [];
+      el.addEventListener("read-failure", (event) => reports.push((event as CustomEvent).detail));
+      reject(error);
+      await flush(el);
+      expect(reports.at(-1)).toEqual(reported ? { error } : null);
+      await el.retryRead();
+      await flush(el);
+      expect(reports.at(-1)).toBeNull();
+      expect(getStreamSettings).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("leaves a first read's failure to the Backups screen while it shows its own", async () => {
     const api = stubApi({
       getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),

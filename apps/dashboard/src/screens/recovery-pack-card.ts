@@ -141,13 +141,14 @@ export class RecoveryPackCard extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
-  /** Set while the Backups screen shows its own failed read, so the page shows one failed-load panel. */
+  /** Set while another failed-load panel on the Backups screen stands for this card's failed read. */
   @property({ type: Boolean }) hideReadFailure = false;
+  /** Set while the Backups screen's one panel for several failed reads draws in this card: its Try again. */
+  @property({ attribute: false }) retryReads?: () => Promise<unknown>;
 
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
-  @state() private failed = false;
-  @state() private readError: unknown = undefined;
+  @state() private readError: { error: unknown } | null = null;
   @state() private made: MadePack | null = null;
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
@@ -156,8 +157,7 @@ export class RecoveryPackCard extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.failed = true;
-      this.readError = error;
+      this.readError = { error };
     },
   );
   /** How many statuses the dialog has handed over; a read started before the latest is dropped. */
@@ -191,7 +191,7 @@ export class RecoveryPackCard extends LitElement {
         else history.replaceState(history.state, "", url);
       }
     }
-    if (this.#openOnStatus && (this.status !== null || this.failed)) {
+    if (this.#openOnStatus && (this.status !== null || this.readError !== null)) {
       this.#openOnStatus = false;
       if (
         !navigationGuardFor(window)?.hasPendingNavigation &&
@@ -199,6 +199,11 @@ export class RecoveryPackCard extends LitElement {
       )
         this.#make();
     }
+  }
+
+  protected override updated(changes: PropertyValues): void {
+    if (changes.has("readError"))
+      this.dispatchEvent(new CustomEvent("read-failure", { detail: this.readError }));
   }
 
   override disconnectedCallback(): void {
@@ -210,7 +215,7 @@ export class RecoveryPackCard extends LitElement {
     this.#release();
     this.#dropMade();
     this.status = null;
-    this.failed = false;
+    this.readError = null;
   }
 
   #dropMade(): void {
@@ -225,7 +230,7 @@ export class RecoveryPackCard extends LitElement {
 
   /** Reads the status again after a failed read; with none, does nothing. */
   retryRead(): Promise<void> {
-    return this.failed ? this.#watch() : Promise.resolve();
+    return this.readError === null ? Promise.resolve() : this.#watch();
   }
 
   #watch(): Promise<void> {
@@ -246,7 +251,7 @@ export class RecoveryPackCard extends LitElement {
         ({ taken, status }) => {
           if (taken !== this.#taken || status === null) return;
           this.status = status;
-          this.failed = false;
+          this.readError = null;
         },
         { passive: true },
       )
@@ -260,7 +265,7 @@ export class RecoveryPackCard extends LitElement {
   #take(status: Status): void {
     this.#taken++;
     this.status = status;
-    this.failed = false;
+    this.readError = null;
   }
 
   #madeOne(made: RecoveryPackMade): void {
@@ -278,22 +283,22 @@ export class RecoveryPackCard extends LitElement {
       return;
     }
     this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
-    this.dialog?.show(this.failed ? null : this.status, "pack");
+    this.dialog?.show(this.readError === null ? this.status : null, "pack");
   }
 
   /** Known only once a status has loaded: with no master key there is nothing to print a copy with. */
   get #noMasterKey(): boolean {
-    return this.status !== null && !this.failed && this.status.masterKey === null;
+    return this.status !== null && this.readError === null && this.status.masterKey === null;
   }
 
   #makeMasterKey(): void {
-    if (this.status === null || this.failed) return;
+    if (this.status === null || this.readError !== null) return;
     this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
     this.dialog?.show(this.status, "master-key");
   }
 
   #changeBackupKey(): void {
-    if (this.status === null || this.failed) return;
+    if (this.status === null || this.readError !== null) return;
     this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
     this.keyDialog?.show(this.status);
   }
@@ -308,17 +313,21 @@ export class RecoveryPackCard extends LitElement {
       <h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>
       <p>${t("recovery_pack.intro")}</p>
       ${
-        this.failed && !this.hideReadFailure
+        this.retryReads
           ? html`<div data-test="pack-load-failed">
-              ${dashboardReadNotice(this.readError, () => this.retryRead(), t("recovery_pack.load_failed"))}
+              ${dashboardReadNotice({ code: "connection.failed" }, this.retryReads)}
             </div>`
-          : nothing
+          : this.readError && !this.hideReadFailure
+            ? html`<div data-test="pack-load-failed">
+                ${dashboardReadNotice(this.readError.error, () => this.retryRead(), t("recovery_pack.load_failed"))}
+              </div>`
+            : nothing
       }
-      ${this.status && !this.failed ? this.#line(this.status) : nothing}
-      ${this.status && !this.failed ? this.#rows(this.status) : nothing}
+      ${this.status && !this.readError ? this.#line(this.status) : nothing}
+      ${this.status && !this.readError ? this.#rows(this.status) : nothing}
       <div class="actions pack-actions">
         ${
-          this.status?.canCheckBackup && !this.failed
+          this.status?.canCheckBackup && !this.readError
             ? html`<wt-button
                 data-test="check-backup"
                 variant="secondary"
@@ -343,7 +352,7 @@ export class RecoveryPackCard extends LitElement {
             : nothing
         }
         ${
-          this.status !== null && !this.failed && !this.#noMasterKey
+          this.status !== null && this.readError === null && !this.#noMasterKey
             ? html`<wt-button
                   data-test="change-backup-key"
                   variant="secondary"

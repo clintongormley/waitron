@@ -520,6 +520,39 @@ describe("reading the status", () => {
     );
   });
 
+  it("tells the Backups screen when its read fails and when it loads again", async () => {
+    const api = stubApi(STATES["up to date"]);
+    const first = deferred<RecoveryPackStatus>();
+    api.getRecoveryPackStatus.mockReturnValueOnce(first.promise);
+    const el = await mount(api);
+    const reports: unknown[] = [];
+    el.addEventListener("read-failure", (event) => reports.push((event as CustomEvent).detail));
+    const down = { code: "connection.failed" };
+    first.reject(down);
+    await settle(el);
+    expect(reports).toEqual([{ error: down }]);
+    await el.retryRead();
+    await settle(el);
+    expect(reports).toEqual([{ error: down }, null]);
+  });
+
+  it("draws the Backups screen's one panel for several failed reads in its place, and its Try again reads through the screen", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
+    const retryReads = vi.fn(() => Promise.resolve());
+    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
+      api: api as unknown as DashboardApi,
+      canManage: true,
+      retryReads,
+    });
+    await settle(el);
+    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await settle(el);
+    expect(retryReads).toHaveBeenCalledTimes(1);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
