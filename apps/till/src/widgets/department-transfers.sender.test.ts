@@ -302,7 +302,9 @@ it.each([
     const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=destinationDepartmentId]",
     )!;
-    const actions = el.shadowRoot!.querySelector("wt-form-actions[data-transfer-actions]")!;
+    const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+      "wt-form-actions[data-transfer-actions]",
+    )!;
     const namesChoice = departmentId === "restaurant";
     await expect
       .poll(() => [field.error, actions.error])
