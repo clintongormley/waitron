@@ -232,7 +232,7 @@ export class CopiedBillsList extends LitElement {
         .readError=${
           this.error === null
             ? undefined
-            : { ...dashboardReadError(this.error.error), retry: () => void this.#load() }
+            : { ...dashboardReadError(this.error.error), retry: () => this.#load() }
         }
       ></wt-data-table>`;
   }

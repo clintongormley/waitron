@@ -749,7 +749,7 @@ export class TillFindBillScreen extends LitElement {
     if (!options)
       return this.optionsError
         ? html`<div class="read-error" data-options-error>
-            ${firstReadNotice(this.optionsError, () => void this.#loadOptions(), true)}
+            ${firstReadNotice(this.optionsError, () => this.#loadOptions(), true)}
           </div>`
         : html`<p class="state" role="status">${label("loading")}</p>`;
     return html`${

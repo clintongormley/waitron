@@ -1,4 +1,5 @@
-import { html, LitElement, render } from "lit";
+import { html, LitElement, nothing, render } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountThemed } from "./a11y-helpers.js";
@@ -185,7 +186,7 @@ class RetryScreen extends LitElement {
   };
   failed = true;
   loading = false;
-  chrome: "h1" | "top-bar" | "dialog" = "h1";
+  chrome: "h1" | "top-bar" | "h1-then-top-bar" | "dialog" = "h1";
   read: Read = async () => {};
   onUpdate?: () => void;
 
@@ -203,7 +204,9 @@ class RetryScreen extends LitElement {
       return html`<wt-modal heading="Tables" open
         >${panel}<button slot="footer">Close</button></wt-modal
       >`;
-    return html`${this.chrome === "top-bar" ? html`<wt-top-bar heading="Tables"></wt-top-bar>` : html`<h1>Tables</h1>`}
+    const bar = html`<wt-top-bar heading="Tables"></wt-top-bar>`;
+    return html`${this.chrome === "top-bar" ? bar : html`<h1>Tables</h1>`}
+      ${this.chrome === "h1-then-top-bar" ? bar : nothing}
       <button data-test="other">Other</button>${panel}`;
   }
 }
@@ -284,6 +287,15 @@ it("keeps focus on Try again when the retried read is refused", async () => {
   expect(screen.shadowRoot!.activeElement).toBe(retry);
 });
 
+it("returns focus lost while the read was out to a Try again still on the page", async () => {
+  const screen = await retryScreen("h1", async () => {
+    (deepActiveElement() as HTMLElement).blur();
+    throw new Error("refused");
+  });
+  const retry = screen.shadowRoot!.querySelector("[data-first-read-retry]");
+  await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(retry));
+});
+
 it("leaves focus where the screen moved it as the panel went", async () => {
   const screen = await retryScreen("h1", async (screen) => {
     screen.onUpdate = () =>
@@ -294,4 +306,118 @@ it("leaves focus where the screen moved it as the panel went", async () => {
   await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(other));
   await new Promise(requestAnimationFrame);
   expect(screen.shadowRoot!.activeElement).toBe(other);
+});
+
+class TwoPanelScreen extends LitElement {
+  static override styles = [baseStyles, firstReadNoticeStyles];
+  static override properties = {
+    first: { attribute: false },
+    second: { attribute: false },
+    options: { attribute: false },
+    drawn: { attribute: false },
+  };
+  drawn = 0;
+  first: "failed" | "loading" | "loaded" = "failed";
+  second: "failed" | "loaded" = "failed";
+  options: "failed" | "loaded" = "loaded";
+  read: (screen: TwoPanelScreen) => Promise<unknown> = async () => {};
+
+  override render() {
+    return html`<h1>Bills</h1>
+      ${
+        this.options === "failed"
+          ? html`<div data-options>
+              ${firstReadNotice({ failed: "Could not load." }, copy, () => this.read(this))}
+            </div>`
+          : keyed(this.drawn, this.#sections())
+      }`;
+  }
+
+  #sections() {
+    return html`<div class="sections">
+      ${
+        this.second === "failed"
+          ? html`<section data-panel="second">
+              ${firstReadNotice({ failed: "Could not load corrections." }, copy, () => {})}
+            </section>`
+          : nothing
+      }
+      ${
+        this.first === "failed"
+          ? html`<section data-panel="first">
+              ${firstReadNotice({ failed: "Could not load bills." }, copy, () => this.read(this))}
+            </section>`
+          : nothing
+      }
+    </div>`;
+  }
+}
+customElements.define("test-two-panel-screen", TwoPanelScreen);
+
+async function retryTwoPanels(
+  read: TwoPanelScreen["read"],
+  from: "[data-panel=first]" | "[data-options]" = "[data-panel=first]",
+) {
+  const screen = (await mount("<test-two-panel-screen></test-two-panel-screen>")) as TwoPanelScreen;
+  if (from === "[data-options]") screen.options = "failed";
+  screen.read = read;
+  await screen.updateComplete;
+  screen.shadowRoot!.querySelector<HTMLElement>(`${from} [data-first-read-retry]`)!.focus();
+  await userEvent.keyboard("{Enter}");
+  return screen.shadowRoot!;
+}
+
+it("moves focus to the heading, not another panel's Try again, once the retried read loads", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.first = "loaded";
+  });
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+});
+
+it("keeps focus on the same panel's Try again drawn again beside another failed panel", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.first = "loading";
+    await screen.updateComplete;
+    screen.first = "failed";
+  });
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(
+      root.querySelector("[data-panel=first] [data-first-read-retry]"),
+    ),
+  );
+});
+
+it("keeps focus on the same panel's Try again when every panel is drawn again", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.drawn++;
+  });
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(
+      root.querySelector("[data-panel=first] [data-first-read-retry]"),
+    ),
+  );
+});
+
+it("moves focus to the heading, not another panel drawn again, once the retried read loads", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.first = "loaded";
+    screen.drawn++;
+  });
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+});
+
+it("moves focus to the heading, not a failed panel the retried read brought in", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.options = "loaded";
+    screen.second = "loaded";
+  }, "[data-options]");
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+});
+
+it("prefers a till screen's top bar to an h1 drawn before it", async () => {
+  const screen = await retryScreen("h1-then-top-bar", loads);
+  const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() =>
+    expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+  );
 });

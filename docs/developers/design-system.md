@@ -519,8 +519,8 @@ title. On Schedule, Purchases and the till's Department transfers, use the in-pa
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
 the screen's own read. While the notice remains visible, a returned promise keeps the button busy
-and focused until it settles. When that promise settles and Try again had keyboard focus but is
-gone, focus moves to a Try again drawn again, else to the enclosing window's heading, else the
+and focused until it settles. When that promise settles, Try again had keyboard focus and focus
+has since fallen to the page, focus moves to a Try again drawn again in the same panel, else to the enclosing window's heading, else the
 screen's `wt-top-bar` or `h1`, unless the screen has already moved it. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
@@ -549,7 +549,8 @@ it misses.
 
 For a shared table, set `loading` while the read is pending and supply a localized
 `loadingMessage` for screen readers. Set `readError` with the failure message and a retry
-callback. Set `unreachable: true` when you know the box could not be reached. The notice floats over
+callback that returns the read, so Try again stays busy and keyboard focus moves on as for
+`firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
 dimmed rows below their sortable headings or takes the place of the empty message.
 Use `errorMessage` for a plain error that
 takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.

@@ -266,7 +266,7 @@ see [Primitives](design-system.md#primitives).
   [numbers](../../packages/shared/src/number-format.ts),
   [quantity text](../../packages/ui-core/src/decimal-input.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
-- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The failure notice uses the same danger panel styles and icons as `wt-banner variant="panel"`. `readStateCopy` supplies the waiting, retry and connection-failure wording in English and Spanish, with Catalan and Valencian wording staged. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. When the handler returns the read and it succeeds, keyboard focus moves from Try again to the screen's or window's heading. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
+- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The failure notice uses the same danger panel styles and icons as `wt-banner variant="panel"`. `readStateCopy` supplies the waiting, retry and connection-failure wording in English and Spanish, with Catalan and Valencian wording staged. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. When the handler returns the read, keyboard focus moves from Try again to the same panel's Try again drawn again or, with none, to the window's or screen's heading. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
 - `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read.
   Venue settings and Email show one waiting notice at a time across their independently loading panels.
@@ -274,7 +274,7 @@ see [Primitives](design-system.md#primitives).
   Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
   `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 
-- `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback, which receives the click event. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
+- `dashboardReadNotice` turns a rejected Dashboard read into the shared in-page panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 

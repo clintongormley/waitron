@@ -69,7 +69,7 @@ export function visitPicker(options: {
   search: (value: string) => void;
   choose: (person: StaffMember) => void;
   back: () => void;
-  retry: () => void;
+  retry: () => unknown;
 }) {
   const search = t("login.search_name");
   const matches =

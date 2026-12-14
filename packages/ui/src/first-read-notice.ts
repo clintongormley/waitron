@@ -109,7 +109,7 @@ export const firstReadNoticeStyles = css`
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
   copy: { waiting: string; retry: string; unreachable?: string; connectionDetail?: string },
-  retry?: ((event: Event) => void) | { whileWaiting: (event: Event) => void },
+  retry?: ((event: Event) => unknown) | { whileWaiting: (event: Event) => void },
   inline = false,
   retrying = false,
 ) {
@@ -163,11 +163,12 @@ export function firstReadNotice(
               const read: unknown = retryAction.call(this, event);
               if (read instanceof Promise) {
                 button.loading = true;
-                const root = button.getRootNode();
+                const root = button.getRootNode() as Document | ShadowRoot;
                 const heading = focused ? retryHeading(button) : undefined;
+                const again = focused ? retryDrawnAgain(button, root) : undefined;
                 const settled = () => {
                   button.loading = false;
-                  if (focused) void placeFocusAfterRetry(root, heading);
+                  if (again) void placeFocusAfterRetry(root, again, heading);
                 };
                 void read.then(settled, settled);
               }
@@ -188,17 +189,54 @@ function retryHeading(button: Element): Heading | undefined {
     for (let el: Element | null = at; el; el = el.parentElement)
       if (el instanceof WtDialog) return el;
     const root = at.getRootNode() as Document | ShadowRoot;
-    const heading = root.querySelector<HTMLElement>("wt-top-bar, h1");
+    const heading =
+      root.querySelector<HTMLElement>("wt-top-bar") ?? root.querySelector<HTMLElement>("h1");
     if (heading) return heading;
     if (!(root instanceof ShadowRoot)) return undefined;
     at = root.host;
   }
 }
 
+const retrySelector = "[data-first-read-retry]";
+
+/** Finds, once the read has settled, the pressed panel's Try again drawn again: under the nearest
+ * element that held the old one and is still on the page, the one Try again that was not there at
+ * click time and sits inside elements with the same names and attributes as the old one's. With
+ * none, or more than one, it finds nothing. */
+function retryDrawnAgain(button: Element, root: ParentNode): () => HTMLElement | undefined {
+  const before = new Set(root.querySelectorAll(retrySelector));
+  const held: Element[] = [];
+  for (let at = button.parentElement; at; at = at.parentElement) held.push(at);
+  const place = (from: Element, scope: ParentNode) => {
+    const steps: string[] = [];
+    for (let at = from.parentElement; at && at !== scope; at = at.parentElement)
+      steps.push(
+        `${at.localName}[${[...at.attributes]
+          .map((a) => `${a.name}=${a.value}`)
+          .sort()
+          .join(" ")}]`,
+      );
+    return steps.join("<");
+  };
+  return () => {
+    if (button.isConnected) return button as HTMLElement;
+    const scope: ParentNode = held.find((el) => el.isConnected) ?? root;
+    const old = place(button, scope);
+    const found = [...scope.querySelectorAll<HTMLElement>(retrySelector)].filter(
+      (again) => !before.has(again) && place(again, scope) === old,
+    );
+    return found.length === 1 ? found[0] : undefined;
+  };
+}
+
 /** Once the retried read has settled and every host has drawn its result, a keyboard user whose
- * Try again went away lands on the panel drawn again, or, with none, on the heading. Focus the
- * screen moved elsewhere stays. */
-async function placeFocusAfterRetry(root: Node, heading: Heading | undefined): Promise<void> {
+ * Try again went away lands on the same panel's Try again drawn again, or, with none, on the
+ * heading. Focus the screen moved elsewhere stays. */
+async function placeFocusAfterRetry(
+  root: Node,
+  again: () => HTMLElement | undefined,
+  heading: Heading | undefined,
+): Promise<void> {
   const hosts: Element[] = [];
   for (let at = root; at instanceof ShadowRoot; at = at.host.getRootNode()) hosts.unshift(at.host);
   // Outermost first: a host passes the result to the one inside it as it draws.
@@ -207,8 +245,8 @@ async function placeFocusAfterRetry(root: Node, heading: Heading | undefined): P
       await (host as { updateComplete: Promise<unknown> }).updateComplete;
   const focused = deepActiveElement();
   if (focused !== null && focused !== document.body) return;
-  const again = (root as ParentNode).querySelector<HTMLElement>("[data-first-read-retry]");
-  if (again) again.focus();
+  const retry = again();
+  if (retry) retry.focus();
   else if (heading?.isConnected !== true) return;
   else if (heading instanceof WtDialog || heading.localName === "wt-top-bar")
     (heading as WtDialog | WtTopBar).focusHeading();

@@ -751,7 +751,7 @@ export class TillGiveBackDialog extends LitElement {
         onEnter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-next]")),
         onReason: (reasonId) => this.#set({ reasonId, note: "" }),
         onNote: (note) => this.#set({ note }),
-        onRetry: () => void this.#loadReasons(),
+        onRetry: () => this.#loadReasons(),
       }),
       footer: refundDetailsActions(
         this.draft.amount,

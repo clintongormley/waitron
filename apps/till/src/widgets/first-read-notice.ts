@@ -186,7 +186,7 @@ export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMes
 
 export function firstReadNotice(
   view: FirstReadView,
-  retry?: () => void,
+  retry?: () => unknown,
   inline = false,
   retrying = false,
 ) {

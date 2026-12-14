@@ -5,7 +5,7 @@ import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "../first
 import { readStateCopy } from "../i18n/read-state-strings.js";
 import type { WtButton } from "./wt-button.js";
 
-export type TableReadError = { message: string; retry: () => void; unreachable?: boolean };
+export type TableReadError = { message: string; retry: () => unknown; unreachable?: boolean };
 
 export class TableReadState implements ReactiveController {
   #view: FirstReadView = "quiet";

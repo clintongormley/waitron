@@ -140,7 +140,7 @@ class TillSignedInAccount extends LitElement {
           </div>
         </div>
       </div>
-      ${notice ? html`<div class="account-read-notice" data-keep-open>${firstReadNotice(notice, this.failure ? () => void this.#load() : undefined, true)}</div>` : nothing}
+      ${notice ? html`<div class="account-read-notice" data-keep-open>${firstReadNotice(notice, this.failure ? () => this.#load() : undefined, true)}</div>` : nothing}
       ${this.rows}
       ${accountSettingsRows(
         (setting) => {

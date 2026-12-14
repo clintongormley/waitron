@@ -1826,6 +1826,20 @@ describe("the reason", () => {
     retry!.click();
     await vi.waitFor(() => expect(api.listAdjustmentReasons).toHaveBeenCalledTimes(2));
   });
+
+  it("moves keyboard focus to the window's heading once the retried reasons load", async () => {
+    const api = fakeGiveBackApi();
+    api.listAdjustmentReasons.mockRejectedValueOnce(new Error("offline"));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    root(el).querySelector<HTMLElement>("[data-reasons-retry] [data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-reasons-retry]")).toBeNull());
+    const bar = root(el).querySelector("wt-dialog wt-top-bar")!;
+    await vi.waitFor(() =>
+      expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+    );
+  });
 });
 
 describe("pressing before the preview answered", () => {
