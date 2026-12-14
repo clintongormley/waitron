@@ -106,7 +106,7 @@ export class TillBoxTimeDialog extends LitElement {
   /** An administrator who signed in here: every later check carries their PIN. */
   #override?: Override;
   #authorizers: StaffMember[] = [];
-  #beforeSignIn: View = { kind: "loading" };
+  #beforeSignIn?: View;
   #error: ApproverRefusal | null = null;
 
   override connectedCallback(): void {
@@ -176,7 +176,7 @@ export class TillBoxTimeDialog extends LitElement {
         this.#override = undefined;
         this.#error = { ...approverRefusal(error, override.personId), sent: override.pin.length };
         this.admins = this.#authorizers;
-        this.view = this.#beforeSignIn;
+        this.view = this.#beforeSignIn!;
         return;
       }
       if (override && code === "authorization.not_permitted") {
@@ -226,7 +226,7 @@ export class TillBoxTimeDialog extends LitElement {
   #signedIn(event: CustomEvent<OverrideConfirmDetail>): void {
     event.stopPropagation();
     if (this.admins === null) return;
-    this.#beforeSignIn = this.view;
+    this.#beforeSignIn ??= this.view;
     this.#authorizers = this.admins;
     this.#error = null;
     this.admins = null;

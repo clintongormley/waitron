@@ -636,6 +636,21 @@ describe("till-box-time-dialog", () => {
       },
     );
 
+    it("cancelling a wrong PIN does not restore an earlier permission refusal", async () => {
+      const api = fakeApi(BOX_BEHIND, refusing({ code: "pin.invalid" }));
+      api.boxClockConfirm.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+      const el = await refusedNotStartUp(api);
+      await signIn(el);
+      await press(el, "device");
+      expect(shownError(el)).toBe(en["box_time.admin_refused.not_permitted"]);
+      await press(el, "admin");
+      await signIn(el, "5678");
+      await press(el, "device");
+      pinDialog(el)!.dispatchEvent(new CustomEvent("override-cancel"));
+      await settle(el);
+      expect(shownError(el)).toBe(en["box_time.refused.not_start_up"]);
+    });
+
     it("takes one sign-in when the PIN pad answers twice", async () => {
       const api = fakeApi(BOX_BEHIND);
       const el = await refusedNotStartUp(api);

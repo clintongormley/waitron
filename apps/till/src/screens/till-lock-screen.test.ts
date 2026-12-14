@@ -111,6 +111,32 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it("keeps the code prompt and shows a failed recovery email above Resend", async () => {
+    const api = Object.assign(stubApi(), {
+      recoverPin: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "account_action.delivery_unavailable" })
+        .mockRejectedValue({ code: "account_action.rate_limited", retryAfterSeconds: 30 }),
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await el.updateComplete;
+    click(el, ".recovery-link");
+    await flush(el);
+    expect(query(el, ".recovery-link")?.previousElementSibling?.textContent?.trim()).toBe(
+      t("pin_recovery.mail_unavailable"),
+    );
+    expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("pin_recovery.prompt"));
+    click(el, ".recovery-link");
+    await flush(el);
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(
+      codeMessage("account_action.rate_limited"),
+    );
+    expect(query(el, '.pin-line [aria-hidden="true"]')?.textContent).toBe("30 s");
+    expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
+  });
+
   it.each([false, true])("recovers a PIN from the selected person (visit: %s)", async (visit) => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));

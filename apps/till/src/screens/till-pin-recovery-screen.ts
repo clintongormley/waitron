@@ -31,6 +31,7 @@ export class TillPinRecoveryScreen {
   #draft = "";
   #code?: string;
   #error = "";
+  #codeError = "";
   #pending?: "request" | "check" | "complete";
 
   constructor(view: RecoveryView) {
@@ -53,7 +54,7 @@ export class TillPinRecoveryScreen {
     if (step === "request" && resend.remaining > 0) return;
     const code = step === "check" ? this.#draft : this.#code;
     this.#pending = step;
-    this.#error = "";
+    this.#error = this.#codeError = "";
     if (step !== "complete") this.#draft = "";
     redraw();
     try {
@@ -71,10 +72,12 @@ export class TillPinRecoveryScreen {
         code?: string;
         retryAfterSeconds?: number;
       };
-      this.#error =
-        reason === "account_action.invalid"
-          ? t("pin_recovery.invalid")
-          : reason === "account_action.delivery_unavailable"
+      if (reason === "account_action.invalid") this.#codeError = t("pin_recovery.invalid");
+      else if (step !== "complete" && reason === "account_action.rate_limited")
+        this.#codeError = codeMessage(reason);
+      else
+        this.#error =
+          reason === "account_action.delivery_unavailable"
             ? t("pin_recovery.mail_unavailable")
             : codeMessage(reason ?? "server.internal");
       if (retryAfterSeconds && retryAfterSeconds > 0) wait.start(retryAfterSeconds);
@@ -91,7 +94,7 @@ export class TillPinRecoveryScreen {
 
   #type(value: string): void {
     if (this.#pending || this.#view.wait.remaining > 0) return;
-    this.#error = "";
+    this.#error = this.#codeError = "";
     this.#draft = value;
     if (this.#code === undefined && value.length === EMAIL_CODE_LENGTH) void this.#run("check");
     this.#view.redraw();
@@ -140,7 +143,7 @@ export class TillPinRecoveryScreen {
       <h1 class="heading pin-heading">${person.displayName}</h1>
       ${
         codeStep
-          ? pinLine({ prompt: t(prompt), line: this.#error, countdown: wait.remaining })
+          ? pinLine({ prompt: t(prompt), line: this.#codeError, countdown: wait.remaining })
           : pinCircles({
               typed: this.#draft.length,
               prompt:
@@ -163,13 +166,13 @@ export class TillPinRecoveryScreen {
       </div>
       ${
         codeStep
-          ? html`<wt-button
-              class="recovery-link"
-              variant="ghost"
-              .disabled=${disabled || resend.remaining > 0}
-              @click=${() => void this.#run("request")}
-              >${resend.remaining > 0 ? fill(t("pin_recovery.resend_countdown"), { seconds: String(resend.remaining) }) : t("pin_recovery.resend")}</wt-button
-            >`
+          ? html`${formMessage(this.#error)}<wt-button
+                class="recovery-link"
+                variant="ghost"
+                .disabled=${disabled || resend.remaining > 0}
+                @click=${() => void this.#run("request")}
+                >${resend.remaining > 0 ? fill(t("pin_recovery.resend_countdown"), { seconds: String(resend.remaining) }) : t("pin_recovery.resend")}</wt-button
+              >`
           : html`${this.#newPin.repeating ? formMessage(this.#error) : nothing}
               <div class="actions">
                 <wt-button
