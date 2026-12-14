@@ -119,7 +119,13 @@ export class TillFloorKey extends LitElement {
 
       [data-floor-key-group="icons"] {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 50% 1fr;
+        column-gap: var(--wt-space-3);
+        padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
+      }
+
+      [data-floor-key-icon] {
+        padding-inline: 0;
       }
 
       [data-floor-key-group="icons"] wt-icon {
@@ -132,6 +138,7 @@ export class TillFloorKey extends LitElement {
 
       [data-floor-key-icon] + [data-floor-key-icon] {
         border-block-start: 0;
+        gap: var(--wt-space-1);
       }
 
       .swatch[data-outline="clearing"] {

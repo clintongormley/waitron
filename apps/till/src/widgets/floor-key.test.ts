@@ -64,6 +64,26 @@ describe("till-floor-key", () => {
       expect(getComputedStyle(item.querySelector("wt-icon")!).color).toBe("rgb(7, 8, 9)");
   });
 
+  it.each([390, 1024])(
+    "places the Icons line's words where a2d draws them at %i px",
+    async (width) => {
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
+      await openKey(el);
+      const line = root(el)
+        .querySelector('[data-floor-key-group="icons"]')!
+        .getBoundingClientRect();
+      const [held, unsent] = [
+        ...root(el).querySelectorAll('[data-floor-key-group="icons"] [data-floor-key-icon] span'),
+      ].map((words) => words.getBoundingClientRect().left - line.left);
+      const free = rowSaying(el, "Free").lastElementChild!.getBoundingClientRect().left - line.left;
+      expect(held).toBeCloseTo(free, 0);
+      expect(held).toBeCloseTo(68, 0);
+      // a2d: the second pair starts half the row's words area in, then 12 px; its words 40 px later.
+      expect(unsent).toBeCloseTo(20 + (line.width - 36) / 2 + 12 + 40, 0);
+    },
+  );
+
   it("shows a Key button and no sheet until it is pressed", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     expect(text(keyButton(el))).toBe("Key");
