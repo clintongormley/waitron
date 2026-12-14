@@ -5,11 +5,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
-import {
-  openDraftLine,
-  showView,
-  shownView,
-} from "./screens/till-table-order-screen.test-helpers.js";
+import { showView, shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   billChoiceText,
   openPartyMenu,
@@ -20,8 +16,8 @@ import { withCurrentKitchenStamps } from "../test/kitchen-stamps.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { page, userEvent } from "vitest/browser";
-import type { WtCombobox, WtDialog, WtRowActions } from "@waitron/ui";
-import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
+import type { WtDialog, WtRowActions } from "@waitron/ui";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cancelReason,
   cancelThroughSheet,
@@ -32,7 +28,6 @@ import {
   mountWidget,
   pageAt,
   panelBackButton,
-  pickerCancel,
   resetPage,
   usePhoneFont,
   type DraftServer,
@@ -8106,10 +8101,6 @@ describe("till-app: the order's groups", () => {
         });
         const { el } = await mountApp({ ...server, ...over });
         const order = await open(el);
-        await openSentRow(
-          order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!,
-          "line-flan",
-        );
         await groupMenu(el, "g4");
         const disabled = () => {
           const panel = order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -8121,7 +8112,7 @@ describe("till-app: the order's groups", () => {
               '[data-group-fire="g4"]',
             )!.disabled,
             panel.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-              'li:has([data-sent-row="line-flan"]) [data-sent-more]',
+              'li:has([data-sent-row="line-flan"]) [data-sent-dish-sheet]',
             )!.disabled,
           ];
         };
@@ -8777,14 +8768,6 @@ describe("till-app: submitting the draft", () => {
       vi
         .mocked(api.getTablesState)
         .mockResolvedValue([seated({}, { revision: 4, openingBillId: "wo-next" }), table7, table9]);
-    const courseOf = async (order: TillTableOrderScreen, index: number) => {
-      const form = await openDraftLine(order, index);
-      const value = form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!.value;
-      pickerCancel(form).click();
-      await order.updateComplete;
-      return value;
-    };
-
     const firedGroup = (id: string, summary: string): OrderGroup => ({
       courseIds: [],
       id,
@@ -8815,11 +8798,11 @@ describe("till-app: submitting the draft", () => {
       );
       const order = await openPartyTable(el);
       await ring(el, order, beer, steak);
-      const form = await openDraftLine(order, 1);
-      const steakCourse = form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!;
-      await chooseOption(steakCourse, "desserts");
-      await form.updateComplete;
-      form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+      draftOf(order).setLineCourse(
+        1,
+        "desserts",
+        order.courses.find(({ id }) => id === "desserts"),
+      );
       await flush(el);
       partyOnNextBill();
 
@@ -8829,7 +8812,7 @@ describe("till-app: submitting the draft", () => {
       const next = tableOrder(el)!;
       expect(next.orderId).toBe("wo-4");
       expect(draftOf(next).lines.map((line) => line.product.id)).toEqual(["steak"]);
-      expect(await courseOf(next, 0)).toBe("desserts");
+      expect(draftOf(next).lines[0]!.courseId).toBe("desserts");
       expect(next.shadowRoot!.querySelector('[data-draft-action="send-all"]')).not.toBeNull();
       expect(next.shadowRoot!.querySelector("[data-destination-choice]")).toBeNull();
 
@@ -9911,15 +9894,13 @@ describe("till-app: Current orders", () => {
             element instanceof HTMLButtonElement
               ? element
               : element.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-          // Line 1 has one portion left, so its open row offers Serve 1 alone.
-          await openSentRow(panel, "line-1");
-          const lineOneServe =
-            '[data-sent-row="line-1"] + [data-sent-open] [data-sent-serve="one"]';
-          expect(
-            panel.shadowRoot!.querySelectorAll(
-              'li:has([data-sent-row="line-1"]) [data-sent-serve]',
-            ),
-          ).toHaveLength(1);
+          const lineOneServe = 'li:has([data-sent-row="line-1"]) [data-sent-serve="one"]';
+          let rowServe: HTMLButtonElement | undefined;
+          if (action === "row") {
+            await openSentRow(panel, "line-1");
+            expect(panel.renderRoot.querySelectorAll(lineOneServe)).toHaveLength(1);
+            rowServe = native(control(lineOneServe));
+          }
           try {
             let target: HTMLButtonElement;
             if (action === "fire") {
@@ -9957,11 +9938,11 @@ describe("till-app: Current orders", () => {
               el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")?.open ?? false,
             ).toBe(false);
             for (const button of panel.shadowRoot!.querySelectorAll<HTMLElement>(
-              "[data-sent-serve],[data-sent-more],[data-sent-details],[data-serve-all],[data-group-fire]",
+              "[data-sent-serve],[data-serve-all],[data-group-fire]",
             )) {
               expect(native(button).disabled).toBe(true);
             }
-            await userEvent.click(native(control(lineOneServe)), { force: true });
+            rowServe?.click();
             await flush(el);
             expect(send).toHaveBeenCalledOnce();
             expect(api.fireGroup).toHaveBeenCalledTimes(action === "fire" ? 1 : 0);
@@ -9987,7 +9968,11 @@ describe("till-app: Current orders", () => {
             // Line 2 has two portions left: Serve 2 sends both.
             if (action === "all")
               await userEvent.click(native(control('[data-sent-section="g2"] [data-serve-all]')));
-            else await serveSentRow(panel, "line-2", "rest");
+            else {
+              if (panel.renderRoot.querySelector("[data-sent-more][data-open]"))
+                await userEvent.keyboard("{Escape}");
+              await serveSentRow(panel, "line-2", "rest");
+            }
             await flush(el);
             expect(mark).toHaveBeenCalledTimes(action === "fire" ? 1 : 2);
             expect(mark).toHaveBeenLastCalledWith("v1", [{ lineId: "line-2", quantity: "2" }], {
@@ -10144,7 +10129,7 @@ describe("till-app: Current orders", () => {
       afterEach(() => setLocale("en"));
 
       it("serves two of three by Serve 1 twice, one request a press, and Undo takes back the last", async () => {
-        const { el, box, split, serveOne, markServed, unmarkServed } = await openThree("en");
+        const { el, panel, box, split, serveOne, markServed, unmarkServed } = await openThree("en");
         expect(split()).toEqual(["3", null]);
         const serves = [...box.querySelectorAll<HTMLButtonElement>("[data-sent-serve]")];
         expect(serves.map((button) => button.textContent!.trim())).toEqual(["Serve 1", "Serve 3"]);
@@ -10177,6 +10162,8 @@ describe("till-app: Current orders", () => {
 
         const toast = el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")!;
         expect(toast.open).toBe(true);
+        if (panel.renderRoot.querySelector("[data-sent-more][data-open]"))
+          await userEvent.keyboard("{Escape}");
         await userEvent.click(toast.querySelector<HTMLElement>("[data-undo-served]")!);
         await flush(el, 6);
         expect(unmarkServed).toHaveBeenCalledExactlyOnceWith(
@@ -10202,13 +10189,16 @@ describe("till-app: Current orders", () => {
         expect(served).toHaveAccessibleName(expect.stringContaining(es["table.row_served"]));
       });
 
-      it("serves one of three by opening the row, which unfolds it, and opening one dish", async () => {
+      it("serves one of three by unfolding the row and opening one dish", async () => {
         const { el, panel, markServed } = await openThree("en");
         const root = panel.shadowRoot!;
         const row = root.querySelector<HTMLElement>(
           'li:not([data-sent-portion]) [data-sent-row="line-1"]',
         )!;
         expect(row.getAttribute("aria-expanded")).toBe("true");
+        await userEvent.keyboard("{Escape}");
+        await userEvent.click(root.querySelector<HTMLElement>('[data-sent-unfold="line-1"]')!);
+        await panel.updateComplete;
         const portions = () => [...root.querySelectorAll<HTMLElement>("li[data-sent-portion]")];
         expect(portions()).toHaveLength(3);
         await userEvent.click(portions()[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
@@ -10234,7 +10224,9 @@ describe("till-app: Current orders", () => {
             .querySelector('[data-served-line="line-1"]:not([data-sent-portion]) .row-qty')
             ?.textContent?.trim(),
         ).toBe("1");
-        expect(row.getAttribute("aria-expanded")).toBe("true");
+        expect(
+          root.querySelector('[data-sent-unfold="line-1"]')?.getAttribute("aria-expanded"),
+        ).toBe("true");
       });
 
       /** Table 4's dish of three sent as three one-portion lines, the first served. Serving a line
@@ -10524,6 +10516,8 @@ describe("till-app: Current orders", () => {
         );
         const toast = el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")!;
         expect(toast.open).toBe(true);
+        if (panel.renderRoot.querySelector("[data-sent-more][data-open]"))
+          await userEvent.keyboard("{Escape}");
         await userEvent.click(toast.querySelector<HTMLElement>("[data-undo-served]")!);
         await flush(el);
         expect(api.unmarkServed).toHaveBeenCalledExactlyOnceWith(

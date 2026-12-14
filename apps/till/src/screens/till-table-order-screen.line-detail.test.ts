@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtCombobox } from "@waitron/ui";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -90,14 +89,13 @@ it("A738 a mouse double click on a row opens and closes it in place, opening no 
   expect(store(el).lines[0]!.quantity).toBe("2");
   expect(control.getAttribute("aria-checked")).toBe("false");
 });
-async function course(picker: TillModifierPicker, value: string) {
-  const field = picker.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!;
-  expect(field).not.toBeNull();
+async function note(picker: TillModifierPicker, value: string) {
+  const field = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
   field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
   await picker.updateComplete;
 }
 
-it("opens an unsent dish's existing editor with a staged Course and Close, without selecting or sending it", async () => {
+it("opens an unsent dish's existing editor with a staged note and Close, without selecting or sending it", async () => {
   const { el } = await holding();
   const original = store(el).lines[0]!;
   let sends = 0;
@@ -108,14 +106,16 @@ it("opens an unsent dish's existing editor with a staged Course and Close, witho
     t("table.submitted_close"),
   );
   expect(save(picker).disabled).toBe(true);
-  await course(picker, "mains");
-  expect(original.courseId).toBeUndefined();
+  await note(picker, "No ice");
+  expect(original.note).toBeUndefined();
+  expect(picker.shadowRoot!.querySelector('[name="course"]')).toBeNull();
   expect(save(picker).disabled).toBe(false);
   await userEvent.click(save(picker));
   await el.updateComplete;
   expect(store(el).lines[0]).toBe(original);
-  expect(original.courseId).toBe("mains");
-  expect(original.place).toEqual({ kind: "new", slot: 1 });
+  expect(original.note).toBe("No ice");
+  expect(original.courseId).toBeUndefined();
+  expect(original.place).toEqual({ kind: "fire" });
   expect(original.quantity).toBe("2");
   expect(original.product.unitPrice).toBe("3.00");
   expect(sends).toBe(0);
@@ -124,24 +124,25 @@ it("opens an unsent dish's existing editor with a staged Course and Close, witho
   ).toBe("false");
 });
 
-it("closing an unsaved course leaves the dish and its arrangement unchanged", async () => {
+it("closing an unsaved note leaves the dish and its arrangement unchanged", async () => {
   const { el } = await holding();
   const picker = await open(el);
-  await course(picker, "dessert");
+  await note(picker, "No cream");
   await userEvent.click(pickerCancel(picker));
   await el.updateComplete;
   expect(store(el).lines[0]!.courseId).toBeUndefined();
+  expect(store(el).lines[0]!.note).toBeUndefined();
   expect(store(el).lines[0]!.place).toEqual({ kind: "fire" });
 });
 
 it("a retained line editor cannot write after bill takeover", async () => {
   const { el } = await holding();
   const picker = await open(el);
-  await course(picker, "mains");
+  await note(picker, "No ice");
   store(el).lockEdits();
   picker.dispatchEvent(
     new CustomEvent("wt-modifier-confirm", {
-      detail: { product: beer, courseId: "mains", note: "stale" },
+      detail: { product: beer, note: "stale" },
       bubbles: true,
       composed: true,
     }),
@@ -300,10 +301,10 @@ it("shows a retained course without offering that retired course for a new choic
   });
   await el.updateComplete;
   const picker = await open(el);
-  const field = picker.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!;
-  await field.updateComplete;
-  expect(field.options.map((option) => option.value)).toEqual(["", "mains", "dessert"]);
-  expect(field.shadowRoot!.querySelector("button .value")!.textContent).toBe("Recorded course");
+  expect(picker.shadowRoot!.querySelector('[name="course"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-group-name]")?.textContent?.trim()).toBe(
+    "Recorded course",
+  );
 });
 
 /** The space between each pair of drawn sections under the note, top to bottom. */
@@ -337,20 +338,20 @@ it.each([false, true])(
     await showView(el, "order", { ifShown: true });
     const picker = await open(el);
     const root = picker.shadowRoot!;
-    const courseField = root.querySelector('[name="course"]')!;
+    const noteField = root.querySelector('[data-test="line-note"]')!;
     const facts = root.querySelector("[data-line-nutrition] > :first-child")!;
     const tools = withTools ? el.shadowRoot!.querySelector("[data-draft-line-details]")! : null;
     if (tools !== null)
       expect(tools.querySelector("[data-flag-remove]")!.checkVisibility()).toBe(true);
     const gap = spaceThree(picker);
     expect(gap).toBeGreaterThan(0);
-    const sections = [courseField, ...(tools === null ? [] : [tools])];
+    const sections = tools === null ? [] : [tools];
     const gaps = sectionGaps(picker, sections);
     for (const each of gaps) expect(each).toBeCloseTo(gap, 0);
     const groupGap = spaceThree(picker, "--wt-space-4");
     expect(groupGap).toBeGreaterThan(gap);
     const factsTop =
       facts.getBoundingClientRect().top + parseFloat(getComputedStyle(facts).paddingTop);
-    expect(factsTop - sections.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(groupGap, 0);
+    expect(factsTop - (tools ?? noteField).getBoundingClientRect().bottom).toBeCloseTo(groupGap, 0);
   },
 );

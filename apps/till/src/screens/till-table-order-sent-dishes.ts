@@ -225,7 +225,6 @@ export class TableOrderSentDishes {
   lineInfo(event: CustomEvent<SentLineInfo>): void {
     event.stopPropagation();
     if (!this.#host.isConnected || this.#host.busy || this.#host.groupCommandBusy) return;
-    this.#recordedOptionsFor = null;
     this.options.sentLinePending = {
       info: event.detail,
       api: this.#host.api,
@@ -664,7 +663,6 @@ export class TableOrderSentDishes {
       (action === "comp" && this.#sentCompTarget(members) === undefined)
     )
       return;
-    // Move to station… keeps the sheet until its step takes over from it.
     if (action !== "station") this.options.sentLinePending = null;
     this.#host.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
     const lineIds =
@@ -726,7 +724,6 @@ export class TableOrderSentDishes {
     const recall = this.#change.of(pending);
     const asked =
       this.options.sentPart?.pending === pending ? this.options.sentPart.action : undefined;
-    // Asked only while the action may still take either part, by the rule `sentChoices` asks by.
     const part =
       asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
         ? asked
@@ -734,6 +731,9 @@ export class TableOrderSentDishes {
     const move = this.options.offerBillMove(row.slices);
     const add = this.#productToAdd(slice!);
     const count = hasWholePortions(lead) ? wholePortions(row.quantity) : null;
+    const pricedByUnit =
+      (count !== null || lead.countsWholePortions === false) &&
+      !this.#menuDishes().has(lead.lineId);
     const moveChoice: SentSheetChoice[] =
       move === undefined
         ? []
@@ -753,12 +753,10 @@ export class TableOrderSentDishes {
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
-      wholePortionAmount:
-        count === null || this.#menuDishes().has(lead.lineId) ? undefined : row.amount,
+      unitPriceAmount: pricedByUnit ? row.amount : undefined,
       state: sentSliceState(slice!),
       fullyServed: row.state === "served",
-      served:
-        slice!.kind === "fired" || partlyServed(share) ? servedOfText(share, lead) : undefined,
+      served: partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {
         kind: "working",
         id: lead.lineId,
@@ -849,7 +847,10 @@ export class TableOrderSentDishes {
     const takeBack = this.#sentTakeBack(members);
     const apart = this.#sentServedApart(members, takeBack);
     const offers: SentOffers = {
-      unserve: takeBack !== undefined && takeBack.every((member) => this.billOpen(member.row)),
+      unserve:
+        !this.#host.groupCommandBusy &&
+        takeBack !== undefined &&
+        takeBack.every((member) => this.billOpen(member.row)),
       change: this.#change.offer(members) ?? false,
       station: members.every((member) => this.#canMoveSent(member)),
       comp: this.#sentCompTarget(members) !== undefined,
@@ -913,7 +914,6 @@ export class TableOrderSentDishes {
     const compable = members !== undefined && this.#sentCompTarget(members) !== undefined;
     const refusedVoid = refused !== undefined && voidable;
     const refusedComp = refused !== undefined && compable;
-    // More of a weighed dish is weighed on its own, so it goes in the New order.
     const weighed = changeLines !== undefined && (changeLines[0]!.unitPrecision ?? 0) > 0;
     return html`<wt-dialog
       ${trackDialog()}

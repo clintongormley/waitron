@@ -90,8 +90,9 @@ async function showDishSheet(button: HTMLButtonElement) {
 
 /** The open ⋮ sheet's facts (`wt-dish-facts`), after `openSentDetails`: its `heading`, `price` and
  * `caption` attributes and its text are what the sheet says about the dish. */
-export function sentFacts(panel: LitElement): HTMLElement {
-  const facts = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-facts]");
+export function sentFacts(panel: LitElement): HTMLElementTagNameMap["wt-dish-facts"] {
+  const facts =
+    panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-facts"]>("[data-sent-facts]");
   expect(facts, "the ⋮ sheet shows the dish's facts").not.toBeNull();
   return facts!;
 }

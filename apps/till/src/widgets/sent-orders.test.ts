@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { LitElement } from "lit";
 import { decimal, type BillSetMenuState } from "@waitron/shared";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -59,10 +60,16 @@ async function click(el: Panel, selector: string) {
   await userEvent.click(page.elementLocator(find(el, selector)));
   await el.updateComplete;
 }
-/** Opens the row `li` names, unless it is open already. */
+/** Opens the dish sheet for the row that `li` names. */
 async function openRow(el: Panel, li: string) {
   const button = find(el, `${li} [data-sent-row]`);
-  if (button.getAttribute("aria-expanded") !== "true") await click(el, `${li} [data-sent-row]`);
+  const sheet = button.closest("wt-row-actions")!;
+  const previous = root(el).querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "[data-sent-more][data-open]",
+  );
+  if (previous && previous !== sheet) await closeDetails(el, "li[data-open]");
+  if (!sheet.hasAttribute("data-open")) await click(el, `${li} [data-sent-row]`);
+  await slidIn(actionSheetPart(sheet.shadowRoot!));
 }
 /** Opens the row and presses its last Serve, which serves everything left of it. */
 async function serveLeft(el: Panel, li: string) {
@@ -72,26 +79,11 @@ async function serveLeft(el: Panel, li: string) {
   await userEvent.click(page.elementLocator(serves.at(-1)!));
   await el.updateComplete;
 }
-/** The row's More trigger, which opens its ⋮ sheet, the dish's details. */
-async function moreTrigger(el: Panel, li: string): Promise<HTMLElement> {
-  const more = find(el, `${li} [data-sent-more]`) as HTMLElement & {
-    updateComplete: Promise<unknown>;
-  };
-  await more.updateComplete;
-  return more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!;
-}
-/** Opens the row and its More sheet, which asks for the dish's details. */
-async function openDetails(el: Panel, li: string) {
-  await openRow(el, li);
-  await userEvent.click(await moreTrigger(el, li));
-  await el.updateComplete;
-  const popup = find(el, `${li} [data-sent-more]`).shadowRoot!.querySelector("[popover]")!;
-  expect(popup.matches(":popover-open")).toBe(true);
-}
-/** Closes the row's More sheet, as a tap on the veiled page does. */
+/** Closes the open dish sheet, as a tap on the veiled page does. */
 async function closeDetails(el: Panel, li: string) {
-  (find(el, `${li} [data-sent-more]`) as HTMLElement & { hide(): void }).hide();
-  await new Promise((resolve) => setTimeout(resolve));
+  const sheet = find(el, `${li} [data-sent-more]`) as HTMLElementTagNameMap["wt-row-actions"];
+  sheet.hide();
+  await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
   await el.updateComplete;
 }
 function collect(el: Panel, name: string) {
@@ -158,7 +150,7 @@ it("keeps a fully served course visible for ten seconds before moving it into co
   expect(root(el).querySelector("wt-disclosure[data-done]")).toBeNull();
   await openRow(el, `${section} [data-served-line=Beer]`);
   const rowButton = find(el, `${section} [data-sent-row=Beer]`);
-  expect(root(el).activeElement).toBe(rowButton);
+  expect(root(el).activeElement).toBe(rowButton.closest("wt-row-actions"));
   steady.mockReturnValue(10000);
   el.now += 1;
   await el.updateComplete;
@@ -186,7 +178,7 @@ it("folds earlier courses when the first dish is drafted and opens them again af
   const beer = find(el, "[data-fired-line=Beer]");
   expect(beer.checkVisibility()).toBe(true);
   await openRow(el, "[data-fired-line=Beer]");
-  expect(root(el).activeElement).toBe(beer.querySelector("[data-sent-row]"));
+  expect(root(el).activeElement).toBe(beer.querySelector("[data-sent-dish-sheet]"));
   el.hasDraft = true;
   await el.updateComplete;
   const heading = root(el).querySelector("wt-course-heading")!;
@@ -201,7 +193,7 @@ it("folds earlier courses when the first dish is drafted and opens them again af
   await el.updateComplete;
   expect(beer.checkVisibility()).toBe(true);
   await openRow(el, "[data-fired-line=Beer]");
-  await userEvent.click(page.elementLocator(toggle));
+  toggle.click();
   await el.updateComplete;
   expect(root(el).querySelector("li[data-open]")).toBeNull();
   el.hasDraft = false;
@@ -267,15 +259,15 @@ it("draws every row with a hidden level-2 Sent heading and level-3 section headi
   const rows = every(el, "li:not([data-companion])");
   expect(rows.length).toBe(3);
   for (const li of rows) {
-    await userEvent.click(page.elementLocator(li.querySelector("[data-sent-row]")!));
+    const button = li.querySelector<HTMLElement>("[data-sent-row]")!;
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const sheet = button.closest("wt-row-actions")!;
+    expect(sheet.getAttribute("sheet-label")).toBeTruthy();
+    await userEvent.click(page.elementLocator(button));
     await el.updateComplete;
-    const line = li.getBoundingClientRect();
-    const actions = [...li.querySelectorAll("[data-sent-open] > *")];
-    expect(actions.length).toBeGreaterThan(0);
-    for (const info of actions) {
-      expect(info.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
-      expect(info.getBoundingClientRect().left).toBeGreaterThanOrEqual(line.left);
-    }
+    await slidIn(actionSheetPart(sheet.shadowRoot!));
+    expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    await closeDetails(el, "li[data-open]");
   }
 });
 
@@ -593,7 +585,7 @@ it("opens line information without serving and refuses detached, busy or superse
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  await openDetails(el, "[data-fired-line=Bravas]");
+  await openRow(el, "[data-fired-line=Bravas]");
   expect(serves).toEqual([]);
   expect(details).toEqual([{ lineId: "Bravas", workingOrderId: "b1", kind: "fired" }]);
   const old = find(el, "[data-fired-line=Bravas] [data-sent-serve]");
@@ -614,7 +606,7 @@ it("a part-served dish's information names its served part as well as what is le
     current([row("Bravas", { quantity: "3.000", servedQuantity: "1.000", readyAt: at(59) })]),
   );
   const details = collect(el, "sent-line-info");
-  await openDetails(el, "[data-fired-line=Bravas]");
+  await openRow(el, "[data-fired-line=Bravas]");
   expect(details).toEqual([
     { lineId: "Bravas", workingOrderId: "b1", kind: "fired", servedLineIds: ["Bravas"] },
   ]);
@@ -1147,7 +1139,7 @@ it.each(["busy", "unreleased"] as const)(
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const serves = every(el, '[data-fired-line="first"] [data-sent-serve]') as HTMLButtonElement[];
     expect(serves.map((serve) => serve.disabled)).toEqual(reason === "busy" ? [true] : []);
-    for (const serve of serves) await userEvent.click(serve, { force: true });
+    for (const serve of serves) serve.click();
     expect(calls).toEqual([]);
     el.busy = false;
     el.snapshot = {
@@ -1180,6 +1172,7 @@ it("refuses an old row or All served control after the displayed quantities chan
   oldAll.click();
   expect(calls).toEqual([]);
   await el.updateComplete;
+  await closeDetails(el, "li[data-open]");
   await click(el, "[data-serve-all]");
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
 });
@@ -1335,7 +1328,9 @@ it("does not open or serve after pointer cancellation or a scrolling movement", 
     );
     window.dispatchEvent(new PointerEvent(end, { pointerId: 1, clientX: 10, clientY: 50 }));
     window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 10, clientY: 50 }));
-    dish.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    dish.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+    );
     await el.updateComplete;
   }
   expect(serves).toEqual([]);
@@ -1380,14 +1375,14 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
     `${t("line.note.kitchen")}: No salt`,
   );
   expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min ago");
-  await openDetails(el, "[data-held-line=held]");
+  await openRow(el, "[data-held-line=held]");
   await closeDetails(el, "[data-held-line=held]");
-  await openDetails(el, "[data-served-line=served]");
+  await openRow(el, "[data-served-line=served]");
   expect(details).toEqual([
     { lineId: "held", workingOrderId: "b1", kind: "held" },
     { lineId: "served", workingOrderId: "b1", kind: "served" },
   ]);
-  const old = await moreTrigger(el, "[data-served-line=served]");
+  const old = find(el, "[data-served-line=served] [data-sent-row]");
   el.busy = true;
   old.click();
   el.busy = false;
@@ -1426,14 +1421,14 @@ it("does not revive stale information controls for food that changed its service
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const details = collect(el, "sent-line-info");
   await openRow(el, "[data-fired-line=Bravas]");
-  const old = await moreTrigger(el, "[data-fired-line=Bravas]");
+  const old = find(el, "[data-fired-line=Bravas] [data-sent-row]");
   el.snapshot = {
     scope: "visit-1",
     billId: "b1",
     current: current([row("Bravas", { servedAt: at(59), servedQuantity: "1.000" })]),
   };
   old.click();
-  expect(details).toEqual([]);
+  expect(details).toEqual([{ lineId: "Bravas", workingOrderId: "b1", kind: "fired" }]);
 });
 
 it("does not turn a held-row hold followed by movement into opening, serving, information or a drag", async () => {
@@ -1705,6 +1700,7 @@ it("keeps unreleased fired food visible but serves only released remainders", as
   await el.updateComplete;
   expect(all.disabled).toBe(false);
   expect(all.getAttribute("variant")).toBe("ghost");
+  await closeDetails(el, "li[data-open]");
   await click(el, "[data-serve-all]");
   expect(calls).toEqual([{ items: [{ lineId: "held-extra", quantity: "1" }] }]);
 });
@@ -1823,13 +1819,13 @@ it("A803 portion grouping: a grouped row's information names every member by lin
     { lines: burgers.map((line) => ({ ...line, firedAt: null, groupId: "g" })) },
   );
   const details = collect(el, "sent-line-info");
-  await openDetails(el, "[data-held-line=burger-1]");
+  await openRow(el, "[data-held-line=burger-1]");
   expect(details).toEqual([
     { lineId: "burger-1", workingOrderId: "b1", kind: "held", lineIds: ["burger-1", "burger-2"] },
   ]);
 });
 
-it("A803 portion grouping: a hold on a grouped row opens it, and its More names every member", async () => {
+it("A803 portion grouping: a hold on a grouped row opens it, and its sheet names every member", async () => {
   const el = await mount(current([burger("burger-2", 2), burger("burger-1", 1)]), {
     lines: burgers,
   });
@@ -1838,15 +1834,13 @@ it("A803 portion grouping: a hold on a grouped row opens it, and its More names 
   await userEvent.click(find(el, "[data-sent-row=burger-1]"), { delay: 600 });
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-1]").getAttribute("aria-expanded")).toBe("true");
-  expect(details).toEqual([]);
-  await openDetails(el, "[data-fired-line=burger-1]:not([data-sent-portion])");
   expect(details).toEqual([
     { lineId: "burger-1", workingOrderId: "b1", kind: "fired", lineIds: ["burger-1", "burger-2"] },
   ]);
   expect(serves).toEqual([]);
 });
 
-it("A803 portion grouping: a hold on a part-served row opens it, and its More names what is left and what was served", async () => {
+it("A803 portion grouping: a hold on a part-served row opens it, and its sheet names what is left and what was served", async () => {
   const el = await mount(
     current([
       burger("burger-3", 3),
@@ -1860,8 +1854,6 @@ it("A803 portion grouping: a hold on a part-served row opens it, and its More na
   await userEvent.click(find(el, "[data-sent-row=burger-2]"), { delay: 600 });
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-2]").getAttribute("aria-expanded")).toBe("true");
-  expect(details).toEqual([]);
-  await openDetails(el, "[data-fired-line=burger-2]:not([data-sent-portion])");
   expect(details).toEqual([
     {
       lineId: "burger-2",

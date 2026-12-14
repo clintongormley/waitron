@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -60,6 +60,18 @@ describe.each(["light", "dark"] as const)(
       await el.updateComplete;
     }
 
+    async function closeDish(el: TillTableOrderScreen, picker: Parameters<typeof pickerCancel>[0]) {
+      const basket = (picker.getRootNode() as ShadowRoot).host;
+      const sheet = basket.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        "wt-row-actions[data-draft-dish-sheet]",
+      )!;
+      pickerCancel(picker).click();
+      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(true);
+      sheet.hide();
+      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+      await settled(el);
+    }
+
     function mustShow(el: TillTableOrderScreen, selector: string): void {
       if (!el.shadowRoot!.querySelector(selector)?.checkVisibility())
         throw new Error(`the scan must include ${selector}`);
@@ -70,8 +82,7 @@ describe.each(["light", "dark"] as const)(
       const picker = await openDraftLine(el, 0);
       mustShow(el, '[data-flag-remove="0"]');
       await expectNoA11yViolations(host);
-      pickerCancel(picker).click();
-      await settled(el);
+      await closeDish(el, picker);
       await openDraftLine(el, 1);
       mustShow(el, '[data-flag-keep="1"]');
       await expectNoA11yViolations(host);
@@ -86,8 +97,7 @@ describe.each(["light", "dark"] as const)(
       await settled(el);
       mustShow(el, "[data-flag-kept]");
       await expectNoA11yViolations(host);
-      pickerCancel(picker).click();
-      await settled(el);
+      await closeDish(el, picker);
       await openDraftLine(el, 1);
       mustShow(el, '[data-flag-remove="1"]');
       await expectNoA11yViolations(host);

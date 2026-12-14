@@ -55,7 +55,7 @@ it.each(["held", "fired"] as const)(
     const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${state}-line="dish"]`)!;
     expect(shown.textContent).toContain("Recorded dish");
     const trigger = await sentDetailsButton(panel, "dish", state);
-    expect(shown.contains((trigger.getRootNode() as ShadowRoot).host)).toBe(true);
+    expect(trigger.closest("li")).toBe(shown);
     const commands: CustomEvent[] = [];
     el.addEventListener(state === "held" ? "fire-group" : "serve-lines", (event) =>
       commands.push(event as CustomEvent),

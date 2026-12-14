@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { footPayAmount } from "../state/foot-amounts.js";
 import {
@@ -606,46 +607,29 @@ describe("the dock stays at the window's bottom", () => {
     await expectDockAtBottom(el, host);
   });
 
-  /** Taps row `index` in script, which, unlike a real tap, does not first scroll it into view, so
-   * the screen's own reveal does the scrolling. */
-  const openedBox = async (el: TillTableOrderScreen, host: HTMLElement, row: HTMLButtonElement) => {
-    row.click();
-    await el.updateComplete;
-    await drawn(el);
-    await scrollSettled(host);
-    return [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")]
-      .map((basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]'))
-      .find((entry) => entry !== null)!
-      .getBoundingClientRect();
-  };
-
   it.each([
     [390, 844],
     [1280, 800],
   ])(
-    "at %i × %i an opened row scrolls clear of the dock, by the dock alone",
+    "at %i × %i the dish sheet stays at the bottom and leaves the dock in place",
     async (width, height) => {
       const { el, host: area } = await inWindow(width, height, long);
       expect(el.wide).toBe(width >= 800);
-      // Side by side the order scrolls in its own pane, whose bottom is the dock's top.
-      const host = orderScroller(el, area);
-      host.scrollTop = 0;
+      const scroller = orderScroller(el, area);
+      scroller.scrollTop = scroller.scrollHeight;
       await resized(el);
-      const dockTop = () => dockOf(el).getBoundingClientRect().top;
-      // The first row the dock covers, with rows below it, so the scroll is not stopped by the end.
-      const rows = draftRows(el.shadowRoot!);
-      const under = rows.findIndex((row) => row.getBoundingClientRect().bottom > dockTop());
-      expect(under).toBeGreaterThan(0);
-      expect(under).toBeLessThan(rows.length - 3);
-      const box = await openedBox(el, host, rows[under]!);
-      expect(host.scrollTop).toBeGreaterThan(0);
-      expect(box.bottom).toBeLessThanOrEqual(dockTop());
-      // The opened row keeps --wt-space-2 clear above the dock; counting the bar twice leaves more.
-      expect(dockTop() - box.bottom).toBeLessThanOrEqual(12);
-
-      const last = await openedBox(el, host, rows.at(-1)!);
-      expect(last.top).toBeGreaterThanOrEqual(host.getBoundingClientRect().top);
-      expect(last.bottom).toBeLessThanOrEqual(dockTop());
+      await scrollSettled(scroller);
+      const before = scroller.scrollTop;
+      const dock = dockOf(el).getBoundingClientRect();
+      const row = draftRows(el.shadowRoot!).at(-1)!;
+      await userEvent.click(row);
+      await drawn(el);
+      const sheet = row.closest("wt-row-actions")!;
+      const surface = actionSheetPart(sheet.shadowRoot!);
+      await slidIn(surface);
+      expect(surface.getBoundingClientRect().bottom).toBeCloseTo(dock.bottom, 0);
+      expect(dockOf(el).getBoundingClientRect().top).toBeCloseTo(dock.top, 0);
+      expect(scroller.scrollTop).toBeCloseTo(before, 0);
     },
   );
 });

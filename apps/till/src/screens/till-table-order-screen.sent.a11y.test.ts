@@ -21,7 +21,6 @@ import {
   expandSentCourse,
   openSentChange,
   openSentDetails,
-  openSentRow,
   undoServedCount,
 } from "../../test/open-sent-row.js";
 import { countButton, enterCount } from "../widgets/count-row.test-helpers.js";
@@ -179,21 +178,13 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
           element: pane,
           path: `__screenshots__/a773-sent-integrated-${locale}-${theme}-${width}-panel.png`,
         });
-        const opened = [
-          ...(await openSentRow(panel, "l-croq")).querySelectorAll<HTMLElement>(
-            ":is([data-sent-serve], [data-sent-more]):not([data-sent-more] *)",
-          ),
-        ];
-        expect(opened.map((control) => control.localName)).toEqual([
-          "wt-button",
-          "wt-button",
-          "wt-row-actions",
-        ]);
+        const more = await openSentDetails(panel, "l-croq");
+        const opened = [...more.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+        expect(opened.map((control) => control.localName)).toEqual(["wt-button", "wt-button"]);
         for (const button of opened) {
           expect(button.checkVisibility()).toBe(true);
           expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         }
-        const more = await openSentDetails(panel, "l-croq");
         await el.updateComplete;
         const native = actionSheetPart(more.shadowRoot!, "sheet");
         const unserve = panel.shadowRoot!.querySelector<HTMLElement>(

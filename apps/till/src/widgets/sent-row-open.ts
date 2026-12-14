@@ -307,6 +307,7 @@ export const sentOpenStyles = css`
   ${dishSheetStyles}
   [data-sent-dish-sheet] {
     display: block;
+    color: inherit;
     grid-area: 1 / 2;
   }
   [data-sent-dish-sheet] > [slot="opener"] {

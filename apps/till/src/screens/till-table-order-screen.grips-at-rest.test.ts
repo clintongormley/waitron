@@ -164,7 +164,7 @@ it.each([390, 1280])(
     const { el } = await open(`${width}px`);
     if (width < 1280) await showView(el, "order");
     const sent = q(el, "till-sent-orders").shadowRoot!.querySelector<HTMLElement>(
-      "li:not([data-sent-portion]) > [data-sent-row]",
+      "li:not([data-sent-portion]) > [data-sent-dish-sheet] > [data-sent-row]",
     )!;
     await expandSentCourse(
       sent.closest("section[data-sent-section]")!.querySelector("wt-course-heading")!,

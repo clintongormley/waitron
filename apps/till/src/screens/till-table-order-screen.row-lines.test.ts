@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { emulateForcedColours } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, emulateForcedColours } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, distance, paintedPoints, rgb } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -13,6 +13,7 @@ import {
   showView,
   tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
+import { openSentDetails } from "../../test/open-sent-row.js";
 import { snoozed } from "./till-table-order-screen.current-orders.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -91,30 +92,22 @@ it.each([
   },
 );
 
-it("an opened sent row keeps its frame inside the list, its line not drawn to the window's sides", async () => {
-  const { el, host } = await inWideShell(390, 720, { handheld: true, currentOrders: snoozed() });
+it("keeps the sent row in place when its bottom sheet opens", async () => {
+  const { el } = await inWideShell(390, 720, { handheld: true, currentOrders: snoozed() });
   await showView(el, "order", { ifShown: true });
   const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await sent.updateComplete;
-  const closed = sent.shadowRoot!.querySelector<HTMLElement>("li.sent-row:has(> [data-sent-row])")!;
+  const closed = sent.shadowRoot!.querySelector<HTMLElement>('[data-fired-line="l-beer"]')!;
   const before = closed.getBoundingClientRect();
-  closed.querySelector<HTMLElement>("[data-sent-row]")!.click();
-  await sent.updateComplete;
-  const opened = sent.shadowRoot!.querySelector<HTMLElement>(".sent-row[data-open]")!;
-  expect(opened).toBe(closed);
-  const box = opened.getBoundingClientRect();
-  expect(box.left).toBeGreaterThan(before.left);
-  expect(box.right).toBeLessThan(before.right);
-  const others = sent.shadowRoot!.querySelector<HTMLElement>(".sent-row:not([data-open])")!;
-  const line = rgb(getComputedStyle(others).borderBottomColor);
-  const frame = rgb(getComputedStyle(opened).borderBottomColor);
-  const y = Math.ceil(box.bottom) - 1;
-  const shot = shots(host);
-  for (const x of [0, Math.floor(box.left) - 2, Math.ceil(box.right) + 1, window.innerWidth - 1]) {
-    const painted = await shot.at(x, y);
-    expect(distance(painted, line), `x ${x}: ${painted}`).toBeGreaterThan(10);
-    expect(distance(painted, frame), `x ${x}: ${painted}`).toBeGreaterThan(10);
-  }
+  const sheet = await openSentDetails(sent, "l-beer", "fired");
+  expect(sheet.closest("li")).toBe(closed);
+  const after = closed.getBoundingClientRect();
+  expect(after.left).toBe(before.left);
+  expect(after.right).toBe(before.right);
+  expect(after.height).toBe(before.height);
+  const surface = actionSheetPart(sheet.shadowRoot!).getBoundingClientRect();
+  expect(surface.left).toBeGreaterThanOrEqual(0);
+  expect(surface.right).toBeLessThanOrEqual(window.innerWidth);
 });
 
 /** The order area's grey line colour, read from a closed sent row's bottom border. */

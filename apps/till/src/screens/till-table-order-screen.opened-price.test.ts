@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { expandSentCourse } from "../../test/open-sent-row.js";
+import { expandSentCourse, openSentDetails } from "../../test/open-sent-row.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  mount,
+  openRowControls,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import { current, now, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -74,15 +81,16 @@ it.each([390, 700, 1024])(
     expect([split(0), split(1)], "the dish of two has the split control").toEqual([true, false]);
     for (const index of [0, 1]) {
       const closed = priceEnd(draftEntry(el, index));
-      await userEvent.click(basket(el).shadowRoot!.querySelector(`[data-draft-row="${index}"]`)!);
+      const controls = await openRowControls(el, index);
+      expect(controls.assignedSlot?.name).toBe(`opened-${index}`);
       await settled(el);
-      expect(draftEntry(el, index).hasAttribute("data-open")).toBe(true);
+      expect(draftEntry(el, index).hasAttribute("data-open")).toBe(false);
       const opened = priceEnd(draftEntry(el, index));
       expect(
         Math.abs(opened - closed),
         `new dish ${index}: opened ${opened}, closed ${closed}`,
       ).toBeLessThanOrEqual(1);
-      await userEvent.click(basket(el).shadowRoot!.querySelector(`[data-draft-row="${index}"]`)!);
+      await userEvent.keyboard("{Escape}");
       await settled(el);
     }
     for (const n of [0, 1]) {
@@ -91,7 +99,7 @@ it.each([390, 700, 1024])(
         .querySelector("wt-course-heading")!;
       await expandSentCourse(heading);
       const closed = priceEnd(sentEntry(el, n));
-      await userEvent.click(panel(el).shadowRoot!.querySelector(`[data-sent-row="l-${n}"]`)!);
+      await openSentDetails(panel(el), `l-${n}`);
       await settled(el);
       expect(sentEntry(el, n).hasAttribute("data-open")).toBe(true);
       const opened = priceEnd(sentEntry(el, n));
@@ -99,7 +107,7 @@ it.each([390, 700, 1024])(
         Math.abs(opened - closed),
         `sent dish ${n}: opened ${opened}, closed ${closed}`,
       ).toBeLessThanOrEqual(1);
-      await userEvent.click(panel(el).shadowRoot!.querySelector(`[data-sent-row="l-${n}"]`)!);
+      await userEvent.keyboard("{Escape}");
       await settled(el);
     }
   },

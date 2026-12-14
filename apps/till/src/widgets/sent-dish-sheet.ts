@@ -16,7 +16,7 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
-import { kitchenExtraLabel, quantityText, sentQuantityText } from "./dish-format.js";
+import { kitchenExtraLabel, quantityText, sentQuantityText, sentUnitText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
@@ -124,7 +124,7 @@ export interface SentDishSheetView {
   price: string;
   state: TemplateResult | string | typeof nothing;
   fullyServed?: boolean;
-  wholePortionAmount?: string;
+  unitPriceAmount?: string;
   /** "n of m served", where it says something. */
   served: string | undefined;
   /** Who at the table is allergic to the dish. */
@@ -350,16 +350,18 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
             else if (event.detail.value > quantity.count) quantity.add?.();
           }}
         ></wt-stepper>`;
-  const unitPrice =
-    view.wholePortionAmount === undefined
-      ? view.price
-      : fill(t("basket_refresh.each"), {
-          price: formatMoney(
-            divideDecimal(decimal(view.wholePortionAmount), decimal(view.quantity), MONEY_SCALE),
-            currentLocale(),
-          ),
-        });
-  const subtitle = typeof view.state === "string" ? `${unitPrice} · ${view.state}` : unitPrice;
+  let unitPrice = view.price;
+  if (view.unitPriceAmount !== undefined) {
+    const price = formatMoney(
+      divideDecimal(decimal(view.unitPriceAmount), decimal(view.quantity), MONEY_SCALE),
+      currentLocale(),
+    );
+    const unit = sentUnitText(view.row);
+    unitPrice = unit === "" ? fill(t("basket_refresh.each"), { price }) : `${price} / ${unit}`;
+  }
+  const subtitle = [unitPrice, typeof view.state === "string" ? view.state : undefined, view.served]
+    .filter(Boolean)
+    .join(" · ");
   return html`${dishFacts(view, { subtitle, control })}${
     undo === undefined
       ? view.serves
@@ -425,9 +427,12 @@ export function sentSliceState(slice: SentSlice): string | typeof nothing {
       ? t("table.row_served")
       : `${t("table.row_served")} ${clockTime(Date.parse(row.servedAt))}`;
   if (slice.kind === "held" || !row.released) return t("table.group_held");
-  const firedAt = row.kitchen?.firedAt ?? row.firedAt;
-  if (firedAt !== null) return `${t("table.group_fired")} ${clockTime(Date.parse(firedAt))}`;
-  return row.requestedAt !== null ? t("table.at_the_pass") : nothing;
+  if (row.firedAt === null && row.requestedAt !== null) return t("table.at_the_pass");
+  const kitchen = row.kitchen;
+  if (kitchen === null || kitchen.firedAt === null) return nothing;
+  if (kitchen.state === "ready") return t("table.group_ready");
+  if (kitchen.state === "preparing") return t("table.row_preparing");
+  return `${t("table.group_fired")} ${clockTime(Date.parse(kitchen.firedAt))}`;
 }
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */

@@ -6153,9 +6153,11 @@ describe("A1762 two sent Croquettes, one made free", () => {
   const sentPanel = (el: TillApp) =>
     tableOrder(el).shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const drawnRows = (el: TillApp) =>
-    [...sentPanel(el).shadowRoot!.querySelectorAll("li:not(.sent-portion) > [data-sent-row]")].map(
-      (row) => row.getAttribute("data-sent-row"),
-    );
+    [
+      ...sentPanel(el).shadowRoot!.querySelectorAll(
+        "li:not(.sent-portion) > [data-sent-dish-sheet] > [data-sent-row]",
+      ),
+    ].map((row) => row.getAttribute("data-sent-row"));
 
   async function openPair(overrides: Record<string, unknown> = {}) {
     const { el } = await mountApp({

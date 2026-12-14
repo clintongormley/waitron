@@ -98,7 +98,7 @@ it("draws a discount on a sent dish's extra under the dish, naming the extra, wh
   expect(removeOf(rows[0]!).getAttribute("aria-label")).toBe("Remove €0.50 off the Bacon");
 });
 
-it("puts a served dish's discount below the opened row's Served, which stays straight under the dish", async () => {
+it("keeps a served dish's discount under its row while the dish sheet is open", async () => {
   const done = sentDish("burger", {
     name: "Burger",
     quantity: "2.000",
@@ -108,13 +108,14 @@ it("puts a served dish's discount below the opened row's Served, which stays str
   const el = await mount(sentCurrent([done]), [onLine("d-burger", "burger")]);
   const li = await openSentRow(el, "burger", "served");
   const button = li.querySelector<HTMLElement>("[data-sent-row]")!;
-  const state = li.querySelector<HTMLElement>("[data-sent-open-state]")!;
-  expect(state.textContent!.trim()).toBe("Served");
+  const open = button.closest("wt-row-actions")!;
+  expect(open.getAttribute("sheet-label")).toBe("2 Burger");
+  expect(li.hasAttribute("data-served")).toBe(true);
   const [row] = await rowsIn(li);
-  expect(button.compareDocumentPosition(state) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(state.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(row!.discount.id).toBe("d-burger");
+  expect(button.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(row!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    state.getBoundingClientRect().bottom - 0.5,
+    button.getBoundingClientRect().bottom - 0.5,
   );
 });
 

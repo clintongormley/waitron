@@ -133,7 +133,7 @@ it.each([
     const left = (within: Element) =>
       within.querySelector(".row-text")!.getBoundingClientRect().left;
     const plain = () => left(rowOpen(el, 0));
-    const family = () => q(el, "[data-fold-draft-family]");
+    const family = () => q(el, "[data-draft-family]");
     expect(left(family())).toBeCloseTo(plain(), 1);
     q(el, '[data-draft-select="0"]').click();
     await el.updateComplete;

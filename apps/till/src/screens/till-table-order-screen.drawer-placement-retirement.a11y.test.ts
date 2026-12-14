@@ -97,7 +97,9 @@ describe.each(["en", "es"] as const)("retired held placement %s", (locale) => {
       const more = (await openSentDetails(panel, "stored-dish", "held")) as WtRowActions;
       await el.updateComplete;
       expect(sentAction(el, "recall")).toBeNull();
-      expect(sentAction(el, "fire")!.checkVisibility()).toBe(true);
+      expect(sentAction(el, "fire")).toBeNull();
+      const fire = panel.renderRoot.querySelector('[data-group-fire="held"]')!;
+      expect(fire.checkVisibility()).toBe(true);
       expect(more.querySelector("[data-move-line], [data-split-group-line]")).toBeNull();
       await expectNoA11yViolations(host);
       expect(window.innerWidth).toBe(width);

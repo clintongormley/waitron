@@ -1,6 +1,5 @@
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { handBackGuestBill } from "../test/bill-pay-app.js";
-import { openDraftLine } from "./screens/till-table-order-screen.test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,8 +26,7 @@ import type { MenuStateAnswer, TillMenuOffer, ZoneOffers } from "./api/menu-api.
 import { DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { ServerRouter } from "./api/server-router.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
-import type { WtCombobox } from "@waitron/ui";
-import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER, FIXTURE_LIGHT_BG, bg } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
@@ -1101,10 +1099,11 @@ describe("A768 the till follows the venue's setup revision", () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Beer");
-    const form = await openDraftLine(tableOrder(el)!, 0);
-    await chooseOption(form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!, "mains");
-    await form.updateComplete;
-    form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    tableOrder(el)!.draftStore!.setLineCourse(
+      0,
+      "mains",
+      courses.find(({ id }) => id === "mains"),
+    );
     await flush(el);
     const mainsHeading = () =>
       tableOrder(el)!
@@ -1120,10 +1119,6 @@ describe("A768 the till follows the venue's setup revision", () => {
     await poll(el);
     expect(courseIds(tableOrder(el)!.courses)).toEqual(["drinks", "desserts"]);
     expect(tableOrder(el)!.draftStore!.lines.map((line) => line.courseId)).toEqual(["mains"]);
-    const retained = await openDraftLine(tableOrder(el)!, 0);
-    expect(retained.shadowRoot!.querySelector('[name="course"]')!.getAttribute("placeholder")).toBe(
-      "Mains",
-    );
     expect(mainsHeading()).toBe("Mains");
   });
 

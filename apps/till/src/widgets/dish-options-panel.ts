@@ -104,7 +104,7 @@ export const dishOptionsPanelStyles = [
     /* An outlined field is --wt-tap-min tall; the frame's note is 52. */
     .dish-options-note {
       display: block;
-      margin: var(--wt-space-4) var(--wt-space-3) var(--wt-space-3);
+      margin: var(--wt-space-4) var(--wt-space-3) 0;
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
@@ -138,27 +138,19 @@ export const dishOptionsPanelStyles = [
       margin-inline: var(--wt-space-3);
     }
 
-    /* The note's side margins, so the row's tools line up with it, and its bottom margin as the
-       one gap between the sections under it. */
     .dish-options-details {
       display: flex;
       flex-direction: column;
-      gap: var(--wt-space-3);
       padding: 0 var(--wt-space-3) var(--wt-space-4);
-    }
-
-    /* With no note above them, the sections keep the gap the note's margin gives them. */
-    .dish-options-details:first-child,
-    :not(.dish-options-note) + .dish-options-details {
-      padding-block-start: var(--wt-space-3);
     }
 
     .dish-options-details:not(:last-child) {
       padding-block-end: 0;
     }
 
-    .dish-options-body > .dish-options-details > * {
-      margin-block: 0;
+    .dish-options-details > :not(slot),
+    .dish-options-details > slot::slotted(:not([hidden])) {
+      margin-block: var(--wt-space-3) 0;
     }
 
     /* Text starts where the headings' text does; a boxed field keeps the note's edge. */
@@ -168,7 +160,7 @@ export const dishOptionsPanelStyles = [
     }
 
     .dish-options-body > .dish-options-details > .min-quantity-action {
-      margin-block-start: calc(-1 * var(--wt-space-2));
+      margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2));
     }
   `,
 ];

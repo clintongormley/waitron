@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { openSentRow, sentRowButton } from "../../test/open-sent-row.js";
+import { openSentRow, sentDetailsButton, sentRowButton } from "../../test/open-sent-row.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
@@ -30,17 +30,26 @@ async function openAt(width: number) {
 const panel = (el: TillTableOrderScreen) =>
   q(el, "till-sent-orders") as HTMLElementTagNameMap["till-sent-orders"];
 
-/** The names of the dishes drawn open, sent and new. */
+/** The dish names belonging to the actual open popovers. */
 async function framed(el: TillTableOrderScreen): Promise<string[]> {
   await el.updateComplete;
   await panel(el).updateComplete;
   await baskets(el);
   const roots = [panel(el), ...el.shadowRoot!.querySelectorAll("till-basket")];
   return roots.flatMap((host) =>
-    [...host.shadowRoot!.querySelectorAll(":is(li, .entry)[data-open]")].map((box) =>
-      box.querySelector(".row-name")!.textContent!.trim(),
-    ),
+    [
+      ...host.shadowRoot!.querySelectorAll(
+        "wt-row-actions[data-sent-dish-sheet], wt-row-actions[data-draft-dish-sheet]",
+      ),
+    ]
+      .filter((sheet) => sheet.shadowRoot?.querySelector("[popover]")?.matches(":popover-open"))
+      .map((sheet) => sheet.querySelector(".row-name")!.textContent!.trim()),
   );
+}
+
+async function dismiss(el: TillTableOrderScreen) {
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => framed(el)).toEqual([]);
 }
 
 it.each([390, 1280])(
@@ -49,9 +58,11 @@ it.each([390, 1280])(
     const { el } = await openAt(width);
     await openRowControls(el, 1);
     expect(await framed(el)).toEqual(["Flan"]);
+    await dismiss(el);
     await openSentRow(panel(el), "l-tarta");
     expect(await framed(el)).toEqual(["Tarta"]);
     expect(el.shadowRoot!.querySelector("[data-draft-open]")).toBeNull();
+    await dismiss(el);
     await openRowControls(el, 2);
     expect(await framed(el)).toEqual(["Pie"]);
     expect(sentRowButton(panel(el), "l-tarta").getAttribute("aria-expanded")).toBe("false");
@@ -61,15 +72,17 @@ it.each([390, 1280])(
 it("opening a second sent dish still closes the first, and closing one opens nothing", async () => {
   const { el } = await openAt(1280);
   await openSentRow(panel(el), "l-tarta");
+  await dismiss(el);
   await openSentRow(panel(el), "l-steak");
   expect(await framed(el)).toEqual(["Steak"]);
-  await userEvent.click(sentRowButton(panel(el), "l-steak"));
-  expect(await framed(el)).toEqual([]);
+  await dismiss(el);
 });
 
 it("opening a new dish folds an unfolded sent row, as opening another sent dish does", async () => {
   const { el } = await openAt(1280);
-  await openSentRow(panel(el), "l-flan");
+  await sentDetailsButton(panel(el), "l-flan", "held");
+  await userEvent.click(panel(el).renderRoot.querySelector('[data-sent-unfold="l-flan"]')!);
+  await panel(el).updateComplete;
   expect(panel(el).shadowRoot!.querySelectorAll("[data-sent-portion]")).toHaveLength(2);
   await openRowControls(el, 2);
   expect(await framed(el)).toEqual(["Pie"]);
@@ -89,7 +102,7 @@ it("a new dish's changed count and note survive a sent dish opening", async () =
     "no cream",
   );
   await userEvent.click(details.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
-  expect(await framed(el)).toEqual(["Flan"]);
+  await expect.poll(() => framed(el)).toEqual([]);
   const line = draft.lines[1]!;
 
   await openSentRow(panel(el), "l-tarta");
@@ -99,6 +112,7 @@ it("a new dish's changed count and note survive a sent dish opening", async () =
   const row = draftRow(el, 1)!;
   expect(row.querySelector(".row-qty")!.textContent!.trim()).toBe("2");
   expect(row.querySelector(".row-note")!.textContent).toContain("no cream");
+  await dismiss(el);
   const again = await openRowControls(el, 1);
   expect(again.querySelector("wt-stepper")!.value).toBe(2);
 });
