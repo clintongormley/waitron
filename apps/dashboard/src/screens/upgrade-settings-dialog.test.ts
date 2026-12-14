@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DashboardApi } from "../api/client.js";
 import { type BoxUpgradeSettings } from "../api/servers-api.js";
+import { CODE_MESSAGES } from "../i18n/codes.js";
 import { setLocale } from "../i18n/t.js";
 import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import {
@@ -359,18 +360,26 @@ it.each([
   },
 );
 
-it("shows a save refusal it has no sentence of its own for in the shared wording", async () => {
-  const { dialog } = await open(
-    vi
-      .fn<typeof fetch>()
-      .mockImplementation(async (_path, options) =>
-        options?.method === "POST"
-          ? Response.json({ error: { code: "storage.disk_full", params: {} } }, { status: 503 })
-          : Response.json(SETTINGS),
-      ),
-  );
-  await edit(dialog, "start", "01:00");
-  await userEvent.click(save(dialog));
-  await expect.poll(() => dialogMessageOf(dialog)).toBe("Not saved: the box is out of disk space.");
-  expect(save(dialog).disabled).toBe(false);
-});
+it.each([
+  ["en", "Not saved: the box is out of disk space."],
+  ["ca-ES", CODE_MESSAGES["storage.disk_full"]!["ca-ES"]],
+  ["ca-ES-valencia", CODE_MESSAGES["storage.disk_full"]!["ca-ES-valencia"]],
+] as const)(
+  "shows the shared full-disk refusal in %s and leaves Save available",
+  async (locale, sentence) => {
+    setLocale(locale);
+    const { dialog } = await open(
+      vi
+        .fn<typeof fetch>()
+        .mockImplementation(async (_path, options) =>
+          options?.method === "POST"
+            ? Response.json({ error: { code: "storage.disk_full", params: {} } }, { status: 503 })
+            : Response.json(SETTINGS),
+        ),
+    );
+    await edit(dialog, "start", "01:00");
+    await userEvent.click(save(dialog));
+    await expect.poll(() => dialogMessageOf(dialog)).toBe(sentence);
+    expect(save(dialog).disabled).toBe(false);
+  },
+);

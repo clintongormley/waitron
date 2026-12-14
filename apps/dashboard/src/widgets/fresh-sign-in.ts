@@ -27,8 +27,9 @@ type Field = "password" | "code";
  * Asks the signed-in person to prove again who they are, by their password or a passkey, plus their
  * authenticator or a recovery code when they have one. The screen holding it owns the action: it
  * calls `signIn()` for the body to send, hands any failure to `refuse()`, shows `notice` in its own
- * bottom message, and calls `clear()` on close. Fires `sign-in-ways` once the profile is read, `sign-in-passkey` when the passkey button is
- * pressed, and `sign-in-change` on every edit.
+ * bottom message, and calls `clear()` on close. A failed profile read sends `sign-in-ways` with
+ * null so the dialog has no stale method to submit. Emits `sign-in-passkey` on a passkey choice
+ * and `sign-in-change` on every edit.
  */
 @customElement("dashboard-fresh-sign-in")
 export class FreshSignIn extends LitElement {
@@ -72,7 +73,9 @@ export class FreshSignIn extends LitElement {
     this,
     () => this.api,
     () => {
+      this.profile = null;
       this.profileFailed = true;
+      this.#announceWays();
     },
   );
   /** The way the last press checked, so later edits re-check the fields that way needs. */
@@ -83,12 +86,16 @@ export class FreshSignIn extends LitElement {
     new LocaleChangeController(this);
   }
 
-  /** Which ways in the person has; null until the profile is read. */
+  /** Which ways in the person has, or null when their profile is unavailable. */
   get ways(): SignInWays | null {
     const own = this.profile;
     return own === null
       ? null
       : { password: own.hasPassword, passkey: !this.passwordOnly && own.passkeys.length > 0 };
+  }
+
+  get recoveryEmail(): string | null {
+    return this.profile?.email ?? null;
   }
 
   /** A sentence for the screen's bottom message that no refusal answered; "" when there is none. */
@@ -144,6 +151,16 @@ export class FreshSignIn extends LitElement {
     this.api.liveData.invalidate([{ type: "persons" }]);
   }
 
+  #announceWays(): void {
+    this.dispatchEvent(
+      new CustomEvent<SignInWays | null>("sign-in-ways", {
+        detail: this.ways,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   #watchProfile(): void {
     this.#queries
       .watch("getProfile", [], (own) => {
@@ -153,13 +170,7 @@ export class FreshSignIn extends LitElement {
           this.errors = {};
           this.message = t("fresh_sign_in.code_no_longer_needed");
         }
-        this.dispatchEvent(
-          new CustomEvent<SignInWays>("sign-in-ways", {
-            detail: this.ways!,
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        this.#announceWays();
       })
       .catch(() => {});
   }
@@ -227,10 +238,7 @@ export class FreshSignIn extends LitElement {
       if (stale) this.#readProfile();
       return "";
     }
-    if (code === "passkey.not_registered")
-      return this.ways?.password
-        ? t("fresh_sign_in.passkey_not_registered")
-        : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`;
+    if (code === "passkey.not_registered") this.#readProfile();
     return linkedCodeMessage(code, error);
   }
 
@@ -270,13 +278,9 @@ export class FreshSignIn extends LitElement {
     const ways = this.ways;
     if (ways === null) return nothing;
     if (!ways.password && !ways.passkey)
-      return html`<p data-test="no-way-in">
-        ${
-          this.passwordOnly
-            ? t("box_status.shutdown.add_password")
-            : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`
-        }
-      </p>`;
+      return this.passwordOnly
+        ? html`<p data-test="no-way-in">${t("box_status.shutdown.add_password")}</p>`
+        : nothing;
     return html`
       ${ways.password ? autofillUsername(this.profile!.email) : nothing}
       ${ways.password ? this.#passwordField() : nothing}

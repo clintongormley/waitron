@@ -1135,12 +1135,7 @@ const topics: {
       Object.entries(dashboardEnglish).filter(
         ([key]) =>
           key.startsWith("servers.") ||
-          [
-            "action.delete_warning",
-            "equipment.print",
-            "fresh_sign_in.retry",
-            "profile.password_recovery",
-          ].includes(key),
+          ["action.delete_warning", "equipment.print", "profile.password_recovery"].includes(key),
       ),
     ),
     base: catalanServers,
@@ -2169,7 +2164,7 @@ function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): String
 function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
-      /^(box_network\.|box_host\.(busy|unavailable)$|box\.shutdown_|clock\.(check_expired|set_refused|set_failed)$|fiscal\.(not_filing|awaiting_certificate)$)/.test(
+      /^(box_network\.|box_host\.(busy|unavailable)$|box\.shutdown_|clock\.(check_expired|set_refused|set_failed)$|fiscal\.(not_filing|awaiting_certificate)$|storage\.disk_full$)/.test(
         code,
       ),
     ),
@@ -2236,7 +2231,7 @@ function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Str
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
-    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in)\./;
+    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in)\./;
   const sharedKeys = new Set([
     "action.account_settings",
     "action.account_settings_dialog",

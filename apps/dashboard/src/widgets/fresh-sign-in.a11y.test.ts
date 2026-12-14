@@ -88,11 +88,7 @@ describe.each(["light", "dark"] as const)("fresh sign-in accessibility (%s)", (t
     );
     const root = el.shadowRoot!;
     await expect
-      .poll(() =>
-        root.querySelector(
-          "wt-input[name=current-password], [data-test=use-passkey], [data-test=no-way-in], [data-test=profile-failed]",
-        ),
-      )
+      .poll(() => el.ways ?? root.querySelector("[data-test=profile-failed]"))
       .toBeTruthy();
     if (!allowRecoveryCode)
       expect(root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="totp"]')!.label).toBe(

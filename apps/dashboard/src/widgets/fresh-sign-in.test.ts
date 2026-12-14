@@ -322,12 +322,9 @@ describe("the ways in", () => {
     expect(el.ways).toEqual({ password: false, passkey: true });
   });
 
-  it("tells a person with neither a password nor a passkey how to get a password, and offers nothing to press", async () => {
+  it("offers no confirmation fields without a password or passkey", async () => {
     const { el, root, api } = await mount(profile({ hasPassword: false, passkeys: [] }));
     expect(root.querySelectorAll("wt-input, wt-button")).toHaveLength(0);
-    const words = root.querySelector("[data-test=no-way-in]")!.textContent!;
-    expect(words).toContain(t("fresh_sign_in.no_way_in"));
-    expect(words).toContain(t("profile.password_recovery"));
     expect(el.ways).toEqual({ password: false, passkey: false });
     expect(await el.signIn()).toBeNull();
     expect(await el.signIn("passkey")).toBeNull();
@@ -567,8 +564,8 @@ describe("refusals", () => {
     );
   });
 
-  it("tells a person with no passkey how to add one on their profile", async () => {
-    const own = profile();
+  it("shows the shared passkey refusal when a password is available", async () => {
+    const own = profile({ passkeys: [PASSKEY] });
     const api = stubApi(own);
     api.freshSignInPasskeyOptions.mockRejectedValueOnce({
       code: "passkey.not_registered",
@@ -576,14 +573,19 @@ describe("refusals", () => {
     });
     const { el } = await mount(own, api);
     const error = await el.signIn("passkey").catch((thrown: unknown) => thrown);
-    expect(el.refuse(error)).toBe(t("fresh_sign_in.passkey_not_registered"));
+    expect(el.refuse(error)).toBe(codeMessage("passkey.not_registered"));
     expect(navigator.credentials.get).not.toHaveBeenCalled();
   });
 
-  it("never points a person with no password at adding a passkey", async () => {
-    const { el } = await mount(profile({ hasPassword: false, passkeys: [PASSKEY] }));
+  it("reports no proof methods after the last passkey is no longer registered", async () => {
+    const { el, root, api } = await mount(profile({ hasPassword: false, passkeys: [PASSKEY] }));
+    expect(root.querySelector("[data-test=use-passkey]")).not.toBeNull();
+    api.getProfile.mockResolvedValue(profile({ hasPassword: false }));
     const words = el.refuse({ code: "passkey.not_registered", status: 409 });
-    expect(words).toBe(`${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`);
+    await expect.poll(() => el.ways).toEqual({ password: false, passkey: false });
+    expect(api.getProfile).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-test=use-passkey]")).toBeNull();
+    expect(words).toBe(codeMessage("passkey.not_registered"));
   });
 
   it.each(["totp.invalid", "totp.required"])(
@@ -647,7 +649,6 @@ describe("the words", () => {
     "fresh_sign_in.use_passkey",
     "fresh_sign_in.use_passkey_instead",
     "fresh_sign_in.no_way_in",
-    "fresh_sign_in.passkey_not_registered",
     "fresh_sign_in.profile_failed",
     "fresh_sign_in.password",
   ] as const;
@@ -672,13 +673,5 @@ describe("the words", () => {
     expect(root.querySelector("[data-test=use-passkey]")!.textContent!.trim()).toBe(
       words["fresh_sign_in.use_passkey_instead"],
     );
-  });
-
-  it("draws the no-way-in sentences in Spanish", async () => {
-    setLocale("es-ES");
-    const { root } = await mount(profile({ hasPassword: false, passkeys: [] }));
-    const words = root.querySelector("[data-test=no-way-in]")!.textContent!;
-    expect(words).toContain(es["fresh_sign_in.no_way_in"]);
-    expect(words).toContain(es["profile.password_recovery"]);
   });
 });

@@ -762,10 +762,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Introduïx el codi de l’autenticador o un codi de recuperació",
   },
   "passkey.not_registered": {
-    en: "This passkey is no longer registered with Waitron",
-    es: "Esta passkey ya no está registrada en Waitron",
-    "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron",
-    "ca-ES-valencia": "Esta clau d’accés ja no està registrada en Waitron",
+    en: "This passkey is no longer registered with Waitron.",
+    es: "Esta passkey ya no está registrada en Waitron.",
+    "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron.",
+    "ca-ES-valencia": "Esta clau d’accés ja no està registrada en Waitron.",
   },
   "passkey.verification_failed": {
     en: "Could not verify the passkey.",
@@ -2908,6 +2908,8 @@ export const CODE_MESSAGES: Readonly<
   "storage.disk_full": {
     en: "Not saved: the box is out of disk space.",
     es: "No se ha guardado: el servidor no tiene espacio en disco.",
+    "ca-ES": "No s’ha desat: el disc del servidor és ple.",
+    "ca-ES-valencia": "No s’ha guardat: el disc del servidor està ple.",
   },
   "clock.unusable": {
     en: "Not recorded: the box's clock is wrong.",

@@ -14,6 +14,13 @@ it("resolves a known code to its Spanish copy", () => {
   expect(codeMessage("password.invalid", "es")).toBe("Contraseña incorrecta");
 });
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+  "ends the unregistered passkey refusal with a full stop in %s",
+  (locale) => {
+    expect(codeMessage("passkey.not_registered", locale)).toMatch(/\.$/);
+  },
+);
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "explains a month file already in preparation in %s",
   (locale) => {

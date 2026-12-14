@@ -2199,7 +2199,7 @@ export class DashboardApp extends LitElement {
     }
   }
 
-  async #onLogout(next?: ScreenId): Promise<void> {
+  async #onLogout(next?: ScreenId, recoveryEmail?: string): Promise<void> {
     const generation = this.sessionGeneration;
     await this.leave.coordinator.request({
       scopes: "all",
@@ -2213,8 +2213,14 @@ export class DashboardApp extends LitElement {
         } finally {
           this.#signingOut = false;
         }
-        if (this.isConnected && generation === this.sessionGeneration)
-          this.#returnToLogin(null, next);
+        if (!this.isConnected || generation !== this.sessionGeneration) return;
+        this.#returnToLogin(null, next);
+        if (recoveryEmail) {
+          await this.updateComplete;
+          void this.renderRoot
+            .querySelector("dashboard-login-screen")
+            ?.startPasswordReset(recoveryEmail);
+        }
       },
     });
   }
@@ -2302,7 +2308,10 @@ export class DashboardApp extends LitElement {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
-      <dashboard-fresh-sign-in-dialog .api=${this.api}></dashboard-fresh-sign-in-dialog>
+      <dashboard-fresh-sign-in-dialog
+        .api=${this.api}
+        .onSetPassword=${(email: string) => void this.#onLogout(undefined, email)}
+      ></dashboard-fresh-sign-in-dialog>
       <dashboard-about-dialog
         .open=${this.aboutOpen}
         .about=${this.about}

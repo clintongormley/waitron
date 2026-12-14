@@ -125,7 +125,6 @@ export const catalanServers = {
     "En treure’l, alliberes el lloc que ocupa a la llista de servidors. Si intenta tornar amb la identitat anterior, aquest servidor principal el rebutjarà. Per tornar-lo a fer servir, restableix-lo i afegeix-lo com a servidor de reserva nou.",
   "equipment.print": "Imprimeix",
   "action.delete_warning": "Aquesta acció no es pot desfer.",
-  "fresh_sign_in.retry": "Torna-ho a provar",
   "profile.password_recovery":
     "Per definir una contrasenya, tanca la sessió i tria «He oblidat la contrasenya» quan tornis a iniciar sessió.",
 } satisfies Partial<Record<StringKey, string>>;

@@ -2288,6 +2288,60 @@ describe("dashboard-app", () => {
     expect(logoutBtn(el)).toBeNull();
   });
 
+  it("Set password cancels confirmation and opens password recovery after signing out", async () => {
+    const signedOut = deferred<void>();
+    const logout = vi.fn(() => signedOut.promise);
+    const requestPasswordReset = vi.fn(async () => {});
+    const api = stubApi({
+      getProfile: vi.fn().mockResolvedValue({ ...ownProfile, hasPassword: false }),
+      liveData: new LiveData(),
+      logout,
+      requestPasswordReset,
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await expect.poll(() => overview(el)).not.toBeNull();
+    const screen = overview(el)!;
+    let value = "Original";
+    const draft = leaveCoordinatorFor(screen)!.register({
+      id: screen,
+      current: () => value,
+      snapshot: (text) => text,
+      equal: (a, b) => a === b,
+      restore: (text) => {
+        value = text;
+      },
+    });
+    value = "Edited";
+    draft.changed();
+    setLocale("en-GB");
+    const confirmation = el.shadowRoot!.querySelector("dashboard-fresh-sign-in-dialog")!;
+    const result = confirmation.show(new AbortController().signal);
+    const action = () =>
+      confirmation.shadowRoot!.querySelector("wt-button[data-test=set-password]");
+    await expect.poll(action).not.toBeNull();
+    const actions = confirmation.shadowRoot!.querySelector("wt-form-actions")!;
+    expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
+      "Your account has no password or passkey.",
+    );
+    await userEvent.click(action()!);
+    expect(await result).toBe(false);
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    expect(logout).not.toHaveBeenCalled();
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    await expect.poll(() => logout.mock.calls.length).toBe(1);
+    expect(login(el)).toBeNull();
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+    signedOut.resolve();
+    await expect
+      .poll(() => login(el)?.shadowRoot?.querySelector("[data-test=reset-sent]"))
+      .toBeTruthy();
+    expect(overview(el)).toBeNull();
+    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("manager@example.com");
+  });
+
   it("opens a product from Units and reopens that unit's Products when Back returns", async () => {
     history.replaceState(null, "", "/overview");
     const api = stubApi({

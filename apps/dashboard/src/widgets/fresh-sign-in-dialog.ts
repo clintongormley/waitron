@@ -30,8 +30,18 @@ export class FreshSignInDialog extends LitElement {
       :host {
         display: contents;
       }
-      p {
-        margin: 0 0 var(--wt-space-3);
+
+      wt-dialog[data-no-credentials]::part(dialog) {
+        width: var(--wt-modal-compact-width);
+        box-sizing: border-box;
+      }
+
+      wt-dialog[data-no-credentials]::part(body) {
+        --wt-form-actions-in-place: true;
+      }
+
+      wt-dialog[data-no-credentials]::part(heading-row) {
+        margin-block-end: var(--wt-space-4);
       }
     `,
   ];
@@ -39,6 +49,7 @@ export class FreshSignInDialog extends LitElement {
     DashboardApi,
     "getProfile" | "freshSignInPasskeyOptions" | "confirmFreshSignIn" | "liveData"
   >;
+  @property({ attribute: false }) onSetPassword?: (email: string) => void;
   @state() private opened = false;
   @state() private allowRecoveryCode = true;
   @state() private passwordOnly = false;
@@ -141,8 +152,14 @@ export class FreshSignInDialog extends LitElement {
   override render() {
     const signIn = this.#signIn();
     const noWayIn = this.ways !== null && !this.ways.password && !this.ways.passkey;
+    const noCredentials = noWayIn && !this.passwordOnly;
+    const recoveryEmail = noCredentials ? signIn?.recoveryEmail : null;
+    const message = noCredentials
+      ? t("fresh_sign_in.no_way_in")
+      : bottomMessage(this.refusal, signIn?.notice);
     const dialog = html`<wt-dialog
       .open=${this.opened}
+      ?data-no-credentials=${noCredentials}
       heading=${t("fresh_sign_in.heading")}
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
@@ -152,13 +169,12 @@ export class FreshSignInDialog extends LitElement {
     >
       ${
         this.opened
-          ? html`<p>${t("fresh_sign_in.explanation")}</p>
-              <dashboard-fresh-sign-in
+          ? html`<dashboard-fresh-sign-in
                 .api=${this.api}
                 .allowRecoveryCode=${this.allowRecoveryCode}
                 .passwordOnly=${this.passwordOnly}
                 ?disabled=${this.busy}
-                @sign-in-ways=${(event: CustomEvent<SignInWays>) => {
+                @sign-in-ways=${(event: CustomEvent<SignInWays | null>) => {
                   this.ways = event.detail;
                 }}
                 @sign-in-change=${() => {
@@ -170,14 +186,34 @@ export class FreshSignInDialog extends LitElement {
                   submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-proof]"));
                 }}
               ></dashboard-fresh-sign-in>
-              <wt-form-actions slot="footer" .error=${bottomMessage(this.refusal, signIn?.notice)}>
+              <wt-form-actions .slot=${noCredentials ? "" : "footer"} .error=${message}>
                 <wt-button
                   slot="cancel"
                   variant="secondary"
                   @click=${() => void this.#dialog()?.requestClose("cancel")}
                   >${t("action.cancel")}</wt-button
                 >
-                ${noWayIn ? nothing : html`<wt-button data-test="confirm-proof" variant="primary" ?disabled=${this.busy || this.ways === null || (signIn?.invalid ?? false)} @click=${() => void this.#confirm()}>${t("fresh_sign_in.confirm")}</wt-button>`}
+                ${
+                  recoveryEmail && this.onSetPassword
+                    ? html`<wt-button
+                        data-test="set-password"
+                        variant="primary"
+                        @click=${() => {
+                          this.#close(false);
+                          this.onSetPassword?.(recoveryEmail);
+                        }}
+                        >${t("action.set_password")}</wt-button
+                      >`
+                    : noWayIn
+                      ? nothing
+                      : html`<wt-button
+                          data-test="confirm-proof"
+                          variant="primary"
+                          ?disabled=${this.busy || this.ways === null || (signIn?.invalid ?? false)}
+                          @click=${() => void this.#confirm()}
+                          >${t("fresh_sign_in.confirm")}</wt-button
+                        >`
+                }
               </wt-form-actions>`
           : nothing
       }
