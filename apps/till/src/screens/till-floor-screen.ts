@@ -29,12 +29,11 @@ import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
   AllZonesPaging,
-  floorAcceptsPaging,
-  floorPagingDirection,
   floorZoneDots,
   floorZonePagingStyles,
   swipeRooms,
   zoneCycle,
+  ZonePageKeys,
   ZonePageSlide,
 } from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -50,7 +49,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
 import { baseStyles, UrlStateController, floorRingStyles, floorTrayStyles } from "@waitron/ui";
-import type { WtFloorMap, ZoneTab } from "@waitron/ui";
+import type { WtFloorMap } from "@waitron/ui";
 import { fill, t } from "../i18n/t.js";
 import type { FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorBookingMove, type FloorRefusal } from "../widgets/floor-move-booking.js";
@@ -287,12 +286,13 @@ export class TillFloorScreen extends LitElement {
       (tableId, restoreFocus, draft) =>
         this.#tableDialogs.showDetails(tableId, restoreFocus, draft),
     );
-    new AllZonesPaging(this, (direction) => this.#pageZone(direction));
+    const page = (direction: -1 | 1) => this.#pageZone(direction);
+    new AllZonesPaging(this, () => this.shadowRoot?.querySelector("[data-all-zones-paging]"), page);
+    new ZonePageKeys(this, page);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.ownerDocument.addEventListener("keydown", this.#onPageKey);
     // The timers stopped while the screen was off the page. A reminder that fell due meanwhile
     // redraws at once; the floor's re-read waits a full 15 s.
     if (this.hasUpdated) {
@@ -304,7 +304,6 @@ export class TillFloorScreen extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.ownerDocument.removeEventListener("keydown", this.#onPageKey);
     this.#layoutEdits.disconnected();
     this.#bookingMove.clearTakeOff();
     clearTimeout(this.#reminderTimer);
@@ -485,21 +484,21 @@ export class TillFloorScreen extends LitElement {
     else this.#url.write(changes);
   }
 
-  #pagingRooms(): ZoneTab[] {
+  #pagingRooms() {
     if (!this.#zone || this.collectionStation || this.firstRead !== undefined) return [];
-    return zoneCycle(this.#zone.tabs, this.zones, this.useFloorFooter && !!this.setAllZones);
+    const offer = this.useFloorFooter && !!this.setAllZones;
+    return zoneCycle(this.#zone.tabs, this.zones, offer, this.counterCards);
   }
 
-  readonly #zoneSlide = new ZonePageSlide(this, (key) => this.#selectZone(key));
-  #pageZone(direction: -1 | 1): boolean {
+  readonly #zoneSlide = new ZonePageSlide(
+    this,
+    (key) => this.#selectZone(key),
+    (zoneId) => (this.openCounterFromCard ?? this.#openCounterFloor)(zoneId),
+  );
+  #pageZone(direction: -1 | 1) {
     const shown = this.#showAllZones ? ALL_ZONES_KEY : this.#zone.activeKey;
     return this.#zoneSlide.page(this.#pagingRooms(), shown, direction);
   }
-
-  readonly #onPageKey = (event: KeyboardEvent): void => {
-    const direction = floorPagingDirection(event);
-    if (direction && floorAcceptsPaging(this) && this.#pageZone(direction)) event.preventDefault();
-  };
 
   #toggleView(current: FloorView): void {
     const next = current === "map" ? "list" : "map";
@@ -860,7 +859,8 @@ export class TillFloorScreen extends LitElement {
         ),
       onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => {
         event.stopPropagation();
-        if (this.#pageZone(event.detail.direction)) event.preventDefault();
+        // A counter's list opens once loaded, if at all, so the map slides back to rest meanwhile.
+        if (this.#pageZone(event.detail.direction) === true) event.preventDefault();
       },
       onTap: (event) => this.#onCanvasOpen(event),
       onDetails: (event) => this.#onDetails(event),
