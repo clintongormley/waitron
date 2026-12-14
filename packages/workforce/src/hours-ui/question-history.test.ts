@@ -106,11 +106,9 @@ it.each([
     const host = document.createElement("div");
     const prompt = attendancePrompt({ history: [entry] });
     render(questionSentence("gl-ES", "attendance.missing_out_question", entry, prompt), host);
-    expect(host.textContent).toBe(
-      hoursViewGalician["attendance.missing_out_question"]
-        .replace("{plural}", suffix)
-        .replace("{time}", time),
-    );
+    const template = hoursViewGalician["attendance.missing_out_question"];
+    expect(template).toContain("{plural}");
+    expect(host.textContent).toBe(template.replace("{plural}", suffix).replace("{time}", time));
   },
 );
 

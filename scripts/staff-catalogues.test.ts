@@ -340,6 +340,15 @@ function tillHoursAndDrawer(
   );
 }
 
+it("keeps the Galician hour inflection wherever the till adds a time article", () => {
+  const galician = tillHoursAndDrawer(tillCatalogues["gl-ES"]);
+  for (const [key, spanish] of Object.entries(tillHoursAndDrawer(tillSpanish))) {
+    if (spanish.includes("{plural}")) {
+      expect(galician[key], key).toContain("{plural}");
+    }
+  }
+});
+
 const tillHoursAndDrawerCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(attendance|correction|waiter_float)\./.test(code),
