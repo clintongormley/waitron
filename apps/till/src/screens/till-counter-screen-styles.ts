@@ -87,7 +87,7 @@ export const counterScreenStyles = [
       display: contents;
     }
     .sale-grid .basket-cell {
-      padding: 0;
+      padding: 0 0 var(--till-refusal-room, 0px);
       min-height: 0;
       min-width: 0;
     }
@@ -135,16 +135,10 @@ export const counterScreenStyles = [
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    .counter-heading p {
-      color: var(--wt-color-text-muted);
-    }
-    .counter-heading p,
     [data-receipt-status] {
       margin: 0;
       font-size: var(--wt-font-size-sm);
       font-weight: var(--wt-font-weight-normal);
-    }
-    [data-receipt-status] {
       display: block;
       padding: var(--wt-space-1) var(--wt-space-3);
     }

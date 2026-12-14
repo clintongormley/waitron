@@ -1329,8 +1329,8 @@ ningún plato de la otra mesa.
 
 Abre una cuenta guardada en **Mostrador** y elige **⋮ → Traspasos → Solicitar traspaso**.
 Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento sigue siendo
-responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
-puedes elegir **Retirar solicitud**.
+responsable hasta que el mostrador receptor acepte. Para retirar una solicitud pendiente,
+abre **Más → Traspasos** en la lista de Mostrador y elige **Retirar solicitud**.
 
 Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos** y elegir **Ver cuenta actual** junto a la

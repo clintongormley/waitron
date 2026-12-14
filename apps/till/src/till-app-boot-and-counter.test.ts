@@ -2789,13 +2789,23 @@ describe("till-app simplified-invoice limit", () => {
       }),
     });
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
+    for (let i = 0; i < 25; i++)
+      c.store.addProduct({ ...c.products[0]!, id: `dish-${i}`, name: `Dish ${i}` }, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
     expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
     expect(el.shadowRoot!.querySelectorAll(".error")).toHaveLength(1);
     expect(banner(el)!.closest("[data-refusal-stack]")).not.toBeNull();
-    expect(c.store.lines).toHaveLength(1);
+    expect(c.store.lines).toHaveLength(25);
+    const pane = c.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const basket = pane.querySelector("till-basket")!;
+    const last = basket.shadowRoot!.querySelectorAll("[data-draft-row]").item(24);
+    await expect
+      .poll(() => {
+        pane.scrollTop = pane.scrollHeight;
+        return last.getBoundingClientRect().bottom - banner(el)!.getBoundingClientRect().top;
+      })
+      .toBeLessThanOrEqual(0);
   });
 
   it("words the refusal without the amount when the server names no limit", async () => {

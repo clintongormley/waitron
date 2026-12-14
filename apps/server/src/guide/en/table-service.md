@@ -1256,8 +1256,8 @@ other table's dishes.
 
 Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request transfer**. Select the
 **Destination department** and choose **Save**. Your department remains responsible until the
-receiving desk accepts. While the request is pending, you can choose
-**Withdraw request**.
+receiving desk accepts. To withdraw a pending request, open **More → Transfers** on the
+Counter list and choose **Withdraw request**.
 
 To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
 also open **Transfers** and choose **View current tab** beside the incoming request. Check
