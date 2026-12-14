@@ -205,9 +205,9 @@ async function dishActions(el: TillApp, id: string) {
   await openSentDetails(sent(el), id);
   return [
     ...sent(el).shadowRoot!.querySelectorAll<HTMLElement>(
-      "li[data-open] [data-sent-action] wt-menu-row, li[data-open] [data-sent-line-change] wt-menu-row",
+      "li[data-open] [data-sent-action] wt-menu-row, li[data-open] wt-button[data-sent-line-unserve], li[data-open] [data-sent-line-change] wt-menu-row",
     ),
-  ].map((action) => action.getAttribute("label"));
+  ].map((action) => action.getAttribute("label") ?? action.textContent?.trim());
 }
 
 it("keeps a paid bill's dishes inside their set menu, in their course", async () => {
@@ -228,7 +228,12 @@ it("offers nothing on a paid bill whose dishes are listed that changes it, and k
   const { el, bill } = await open();
   await openTable(el);
   expect(offered(el)).toEqual(OFFERS);
-  expect(await dishActions(el, "burger")).toEqual(["Undo served", "Discount…", "Cancel…"]);
+  expect(await dishActions(el, "burger")).toEqual([
+    "Served · Undo",
+    "Discount…",
+    "Move to another bill…",
+    "Cancel…",
+  ]);
 
   bill.settled = true;
   await reopenTable(el);

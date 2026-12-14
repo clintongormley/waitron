@@ -149,7 +149,11 @@ it("Not served is usable through the native More menu with the exact partial qua
   const el = await openLine("served", { bills: [bill("open")] });
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(s(el, "[data-sent-line-unserve]"));
+  const undo = s(el, "[data-sent-line-unserve]");
+  expect(undo.matches('wt-button[variant="secondary"]')).toBe(true);
+  expect(undo.textContent?.trim()).toBe("Served · Undo");
+  expect(undo.querySelector('wt-icon[name="choice-check"]')).not.toBeNull();
+  await userEvent.click(undo);
   await el.updateComplete;
   const quantity = page.getByRole("group", { name: "How many", exact: true });
   await expect

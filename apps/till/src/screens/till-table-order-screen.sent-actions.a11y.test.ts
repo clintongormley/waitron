@@ -75,7 +75,7 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
       const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
       await panel.updateComplete;
       for (const kind of ["held", "served"] as const) {
-        await openSentDetails(panel, kind === "held" ? "l-flan" : "l-croq");
+        await openSentDetails(panel, kind === "held" ? "l-flan" : "l-croq", kind);
         await el.updateComplete;
         await panel.updateComplete;
         const more = panel.shadowRoot!.querySelector<WtRowActions>(
@@ -90,15 +90,19 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
         expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         const actions = [...more.querySelectorAll<HTMLElement>("[data-sent-action]")];
         expect(
-          actions.map((action) => action.querySelector("wt-menu-row")!.getAttribute("label")),
+          actions.map(
+            (action) =>
+              action.querySelector("wt-menu-row")?.getAttribute("label") ??
+              action.textContent?.trim(),
+          ),
         ).toEqual(
           kind === "held"
             ? locale === "es"
               ? ["Descuento…", "Cambiar de estación…", "Cancelar…"]
               : ["Discount…", "Move to station…", "Cancel…"]
             : locale === "es"
-              ? ["Deshacer servido", "Cancelar…"]
-              : ["Undo served", "Cancel…"],
+              ? ["Servido · Deshacer", "Cancelar…"]
+              : ["Served · Undo", "Cancel…"],
         );
         for (const action of actions) {
           expect(action.checkVisibility()).toBe(true);

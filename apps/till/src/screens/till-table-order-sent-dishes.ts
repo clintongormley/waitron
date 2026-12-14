@@ -751,6 +751,7 @@ export class TableOrderSentDishes {
       quantity: row.quantity,
       price,
       state: sentSliceState(slice!),
+      fullyServed: row.state === "served",
       served:
         slice!.kind === "fired" || partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {

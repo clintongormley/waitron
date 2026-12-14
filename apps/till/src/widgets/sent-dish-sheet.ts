@@ -27,6 +27,7 @@ import {
 } from "./sent-change-step.js";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-button.js";
 import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -110,6 +111,7 @@ export interface SentDishSheetView {
   quantity: string;
   price: string;
   state: TemplateResult | string | typeof nothing;
+  fullyServed: boolean;
   /** "n of m served", where it says something. */
   served: string | undefined;
   /** Who at the table is allergic to the dish. */
@@ -273,7 +275,15 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     const back = sentStepBack("data-sent-change-back", label, change.back);
     return html`${back}${facts}${sentChangeAsk(change, view.disabled, cancel)}`;
   }
-  const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
+  const undo = view.fullyServed
+    ? view.choices.find(({ action }) => action === "unserve")
+    : undefined;
+  const undoWords = `${t("table.row_served")} · ${t("expo.undo")}`;
+  const offered = ORDER.filter(
+    (action) =>
+      (action !== "change" || change?.cancelOnly !== true) &&
+      (action !== "unserve" || undo === undefined),
+  );
   const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
@@ -301,7 +311,22 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
             ></wt-stepper>`
       }
     </div>
-    ${view.serves}${sentChangeRefusal(change)}${ordinary}${cancel}`;
+    ${
+      undo === undefined
+        ? view.serves
+        : html`<div class="sent-sheet-serves">
+            <wt-button
+              data-sent-action
+              data-sent-line-unserve
+              variant="secondary"
+              aria-label=${`${undoWords} · ${view.row.name}`}
+              ?disabled=${view.disabled}
+              @click=${undo.act}
+              ><wt-icon name="choice-check" size="lg" aria-hidden="true"></wt-icon
+              >${undoWords}</wt-button
+            >
+          </div>`
+    }${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
@@ -399,8 +424,11 @@ export const dishSheetStyles = css`
   [data-sent-quantity] {
     flex: none;
   }
-  [data-sent-action] > wt-icon {
+  button[data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);
+  }
+  wt-button[data-sent-line-unserve] > wt-icon {
+    color: var(--wt-color-success);
   }
   [data-sent-action] > wt-menu-row {
     --wt-menu-row-padding-start: 0;
