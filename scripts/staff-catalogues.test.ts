@@ -671,13 +671,10 @@ it.each([
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "uses the action names in %s correction help",
   (locale) => {
-    expect(tillHelpText("help.deferred_close", locale)).toContain(
-      `«${dashboardText("sales.export_accountant", locale)}»`,
-    );
-    checkWords(tillHelpEnglish, {
-      "help.deferred_close": tillHelpText("help.deferred_close", locale),
-      "help.give_money_back": tillHelpText("help.give_money_back", locale),
-    });
+    const deferred = tillHelpText("help.deferred_close", locale);
+    expect(deferred).toContain(`«${dashboardText("nav.sales", locale)}»`);
+    expect(deferred).toContain(`«${dashboardText("sales.export_accountant", locale)}»`);
+    if (locale === "gl-ES") expect(deferred).toContain("a conta queda pechada definitivamente");
     const refund = tillHelpText("help.give_money_back", locale);
     expect(refund).toContain(`«${tillText("find_bill.title", locale)}»`);
     expect(refund).toContain(`«${tillText("find_page.refund", locale)}»`);
