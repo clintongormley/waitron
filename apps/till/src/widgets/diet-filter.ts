@@ -1,21 +1,15 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  allergenChoices,
+  allergenKindChoices,
   baseStyles,
   iconButtonStyles,
   togglePill,
   togglePillStyles,
   trackIconTooltip,
 } from "@waitron/ui";
-import {
-  ALLERGEN_CODES,
-  CEREAL_KINDS,
-  NUT_KINDS,
-  type AllergenCode,
-  type Kind,
-  allergenLabel,
-  allergenName,
-} from "@waitron/shared";
+import { type AllergenCode, type Kind, allergenKindName, allergenName } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
@@ -111,23 +105,21 @@ export class TillDietFilter extends LitElement {
   #allergens() {
     return html`<h3>${t("menu.filter.exclude")}</h3>
       <div class="toggle-pills" role="group" aria-label=${t("menu.filter.exclude")}>
-        ${ALLERGEN_CODES.map((code) =>
-          togglePill({
-            label: allergenName(code, currentLocale()),
-            pressed: this.selected.exclude[code] !== undefined,
-            data: { allergen: code },
-            onClick: () => {
-              if (code === "nuts" || code === "gluten") this.kindStep = code;
-              else this.#exclude(code, this.selected.exclude[code] ? undefined : "all");
-            },
-          }),
-        )}
+        ${allergenChoices((code) => ({
+          label: allergenName(code, currentLocale()),
+          icon: "",
+          pressed: this.selected.exclude[code] !== undefined,
+          data: { allergen: code },
+          onClick: () => {
+            if (code === "nuts" || code === "gluten") this.kindStep = code;
+            else this.#exclude(code, this.selected.exclude[code] ? undefined : "all");
+          },
+        }))}
       </div>`;
   }
   #kinds() {
     const code = this.kindStep!;
     const selected = this.selected.exclude[code];
-    const kinds = code === "gluten" ? CEREAL_KINDS : NUT_KINDS;
     return html`<section data-kind-step>
       <button
         type="button"
@@ -146,16 +138,12 @@ export class TillDietFilter extends LitElement {
           data: { test: "kind-all" },
           onClick: () => this.#exclude(code, selected === "all" ? undefined : "all"),
         })}
-        ${kinds.map((kind) =>
-          togglePill({
-            label: allergenLabel(code, { kinds: [kind] }, currentLocale())
-              .replace(/^.*\(/, "")
-              .replace(/\)$/, ""),
-            pressed: selected !== "all" && selected?.includes(kind) === true,
-            data: { test: `kind-${kind}` },
-            onClick: () => this.#kind(kind),
-          }),
-        )}
+        ${allergenKindChoices(code, (kind) => ({
+          label: allergenKindName(kind, currentLocale()),
+          pressed: selected !== "all" && selected?.includes(kind) === true,
+          data: { test: `kind-${kind}` },
+          onClick: () => this.#kind(kind),
+        }))}
       </div>
     </section>`;
   }

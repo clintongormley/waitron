@@ -105,6 +105,7 @@ export interface TogglePillOptions {
   pressed: boolean;
   onClick: (event: Event) => void;
   icon?: string;
+  tickAtEnd?: boolean;
   /** Muted words after the name, such as "· from Vegan". */
   hint?: string;
   /** On because of another choice or a parent, not picked here: drawn pale, not filled. */
@@ -123,8 +124,21 @@ export interface TogglePillOptions {
  * disabled state and focus stay the caller's.
  */
 export function togglePill(options: TogglePillOptions): TemplateResult {
-  const { label, pressed, onClick, icon, hint, derived, dashed, disabled, name, errorId, data } =
-    options;
+  const {
+    label,
+    pressed,
+    onClick,
+    icon,
+    tickAtEnd,
+    hint,
+    derived,
+    dashed,
+    disabled,
+    name,
+    errorId,
+    data,
+  } = options;
+  const tick = pressed ? togglePillTick() : nothing;
   return html`<button
     type="button"
     class=${`toggle-pill${derived ? " derived" : ""}${dashed ? " dashed" : ""}`}
@@ -138,8 +152,10 @@ export function togglePill(options: TogglePillOptions): TemplateResult {
     })}
     @click=${onClick}
   >
-    ${pressed ? togglePillTick() : nothing}${
+    ${tickAtEnd ? nothing : tick}${
       icon ? html`<wt-icon name=${icon}></wt-icon>` : nothing
-    }<span>${label}</span>${hint ? html` <span class="toggle-pill-hint">${hint}</span>` : nothing}
+    }<span>${label}</span>${hint ? html` <span class="toggle-pill-hint">${hint}</span>` : nothing}${
+      tickAtEnd ? tick : nothing
+    }
   </button>`;
 }

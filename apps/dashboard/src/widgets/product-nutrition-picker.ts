@@ -1,14 +1,15 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, fieldFeedbackStyles, togglePill, togglePillStyles } from "@waitron/ui";
 import {
-  ALLERGEN_CODES,
-  CEREAL_KINDS,
-  NUT_KINDS,
-  type Kind,
-  DIETARY_LABELS,
-  type DietaryLabel,
-} from "@waitron/shared";
+  allergenChoices,
+  allergenKindChoices,
+  baseStyles,
+  fieldFeedbackStyles,
+  togglePill,
+  togglePillStyles,
+  type TogglePillOptions,
+} from "@waitron/ui";
+import { type Kind, DIETARY_LABELS, type DietaryLabel } from "@waitron/shared";
 import type { InheritedValues } from "@waitron/shared";
 import { allergenName, allergenKindName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
@@ -75,14 +76,28 @@ export class ProductNutritionPicker extends LitElement {
     );
   }
 
-  #chip(
+  #pillOptions(
     choice: string,
     label: string,
     selected: boolean,
     handler: (event: Event) => void,
-    { icon = "", hint = "", readonly = false, inherited = false, dashed = false, field = "" } = {},
-  ) {
-    return togglePill({
+    {
+      icon,
+      hint,
+      readonly = false,
+      inherited = false,
+      dashed = false,
+      field = "",
+    }: {
+      icon?: string;
+      hint?: string;
+      readonly?: boolean;
+      inherited?: boolean;
+      dashed?: boolean;
+      field?: string;
+    } = {},
+  ): TogglePillOptions {
+    return {
       label,
       hint,
       icon,
@@ -100,7 +115,7 @@ export class ProductNutritionPicker extends LitElement {
         }
         handler(event);
       },
-    });
+    };
   }
 
   #allergen(code: string, event: Event): void {
@@ -157,8 +172,8 @@ export class ProductNutritionPicker extends LitElement {
       aria-label=${allergenName(code)}
     >
       <div class="choices toggle-pills">
-        ${(code === "gluten" ? CEREAL_KINDS : NUT_KINDS).map((kind) =>
-          this.#chip(
+        ${allergenKindChoices(code, (kind) =>
+          this.#pillOptions(
             `kind-${code}-${kind}`,
             allergenKindName(kind),
             effective[code]!.kinds?.includes(kind) ?? false,
@@ -185,32 +200,35 @@ export class ProductNutritionPicker extends LitElement {
         <div class="choices toggle-pills">
           ${
             this.inherited
-              ? this.#chip("inherit", t("inherit.label"), inheriting, (event) =>
-                  this.#emit(event, { field: "allergens", value: null }),
+              ? togglePill(
+                  this.#pillOptions("inherit", t("inherit.label"), inheriting, (event) =>
+                    this.#emit(event, { field: "allergens", value: null }),
+                  ),
                 )
               : nothing
           }
-          ${this.#chip(
-            "none",
-            t("editor.nutrition.contains_none"),
-            none,
-            (event) => this.#emit(event, { field: "allergens", value: none ? null : {} }),
-            { dashed: true, field: "allergens" },
+          ${togglePill(
+            this.#pillOptions(
+              "none",
+              t("editor.nutrition.contains_none"),
+              none,
+              (event) => this.#emit(event, { field: "allergens", value: none ? null : {} }),
+              { dashed: true, field: "allergens" },
+            ),
           )}
-          ${ALLERGEN_CODES.map((code) => {
-            const selected = effective !== null && Object.hasOwn(effective, code);
-            return html`${this.#chip(
-              `allergen-${code}`,
-              allergenName(code),
-              selected,
-              (event) => this.#allergen(code, event),
-              {
-                icon: `allergen-${code}`,
-                readonly: inheriting && selected,
-                inherited: inheriting && selected,
-              },
-            )}${selected && (code === "gluten" || code === "nuts") ? this.#kinds(code, effective!, inheriting) : nothing}`;
-          })}
+          ${allergenChoices(
+            (code) => {
+              const selected = effective !== null && Object.hasOwn(effective, code);
+              return this.#pillOptions(
+                `allergen-${code}`,
+                allergenName(code),
+                selected,
+                (event) => this.#allergen(code, event),
+                { readonly: inheriting && selected, inherited: inheriting && selected },
+              );
+            },
+            { renderKinds: (code) => this.#kinds(code, effective!, inheriting) },
+          )}
         </div>
         ${this.#error("allergens")}
       </div>
@@ -223,17 +241,19 @@ export class ProductNutritionPicker extends LitElement {
             const hint = implied
               ? fill("editor.nutrition.from", { label: t(`editor.diet.${implied.from}`) })
               : "";
-            return this.#chip(
-              `diet-${label}`,
-              t(`editor.diet.${label}`),
-              selected,
-              (event) => this.#diet(label, event),
-              {
-                icon: `diet-${label}`,
-                hint,
-                readonly: !dietary.inherited && implied !== undefined,
-                inherited: dietary.inherited && selected,
-              },
+            return togglePill(
+              this.#pillOptions(
+                `diet-${label}`,
+                t(`editor.diet.${label}`),
+                selected,
+                (event) => this.#diet(label, event),
+                {
+                  icon: `diet-${label}`,
+                  hint,
+                  readonly: !dietary.inherited && implied !== undefined,
+                  inherited: dietary.inherited && selected,
+                },
+              ),
             );
           })}
         </div>

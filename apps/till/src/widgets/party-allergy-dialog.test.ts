@@ -203,9 +203,10 @@ describe("A669 refreshed editor recovery", () => {
       await click(el, `[data-guest="0"] ${selector}`);
       expect(el.fieldRefusal).toBeNull();
       if (choice === "kind") {
-        expect(
-          el.shadowRoot!.querySelector<HTMLInputElement>(`[data-guest="0"] ${selector}`)!.checked,
-        ).toBe(false);
+        expect(el.shadowRoot!.querySelector(`[data-guest="0"] ${selector}`)!).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         await click(el, `[data-guest="0"] ${selector}`);
       }
       await fill(el, "guest-0-who", "Confirmed guest");
@@ -369,7 +370,6 @@ describe("A669 allergy dialog", () => {
     const el = await mount();
     const results = confirmations(el);
     await click(el, "[data-allergies]");
-    expect(el.shadowRoot!.querySelectorAll('[data-guest="0"] [data-code]')).toHaveLength(14);
     await click(el, "[data-primary]");
     expect(
       el
@@ -380,7 +380,14 @@ describe("A669 allergy dialog", () => {
       true,
     );
     await fill(el, "guest-0-who", "  Seat 4  ");
+    const gluten = el.shadowRoot!.querySelector('[data-guest="0"] [data-code="gluten"]')!;
+    expect(gluten.tagName).toBe("BUTTON");
+    expect(el.shadowRoot!.querySelector('[data-guest="0"] legend')!.textContent).toBe(
+      "Allergic to *",
+    );
+    expect(gluten).toHaveAttribute("aria-pressed", "false");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
+    expect(gluten).toHaveAttribute("aria-pressed", "true");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -863,20 +870,20 @@ describe("A669 allergy dialog", () => {
     await fill(el, "guest-0-who", "Corrected guest");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
     await click(el, '[data-guest="0"] [data-code="gluten"]');
-    await click(el, 'input[name="guest-0-gluten-wheat"]');
+    await click(el, '[data-guest="0"] [data-kind="wheat"]');
     const latest = view("allergies");
     latest.snapshot.revision = 8;
     latest.snapshot.guests[0]!.allergens = { peanuts: {} };
     el.reviewLatest("opening-a", latest);
     await el.updateComplete;
-    expect(
-      el.shadowRoot!.querySelector<HTMLInputElement>('[data-guest="0"] [data-code="peanuts"]')!
-        .checked,
-    ).toBe(true);
-    expect(
-      el.shadowRoot!.querySelector<HTMLInputElement>('[data-guest="0"] [data-code="gluten"]')!
-        .checked,
-    ).toBe(false);
+    expect(el.shadowRoot!.querySelector('[data-guest="0"] [data-code="peanuts"]')!).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(el.shadowRoot!.querySelector('[data-guest="0"] [data-code="gluten"]')!).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     await click(el, "[data-primary]");
     expect(result[0]!.patch.party?.guests[0]).toEqual({
       id: "guest-a",

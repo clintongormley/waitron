@@ -3,12 +3,16 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   MediaQueryController,
+  allergenChoices,
+  allergenGridStyles,
+  allergenKindChoices,
   baseStyles,
   draftScopeFor,
   fieldStyles,
   focusFirstInvalid,
   saveActionState,
   submitOnEnter,
+  togglePillStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type {
@@ -20,8 +24,8 @@ import type {
   PartyAllergyRead,
 } from "@waitron/module";
 import {
-  ALLERGEN_CODES,
   allergenKinds,
+  allergenKindName,
   type Kind,
   allergenLabel,
   allergenName,
@@ -94,6 +98,8 @@ export class TillPartyAllergyDialog extends LitElement {
     baseStyles,
     fieldStyles,
     formMessageStyles,
+    togglePillStyles,
+    allergenGridStyles,
 
     css`
       :host {
@@ -126,11 +132,6 @@ export class TillPartyAllergyDialog extends LitElement {
         min-width: 0;
         overflow-wrap: anywhere;
       }
-      .codes {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-2);
-      }
       label {
         display: flex;
         align-items: center;
@@ -144,15 +145,17 @@ export class TillPartyAllergyDialog extends LitElement {
       }
       fieldset {
         margin: 0;
-        padding: var(--wt-space-2);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        padding: 0;
+        border: 0;
         min-width: 0;
       }
       legend {
+        margin-block-end: var(--wt-space-2);
+        padding: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .kinds {
-        padding-inline-start: var(--wt-space-3);
+        text-transform: uppercase;
       }
       .actions {
         display: flex;
@@ -652,6 +655,48 @@ export class TillPartyAllergyDialog extends LitElement {
       }),
     );
   }
+  #allergenChoices(guest: AllergyGuestInput, index: number) {
+    const locale = currentLocale();
+    return allergenChoices(
+      (code) => {
+        const pressed = Object.hasOwn(guest.allergens, code);
+        return {
+          label: allergenName(code, locale),
+          name: `guest-${index}-allergen-${code}`,
+          data: { code },
+          pressed,
+          tickAtEnd: true,
+          onClick: (event) => {
+            event.stopPropagation();
+            this.#toggleCode(index, code, !pressed);
+          },
+        };
+      },
+      {
+        columns: 2,
+        renderKinds: (code) =>
+          html`<div
+            class="allergen-kinds toggle-pills"
+            role="group"
+            aria-label=${allergenName(code, locale)}
+          >
+            ${allergenKindChoices(code, (kind) => {
+              const pressed = guest.allergens[code]?.kinds?.includes(kind) ?? false;
+              return {
+                label: allergenKindName(kind, locale),
+                name: `guest-${index}-${code}-${kind}`,
+                data: { kind },
+                pressed,
+                onClick: (event) => {
+                  event.stopPropagation();
+                  this.#toggleKind(index, code, kind, !pressed);
+                },
+              };
+            })}
+          </div>`,
+      },
+    );
+  }
   #guest(guest: AllergyGuestInput, index: number) {
     const editing = this.page === "guests" || this.editingGuest === index;
     const errors = {
@@ -683,52 +728,8 @@ export class TillPartyAllergyDialog extends LitElement {
                 aria-invalid=${errors.allergens ? "true" : "false"}
                 aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
               >
-                <legend>${t("allergy.avoid")} *</legend>
-                <div class="codes">
-                  ${ALLERGEN_CODES.map(
-                    (code) =>
-                      html`<div>
-                        <label
-                          ><input
-                            type="checkbox"
-                            name=${`guest-${index}-allergen-${code}`}
-                            data-code=${code}
-                            .checked=${live(Object.hasOwn(guest.allergens, code))}
-                            @change=${(e: Event) => {
-                              e.stopPropagation();
-                              this.#toggleCode(index, code, (e.target as HTMLInputElement).checked);
-                            }}
-                          />${allergenName(code, currentLocale())}</label
-                        >
-                        ${
-                          guest.allergens[code] && allergenKinds(code).length
-                            ? html`<div class="kinds">
-                                ${allergenKinds(code).map(
-                                  (kind) =>
-                                    html`<label
-                                      ><input
-                                        type="checkbox"
-                                        name=${`guest-${index}-${code}-${kind}`}
-                                        data-kind=${kind}
-                                        .checked=${live(guest.allergens[code]!.kinds?.includes(kind as Kind) ?? false)}
-                                        @change=${(e: Event) => {
-                                          e.stopPropagation();
-                                          this.#toggleKind(
-                                            index,
-                                            code,
-                                            kind as Kind,
-                                            (e.target as HTMLInputElement).checked,
-                                          );
-                                        }}
-                                      />${allergenLabel(code, { kinds: [kind] }, currentLocale())}</label
-                                    >`,
-                                )}
-                              </div>`
-                            : nothing
-                        }
-                      </div>`,
-                  )}
-                </div>
+                <legend>${t("allergy.allergic_to")} *</legend>
+                <div class="allergen-grid">${this.#allergenChoices(guest, index)}</div>
                 ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
               </fieldset>
               <wt-textarea

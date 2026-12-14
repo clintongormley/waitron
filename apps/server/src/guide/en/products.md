@@ -726,13 +726,14 @@ selects an available dish; tap or press Enter on a sold-out dish to open its inf
 ## Keep a table's allergy answer with its dishes {#table-allergies}
 
 Before you first send a table's dishes, answer **Any allergies at this table?** Choose **No
-allergies**, or choose **Allergies** and enter who needs special care, the allergens they avoid and
-an optional station note. You can add several guests. The answer belongs to the people at the
-table and is shared by their bills.
+allergies**, or choose **Allergies** and enter who has an allergy. Under **Allergic to**, tap each
+allergen. For cereals containing gluten or nuts, also choose the kinds. You can add a station
+note and enter several guests. The answer belongs to the people at the table and is shared by
+their bills.
 
 For an allergic guest, tick the dishes they will eat. A tick covers the whole order line: a line
 with two portions is assigned as one, and a dish can belong to only one guest. A clash shows each
-allergen the guest avoids that the dish or one of its extras declares, and lets you choose **Send
+allergen the guest is allergic to that the dish or one of its extras declares, and lets you choose **Send
 anyway**. Check an unreviewed dish or extra yourself; missing nutrition information does not
 establish that it is suitable.
 

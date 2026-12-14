@@ -740,6 +740,14 @@ and ignores taps, Enter and Space, including a tap or key press begun while busy
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
 `aria-pressed` button in the caller's own root, so the caller keeps its field name, error id,
 disabled state and focus. A pill another choice switched on is `derived`, with an optional `hint`.
+Set `tickAtEnd` to put the check after the label, as on the till's guest allergen buttons.
+
+`allergenChoices` takes a callback that supplies pill options for each allergen. It draws its mark
+unless the caller supplies an empty `icon`, as the text-only menu filter does. Use `renderKinds`
+for the group under a selected cereal or nut pill. Set `columns: 2` with `allergenGridStyles` and
+the `allergen-grid` class to put the kind group beneath the whole row. `allergenKindChoices` takes
+`gluten` or `nuts` and a callback for the options of each kind. Callers own labels, selections and
+what a press does.
 
 `choiceChip` and `choiceChipStyles` (`packages/ui/src/components/choice-chip.ts`): the host adopts
 `choiceChipStyles`. The chip lists its `choices` in a menu, or in a bottom sheet with `sheet`, and

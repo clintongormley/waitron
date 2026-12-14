@@ -51,8 +51,9 @@ it("draws a native toggle button with its icon and name, and a tick only when on
   const { buttons } = mountPills([
     pill({ icon: "allergen-milk" }),
     pill({ label: "Eggs", pressed: true, icon: "allergen-eggs" }),
+    pill({ label: "Nuts", pressed: true, icon: "allergen-nuts", tickAtEnd: true }),
   ]);
-  const [off, on] = buttons;
+  const [off, on, endTick] = buttons;
   expect(off!.type).toBe("button");
   expect(off!.getAttribute("aria-pressed")).toBe("false");
   expect(on!.getAttribute("aria-pressed")).toBe("true");
@@ -64,6 +65,7 @@ it("draws a native toggle button with its icon and name, and a tick only when on
   ).toEqual(["toggle-pill-tick", "allergen-eggs"]);
   expect(on!.querySelector(".toggle-pill-tick")!.getAttribute("aria-hidden")).toBe("true");
   expect(on!.textContent!.trim()).toBe("Eggs");
+  expect(endTick!.lastElementChild?.classList.contains("toggle-pill-tick")).toBe(true);
 });
 
 it.each(["light", "dark"] as const)(
