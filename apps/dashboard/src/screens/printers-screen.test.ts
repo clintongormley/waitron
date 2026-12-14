@@ -15987,6 +15987,9 @@ describe("one table for every printer", () => {
   });
 
   it("opens an A4 printer's details in edit mode from the row menu's Edit", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1440, 1000);
     const { el } = await mountTable({
       listPagePrinters: vi.fn().mockResolvedValue([pageRow({ id: "pp/2", name: "Back office" })]),
     });
@@ -15996,12 +15999,14 @@ describe("one table for every printer", () => {
     edit.click();
     await flush(el);
     expect(location.pathname).toBe(href);
-    expect(detailsHeading(el)).toBe("Back office");
+    expect.soft(detailsHeading(el)).toBe(t("printers.edit_printer"));
     const field = inDetails(
       el,
       "wt-input[name=printer-detail-name]",
     ) as unknown as HTMLElementTagNameMap["wt-input"];
     expect(field.value).toBe("Back office");
+    const form = inDetails(el, "[data-test=printer-details-form]")!;
+    expect(field.getBoundingClientRect().right).toBeCloseTo(form.getBoundingClientRect().right);
   });
 
   it("deletes an A4 printer through the impact dialog and keeps a refused Delete retryable", async () => {
