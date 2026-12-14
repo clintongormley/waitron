@@ -251,10 +251,10 @@ describe("till-schedule-screen", () => {
   });
 
   it.each([
-    ["es-ES", ["Solicitada", "Aprobada", "Rechazada"]],
-    ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"]],
-    ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"]],
-  ])("shows time-off statuses in %s", async (locale, labels) => {
+    ["es-ES", ["Solicitada", "Aprobada", "Rechazada"], "Volver a la caja"],
+    ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell"],
+    ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell"],
+  ])("shows Back and time-off statuses in %s", async (locale, labels, back) => {
     const previous = currentLocale();
     try {
       setLocale(locale);
@@ -264,6 +264,7 @@ describe("till-schedule-screen", () => {
         status,
       }));
       const { el } = await mount(stubApi({ listMyAbsences: vi.fn().mockResolvedValue(requests) }));
+      expect(root(el).querySelector("wt-top-bar")?.backLabel).toBe(back);
       const statuses = Array.from(root(el).querySelectorAll(".absence .meta"));
       expect(statuses.map((status) => status.textContent)).toEqual(labels);
     } finally {
