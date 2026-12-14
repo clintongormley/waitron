@@ -1707,7 +1707,7 @@ En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** t
 confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas solo algunos platos
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
-En **Cobrar**, tanto en una mesa como en Mostrador, elige **Una cantidad** e introduce
+Abre **Cobrar** desde un pedido de mesa o de Mostrador. Elige **Una cantidad** e introduce
 lo que paga el comensal. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado, cambia **Pago parcial**
 por la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos de factura
 completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado y elige
