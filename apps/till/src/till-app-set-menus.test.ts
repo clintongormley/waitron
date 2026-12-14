@@ -1594,6 +1594,45 @@ async function openSetMenuDiscount(
   return { el, screen, opener, sheet };
 }
 
+it("identifies each saved menu by its own dishes in the discount picker", async () => {
+  const sirloin = bill.dishes[0]!;
+  const { screen } = await tableWithSetMenus({
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [
+        tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" }),
+        tabRow({ id: "daily-2", lineNo: 2, name: "Daily menu", unitPriceGross: "14.00" }),
+        tabRow({ id: "sent-sirloin", lineNo: 3, name: "Sirloin" }),
+        tabRow({ id: "sent-soup", lineNo: 4, name: "Soup" }),
+        tabRow({ id: "sent-flan", lineNo: 5, name: "Flan" }),
+      ],
+      revision: 1,
+    }),
+    getPartyBills: vi.fn(async () => [
+      partyBillOf("v1", "wo-4", 1, {
+        outstanding: "28.00",
+        setMenuCopies: [daily],
+        setMenus: {
+          ...bill,
+          setMenus: bill.setMenus.slice(0, 2),
+          dishes: [
+            sirloin,
+            { ...sirloin, lineId: "sent-soup", setMenuLineId: "daily-2", place: 0 },
+            { ...sirloin, lineId: "sent-flan", setMenuLineId: "daily-2", place: 1 },
+          ],
+        },
+      }),
+    ]),
+  });
+  const order = page.elementLocator(screen);
+  await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
+  await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
+  await expect.element(order.getByRole("button", { name: /Daily menu 2/ })).toBeVisible();
+  expect(order.getByRole("button", { name: /Daily menu 1.*Sirloin/ }).elements()).toHaveLength(1);
+  expect(order.getByRole("button", { name: /Daily menu 2.*Soup · Flan/ }).elements()).toHaveLength(
+    1,
+  );
+});
+
 it("goes back to the bill menu from the set-menu discount picker", async () => {
   const { screen } = await tableWithSetMenus({
     getTabLines: vi.fn().mockResolvedValue({

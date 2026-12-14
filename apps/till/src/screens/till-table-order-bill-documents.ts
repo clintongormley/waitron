@@ -21,8 +21,7 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import type { NamedBillMenu } from "../state/table-set-menu-bill.js";
-import { setMenuDiscountPicker } from "./table-set-menu-discount.js";
+import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billActions, discountBillRow } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
@@ -46,7 +45,7 @@ interface BillDocumentOptions {
   adjustable(): boolean;
   openBillNaming(): void;
   discount(target: AdjustTarget): void;
-  setMenusToDiscount(): readonly NamedBillMenu[];
+  setMenusToDiscount(): readonly SetMenuDiscountChoice[];
   discountSetMenu(lineId: string, name: string): void;
   serveRefused(): boolean;
   dispatch(type: string, detail: unknown): void;

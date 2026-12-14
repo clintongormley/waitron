@@ -7,8 +7,12 @@ import type { NamedBillMenu } from "../state/table-set-menu-bill.js";
 import { tableMenuSubheading } from "./table-party-menu.js";
 import { tableActionIcon } from "../widgets/table-party-actions.js";
 
+export interface SetMenuDiscountChoice extends NamedBillMenu {
+  description: string;
+}
+
 export function setMenuDiscountPicker(
-  choices: readonly NamedBillMenu[],
+  choices: readonly SetMenuDiscountChoice[],
   fromMenu: (event: Event, choose: () => void) => void,
   discount: (lineId: string, name: string) => void,
 ) {
@@ -31,7 +35,7 @@ export function setMenuDiscountPicker(
     ${repeat(
       choices,
       ({ menu }) => menu.key,
-      ({ menu, name }) =>
+      ({ menu, name, description }) =>
         html`<button
           type="button"
           data-row-choice
@@ -48,6 +52,7 @@ export function setMenuDiscountPicker(
         >
           <wt-menu-row
             label=${name}
+            .description=${description}
             .value=${formatMoney(menu.amount, currentLocale())}
             chevron
           ></wt-menu-row>

@@ -18,6 +18,7 @@ import {
 } from "../state/table-set-menu-bill.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { t } from "../i18n/t.js";
+import type { SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 interface TableOrderSetMenuOptions {
@@ -125,7 +126,7 @@ export class TableOrderSetMenuDisplay {
     return [...billMenusByKind(saved).values()].flatMap(namedBillMenus);
   }
 
-  discountsAvailable(store: WorkingOrderStore | null): readonly NamedBillMenu[] {
+  discountsAvailable(store: WorkingOrderStore | null): readonly SetMenuDiscountChoice[] {
     const { host, shownBill } = this.options;
     if (
       !this.options.adjustable() ||
@@ -137,7 +138,24 @@ export class TableOrderSetMenuDisplay {
       host.groupCommandBusy
     )
       return [];
-    return this.namedSavedMenus;
+    const choices = this.namedSavedMenus;
+    if (choices.length === 0) return [];
+    const lines = new Map(host.lines.map((line) => [line.id, line]));
+    // A draft quote can regroup dishes before Send. Name the dishes in the saved discount target.
+    const dishesByMenu = new Map<string, Set<string>>();
+    for (const { lineId, setMenuLineId } of shownBill?.setMenus?.dishes ?? []) {
+      const line = lines.get(lineId);
+      if (line === undefined || Number(line.cancelledQuantity ?? "0") >= Number(line.quantity)) {
+        continue;
+      }
+      const dishes = dishesByMenu.get(setMenuLineId) ?? new Set<string>();
+      dishes.add(this.options.nameForLine(line));
+      dishesByMenu.set(setMenuLineId, dishes);
+    }
+    return choices.map((choice) => ({
+      ...choice,
+      description: [...(dishesByMenu.get(choice.menu.key) ?? [])].join(" · "),
+    }));
   }
 
   reset(): void {

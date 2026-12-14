@@ -915,6 +915,8 @@ Open a set-menu folder to see the dishes and supplements. Find it in the grid or
 
 On **Order**, a covered dish shows **in menu** or the amount it adds for a supplement or paid
 extras. For a bill with nothing paid or held, choose **Pay** to show the guest their bill.
+To review a set menu and its places still to order, choose **Pay**, then **Items**. Select the
+menu’s dishes and continue to the payment review.
 To cancel or move a dish in a set menu, choose the dish on **Order**.
 
 To give a set menu on the house, choose **Discount a set menu…** in the bill’s **⋮**, then pick the

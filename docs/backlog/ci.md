@@ -263,6 +263,17 @@ Db, provisioning, venue-service and fiscal-verifactu keep the file-count split b
 measured shards are inside the four-minute target; revisit a package when a job passes about four minutes.
 The till duration table packs the parties file and its three moved closing groups on separate shards. The original 714 cases totalled 235 seconds of case time in the [24 November nightly](https://github.com/clintongormley/waitron/actions/runs/45311390022/job/138168403875).
 
+On 14 December, Till shard 8 hit its 360-second limit on [#5990] and [#5993]. Its
+file reporter still showed passing files in the final seconds of both runs, with
+`till-enrol-screen.a11y.test.ts` unfinished in both. The same shard on #5990 reached
+the local limit with two different files unfinished, `till-app-split-table.test.ts`
+and `till-table-order-screen.split-table.test.ts`. Trace the slow files and check
+how the work is distributed before changing the limit. The job logs and local run
+are in Lane K’s `receipts/a1984-drop-course-bill-switch/`.
+
+[#5990]: https://github.com/clintongormley/waitron/actions/runs/49194268543/job/151336830457
+[#5993]: https://github.com/clintongormley/waitron/actions/runs/49198527200/job/151350778867
+
 ## Bundle: Get ready for A1308's history rewrite (A1306 and CI's concurrency groups)
 
 2 entries, size M. Their text is unchanged from the index they came from (backlog review, 2026-11-06),
