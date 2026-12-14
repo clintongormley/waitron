@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-`rg -n 'lateContribution|receivedContribution|paymentTaken\(|payHeldNotices' apps/till` found the live fixture, the received-only Paid check and the existing notices. Extend `lateContribution` to send a declined balance through `bill_payments`. Reuse the list’s translated status and the phone and received paths in `apps/till/src/till-app.ts`.
+`rg -n 'lateContribution|receivedContribution|paymentTaken\(|payHeldNotices' apps/till` found the live fixture, the received-only Paid check and the existing notices. Extend `lateContribution` to send a declined balance through `bill_payments`. Reuse the list’s translated status. Leave `apps/till/src/till-app.ts` alone. Its phone reread clears the result on a decline, which could interrupt a wide till’s next entry. Its received path is for successful payments.
 
 ## Current design
 
@@ -19,15 +19,17 @@ The ask in `~/waitron-campaign-i/queue.md` under A2048 is quoted verbatim.
 
 > When the live payment update says Declined, stop saying the same payment is still in progress. A decline must never open Paid. Keep the wide pay window replacement in A2051.
 
-The watcher assigned the separate PR after #6025 on 14 Dec at 10:48 (point 5) and 11:54. The saved probe at `~/waitron-campaign-i/receipts/a2048/decline/main.log` uses `cc5fc10714` and a €40 reader timeout on a €120 bill. After the live update and tick, `pay-1` showed Declined. The pending notice lingered at 1440 px and cleared at 390 px. Paid stayed closed at both widths.
+In Lane I’s `questions.md` on 14 Dec 2026 at 10:48, point 5, the watcher wrote “A late decline that leaves the "in progress" notice beside Declined: fix it in this item, as its own small PR straight after this one (a decline must never open Paid). Not the backlog.” At 11:54 the watcher confirmed “The late decline stays its own PR under A2048, as cleared at 10:48.”
 
-`#showBillPayingBalance` already updates the balance. Pass it from `#body` as an optional final argument to `paymentTaken`. Hide the wide pending notice only when the payment belongs to this bill and its `taken.paymentId` matches a `declined` row. Keep `taken` because clearing it changes `#opening` and can replace the focused field. Omit styling, new copy, server changes and a backlog entry. Estimate 10–16 added product lines, with one in the dialog to fit its 2,500-line cap, and 45–65 added test lines.
+The saved probe at `~/waitron-campaign-i/receipts/a2048/decline/main.log` uses `cc5fc10714` and a €40 reader timeout on a €120 bill. After the live update and tick, `pay-1` showed Declined. The pending notice lingered at 1440 px and cleared at 390 px. Paid stayed closed at both widths.
+
+`#showBillPayingBalance` already updates the balance. Pass it from `#body` as an optional final argument to `paymentTaken`. On a wide till, hide the pending notice when a `declined` row matches `taken.paymentId` on this bill. Staff see Declined in the list without a second alert. Keep `taken` because clearing it changes `#opening` and can replace the focused field.
+
+Leave Items on a separate bill (`slipBillId` set) alone because its payment belongs to that other bill. The request names only Declined. Leave `failed`, styling, wording and the server alone. Estimate 8–10 added product lines, including the dialog’s last spare line (2,499 of 2,500), and 40–55 added test lines.
 
 ## Focused browser checks
 
-Add these cases in `apps/till/src/till-app-bill-payments.test.ts` using `lateContribution` at 1440 px.
+- In `apps/till/src/widgets/payment-taken.test.ts`, “Hides the notice only for the declined card” renders the same pending result against a matching decline and another card’s decline. Only the latter keeps the notice. Use `balanceOf` and `cardPaymentOf` from `apps/till/test/bill-pay-app.ts`.
+- In `apps/till/src/till-app-bill-payments.test.ts`, use `lateContribution` for “A late decline leaves Pay open”. Check the live update shows Declined for `pay-1` with no pending notice, Paid screen or slip. For “A late decline keeps the next guest’s focused amount”, type 25 before the update and check the same field retains focus and 25, with the notice gone and Paid closed.
 
-- **A late decline clears only the matching pending notice.** Declining another row leaves `pay-1`’s notice visible. Declining `pay-1` leaves its Declined row visible and removes its notice. Paid stays closed and no slip appears. On a later update the notice stays gone and another pending row still says In progress.
-- **A late decline keeps the next guest’s focused amount.** Enter 25, focus the native field and deliver the decline. Check the same field still has focus and holds 25, with the stale notice gone and Paid closed.
-
-Run the new cases first and expect the stale-notice assertion to fail. After the fix, rerun with the existing received, slip and edit cases and the handheld controls in `apps/till/src/till-app-handheld-pay.test.ts`. Replay at 390 and 1440 px in English and Spanish, in light and dark. Check the Declined row, the absence of the stale notice, Paid staying closed and the wide edit retaining focus.
+Run the new cases first and expect the stale notice to fail them. After the fix rerun with the received, slip and edit cases and `apps/till/src/till-app-handheld-pay.test.ts`. Check the decline in English and Spanish, light and dark, at 390 and 1440 px, including focus during a wide edit.
