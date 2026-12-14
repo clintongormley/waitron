@@ -324,3 +324,36 @@ export const recoveryHourStrings = {
   "ca-ES": recoveryHourCa,
   "ca-ES-valencia": { ...recoveryHourCa, ...recoveryHourValencia },
 } satisfies Record<FiscalSetupLocale, typeof recoveryHourCa>;
+
+const restoreWaitCa = {
+  whyWait: "El servidor necessita una breu espera per crear els números de factura nous.",
+  continuesIn: "La restauració comença sola d’aquí a",
+};
+const restoreWaitValencia = {
+  whyWait: "El servidor necessita una breu espera per a crear els números de factura nous.",
+  continuesIn: "La restauració comença sola d’ací a",
+};
+type RestoreWait = Pick<SharedClockWords, "whyWait" | "continuesIn">;
+const restoreWait = ({ whyWait, continuesIn }: RestoreWait) => ({
+  whyWait,
+  minuteTaken: whyWait,
+  continuesIn,
+  newCodeIn: continuesIn,
+  nothingToDo: "",
+});
+/** An automatic restore's countdown: the page around it says what happens next. */
+export const restoreWaitWords = {
+  en: restoreWait({
+    whyWait: "The box needs a short wait to make new invoice numbers.",
+    continuesIn: "The restore starts by itself in",
+  }),
+  es: restoreWait({
+    whyWait: "El servidor necesita una breve espera para crear los números de factura nuevos.",
+    continuesIn: "La restauración empieza sola en",
+  }),
+  "ca-ES": restoreWait(restoreWaitCa),
+  "ca-ES-valencia": restoreWait(restoreWaitValencia),
+} satisfies Record<
+  FiscalSetupLocale,
+  Pick<SharedClockWords, "whyWait" | "continuesIn" | "newCodeIn" | "minuteTaken" | "nothingToDo">
+>;

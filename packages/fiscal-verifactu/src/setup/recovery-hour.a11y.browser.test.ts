@@ -478,3 +478,77 @@ for (const theme of ["light", "dark"] as const)
         await page.viewport(original[0]!, original[1]!);
       }
     });
+
+for (const theme of ["light", "dark"] as const)
+  for (const locale of ["en", "es"] as const)
+    it(`${locale} ${theme} an automatic restore's countdown fits and remains accessible`, async () => {
+      const original = [window.innerWidth, window.innerHeight];
+      const instant = Date.parse("2026-10-18T12:30:00Z");
+      try {
+        for (const width of [390, 1280]) {
+          await page.viewport(width, 1200);
+          const host = document.createElement("main");
+          hosts.push(host);
+          document.body.append(host);
+          applyTokens(host);
+          host.dataset.theme = theme;
+          host.lang = locale;
+          host.style.cssText =
+            "background:var(--wt-color-surface-raised);color:var(--wt-color-text);font-family:var(--wt-font-family);padding:var(--wt-space-4)";
+          const el = FISCAL_SETUP.createRecovery!({
+            locale,
+            binding: {
+              module: "fiscal-verifactu",
+              action: "restore",
+              eventId: "recovery",
+              sourceId: "digest",
+              targetNodeId: "node-1",
+            },
+            selection: {
+              sourceId: "selected-copy",
+              taxId: "B12345674",
+              environment: "production",
+              nodeId: "node-1",
+              keyName: "Caja principal",
+              country: "ES",
+              fiscalTerritory: "common",
+              timeZone: "Europe/Madrid",
+            },
+            masterKey: MASTER_KEY,
+            confirmed: { oldBoxGone: true, soleRecovery: true },
+            prepare: async (request) => {
+              const action = (request.proposal as { action: string }).action;
+              if (action === "clock-challenge") return { id: "challenge" };
+              if (action === "compare-clocks")
+                return {
+                  id: "comparison",
+                  clock: {
+                    usable: ["box", "browser", "internet"].map((source) => ({
+                      source,
+                      lowerMs: instant,
+                      upperMs: instant,
+                    })),
+                    unavailable: [],
+                    secondClock: true,
+                    disagreement: false,
+                    releaseBlocked: false,
+                    rangeBlocked: false,
+                  },
+                };
+              return { status: "waiting", targetMs: instant + 92_000, remainingMs: 92_000 };
+            },
+          }) as RecoveryHourEntry;
+          host.append(el);
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("[role=timer]")?.textContent?.trim()).toBe("1:32"),
+          );
+          await el.updateComplete;
+          expect((await axe.run(host)).violations).toEqual([]);
+          expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+          el.remove();
+          host.remove();
+        }
+      } finally {
+        await page.viewport(original[0]!, original[1]!);
+      }
+    });

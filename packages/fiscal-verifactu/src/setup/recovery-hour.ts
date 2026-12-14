@@ -25,7 +25,12 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
 import { checkVenueStyles, detailRow, focusNewScreen } from "./check-venue.js";
-import { emergencyClockWords, promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
+import {
+  emergencyClockWords,
+  promotionWords,
+  recoveryHourStrings,
+  restoreWaitWords,
+} from "./recovery-hour-words.js";
 import {
   fiscalSetupLocale,
   seriesPurposeLabel,
@@ -65,6 +70,12 @@ function focusNewAsk(host: HTMLElement, root: ShadowRoot, target: HTMLElement): 
   else focusNewScreen(root, target);
 }
 const isEmergency = (context: Context) => isPromotion(context) && context.scenario === "emergency";
+/** A restore whose page holds the ticks: this entry asks nothing and runs by itself. */
+const isAutomaticRestore = (
+  context: Context,
+): context is RecoveryContext & { confirmed: NonNullable<RecoveryContext["confirmed"]> } =>
+  !isPromotion(context) && context.confirmed !== undefined;
+const isAutomatic = (context: Context) => isEmergency(context) || isAutomaticRestore(context);
 interface Draft {
   oldBoxGone: boolean;
   soleRecovery: boolean;
@@ -110,6 +121,12 @@ export class RecoveryHourEntry extends LitElement {
       }
       dl:not(.details) dt {
         color: var(--wt-color-text-muted);
+      }
+      :host([automatic]) [data-test="remaining"] {
+        display: block;
+        font-size: var(--wt-font-size-xl);
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
       }
     `,
     checkVenueStyles,
@@ -174,18 +191,20 @@ export class RecoveryHourEntry extends LitElement {
     if (
       this.refusedField === "nodeRecoverySecret" &&
       !isPromotion(this.context) &&
+      !isAutomaticRestore(this.context) &&
       this.context.masterKey !== undefined
     )
       this.ownKeyAsked = true;
+    this.toggleAttribute("automatic", isAutomaticRestore(this.context));
     this.#register();
-    if (this.#autoStart && this.isConnected && isEmergency(this.context)) {
+    if (this.#autoStart && this.isConnected && isAutomatic(this.context)) {
       this.#autoStart = false;
       this.#confirmed = true;
       void this.#run();
     }
   }
   override updated(): void {
-    const shown = this.#wait.result?.status === "selected" && !isEmergency(this.context);
+    const shown = this.#wait.result?.status === "selected" && !isAutomatic(this.context);
     if (shown && !this.#seriesShown)
       focusNewScreen(
         this.shadowRoot!,
@@ -225,7 +244,11 @@ export class RecoveryHourEntry extends LitElement {
     else if (!fallen) this.#focusInside = false;
   }
   #register(): void {
-    if (this.isConnected && !this.#scope) {
+    // The page's own draft holds an automatic restore's ticks.
+    if (this.context !== undefined && isAutomaticRestore(this.context)) {
+      this.#scope?.dispose();
+      this.#scope = undefined;
+    } else if (this.isConnected && !this.#scope) {
       this.#scope = draftScopeFor(this, {
         id: this,
         current: () => this.draft,
@@ -309,12 +332,19 @@ export class RecoveryHourEntry extends LitElement {
       }),
     );
   }
+  /** The ticks: on an automatic restore, the page's, with no venue details to confirm here. */
+  get #statements(): Draft {
+    return isAutomaticRestore(this.context)
+      ? { ...this.context.confirmed, detailsCorrect: true }
+      : this.draft;
+  }
   get #invalidCount(): number {
+    const statements = this.#statements;
     return [
       this.#pageKey === undefined && (this.keyError || !this.#secret),
-      !this.draft.oldBoxGone,
-      !this.draft.soleRecovery,
-      !this.draft.detailsCorrect,
+      !statements.oldBoxGone,
+      !statements.soleRecovery,
+      !statements.detailsCorrect,
     ].filter(Boolean).length;
   }
   /**
@@ -330,12 +360,13 @@ export class RecoveryHourEntry extends LitElement {
   #credentials(): ModuleRecoveryCredentials | null {
     if (isPromotion(this.context)) return null;
     const key = this.#key;
+    const statements = this.#statements;
     if (
       this.busy ||
       !key ||
-      !this.draft.oldBoxGone ||
-      !this.draft.soleRecovery ||
-      !this.draft.detailsCorrect ||
+      !statements.oldBoxGone ||
+      !statements.soleRecovery ||
+      !statements.detailsCorrect ||
       this.#wait.result?.status !== "selected"
     )
       return null;
@@ -396,8 +427,9 @@ export class RecoveryHourEntry extends LitElement {
   }
   get #canCompare(): boolean {
     if (isPromotion(this.context)) return this.draft.detailsCorrect;
+    const statements = this.#statements;
     return Boolean(
-      this.#key && this.draft.oldBoxGone && this.draft.soleRecovery && this.draft.detailsCorrect,
+      this.#key && statements.oldBoxGone && statements.soleRecovery && statements.detailsCorrect,
     );
   }
   #request(context: RecoveryContext) {
@@ -405,8 +437,8 @@ export class RecoveryHourEntry extends LitElement {
       binding: { ...context.binding },
       context: {
         selectedSourceId: context.selection.sourceId,
-        oldBoxGone: this.draft.oldBoxGone,
-        soleRecovery: this.draft.soleRecovery,
+        oldBoxGone: this.#statements.oldBoxGone,
+        soleRecovery: this.#statements.soleRecovery,
       },
       nodeRecoverySecret: this.#key!,
     };
@@ -438,12 +470,21 @@ export class RecoveryHourEntry extends LitElement {
     this.keyError = wrongKey || params.field === "nodeRecoverySecret";
     this.#refusedKeyName =
       wrongKey && typeof params.keyName === "string" ? params.keyName : undefined;
+    if (this.keyError && isAutomaticRestore(this.context))
+      this.dispatchEvent(
+        new CustomEvent("recovery-key-refused", {
+          detail: this.#refusedKeyName === undefined ? {} : { keyName: this.#refusedKeyName },
+          bubbles: true,
+          composed: true,
+        }),
+      );
   }
   /** `press`: Confirm the time, whose step stays up until the answer replaces it. */
   async #run(automatic = false, press = false): Promise<void> {
     if (!this.#confirmed || this.busy || this.#wait.result?.status === "selected") return;
     const { call, current } = this.#begin();
     const context = this.context;
+    let ready = false;
     // An automatic re-check leaves the current explanation up until its answer replaces it.
     if (!automatic && !press) this.#wait.show();
     this.#notify();
@@ -482,6 +523,7 @@ export class RecoveryHourEntry extends LitElement {
         this.#timeConfirmedBy = select.confirmed ? "person" : "internet";
       this.#wait.show(undefined, selected as unknown as Selected);
       if (selected.status === "selected" && isEmergency(context)) this.continued = true;
+      ready = selected.status === "selected" && isAutomaticRestore(context);
     } catch (cause) {
       if (current()) this.#wait.settle(cause, automatic, (error) => this.#failed(error));
     } finally {
@@ -489,6 +531,8 @@ export class RecoveryHourEntry extends LitElement {
         this.busy = false;
         this.sending = undefined;
         this.#notify();
+        if (ready)
+          this.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
       }
     }
   }
@@ -512,6 +556,7 @@ export class RecoveryHourEntry extends LitElement {
     const promote = isPromotion(context);
     const emergencyWords = isEmergency(context) ? emergencyClockWords[locale] : undefined;
     const emergency = emergencyWords !== undefined;
+    const quiet = emergency || isAutomaticRestore(context);
     const baseWords = recoveryHourStrings[locale];
     const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[locale];
     const words = promote
@@ -528,6 +573,7 @@ export class RecoveryHourEntry extends LitElement {
             baseWords.secondClockFix,
             baseWords.secondClockOpen(context.boxAddress),
           ] as const,
+          ...(isAutomaticRestore(context) ? restoreWaitWords[locale] : {}),
         };
     const observations = promote
       ? []
@@ -557,7 +603,7 @@ export class RecoveryHourEntry extends LitElement {
               : problem === "confirm" || (this.#confirmed && this.#wait.waiting)
                 ? undefined
                 : "proceed");
-    const action = emergency && step === "proceed" ? "tryAgain" : step;
+    const action = quiet && step === "proceed" ? "tryAgain" : step;
     const enabled = !sending && (action !== "proceed" || this.#canCompare);
     const selectedHour = result?.status === "selected" ? result : undefined;
     const editable = !selectedHour && !this.#confirmed && !sending;
@@ -573,12 +619,17 @@ export class RecoveryHourEntry extends LitElement {
       if (ownLabel !== timeZoneLabel(locale, displayZone, now))
         zoneNote = emergencyWords.zoneNote(ownLabel);
     }
-    // On an emergency switch the page's own progress says the time is being checked and then
-    // that it was confirmed, so the step draws something only while it asks the person.
-    if (emergency && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting)))
+    // On an emergency switch or an automatic restore the page's own progress says the time is
+    // being checked and then that it was confirmed, so the step draws something only while it asks
+    // the person or counts down.
+    // An automatic restore leaves a refused key to its page, which asked for it.
+    if (
+      (quiet && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting))) ||
+      (isAutomaticRestore(context) && this.keyError)
+    )
       return nothing;
     const title = promote ? words.promotionHeading : words.heading;
-    return html`${emergency ? nothing : html`<h3>${title}</h3>`}
+    return html`${quiet ? nothing : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
         ${
           observations.length === 0
@@ -596,7 +647,7 @@ export class RecoveryHourEntry extends LitElement {
               </section>`
         }
         ${
-          promote
+          promote || quiet
             ? nothing
             : html`${
                   this.#pageKey !== undefined
@@ -649,7 +700,7 @@ export class RecoveryHourEntry extends LitElement {
                 </p>`
         }
         ${
-          emergency
+          quiet
             ? nothing
             : html`<h4>${words.checkHeading}</h4>
                 <dl
@@ -673,7 +724,7 @@ export class RecoveryHourEntry extends LitElement {
             : nothing
         }
         ${
-          emergency
+          quiet
             ? nothing
             : html`<label
                   ><input
@@ -757,7 +808,7 @@ export class RecoveryHourEntry extends LitElement {
             : nothing
         }
         ${
-          editable && !emergency
+          editable && !quiet
             ? html`<wt-button
                 slot="secondary"
                 data-test="edit-details"
@@ -771,7 +822,7 @@ export class RecoveryHourEntry extends LitElement {
             : nothing
         }
         ${
-          selectedHour || emergency
+          selectedHour || quiet
             ? nothing
             : html`<wt-button data-test="clear" variant="secondary" @click=${() => this.clear()}
                 >${words.clear}</wt-button
