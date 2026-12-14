@@ -35,10 +35,12 @@ const balanceRefusal = () =>
   );
 
 function setup({
+  reader = () => Response.json({ id: "rdr_1", status: "paired" }),
   checkout = checkoutReply,
   lookup = () => Response.json(charge),
   refund = () => Response.json({}, { status: 201 }),
 }: {
+  reader?: () => Response;
   checkout?: () => Response;
   lookup?: () => Response;
   refund?: () => Response;
@@ -49,8 +51,7 @@ function setup({
     merchantCode: "MC",
     fetch: async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.pathname === "/v0.1/merchants/MC/readers/rdr_1")
-        return Response.json({ id: "rdr_1", status: "paired" });
+      if (url.pathname === "/v0.1/merchants/MC/readers/rdr_1") return reader();
       if (init?.method === "POST" && url.pathname === "/v0.1/merchants/MC/readers/rdr_1/checkout") {
         calls.push("checkout");
         return checkout();
@@ -220,5 +221,132 @@ describe("SumUp Prepare reader check", () => {
       reference: "charge",
     });
     expect(calls).toEqual(["checkout", "lookup"]);
+  });
+
+  it("refuses without charging a reader that is not paired", async () => {
+    const { run, calls } = setup({
+      reader: () => Response.json({ id: "rdr_1", status: "processing" }),
+    });
+    expect(await run()).toEqual({
+      charge: "refused",
+      refund: "not_attempted",
+      reference: REFERENCE,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["FAILED", "CANCELLED"])(
+    "reports a %s charge as refused and refunds nothing",
+    async (status) => {
+      vi.useFakeTimers();
+      const { run, calls } = setup({ lookup: () => Response.json({ ...charge, status }) });
+      const result = run();
+      await vi.runAllTimersAsync();
+      expect(await result).toEqual({
+        charge: "refused",
+        refund: "not_attempted",
+        reference: REFERENCE,
+      });
+      expect(calls).toEqual(["checkout", "lookup"]);
+    },
+  );
+
+  it("keeps looking after a failed lookup and sends no refund for a charge already refunded", async () => {
+    vi.useFakeTimers();
+    let lookups = 0;
+    const { run, calls } = setup({
+      lookup: () =>
+        ++lookups === 1 ? new Response("unavailable", { status: 500 }) : Response.json(refunded),
+    });
+    const result = run();
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({ charge: "confirmed", refund: "confirmed", reference: "charge" });
+    expect(calls).toEqual(["checkout", "lookup", "lookup"]);
+  });
+
+  it("sends no refund when the charge's refund history is malformed", async () => {
+    vi.useFakeTimers();
+    const malformed = { ...refunded, events: [{ ...refunded.events[0], amount: "1.00" }] };
+    const { run, calls } = setup({ lookup: () => Response.json(malformed) });
+    const result = run();
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({
+      charge: "confirmed",
+      refund: "not_confirmed",
+      reference: "charge",
+    });
+    expect(calls).toEqual(["checkout", "lookup"]);
+  });
+
+  it("stops waiting for the charge as soon as the box starts stopping", async () => {
+    vi.useFakeTimers();
+    const stopping = new AbortController();
+    const { run, calls } = setup({
+      lookup: () => {
+        stopping.abort();
+        return Response.json({ ...charge, status: "PENDING" });
+      },
+    });
+    let settled = false;
+    const result = run({ stopping: stopping.signal }).finally(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(true);
+    expect(await result).toEqual({
+      charge: "not_confirmed",
+      refund: "not_attempted",
+      reference: REFERENCE,
+    });
+    expect(calls).toEqual(["checkout", "lookup"]);
+  });
+
+  it("does not look again after a balance refusal if the box starts stopping during the wait", async () => {
+    vi.useFakeTimers();
+    const stopping = new AbortController();
+    const { run, calls } = setup({ refund: balanceRefusal });
+    const result = run({ stopping: stopping.signal });
+    await vi.advanceTimersByTimeAsync(30_000);
+    stopping.abort();
+    expect(await result).toEqual({
+      charge: "confirmed",
+      refund: "not_confirmed",
+      reference: "charge",
+    });
+    expect(calls).toEqual(["checkout", "lookup", "refund"]);
+  });
+
+  it("confirms a refund that went through despite the balance refusal, without resending", async () => {
+    vi.useFakeTimers();
+    let sends = 0;
+    const { run, calls } = setup({
+      refund: () => {
+        sends++;
+        return balanceRefusal();
+      },
+      lookup: () => Response.json(sends ? refunded : charge),
+    });
+    const result = run();
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({ charge: "confirmed", refund: "confirmed", reference: "charge" });
+    expect(calls).toEqual(["checkout", "lookup", "refund", "lookup"]);
+  });
+
+  it("does not resend after the balance refusal once admission has closed", async () => {
+    vi.useFakeTimers();
+    let admissions = 0;
+    const { run, calls } = setup({ refund: balanceRefusal });
+    const result = run({
+      admitMoney: async () => {
+        if (++admissions > 2) throw new Error("Money movement paused");
+      },
+    });
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({
+      charge: "confirmed",
+      refund: "not_confirmed",
+      reference: "charge",
+    });
+    expect(calls).toEqual(["checkout", "lookup", "refund", "lookup"]);
   });
 });

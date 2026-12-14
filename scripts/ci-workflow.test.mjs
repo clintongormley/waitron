@@ -4500,7 +4500,9 @@ describe("the sharded jobs", () => {
           ? workforceDeadlineSeconds
           : pkg === "@waitron/fiscal-verifactu"
             ? 420
-            : 360;
+            : pkg === "@waitron/till"
+              ? 450
+              : 360;
       expect(Number(deadline[1]), shard.id).toBe(seconds);
       expect(step, shard.id).toContain("set -euo pipefail");
     }

@@ -77,3 +77,24 @@ it.each([
     withTransaction(suite.db, (tx) => requireFreshManagementSignIn(tx, token)),
   ).resolves.toMatchObject({ personId: expect.any(String) });
 });
+
+it.each([
+  ["password", ""],
+  ["passkey", "management_session.proof_required"],
+  ["recovery-code", "management_session.proof_required"],
+] as const)(
+  "a password-only check accepts only a password proof: %s",
+  async (proofMethod, code) => {
+    const { token } = await openManagementSession(suite.db, "admin");
+    await suite.db
+      .update(dashboardSessions)
+      .set({ provedAt: "2026-11-09T11:59:00.000Z", proofMethod })
+      .where(eq(dashboardSessions.tokenHash, hashSessionToken(token)));
+    const check = () =>
+      withTransaction(suite.db, (tx) =>
+        requireFreshManagementSignIn(tx, token, { passwordOnly: true }),
+      );
+    if (code === "") await expect(check()).resolves.toMatchObject({ personId: expect.any(String) });
+    else expect(await codeOf(check)).toBe(code);
+  },
+);

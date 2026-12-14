@@ -1458,6 +1458,89 @@ describe("departmental tab transfers", () => {
       },
     );
   });
+
+  it("offers a destination only while its receiving desk can still receive", async () => {
+    const v = await ready();
+    const sender = { departmentId: v.a, personId: "sender" };
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        service.listDepartmentTransferDestinations(tx, sender),
+      ),
+    ).toEqual([{ id: v.b, name: "Restaurant" }]);
+    await suite.db
+      .update(deviceProfiles)
+      .set({ retiredAt: new Date().toISOString() })
+      .where(eq(deviceProfiles.id, v.profile));
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        service.listDepartmentTransferDestinations(tx, sender),
+      ),
+    ).toEqual([]);
+  });
+
+  it("answers not found when reading or withdrawing a transfer that does not exist", async () => {
+    const v = await ready();
+    const requestId = randomUUID();
+    const sender = { departmentId: v.a, personId: "sender" };
+    await expect(
+      withTransaction(suite.db, (tx) => service.readDepartmentTransfer(tx, requestId, sender)),
+    ).rejects.toMatchObject({ code: "department_transfer.not_found", params: { requestId } });
+    await expect(
+      withTransaction(suite.db, (tx) => service.withdrawDepartmentTransfer(tx, requestId, sender)),
+    ).rejects.toMatchObject({ code: "department_transfer.not_found", params: { requestId } });
+  });
+
+  it("refuses to list a tab's sent transfers for a department that was never recorded", async () => {
+    const v = await ready();
+    const departmentId = randomUUID();
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        service.listSentDepartmentTransfers(tx, v.tab, { departmentId, personId: "sender" }),
+      ),
+    ).rejects.toMatchObject({ code: "department.not_found", params: { departmentId } });
+  });
+
+  it("refuses to list sent transfers of a tab that belongs to another department", async () => {
+    const v = await ready();
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        service.listSentDepartmentTransfers(tx, v.tab, { departmentId: v.b, personId: "sender" }),
+      ),
+    ).rejects.toMatchObject({ code: "department_transfer.not_allowed" });
+  });
+
+  it("refuses a tab whose table party is already closed", async () => {
+    const v = await ready();
+    await withTransaction(suite.db, async (tx) => {
+      const [party] = await tx
+        .insert(parties)
+        .values({
+          openedBy: "sender",
+          state: "closed",
+          closedAt: new Date().toISOString(),
+          closedBy: "sender",
+        })
+        .returning();
+      await tx.update(workingOrders).set({ partyId: party!.id }).where(eq(workingOrders.id, v.tab));
+    });
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        service.requestDepartmentTransfer(tx, v.tab, v.b, {
+          departmentId: v.a,
+          personId: "sender",
+        }),
+      ),
+    ).rejects.toMatchObject({
+      code: "department_transfer.tab_unavailable",
+      params: { tabId: v.tab },
+    });
+    expect(
+      await suite.db
+        .select()
+        .from(departmentTransferRequests)
+        .where(eq(departmentTransferRequests.tabId, v.tab)),
+    ).toEqual([]);
+  });
 });
 
 describe("combined department transfer settings", () => {

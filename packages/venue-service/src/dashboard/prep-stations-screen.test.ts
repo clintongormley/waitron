@@ -2988,6 +2988,9 @@ async function cancelEditor(el: PrepStationsScreen) {
   editorQ(el, '[data-test="cancel-station-edit"]')!.click();
   await closed;
   await vi.waitFor(() => expect(stationEditor(el)).toBeNull());
+  // Cancel's history.back lands later; until it does, the address still names the station
+  // and Edit opens nothing.
+  await vi.waitFor(() => expect(location.pathname).not.toContain("/station/"));
   await settle(el);
 }
 

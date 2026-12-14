@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   nextOccurrence,
+  nextSpecialDate,
   occurrenceIn,
   occursOn,
   repeatKey,
@@ -110,5 +111,24 @@ describe("special days following a holiday", () => {
   it("finds the earliest shared date after both repeating rules start", () => {
     const other = { date: "2026-04-06", repeats: true, holidayName: "Regional holiday" };
     expect(sharedSpecialDate(holiday, other, dates)).toBe("2027-03-26");
+  });
+
+  it.each([
+    ["2026-01-01", "2026-04-03"],
+    ["2026-04-03", "2026-04-03"],
+    ["2026-04-04", "2027-03-26"],
+    ["2027-03-26", "2027-03-26"],
+    ["2027-03-27", "2028-04-14"],
+    ["2028-04-15", null],
+  ])("finds the next date on or after %s", (from, want) => {
+    expect(nextSpecialDate(holiday, from, dates)).toBe(want);
+  });
+
+  it("skips a year in which the holiday is not held", () => {
+    const gap = new Map([
+      [2027, new Map<string, string>()],
+      [2028, new Map([["Spring holiday", "2028-04-14"]])],
+    ]);
+    expect(nextSpecialDate(holiday, "2026-04-04", gap)).toBe("2028-04-14");
   });
 });
