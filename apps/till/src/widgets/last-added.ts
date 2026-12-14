@@ -8,11 +8,10 @@ import {
   preventTouchContextMenu,
 } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { quantityLabel } from "../state/order-line.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
-import { dishSummaryLabel, kitchenExtraLabel } from "./dish-format.js";
+import { dishLine, dishSummaryLabel, kitchenExtraLabel } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { unsentNutrition } from "./unsent-nutrition.js";
@@ -181,7 +180,10 @@ export class TillLastAdded extends LitElement {
       ? name
       : soldByTheUnit(line.product) || unitName(line.product) === ""
         ? dishSummaryLabel(name, line.quantity)
-        : `${quantityLabel(line)} ${name}`;
+        : dishLine(
+            { quantity: line.quantity, unitName: { [currentLocale()]: unitName(line.product) } },
+            name,
+          );
     const count = Number(line.quantity);
     return html`<div
       class="last-added"
