@@ -146,6 +146,8 @@ export interface TableState {
   timingBand: TimingBand;
   waitingSince?: string;
   waitingStationName?: string;
+  /** The course of the dish that line belongs to, by its live name. */
+  waitingCourseName?: string;
   today: TableToday;
   /** Merged from the enabled modules' floor annotators; `null` when none annotates the table. */
   nextReservation: { time: string; due?: true } | null;
@@ -230,6 +232,7 @@ export async function listTablesWithState(
                  case when ti.pass_controlled then coalesce(ti.requested_at, ti.queued_at)
                       else ti.queued_at end,
                  'stationName', ks.name,
+                 'courseName', kc.name,
                  'warmAfterMinutes', ks.warm_after_minutes,
                  'overdueAfterMinutes', ks.overdue_after_minutes,
                  'forgottenAfterMinutes', ks.forgotten_after_minutes
@@ -252,6 +255,11 @@ export async function listTablesWithState(
       -- are unaffected by this join — such a row is excluded from unserved_lines by the FILTER instead.
       left join kitchen_stations ks
         on ks.id = ti.station_id
+      -- An extra may be stored without a course; its dish's course names it.
+      left join working_order_lines dish
+        on dish.id = wol.parent_line_id
+      left join kitchen_courses kc
+        on kc.id = coalesce(dish.course_id, wol.course_id)
       where pt.left_at is null
       group by pt.table_id
     ) tab on tab.table_id = dt.id
@@ -327,6 +335,7 @@ export async function listTablesWithState(
       timingBand,
       ...(waitingLine === undefined ? {} : { waitingSince: waitingLine.queuedAt }),
       ...(waitingLine?.stationName == null ? {} : { waitingStationName: waitingLine.stationName }),
+      ...(waitingLine?.courseName == null ? {} : { waitingCourseName: waitingLine.courseName }),
       pendingDeliveries,
       ...(r.movable_deliveries == null || r.movable_deliveries === "[]"
         ? {}

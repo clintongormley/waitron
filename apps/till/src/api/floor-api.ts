@@ -345,6 +345,8 @@ export interface TableState {
   /** The oldest dish in `timingBand`, when it is warmer than fresh. */
   waitingSince?: string;
   waitingStationName?: string;
+  /** The course of that dish, as the order screen names it; absent when it has none. */
+  waitingCourseName?: string;
   /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
   nextReservation: { time: string; due?: true } | null;
   /** `null` when the table has no today's row. */
