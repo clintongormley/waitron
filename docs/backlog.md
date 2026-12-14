@@ -710,9 +710,10 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   may also be a font file the venue uploads, so every screen draws the bar's own face.
   [Detail](backlog/till.md#uploaded-font-files-for-themes-owner-2026-10-20-a841-q7-b--after-a841)
 
-- **The till's menu reads (Task 7, #719).** — left open by the menus plan. Every menu poll waits
-  its turn in the write queue.
-  [Detail](backlog/till.md#the-tills-menu-reads-task-7-719)
+- **Reads that need one consistent view wait in the write queue (Task 7, #719; A1950).** — the
+  menu poll and a table's bills read wait their turn in the write queue until the store offers a
+  consistent read.
+  [Detail](backlog/till.md#reads-that-need-one-consistent-view-wait-in-the-write-queue-task-7-719-a1950)
 
 - **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an
   enrolled device also reads the device and the till's setup.

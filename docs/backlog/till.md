@@ -327,13 +327,25 @@ Left open by W97 (#1311), found in its review and not fixed on the branch:
   `venue.configure`; no role holds only the latter today. Edit and Duplicate fail with a read error when the departments and zones read
   fails, and its lists do not update while the editor is open.
 
-## The till's menu reads (Task 7, #719)
+## Reads that need one consistent view wait in the write queue (Task 7, #719; A1950)
 
-Every `/api/menu-state` poll waits its turn in the
-write queue, because the route and `requireSession` (`apps/server/src/till-session.ts`) read
-inside `withTransaction`; reading outside a transaction would skip the queue but give
-`menuState`'s queries no single consistent view, and there is no read-only transaction
-(`packages/db/src/tenancy.ts`).
+Two till reads take several queries that must agree, so each waits its turn in the write queue:
+there is no read-only transaction (`packages/db/src/tenancy.ts`; `packages/store/src/connections.ts`
+sends a statement to the read connection only while another write is open, one statement at a
+time).
+
+- Every `/api/menu-state` poll: the route and `requireSession` (`apps/server/src/till-session.ts`)
+  read inside `withTransaction`; outside one, `menuState`'s queries have no single consistent view.
+- `GET /api/parties/:id/bills` (`apps/server/src/till-table-routes.ts`, inside `withWriteLock`):
+  the bills, the booking-payment lookup and `withUnsentAmounts`' pricing of unsent dishes are
+  separate statements. Taken off the lock (A1950 side branch, not landed), two review runs got
+  answers that never existed together: a discount committed mid-read gave a €20.00 bill with
+  €7.00 unsent (the real pairs were 20/10 and 18/9), and a €3.00 beer sent from another till
+  mid-read made "Still to pay" €20.00 instead of €23.00 until the next refresh. The watcher kept
+  the lock (2026-12-14): a briefly wrong "Still to pay" is worse than the wait.
+
+Both come off the queue together once the store offers a consistent read (its own read-only
+connection, `BEGIN`, the queries, `COMMIT`).
 
 ## The till's home page (Task 9, #729)
 
