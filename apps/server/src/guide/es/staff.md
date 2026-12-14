@@ -62,6 +62,10 @@ contraseña y solicitar otro código quedan bloqueados durante 30 minutos. La co
 la misma para todas las direcciones.
 Restablecer la contraseña no habilita una cuenta deshabilitada.
 
+Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.
+Introduce el código de seis dígitos de tu correo, elige un PIN nuevo y vuelve a introducirlo para
+guardarlo. Después, inicia sesión con el PIN nuevo. Si solicitas otro código, usa el más reciente.
+
 Waitron te pide que vuelvas a identificarte antes de invitar a alguien, reenviar una invitación,
 restablecer su acceso, deshabilitar o volver a habilitar su cuenta, o cambiar un correo, rol o
 estado en **Usuarios**, incluido tu propio correo, o crear, copiar, editar o eliminar un rol de acceso. Los nombres, el teléfono y el restablecimiento

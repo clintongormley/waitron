@@ -130,7 +130,7 @@ export class WtTopBar extends LitElement {
     const closeLabel = this.closeLabel?.trim() ?? "";
     const backLabel = this.backLabel ?? "";
     const subtitle = this.subtitle ?? "";
-    return html`<header>
+    return html`<header part="bar">
       <div class="back" part="back">
         ${
           closeLabel !== ""

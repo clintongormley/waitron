@@ -10,6 +10,7 @@ import { CountdownController } from "../state/countdown-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
 import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
+import { NewPinStep } from "../widgets/till-new-pin-step.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -143,8 +144,8 @@ export class TillOwnAccountEditor extends LitElement {
   @state() private error = "";
   @state() private phoneError = "";
   @state() private busy = false;
-  @state() private pinStep = 0;
-  #preparedPins: string[] = [];
+  @state() private currentPin?: string;
+  readonly #newPinStep = new NewPinStep(() => this.requestUpdate());
   readonly #throttle = new CountdownController(this);
 
   override connectedCallback(): void {
@@ -153,7 +154,8 @@ export class TillOwnAccountEditor extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.#preparedPins = [];
+    this.currentPin = undefined;
+    this.#newPinStep.reset();
     this.draft = "";
     super.disconnectedCallback();
   }
@@ -177,9 +179,9 @@ export class TillOwnAccountEditor extends LitElement {
             ? t(code)
             : codeMessage(code ?? "server.internal");
       if (this.view === "pin") {
-        this.pinStep = 0;
+        this.currentPin = undefined;
         this.draft = "";
-        this.#preparedPins = [];
+        this.#newPinStep.reset();
         if (code === "pin.throttled") this.#throttle.start(retryAfterSeconds ?? 1);
       }
     } finally {
@@ -189,19 +191,21 @@ export class TillOwnAccountEditor extends LitElement {
 
   #nextPin(): void {
     if (this.draft.length < MIN_PIN_LENGTH || this.busy || this.#throttle.remaining > 0) return;
-    if (this.pinStep < 2) {
-      this.#preparedPins.push(this.draft);
-      this.pinStep++;
+    const currentPin = this.currentPin;
+    if (currentPin === undefined) {
+      this.currentPin = this.draft;
       this.draft = this.error = "";
-    } else if (this.draft !== this.#preparedPins[1]) {
-      this.pinStep = 1;
-      this.#preparedPins.length = 1;
+      return;
+    }
+    const result = this.#newPinStep.advance(this.draft);
+    if (result === undefined) {
+      this.draft = this.error = "";
+    } else if ("mismatch" in result) {
       this.error = t("visit.pin_mismatch");
       this.draft = "";
     } else {
-      const [current, pin] = this.#preparedPins;
       void this.#save(async () => {
-        await this.api.putPin(current!, pin!);
+        await this.api.putPin(currentPin, result.pin);
         if (this.isConnected) this.pinChanged();
       });
     }
@@ -209,9 +213,10 @@ export class TillOwnAccountEditor extends LitElement {
 
   #backFromPin(): void {
     if (this.busy) return;
-    if (this.pinStep === 0) this.done();
+    if (this.currentPin === undefined) this.done();
     else {
-      this.#preparedPins.length = --this.pinStep;
+      if (this.#newPinStep.repeating) this.#newPinStep.reset();
+      else this.currentPin = undefined;
       this.draft = this.error = "";
     }
   }
@@ -304,11 +309,12 @@ export class TillOwnAccountEditor extends LitElement {
             >`,
         );
       }
-      case "pin":
+      case "pin": {
+        const pinStep = this.currentPin === undefined ? 0 : this.#newPinStep.repeating ? 2 : 1;
         return this.#editor(
           "",
-          html`<h1>${t(pinPrompts[this.pinStep]!)}</h1>
-            <p class="muted">${fill(t("visit.pin_step"), { step: String(this.pinStep + 1) })}</p>
+          html`<h1>${t(pinPrompts[pinStep])}</h1>
+            <p class="muted">${fill(t("visit.pin_step"), { step: String(pinStep + 1) })}</p>
             <div class="pin-status">
               ${pinDots(this.draft, Boolean(this.error))}${formMessage(this.error)}
               ${this.#throttle.remaining > 0 ? html`<span aria-hidden="true">${fill(t("login.throttled"), { n: String(this.#throttle.remaining) })}</span>` : nothing}
@@ -331,10 +337,11 @@ export class TillOwnAccountEditor extends LitElement {
               .loading=${this.busy}
               .disabled=${this.draft.length < MIN_PIN_LENGTH || this.#throttle.remaining > 0}
               @click=${() => this.#nextPin()}
-              >${t(this.pinStep === 2 ? "visit.save" : "visit.next")}</wt-button
+              >${t(pinStep === 2 ? "visit.save" : "visit.next")}</wt-button
             >`,
           true,
         );
+      }
     }
   }
 }

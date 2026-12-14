@@ -1149,14 +1149,22 @@ it("delivers a PIN recovery code over the box's SMTP and redeems the delivered c
         headers: { origin, cookie, "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    expect((await post("/api/session/pin-recovery/request", { email })).status).toBe(202);
+    expect((await post("/api/session/pin-recovery/request", { personId: person!.id })).status).toBe(
+      202,
+    );
     await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(1);
     const message = smtp.messages[0]!;
     expect(message).toContain("Subject: Reset your Waitron PIN");
     const code = /^PIN recovery code: (\d{6})$/m.exec(textPart(message))?.[1];
     expect(code).toBeDefined();
     expect(
-      (await post("/api/session/pin-recovery/complete", { email, code, pin: "2468" })).status,
+      (
+        await post("/api/session/pin-recovery/complete", {
+          personId: person!.id,
+          code,
+          pin: "2468",
+        })
+      ).status,
     ).toBe(204);
     const signedIn = await post("/api/session", { personId: person!.id, pin: "2468" });
     expect(signedIn.status).toBe(200);

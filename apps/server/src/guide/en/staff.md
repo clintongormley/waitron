@@ -59,6 +59,10 @@ wrong codes, saving a password and requesting another code are blocked for 30 mi
 The acknowledgement is the same for every address. Resetting a password does not enable a
 disabled account.
 
+If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the
+six-digit code from your email, choose a new PIN, and enter it again to save it. After saving,
+sign in with your new PIN. If you request another code, use the most recent one.
+
 Waitron asks you to sign in again before you invite someone, resend an invitation, reset their
 login, disable or re-enable their account, or change an email, role or account status in **Users**.
 This includes changing your own email in **Users**. Creating, copying, editing or deleting an

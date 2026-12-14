@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { foldForUniqueness, withTransaction } from "@waitron/db";
+import { withTransaction } from "@waitron/db";
 import {
   assertPinLength,
   assertRecoveryAttemptAvailable,
@@ -7,13 +7,14 @@ import {
   completePinRecoveryByCode,
   hashPinAsync,
   isValidEmail,
-  normalizeEmail,
+  persons,
   queueAccountRecovery,
   type PinThrottle,
 } from "@waitron/identity";
 import { isSharedDisplay } from "@waitron/layouts";
 import { readJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
   createAccountActionRateLimiter,
@@ -23,6 +24,7 @@ import { assertDeviceStillProven, requireDeviceProof } from "./device-session.js
 import type { Logger } from "./logger.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { run } from "./till-api-errors.js";
+import { canonicaliseUuid } from "./till-session.js";
 import "./errors.js";
 
 export function mountTillPinRecoveryRoutes(
@@ -40,9 +42,9 @@ export function mountTillPinRecoveryRoutes(
       const { pinRecovery } = deps;
       if (pinRecovery === undefined) throw new AppError("account_action.delivery_unavailable", {});
       await pinRecovery.assertPrimary();
-      const body = await readJsonBody<{ email?: unknown; code?: unknown; pin?: unknown }>(c);
-      const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
-      if (!isValidEmail(email)) throw new AppError("account_action.invalid", {});
+      const body = await readJsonBody<{ personId?: unknown; code?: unknown; pin?: unknown }>(c);
+      const personId = canonicaliseUuid(body.personId);
+      if (personId === null) throw new AppError("account_action.invalid", {});
       if (step === "request" && !(await pinRecovery.mailAvailable()))
         throw new AppError("account_action.delivery_unavailable", {});
       const replyReady = delay(20);
@@ -59,14 +61,30 @@ export function mountTillPinRecoveryRoutes(
         const device = await assertDeviceStillProven(tx, proof);
         if (isSharedDisplay(device.formFactor))
           throw new AppError("device.forbidden_action", { action: "sign_in" });
+        const [person] = await tx
+          .select({ email: persons.email })
+          .from(persons)
+          .where(eq(persons.id, personId));
+        const address = person?.email ?? "";
+        // Keep the vacant account on the same recovery path. The id also scopes the mail and code lookup.
+        const email = isValidEmail(address) ? address : `${personId}@pin-recovery.invalid`;
         if (step === "request") {
           await assertRecoveryAttemptAvailable(tx, email, "pin_recovery");
-          if (acceptRequest(foldForUniqueness(email)))
-            await queueAccountRecovery(tx, { email, purpose: "pin_recovery" });
+          if (acceptRequest(personId)) {
+            const queued = await queueAccountRecovery(tx, {
+              personId,
+              email,
+              purpose: "pin_recovery",
+            });
+            if (!queued)
+              log("debug", "till.pin_recovery_not_queued", {
+                reason: !person ? "missing" : email !== address ? "missing_email" : "ineligible",
+              });
+          }
           return true;
         }
         if (code === null) return false;
-        const input = { email, code, keyRing: pinRecovery.keyRing };
+        const input = { personId, email, code, keyRing: pinRecovery.keyRing };
         if (step === "check") return checkPinRecoveryCode(tx, input);
         if (pinHash === undefined) return false;
         return completePinRecoveryByCode(tx, { ...input, pinHash });

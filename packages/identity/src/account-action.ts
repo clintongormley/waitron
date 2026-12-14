@@ -487,7 +487,13 @@ export function assertPasswordResetAttemptAvailable(db: Transaction, email: stri
 }
 
 const MISSING_RESET_CODE_HASH = "0".repeat(64);
-type RecoveryCode = { email: string; code: string; keyRing: KeyRing; now?: Date };
+type RecoveryCode = {
+  email: string;
+  code: string;
+  keyRing: KeyRing;
+  now?: Date;
+  personId?: string;
+};
 
 async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: RecoveryPurpose) {
   const email = normalizeEmail(input.email);
@@ -516,6 +522,7 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: R
     .where(
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
+        input.personId === undefined ? undefined : eq(persons.id, input.personId),
         eq(persons.status, "active"),
         eq(accountActions.purpose, purpose),
         purpose === "pin_recovery" ? isNotNull(persons.pinHash) : undefined,
@@ -618,10 +625,16 @@ export async function queueAccountMail(
 }
 export async function queueAccountRecovery(
   tx: Transaction,
-  input: { email: string; origin?: string; purpose?: RecoveryPurpose; now?: Date },
-): Promise<void> {
+  input: {
+    email: string;
+    personId?: string;
+    origin?: string;
+    purpose?: RecoveryPurpose;
+    now?: Date;
+  },
+): Promise<boolean> {
   const email = normalizeEmail(input.email);
-  if (!isValidEmail(email)) return;
+  if (!isValidEmail(email)) return false;
   const purpose = input.purpose ?? "password_reset";
   const [person] = await tx
     .select({ id: persons.id, status: persons.status })
@@ -629,6 +642,7 @@ export async function queueAccountRecovery(
     .where(
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
+        input.personId === undefined ? undefined : eq(persons.id, input.personId),
         purpose === "pin_recovery"
           ? and(eq(persons.status, "active"), isNotNull(persons.pinHash))
           : inArray(persons.status, ["active", "pending"]),
@@ -641,13 +655,14 @@ export async function queueAccountRecovery(
     await tx.execute(sql`pragma defer_foreign_keys = on`);
     await queueAccountMail(tx, { ...input, personId, purpose });
     await tx.delete(outgoingMail).where(eq(outgoingMail.personId, personId));
-    return;
+    return false;
   }
   await queueAccountMail(tx, {
     ...input,
     personId: person.id,
     purpose: person.status === "pending" ? "invitation" : purpose,
   });
+  return true;
 }
 
 export async function queueInvitation(
