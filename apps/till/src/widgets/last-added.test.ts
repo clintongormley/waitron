@@ -7,7 +7,6 @@ import type { HeldOrder } from "../api/orders-api.js";
 import { fromDraftLine, toDraftLineInput } from "../state/draft-lines.js";
 import { basketLinesOf } from "../state/held-order.js";
 import { TillLastAdded } from "./last-added.js";
-import { productUnit } from "./product-name.js";
 import { allergenLabel } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
@@ -112,7 +111,7 @@ async function mountUnofferedDraftDish(quantity: string) {
   const added = store.lines[0]!;
   added.draftLineId = "dl-soup";
   const reread = fromDraftLine(
-    { ...toDraftLineInput(added), id: "dl-soup", unavailable: false },
+    { ...toDraftLineInput(added), quantity: `${quantity}.000`, unavailable: false },
     new Map(),
   );
   store.loadFrom(store.id, [reread]);
@@ -130,14 +129,13 @@ it.each([
     expect(nameText(await mountUnofferedDraftDish(quantity))).toBe(text);
   },
 );
-it("A1913 a weighed dish no longer offered, read back from a held order, keeps its amount and unit", async () => {
+it("A1913 a weighed dish no longer offered, read back from a held order, reads its amount in kg before its name", async () => {
   const pulpo: TillProduct = {
     ...dish,
     id: "pulpo",
     menuItemId: "offer-pulpo",
     name: "Pulpo",
     pricingUnit: "weight",
-    unit: productUnit({ pricingUnit: "weight" }),
   };
   const store = new WorkingOrderStore();
   store.addProduct(pulpo, "0.5");
