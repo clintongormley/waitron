@@ -1,0 +1,165 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { recordCorrection } from "@waitron/core";
+import {
+  billReopenings,
+  readLiveSeriesIdTx,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
+import { prepareIssueClock } from "@waitron/fiscal";
+import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { linkSaleDishes } from "./order-portions.js";
+import { bumpPartyRevision } from "./parties.js";
+import {
+  enqueueOriginalReceipt,
+  enqueueReceiptReprint,
+  resolveReceiptPrinter,
+} from "./receipt-print.js";
+import { requireReopenedBillParty } from "./reopened-party-guard.js";
+import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
+import { readSettledTicket } from "./till-sale.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
+import "./errors.js";
+
+/** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
+export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" | "split";
+
+/**
+ * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
+ * correction, authorised by the reopening, and puts the bill back to the status it had before it
+ * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
+ * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
+ * `how` files what there is, or nothing.
+ *
+ * Filing and closing are one transaction: core cannot tell a correction already filed under an
+ * open reopening from a new one until `corrective_sale_id` names it.
+ */
+export async function closeReopenedBill(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  how: ReopenCloseHow,
+  operator: { personId: string },
+): Promise<{ correctiveSaleId: SaleId | null }> {
+  await requireEconomicWrite(tx, cfg, deps.admission);
+  await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  const reopening = await openReopeningOf(tx, billId);
+  if (reopening.partyId !== null) await requireReopenedBillParty(tx, reopening.partyId, billId);
+  const change = await changeSinceLastClose(tx, deps, cfg, billId);
+  if (how === "unchanged" && change.changed)
+    throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
+  const correctiveSaleId = change.changed
+    ? await fileChange(tx, deps, cfg, change, reopening.id)
+    : null;
+
+  // While the bill is still open, which is the only status whose revision moves.
+  await bumpRevisionKeepingPayment(tx, [billId]);
+  // The reopening first: the bill's trigger refuses its status while the reopening is open.
+  await tx
+    .update(billReopenings)
+    .set({
+      closedAt: deps.clock.now().instant.toISOString(),
+      closedBy: operator.personId,
+      closedHow: how,
+      correctiveSaleId,
+    })
+    .where(eq(billReopenings.id, reopening.id));
+  await tx
+    .update(workingOrders)
+    .set({ status: reopening.statusBefore, settledAt: reopening.settledAtBefore })
+    .where(eq(workingOrders.id, billId));
+  if (reopening.partyId !== null) await bumpPartyRevision(tx, reopening.partyId);
+  if (reopening.statusBefore === "placed")
+    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId);
+  return { correctiveSaleId };
+}
+
+/**
+ * Prints the bill a close just closed on `cfg`'s receipt printer: the correction it filed, or,
+ * when it filed none, a copy of the bill's receipt. Refuses `receipt.no_printer` when no receipt
+ * printer resolves.
+ */
+export async function printClosedBill(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  correctiveSaleId: SaleId | null,
+  personId: string,
+): Promise<void> {
+  if (correctiveSaleId === null) {
+    const [own] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, billId));
+    const ticket = await readSettledTicket(deps.backend, tx, cfg, billId);
+    await enqueueReceiptReprint(tx, cfg, ticket, own!.id, undefined, personId);
+    return;
+  }
+  if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
+    throw new AppError("receipt.no_printer", {});
+  await enqueueOriginalReceipt(
+    tx,
+    cfg,
+    await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),
+    correctiveSaleId,
+    { personId },
+  );
+}
+
+async function openReopeningOf(tx: Transaction, billId: string) {
+  const [bill] = await tx
+    .select({
+      partyId: workingOrders.partyId,
+      reopening: {
+        id: billReopenings.id,
+        statusBefore: billReopenings.statusBefore,
+        settledAtBefore: billReopenings.settledAtBefore,
+      },
+    })
+    .from(workingOrders)
+    .leftJoin(
+      billReopenings,
+      and(eq(billReopenings.workingOrderId, workingOrders.id), isNull(billReopenings.closedAt)),
+    )
+    .where(eq(workingOrders.id, billId));
+  if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
+  if (bill.reopening === null) throw new AppError("bill.not_reopened", { workingOrderId: billId });
+  return { partyId: bill.partyId, ...bill.reopening };
+}
+
+async function fileChange(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: DeviceRequestConfig,
+  change: ReopenedBillChange,
+  reopeningId: string,
+): Promise<SaleId> {
+  const { saleId } = await recordCorrection(tx, deps.backend, {
+    operationDescription: await filedOrCurrentOperationDescription(
+      tx,
+      deps.backend,
+      cfg,
+      change.correctsSaleId,
+    ),
+    origin: cfg.origin,
+    nodeId: cfg.nodeId,
+    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
+    clock: await prepareIssueClock(tx, cfg, deps.clock),
+    correctsSaleId: change.correctsSaleId,
+    total: change.total,
+    lines: change.lines,
+    partialVatBreakdown: change.split,
+    authz: { reopeningId },
+  });
+  await linkSaleDishes(tx, saleId, change.identities);
+  return saleId;
+}

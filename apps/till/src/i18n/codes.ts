@@ -1073,6 +1073,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta se corrigió a cero",
     "ca-ES": "El compte s’ha corregit a zero.",
   },
+  "bill.changed_since_last_close": {
+    en: "This bill has changed since it was closed",
+    es: "Esta cuenta ha cambiado desde que se cerró",
+    "ca-ES": "El compte ha canviat des que es va tancar.",
+  },
+  "bill.not_reopened": {
+    en: "This bill is already closed",
+    es: "Esta cuenta ya está cerrada",
+    "ca-ES": "El compte ja està tancat.",
+  },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
     es: "En esta zona, este pedido no se puede enviar antes del cobro.",

@@ -1,7 +1,6 @@
-import { and, eq, isNull, max } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { recordCorrection, type RecordCorrectionInput } from "@waitron/core";
 import {
-  billReopenings,
   readLiveSeriesIdTx,
   saleLineDishes,
   saleLines,
@@ -21,7 +20,7 @@ import { applyAdjustment } from "../adjustments-apply.js";
 import { readBillEditState } from "../bill-editing.js";
 import { reopenBill } from "../bill-reopen.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "../bill-reopen-change.js";
-import { linkSaleDishes } from "../order-portions.js";
+import { closeReopenedBill } from "../bill-reopen-close.js";
 import { readOrderRevision } from "../working-order-context.js";
 import { priceForIssuance } from "../working-order-invoice.js";
 import { COMP_BILL_REASON, GIVE_AWAY_REASON, reasonIdOf } from "./cancel-line.js";
@@ -280,43 +279,23 @@ export function reopenBills(current: () => ReopenVenue) {
     });
   }
 
-  /** Files the change on the bill's open reopening and closes it, as a close does, and answers the
-   * corrective and the split the bill is priced at for issuing. */
+  /** Closes the bill's open reopening as Print the bill does, printing nothing, and answers the
+   * corrective it filed and the split the bill is priced at for issuing. */
   async function close(billId: string) {
     return run(async (tx) => {
       const deps = specDeps(current().spec);
-      const made = await changeSinceLastClose(tx, deps, venue().cfg, billId);
-      const [reopening] = await tx
-        .select()
-        .from(billReopenings)
-        .where(and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)));
-      const filed = made.changed
-        ? await fileCorrection(tx, {
-            correctsSaleId: made.correctsSaleId,
-            total: made.total,
-            lines: made.lines,
-            partialVatBreakdown: made.split,
-            authz: { reopeningId: reopening!.id },
-          })
-        : null;
-      if (filed !== null) await linkSaleDishes(tx, filed.saleId, made.identities);
+      const { correctiveSaleId } = await closeReopenedBill(
+        tx,
+        deps,
+        venue().cfg,
+        billId,
+        "printed",
+        venue().operator,
+      );
       const { priced } = await priceForIssuance(tx, deps.clock, deps.backend, venue().cfg, billId, {
         asked: true,
       });
-      await tx
-        .update(billReopenings)
-        .set({
-          closedAt: new Date().toISOString(),
-          closedBy: venue().operator.personId,
-          closedHow: filed === null ? "unchanged" : "printed",
-          correctiveSaleId: filed?.saleId ?? null,
-        })
-        .where(eq(billReopenings.id, reopening!.id));
-      await tx
-        .update(workingOrders)
-        .set({ status: reopening!.statusBefore, settledAt: reopening!.settledAtBefore })
-        .where(eq(workingOrders.id, billId));
-      return { saleId: filed?.saleId ?? null, priced: figures(priced) };
+      return { saleId: correctiveSaleId, priced: figures(priced) };
     });
   }
 

@@ -555,6 +555,34 @@ describe("a bill whose earlier correction was by differences", () => {
       lines: [ESPRESSO],
     });
   });
+
+  it("files nothing more when its close is sent again", async () => {
+    const { billId } = await taken("Rice pot");
+    const receiptId = await print(billId);
+    await correctAsAdmin(receiptId, {
+      name: "Rice pot",
+      quantity: "1",
+      unitPrice: "10.00",
+      lineTotal: "10.00",
+      lineGross: "11.00",
+      correctsLineId: await receiptRow(receiptId, "Rice pot"),
+    });
+    await reopen(billId);
+    const rice = await dishOf(billId, "Rice pot");
+    await setLine(rice.id, { unitPriceGross: 2200, lineTotal: 2200 });
+    await add(billId, "Espresso");
+    const { saleId } = await close(billId);
+    expect((await corrective(saleId!)).restates).toBeNull();
+    const filed = () => run((tx) => tx.select({ id: sales.id }).from(sales));
+    const before = await filed();
+
+    await expect(close(billId)).rejects.toMatchObject({
+      code: "bill.not_reopened",
+      params: { workingOrderId: billId },
+    });
+
+    expect(await filed()).toEqual(before);
+  });
 });
 
 /** The corrected bill the restatement `saleId` prints: each row's name, discount and base taken,

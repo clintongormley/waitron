@@ -34,6 +34,7 @@ import {
   usedInvoiceDelivery,
   usedReceiptLookup,
 } from "./staged-invoice-printer.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -117,6 +118,8 @@ export async function endMeal(
         parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
       );
       await assertBillHasNoUnsent(tx, req.billId);
+      if (await isReopenedIn(tx, null, req.billId))
+        throw new AppError("bill.reopened", { workingOrderId: req.billId });
       if ((await readIssuedSales(tx, [req.billId])).has(req.billId))
         throw new AppError("meal_end.already_issued", { workingOrderId: req.billId });
       if (!billOwes(bill))

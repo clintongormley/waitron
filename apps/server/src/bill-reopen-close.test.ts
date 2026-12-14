@@ -1,0 +1,386 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
+import { billReopenings, printJobs, sales, workingOrders } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError } from "@waitron/shared";
+import { readBillEditState } from "./bill-editing.js";
+import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { readIssuedSales } from "./sale-due.js";
+import { TradingAdmission } from "./trading-admission.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  seatedWith,
+  send,
+  statusOf,
+  type Answer,
+} from "./testing/bill-venue.js";
+import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  billRevisionOf,
+  dishesOf,
+  finishTable,
+  payInCash,
+  printBill,
+  printed,
+  reopenInPlace,
+  revisionOf,
+} from "./testing/split-after-print-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import "./errors.js";
+
+let venue: OrderVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionOrderVenue(db);
+    await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
+    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+  },
+});
+
+type Party = { partyId: string; tabId: string };
+
+const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
+
+/** Closes the bill's reopening as the till asks, `cookie`'s staff on `app`. */
+async function close(
+  billId: string,
+  how: string,
+  {
+    cookie = venue.cookie,
+    app = venue.app,
+    revision,
+  }: { cookie?: string; app?: typeof venue.app; revision?: number } = {},
+): Promise<Answer> {
+  return send(app, cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+    how,
+    expectedRevision: revision ?? (await billRevisionOf(venue, billId)),
+  });
+}
+
+/** What a close may add to: sales and records. */
+function filed() {
+  const [row] = venue.db.all<{ sales: number }>(sql`select count(*) as sales from sales`);
+  return { sales: row!.sales, records: fiscalRecordCount(venue) };
+}
+
+function jobs() {
+  return inTx(venue, (tx) =>
+    tx.select({ id: printJobs.id, receiptCopy: printJobs.receiptCopy }).from(printJobs),
+  );
+}
+
+async function bill(billId: string) {
+  const [row] = await inTx(venue, (tx) =>
+    tx
+      .select({ status: workingOrders.status, settledAt: workingOrders.settledAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  return row!;
+}
+
+function reopeningsOf(billId: string) {
+  return inTx(venue, (tx) =>
+    tx.select().from(billReopenings).where(eq(billReopenings.workingOrderId, billId)),
+  );
+}
+
+async function ownSale(billId: string): Promise<string> {
+  const [sale] = await inTx(venue, (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  return sale!.id;
+}
+
+async function correctivesOf(saleId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ id: sales.id, restatesSaleId: sales.restatesSaleId })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, saleId)),
+  );
+}
+
+/** The bill's corrected total and what it still owes on it. */
+async function owing(billId: string) {
+  return inTx(venue, async (tx) => {
+    const { amountDue } = (await readIssuedSales(tx, [billId])).get(billId)!;
+    return { amountDue, owed: await stillOwedOnIssuedBill(tx, billId, amountDue) };
+  });
+}
+
+/** A table's bill of `names`, served and printed. */
+async function printedBill(...names: string[]): Promise<Party> {
+  return printed(venue, await seatedWith(venue, ...names));
+}
+
+async function reopen(billId: string) {
+  ok(await reopenInPlace(venue, billId));
+}
+
+/** Gives the bill's dish `name` away, all of it. */
+async function giveAway(billId: string, name: string) {
+  const line = (await dishesOf(venue, billId)).find((row) => row.name === name)!;
+  ok(
+    await send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+      submissionId: randomUUID(),
+      expectedRevision: await billRevisionOf(venue, billId),
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      lineId: line.id,
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)),
+      action: "comp",
+      note: null,
+    }),
+  );
+}
+
+/** Orders one `name` onto the party's bill, sent to the kitchen. */
+async function order(party: Party, name: string) {
+  ok(
+    await send(venue.app, venue.cookie, "POST", `/api/parties/${party.partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue, party.partyId),
+      groups: [{ lines: [{ menuItemId: venue.offerFor(name), quantity: "1" }], release: "fire" }],
+    }),
+  );
+}
+
+describe("POST /api/working-orders/:id/close-reopened", () => {
+  it("closes a paid bill with nothing changed, filing nothing, settled again at its settled time", async () => {
+    const party = await printedBill("Tarta");
+    await payInCash(venue, party.tabId, "18.00");
+    const before = await bill(party.tabId);
+    expect(before.status).toBe("settled");
+    await reopen(party.tabId);
+    const was = filed();
+
+    const answer = await close(party.tabId, "unchanged");
+
+    ok(answer);
+    expect(answer.json).toMatchObject({ workingOrderId: party.tabId, status: "settled" });
+    expect(filed()).toEqual(was);
+    expect(await bill(party.tabId)).toEqual(before);
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({
+        closedAt: expect.any(String),
+        closedBy: venue.operatorId,
+        closedHow: "unchanged",
+        correctiveSaleId: null,
+      }),
+    ]);
+  });
+
+  it("refuses Close, no changes on a bill that changed, leaving it reopened and filing nothing", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await giveAway(party.tabId, "Croquettes");
+    const was = filed();
+
+    expect(refusal(await close(party.tabId, "unchanged"))).toEqual({
+      status: 409,
+      code: "bill.changed_since_last_close",
+      params: { workingOrderId: party.tabId },
+    });
+
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(await reopeningsOf(party.tabId)).toEqual([expect.objectContaining({ closedAt: null })]);
+  });
+
+  it("prints an unchanged bill, filing nothing and queueing a copy of its receipt", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+
+    ok(await close(party.tabId, "print"));
+
+    expect(filed()).toEqual(was.filed);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    const added = (await jobs()).filter((job) => !was.jobs.some(({ id }) => id === job.id));
+    expect(added).toEqual([expect.objectContaining({ receiptCopy: true })]);
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: null }),
+    ]);
+  });
+
+  it("files a dish added to a paid bill as one substitution of the receipt for staff who only take payments, settled again at its settled time, and prints it", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "28.00");
+    const before = await bill(party.tabId);
+    expect(before.status).toBe("settled");
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    const was = { filed: filed(), jobs: await jobs() };
+
+    ok(await close(party.tabId, "print"));
+
+    const correctives = await correctivesOf(receiptId);
+    expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: receiptId }]);
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: correctives[0]!.id }),
+    ]);
+    expect(await bill(party.tabId)).toEqual(before);
+    expect((await owing(party.tabId)).amountDue).toBe("48.00");
+    const added = (await jobs()).filter((job) => !was.jobs.some(({ id }) => id === job.id));
+    expect(added).toEqual([expect.objectContaining({ receiptCopy: false })]);
+  });
+
+  it("leaves a placed bill with a dish added placed, owing the dish", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "18.00");
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+
+    ok(await close(party.tabId, "print"));
+
+    expect(await bill(party.tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(await owing(party.tabId)).toEqual({ amountDue: "48.00", owed: "30.00" });
+  });
+
+  it("settles a placed bill the close leaves paid in full", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await payInCash(venue, party.tabId, "18.00");
+    await reopen(party.tabId);
+    await giveAway(party.tabId, "Croquettes");
+
+    ok(await close(party.tabId, "print"));
+
+    expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
+    expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
+  });
+
+  it("files nothing more when a close that filed is sent again", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    await order(party, "Croquettes");
+    const revision = await billRevisionOf(venue, party.tabId);
+    ok(await close(party.tabId, "print", { revision }));
+    expect(await correctivesOf(receiptId)).toHaveLength(1);
+    const was = filed();
+
+    expect(refusal(await close(party.tabId, "print", { revision }))).toEqual({
+      status: 409,
+      code: "working_order.out_of_date",
+      params: { workingOrderId: party.tabId, revision: await billRevisionOf(venue, party.tabId) },
+    });
+    expect(refusal(await close(party.tabId, "print"))).toEqual({
+      status: 409,
+      code: "bill.not_reopened",
+      params: { workingOrderId: party.tabId },
+    });
+    expect(filed()).toEqual(was);
+  });
+
+  it("closes with nothing filed a bill whose earlier reopening added a dish, reopened again", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    await order(party, "Croquettes");
+    ok(await close(party.tabId, "print"));
+    await reopen(party.tabId);
+    const was = filed();
+
+    ok(await close(party.tabId, "unchanged"));
+
+    expect(filed()).toEqual(was);
+  });
+
+  it("closes a bill reopened in a party Finish table closed, the party left closed", async () => {
+    const party = await printedBill("Tarta");
+    await payInCash(venue, party.tabId, "18.00");
+    await finishTable(venue, party);
+    await reopen(party.tabId);
+
+    ok(await close(party.tabId, "unchanged"));
+
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    const [row] = venue.db.all<{ state: string }>(
+      sql`select state from parties where id = ${party.partyId}`,
+    );
+    expect(row!.state).toBe("closed");
+  });
+
+  it("refuses while the box waits for its time to be confirmed, filing nothing", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await giveAway(party.tabId, "Croquettes");
+    const was = filed();
+    const refuse = vi
+      .spyOn(venue.backend, "refuseUntilRecordable")
+      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+    try {
+      expect((await close(party.tabId, "print")).json.code).toBe("clock.unconfirmed");
+    } finally {
+      refuse.mockRestore();
+    }
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
+  it("refuses while the venue's time zone is not ready, filing nothing", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await giveAway(party.tabId, "Croquettes");
+    const was = filed();
+    const app = venue.appWith({ admission: new TradingAdmission() });
+
+    expect((await close(party.tabId, "print", { app })).json.code).toBe(
+      "venue.time_zone_not_ready",
+    );
+
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+
+  it("refuses a bill that is not reopened", async () => {
+    const party = await printedBill("Tarta");
+    expect(refusal(await close(party.tabId, "unchanged"))).toEqual({
+      status: 409,
+      code: "bill.not_reopened",
+      params: { workingOrderId: party.tabId },
+    });
+  });
+
+  it("refuses a way of closing it does not take", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    for (const how of ["email", "printed", undefined])
+      expect(refusal(await close(party.tabId, how as string))).toEqual({
+        status: 400,
+        code: "management.request_invalid",
+        params: { field: "how" },
+      });
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+});
+
+describe("Print the bill on a reopened bill", () => {
+  it("is refused as reopened, printing and filing nothing", async () => {
+    const party = await printedBill("Tarta");
+    await reopen(party.tabId);
+    const was = { filed: filed(), jobs: (await jobs()).length };
+
+    expect(refusal(await printBill(venue, party, party.tabId))).toEqual({
+      status: 409,
+      code: "bill.reopened",
+      params: { workingOrderId: party.tabId },
+    });
+
+    expect({ filed: filed(), jobs: (await jobs()).length }).toEqual(was);
+  });
+});
