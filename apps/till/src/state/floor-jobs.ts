@@ -71,7 +71,7 @@ export function nextTransferJobMinute(
   return next;
 }
 
-export function floorCollectionJobs(tables: readonly TableState[]): FloorCollectionJob[][] {
+function floorCollectionJobs(tables: readonly TableState[]): FloorCollectionJob[][] {
   const collection = new Map<string, FloorCollectionJob[]>();
   const groups = groupTables(
     tables,

@@ -794,7 +794,7 @@ export class TillFloorScreen extends LitElement {
         : this.floorReadFailed && this.offlineAt === undefined
           ? floorEmptyState(false, false, true, retry)
           : floorStationList(station.name, rows, this.#drawnAt, {
-              open: (table) => this.#tableDialogs.openTable(table),
+              open: (table, job) => this.#tableDialogs.openTable(table, null, undefined, job),
               rooms: this.#zone.tabs,
               offline: this.offlineAt !== undefined,
               collect: this.canCollectFloorJobs ? this.#jobActions : undefined,

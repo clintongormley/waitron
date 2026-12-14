@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { leaveCoordinatorFor, type WtCombobox, type WtInput } from "@waitron/ui";
 import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -1511,36 +1511,68 @@ describe("till-app: a table's draft is kept on the server", () => {
     }
   });
 
+  const barItems = [{ lineId: "lager", quantity: "1.000" }];
+  const readyAtBar: Partial<TableState> = {
+    readyToServe: 1,
+    signals: [
+      {
+        kind: "ready",
+        byStation: [
+          {
+            stationId: "bar",
+            stationName: "Bar",
+            count: 1,
+            oldestReadyAt: null,
+            readyWarningAfterMinutes: 3,
+            collection: {
+              dishes: [{ name: "Lager", quantity: "1.000" }],
+              items: barItems,
+              stationItems: barItems,
+            },
+          },
+        ],
+      },
+    ],
+  };
+
   it.each(["tap", "hold"] as const)(
     "reopens the person's unsent dishes on a second bill from a %s on the table's To collect row on a 1024 px till",
     async (press) => {
       try {
-        const items = [{ lineId: "lager", quantity: "1.000" }];
-        const el = await wideFloorWithUnsentSecondBill(true, {
-          readyToServe: 1,
-          signals: [
-            {
-              kind: "ready",
-              byStation: [
-                {
-                  stationId: "bar",
-                  stationName: "Bar",
-                  count: 1,
-                  oldestReadyAt: null,
-                  readyWarningAfterMinutes: 3,
-                  collection: {
-                    dishes: [{ name: "Lager", quantity: "1.000" }],
-                    items,
-                    stationItems: items,
-                  },
-                },
-              ],
-            },
-          ],
-        });
+        const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
 
         const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
           '[data-job="ready"][data-job-table="t4"] button',
+        )!;
+        if (press === "tap") {
+          row.click();
+          await flush(el);
+        } else {
+          row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+          await openFromDetailsSheet(el);
+        }
+
+        expect(tableOrder(el)!.orderId).toBe("wo-check");
+        expect(rows(el)).toEqual(["Beer ×1"]);
+      } finally {
+        await page.viewport(...DEFAULT_FRAME);
+      }
+    },
+  );
+
+  it.each(["tap", "hold"] as const)(
+    "reopens the person's unsent dishes on a second bill from a %s on the table's row on its station's To collect screen on a 1024 px till",
+    async (press) => {
+      try {
+        const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
+        const zones = page.getByRole("button", { name: "Comedor", exact: true });
+        await zones.click();
+        await slidIn(actionSheetPart(zones.element().getRootNode() as ShadowRoot));
+        await page.getByRole("menuitemradio", { name: /^Bar Collect/ }).click();
+        await flush(el);
+
+        const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
+          '.station-collection [data-job="ready"][data-job-table="t4"] button',
         )!;
         if (press === "tap") {
           row.click();
