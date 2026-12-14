@@ -36,7 +36,7 @@ import {
 } from "./testing/bill-venue.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { deferredCloseKit, refusal as refusalOf } from "./testing/deferred-close-fixture.js";
-import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
+import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -432,6 +432,27 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       },
     );
     expect(await paying).toEqual({ status: 409, json: cancelled(bill) });
+    expect(recordCount()).toBe(before);
+  });
+
+  it("no receipt from the day close, even with a dish on it owing more than it holds", async () => {
+    const bill = await nothingServed();
+    const [{ productId }] = await venue.db
+      .select({ productId: workingOrderLines.productId })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, bill.tabId));
+    await pay(bill, { amount: "0.50" });
+    const before = recordCount();
+    await cancel(bill);
+    await inTx(venue, async (tx) => {
+      await insertContextlessLines(tx, bill.tabId, [productId!]);
+      await tx
+        .update(workingOrderLines)
+        .set({ sentAt: new Date().toISOString() })
+        .where(eq(workingOrderLines.workingOrderId, bill.tabId));
+    });
+    expect((await closeBillOnNextDay(venue, bill.tabId)).outcome).toEqual({ kind: "not_due" });
+    expect(await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId))).toBeUndefined();
     expect(recordCount()).toBe(before);
   });
 
