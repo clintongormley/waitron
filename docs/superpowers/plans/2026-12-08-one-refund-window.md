@@ -397,7 +397,7 @@ payments set's).
 | 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
 | 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move, and works on a reopened bill; full invoices (O18) | 2a-iii, 2c-i; the owner's answer on point 14's fallback (Task 2b.5) | no | ~500 | ~850 | 0 | owner (files) |
 | 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
-| 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-ii, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2) | no | ~650 | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
+| 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-ii, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2) | no | ~650 (Task 3.0 not yet sized) | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
 | 3-i-b | 3.6, 3.7, 3.9 | Frame 7's Reopen bill row and an earlier day's bill on its own screen; Counter orders; guides | 3-i-a; lane P's frame for Task 3.6's own-screen header (the only PR that waits for it) | no | ~350 | ~350 | 0 | lane L |
 | 3-ii | 3.8 | Port A1914's entry onto `reopenBill`; delete today's reopen (box and till) and the receipt window's Dishes and An amount | 3-i-b | **yes** | ~1,500 (~1,300 deleted) | ~4,000 (~3,500 deleted) | ~100 | owner (deletes a filing path) |
 | 4b-i | 4b.1, 4b.4 | Frame 4, the refund window's pick-one bars; frame 3, closed again and overpaid | 3-ii | no | ~400 | ~450 | 0 | lane L |
@@ -1287,10 +1287,9 @@ spread into the bill read in one line; move an existing helper out of `parties.t
 
 **As built (2026-12-14, PR 2a-iii):** the three fields are added by `readTillPartyBills`
 (`apps/server/src/till-party-bills.ts`, from `apps/server/src/party-bill-reopen.ts`), not by
-`parties.ts`: the read needs the clock, fiscal backend and trading context that `readPartyBills` does
-not have; `parties.ts` gains only the `reopened` column its copied-bill check reads, and the tests
+`parties.ts`: the read needs the clock, which `readPartyBills` does not take; `parties.ts` gains only the `reopened` column its copied-bill check reads, and the tests
 are in `apps/server/src/party-bill-reopen.test.ts`. `changedSinceLastClose` was first built by running the close's own
-computation inside a savepoint always rolled back (`withWriteUndone`); the review's run-it seats
+computation inside a savepoint always rolled back (`withWriteUndone`); the review's run-it seat
 measured the cost (below, Task 3.0), and the watcher took the field out of this PR (14 December
 11:21): the read runs no trial pricing, and the field returns on Task 3.0's read-only calculation.
 The two booleans are optional on the
@@ -1513,7 +1512,8 @@ close pairs them with the receipt's by line number, as `correctionTargetLines`
 - [ ] **Steps:** failing case (a dish saved to yesterday's reopened bill is refused, and to today's
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
-**PR 2b-i done when:** the tests of Tasks 2b.1, 2b.2 and 2b.5 pass; AEAT's test service accepts
+**PR 2b-i done when:** the tests of Tasks 2b.1, 2b.2 and 2b.5, and the restore-mark test ("A restore
+mark on a reopened bill", above), pass; AEAT's test service accepts
 2b.5's shapes: an R4 "S" with lower amounts than the full invoice it corrects (not filed there
 before: question 6 of the adviser email files one with the amounts unchanged), an R1 "S" lower for a
 split with an amount changed, and an R4 to zero by differences followed by new full invoices to the
@@ -1527,11 +1527,12 @@ inmutabilidad tests pass unedited; full review wave.
 
 ## PR 3: Reopen on the till (frames 1, 1b, 2, 2b, 8)
 
-Lands as three pull requests (§5), the first two screen PRs landed by lane L: 3-i-a (Tasks
+Lands as three pull requests (§5): 3-i-a (Tasks
 3.0–3.5: the read-only pricing, the picker tags and frames `1-closed`, `1b-closed-dish`, `2-reopened`,
-`2b-reopened-unchanged`, `8-closed-underpaid`), after 2b-ii and 4a-i; 3-i-b (Tasks 3.6, 3.7 and
+`2b-reopened-unchanged`, `8-closed-underpaid`), after 2b-ii and 4a-i, landed by the owner because
+Task 3.0 changes how the close works out what it files; 3-i-b (Tasks 3.6, 3.7 and
 3.9: frame `7-receipt`'s **Reopen bill** row, an earlier day's bill on its own screen, Counter
-orders, guides), after 3-i-a and once lane P's frame for Task 3.6 exists; and 3-ii (Task 3.8),
+orders, guides), after 3-i-a and once lane P's frame for Task 3.6 exists, landed by lane L; and 3-ii (Task 3.8),
 which deletes today's reopen (a filing path) and carries the migration, landed by the owner. The
 receipt window's Dishes and An amount go in 3-ii, so the receipt needs its replacement first; the
 rest of frame 7 is PR 4b-ii. Pieces: §3's table. Words: spec §5.
@@ -1545,18 +1546,22 @@ so the two cannot drift — the first task of PR 3's plan, through the normal pl
 
 PR 2a-iii first filled `changedSinceLastClose` by running `changeSinceLastClose` (which writes the
 bill's discounts into its lines) inside a savepoint rolled back, on every floor refresh, holding the
-venue's write lock. The review's run-it seat counted SQLite statements for one bill's GET: 38 before
-reopening, 59 reopened unchanged, 73 with a held discount; a second connection got
+venue's write lock. The review's run-it seat counted every statement in a SQLite trace of one bill's GET, transaction
+statements included: 38 on a printed bill, 59 once reopened unchanged, 73 with a held discount (the
+branch's own spy on statements prepared or run counts 39, 60 and 76 for the same three, and 39, 36
+and 38 once the field came out); a second connection got
 `database is locked` during the savepoint and took the lock after the GET.
 
 - Build one read-only pricing calculation that both the close's preview and the close use, so the two
   cannot drift; the close applies its writes from that answer. The bill read's
   `changedSinceLastClose` returns on it (`apps/server/src/party-bill-reopen.ts`, the till's
-  `PartyBill`), with the cases Task 2a.6 first had: a reopened bill with nothing changed is false;
+  `PartyBill`), with the cases Task 2a.6 first had, the full-invoice case made exact: a reopened bill with nothing changed is false;
   with a dish added, or a discount given, true; a bill whose receipt was made into a full invoice
-  reads as changed; the read writes nothing and opens no savepoint
-  (`party-bill-reopen.test.ts`'s statement check).
-- Plan it in full through the normal plan review before Task 3.1.
+  reads as changed exactly when its close would file a change (Task 2b.5; Task 2a.6 read it as changed
+  whenever its close could not be worked out); the read makes no write but the session check's
+  change-log drain, and opens no savepoint (`party-bill-reopen.test.ts`'s statement check).
+- [ ] **Steps:** write Task 3.0 in full (Files, Interfaces, tests) → fresh-context plan review →
+  build test-first → commit `-s`, all before Task 3.1.
 
 ### Task 3.1: the till's client and the picker tags
 
@@ -1575,10 +1580,14 @@ The tags, in order: Reopened (`reopened`); "€6.50 to pay" (closed, still owed)
 - [ ] **Steps:** failing picker tests for the four tags in both languages → run → implement → pass →
   commit `-s`.
 
-To decide here, before any till screen draws a reopened bill's money: on a reopened bill the bill
-read's amount due and still owed stay at the filed amount while total and outstanding follow the live
-dishes (PR 2a-iii's review). Nothing can be paid on a reopened bill and no screen shows it yet;
-decide which payments count as kept on a reopened bill and what the till offers to take.
+To decide here: on a reopened bill the bill read's amount due and still owed stay at the filed
+amount while total and outstanding follow the live dishes (PR 2a-iii's review). Nothing can be paid
+on a reopened bill. The till already shows a reopened bill's money two ways: the bill picker
+(`billSwitcher`, through `owes()`) shows a reopened bill that is not on screen at its still owed, the
+filed amount; the bill on screen, in the picker and in its actions heading, shows Pay's amount
+(`footPayAmount`), which for a reopened bill with no payments is its live total. Decide which
+payments count as kept on a reopened bill, which amount the till shows for it, and what the till
+offers to take.
 
 ### Task 3.2: frame 1, a closed bill
 
