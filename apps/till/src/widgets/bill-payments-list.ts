@@ -167,7 +167,7 @@ function paymentRow(
   const leftTotal = moneyPlus(left.applied, left.tip);
   const canRefund = refundOffered(payment, status);
   const amounts =
-    payment.state === "declined" || payment.state === "failed"
+    payment.state === "pending" || payment.state === "declined" || payment.state === "failed"
       ? `${t("bill_pay.amount")} ${money(moneyPlus(payment.applied, payment.tip))}`
       : `${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)} · ${t("bill_pay.tip")} ${money(payment.tipLeft ?? payment.tip)}`;
   return html`<li class="payment" data-payment=${payment.id}>

@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
-import { takenPayment, type PaidItems } from "../state/items-paid.js";
+import { settledTaken, takenPayment, type PaidItems } from "../state/items-paid.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
@@ -81,10 +81,17 @@ export function payHeldNotices(
   editing: boolean,
 ): TemplateResult | typeof nothing {
   const reserved = reservedOf(pay.balance);
-  if (editing && pay.taken?.settled) return paymentTaken(pay.taken, false, undefined, false);
-  const pending = lateCardRefusal(pay) ? undefined : pay.taken?.pending;
-  if (pending === undefined && reserved === null) return nothing;
-  return html`${pending !== undefined ? uncertainPayment(pending) : nothing}
+  const taken = pay.taken;
+  const payment = takenPayment(pay.balance, taken);
+  let notice: TemplateResult | typeof nothing = nothing;
+  if (editing && taken?.settled) notice = paymentTaken(taken, false, undefined, false);
+  else if (taken?.pending !== undefined && !lateCardRefusal(pay))
+    notice =
+      !pay.handheld && payment?.kind === "share" && payment.state === "received"
+        ? paymentTaken(settledTaken(payment, taken), false, undefined, false)
+        : uncertainPayment(taken.pending, true, !pay.handheld && taken.slipBillId !== undefined);
+  if (notice === nothing && reserved === null) return nothing;
+  return html`${notice}
   ${
     reserved === null
       ? nothing
@@ -128,11 +135,11 @@ export function paymentTaken(
   </div>`;
 }
 
-export function uncertainPayment(pending: string, announced = true): TemplateResult {
+export function uncertainPayment(pending: string, announced = true, items = false): TemplateResult {
   return html`<div class="tone" role=${announced ? "status" : nothing} data-pay-uncertain>
     <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
     <p class="tone-body" data-pay-taken>
-      ${t("bill_pay.uncertain").replace("{amount}", () => money(pending))}
+      ${t(items ? "bill_pay.card_pending_items" : "bill_pay.uncertain").replace("{amount}", () => money(pending))}
     </p>
   </div>`;
 }

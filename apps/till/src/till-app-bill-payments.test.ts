@@ -7707,6 +7707,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await userEvent.click(await readyBillCharge(el));
     await expect.poll(() => inDialog(el, "[data-quiet-pay] [data-pay-card-ask]")).not.toBeNull();
     expect(inDialog(el, 'input[name="way"]')).toBeNull();
+    expect(inDialog(el, "[data-quiet-pay] wt-top-bar till-device-sheet")).not.toBeNull();
     await press(el, "[data-pay-card-ask-back]");
     expect(sent()).toHaveLength(1);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
@@ -7782,6 +7783,16 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(paidScreen(el)?.next).toContain("€80.00");
     await press(el, "[data-print-payment-slip]");
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "pay-1");
+  });
+
+  it("offers the slip if the reader replies after Back from an empty amount", async () => {
+    const { el, confirm } = await lateContribution();
+    await choosePayWay(el, "contribution");
+    emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
+    await expect.poll(() => inDialog(el, "[data-amount-pay]")).toBeNull();
+    await confirm(1);
+    expect(paidScreen(el)).not.toBeNull();
+    expect(inDialog(el, "[data-print-payment-slip]")).not.toBeNull();
   });
 
   it("keeps the next guest's amount when the last guest's reader contribution confirms late", async () => {

@@ -9,6 +9,8 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import { payDeviceSheet } from "./pay-device-sheet.js";
 import { mainLast } from "./sideways-foot.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { PanelKeysFit } from "./compact-keys.js";
@@ -148,6 +150,17 @@ export const quietPayStyles = css`
     background: var(--wt-color-surface);
   }
 
+  .quiet-pay-footer > [data-pay-card-ask] {
+    margin-inline: var(--wt-space-3);
+    --question-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    text-wrap: balance;
+  }
+
+  .quiet-pay-footer [data-pay-card-ask] wt-button {
+    --wt-tap-min: var(--question-height);
+    --wt-action-font-size: var(--wt-font-size-lg);
+  }
+
   .quiet-pay-footer > wt-form-actions {
     padding-inline: var(--wt-space-4);
     --wt-foot-message-inset: calc(var(--wt-space-3) - var(--wt-space-4));
@@ -268,9 +281,8 @@ export function quietPay(panel: {
 }
 
 export function secondCardPay(
-  pay: { billName: string; busy: boolean; takesCash: boolean },
+  pay: TillBillPayDialog,
   charged: string | null | undefined,
-  equipment: TemplateResult | typeof nothing,
   payments: TemplateResult | typeof nothing,
   question: TemplateResult,
   back: () => void,
@@ -279,11 +291,12 @@ export function secondCardPay(
   return quietPay({
     title: t("action.pay"),
     subtitle: pay.billName,
-    back: t("action.back"),
-    wrapBack: false,
+    back: pay.openingBack || pay.tableName || t("action.back"),
+    wrapBack: pay.openingBack !== "",
     close: back,
+    equipment: payDeviceSheet(pay, pay.busy),
     amount: charged ? formatMoney(charged, currentLocale()) : undefined,
-    body: html`${equipment} ${payments}`,
+    body: html`${payments}`,
     actions: html`${question}
     ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
   });

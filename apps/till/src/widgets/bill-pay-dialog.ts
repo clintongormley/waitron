@@ -660,7 +660,8 @@ export class TillBillPayDialog extends LitElement {
       this.#run.received(changed.get("taken") as PayTaken, this.#printer());
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
-      if (!this.taken.settled) this.#takenWay = asked?.choice.kind ?? this.chosenWay;
+      if (!this.taken.settled)
+        this.#takenWay = asked?.choice.kind === "items" ? "items" : this.chosenWay;
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       const sent = this.#sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
@@ -994,6 +995,7 @@ export class TillBillPayDialog extends LitElement {
 
   #retireSecondCard(): void {
     if (!this.askingSecondCard) return;
+    this.shadowRoot?.querySelector("till-device-sheet")?.hide();
     this.askingSecondCard = false;
     this.payHistory?.retirePayChild("second-card");
     if (this.scanning === "qr") this.#finishScan();
@@ -1256,7 +1258,6 @@ export class TillBillPayDialog extends LitElement {
     this.#askGuest();
   }
 
-  /** Whether Pay is still on what a guest asked `on` pays. */
   #paysOn(on: AskedOn): boolean {
     return on === "share" ? this.#sharePay : this.#itemsChild() === "items-review";
   }
@@ -1293,10 +1294,9 @@ export class TillBillPayDialog extends LitElement {
       return secondCardPay(
         this,
         this.#openingQuote()?.preview?.charged,
-        this.#equipmentRow(this.method === "card"),
         this.#payments(),
         this.#secondCard(),
-        () => this.#backFromChild("second-card"),
+        () => this.#requestClose(),
         () => {
           this.#retireSecondCard();
           this.#quietMethod("cash");
@@ -1842,6 +1842,7 @@ export class TillBillPayDialog extends LitElement {
         return;
       }
       this.amountStep = null;
+      if (this.#widePending) this.#afterTaken = null;
       this.chosenWay = "whole";
       this.typedAmountValue = this.cardTip = "";
       this.ownReceipt = null;
