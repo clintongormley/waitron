@@ -1,38 +1,32 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { tenders, unpaidDepartures } from "@waitron/db";
-import { inTx, partyRevisionOf, seatedWith, send, statusOf, type BillVenue } from "./bill-venue.js";
+import {
+  inTx,
+  partyRevisionOf,
+  refundAsManager,
+  seatedWith,
+  send,
+  statusOf,
+  takeContribution,
+  type BillVenue,
+} from "./bill-venue.js";
 
 /** The steps the settled-bill refund suites share, on the venue `venueOf` answers. */
 export function settledBillSteps(venueOf: () => BillVenue) {
   const ADMIN_PIN = () => ({ personId: venueOf().adminId, pin: "1234" });
 
-  async function pay(billId: string, method: "cash" | "card", amount: string) {
-    const answer = await send(
-      venueOf().app,
-      venueOf().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount,
-        method,
-        ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
-        applied: amount,
-        tip: "0.00",
-      },
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    return (answer.json.payment as { id: string }).id;
-  }
+  const pay = (billId: string, method: "cash" | "card", amount: string) =>
+    takeContribution(venueOf(), billId, amount, { method });
 
   function refund(
     billId: string,
     paymentId: string,
     applied: string,
-    more: {
+    {
+      app,
+      ...more
+    }: {
       submissionId?: string;
       tip?: string;
       overpaid?: true;
@@ -40,20 +34,8 @@ export function settledBillSteps(venueOf: () => BillVenue) {
       app?: BillVenue["app"];
     } = {},
   ) {
-    return send(
-      more.app ?? venueOf().app,
-      venueOf().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
-      {
-        submissionId: more.submissionId ?? randomUUID(),
-        appliedAmount: applied,
-        tipAmount: more.tip ?? "0.00",
-        reason: "Customer asked for money back",
-        ...(more.overpaid ? { overpaid: true } : {}),
-        ...(more.withoutPin ? {} : { override: ADMIN_PIN() }),
-      },
-    );
+    const venue = venueOf();
+    return refundAsManager({ ...venue, app: app ?? venue.app }, billId, paymentId, applied, more);
   }
 
   /** A €30.00 table bill (Octopus, Croquettes) paid by one €30.00 card, settled. */

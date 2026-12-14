@@ -762,8 +762,10 @@ export class PaymentsApi extends KitchenApi {
   }
   /** Gives money back from one payment of the bill →
    * `POST /api/working-orders/:id/payments/:paymentId/refunds`. Refuses, among others,
-   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment` and
-   * `bill.refund_unsupported`. */
+   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment`,
+   * `bill.refund_in_progress` and `bill.refund_unsupported`; on a settled bill, also
+   * `tender.refund_unavailable` when the tender the payment became cannot give this refund, as for
+   * a part refund its card's provider cannot take. */
   refundBillPayment(
     billId: string,
     paymentId: string,

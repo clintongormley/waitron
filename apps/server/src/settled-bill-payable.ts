@@ -1,9 +1,17 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, tenders, type Database, type Transaction } from "@waitron/db";
-import { AppError, centsToDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  hasCode,
+  isAppError,
+  subtractDecimal,
+  type Decimal,
+} from "@waitron/shared";
 import type { BillFunds } from "./bill-allocation.js";
 import { fundsOf, type PaymentMoney } from "./bill-payment-rows.js";
 import { closedBillMoney } from "./closed-bill-money.js";
+import "./errors.js";
 
 /** What the settled bill still owes, in cents (frame 8), or undefined when it owes nothing. */
 export async function settledBillOwing(
@@ -60,4 +68,20 @@ export async function refuseTenderRefundInProgress(
     .where(and(eq(billPayments.workingOrderId, workingOrderId), eq(refunds.state, "pending")))
     .limit(1);
   if (pending !== undefined) throw new AppError("bill.refund_in_progress", { workingOrderId });
+}
+
+/** A tender's refusal of a refund of the bill payment `paymentId` it became, as the bill's refund
+ * route answers the same refusal for a payment no tender names; any other error as it came. */
+export function asBillRefundRefusal(
+  error: unknown,
+  bill: { workingOrderId: string; paymentId: string },
+): unknown {
+  if (!isAppError(error)) return error;
+  if (hasCode(error, "tender.refund_exceeds_payment")) {
+    const { applied, tip } = error.params;
+    return new AppError("bill.refund_exceeds_payment", { paymentId: bill.paymentId, applied, tip });
+  }
+  if (hasCode(error, "tender.refund_in_progress"))
+    return new AppError("bill.refund_in_progress", { workingOrderId: bill.workingOrderId });
+  return error;
 }

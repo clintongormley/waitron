@@ -125,6 +125,8 @@ export interface BillVenue {
     pinThrottle?: PinThrottle;
     /** Absent, an admission that is ready. */
     admission?: TradingAdmission;
+    /** In place of the box's own language. */
+    locale?: string;
   }): Hono;
   /** The first till's session and device. */
   cookie: string;
@@ -320,6 +322,7 @@ export async function provisionBillVenue(
     invoiceEmailAvailable,
     pinThrottle,
     admission = testTradingAdmission(),
+    locale = cfg.locale,
   }: Parameters<BillVenue["appWith"]>[0] = {}): Hono => {
     const app = new Hono();
     mountTillApi(
@@ -331,6 +334,7 @@ export async function provisionBillVenue(
         clock: at,
         cfg: {
           ...cfg,
+          locale,
           practiceMode,
           ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
         },
@@ -475,19 +479,28 @@ export async function takeCashContribution(
   amount: string,
   ownReceipt = false,
 ) {
+  return takeContribution(venue, billId, amount, { ownReceipt });
+}
+
+/** Takes `amount` towards the bill, in cash or on the venue's card reader; its payment's id. */
+export async function takeContribution(
+  venue: Pick<BillVenue, "app" | "cookie">,
+  billId: string,
+  amount: string,
+  { method = "cash", ownReceipt = false }: { method?: "cash" | "card"; ownReceipt?: boolean } = {},
+) {
   const path = `/api/working-orders/${billId}/payments`;
   const answer = await send(venue.app, venue.cookie, "POST", path, {
     submissionId: randomUUID(),
     kind: "contribution",
     amount,
-    method: "cash",
-    tendered: amount,
+    method,
+    ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
     applied: amount,
     tip: "0.00",
     ownReceipt,
   });
-  if (answer.status !== 200)
-    throw new Error(`Cash contribution answered ${JSON.stringify(answer)}`);
+  if (answer.status !== 200) throw new Error(`Contribution answered ${JSON.stringify(answer)}`);
   return (answer.json.payment as { id: string }).id;
 }
 
@@ -497,15 +510,38 @@ export async function refundCashAsManager(
   paymentId: string,
   amount: string,
 ) {
-  const path = `/api/working-orders/${billId}/payments/${paymentId}/refunds`;
-  const answer = await send(venue.app, venue.cookie, "POST", path, {
-    submissionId: randomUUID(),
-    appliedAmount: amount,
-    tipAmount: "0.00",
-    reason: "Extra",
-    override: { personId: venue.adminId, pin: "1234" },
-  });
+  const answer = await refundAsManager(venue, billId, paymentId, amount);
   if (answer.status !== 200) throw new Error(`Cash refund answered ${JSON.stringify(answer)}`);
+}
+
+/** Asks to give back `applied` of the bill's payment, approved by the administrator's PIN unless
+ * `withoutPin`; the answer, whatever it is. */
+export function refundAsManager(
+  venue: Pick<BillVenue, "app" | "cookie" | "adminId">,
+  billId: string,
+  paymentId: string,
+  applied: string,
+  more: {
+    submissionId?: string;
+    tip?: string;
+    overpaid?: true;
+    withoutPin?: true;
+  } = {},
+): Promise<Answer> {
+  return send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+    {
+      submissionId: more.submissionId ?? randomUUID(),
+      appliedAmount: applied,
+      tipAmount: more.tip ?? "0.00",
+      reason: "Extra",
+      ...(more.overpaid ? { overpaid: true } : {}),
+      ...(more.withoutPin ? {} : { override: { personId: venue.adminId, pin: "1234" } }),
+    },
+  );
 }
 
 export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): Promise<T> {

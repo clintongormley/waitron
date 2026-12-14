@@ -27,7 +27,7 @@ import {
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
-import { refuseTenderRefundInProgress } from "./settled-bill-payable.js";
+import { asBillRefundRefusal, refuseTenderRefundInProgress } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { withCheck } from "./pin-check-ahead.js";
@@ -215,16 +215,26 @@ async function readRefundSubject(
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
-  if (parent?.kind === "tender")
-    print = refundPrint({
-      saleId: parent.saleId,
-      tenderId: parent.tenderId,
-      appliedAmount: decimalToCents(decimal(req.appliedAmount)),
-      tipAmount: decimalToCents(decimal(req.tipAmount)),
-      reason: tenderRefundReason(req, cfgLocale).trim(),
-      manualConfirmed: req.manualConfirmed === true,
-      ...(cashInstead ? { cashInstead: true as const } : {}),
-    });
+  if (parent?.kind === "tender") {
+    const printWith = (reason: string) =>
+      refundPrint({
+        saleId: parent.saleId,
+        tenderId: parent.tenderId,
+        appliedAmount: decimalToCents(decimal(req.appliedAmount)),
+        tipAmount: decimalToCents(decimal(req.tipAmount)),
+        reason: reason.trim(),
+        manualConfirmed: req.manualConfirmed === true,
+        ...(cashInstead ? { cashInstead: true as const } : {}),
+      });
+    // The overpaid reason is in the box's language when the refund was made, which may since have
+    // changed.
+    const prints = (req.overpaid ? Object.values(OVERPAID_REFUND_REASON) : [req.reason]).map(
+      printWith,
+    );
+    print =
+      prints.find((candidate) => candidate === earlier.refund!.fingerprint) ??
+      printWith(tenderRefundReason(req, cfgLocale));
+  }
   const payment = found?.payment;
   const at = earlier.refund?.fingerprint === print ? new Date(earlier.refund.createdAt) : now;
   const permission: RefundPermission | undefined =
@@ -373,12 +383,20 @@ export async function refundPayment(
 
         const parent = await refundParentOf(tx, paymentId);
         if (parent.kind === "tender") {
-          const refund = await refundThroughTender(tx, deps, cfg, parent, req, {
-            requestedBy: operator.personId,
-            authorizedBy: approver!.authorizedBy,
-            viaOverride: approver!.viaOverride,
-            reading,
-          });
+          const refund = await refundThroughTender(
+            tx,
+            deps,
+            cfg,
+            parent,
+            { workingOrderId, paymentId },
+            req,
+            {
+              requestedBy: operator.personId,
+              authorizedBy: approver!.authorizedBy,
+              viaOverride: approver!.viaOverride,
+              reading,
+            },
+          );
           if (refund.state === "completed")
             return {
               kind: "done" as const,
@@ -534,6 +552,7 @@ async function refundThroughTender(
   deps: BillRefundDeps,
   cfg: DeviceRequestConfig,
   parent: Extract<RefundParent, { kind: "tender" }>,
+  bill: { workingOrderId: string; paymentId: string },
   req: BillRefundRequest,
   by: {
     requestedBy: string;
@@ -561,7 +580,9 @@ async function refundThroughTender(
     { backend: deps.backend, reading: by.reading },
     undefined,
     { mayLeaveOwing: true },
-  );
+  ).catch((error: unknown) => {
+    throw asBillRefundRefusal(error, bill);
+  });
   if (begun.replayed) return begun.refund;
   return carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
     manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,

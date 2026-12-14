@@ -4,10 +4,11 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { printJobs, readVenueClock, refunds, withTransaction } from "@waitron/db";
-import { businessDayAt, businessDayBounds } from "@waitron/shared";
+import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 import type { ProviderCapabilities } from "@waitron/payments";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
+import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import {
   inTx,
   provisionBillVenue,
@@ -48,6 +49,39 @@ const {
   tenderRefundsOf,
 } = settledBillSteps(() => venue);
 
+/** A €30.00 card bill settled, reopened, a €10.00 dish cancelled and closed again, so it is
+ * overpaid €10.00. */
+async function overpaidTen() {
+  const bill = await settledCardBill();
+  const receiptPrinting = (on: boolean) => {
+    venue.db.run(
+      sql`update device_profiles set capabilities = ${
+        on
+          ? sql`json_insert(capabilities, '$[#]', 'print-receipt')`
+          : sql`(select json_group_array(value) from json_each(capabilities) where value <> 'print-receipt')`
+      } where name = 'Counter till'`,
+    );
+  };
+  receiptPrinting(true);
+  onTestFinished(() => receiptPrinting(false));
+  expect((await reopenInPlace(venue, bill.tabId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, bill.tabId, 2)).status).toBe(200);
+  const closed = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${bill.tabId}/close-reopened`,
+    { how: "print", expectedRevision: await billRevisionOf(venue, bill.tabId) },
+  );
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  expect(await inTx(venue, (tx) => readBillBalance(tx, bill.tabId, { now: null }))).toMatchObject({
+    status: "settled",
+    total: "20.00",
+    overpaid: "10.00",
+  });
+  return bill;
+}
+
 describe("the limits on a refund of a settled bill's payment", () => {
   it("refuses more than the card's €30, in money or in tip, and gives back exactly €30, leaving it owing €30", async () => {
     const { tabId, cardId } = await settledCardBill();
@@ -56,9 +90,12 @@ describe("the limits on a refund of a settled bill's payment", () => {
       ["30.01", "0.00"],
       ["30.00", "0.01"],
     ]) {
-      expect(await refund(tabId, cardId, applied!, { tip })).toMatchObject({
-        status: 400,
-        json: { code: "tender.refund_exceeds_payment", params: { applied: "30.00", tip: "0.00" } },
+      expect(await refund(tabId, cardId, applied!, { tip })).toEqual({
+        status: 422,
+        json: {
+          code: "bill.refund_exceeds_payment",
+          params: { paymentId: cardId, applied: "30.00", tip: "0.00" },
+        },
       });
     }
     expect(tenderRefundsOf(tabId)).toEqual([]);
@@ -69,33 +106,7 @@ describe("the limits on a refund of a settled bill's payment", () => {
   });
 
   it("gives back as overpaid exactly what a bill closed lower was overpaid, and refuses a cent more", async () => {
-    const { tabId, cardId } = await settledCardBill();
-    const receiptPrinting = (on: boolean) => {
-      venue.db.run(
-        sql`update device_profiles set capabilities = ${
-          on
-            ? sql`json_insert(capabilities, '$[#]', 'print-receipt')`
-            : sql`(select json_group_array(value) from json_each(capabilities) where value <> 'print-receipt')`
-        } where name = 'Counter till'`,
-      );
-    };
-    receiptPrinting(true);
-    onTestFinished(() => receiptPrinting(false));
-    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
-    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
-    const closed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${tabId}/close-reopened`,
-      { how: "print", expectedRevision: await billRevisionOf(venue, tabId) },
-    );
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
-    expect(await inTx(venue, (tx) => readBillBalance(tx, tabId, { now: null }))).toMatchObject({
-      status: "settled",
-      total: "20.00",
-      overpaid: "10.00",
-    });
+    const { tabId, cardId } = await overpaidTen();
 
     expect(await refund(tabId, cardId, "10.01", { overpaid: true })).toEqual({
       status: 409,
@@ -112,6 +123,22 @@ describe("the limits on a refund of a settled bill's payment", () => {
         balance: { status: "settled", outstanding: "0.00", overpaid: "0.00" },
       },
     });
+  });
+
+  it("answers an overpaid refund sent again after the box's language changed with the first", async () => {
+    const { tabId, cardId } = await overpaidTen();
+    const submissionId = randomUUID();
+    const first = await refund(tabId, cardId, "10.00", { overpaid: true, submissionId });
+    expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+
+    const again = await refund(tabId, cardId, "10.00", {
+      overpaid: true,
+      submissionId,
+      app: venue.appWith({ locale: "en-GB" }),
+    });
+
+    expect(again).toEqual(first);
+    expect(tenderRefundsOf(tabId)).toHaveLength(1);
   });
 
   it("refuses a part refund to a card whose provider cannot take one, writing nothing", async () => {
@@ -163,6 +190,22 @@ describe("the limits on a refund of a settled bill's payment", () => {
 });
 
 describe("a refund of a settled bill while money on it is moving", () => {
+  it("answers a refund its tender finds pending as the bill's refund in progress", () => {
+    const bill = { workingOrderId: randomUUID(), paymentId: randomUUID() };
+    const refused = asBillRefundRefusal(
+      new AppError("tender.refund_in_progress", { tenderId: randomUUID() }),
+      bill,
+    );
+
+    expect(refused).toBeInstanceOf(AppError);
+    expect(refused).toMatchObject({
+      code: "bill.refund_in_progress",
+      params: { workingOrderId: bill.workingOrderId },
+    });
+    const unavailable = new AppError("tender.refund_unavailable", { tenderId: randomUUID() });
+    expect(asBillRefundRefusal(unavailable, bill)).toBe(unavailable);
+  });
+
   it("refuses a second refund of a card whose first is still pending", async () => {
     const { tabId, cardId } = await settledCardBill();
     venue.card.scriptNextRefund({ made: "pending", answer: "made" });
@@ -206,6 +249,44 @@ describe("a refund of a settled bill while money on it is moving", () => {
       json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
     });
     expect(await departuresOf(tabId)).toEqual([]);
+  });
+
+  it("refuses Pay, and its preview, while a refund of its card is still pending", async () => {
+    const { tabId, cardId } = await owingTen();
+    venue.card.scriptNextRefund({ made: "pending", answer: "made" });
+    expect(await refund(tabId, cardId, "5.00")).toMatchObject({
+      status: 200,
+      json: { refund: { state: "pending" } },
+    });
+    const paymentsBefore = venue.db.all(
+      sql`select id from bill_payments where working_order_id = ${tabId}`,
+    );
+    const ask = { kind: "contribution", amount: "10.00", method: "cash", tendered: "10.00" };
+    const refusal = {
+      status: 409,
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
+    };
+
+    expect(
+      await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/payments/preview`,
+        ask,
+      ),
+    ).toEqual(refusal);
+    expect(
+      await send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/payments`, {
+        ...ask,
+        submissionId: randomUUID(),
+        applied: "10.00",
+        tip: "0.00",
+      }),
+    ).toEqual(refusal);
+    expect(
+      venue.db.all(sql`select id from bill_payments where working_order_id = ${tabId}`),
+    ).toEqual(paymentsBefore);
   });
 
   it("refuses a refund, and recording it unpaid, while a card taking what it owes is pending", async () => {
