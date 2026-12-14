@@ -39,6 +39,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
   if (payment === null) return null;
   const amount = money(paid.balance.outstanding);
   return html`<till-paid-screen
+    data-part-paid
     ${ref(focusOnArrival)}
     .backLabel=${paid.place}
     .heading=${t("paid.title")}

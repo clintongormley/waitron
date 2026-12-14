@@ -631,7 +631,10 @@ Set `back-disabled` while the editor is saving. The `action` slot holds a named 
 
 Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
-payer’s receipt choice. Keep the **Pay** review and Back actions in the caller.
+payer’s receipt choice. The keypad matches the field’s width when it sits below it, and the
+notice about a reader taking less than requested is centred above the amount question. Keep
+the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
+that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one

@@ -42,6 +42,10 @@ export const amountPayStyles = css`
     text-align: center;
   }
 
+  .amount-pay [data-capture-warning] {
+    text-align: center;
+  }
+
   .amount-pay-remainder {
     display: flex;
     justify-content: space-between;
@@ -68,6 +72,12 @@ export const amountPayStyles = css`
     inline-size: 100%;
     max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
     margin-inline: auto;
+  }
+
+  @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .amount-pay > till-numeric-pad {
+      max-inline-size: none;
+    }
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
