@@ -400,7 +400,7 @@ export async function readBillFigures(
     ...(discounts === undefined ? {} : { discounts }),
   };
 }
-/** The {@link BillFigures} of bill `id` before its invoice, `meal` its priced total and
+/** The {@link BillFigures} of bill `id` priced from its lines, `meal` its priced total and
  * `advances` the bill's. */
 function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
   const due = subtractDecimal(meal, advancesTakenOff(advances, id));

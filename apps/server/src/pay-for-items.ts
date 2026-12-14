@@ -62,7 +62,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { fingerprint, partyRevision } from "./parties.js";
 import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { lastReopenedBill } from "./reopened-bills.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
@@ -487,8 +487,7 @@ async function itemsMove(
   mealEndedBy?: string;
   move: () => Promise<{ billId: string }>;
 }> {
-  if (await isReopenedIn(tx, null, sent.fromBillId))
-    throw new AppError("bill.reopened", { workingOrderId: sent.fromBillId });
+  await refuseReopenedBills(tx, [sent.fromBillId]);
   // As `PUT /invoice-choice` does, on an open bill as on a printed one.
   if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
   const chosen =
