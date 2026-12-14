@@ -142,12 +142,14 @@ export interface GiveBackAsk {
   note: string | null;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
+  /** What the preview left under way, which the press does not send now. */
+  leftUnderWay?: string;
   /** Staff have already given the money back on the separate terminal. */
   manualConfirmed?: boolean;
 }
 
 /** `POST /api/transactions/:saleId/give-back`, which takes `request`'s fields at the top level. */
-export interface GiveBackWrite extends GiveBackAsk {
+export interface GiveBackWrite extends Omit<GiveBackAsk, "leftUnderWay"> {
   submissionIds: GiveBackSubmissionIds;
   override?: { personId: string; pin: string };
 }

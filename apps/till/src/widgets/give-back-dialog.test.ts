@@ -3544,6 +3544,36 @@ describe("sending", () => {
     },
   );
 
+  it("names cash under a lost refund paid in cash instead of to a card, on a receipt paid by card alone", async () => {
+    const api = withView({ ways: [{ ...CARD, cashInstead: { available: true, reason: null } }] });
+    api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]')!.click();
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
+    );
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+    submit(el).click();
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
+    expect(text(root(el).querySelector("[data-lost]"))).toBe("€5.00 Cash");
+  });
+
+  it("shows only what a lost press sends now when its correction leaves money under way", async () => {
+    const api = fakeGiveBackApi();
+    answering(api, {
+      parts: [{ kind: "correction", amount: "45.00", way: "cash", lineIds: [] }],
+      leftUnderWay: "15.00",
+    });
+    api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const el = await press(api, "cash", "45");
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
+    expect(text(root(el).querySelector("[data-lost]"))).toBe("€30.00 Cash");
+  });
+
   it("sends a lost answer again once when Send again is pressed twice", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
@@ -3829,6 +3859,7 @@ describe("sending", () => {
         await el.updateComplete;
         await idle(el);
         expect(bottom(el)).toBe(t("give_back.lost"));
+        expect(text(root(el).querySelector("[data-lost]"))).toBe("€5.00 Cash");
       }
       expect(api.giveBack).toHaveBeenCalledTimes(sends);
       expect(new GiveBackSession(SCOPE, api).read("sale-1")?.sent?.request.amount).toBe("9.00");

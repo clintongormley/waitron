@@ -459,6 +459,7 @@ export class TillGiveBackDialog extends LitElement {
       reasonId: reason.id,
       note: reason.noteRequired ? this.draft.note.trim() : null,
       expected: answer.parts,
+      leftUnderWay: answer.leftUnderWay,
     };
     if (answer.manual) {
       this.step = {
@@ -485,7 +486,7 @@ export class TillGiveBackDialog extends LitElement {
         this.#scope?.commit(this.draft);
         return {
           step: stillStarting(outcome)
-            ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost()?.ids)
+            ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
             : { kind: "done", outcome, way, notice: null, before },
         };
       },
@@ -557,7 +558,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step =
         refusal.code === "busy"
           ? { ...this.#lost()!, said: t("give_back.busy") }
-          : lostAfter(sending, this.#saved()?.sent, this.#lost()?.ids);
+          : lostAfter(sending, this.#saved()?.sent, this.#lost());
     } else if (override !== undefined && APPROVER_REFUSALS.has(refusal.code))
       this.pinError = approverRefusal(error, override.personId);
     else if (override === undefined && NEEDS_APPROVER.has(refusal.code))
@@ -823,7 +824,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #stepBody(step: Step) {
     if (step.kind === "lost")
-      return lostStep(step, this.view?.ways, this.sending, {
+      return lostStep(step, this.#wayOf(step), this.sending, {
         close: this.#close,
         resend: () =>
           void this.#send(
@@ -853,7 +854,7 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(step);
     return doneStep(
       step,
-      this.view?.ways.find((row) => row.way === step.way),
+      this.#wayOf(step),
       this.sending,
       {
         close: this.#close,
@@ -869,6 +870,7 @@ export class TillGiveBackDialog extends LitElement {
     if (step === null) return this.view?.underWay ?? null;
     return step.kind === "done" && !waitsForCard(step.outcome) ? step.outcome.underWay : null;
   }
+  readonly #wayOf = (step: { way: string }) => this.view?.ways.find((row) => row.way === step.way);
   readonly #waitText = (r: GiveBackWaitReason) => waitReasonText(r, this.fullInvoice, this.view);
   readonly #close = () => void this.refundDialog?.requestClose("cancel");
   readonly #findBill = () => {

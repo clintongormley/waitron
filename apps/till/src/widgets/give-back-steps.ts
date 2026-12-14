@@ -165,7 +165,7 @@ export type Step =
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
       before?: string;
-      /** What the press sends, when this device saved it. */
+      /** What the press sends now, when this device saved it. */
       amount?: string;
     }
   | {
@@ -564,7 +564,7 @@ export const sendAgain = (sending: boolean, resend: () => void) =>
 /** A press whose answer was lost: sending it again reuses its ids, so nothing goes back twice. */
 export function lostStep(
   step: Extract<Step, { kind: "lost" }>,
-  ways: readonly GiveBackWay[] | undefined,
+  way: GiveBackWay | undefined,
   sending: boolean,
   on: { close: () => void; resend: () => void },
 ): { body: TemplateResult; footer: RefundFoot } {
@@ -574,14 +574,14 @@ export function lostStep(
       ? t("give_back.lost")
       : (recoveryText(step.refusal) ??
         codeMessage(step.refusal.code, currentLocale(), step.refusal.params)));
-  const named = ways?.find((row) => row.way === step.way);
+  const named = step.cashInstead ? t("give_back.method_cash") : way && wayName(way);
   return {
     body:
       step.amount === undefined
         ? html``
         : html`<div class="body-step" data-lost>
             <p class="total">${money(step.amount)}</p>
-            ${named === undefined ? nothing : html`<p>${wayName(named)}</p>`}
+            ${named === undefined ? nothing : html`<p>${named}</p>`}
           </div>`,
     footer: {
       error: said,
@@ -744,24 +744,36 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   needs: sent.needs,
   refusal: sent.refusal,
   ids: sent.submissionIds,
-  amount: sumOf(sent.expected.map((part) => part.amount)),
+  amount: subtractDecimal(
+    decimal(sumOf(sent.expected.map((part) => part.amount))),
+    decimal(sent.leftUnderWay ?? "0.00"),
+  ),
 });
 
 /** `saved`, unless it is another press than the one `ids` name. */
 const ownPress = (saved: GiveBackSent | null | undefined, ids: GiveBackSubmissionIds | null) =>
   saved && (ids === null || sameIds(saved.submissionIds, ids)) ? saved : null;
 
-/** A press whose answer is not known: `saved`, the press this device holds, else the one sent
- * with `ids`. */
+/** A press whose answer is not known: `saved`, the press this device holds, else the one `lost`
+ * shows. */
 export const lostAfter = (
   sending: Pick<Sending, "way" | "needs" | "before">,
   saved: GiveBackSent | null | undefined,
-  ids: GiveBackSubmissionIds | null = null,
+  lost: Extract<Step, { kind: "lost" }> | null = null,
 ): Extract<Step, { kind: "lost" }> => {
+  const ids = lost?.ids ?? null;
   const own = ownPress(saved, ids);
   return {
     ...(own === null
-      ? { kind: "lost", way: sending.way, needs: sending.needs, refusal: null, ids }
+      ? {
+          kind: "lost",
+          way: sending.way,
+          ...(lost?.cashInstead && { cashInstead: true }),
+          needs: sending.needs,
+          refusal: null,
+          ids,
+          ...(lost?.amount !== undefined && { amount: lost.amount }),
+        }
       : lostFor(own)),
     before: sending.before,
   };
@@ -780,7 +792,7 @@ export function resendRefused(
 ): Step {
   const { code } = refusal;
   if (ownPress(saved?.sent, step.ids) !== null || !PROVES_NOTHING.has(code))
-    return { ...lostAfter(step, saved?.sent, step.ids), said: checkRefusalText(refusal) };
+    return { ...lostAfter(step, saved?.sent, step), said: checkRefusalText(refusal) };
   const { way, before } = step;
   const rest = (before !== undefined && saved?.rest?.request) || null;
   return {

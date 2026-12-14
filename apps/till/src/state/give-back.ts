@@ -400,7 +400,7 @@ export class GiveBackSession {
     const { request, reasonId, note } = rest;
     return this.submit(
       saleId,
-      { request, reasonId, note, expected: preview.parts },
+      { request, reasonId, note, expected: preview.parts, leftUnderWay: preview.leftUnderWay },
       override,
       preview.needs,
     );
