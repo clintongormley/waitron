@@ -458,6 +458,37 @@ describe("Find Bills SQL paging", () => {
       state: "paid-not-handed-over",
     });
   });
+  it("a settled counter bill whose tender later gave money back reads it as owed, as its Pay window does", async () => {
+    const id = await parked(venue, "Red wine bottle");
+    const paymentId = await contribute(id, "30.00");
+    await inTx(venue, async (tx) => {
+      const [tender] = await tx.select().from(tenders).where(eq(tenders.billPaymentId, paymentId));
+      await tx.insert(refunds).values({
+        saleId: tender!.saleId,
+        tenderId: tender!.id,
+        ...billRefundFields(tx, venue.cfg.nodeId, paymentId),
+        submissionId: randomUUID(),
+        fingerprint: "f",
+        appliedAmount: 1000,
+        reason: "error",
+        authorizedBy: venue.operatorId,
+        requestedBy: venue.operatorId,
+        source: venue.cfg.origin.source,
+        deviceId: venue.cfg.origin.deviceId,
+        state: "completed",
+        completedAt: new Date().toISOString(),
+      });
+    });
+    const balance = await inTx(venue, (tx) => readBillBalance(tx, id, { now: new Date() }));
+    expect(balance).toMatchObject({ status: "settled", received: "20.00", outstanding: "10.00" });
+
+    expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
+      total: "30.00",
+      paid: balance.received,
+      stillOwed: balance.outstanding,
+      state: "part-paid",
+    });
+  });
   it("a settled counter bill counts the applied tender without counting its tip as paid", async () => {
     const id = await parked(venue, "Croquettes");
     await contribute(id, "10.00", "2.00");

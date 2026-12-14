@@ -420,7 +420,16 @@ export interface BillPaymentView extends OutsideCardDetails {
     toCard?: "payment.take" | "sale.refund";
     inCash: "payment.take" | "sale.refund";
   };
+  /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
+  /** What is left of it to refund. The box always sends this and the two below; optional only so
+   * the many test balances need not name them. */
+  refundable?: { applied: string; tip: string };
+  /** Its tip left, and its applied money left up to what the bill is overpaid. */
+  refundableWithoutOwing?: string;
+  move?:
+    | { allowed: true }
+    | { refusal: "bill.payment_settled" | "bill.refund_in_progress" | "bill.advance_not_moved" };
 }
 
 export interface BillUnsent {
@@ -452,14 +461,15 @@ export interface BillBalance {
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: string;
-  /** The net applied of the received payments; on a settled bill, less the completed refunds of
-   * filed corrections on its payments that paid no advance. */
+  /** The net applied of the received payments; on a settled bill, the total less what it owes,
+   * so a refund given back from a tender counts. */
   received: string;
   /** The applied amount of the pending payments. */
   reserved: string;
-  /** The total less received and reserved; zero once the bill is settled or abandoned. */
+  /** The total less received and reserved, negative when overpaid; zero once the bill is
+   * abandoned. */
   outstanding: string;
-  /** On an open or placed bill, what received and reserved come to above the total; else zero.
+  /** What received and reserved come to above the total; zero on an abandoned bill.
    * Optional only so the many test balances need not name it; absent reads as zero. */
   overpaid?: string;
   /** The net tips of the received payments. */

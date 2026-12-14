@@ -10,6 +10,7 @@ import {
   saleSettlements,
   sales,
   taxpayer,
+  tenders,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -415,6 +416,47 @@ it("a settled sale owes nothing", async () => {
       },
     ],
   });
+});
+
+it("a settled sale whose tender later gave money back owes what went back", async () => {
+  const billId = await tabWith(venue, "Seafood rice", "Steak");
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "60.00",
+      method: "cash",
+      tendered: "60.00",
+      applied: "60.00",
+      tip: "0.00",
+    },
+  );
+  expect(answer.status, JSON.stringify(answer)).toBe(200);
+  const saleId = await saleOf(billId);
+  await inTx(venue, async (tx) => {
+    const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
+    await tx.insert(refundTable).values({
+      saleId,
+      tenderId: tender!.id,
+      ...billRefundFields(tx, venue.cfg.nodeId, tender!.billPaymentId!),
+      submissionId: randomUUID(),
+      fingerprint: "f",
+      appliedAmount: 1000,
+      reason: "error",
+      authorizedBy: venue.operatorId,
+      requestedBy: venue.operatorId,
+      source: venue.cfg.origin.source,
+      deviceId: venue.cfg.origin.deviceId,
+      state: "completed",
+      completedAt: new Date().toISOString(),
+    });
+  });
+
+  expect(await read(saleId, billId)).toMatchObject({ owed: "10.00" });
 });
 
 it("a deferred close owes nothing", async () => {

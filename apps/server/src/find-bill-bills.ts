@@ -9,13 +9,14 @@ import {
   workingOrderLines,
 } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, businessDayAt, businessDayBounds, rawCentsToDecimal } from "@waitron/shared";
+import { AppError, earlierBusinessDayCheck, rawCentsToDecimal } from "@waitron/shared";
 import type { BillsQuery, BillRow, FindBillPage } from "./find-bill-types.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { newestCustomerJoin } from "./newest-customer.js";
+import { deductedBySql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -71,8 +72,7 @@ function findBillsRelation(
   // The part payments the bill's own ticket took off: their money was paid on the bill but is not
   // in the ticket's total, so the meal is that total with them added back, and its corrections
   // are each corrective's total with the deductions it reverses taken back out.
-  const takenOffBy = (sale: SQL) => sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
-       where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
+  const takenOffBy = deductedBySql;
   const takenOff = takenOffBy(sql`s.id`);
   const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
@@ -82,15 +82,6 @@ function findBillsRelation(
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
-  // What the ticket's filed corrections gave back, from its own payments or an advance's it took
-  // off. A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give
-  // money back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
-  // `original_sale_id` is the ticket itself. The unary `+` keeps the planner off
-  // `refunds_recovery_idx`, through which it reads every completed refund.
-  const givenBack = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
-          join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
-          join refunds tr on tr.id = icr.tender_refund_id
-          where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed')`;
   // A received payment leaves a bill its guests left in collection, where Reopen bill is.
   const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
           and (bp.state = 'pending'
@@ -117,9 +108,7 @@ function findBillsRelation(
       case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
       case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
-        (select coalesce(sum(t.amount - t.tip_amount),0) from tenders t where t.sale_id = s.id)
-        + ${takenOff}
-        - ${givenBack}
+        ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff}
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
@@ -146,7 +135,8 @@ function findBillsRelation(
         and not ${outOfCollection}
         then f.collection_candidate else null end as collection_status,
       max(0, f.total_cents + f.corrections - f.paid_cents) as owing_cents,
-      case when f.order_status = 'settled' then 'paid-not-handed-over'
+      case when f.order_status = 'settled' and f.total_cents + f.corrections <= f.paid_cents
+          then 'paid-not-handed-over'
         when f.paid_cents > 0 then 'part-paid'
         when f.party_id is null and f.order_status = 'open' then 'held' else 'unpaid' end as state
     from facts f left join floor_zones z on z.id = f.zone_id
@@ -199,7 +189,7 @@ function recipientOf(row: RawBill): BillRow["recipient"] {
   };
 }
 
-async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]> {
+async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise<BillRow[]> {
   if (raw.length === 0) return [];
   const places = await readPlacedOrders(
     tx,
@@ -223,8 +213,7 @@ async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]>
       ),
     )
     .orderBy(persons.displayName, workingOrderLines.creditedTo);
-  const clock = await readVenueClock(tx);
-  const dayStart = businessDayBounds(clock, businessDayAt(clock, new Date())).startAt;
+  const earlierDay = earlierBusinessDayCheck(await readVenueClock(tx), now);
   return raw.map((row) => {
     const { names, sittingWith } =
       row.place == null
@@ -248,7 +237,7 @@ async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]>
       paid: rawCentsToDecimal(row.paid_cents),
       stillOwed: rawCentsToDecimal(row.owing_cents),
       state: row.state,
-      earlierDay: row.opened_at < dayStart,
+      earlierDay: earlierDay(row.opened_at),
       ...(row.sale_id === null ? {} : { saleId: row.sale_id }),
       ...(row.reissued === 1 ? { reissued: true as const } : {}),
       invoiceNumber: row.invoice_number,
@@ -265,6 +254,7 @@ export async function readFindBills(
   tx: Transaction,
   query: BillsQuery,
   inZones?: OrderZoneCondition,
+  now: Date = new Date(),
 ): Promise<FindBillPage<BillRow>> {
   const relation = findBillsRelation(await readPendingOff(tx), inZones);
   const place =
@@ -304,7 +294,7 @@ export async function readFindBills(
     select ${selection}, r.place from ranked r where ${where}
     order by r.search_rank, ${key} is null, ${key} ${direction}, r.id desc limit ${50} offset ${query.page * 50}`);
   return {
-    rows: await projectBills(tx, raw),
+    rows: await projectBills(tx, raw, now),
     total: counts[0]!.total,
     page: query.page,
     pageSize: 50,
@@ -317,6 +307,7 @@ export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
   inZones?: OrderZoneCondition,
+  now: Date = new Date(),
 ): Promise<
   BillRow & { partyClosed?: true; latestCustomer?: string; latestCustomerTaxId?: string }
 > {
@@ -329,7 +320,7 @@ export async function readFindBill(
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
-  const projected = (await projectBills(tx, rows))[0]!;
+  const projected = (await projectBills(tx, rows, now))[0]!;
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
   const bill =
     latestCustomer === null || latestCustomerTaxId === null

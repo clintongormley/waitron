@@ -9,6 +9,7 @@ import { completedRefundsOf, netOfRefunds, owedOf } from "./bill-payment-money.j
 import { cardOf, type StoredCard } from "./card-details.js";
 import { outsideCardDetails } from "./outside-card.js";
 import { readIssuedSales } from "./sale-due.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { paidNoAdvance } from "./bill-advances.js";
 
 export type { BillTenderLine, BillTenderRefund } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -188,7 +189,8 @@ export function owing(owed: Decimal): { owed?: string } {
 
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
- * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them; an issued,
+ * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them, and owes what
+ * its bill's {@link closedBillMoney} says; an issued,
  * unsettled sale of an order lists its bill's received payments that still hold money, net of
  * completed refunds, and owes its amount due less their applied money.
  */
@@ -199,8 +201,14 @@ export async function readReceiptPayments(
   settled: boolean,
   settledRefunds: readonly TenderRefund[] = [],
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
-  if (settled || workingOrderId === null)
-    return listed(await readBillTenderLines(tx, saleId, settledRefunds));
+  if (workingOrderId === null) return listed(await readBillTenderLines(tx, saleId, settledRefunds));
+  if (settled) {
+    const closed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId);
+    return {
+      ...listed(await readBillTenderLines(tx, saleId, settledRefunds)),
+      ...(closed === undefined ? {} : owing(centsToDecimal(closed.owed))),
+    };
+  }
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;
   const { lines, keptApplied } = await readUnsettledBill(tx, workingOrderId);
   return { ...listed(lines), ...owing(owedOf(amountDue, keptApplied)) };
