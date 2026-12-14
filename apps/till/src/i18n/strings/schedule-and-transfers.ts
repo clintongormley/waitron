@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanScheduleAndTransfers = {
   "schedule.title": "El meu horari",
-  "schedule.back": "Taulell",
+  "schedule.back": "Torna al taulell",
   "schedule.loading": "Carregant…",
   "schedule.load_failed": "No s’ha pogut carregar el teu horari",
   "schedule.retry": "Torna-ho a provar",
