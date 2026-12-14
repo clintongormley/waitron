@@ -1902,7 +1902,7 @@ describe("till-app session activity", () => {
     sa.noteInteraction.mockClear();
     await userEvent.keyboard("5");
     await lock(el)!.updateComplete;
-    expect(lock(el)!.shadowRoot!.querySelector(".pin-display")!.textContent).toBe("●");
+    expect(lock(el)!.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
     expect(sa.noteInteraction).toHaveBeenCalledTimes(1);
   });
 
@@ -1959,12 +1959,12 @@ describe("till-app session activity", () => {
         await pad.updateComplete;
         const key = pad.shadowRoot!.querySelector('[data-key="1"]')!;
         const submit = root.querySelector<HTMLElement>(".submit")!;
-        const status = root.querySelector(".pin-status")!;
+        const status = root.querySelector(".pin-line")!;
         const top = () => key.getBoundingClientRect().top;
         const restingTop = top();
-        const fitsStatus = () => {
-          const line = status.getBoundingClientRect();
-          for (const rect of textRects(status)) {
+        const fitsStatus = (element = status) => {
+          const line = element.getBoundingClientRect();
+          for (const rect of textRects(element)) {
             expect(rect.bottom).toBeLessThanOrEqual(line.bottom);
             expect(rect.right).toBeLessThanOrEqual(line.right);
           }
@@ -1999,9 +1999,10 @@ describe("till-app session activity", () => {
         await screen.updateComplete;
         submit.click();
         await flush(el);
-        expect(status.textContent).toContain(codeMessage("storage.disk_full"));
+        const refusal = root.querySelector(".form-message")!;
+        expect(refusal.textContent).toContain(codeMessage("storage.disk_full"));
         expect(top()).toBe(restingTop);
-        fitsStatus();
+        fitsStatus(refusal);
         await userEvent.keyboard("1234");
         await screen.updateComplete;
         submit.click();

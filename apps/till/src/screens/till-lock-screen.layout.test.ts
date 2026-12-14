@@ -59,6 +59,7 @@ it.each([
     deviceId: "paired-till",
     canChooseDevice: !withLogo,
     api: {
+      login: vi.fn().mockRejectedValue({ code: "server.internal" }),
       listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: name }]),
       getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
     } as unknown as TillApi,
@@ -84,6 +85,11 @@ it.each([
       .shadowRoot!.querySelector("till-numeric-pad")!
       .shadowRoot!.querySelector('[data-key="1"]')!
       .getBoundingClientRect().height;
+  const nameBottom = el.shadowRoot!.querySelector(".pin-heading")!.getBoundingClientRect().bottom;
+  const promptTop = el
+    .shadowRoot!.querySelector('.pin-line [role="status"]')!
+    .getBoundingClientRect().top;
+  expect(promptTop - nameBottom).toBeGreaterThanOrEqual(8);
   const fullNoticeHeight = notices();
   const fullKeyHeight = key();
   expect(bottom()).toBeGreaterThan(620);
@@ -114,6 +120,17 @@ it.each([
   await page.viewport(PHONE, 667);
   resize(667);
   expect(key()).toBe(62);
+  resize(620);
+  const restingBottom = bottom();
+  await userEvent.keyboard("1234{Enter}");
+  await expect.element(page.getByText(t("login.error"))).toBeVisible();
+  expect(el.shadowRoot!.querySelector(".form-message")).not.toBeNull();
+  expect(bottom()).toBe(restingBottom);
+  expect(bottom()).toBeLessThanOrEqual(620);
+  expect(
+    el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(620);
+  expect(key()).toBeGreaterThanOrEqual(48);
 });
 
 it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {

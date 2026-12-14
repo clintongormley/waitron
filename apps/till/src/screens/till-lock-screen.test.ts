@@ -20,6 +20,8 @@ import { catalogues } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   blurAll,
+  pageAt,
+  resetPage,
   expectChooserFaces,
   cleanupWidgets,
   mountWidget,
@@ -111,6 +113,71 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "shows a failed recovery email and the wait in the code prompt’s place in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      onTestFinished(resetPage);
+      setLocale(locale);
+      await pageAt(390, 844);
+      const api = Object.assign(stubApi(), {
+        recoverPin: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "account_action.delivery_unavailable" })
+          .mockRejectedValue({ code: "account_action.rate_limited", retryAfterSeconds: 30 }),
+      });
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api,
+        deviceId: "till",
+      });
+      await flush(el);
+      click(el, '[data-person="p1"]');
+      await el.updateComplete;
+      click(el, ".recovery-link");
+      await flush(el);
+      expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(
+        t("pin_recovery.mail_unavailable"),
+      );
+      expect(query(el, '.pin-line [role="status"]')?.textContent).toBe("");
+      expect(query(el, ".form-message")).toBeNull();
+      const keyTop = () => query(el, ".pad-wrap")!.getBoundingClientRect().top;
+      const before = keyTop();
+      click(el, ".recovery-link");
+      await flush(el);
+      expect(keyTop()).toBe(before);
+      expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(t("pin_recovery.too_many"));
+      expect(query(el, '.pin-line [aria-hidden="true"]')?.textContent).toBe("30 s");
+      expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
+    },
+  );
+
+  it("shows the wait when saving the recovered PIN is rate limited", async () => {
+    const api = Object.assign(stubApi(), {
+      recoverPin: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValue({ code: "account_action.rate_limited", retryAfterSeconds: 30 }),
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await el.updateComplete;
+    click(el, ".recovery-link");
+    await flush(el);
+    await userEvent.keyboard("024680");
+    for (const action of ["visit.next", "visit.save"] as const) {
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: t(action), exact: true }).click();
+    }
+    expect(query(el, ".form-message [aria-hidden=true]")?.textContent).toBe("30 s");
+    expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
+    expect(query(el, ".form-message")?.textContent).toContain(
+      codeMessage("account_action.rate_limited"),
+    );
+  });
+
   it.each([false, true])("recovers a PIN from the selected person (visit: %s)", async (visit) => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));
@@ -157,6 +224,8 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByText("This code is incorrect or no longer valid."))
       .toBeVisible();
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(t("pin_recovery.invalid"));
+    expect(query(el, ".email-code")?.textContent?.trim()).toBe("");
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: "Forgot PIN?" }).click();
     await expect.element(page.getByRole("button", { name: /^Send a new code in/ })).toBeDisabled();
@@ -171,6 +240,21 @@ describe("till-lock-screen", () => {
     if (visit) {
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect.element(page.getByText(t("visit.new_pin"))).toBeVisible();
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    } else {
+      await userEvent.keyboard("1358");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const mismatch = query(el, '.pin-line [role="alert"]')!;
+      expect(mismatch.textContent).toBe(t("visit.pin_mismatch"));
+      expect(getComputedStyle(mismatch).color).toBe(
+        tokenColour(el.shadowRoot!, "--wt-color-danger"),
+      );
+      expect(Number(getComputedStyle(mismatch).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
+      expect(query(el, "[data-pin-dot]")!.getBoundingClientRect().bottom).toBeLessThan(
+        query(el, ".pad-wrap")!.getBoundingClientRect().top,
+      );
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }
@@ -373,6 +457,9 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByText(t("pin.invalid"), { exact: true }), { timeout: 2000 })
       .toBeVisible();
+    expect(
+      pad.parentElement!.parentElement!.querySelectorAll("[data-wrong] [data-pin-dot]"),
+    ).toHaveLength(4);
     expect(pad.getBoundingClientRect().top).toBe(keyTop);
     for (const [digits, action] of [
       ["0123", "Siguiente"],
@@ -690,6 +777,59 @@ describe("till-lock-screen", () => {
     live.connection.stop();
   });
 
+  it.each(
+    (["light", "dark"] as const).flatMap((theme) =>
+      (
+        [
+          [390, 844],
+          [844, 390],
+          [1280, 800],
+        ] as const
+      ).map(([width, height]) => ({ theme, width, height })),
+    ),
+  )(
+    "clears wrong PIN dots on the first new digit in $theme at $width",
+    async ({ theme, width, height }) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const reducedMotion = theme === "dark";
+      const { el } = await mountWidget<TillLockScreen>(
+        "till-lock-screen",
+        {
+          api: stubApi({ login: vi.fn().mockRejectedValue({ code: "pin.invalid" }) }),
+          reducedMotion,
+        },
+        theme,
+      );
+      await flush(el);
+      click(el, 'wt-button.operator-button[data-person="p1"]');
+      await el.updateComplete;
+      await type(el, "012345");
+      const top = () => query(el, "till-numeric-pad")!.getBoundingClientRect().top;
+      const before = top();
+      click(el, ".submit");
+      await flush(el);
+      const dots = query(el, "[data-wrong]");
+      expect(dots?.querySelectorAll("[data-pin-dot]")).toHaveLength(6);
+      const alert = query(el, '.pin-line [role="alert"]')!;
+      expect(alert.textContent).toBe(t("pin.invalid"));
+      expect(getComputedStyle(alert).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger"));
+      expect(getComputedStyle(alert).color).toBe(
+        getComputedStyle(dots!.firstElementChild!).backgroundColor,
+      );
+      expect(Number(getComputedStyle(alert).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect(top()).toBe(before);
+      const shakes = dots!.getAnimations();
+      expect(shakes).toHaveLength(reducedMotion ? 0 : 1);
+      if (!reducedMotion) expect(shakes[0]!.effect!.getTiming().duration).toBe(300);
+      await type(el, "7");
+      expect(query(el, "[data-wrong]")).toBeNull();
+      expect(query(el, ".pin-dots")!.getAnimations()).toHaveLength(0);
+      expect(el.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
+      expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
+    },
+  );
+
   it("a failed live read and its recovery leave a wrong-PIN refusal alone", async () => {
     const live = liveConnectionFixture();
     const listStaff = vi.fn().mockResolvedValue([ana, ben]);
@@ -703,14 +843,17 @@ describe("till-lock-screen", () => {
     await type(el, "1234");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("pin.invalid"));
+    expect(query(el, '.pin-line [role="alert"]')!.textContent).toContain(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
     listStaff.mockRejectedValueOnce({ code: "connection.failed" });
     live.change("person_staff_roles");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("pin.invalid"));
+    expect(query(el, '.pin-line [role="alert"]')!.textContent).toContain(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
     live.change("person_staff_roles");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("pin.invalid"));
+    expect(query(el, '.pin-line [role="alert"]')!.textContent).toContain(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
     live.connection.stop();
   });
 
@@ -906,7 +1049,7 @@ describe("till-lock-screen", () => {
     click(el, ".submit");
     await flush(el);
     expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
-    expect(query(el, ".pin-countdown")!.textContent?.trim()).toBe("1 s");
+    expect(query(el, ".pin-line [aria-hidden=true]")!.textContent?.trim()).toBe("1 s");
   });
 
   it("clears selection and PIN when the named button is used", async () => {
@@ -974,13 +1117,13 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    const status = () => query(el, '.pin-status [role="status"]')?.textContent?.trim();
+    const status = () => query(el, '.pin-line [role="status"]')?.textContent?.trim();
     const submit = () =>
       query(el, "wt-button.submit") as HTMLElement & { disabled: boolean; loading: boolean };
     click(el, 'wt-button.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
-    expect(status()).toBe("");
+    expect(status()).toBe(t("login.enter_pin"));
     click(el, ".submit");
     await el.updateComplete;
     expect(status()).toBe(t("login.signing_in"));
@@ -991,7 +1134,8 @@ describe("till-lock-screen", () => {
     expect(login).toHaveBeenCalledTimes(1);
     refuse({ code: "pin.invalid" });
     await flush(el);
-    expect(status()).toBe(t("pin.invalid"));
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
     expect(submit().loading).toBe(false);
     await type(el, "1234");
     click(el, ".submit");
@@ -1258,7 +1402,7 @@ describe("till-lock-screen", () => {
       await type(el, "1234");
       click(el, ".submit");
       await flush(el);
-      expect(query(el, ".error")!.textContent).toContain(codeMessage("storage.disk_full"));
+      expect(query(el, ".form-message")!.textContent).toContain(codeMessage("storage.disk_full"));
       expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true);
       expect(loggedIn).not.toHaveBeenCalled();
     },
@@ -1281,11 +1425,11 @@ describe("till-lock-screen", () => {
     expect(query(el, "h1")?.textContent?.trim()).toBe(words?.["login.pick_operator"]);
     click(el, 'wt-button.operator-button[data-person="p1"]');
     await el.updateComplete;
-    expect(query(el, ".pin-status")?.textContent?.trim()).toBe(words?.["login.enter_pin"]);
+    expect(query(el, ".pin-line")?.textContent?.trim()).toBe(words?.["login.enter_pin"]);
     await type(el, "9999");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent?.trim()).toBe(words?.["pin.invalid"]);
+    expect(query(el, '.pin-line [role="alert"]')!.textContent?.trim()).toBe(words?.["pin.invalid"]);
     expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true); // PIN cleared → empty again
     expect(spy).not.toHaveBeenCalled();
     expect(query(el, "till-numeric-pad")).not.toBeNull(); // still on the PIN screen to retry
@@ -1307,21 +1451,21 @@ describe("till-lock-screen", () => {
       // Throttled: pad greyed (inert), submit disabled, countdown at the full window.
       expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
       expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true);
-      const status = query(el, '.pin-status [role="status"]');
+      const status = query(el, '.pin-line [role="alert"]');
       expect(status?.textContent?.trim()).toBe(t("pin.throttled"));
-      expect(query(el, '.pin-countdown[aria-hidden="true"]')?.textContent).toContain("3");
+      expect(query(el, '.pin-line [aria-hidden="true"]')?.textContent).toContain("3");
       // One second on: the countdown ticks.
       await vi.advanceTimersByTimeAsync(1000);
       await el.updateComplete;
-      expect(query(el, '.pin-status [role="status"]')).toBe(status);
+      expect(query(el, '.pin-line [role="alert"]')).toBe(status);
       expect(status?.textContent?.trim()).toBe(t("pin.throttled"));
-      expect(query(el, '.pin-countdown[aria-hidden="true"]')?.textContent).toContain("2");
+      expect(query(el, '.pin-line [aria-hidden="true"]')?.textContent).toContain("2");
       // The remaining two seconds elapse → entry is live again (pad no longer inert, PIN still typed so
       // submit re-enables) and the notice is gone.
       await vi.advanceTimersByTimeAsync(2000);
       await el.updateComplete;
       expect(query(el, ".pad-wrap[inert]")).toBeNull();
-      expect(query(el, ".pin-countdown")).toBeNull();
+      expect(query(el, ".pin-line [aria-hidden=true]")).toBeNull();
       expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -1373,7 +1517,7 @@ describe("till-lock-screen", () => {
     await type(el, "1234");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent!.trim()).toBe(t("login.error"));
+    expect(query(el, ".form-message")!.textContent!.trim()).toBe(t("login.error"));
   });
 
   it("never leaks the raw code for an unrecognised login error", async () => {
@@ -1386,7 +1530,7 @@ describe("till-lock-screen", () => {
     await type(el, "1234");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("login.error"));
+    expect(query(el, ".form-message")!.textContent).toContain(t("login.error"));
     expect(el.shadowRoot!.textContent).not.toContain("person.not_found");
   });
 
@@ -1400,7 +1544,7 @@ describe("till-lock-screen", () => {
     await type(el, "1234");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("login.error"));
+    expect(query(el, ".form-message")!.textContent).toContain(t("login.error"));
   });
 
   it("does not call login when Log in is force-clicked with fewer than four PIN digits", async () => {
@@ -1442,7 +1586,8 @@ describe("till-lock-screen", () => {
       await type(el, "12");
       refuse({ code, retryAfterSeconds: 3 });
       await flush(el);
-      expect(query(el, ".pin-display")!.textContent).toBe("●●");
+      expect(el.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(2);
+      expect(query(el, "[data-wrong]")).toBeNull();
       expect(query(el, ".pad-wrap[inert]")).toBeNull();
     },
   );
@@ -1486,7 +1631,7 @@ describe("till-lock-screen", () => {
       disabled: boolean;
       loading: boolean;
     };
-    expect(query(el, '.pin-status [role="status"]')?.textContent?.trim()).toBe("");
+    expect(query(el, '.pin-line [role="status"]')?.textContent?.trim()).toBe(t("login.enter_pin"));
     expect(submit.disabled).toBe(false);
     expect(submit.loading).toBe(false);
   });
@@ -2205,14 +2350,14 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
     return el;
   }
 
-  const dots = (el: TillLockScreen) => query(el, ".pin-display")!.textContent;
+  const dots = (el: TillLockScreen) => el.shadowRoot!.querySelectorAll("[data-pin-dot]");
 
   it("types the PIN and Enter logs in with it, leading zero kept", async () => {
     const login = vi.fn().mockResolvedValue({ personId: "p1", permissions: [], locale: null });
     const el = await pinFor(stubApi({ login }));
     await userEvent.keyboard("0123");
     await el.updateComplete;
-    expect(dots(el)).toBe("●●●●");
+    expect(dots(el)).toHaveLength(4);
     await userEvent.keyboard("{Enter}");
     await flush(el);
     expect(login).toHaveBeenCalledExactlyOnceWith("p1", "0123");
@@ -2241,10 +2386,10 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
     const el = await pinFor(stubApi());
     await userEvent.keyboard("123");
     await el.updateComplete;
-    expect(dots(el)).toBe("●●●");
+    expect(dots(el)).toHaveLength(3);
     await userEvent.keyboard("{Delete}");
     await el.updateComplete;
-    expect(dots(el)).toBe("");
+    expect(dots(el)).toHaveLength(0);
   });
 
   it("Enter twice quickly sends one login", async () => {
@@ -2275,7 +2420,7 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
     await blurAll();
     await userEvent.keyboard("5{Delete}{Enter}");
     await flush(el);
-    expect(dots(el)).toBe("●●●●");
+    expect(dots(el)).toHaveLength(4);
     expect(login).toHaveBeenCalledTimes(1);
   });
 

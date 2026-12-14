@@ -14,7 +14,12 @@ import { clockDateTime, currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { trackDialog } from "./track-dialog.js";
 import "./supervisor-override-dialog.js";
-import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
+import {
+  approverRefusal,
+  pinRefusalKey,
+  type ApproverRefusal,
+  type OverrideConfirmDetail,
+} from "./supervisor-override-dialog.js";
 
 type Override = { personId: string; pin: string };
 
@@ -56,13 +61,6 @@ type View =
     }
   | { kind: "done"; text: string }
   | { kind: "refused"; text: string; checkAgain: boolean; admin: boolean };
-
-/** An administrator's PIN refused at the confirm, by code. */
-const PIN_REFUSALS: Record<string, StringKey> = {
-  "pin.invalid": "box_time.admin_refused.pin_invalid",
-  "pin.throttled": "box_time.admin_refused.pin_throttled",
-  "authorization.not_permitted": "box_time.admin_refused.not_permitted",
-};
 
 /** The box's set and confirm refusals a person can act on, by reason. */
 const REASONS: Record<string, { key: StringKey; checkAgain: boolean }> = {
@@ -107,6 +105,9 @@ export class TillBoxTimeDialog extends LitElement {
   @state() private active = true;
   /** An administrator who signed in here: every later check carries their PIN. */
   #override?: Override;
+  #authorizers: StaffMember[] = [];
+  #beforeSignIn?: View;
+  #error: ApproverRefusal | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -171,10 +172,17 @@ export class TillBoxTimeDialog extends LitElement {
       this.dispatchEvent(new CustomEvent("box-time-done", { bubbles: true, composed: true }));
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
-      if (override !== undefined && typeof code === "string" && Object.hasOwn(PIN_REFUSALS, code)) {
+      if (override && typeof code === "string" && pinRefusalKey(code)) {
+        this.#override = undefined;
+        this.#error = { ...approverRefusal(error, override.personId), sent: override.pin.length };
+        this.admins = this.#authorizers;
+        this.view = this.#beforeSignIn!;
+        return;
+      }
+      if (override && code === "authorization.not_permitted") {
         this.view = {
           kind: "refused",
-          text: t(PIN_REFUSALS[code]!),
+          text: t("box_time.admin_refused.not_permitted"),
           checkAgain: false,
           admin: true,
         };
@@ -218,6 +226,9 @@ export class TillBoxTimeDialog extends LitElement {
   #signedIn(event: CustomEvent<OverrideConfirmDetail>): void {
     event.stopPropagation();
     if (this.admins === null) return;
+    this.#beforeSignIn ??= this.view;
+    this.#authorizers = this.admins;
+    this.#error = null;
     this.admins = null;
     this.#override = { personId: event.detail.personId, pin: event.detail.pin };
     void this.#check();
@@ -274,9 +285,11 @@ export class TillBoxTimeDialog extends LitElement {
         this.admins === null
           ? nothing
           : html`<till-supervisor-override-dialog
+              .error=${this.#error}
               .authorizers=${this.admins}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
+                this.#error = null;
                 this.admins = null;
               }}
               @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>

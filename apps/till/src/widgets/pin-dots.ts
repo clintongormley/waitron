@@ -1,29 +1,15 @@
-import { css, html, unsafeCSS } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult, type LitElement } from "lit";
+import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
-export const pinDotsStyles = css`
-  .pin-display {
-    font-size: var(--wt-menu-row-label-size);
-    color: var(--wt-color-text);
-    line-height: 1;
-    letter-spacing: var(--wt-space-4);
-    margin-inline-end: calc(-1 * var(--wt-space-4));
-  }
+export const pinCirclesStyles = css`
   .pad-wrap[inert] {
     opacity: 0.5;
   }
-`;
-
-export function pinDots(pin: string, hidden = false) {
-  return html`<span class="pin-display" aria-hidden="true" ?hidden=${hidden}
-    >${"●".repeat(pin.length)}</span
-  >`;
-}
-
-/** A PIN's dots as filled circles, one per digit, under a line kept one line tall for what went
- * wrong; a non-empty `status` fills the line and draws the dots red. A `countdown` follows the
- * words outside the alert, so a screen reader is not read each second. */
-export const pinCirclesStyles = css`
+  .pin-line [role="status"] {
+    color: var(--wt-color-text-muted);
+    font-weight: normal;
+  }
   .pin-line {
     margin: 0;
     padding-block-start: var(--wt-space-3);
@@ -45,7 +31,7 @@ export const pinCirclesStyles = css`
     padding-block: var(--wt-space-2) var(--wt-space-3);
   }
 
-  .pin-dots span {
+  .pin-dots [data-pin-dot] {
     inline-size: var(--wt-font-size-md);
     block-size: var(--wt-font-size-md);
     border: calc(2 * var(--wt-field-line-width)) solid var(--wt-color-text);
@@ -53,7 +39,7 @@ export const pinCirclesStyles = css`
     background: var(--wt-color-text);
   }
 
-  .pin-dots[data-wrong] span {
+  .pin-dots[data-wrong] [data-pin-dot] {
     border-color: var(--wt-color-danger);
     background: var(--wt-color-danger);
   }
@@ -72,15 +58,57 @@ export const pinCirclesStyles = css`
   }
 `;
 
-export function pinCircles(count: number, status: string, countdown?: string) {
-  const seconds =
-    countdown === undefined ? "" : html` <span aria-hidden="true">${countdown}</span>`;
+interface PinLine {
+  prompt?: string | TemplateResult;
+  line?: string;
+  countdown?: number;
+}
+
+export function pinCountdown(countdown: number) {
+  return countdown > 0
+    ? html` <span aria-hidden="true"
+        >${t("login.throttled").replace("{n}", String(countdown))}</span
+      >`
+    : nothing;
+}
+
+export function pinLine({ prompt = "", line = "", countdown = 0 }: PinLine) {
   return html`<p class="pin-line">
-      ${status === "" ? "" : html`<span role="alert" data-error>${status}</span>`}${seconds}
-    </p>
-    <div class="pin-dots" aria-hidden="true" ?data-wrong=${status !== ""}>
-      ${Array.from({ length: count }, () => html`<span data-pin-dot></span>`)}
+    <span role="status">${line ? "" : prompt}</span
+    >${line ? html`<span role="alert" data-error>${line}</span>` : nothing}${pinCountdown(countdown)}
+  </p>`;
+}
+
+export function pinCircles({
+  typed,
+  sent = 0,
+  ...message
+}: PinLine & { typed: number; sent?: number }) {
+  const count = message.line && !typed ? sent : typed;
+  return html`${pinLine(message)}
+    <div class="pin-dots" ?data-wrong=${Boolean(message.line)}>
+      ${Array.from({ length: count }, () => html`<span aria-hidden="true" data-pin-dot></span>`)}
     </div>`;
+}
+
+export class PinShake {
+  readonly #host: LitElement & { reducedMotion?: boolean };
+  #animation?: Animation;
+  #pending = false;
+  constructor(host: LitElement & { reducedMotion?: boolean }) {
+    this.#host = host;
+    host.addController(this);
+  }
+  shake(): void {
+    this.#pending = true;
+    this.#host.requestUpdate();
+  }
+  hostUpdated(): void {
+    if (!this.#host.renderRoot.querySelector(".pin-dots[data-wrong]")) this.#animation?.cancel();
+    else if (this.#pending)
+      this.#animation = shakePinCircles(this.#host.renderRoot, this.#host.reducedMotion);
+    this.#pending = false;
+  }
 }
 
 /** Shakes `pinCircles`' dots in `root` sideways once, unless motion is reduced; `reducedMotion`

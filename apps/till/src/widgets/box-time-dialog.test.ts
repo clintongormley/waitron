@@ -593,11 +593,33 @@ describe("till-box-time-dialog", () => {
       }
     });
 
-    it.each([
-      ["pin.invalid", en["box_time.admin_refused.pin_invalid"]],
-      ["pin.throttled", en["box_time.admin_refused.pin_throttled"]],
-      ["authorization.not_permitted", en["box_time.admin_refused.not_permitted"]],
-    ])(
+    it.each(["pin.invalid", "pin.throttled"] as const)(
+      "returns %s to the same administrator's keypad",
+      async (code) => {
+        const api = fakeApi(BOX_BEHIND, refusing({ code, retryAfterSeconds: 30 }));
+        const el = await refusedNotStartUp(api);
+        await signIn(el, "012345");
+        await press(el, "device");
+        const dialog = pinDialog(el);
+        expect(dialog?.error).toMatchObject({ code, personId: ADMIN.personId });
+        const root = dialog!.shadowRoot!;
+        expect(root.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(6);
+        expect(root.querySelector('.pin-line [role="alert"]')?.textContent).toBe(en[code]);
+        if (code === "pin.throttled") {
+          expect(root.querySelector(".pad-wrap[inert]")).not.toBeNull();
+          expect(root.querySelector(".pin-line")?.textContent).toContain("30 s");
+        } else {
+          await signIn(el, "5678");
+          expect(api.boxClockChallenge.mock.calls.at(-1)).toEqual([
+            { personId: ADMIN.personId, pin: "5678" },
+          ]);
+          expect(words(el)).toContain(clockDateTime(Date.parse(BOX_BEHIND)));
+          expect(api.boxClockConfirm).toHaveBeenCalledOnce();
+        }
+      },
+    );
+
+    it.each([["authorization.not_permitted", en["box_time.admin_refused.not_permitted"]]])(
       "shows a PIN refused at the confirm (%s) and offers the sign-in again",
       async (code, text) => {
         const api = fakeApi(BOX_BEHIND, refusing({ code }));
@@ -613,6 +635,21 @@ describe("till-box-time-dialog", () => {
         ]);
       },
     );
+
+    it("cancelling a wrong PIN does not restore an earlier permission refusal", async () => {
+      const api = fakeApi(BOX_BEHIND, refusing({ code: "pin.invalid" }));
+      api.boxClockConfirm.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+      const el = await refusedNotStartUp(api);
+      await signIn(el);
+      await press(el, "device");
+      expect(shownError(el)).toBe(en["box_time.admin_refused.not_permitted"]);
+      await press(el, "admin");
+      await signIn(el, "5678");
+      await press(el, "device");
+      pinDialog(el)!.dispatchEvent(new CustomEvent("override-cancel"));
+      await settle(el);
+      expect(shownError(el)).toBe(en["box_time.refused.not_start_up"]);
+    });
 
     it("takes one sign-in when the PIN pad answers twice", async () => {
       const api = fakeApi(BOX_BEHIND);
@@ -653,11 +690,7 @@ describe("till-box-time-dialog", () => {
     });
   });
   it("words an administrator's refused PIN as sentences naming no next step, in English and Spanish", () => {
-    const keys = [
-      "box_time.admin_refused.pin_invalid",
-      "box_time.admin_refused.pin_throttled",
-      "box_time.admin_refused.not_permitted",
-    ] as const;
+    const keys = ["box_time.admin_refused.not_permitted"] as const;
     for (const words of [en, es])
       for (const key of keys) {
         expect(words[key], key).toMatch(/\.$/);

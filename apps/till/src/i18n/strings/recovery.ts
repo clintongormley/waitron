@@ -7,6 +7,13 @@ import { offlineCatalan, offlineGalician, offlineValencian } from "../offline-st
 import type { StringKey } from "../strings.js";
 
 export const catalanRecovery = {
+  "pin_recovery.forgot": "Has oblidat el PIN?",
+  "pin_recovery.prompt": "Escriu el codi del correu",
+  "pin_recovery.resend": "Envia un codi nou",
+  "pin_recovery.resend_countdown": "Envia un codi nou d’aquí a {seconds} s",
+  "pin_recovery.invalid": "El codi és incorrecte o ja no és vàlid.",
+  "pin_recovery.mail_unavailable": "No s’ha pogut enviar el correu de recuperació.",
+  "pin_recovery.too_many": "Massa intents.",
   ...catalanBoxTimeWords,
   ...offlineCatalan,
   "trust.title": "Connecta aquest dispositiu de manera segura",
@@ -96,8 +103,6 @@ export const catalanRecovery = {
   "payments_paused.title": "Els cobraments estan en pausa",
   "payments_paused.order_open": "La comanda continua oberta.",
   "payments_paused.close": "Tanca",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecte.",
-  "box_time.admin_refused.pin_throttled": "Massa PIN incorrectes.",
   "box_time.admin_refused.not_permitted":
     "La persona que ha iniciat la sessió ja no és administradora i no pot posar en hora el servidor.",
   "box_time.refused.not_stopped": "Ja no cal comprovar l’hora del servidor.",
@@ -181,6 +186,13 @@ export const valencianRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianRecovery = {
+  "pin_recovery.forgot": "Esqueciches o PIN?",
+  "pin_recovery.prompt": "Escribe o código do correo",
+  "pin_recovery.resend": "Envía un código novo",
+  "pin_recovery.resend_countdown": "Envía un código novo en {seconds} s",
+  "pin_recovery.invalid": "O código é incorrecto ou xa non é válido.",
+  "pin_recovery.mail_unavailable": "Non se puido enviar o correo de recuperación.",
+  "pin_recovery.too_many": "Demasiados intentos.",
   ...galicianBoxTimeWords,
   ...offlineGalician,
   "trust.title": "Conecta este dispositivo de forma segura",
@@ -273,8 +285,6 @@ export const galicianRecovery = {
   "payments_paused.title": "Os cobramentos están en pausa",
   "payments_paused.order_open": "O pedido segue aberto.",
   "payments_paused.close": "Pecha",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
-  "box_time.admin_refused.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "box_time.admin_refused.not_permitted":
     "A persoa que iniciou sesión xa non é administradora e non pode poñer en hora o reloxo do servidor.",
   "box_time.refused.not_stopped": "Xa non cómpre comprobar a hora do servidor.",

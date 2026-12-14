@@ -85,27 +85,51 @@ export const tillLockScreenStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .pin-status {
-    block-size: var(--wt-till-pin-status-height);
-    flex: none;
-    margin-block-end: var(--wt-space-3);
-    line-height: 1.35;
-    color: var(--wt-color-text-muted);
-  }
-
-  .pin-status .error {
-    color: var(--wt-color-danger);
-  }
-
   .pin-screen .pin-heading {
     overflow-wrap: anywhere;
     text-align: center;
     margin-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
   }
 
-  .pin-screen .pin-status {
-    text-align: center;
-    margin-block-end: 0;
+  .pin-screen .pin-line {
+    flex: none;
+    padding-block: 0 var(--wt-field-line-width);
+    min-block-size: calc(1lh + var(--wt-field-line-width));
+    margin-block-end: calc(
+      max(0px, var(--wt-space-1) - var(--wt-till-page-bottom, 0px)) - var(--wt-field-line-width)
+    );
+  }
+
+  /* The delivery failure can wrap while the countdown fits on one line. */
+  .pin-screen .pin-line:has(+ .email-code) {
+    min-block-size: calc(2lh + var(--wt-field-line-width));
+  }
+
+  .pin-screen:has(.email-code) .recovery-back {
+    margin-block-end: var(--wt-space-1);
+  }
+
+  .pin-screen .pin-dots:has(+ .pin-notices) {
+    padding-block: 0;
+    margin-block-start: max(0px, calc(var(--wt-space-2) - var(--pin-space-reduction, 0px)));
+    min-block-size: var(--wt-font-size-md);
+  }
+
+  /* Keep the keys still even when the disk-space message wraps. */
+  .pin-refusal {
+    display: grid;
+    font-size: var(--wt-font-size-sm);
+    line-height: 1.25;
+  }
+  .pin-refusal::before,
+  .pin-refusal .form-message {
+    grid-area: 1/1;
+    padding-block-end: var(--wt-field-line-width);
+    margin: 0;
+  }
+  .pin-refusal::before {
+    content: attr(data-longest);
+    visibility: hidden;
   }
 
   .clock {

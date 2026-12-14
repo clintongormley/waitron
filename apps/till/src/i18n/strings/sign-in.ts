@@ -2,6 +2,15 @@ import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
+  "visit.pin_mismatch": "Els PIN no coincideixen.",
+  "manager_pin.choose": "{name}, tria el teu PIN",
+  "manager_pin.editor": "Configurat per {name}",
+  "manager_pin.cancel": "Cancel·la",
+  "visit.new_pin": "Introdueix el PIN nou",
+  "visit.repeat_pin": "Repeteix el PIN nou",
+  "visit.save": "Desa",
+  "visit.current_pin": "Introdueix el PIN actual",
+  "visit.next": "Següent",
   "about.title": "Quant a Waitron",
   "about.title_version": "Quant a Waitron · {version}",
   "action.back": "Enrere",
@@ -141,6 +150,15 @@ export const valencianSignInAndShell = {
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const galicianSignInAndShell = {
+  "manager_pin.choose": "{name}, escolle o teu PIN",
+  "manager_pin.editor": "Configurado por {name}",
+  "manager_pin.cancel": "Cancela",
+  "visit.current_pin": "Introduce o PIN actual",
+  "visit.new_pin": "Introduce o novo PIN",
+  "visit.repeat_pin": "Repite o novo PIN",
+  "visit.next": "Seguinte",
+  "visit.save": "Garda",
+  "visit.pin_mismatch": "Os PIN non coinciden.",
   "about.title": "Sobre Waitron",
   "about.title_version": "Sobre Waitron · {version}",
   "action.back": "Atrás",
@@ -221,7 +239,7 @@ export const galicianSignInAndShell = {
   "override.no_supervisors": "Aquí ninguén pode aprobalo.",
   "override.pick_supervisor": "Escolle quen o aproba",
   "override.pin_invalid": "PIN incorrecto.",
-  "override.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
+  "override.pin_throttled": "Demasiados PIN incorrectos.",
   "override.sheet_authorise": "Autoriza",
   "override.title": "Cómpre aprobación",
   "override.who_approves": "Quen o aproba",
@@ -229,7 +247,7 @@ export const galicianSignInAndShell = {
   "pad.clear": "Borra todo",
   "pad.decimal": "Separador decimal",
   "pin.invalid": "PIN incorrecto.",
-  "pin.throttled": "Demasiados intentos cun PIN incorrecto.",
+  "pin.throttled": "Demasiados PIN incorrectos.",
   "press_buzz.label": "Vibra ao premer un botón",
   "problem_report.title": "Comunica un problema",
   "profile.open": "Perfil",

@@ -71,7 +71,7 @@ it("Cancel with typed PIN digits leaves PIN mode at once without asking and neve
   expect(asked(app)).toBe(false);
   screen.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
   await screen.updateComplete;
-  expect(screen.shadowRoot!.querySelector(".pin-display")!.textContent).toBe("");
+  expect(screen.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
   expect(unload()).toBe(false);
   expect(login).not.toHaveBeenCalled();
 });
@@ -111,14 +111,15 @@ it("refused PIN is cleared and a throttled PIN leaves at once without changing t
   for (const key of "1234") await digit(screen, key);
   screen.shadowRoot!.querySelector<HTMLElement>(".submit")!.click();
   await expect
-    .poll(() => screen.shadowRoot!.querySelector(".error")?.textContent)
+    .poll(() => screen.shadowRoot!.querySelector('.pin-line [role="alert"]')?.textContent)
     .toContain(t("pin.invalid"));
-  expect(screen.shadowRoot!.querySelector(".pin-display")!.textContent).toBe("");
+  expect(screen.shadowRoot!.querySelectorAll("[data-wrong] [data-pin-dot]")).toHaveLength(4);
+  expect(screen.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("");
   expect(unload()).toBe(false);
   for (const key of "2345") await digit(screen, key);
   screen.shadowRoot!.querySelector<HTMLElement>(".submit")!.click();
   await expect.poll(() => screen.shadowRoot!.querySelector(".pad-wrap[inert]")).not.toBeNull();
-  expect(screen.shadowRoot!.querySelector(".pin-display")!.textContent).toBe("●●●●");
+  expect(screen.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(4);
   expect(unload()).toBe(false);
   screen.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
   await screen.updateComplete;
@@ -163,7 +164,7 @@ it("a departed login reply cannot sign in the reconnected screen", async () => {
   await new Promise((done) => setTimeout(done, 0));
   await screen.updateComplete;
   expect(app.logins).toBe(0);
-  expect(screen.shadowRoot!.querySelector(".pin-display")!.textContent).toBe("●");
+  expect(screen.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
   expect(unload()).toBe(false);
 });
 it("digits entered while a login is pending are not protected and Cancel leaves at once", async () => {

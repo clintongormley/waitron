@@ -889,6 +889,7 @@ export const en = {
   // Login / operator selection
   "login.enter_pin": "Enter your PIN",
   "pin_recovery.forgot": "Forgot PIN?",
+  "pin_recovery.too_many": "Too many attempts.",
   "pin_recovery.prompt": "Type the code from your email",
   "pin_recovery.resend": "Send a new code",
   "pin_recovery.resend_countdown": "Send a new code in {seconds}s",
@@ -3052,8 +3053,6 @@ export const en = {
   "payments_paused.title": "Payments are paused",
   "payments_paused.order_open": "The order stays open.",
   "payments_paused.close": "Close",
-  "box_time.admin_refused.pin_invalid": "Wrong PIN.",
-  "box_time.admin_refused.pin_throttled": "Too many wrong PINs.",
   "box_time.admin_refused.not_permitted":
     "The person who signed in is no longer an administrator, so they cannot set the box's clock.",
   "box_time.refused.not_stopped": "The box's clock no longer needs checking.",
@@ -3985,6 +3984,7 @@ export const es: Record<StringKey, string> = {
   "press_buzz.label": "Vibrar al pulsar un botón",
   "login.enter_pin": "Introduce tu PIN",
   "pin_recovery.forgot": "¿Has olvidado el PIN?",
+  "pin_recovery.too_many": "Demasiados intentos.",
   "pin_recovery.prompt": "Escribe el código de tu correo",
   "pin_recovery.resend": "Enviar un código nuevo",
   "pin_recovery.resend_countdown": "Enviar un código nuevo en {seconds} s",
@@ -6133,8 +6133,6 @@ export const es: Record<StringKey, string> = {
   "payments_paused.title": "Los cobros están en pausa",
   "payments_paused.order_open": "El pedido sigue abierto.",
   "payments_paused.close": "Cerrar",
-  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
-  "box_time.admin_refused.pin_throttled": "Demasiados PIN incorrectos.",
   "box_time.admin_refused.not_permitted":
     "La persona que inició sesión ya no es administradora, así que no puede ajustar el reloj del servidor.",
   "box_time.refused.not_stopped": "Ya no hace falta comprobar el reloj del servidor.",

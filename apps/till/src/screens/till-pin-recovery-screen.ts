@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-initials.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -7,19 +8,11 @@ import type { StaffMember } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CountdownController } from "../state/countdown-controller.js";
-import { pinDots } from "../widgets/pin-dots.js";
+import { pinLine, pinCircles, pinCountdown } from "../widgets/pin-dots.js";
 import { EMAIL_CODE_LENGTH, emailCodeDots } from "../widgets/till-email-code-dots.js";
 import { NewPinStep } from "../widgets/till-new-pin-step.js";
 
 const RESEND_SECONDS = 60;
-
-export function pinWaitLine(seconds: number) {
-  return seconds > 0
-    ? html`<span class="pin-countdown" aria-hidden="true"
-        >${t("login.throttled").replace("{n}", String(seconds))}</span
-      >`
-    : nothing;
-}
 
 interface RecoveryView {
   person: StaffMember;
@@ -28,6 +21,7 @@ interface RecoveryView {
   resend: CountdownController;
   resendDeadlines: Map<string, number>;
   redraw: () => void;
+  shake: () => void;
   done: (saved: boolean) => void;
 }
 
@@ -36,8 +30,10 @@ export class TillPinRecoveryScreen {
   readonly #abort = new AbortController();
   readonly #newPin: NewPinStep;
   #draft = "";
+  #sent = 0;
   #code?: string;
   #error = "";
+  #codeError = "";
   #pending?: "request" | "check" | "complete";
 
   constructor(view: RecoveryView) {
@@ -60,7 +56,7 @@ export class TillPinRecoveryScreen {
     if (step === "request" && resend.remaining > 0) return;
     const code = step === "check" ? this.#draft : this.#code;
     this.#pending = step;
-    this.#error = "";
+    this.#error = this.#codeError = "";
     if (step !== "complete") this.#draft = "";
     redraw();
     try {
@@ -78,12 +74,14 @@ export class TillPinRecoveryScreen {
         code?: string;
         retryAfterSeconds?: number;
       };
-      this.#error =
-        reason === "account_action.invalid"
-          ? t("pin_recovery.invalid")
-          : reason === "account_action.delivery_unavailable"
-            ? t("pin_recovery.mail_unavailable")
-            : codeMessage(reason ?? "server.internal");
+      if (reason === "account_action.invalid") this.#codeError = t("pin_recovery.invalid");
+      else if (step !== "complete" && reason === "account_action.rate_limited")
+        this.#codeError = t("pin_recovery.too_many");
+      else if (reason === "account_action.delivery_unavailable") {
+        const message = t("pin_recovery.mail_unavailable");
+        if (step === "complete") this.#error = message;
+        else this.#codeError = message;
+      } else this.#error = codeMessage(reason ?? "server.internal");
       if (retryAfterSeconds && retryAfterSeconds > 0) wait.start(retryAfterSeconds);
       if (step === "complete" && reason === "account_action.invalid") {
         this.#code = undefined;
@@ -98,7 +96,7 @@ export class TillPinRecoveryScreen {
 
   #type(value: string): void {
     if (this.#pending || this.#view.wait.remaining > 0) return;
-    this.#error = "";
+    this.#error = this.#codeError = "";
     this.#draft = value;
     if (this.#code === undefined && value.length === EMAIL_CODE_LENGTH) void this.#run("check");
     this.#view.redraw();
@@ -108,6 +106,10 @@ export class TillPinRecoveryScreen {
     if (this.#pending || this.#code === undefined || this.#draft.length < MIN_PIN_LENGTH) return;
     const result = this.#newPin.advance(this.#draft);
     if (result && "pin" in result) return void this.#run("complete", result.pin);
+    if (result) {
+      this.#sent = this.#draft.length;
+      this.#view.shake();
+    }
     this.#draft = "";
     this.#error = result ? t("visit.pin_mismatch") : "";
     this.#view.redraw();
@@ -145,15 +147,18 @@ export class TillPinRecoveryScreen {
         .locale=${currentLocale()}
       ></wt-initials>
       <h1 class="heading pin-heading">${person.displayName}</h1>
-      <div class="pin-status">
-        <span role="status" class=${this.#error ? "error" : nothing}
-          >${this.#error || t(prompt)}</span
-        >
-        ${codeStep ? nothing : html`<div>${pinDots(this.#draft, Boolean(this.#error))}</div>`}
-        ${pinWaitLine(wait.remaining)}
-      </div>
+      ${
+        codeStep
+          ? pinLine({ prompt: t(prompt), line: this.#codeError, countdown: wait.remaining })
+          : pinCircles({
+              typed: this.#draft.length,
+              prompt: t(prompt),
+              sent: this.#sent,
+              line: this.#newPin.repeating ? "" : this.#error,
+            })
+      }
       ${codeStep ? emailCodeDots(this.#draft) : nothing}
-      <div class="pad-wrap">
+      <div class="pad-wrap" ?inert=${wait.remaining > 0}>
         <till-numeric-pad
           mode="pin"
           .value=${this.#draft}
@@ -165,22 +170,23 @@ export class TillPinRecoveryScreen {
       </div>
       ${
         codeStep
-          ? html`<wt-button
-              class="recovery-link"
-              variant="ghost"
-              .disabled=${disabled || resend.remaining > 0}
-              @click=${() => void this.#run("request")}
-              >${resend.remaining > 0 ? fill(t("pin_recovery.resend_countdown"), { seconds: String(resend.remaining) }) : t("pin_recovery.resend")}</wt-button
-            >`
-          : html`<div class="actions">
-              <wt-button
-                variant="primary"
-                .loading=${this.#pending === "complete"}
-                .disabled=${this.#draft.length < MIN_PIN_LENGTH || disabled}
-                @click=${() => this.#next()}
-                >${t(this.#newPin.repeating ? "visit.save" : "visit.next")}</wt-button
-              >
-            </div>`
+          ? html`${formMessage(this.#error)}<wt-button
+                class="recovery-link"
+                variant="ghost"
+                .disabled=${disabled || resend.remaining > 0}
+                @click=${() => void this.#run("request")}
+                >${resend.remaining > 0 ? fill(t("pin_recovery.resend_countdown"), { seconds: String(resend.remaining) }) : t("pin_recovery.resend")}</wt-button
+              >`
+          : html`${this.#newPin.repeating && this.#error ? formMessage(html`${this.#error}${pinCountdown(wait.remaining)}`) : nothing}
+              <div class="actions">
+                <wt-button
+                  variant="primary"
+                  .loading=${this.#pending === "complete"}
+                  .disabled=${this.#draft.length < MIN_PIN_LENGTH || disabled}
+                  @click=${() => this.#next()}
+                  >${t(this.#newPin.repeating ? "visit.save" : "visit.next")}</wt-button
+                >
+              </div>`
       }
     `;
   }

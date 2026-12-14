@@ -736,7 +736,11 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. `pinCircles(count, status, countdown?)` with `pinCirclesStyles` draws them as 14 px circles 18 px apart under a line kept one line tall, with less space round the two on a phone held sideways so two key rows fit under them in a sheet; a non-empty `status` fills that line in bold red, inside an alert, and turns the dots red. A `countdown`, such as a wait's "30 s", follows the words on that line outside the alert and hidden from screen readers, so they are not read out each second. `shakePinCircles(root, reducedMotion?)` shakes them sideways once for 300 ms, unless motion is reduced, and returns that shake (none under reduced motion) so the caller can cancel it when the line clears. The manager's approval PIN uses them. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
+On a till PIN step, include `pinCirclesStyles` and call `pinCircles({ typed, sent, prompt, line, countdown })` above the keypad. Pass digit counts for `typed` and `sent`. A wrong PIN replaces the prompt with `line` as an alert and turns the circles red. If you cleared the entry, the circles still show how many digits you sent. Pass the seconds left as `countdown`. They appear beside the alert, hidden from screen readers. Use `pinLine({ prompt, line, countdown })` alone above the email code boxes. When Save has its own refusal, put `pinCountdown(seconds)` beside the message above Save.
+
+Create `new PinShake(this)` once on the host and call its `shake()` for each wrong PIN. The dots shake for 300 ms unless motion is reduced. Typing clears the refusal and stops the shake. When two new PINs differ, call `shake()`, pass the message as `line` and use the length of the second entry for `sent`.
+
+On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
 
 For two entries of a new PIN, use `NewPinStep` from `apps/till/src/widgets/till-new-pin-step.ts`.
 Pass the host's redraw callback and call `advance(draft)` on Next or Save. Use `repeating` to choose

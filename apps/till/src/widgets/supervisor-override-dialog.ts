@@ -11,7 +11,7 @@ import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
-import { pinCircles, pinCirclesStyles, shakePinCircles } from "./pin-dots.js";
+import { pinCircles, pinCirclesStyles, PinShake } from "./pin-dots.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
@@ -28,6 +28,7 @@ export interface OverrideConfirmDetail {
 /** An approver's PIN refused, naming the approver whose PIN was sent: an answer that arrives after
  * the person moved on to another approver must not show, or lock, under that other one. */
 export interface ApproverRefusal {
+  sent?: number;
   code: string;
   personId: string;
   /** Only on `pin.throttled`: how long the server makes this approver wait. */
@@ -97,10 +98,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
       .prompt {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-text-muted);
-      }
-
-      .pad-wrap[inert] {
-        opacity: 0.5;
       }
 
       .approval-window::part(body) {
@@ -297,12 +294,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  #shake?: Animation;
+  readonly #shake = new PinShake(this);
 
   override updated(changed: PropertyValues): void {
     this.coverUnderlay?.(this.active);
     this.#watchListClosing();
-    if (this.#pinLine() === "") this.#shake?.cancel();
     if (changed.has("error") && this.error !== null) void this.#afterRefusal();
   }
 
@@ -348,7 +344,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     )
       this.#focusEntry();
     if (this.#refusalFor(this.selected) === null) return;
-    if (this.#pinLine() !== "") this.#shake = shakePinCircles(this.renderRoot, this.reducedMotion);
+    if (this.#pinLine() !== "") this.#shake.shake();
     if (this.#wait.remaining === 0) this.#showDots();
     this.#uncutKeys();
     this.#showWhoApproves();
@@ -453,9 +449,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
-      if (this.step && this.selected === undefined && this.error !== null) {
+      if (this.selected === undefined && this.error !== null) {
         this.selected = this.authorizers.find(({ personId }) => personId === this.error!.personId);
-        this.sent = MIN_PIN_LENGTH;
+        this.sent = this.error.sent ?? MIN_PIN_LENGTH;
       }
       this.dismissed = false;
       this.#wait.stop();
@@ -659,11 +655,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   #renderDots() {
     const line = this.#pinLine();
     const seconds = this.#wait.remaining;
-    return pinCircles(
-      line !== "" && this.pin === "" ? this.sent : this.pin.length,
-      line,
-      seconds > 0 ? t("login.throttled").replace("{n}", String(seconds)) : undefined,
-    );
+    return pinCircles({ typed: this.pin.length, sent: this.sent, line, countdown: seconds });
   }
 
   #renderStep() {
