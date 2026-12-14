@@ -1098,11 +1098,11 @@ it("keeps direct Send available when the automatic station question fails", asyn
  * A floor read from what the draft server holds when it is asked, and saves that answer late, so a
  * floor read made before a save lands shows no unsent-order mark.
  */
-function lateSaveLiveFloor() {
+function lateSaveLiveFloor(table4Changes: Partial<TableState> = {}) {
   const save = server.saveDraft.getMockImplementation()!;
   return {
     getTablesState: vi.fn(async () =>
-      [table4, table7].map((each) => ({
+      [{ ...table4, ...table4Changes }, table7].map((each) => ({
         ...each,
         party: {
           ...each.party!,
@@ -1373,6 +1373,28 @@ describe("till-app: a table's draft is kept on the server", () => {
     floor(el)!
       .shadowRoot!.querySelector<HTMLElement>('[data-job-table="t4"][data-job="not-sent"] button')!
       .click();
+    await flush(el);
+
+    expect(tableOrder(el)!.orderId).toBe("wo-check");
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
+  it("reopens the person's unsent dishes on a second bill when a late dish leads the table's row", async () => {
+    const { el } = await mountApp({
+      ...lateSaveLiveFloor({ timingBand: "overdue" }),
+      getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+    });
+    const order = await openTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    await tap(el, "Beer");
+    await back(el);
+    await settle(el);
+    const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-job-table="t4"]')!;
+    expect(row.dataset["job"]).toBe("overdue");
+    expect(row.querySelector('.floor-job-marks wt-icon[name="floor-unsent"]')).not.toBeNull();
+
+    row.querySelector<HTMLElement>("button.floor-job-open")!.click();
     await flush(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-check");

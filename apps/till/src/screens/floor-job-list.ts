@@ -134,14 +134,15 @@ function tableRow(
   button: TemplateResult | typeof nothing,
 ): TemplateResult {
   const { table, kind, name, marks } = job;
+  const notSent = kind === "not-sent" || marks.some(({ icon }) => icon === "floor-unsent");
   return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
     <button
       class="floor-job-open floor-job-table"
       data-floor-table=${table.id}
-      ?data-floor-draft=${kind === "not-sent"}
+      ?data-floor-draft=${notSent}
       type="button"
       aria-disabled=${actions.offline ? "true" : nothing}
-      @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
+      @click=${() => actions.open(table, notSent ? { draft: true } : undefined)}
     >
       <span class="floor-job-name">${name}</span>
       <span class="floor-job-words">${jobWords(job)}</span
