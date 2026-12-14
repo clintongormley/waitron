@@ -1285,6 +1285,15 @@ spread into the bill read in one line; move an existing helper out of `parties.t
 
 - [ ] **Steps:** failing read test for each field → run → implement → pass → commit `-s`.
 
+**As built (2026-12-14, PR 2a-iii):** the four fields are added by `readTillPartyBills`
+(`apps/server/src/till-party-bills.ts`, from `apps/server/src/party-bill-reopen.ts`), not by
+`parties.ts`: the read needs the clock, fiscal backend and trading context that `readPartyBills` does
+not have; `parties.ts` is unchanged. `changedSinceLastClose` runs the close's own computation inside a
+savepoint that is always rolled back (`withWriteUndone`). The three booleans are optional on the
+till's `PartyBill` until Task 3.1 makes them required (required, they break 41 till fixtures). Task
+2a.5 also refuses Pay later, taking a booking's payment off, Split a table moving single dishes,
+Finish table and an unpaid departure (through `closeParty`) on a reopened bill, found by Step 0.
+
 **PR 2a-iii done when:** the tests of Tasks 2a.5–2a.6 pass; the PR body holds Step 0's list; the
 golden huella and inmutabilidad tests pass unedited; full review wave.
 
@@ -1336,6 +1345,12 @@ after 2a-iii and the owner's answer on point 14's fallback (Task 2b.5), and 2b-i
 
 - [ ] **Steps:** rewrite the expected filings test-first (each change named in the PR body under
   "Changed test checks"), run → FAIL, implement, pass, commit `-s`.
+
+- **Found building PR 2a-iii (2026-12-14):** after a reopened bill closes again unpaid (by Print),
+  today's `reopenIfPrinted` copies a dish taken wholly off it (kept at price 0) without its
+  `sale_line_dishes` link, so the copy stays open holding that dish at €0.00 after the chosen dishes
+  are paid. This task's tests include a dish taken wholly off on such a bill: it is not offered, not
+  moved, and leaves no bill behind.
 
 ### Task 2b.3: the day close closes reopened bills
 
