@@ -658,6 +658,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este cobro no puede emitir una factura completa.",
     "ca-ES": "No es pot emetre una factura completa per aquest pagament.",
     "ca-ES-valencia": "No es pot emetre una factura completa per a este pagament.",
+    "gl-ES": "Este pagamento non pode emitir unha factura completa.",
   },
   "receipt.not_printed": {
     en: "The original has not finished printing.",
@@ -753,12 +754,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Ja no es pot canviar el tipus de factura del compte: el tiquet ja s’ha emès o el compte amb factura completa ja té un pagament.",
     "ca-ES-valencia":
       "Ja no es pot canviar el tipus de factura del compte: el tiquet ja s’ha emés o el compte amb factura completa ja té un pagament.",
+    "gl-ES":
+      "Xa non se pode cambiar o tipo de factura desta conta. Xa se emitiu o tícket ou xa se cobrou un pagamento cunha factura completa seleccionada.",
   },
   "invoice.choice_changed": {
     en: "This bill's invoice has changed, so nothing was taken or printed.",
     es: "La factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada.",
     "ca-ES": "La factura del compte ha canviat. No s’ha cobrat ni imprès res.",
     "ca-ES-valencia": "La factura del compte ha canviat. No s’ha cobrat ni imprés res.",
+    "gl-ES": "Cambiou a factura da conta. Non se cobrou nin se imprimiu nada.",
   },
   "invoice_correction.not_settled": {
     en: "This bill is not fully paid yet, so dishes or goodwill cannot be refunded from its receipt.",
@@ -934,6 +938,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta ya está lista para cobrar, así que no se puede cambiar.",
     "ca-ES": "El compte està a punt per cobrar i ja no es pot canviar.",
     "ca-ES-valencia": "El compte està a punt per a cobrar i ja no es pot canviar.",
+    "gl-ES": "Esta conta xa está lista para cobrar e non se pode cambiar.",
   },
   "working_order.not_open": {
     en: "This bill is no longer open: it has been presented, paid or discarded",
@@ -1000,38 +1005,45 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill has nothing paid over what it comes to.",
     es: "Esta cuenta no tiene nada pagado de más.",
     "ca-ES": "Al compte no hi ha cap import pagat de més.",
+    "gl-ES": "Nesta conta non se pagou nada de máis.",
   },
   "bill.overpaid_changed": {
     en: "What this bill was paid over its total has changed.",
     es: "Lo pagado de más en esta cuenta ha cambiado.",
     "ca-ES": "L’import pagat de més ha canviat.",
+    "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
   },
   "bill.tip_changed": {
     en: "What this bill's card payments can keep as a tip has changed.",
     es: "Lo que los pagos con tarjeta de esta cuenta pueden dejar de propina ha cambiado.",
     "ca-ES":
       "Ha canviat l’import que els pagaments amb targeta del compte poden deixar de propina.",
+    "gl-ES": "Cambiou a propina que se pode conservar dos pagamentos con tarxeta desta conta.",
   },
   "bill.overpaid": {
     en: "This bill has been paid more than it comes to.",
     es: "Esta cuenta se ha pagado de más.",
     "ca-ES": "S’ha pagat més que el total del compte.",
+    "gl-ES": "Nesta conta pagouse de máis.",
   },
   "bill.tip_needs_a_sale": {
     en: "This bill comes to nothing, so there is no sale to tip on.",
     es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
     "ca-ES": "El compte suma zero i no hi ha cap venda a la qual afegir una propina.",
+    "gl-ES": "O total desta conta é cero. Non hai venda á que engadir unha propina.",
   },
   "bill.tip_needs_card": {
     en: "This bill has no card payment that can take a tip.",
     es: "Esta cuenta no tiene ningún pago con tarjeta que pueda llevar propina.",
     "ca-ES": "El compte no té cap pagament amb targeta que admeti una propina.",
     "ca-ES-valencia": "El compte no té cap pagament amb targeta que admeta una propina.",
+    "gl-ES": "Esta conta non ten ningún pagamento con tarxeta que admita propina.",
   },
   "bill.tip_not_allowed_on_excess": {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
     "ca-ES": "L’establiment no accepta propines.",
+    "gl-ES": "Este local non acepta propinas.",
   },
   "bill.left_unpaid": {
     en: "This bill was recorded as left unpaid: its guests have gone",
@@ -1106,38 +1118,45 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits.",
     "ca-ES-valencia":
       "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits.",
+    "gl-ES": "Hai pratos sen marcar como servidos e non se imprimiu a conta.",
   },
   "meal_end.already_issued": {
     en: "This bill already has its receipt.",
     es: "Esta cuenta ya tiene su ticket.",
     "ca-ES": "Aquest compte ja té un tiquet.",
     "ca-ES-valencia": "Este compte ja té un tiquet.",
+    "gl-ES": "Esta conta xa ten tícket.",
   },
   "meal_end.no_printer": {
     en: "This device has no receipt printer.",
     es: "Este dispositivo no tiene impresora de tickets.",
     "ca-ES": "Aquest dispositiu no té cap impressora de tiquets.",
     "ca-ES-valencia": "Este dispositiu no té cap impressora de tiquets.",
+    "gl-ES": "Este dispositivo non ten impresora de tíckets.",
   },
   "meal_end.delivery_unavailable": {
     en: "This full invoice cannot go where it was chosen to go.",
     es: "Esta factura completa no puede ir adonde se eligió.",
     "ca-ES": "No es pot enviar la factura completa pel mitjà seleccionat.",
+    "gl-ES": "Non se pode enviar a factura completa polo medio escollido.",
   },
   "bill.nothing_outstanding": {
     en: "Nothing is left to pay on this bill.",
     es: "No queda nada por pagar en esta cuenta.",
     "ca-ES": "No queda res per pagar en el compte.",
+    "gl-ES": "Non queda nada por pagar nesta conta.",
   },
   "bill.tip_not_allowed": {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
     "ca-ES": "L’establiment no accepta propines.",
+    "gl-ES": "Este local non acepta propinas.",
   },
   "bill.allocation_changed": {
     en: "The bill changed while you were paying.",
     es: "La cuenta ha cambiado mientras cobrabas.",
     "ca-ES": "El compte ha canviat durant el cobrament.",
+    "gl-ES": "A conta cambiou mentres cobrabas.",
   },
   "bill.payment_not_found": {
     en: "That payment is no longer on this bill.",
@@ -1214,21 +1233,25 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This booking's payment is no longer waiting.",
     es: "El pago de esta reserva ya no está pendiente.",
     "ca-ES": "El pagament de la reserva ja no està pendent.",
+    "gl-ES": "O pagamento desta reserva xa non está pendente.",
   },
   "advance.exceeds_bill": {
     en: "The booking's payment ({advances}) is more than this bill ({mealTotal}).",
     es: "El pago de la reserva ({advances}) es mayor que esta cuenta ({mealTotal}).",
     "ca-ES": "El pagament de la reserva ({advances}) supera l’import del compte ({mealTotal}).",
+    "gl-ES": "O pagamento da reserva ({advances}) supera o importe desta conta ({mealTotal}).",
   },
   "advance.keep_changed": {
     en: "What stays on the booking's payment has changed.",
     es: "Lo que queda en el pago de la reserva ha cambiado.",
     "ca-ES": "L’import que queda al pagament de la reserva ha canviat.",
+    "gl-ES": "Cambiou o importe que queda no pagamento da reserva.",
   },
   "advance.party_bill_open": {
     en: "Another bill of this table is still open.",
     es: "Otra cuenta de esta mesa sigue abierta.",
     "ca-ES": "Encara hi ha un altre compte obert a la taula.",
+    "gl-ES": "Hai outra conta aberta nesta mesa.",
   },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
@@ -1237,6 +1260,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "No es pot emetre el tiquet mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
     "ca-ES-valencia":
       "No es pot emetre el tiquet mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
+    "gl-ES":
+      "Non se pode emitir o tícket mentres haxa unha devolución en curso do pagamento á conta{invoiceNumber}.",
   },
   "tender.refund_unavailable": {
     en: "This payment cannot be refunded here.",
@@ -1282,16 +1307,19 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
     "ca-ES":
       "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments.",
+    "gl-ES": "Unha devolución con tarxeta desta conta segue á espera do provedor de pagamentos.",
   },
   "reader.not_found": {
     en: "This device has no card reader it can use.",
     es: "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
     "ca-ES": "El dispositiu no té cap lector de targetes disponible.",
+    "gl-ES": "Este dispositivo non ten ningún lector de tarxetas que poida usar.",
   },
   "reader.provider_disconnected": {
     en: "The card reader's payment provider is not connected.",
     es: "El proveedor de pagos del lector no está conectado.",
     "ca-ES": "El proveïdor de pagaments del lector no està connectat.",
+    "gl-ES": "O provedor de pagamentos do lector de tarxetas non está conectado.",
   },
   "order.payment_in_flight": {
     en: "This order already has a card payment in progress.",
@@ -1639,18 +1667,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Otro dispositivo tiene ahora ese hardware.",
     "ca-ES": "Un altre dispositiu té ara aquest equipament.",
     "ca-ES-valencia": "Un altre dispositiu té ara eixe equipament.",
+    "gl-ES": "Agora ten ese equipo outro dispositivo.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",
     es: "Este dispositivo ya no tiene ese lector de tarjetas. No se ha cobrado ninguna tarjeta.",
     "ca-ES": "El dispositiu ja no té aquest lector. No s’ha fet cap cobrament amb targeta.",
     "ca-ES-valencia": "El dispositiu ja no té eixe lector. No s’ha fet cap cobrament amb targeta.",
+    "gl-ES": "Este dispositivo xa non ten ese lector de tarxetas. Non se cobrou nada.",
   },
   "reader.payment_in_progress": {
     en: "Another device is taking a card payment on that reader.",
     es: "Otro dispositivo está cobrando con tarjeta en ese lector.",
     "ca-ES": "Un altre dispositiu està cobrant amb aquest lector.",
     "ca-ES-valencia": "Un altre dispositiu està cobrant amb eixe lector.",
+    "gl-ES": "Outro dispositivo está a cobrar con tarxeta nese lector.",
   },
   "device_profile.not_approved": {
     en: "This device can no longer switch to that profile.",
@@ -1670,12 +1701,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "A card payment on this device is still in progress.",
     es: "Hay un pago con tarjeta en curso en este dispositivo.",
     "ca-ES": "Hi ha un pagament amb targeta en curs en el dispositiu.",
+    "gl-ES": "Hai un pagamento con tarxeta en curso neste dispositivo.",
   },
   "device.profile_changed": {
     en: "This device switched to another profile while the payment was starting. No card was charged.",
     es: "Este dispositivo cambió de perfil mientras se iniciaba el cobro. No se ha cobrado nada en la tarjeta.",
     "ca-ES":
       "El dispositiu ha canviat de perfil a l’inici del cobrament. No s’ha fet cap cobrament amb targeta.",
+    "gl-ES": "O dispositivo cambiou de perfil mentres se iniciaba o pagamento. Non se cobrou nada.",
   },
   // A fault in Waitron: thrown only when an order has no service record, or a sale has no receipt
   // header naming a department; a zone without a live department is refused as
@@ -1692,6 +1725,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This device does not take cash.",
     es: "Este dispositivo no cobra en efectivo.",
     "ca-ES": "El dispositiu no cobra en efectiu.",
+    "gl-ES": "Este dispositivo non cobra en efectivo.",
   },
   "device.name_taken": {
     en: "An active device here already has that name.",
@@ -1805,6 +1839,8 @@ const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText>
       "No es pot cobrar amb el lector mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
     "ca-ES-valencia":
       "No es pot cobrar amb el lector mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
+    "gl-ES":
+      "Non se pode cobrar co lector mentres haxa unha devolución en curso do pagamento á conta{invoiceNumber}.",
   },
 };
 

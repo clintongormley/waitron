@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import "./pay-invoice-line.js";
 import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -119,6 +119,14 @@ describe("with a full invoice set up", () => {
     );
     expect(change!.textContent!.trim()).toBe(es["invoice.pay_change"]);
     expect(receipt!.textContent!.trim()).toBe(es["invoice.choose_receipt"]);
+  });
+
+  it("shows the chosen invoice destination in Galician", async () => {
+    setLocale("gl-ES");
+    const address = "ana@example.com";
+    const { text } = await mount({ ...office, delivery: { by: "email", address } });
+    const destination = fill(t("invoice.pay_emailed_to"), { address });
+    expect(text()?.trim()).toBe(`${t("invoice.full")} · ${office.name} ${destination}`);
   });
 
   it("passes focus to Change, and to the link with no invoice", async () => {

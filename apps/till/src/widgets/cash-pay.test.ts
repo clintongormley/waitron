@@ -101,6 +101,28 @@ describe("CashPayHost's check of the cash chosen", () => {
     }
   });
 
+  it("shows the Cash screen and a short payment in Galician", async () => {
+    const previous = currentLocale();
+    setLocale("gl-ES");
+    try {
+      const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
+      el.cash.open(undefined);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("wt-amount-block [slot=label]")?.textContent).toBe(
+        t("bill_pay.quiet_amount"),
+      );
+      const amount = el.shadowRoot!.querySelector("[data-quiet-pay-amount]");
+      expect(amount?.textContent?.replace(/\s/g, " ")).toBe("80,52 €");
+      expect(el.shadowRoot!.querySelector(".cash-tiles")?.getAttribute("aria-label")).toBe(
+        t("bill_pay.tendered"),
+      );
+      await typeCash(el, "50");
+      expect(el.cash.check("80.52").error).toBe(t("bill_pay.tendered_short"));
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("a host that does not take cash now is never ready, though it still shows the change", async () => {
     const cash = await withCash("90");
     expect(cash.check("80.52", false)).toEqual({

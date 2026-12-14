@@ -189,6 +189,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_link": "Máis información na guía",
     "help.guide_title": "Guía",
     "help.guide_close": "Pecha",
+    "help.payment":
+      "Escolle un importe, unha parte igual, uns pratos ou todo o que queda por pagar. Nunha mesa, «Divide en partes iguais» axusta o número de comensais con − e +. No Mostrador, pregunta cantas persoas quedan por pagar. Despois dun pagamento parcial, pasa ao seguinte comensal.",
     "help.floor.tables_map":
       "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota» ou «Pasa pola mesa», toca «Adía 5 min» nos detalles para volver máis tarde. En «Pasa pola mesa», toca «Revisada» cando xa viches os comensais.",
     "help.floor.tables_map_view":
