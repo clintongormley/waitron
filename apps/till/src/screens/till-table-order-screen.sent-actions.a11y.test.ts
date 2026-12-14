@@ -51,7 +51,7 @@ const line: TabLine = {
 
 describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
   describe.each(["light", "dark"] as const)("%s", (theme) => {
-    it.each([390, 1280])("opens native held and served menus at %i", async (width) => {
+    it.each([390, 1280])("opens held and served dish sheets at %i", async (width) => {
       await page.viewport(width, 1000);
       expect(window.innerWidth).toBe(width);
       setLocale(locale);
@@ -82,10 +82,7 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
           "li[data-open] [data-sent-more]",
         )!;
         await more.updateComplete;
-        const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-        expect(
-          more.shadowRoot!.querySelector("wt-icon")!.shadowRoot!.querySelector("svg"),
-        ).not.toBeNull();
+        const trigger = more.querySelector<HTMLButtonElement>("[slot=opener]")!;
         const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
         expect(popup.matches(":popover-open")).toBe(true);
         expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -97,8 +94,8 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
         ).toEqual(
           kind === "held"
             ? locale === "es"
-              ? ["Marchar ya", "Descuento…", "Cambiar de estación…", "Cancelar…"]
-              : ["Fire now", "Discount…", "Move to station…", "Cancel…"]
+              ? ["Descuento…", "Cambiar de estación…", "Cancelar…"]
+              : ["Discount…", "Move to station…", "Cancel…"]
             : locale === "es"
               ? ["Deshacer servido", "Cancelar…"]
               : ["Undo served", "Cancel…"],

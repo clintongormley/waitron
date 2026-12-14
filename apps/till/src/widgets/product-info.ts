@@ -15,7 +15,7 @@ import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js"
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-export function dishFacts(product: TillProduct) {
+export function dishFacts(product: TillProduct, heading = "", price = "", state = "") {
   const { allergens } = product;
   const description = descriptionFor(product.description ?? {}, "").trim();
   const status =
@@ -25,6 +25,8 @@ export function dishFacts(product: TillProduct) {
         ? t("allergens.as_served_none")
         : undefined;
   return html`<wt-dish-facts
+    .heading=${heading}
+    .price=${price}
     .nutrition=${
       {
         allergens: allergens ?? {},
@@ -34,7 +36,7 @@ export function dishFacts(product: TillProduct) {
         dietary: t("product_info.dietary"),
       } satisfies DishNutrition
     }
-    >${description ? html`<p data-description>${description}</p>` : nothing}${
+    >${state ? html`<span>${state}</span>` : nothing}${description ? html`<p data-description>${description}</p>` : nothing}${
       status === undefined ? nothing : html`<p slot="nutrition-status">${status}</p>`
     }</wt-dish-facts
   >`;

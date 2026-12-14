@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -11,7 +12,7 @@ import {
   pressTick,
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
-import { en, es } from "../i18n/strings.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -76,8 +77,16 @@ const stepper = (el: TillTableOrderScreen, index: number) =>
   controls(el, index)?.querySelector<WtStepper>("wt-stepper") ?? null;
 const step = (el: TillTableOrderScreen, index: number, delta: -1 | 1) =>
   stepper(el, index)!.shadowRoot!.querySelector<HTMLButtonElement>(`[data-step="${delta}"]`)!;
-const bin = (el: TillTableOrderScreen, index: number) =>
-  stepper(el, index)!.shadowRoot!.querySelector<HTMLButtonElement>("[data-remove]");
+const sheet = (el: TillTableOrderScreen, index: number) =>
+  row(el, index).closest("wt-row-actions")!;
+const sheetBody = (el: TillTableOrderScreen, index: number) =>
+  actionSheetPart(sheet(el, index).shadowRoot!);
+const removeRow = (el: TillTableOrderScreen, index: number) =>
+  controls(el, index)!.querySelector<HTMLButtonElement>("[data-draft-open-remove]")!;
+async function closeDishSheet(el: TillTableOrderScreen, index: number) {
+  sheet(el, index).hide();
+  await vi.waitFor(() => expect(controls(el, index)).toBeNull());
+}
 const options = (el: TillTableOrderScreen, index: number) =>
   controls(el, index)!.querySelector<HTMLButtonElement>("[data-draft-open-options]")!;
 const note = (el: TillTableOrderScreen, index: number) =>
@@ -89,6 +98,7 @@ async function tapRow(el: TillTableOrderScreen, index: number) {
   await userEvent.click(row(el, index));
   await settled(el);
   await stepper(el, index)?.updateComplete;
+  if (controls(el, index) !== null) await slidIn(sheetBody(el, index));
 }
 
 it("opens a draft dish in a sheet when staff tap the row", async () => {
@@ -130,35 +140,32 @@ it("does not offer a course field when Options opens for a dish with a course", 
   expect(details.renderRoot.querySelector('wt-combobox[name="course"]')).toBeNull();
 });
 
-it("a tap opens the row in place with a stepper, Options and Note, and a second tap closes it", async () => {
+it("shows the draft controls in the dish sheet and returns focus to the dish when closed", async () => {
   const { el } = await open();
-  expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
   expect(controls(el, 0)).toBeNull();
   await tapRow(el, 0);
-  const entry = row(el, 0).closest(".entry")!;
-  expect(entry.hasAttribute("data-open")).toBe(true);
-  expect(row(el, 0).getAttribute("aria-expanded")).toBe("true");
+  expect(sheet(el, 0).hasAttribute("data-open")).toBe(true);
   expect(controls(el, 0)!.slot).toBe("opened-0");
   expect(controls(el, 0)!.assignedSlot?.name).toBe("opened-0");
   expect(stepper(el, 0)!.value).toBe(2);
-  expect(options(el, 0).textContent!.trim()).toBe("Options");
-  expect(note(el, 0).textContent!.trim()).toBe("Note");
+  expect(options(el, 0).querySelector("wt-menu-row")?.label).toBe("Options");
+  expect(note(el, 0).querySelector("wt-menu-row")?.label).toBe("Note");
   expect(picker(el, 0)).toBeNull();
-  await tapRow(el, 0);
-  expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
-  expect(row(el, 0).closest(".entry")!.hasAttribute("data-open")).toBe(false);
-  expect(controls(el, 0)).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(controls(el, 0)).toBeNull());
   expect(picker(el, 0)).toBeNull();
+  expect(basketOf(el, 0).shadowRoot!.activeElement).toBe(row(el, 0));
 });
 
-it("opening another row closes the first", async () => {
+it("opens just the newly tapped dish after leaving the first sheet", async () => {
   const { el } = await open();
   await tapRow(el, 0);
+  await closeDishSheet(el, 0);
   await tapRow(el, 1);
   expect(controls(el, 0)).toBeNull();
-  expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
+  expect(sheet(el, 0).hasAttribute("data-open")).toBe(false);
   expect(controls(el, 1)).not.toBeNull();
-  expect(row(el, 1).getAttribute("aria-expanded")).toBe("true");
+  expect(sheet(el, 1).hasAttribute("data-open")).toBe(true);
 });
 
 it("+ and − change the dish's count, its row's price and the order total at once, leaving the draft unsaved", async () => {
@@ -184,31 +191,24 @@ it("+ and − change the dish's count, its row's price and the order total at on
   expect(draft.lines[0]!.quantity).toBe("1");
   expect(price()).toBe("€3.00");
   expect(total()).toBe("€6.00");
-  expect(stepper(el, 0)!.shadowRoot!.querySelector('[data-step="-1"]')).toBeNull();
-  expect(bin(el, 0)!.disabled).toBe(false);
+  expect(step(el, 0, -1).disabled).toBe(false);
   expect(step(el, 0, 1).disabled).toBe(false);
   expect(controls(el, 0)).not.toBeNull();
 });
 
-describe("the bin in −'s place at a count of 1", () => {
-  it("is named Remove <dish>; a row of 2 has − instead", async () => {
-    const { el } = await open();
-    await tapRow(el, 1);
-    expect(bin(el, 1)!.getAttribute("aria-label")).toBe("Remove Flan");
-    await tapRow(el, 0);
-    expect(bin(el, 0)).toBeNull();
-    expect(step(el, 0, -1).disabled).toBe(false);
-    expect(step(el, 0, -1).getAttribute("aria-label")).toBe("Decrease Beer");
-  });
-
-  it("is named in Spanish", async () => {
+describe("removing a draft dish from its sheet", () => {
+  it("names the removal question in Spanish and Back returns to the dish", async () => {
     setLocale("es");
     const { el } = await open();
     await tapRow(el, 1);
-    expect(es["action.remove_named"]).not.toBe(en["action.remove_named"]);
-    expect(bin(el, 1)!.getAttribute("aria-label")).toBe(
-      fill(es["action.remove_named"], { label: "Flan" }),
-    );
+    await userEvent.click(step(el, 1, -1));
+    await settled(el);
+    const pane = controls(el, 1)!;
+    expect(pane.textContent).toContain(fill(es["action.remove_named"], { label: "Flan" }));
+    await userEvent.click(pane.querySelector("[data-sent-change-back]")!);
+    await settled(el);
+    expect(stepper(el, 1)?.value).toBe(1);
+    expect(sheet(el, 1).hasAttribute("data-open")).toBe(true);
   });
 
   it("removes the dish as the selection foot's bin does: focus moves to the order's heading", async () => {
@@ -239,7 +239,7 @@ describe("the bin in −'s place at a count of 1", () => {
     // Cancel ends selecting; at rest a tap opens the unticked row and its bin removes the dish.
     await cancelSelecting(el);
     await tapRow(el, 1);
-    await userEvent.click(bin(el, 1)!);
+    await userEvent.click(removeRow(el, 1));
     await settled(el);
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
     expect(draft.dirty).toBe(true);
@@ -248,10 +248,12 @@ describe("the bin in −'s place at a count of 1", () => {
     expect(el.shadowRoot!.activeElement?.id).toBe("draft-title");
   });
 
-  it("a bin pressed after the count rose to 2, before the redraw, leaves the dish", async () => {
+  it("a last-portion confirmation pressed after the count rises to 2 leaves the dish", async () => {
     const { el, draft } = await open();
     await tapRow(el, 1);
-    const shown = bin(el, 1)!;
+    await userEvent.click(step(el, 1, -1));
+    await settled(el);
+    const shown = controls(el, 1)!.querySelector<HTMLElement>("[data-draft-remove-confirm]")!;
     draft.setLineQuantity(1, "2");
     shown.click();
     await settled(el);
@@ -273,7 +275,7 @@ describe("the bin in −'s place at a count of 1", () => {
     await settled(el);
     await shown.updateComplete;
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
-    expect(bin(el, 1)).toBeNull();
+    expect(controls(el, 1)!.querySelector("[data-draft-open-remove]")).toBeNull();
     expect(step(el, 1, -1).disabled).toBe(true);
   });
 });
@@ -332,6 +334,7 @@ it("+ is disabled when the dish cannot be added", async () => {
   await tapRow(el, 0);
   expect(step(el, 0, 1).disabled).toBe(true);
   expect(step(el, 0, -1).disabled).toBe(false);
+  await closeDishSheet(el, 0);
   await tapRow(el, 1);
   expect(step(el, 1, 1).disabled).toBe(false);
 });
@@ -359,10 +362,11 @@ it("a weighed dish and a set-menu dish get Options and Note but no stepper", asy
   for (const index of [0, 1]) {
     await tapRow(el, index);
     expect(controls(el, index)).not.toBeNull();
-    expect(controls(el, index)!.querySelector("[data-draft-open-remove]")).toBeNull();
+    expect(controls(el, index)!.querySelector("[data-draft-open-remove]")).not.toBeNull();
     expect(stepper(el, index)).toBeNull();
     expect(options(el, index)).not.toBeNull();
     expect(note(el, index)).not.toBeNull();
+    await closeDishSheet(el, index);
   }
 });
 
@@ -583,12 +587,15 @@ describe("opening a row near the window's foot", () => {
   const orderFoot = (el: TillTableOrderScreen) =>
     el.wide ? orderPane(el).getBoundingClientRect().bottom : barTop(el);
 
-  /** The box's foot stops --wt-space-2 above `top`, within a pixel's rounding. */
-  function expectGapAboveBar(el: TillTableOrderScreen, box: DOMRect, top: number) {
-    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
-    expect(gap).toBeGreaterThan(0);
-    expect(top - box.bottom).toBeGreaterThanOrEqual(gap - 0.5);
-    expect(top - box.bottom).toBeLessThanOrEqual(gap + 1.5);
+  function expectInOrder(el: TillTableOrderScreen, index: number) {
+    const body = sheetBody(el, index).getBoundingClientRect();
+    const bounds = orderPane(el).getBoundingClientRect();
+    expect(body.height).toBeGreaterThan(0);
+    expect(body.left).toBeGreaterThanOrEqual((el.wide ? bounds.left : 0) - 0.5);
+    expect(body.right).toBeLessThanOrEqual((el.wide ? bounds.right : innerWidth) + 0.5);
+    expect(body.bottom).toBeLessThanOrEqual(
+      (el.wide ? el.getBoundingClientRect().bottom : innerHeight) + 0.5,
+    );
   }
 
   /** Scrolls the list so the row's line ends just above the order's foot, as the last one
@@ -609,56 +616,35 @@ describe("opening a row near the window's foot", () => {
     [390, 700],
     [844, 390],
   ])(
-    "at %i × %i the opened box's foot, Note included, stops a space above the bar, or side by side the order's bottom",
+    "at %i × %i the dish sheet stays in the order and keeps Note visible",
     async (width, height) => {
       const { el, host } = await inWindow(width, height);
       expect(el.wide).toBe(width >= 800);
-      const scroller = orderScroller(el, host);
-      const index = 8;
-      await lastShowing(el, host, index);
-      const before = scroller.scrollTop;
-      await tapRow(el, index);
-      await scrollSettled(scroller);
-      const box = row(el, index).closest(".entry")!.getBoundingClientRect();
-      const top = orderFoot(el);
-      expect(scroller.scrollTop).toBeGreaterThan(before);
-      expectGapAboveBar(el, box, top);
-      expect(note(el, index).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+      await lastShowing(el, host, 8);
+      await tapRow(el, 8);
+      expectInOrder(el, 8);
+      expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
     },
   );
 
-  // Side by side at 844 × 258 the order's pane holds a whole row, but not an opened box.
   it.each([
     [700, 200],
     [844, 258],
-  ])(
-    "at %i × %i, where the box is taller than the list shows, its foot wins over its line",
-    async (width, height) => {
-      setLocale("es");
-      const { el, host } = await inWindow(width, height);
-      expect(el.wide).toBe(width >= 800);
-      const scroller = orderScroller(el, host);
-      if (el.wide)
-        expect(orderPane(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(
-          row(el, 9).closest(".entry")!.getBoundingClientRect().height,
-        );
-      await lastShowing(el, host, 8);
-      await tapRow(el, 8);
-      await scrollSettled(scroller);
-      const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-      const top = orderFoot(el);
-      expect(box.height).toBeGreaterThan(top - scroller.getBoundingClientRect().top);
-      expect(box.top).toBeLessThan(scroller.getBoundingClientRect().top);
-      expectGapAboveBar(el, box, top);
-      expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
-    },
-  );
+  ])("at %i × %i the dish sheet scrolls to the Note action", async (width, height) => {
+    setLocale("es");
+    const { el, host } = await inWindow(width, height);
+    await lastShowing(el, host, 8);
+    await tapRow(el, 8);
+    expectInOrder(el, 8);
+    note(el, 8).scrollIntoView({ block: "nearest" });
+    expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  });
 
   it.each([
     [390, 844, 844, 390],
     [844, 390, 390, 844],
   ])(
-    "on a handheld turned from %i × %i to %i × %i, the opened box's foot stops a space above the bar",
+    "on a handheld turned from %i × %i to %i × %i, the dish sheet stays in the order",
     async (fromWidth, fromHeight, toWidth, toHeight) => {
       await page.viewport(fromWidth, fromHeight);
       const draft = new DraftStore();
@@ -694,14 +680,12 @@ describe("opening a row near the window's foot", () => {
       await lastShowing(el, host, 8);
       await tapRow(el, 8);
       await scrollSettled(scroller);
-      const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-      const top = orderFoot(el);
-      expectGapAboveBar(el, box, top);
+      expectInOrder(el, 8);
     },
   );
 
   // Turned upright the other way, the till shows the menu, and Order opens at its top.
-  it("a box opened upright is brought back above the bar when the handheld turns sideways", async () => {
+  it("a dish sheet opened upright follows the order pane when the handheld turns sideways", async () => {
     await page.viewport(390, 844);
     const draft = new DraftStore();
     draft.loadFrom(
@@ -726,7 +710,7 @@ describe("opening a row near the window's foot", () => {
     await lastShowing(el, host, 8);
     await tapRow(el, 8);
     await scrollSettled(host);
-    expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(barTop(el));
+    expectInOrder(el, 8);
     await page.viewport(844, 390);
     await resized(el);
     await settled(el);
@@ -735,13 +719,10 @@ describe("opening a row near the window's foot", () => {
     expect(el.wide).toBe(true);
     await scrollSettled(orderScroller(el, host));
     expect(controls(el, 8)).not.toBeNull();
-    const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-    const top = orderFoot(el);
-    expectGapAboveBar(el, box, top);
-    expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+    expectInOrder(el, 8);
   });
 
-  it("a box opened upright, turned sideways and back upright, is on Order with the box above the bar", async () => {
+  it("a dish sheet stays with Order when the handheld turns sideways and back upright", async () => {
     await page.viewport(390, 844);
     try {
       const draft = new DraftStore();
@@ -767,7 +748,7 @@ describe("opening a row near the window's foot", () => {
       await lastShowing(el, host, 8);
       await tapRow(el, 8);
       await scrollSettled(host);
-      expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(barTop(el));
+      expectInOrder(el, 8);
       for (const [width, height] of [
         [844, 390],
         [390, 844],
@@ -780,7 +761,7 @@ describe("opening a row near the window's foot", () => {
       }
       expect(shownView(el)).toBe("order");
       expect(controls(el, 8)).not.toBeNull();
-      expectGapAboveBar(el, row(el, 8).closest(".entry")!.getBoundingClientRect(), barTop(el));
+      expectInOrder(el, 8);
     } finally {
       await page.viewport(1280, 1800);
     }
@@ -794,173 +775,41 @@ describe("opening a row near the window's foot", () => {
   });
 });
 
-it("on a pay-first table, an opened new row's quantity and name stay where a closed row's are, moved by the border alone, its selection box still a full tap wide", async () => {
-  const { el } = await open(
-    [
-      { product: beer, quantity: "2", place: { kind: "fire" } },
-      { product: flan, quantity: "1", place: { kind: "fire" } },
-    ],
-    true,
-  );
-  await tapRow(el, 0);
-  const entry = row(el, 0).closest(".entry")!;
-  expect(entry.hasAttribute("data-open")).toBe(true);
-  const border = Number.parseFloat(getComputedStyle(entry).borderLeftWidth);
-  expect(border).toBeGreaterThan(0);
-  for (const cell of [".row-qty", ".row-name"]) {
-    const moved =
-      row(el, 0).querySelector(cell)!.getBoundingClientRect().left -
-      row(el, 1).querySelector(cell)!.getBoundingClientRect().left;
-    expect(moved, cell).toBeGreaterThanOrEqual(border - 0.5);
-    expect(moved, cell).toBeLessThanOrEqual(border + 0.5);
-  }
-  const select = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
-  const tap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
-  expect(tap).toBeGreaterThan(0);
-  expect(select.getBoundingClientRect().width).toBeGreaterThanOrEqual(tap);
-  expect(select.getBoundingClientRect().right).toBeLessThanOrEqual(
-    row(el, 0).getBoundingClientRect().left + 0.5,
-  );
-});
-
-/** A phone-width order of two new dishes, with the tick box and tokens its opened-row cases read. */
-async function phoneOrder(tablePayFirst: boolean) {
-  await page.viewport(390, 844);
-  const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    { product: beer, quantity: "2", place: { kind: "fire" } },
-    { product: flan, quantity: "1", place: { kind: "fire" } },
-  ]);
-  const { el, host } = await mount({ draftStore: draft, tablePayFirst });
-  host.style.width = "390px";
-  await resized(el);
-  await showView(el, "order", { ifShown: true, scripted: true });
-  await settled(el);
-  await resized(el);
-  const select = (index: number) =>
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!;
-  const square = (index: number) =>
-    select(index).querySelector(".draft-select-box")!.getBoundingClientRect();
-  const token = (name: string) => {
-    const value = Number.parseFloat(getComputedStyle(el).getPropertyValue(name));
-    expect(value, name).toBeGreaterThan(0);
-    return value;
-  };
-  const tap = token("--wt-tap-min");
-  const nudge = token("--wt-space-1");
-  const margin = token("--wt-space-2");
-  return { el, select, square, tap, nudge, margin };
-}
-
-/** Opens the first row, then checks its quantity and name stay where the closed second row's are,
- * moved only by the open box's border. */
-async function openFirstRow(el: TillTableOrderScreen, check: (entry: Element) => void) {
-  await tapRow(el, 0);
-  const entry = row(el, 0).closest(".entry")!;
-  expect(entry.hasAttribute("data-open")).toBe(true);
-  check(entry);
-  for (const cell of [".row-qty", ".row-name"]) {
-    const moved =
-      row(el, 0).querySelector(cell)!.getBoundingClientRect().left -
-      row(el, 1).querySelector(cell)!.getBoundingClientRect().left;
-    expect(moved, cell).toBeGreaterThanOrEqual(entry.clientLeft - 0.5);
-    expect(moved, cell).toBeLessThanOrEqual(entry.clientLeft + 0.5);
-  }
-}
-
-const innerLeft = (entry: Element) => entry.getBoundingClientRect().left + entry.clientLeft;
-
-it("on a phone, an opened new row's grip reaches over the box's margin and its quantity and name stay put", async () => {
-  const { el, margin } = await phoneOrder(false);
-  await openFirstRow(el, (entry) => {
-    const grip = el.shadowRoot!.querySelector('[data-draft-grip="0"]')!.getBoundingClientRect();
-    expect(grip.left).toBeCloseTo(innerLeft(entry) - margin, 1);
-  });
-});
-
-it("on a pay-first table on a phone, an opened new row draws its tick box inside the box's edge, its tap area, quantity and name staying put, and a closed row's tick box does not move", async () => {
-  const { el, select, square, tap, nudge, margin } = await phoneOrder(true);
-  const closedSquare = square(1).left;
-  // A closed row draws its tick box 8 px into the row, as frame af 3 does.
-  expect(closedSquare - row(el, 1).closest(".entry")!.getBoundingClientRect().left).toBeCloseTo(
-    margin,
-    0,
-  );
-  const inArea = closedSquare - select(1).getBoundingClientRect().left;
-  await openFirstRow(el, (entry) => {
-    expect(square(0).left - innerLeft(entry)).toBeGreaterThanOrEqual(nudge);
-    const area = select(0).getBoundingClientRect();
-    expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
-    expect(area.width).toBeLessThanOrEqual(tap + 0.5);
-    expect(area.left).toBeCloseTo(select(1).getBoundingClientRect().left + entry.clientLeft, 1);
-    expect(square(0).left - area.left).toBeCloseTo(inArea, 0);
-  });
-  expect(square(1).left).toBe(closedSquare);
-});
-
-/** How far a row's tick box stands clear of its quantity. */
-const boxToQuantity = (el: TillTableOrderScreen, index: number, square: DOMRect) =>
-  row(el, index).querySelector(".row-qty")!.getBoundingClientRect().left - square.right;
-
-it("on a pay-first table on a phone, an opened row's tick box stands as clear of the box's edge and of its quantity as a closed row's stands of its quantity", async () => {
-  const { el, square } = await phoneOrder(true);
-  const closedGap = boxToQuantity(el, 1, square(1));
-  expect(closedGap).toBeGreaterThan(0);
-  await openFirstRow(el, (entry) => {
-    expect(square(0).left - innerLeft(entry)).toBeGreaterThanOrEqual(closedGap - 0.5);
-    expect(boxToQuantity(el, 0, square(0))).toBeGreaterThanOrEqual(closedGap - 0.5);
-  });
-});
-
-it("on a pay-first table on a phone under 315px wide, an opened new row's tick box reaches over the box's margin and its square stays clear of the border", async () => {
-  await page.viewport(314, 800);
-  const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    { product: beer, quantity: "2", place: { kind: "fire" } },
-    { product: flan, quantity: "1", place: { kind: "fire" } },
-  ]);
-  const { el } = await mount({ draftStore: draft, tablePayFirst: true });
-  await resized(el);
-  await showView(el, "order", { ifShown: true, scripted: true });
-  await settled(el);
-  await resized(el);
-  const basket = el.shadowRoot!.querySelector("till-basket")!;
-  expect(basket.getBoundingClientRect().width).toBeLessThan(315);
-  expect(
-    el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')?.checkVisibility() ?? false,
-  ).toBe(false);
-  const select = (index: number) =>
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!;
-  const square = (index: number) =>
-    select(index).querySelector(".draft-select-box")!.getBoundingClientRect();
-  const token = (name: string) => {
-    const value = Number.parseFloat(getComputedStyle(el).getPropertyValue(name));
-    expect(value, name).toBeGreaterThan(0);
-    return value;
-  };
-  const tap = token("--wt-tap-min");
-  const nudge = token("--wt-space-1");
-  const margin = token("--wt-space-2");
-  expect(square(1).left - row(el, 1).closest(".entry")!.getBoundingClientRect().left).toBeCloseTo(
-    margin,
-    0,
-  );
-  const inArea = square(1).left - select(1).getBoundingClientRect().left;
-  const closedGap = boxToQuantity(el, 1, square(1));
-  expect(closedGap).toBeGreaterThan(0);
-
-  await tapRow(el, 0);
-  const entry = row(el, 0).closest(".entry")!;
-  expect(entry.hasAttribute("data-open")).toBe(true);
-  const inner = entry.getBoundingClientRect().left + entry.clientLeft;
-  const area = select(0).getBoundingClientRect();
-  expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
-  expect(area.width).toBeLessThanOrEqual(tap + 0.5);
-  const reach = Number.parseFloat(getComputedStyle(entry).marginInlineStart);
-  expect(reach).toBeGreaterThan(0);
-  expect(area.left).toBeCloseTo(inner - reach, 1);
-  expect(square(0).left - area.left).toBeCloseTo(inArea, 0);
-  expect(square(0).left - inner).toBeGreaterThanOrEqual(nudge);
-  expect(square(0).left - inner).toBeGreaterThanOrEqual(closedGap - 0.5);
-  expect(boxToQuantity(el, 0, square(0))).toBeGreaterThanOrEqual(closedGap - 0.5);
-});
+it.each([1280, 390, 314])(
+  "opening a draft dish at %i px leaves its grip, tick and text in place",
+  async (width) => {
+    const { el } = await open(
+      [
+        { product: beer, quantity: "2", place: { kind: "fire" } },
+        { product: flan, quantity: "1", place: { kind: "fire" } },
+      ],
+      true,
+    );
+    await resizeTestWindow(width);
+    await page.viewport(width, 844);
+    el.style.width = `${width}px`;
+    await resized(el);
+    await showView(el, "order", { ifShown: true, scripted: true });
+    await settled(el);
+    const tick = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+    const grip = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')!;
+    const rects = () =>
+      [
+        tick,
+        grip,
+        row(el, 0).querySelector(".row-qty")!,
+        row(el, 0).querySelector(".row-name")!,
+      ].map((node) =>
+        node === null
+          ? null
+          : [node.getBoundingClientRect().left, node.getBoundingClientRect().width],
+      );
+    const before = rects();
+    const tap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+    expect(tick.getBoundingClientRect().width).toBeGreaterThanOrEqual(tap - 0.5);
+    if (width === 314) expect(grip?.checkVisibility() ?? false).toBe(false);
+    await tapRow(el, 0);
+    expect(sheet(el, 0).hasAttribute("data-open")).toBe(true);
+    expect(rects()).toEqual(before);
+  },
+);

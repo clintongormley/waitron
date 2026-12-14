@@ -1,6 +1,7 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import type { WtAnswerRow, WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -24,7 +25,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails, openSentRow } from "../../test/open-sent-row.js";
+import { openSentDetails } from "../../test/open-sent-row.js";
 import { enterCount } from "../widgets/count-row.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -444,7 +445,7 @@ it.each(["locked", "sending"] as const)(
     if (change === "locked") draftStore.lockEdits();
     else draftStore.sending = true;
     const { panel } = await openFlan({ draftStore });
-    expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+    expect(inSheet(panel, "[data-sent-facts]")).not.toBeNull();
     expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
   },
 );
@@ -601,12 +602,10 @@ it("keeps the sheet open while the app's command runs, and says there why the di
 it("keeps another row's ⋮ disabled while the app's command runs", async () => {
   const { el, panel } = await recallWhileBusy();
   await userEvent.keyboard("{Escape}");
-  await expect
-    .poll(() => inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open"))
-    .toBe(false);
+  await expect.poll(() => inSheet(panel, "[data-sent-more][data-open]")).toBeNull();
   expect(el.groupCommandBusy).toBe(true);
-  const other = await openSentRow(panel, "l-croq");
-  expect(other.querySelector("[data-sent-more]")?.hasAttribute("disabled")).toBe(true);
+  const other = panel.renderRoot.querySelector('[data-sent-row="l-croq"]')!;
+  expect(other.closest("wt-row-actions")?.disabled).toBe(true);
 });
 
 it("says the kitchen has started the dish when it started during the app's command", async () => {
@@ -971,7 +970,7 @@ it("keeps focus on Not started yet while the fired dish is taken back", async ()
   expect(deepActive()).toBe(notStarted.shadowRoot!.querySelector("button"));
 });
 
-it("moves focus to the dish's opened row in New order once it is back there", async () => {
+it("moves focus to the recalled dish's sheet in New order", async () => {
   const draftStore = new DraftStore();
   const { el, panel, recalls } = await openFlan({ draftStore });
   const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
@@ -985,9 +984,8 @@ it("moves focus to the dish's opened row in New order once it is back there", as
   await el.updateComplete;
   const basket = el.shadowRoot!.querySelector('[data-draft-open="0"]')!.closest("till-basket")!;
   await basket.updateComplete;
-  await expect
-    .poll(() => deepActive())
-    .toBe(basket.shadowRoot!.querySelector('[data-draft-row="0"]'));
+  const menu = basket.renderRoot.querySelector("[data-draft-dish-sheet]")!;
+  await expect.poll(() => deepActive()).toBe(actionSheetPart(menu.shadowRoot!));
 });
 
 const cannotGoBack: RecallResult = {
@@ -1033,10 +1031,7 @@ it.each(["keyboard", "mouse"] as const)(
       by,
     );
     expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
-    const fire = inSheet(panel, "[data-sent-line-fire]:not([disabled])");
-    expect(fire, "Fire now is offered, first").toBe(
-      inSheet(panel, "[data-sent-action]:not([disabled])"),
-    );
+    expect(inSheet(panel, "[data-sent-line-fire]")).toBeNull();
     const cancel = inSheet(panel, "[data-sent-line-void]:not([disabled])");
     expect(cancel).not.toBeNull();
     await expect.poll(() => deepActive()).toBe(cancel);
@@ -1139,9 +1134,8 @@ it("moves focus to the sheet itself when a live update leaves it no control that
   for (let frame = 0; frame < 3; frame += 1)
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
   expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
-  expect(inSheet(panel, "[data-sent-line-change], [data-sent-line-void], [data-keep-open]")).toBe(
-    null,
-  );
+  expect(inSheet(panel, "[data-sent-line-change], [data-sent-line-void]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-serve=one]")).toBeVisible();
   expect(deepActive()).toBe(sheetOf(panel));
 });
 

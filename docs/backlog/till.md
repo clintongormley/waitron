@@ -721,11 +721,12 @@ think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
 - **Alerts:** lateness sits on its course heading in place of the Forgotten band.
-- **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker and dish
-  sheet icon sizes against b2 frame 6 and b4 when working on the dish sheet. Use the same leading
+- **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker icon sizes
+  against b2 frame 6. Use the same leading
   icon size for Full invoice on the Counter's bill menu.
-- **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
-  Options without a course field. Nothing opens inside the list.
+- **Move one displayed portion** when its saved line holds several portions. The dish sheet offers
+  **Move to another bill…** where the picker can select the exact dish or group. Give an individual
+  portion that shares a saved line the same action. Add draft moves in PR 6b.
 - **One check at Send** in place of two dialogs.
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.

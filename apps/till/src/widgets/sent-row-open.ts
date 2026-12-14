@@ -1,5 +1,4 @@
 import { type TemplateResult, css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
 import { t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
@@ -202,21 +201,13 @@ export class OpenSentRow {
 export interface SentOpenView {
   row: SentRow;
   active: boolean;
+  visible: boolean;
   busy: boolean;
-  /** What More's sheet stays above on a wide till. */
-  floor?: Element | null;
-  /** The row holds the dish whose Change… step is open: More's sheet stays open while busy, its
-   * own actions saying they wait. */
-  holdOpen?: boolean;
   /** A pointer going down on a Serve button, before its click. */
   press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
-  /** More's sheet opening or closing. */
-  toggle: (open: boolean, event: Event) => void;
-  /** What More's sheet holds: the dish's facts and actions. */
-  sheet: TemplateResult | typeof nothing;
-  /** With nothing to serve, the row's state, said on the box's own line before More rather than
-   * More taking the end of the dish's line. */
+  toggle: (open: boolean) => void;
+  sheet: (serves: TemplateResult | typeof nothing) => TemplateResult | typeof nothing;
   opener: TemplateResult;
 }
 
@@ -225,55 +216,44 @@ const serveWords = (serve: SentServe) =>
     ? t("table.row_serve")
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
-/** The opened row's line under its dish: its Serve buttons, or the state it is given, then More,
- * whose menu sheet holds the dish's facts and actions. With neither, More alone sits at the end of the dish's own
- * line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
   const { row } = view;
   const name = row.lead.row.name;
+  const available = view.active ? sentServes(row) : [];
+  const serves =
+    available.length === 0
+      ? nothing
+      : html`<div class="sent-sheet-serves" data-keep-open>
+          ${available.map(
+            (each) =>
+              html`<wt-button
+                variant=${each.kind === "one" ? "primary" : "secondary"}
+                data-sent-serve=${each.kind}
+                ?disabled=${view.busy}
+                @pointerdown=${(event: PointerEvent) => view.press(each, event)}
+                @click=${(event: Event) => view.serve(each, event)}
+                >${serveWords(each)}</wt-button
+              >`,
+          )}
+        </div>`;
   return html`<wt-row-actions
-    data-sent-more
+    data-sent-dish-sheet
+    ?data-sent-more=${view.active}
     bottom-sheet
+    bottom-only
     focus-sheet
-    .floor=${view.floor ?? null}
-    ${ref((more) => {
-      if (more) (more as WtRowActions).clear = openRowClear(more);
-    })}
     label=${t("table.sent_more").replace("{name}", name)}
     sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
-    ?disabled=${view.busy && view.holdOpen !== true}
+    ?disabled=${view.busy && !view.active}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-      (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
-      view.toggle(event.detail.open, event);
+      const sheet = event.currentTarget as HTMLElement;
+      sheet.toggleAttribute("data-open", event.detail.open);
+      if (sheet.isConnected) view.toggle(event.detail.open);
     }}
-    >${view.opener}${
-      view.active
-        ? html` <div class="sent-sheet-serves" data-keep-open>
-              ${sentServes(row).map(
-                (each) =>
-                  html`<wt-button
-                    variant=${each.kind === "one" ? "primary" : "secondary"}
-                    data-sent-serve=${each.kind}
-                    ?disabled=${view.busy}
-                    @pointerdown=${(event: PointerEvent) => view.press(each, event)}
-                    @click=${(event: Event) => view.serve(each, event)}
-                    >${serveWords(each)}</wt-button
-                  >`,
-              )}
-            </div>
-            ${view.sheet}`
-        : nothing
-    }</wt-row-actions
+    >${view.opener}${view.visible ? view.sheet(serves) : nothing}</wt-row-actions
   >`;
 }
 
-/** What a step raised from the open row holding `element` keeps clear of. */
-export function openRowClear(element: Element): Element | null {
-  const row = element.closest("li");
-  return row?.querySelector(":scope > [data-row-clear]") ?? row;
-}
-
-/** The open row's More, when the open row in `root` is `lineId`'s. */
 export function openRowMore(root: ParentNode, lineId: string): WtRowActions | null {
   const box = root.querySelector("li[data-open]");
   const more = box?.querySelector<WtRowActions>("[data-sent-more]") ?? null;
@@ -285,32 +265,30 @@ export function openRowMore(root: ParentNode, lineId: string): WtRowActions | nu
 export interface SentRowControls {
   row: SentRow;
   active: boolean;
+  visible: boolean;
   opener: TemplateResult;
   groupId: string | null;
   /** {@link sentRowDrawn} of the row as drawn. */
   drawn: string;
   busy: boolean;
-  floor?: Element | null;
-  holdOpen?: boolean;
   /** The Serve buttons pointers went down on, by pointer, with what each offered then. */
   presses: Map<number, { target: EventTarget; shown: string }>;
   serve: (serve: SentServe, shown: string, event: Event) => void;
-  toggle: (open: boolean, event: Event) => void;
-  sheet: TemplateResult | typeof nothing;
+  toggle: (open: boolean) => void;
+  sheet: SentOpenView["sheet"];
 }
 
 /** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
  * on and what it offered then. */
 export function sentRowControls(controls: SentRowControls): TemplateResult {
-  const { row, active, opener, groupId, drawn, busy, floor, holdOpen, presses } = controls;
+  const { row, active, visible, opener, groupId, drawn, busy, presses } = controls;
   const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
   return sentOpenControls({
     row,
     opener,
     active,
+    visible,
     busy,
-    floor,
-    holdOpen,
     press: (serve, event) => {
       if (event.button !== 0) return;
       for (const [id, press] of presses)
@@ -326,14 +304,26 @@ export function sentRowControls(controls: SentRowControls): TemplateResult {
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
   ${dishSheetStyles}
-  [data-sent-more] {
-    display: contents;
+  [data-sent-dish-sheet] {
+    display: block;
+    grid-area: 1 / 2;
+  }
+  [data-sent-dish-sheet] > [slot="opener"] {
+    width: 100%;
   }
   .sent-sheet-serves {
     display: flex;
     gap: var(--wt-space-2);
   }
-  .sent-sheet-serves:empty {
-    display: none;
+  .sent-sheet-serves > wt-button {
+    flex: 1;
+    --wt-button-justify: center;
+    --wt-action-background: initial;
+    --wt-action-border: initial;
+    --wt-action-border-color: initial;
+    --wt-action-hover: initial;
+    --wt-action-radius: initial;
+    --wt-action-text: initial;
+    --wt-action-weight: var(--wt-font-weight-bold);
   }
 `;

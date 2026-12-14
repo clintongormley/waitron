@@ -506,6 +506,7 @@ export const catalanOrderEntry = {
   "table.move_invoice_text":
     "{from} té una factura completa a nom de {name}. Si mous tots els plats, passen a {into} i es facturen a nom de {name}.",
   "table.move_station": "Mou a una altra estació…",
+  "table.move_to_another_bill": "Mou a un altre compte…",
   "table.move_station_heading": "Mou a una altra estació",
   "table.move_to": "Mou a",
   "table.name_panel_title": "Posa un nom al grup",

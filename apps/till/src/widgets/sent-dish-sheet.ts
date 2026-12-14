@@ -1,8 +1,17 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import type { CurrentOrderGroup, CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
+import {
+  menuSheetBackIconStyles,
+  menuSheetBackStyles,
+} from "@waitron/ui/src/components/menu-sheet-styles.js";
+import type {
+  CurrentOrderGroup,
+  CurrentOrderRow,
+  CurrentOrders,
+  TabLine,
+} from "../api/kitchen-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { clockTime, currentLocale, named, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
@@ -22,6 +31,7 @@ import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js"
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-stepper.js";
 
 /** "Sent {time} by {name}", or "Held since…" for a held group. */
 export function sentByText(group: CurrentOrderGroup): string {
@@ -34,7 +44,18 @@ export function sentByText(group: CurrentOrderGroup): string {
   return named(group.sentBy ?? "", at(withName), at(unnamed));
 }
 
-export type SentSheetAction = "fire" | "unserve" | "change" | "comp" | "station" | "void";
+export function sentGroupFor(
+  orders: CurrentOrders | null,
+  row: CurrentOrderRow,
+): CurrentOrderGroup | undefined {
+  return orders?.groups.find((group) =>
+    group.rows.some(
+      (member) => member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
+    ),
+  );
+}
+
+export type SentSheetAction = "unserve" | "change" | "comp" | "station" | "bill" | "void";
 
 export interface SentSheetChoice {
   action: SentSheetAction;
@@ -97,20 +118,22 @@ export interface SentDishSheetView {
   /** Move to station… was tapped and waits for the stations. */
   asking?: boolean;
   choices: readonly SentSheetChoice[];
+  serves?: TemplateResult | typeof nothing;
+  quantityActions?: { count: number; add?: () => void; remove?: () => void };
   part?: SentPartStep;
   change?: SentChangeStep;
 }
 
 export const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
-  fire: { icon: "menu-fire", words: "table.destination_fire_now" },
   unserve: { icon: "menu-undo", words: "table.unserve" },
-  change: { icon: "menu-edit", words: "table.change_sent" },
+  change: { icon: "menu-edit", words: "line.options.button" },
   comp: { icon: "menu-discount", words: "comp.title" },
   station: { icon: "menu-move", words: "table.move_station" },
+  bill: { icon: "menu-move", words: "table.move_to_another_bill" },
   void: { icon: "menu-remove", words: "table.void_line" },
 };
 
-const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", "station"];
+const ORDER: readonly SentSheetAction[] = ["unserve", "change", "comp", "station", "bill"];
 
 /** The dish's facts at the top of its sheet: its quantity and name, price, options, extras, note
  * and allergens, under who sent it where a group or station is given. */
@@ -254,13 +277,36 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
-  return html`${facts}${sentChangeRefusal(change)}${ordinary}${cancel}`;
+  const quantity = view.quantityActions;
+  return html`<div class="dish-sheet-header">
+      ${facts}${
+        quantity === undefined
+          ? nothing
+          : html`<wt-stepper
+              data-sent-quantity
+              data-keep-open
+              .value=${quantity.count}
+              .min=${quantity.remove === undefined ? quantity.count : 0}
+              .max=${quantity.add === undefined ? quantity.count : null}
+              .label=${view.row.name}
+              .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
+              .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
+              ?disabled=${view.disabled}
+              @wt-change=${(event: CustomEvent<{ value: number }>) => {
+                const stepper = event.currentTarget as HTMLElementTagNameMap["wt-stepper"];
+                stepper.value = quantity.count;
+                if (event.detail.value < quantity.count) quantity.remove?.();
+                else if (event.detail.value > quantity.count) quantity.add?.();
+              }}
+            ></wt-stepper>`
+      }
+    </div>
+    ${view.serves}${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
  * `change` is the step Change… opens. */
 export interface SentOffers {
-  fire: boolean;
   unserve: boolean;
   change: RecallStep | false;
   station: boolean;
@@ -270,7 +316,7 @@ export interface SentOffers {
   voidServed: boolean;
 }
 
-export type SentLineAction = "fire" | "station" | "void" | "comp" | "void-served" | "comp-served";
+export type SentLineAction = "station" | "void" | "comp" | "void-served" | "comp-served";
 
 /** The sheet's choices for `offers`. Cancel… and Discount… go straight to their one part, or,
  * where both parts are offered, ask which (`ask`). */
@@ -286,7 +332,7 @@ export function sentChoices(
     if (whole) return [{ action, act: () => act(action) }];
     return served ? [{ action, act: () => act(`${action}-served`) }] : [];
   };
-  const plain = (["fire", "unserve", "change", "station"] as const)
+  const plain = (["unserve", "change", "station"] as const)
     .filter((action) => offers[action])
     .map((action) => ({
       action,
@@ -332,8 +378,27 @@ export function sentPartStep(
 /** For the styles of whatever holds a dish sheet, after `actionChoiceStyles`: its choices and
  * facts. */
 export const dishSheetStyles = css`
+  .sent-part-back {
+    ${menuSheetBackStyles}
+  }
+  .sent-part-back > wt-icon {
+    ${menuSheetBackIconStyles}
+  }
+  [data-sheet-message] + [data-sheet-question] {
+    padding-block-start: var(--wt-space-4);
+  }
   /* The menu row gives up its start padding to the icon in front of it, which the row choice
      holding them no longer pads. */
+  .dish-sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
+    padding-inline-end: var(--wt-menu-row-padding-end);
+  }
+  [data-sent-quantity] {
+    flex: none;
+  }
   [data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);
   }

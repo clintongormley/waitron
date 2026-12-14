@@ -248,10 +248,13 @@ export function draftRow(view: DraftRowView): TemplateResult {
     class="draft-row-open"
     data-line-detail=${index}
     data-draft-row=${index}
-    aria-haspopup=${view.sheet ? "dialog" : nothing}
+    aria-haspopup=${view.sheet && !view.selecting ? "dialog" : nothing}
     aria-expanded=${view.opened}
     ?disabled=${view.disabled}
-    @click=${view.open}
+    @click=${(event: MouseEvent) => {
+      if (view.selecting) event.preventDefault();
+      view.open();
+    }}
     @contextmenu=${preventTouchContextMenu}
   >
     ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
@@ -342,7 +345,7 @@ export const draftRowStyles = css`
     display: block;
     text-align: end;
   }
-  :host .draft-row.sent-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+  :host .draft-row.sent-row .draft-row-open {
     color: var(--wt-color-text-muted);
   }
   .row-price[data-in-menu] {
@@ -432,7 +435,7 @@ export const draftRowStyles = css`
   :host .draft-row[data-grip-box] > .draft-row-lead {
     display: none;
   }
-  :host .draft-row[data-grip-box] :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+  :host .draft-row[data-grip-box] .draft-row-open {
     grid-column: 2;
   }
   :host .draft-row[data-grip-box] > .draft-row-end {
@@ -504,7 +507,7 @@ export const draftRowStyles = css`
     place-items: center;
     align-self: stretch;
   }
-  :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+  :host .draft-row .draft-row-open {
     grid-column: 3;
     display: grid;
     align-items: center;
@@ -523,7 +526,7 @@ export const draftRowStyles = css`
     user-select: none;
   }
   /* Under the name and the price both, so the price's column is the mark's to use too. */
-  :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) > .period-ended {
+  :host .draft-row .draft-row-open > .period-ended {
     grid-column: 2 / -1;
     grid-row: 2;
     justify-self: start;
@@ -611,7 +614,7 @@ export const draftRowStyles = css`
   :host .draft-row[data-plain] > .draft-row-lead {
     display: none;
   }
-  :host .draft-row[data-plain] :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+  :host .draft-row[data-plain] .draft-row-open {
     grid-column: 1;
     touch-action: pan-y;
   }
@@ -625,16 +628,11 @@ export const draftRowStyles = css`
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
   }
-  :host([counter-round])
-    .draft-row[data-plain]
-    :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+  :host([counter-round]) .draft-row[data-plain] .draft-row-open {
     grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
   }
-  :host([counter-round])
-    .draft-row[data-plain]
-    :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open)
-    > .row-qty {
+  :host([counter-round]) .draft-row[data-plain] .draft-row-open > .row-qty {
     min-width: var(--wt-space-6);
     padding-inline-end: 0;
   }
@@ -660,7 +658,7 @@ export const draftRowStyles = css`
     :host .draft-row > .draft-row-lead {
       grid-column: 1;
     }
-    :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
+    :host .draft-row .draft-row-open {
       grid-column: 2;
     }
     :host .draft-row > .draft-row-end {

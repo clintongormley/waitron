@@ -5,12 +5,13 @@ import type { PartyBill, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel, billLabelInText, billNumberLabel } from "../state/bill-state.js";
-import type { PlacedDish } from "@waitron/shared";
+import { compareDecimal, decimal, type PlacedDish } from "@waitron/shared";
 import { shownName as shownTableName } from "../state/floor-today.js";
 import {
   freePickRows,
   pickRows,
   pickedLineIds,
+  pickedCount,
   samePicks,
   tidyPicks,
   type PickGroups,
@@ -296,6 +297,25 @@ export class TableOrderMoveDishes {
     sources: DishSources = this.options.dishSources(),
   ): PickRow[] {
     return pickRows(this.options.dishGroupsFor(sources), picks);
+  }
+
+  exactPicks(seen: ReadonlyMap<string, string>): Picks | undefined {
+    const picks = new Set(seen.keys());
+    if (picks.size === 0) return;
+    const rows = this.#moveDishesRows(picks);
+    if (pickedLineIds(rows, picks).length !== picks.size) return;
+    for (const row of rows) {
+      if (pickedCount(row, picks) > row.limit) return;
+      for (const member of row.members) {
+        const quantity = seen.get(member.id);
+        if (
+          quantity !== undefined &&
+          compareDecimal(decimal(member.quantity), decimal(quantity)) !== 0
+        )
+          return;
+      }
+    }
+    return picks;
   }
 
   tidyPicks(): void {

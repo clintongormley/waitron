@@ -55,6 +55,7 @@ import { saleResult, tabBill, tabLine } from "../test/party-app-fixture.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import {
   openDraftLine,
+  openRowControls,
   showView,
   shownView,
 } from "./screens/till-table-order-screen.test-helpers.js";
@@ -213,14 +214,23 @@ async function expectOnWindowStep(
 const unsavedQuestion = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>("wt-unsaved-changes")!;
 
+async function backFromDishSheet(el: TillApp, order: TillTableOrderScreen, base: number) {
+  await expect.poll(openPopovers).toHaveLength(1);
+  await expectOnWindowStep(order, 1, base);
+  await pressBack(el);
+  await expect.poll(openPopovers).toEqual([]);
+  await expectWindowSteps(0, base);
+  await expectOnOrder(order);
+}
+
 describe("till-app: Back on a phone's order while a dish's Options is open", () => {
-  it("closes Options and stays on the order; the next Back shows the menu", async () => {
-    const { el, order } = await optionsOnPhone();
+  it("closes Options, then the dish sheet, then returns to the menu", async () => {
+    const { el, order, base } = await optionsOnPhone();
 
     await pressBack(el);
 
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await expectOnOrder(order);
+    await backFromDishSheet(el, order, base);
     await backReachesTheMenu(el, order);
   });
 
@@ -245,8 +255,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await expectOnOrder(order);
-    await expectWindowSteps(0, base);
+    await backFromDishSheet(el, order, base);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
     await backReachesTheMenu(el, order);
   });
@@ -271,12 +280,13 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await expectWindowSteps(0, base);
+    await backFromDishSheet(el, order, base);
     await backReachesTheMenu(el, order);
   });
 
-  it("a Back that overtakes Discard's removal of two steps shows the menu, one entry back", async () => {
+  it("a Back that overtakes Discard's removal of two steps closes the restored dish sheet", async () => {
     const { el, order, base } = await optionsOnPhone();
+    const address = location.pathname.replace(/\/window\/\d+$/, "");
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
     await pressBack(el);
@@ -293,14 +303,11 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     expect(openDialogs(document)).toEqual([]);
 
     await pressBack(el);
-    await expectWindowSteps(0, base);
-    const address = location.pathname;
     removal!();
 
-    await settledAt(base - 1, `${address}/pane/menu`);
-    await expect.poll(() => shownView(order)).toBe("menu");
-    await tapDish(el, "Flan");
-    expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak", "Flan"]);
+    await settledAt(base, address);
+    await expect.poll(openPopovers).toEqual([]);
+    await backReachesTheMenu(el, order);
   });
 });
 
@@ -1099,10 +1106,10 @@ describe("till-app: every window over a phone's order takes one history step", (
     () => boolean,
   ][] = [
     [
-      "a dish's Options",
+      "a draft dish's sheet",
       {},
-      async ({ order }) => void (await openDraftLine(order, 0)),
-      () => openDialogs(document).length > 0,
+      async ({ order }) => void (await openRowControls(order, 0)),
+      () => openPopovers().length > 0,
     ],
     [
       "the bill's sheet",
@@ -1201,7 +1208,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   it("Forward onto a closed window's step shows the order, and Back then shows the menu", async () => {
     const { el, order } = await orderOnPhone();
     const base = guard().position.index;
-    await openDraftLine(order, 0);
+    await openRowControls(order, 0);
     await expectWindowSteps(1, base);
     await pressBack(el);
     await expectWindowSteps(0, base);
@@ -1210,6 +1217,7 @@ describe("till-app: every window over a phone's order takes one history step", (
 
     await expectWindowSteps(0, base + 1);
     expect(openDialogs(document)).toEqual([]);
+    expect(openPopovers()).toEqual([]);
     expect(unsavedQuestion(el).open).toBe(false);
     await expectOnOrder(order);
     await backReachesTheMenu(el, order);

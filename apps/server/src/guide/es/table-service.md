@@ -4,8 +4,8 @@ Para practicar un cobro con tarjeta en un servidor en modo Demostración o Prepa
 
 ## Aplicar un descuento {#comps-and-discounts}
 
-Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
-**Más** (⋮) y elige **Descuento…**. Para toda la cuenta de una mesa, elige **Descuento en la
+Para aplicar un descuento a un plato ya enviado, toca el plato y elige **Descuento…** en su hoja.
+Para toda la cuenta de una mesa, elige **Descuento en la
 cuenta** en **⋮** en la parte superior del pedido. Para un menú, elige **Descuento en un menú…** en
 el mismo **⋮** y luego el menú. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
 **Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
@@ -545,8 +545,8 @@ nombre cuando lo abras en su nueva mesa o mostrador.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
 
-Entre los platos enviados de la mesa, toca el plato, pulsa **Más** (⋮) al final de su fila y elige
-**Cancelar…**. **Cancelar…** en **Cambiar plato**, y **Cancelarlo en su lugar…** cuando la cocina
+Entre los platos enviados de la mesa, toca el plato y elige **Cancelar…**. Usa **−** en la hoja
+del plato para empezar a cancelar una porción. **Cancelar…** en **Cambiar plato**, y **Cancelarlo en su lugar…** cuando la cocina
 ya ha empezado un plato que querías cambiar, abren la misma hoja **Cancelar**. Si queda más de uno
 de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
@@ -566,14 +566,14 @@ pulsa el botón para enviar la cancelación. Quitar el cobro de un plato empezad
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
 **Cancelar** vuelve al paso anterior y no se cancela nada.
 
-**Atrás**, con el nombre del plato, vuelve a la hoja **Más** (⋮) del plato; desde **¿Por qué?**
-vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
+**Atrás**, con el nombre del plato, vuelve a su hoja. Desde **¿Por qué?**, vuelve a las respuestas.
+Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
 
 ## Cancelar un plato de una cuenta pagada {#cancel-paid-dish}
 
 Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la estación deje de
-prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato,
-pulsa **Más** (⋮) al final de su fila y elige **Cancelar…**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
+prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
+y elige **Cancelar…**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
 La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
 sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
@@ -790,21 +790,21 @@ va con ella, y la cuenta y la estación saben siempre qué hamburguesa es cuál.
 Los platos enviados que son iguales comparten una fila arriba del pedido. Las cantidades de
 extras de esa fila son las de un solo plato. La fila se separa cuando un plato cambia, por ejemplo
 si aplicas un descuento a una hamburguesa. Cuando sirves una de dos hamburguesas,
-la servida pasa a una fila gris con una marca. Toca una fila enviada para abrirla. **Servir 1** sirve
-un plato y, cuando quedan más, un segundo botón como **Servir 3**
-los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una que ya puedas servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, abre los detalles del plato y sus demás acciones.
+la servida pasa a una fila gris con una marca. Toca una fila enviada para abrir su hoja.
+**Servir 1** sirve un plato. Cuando quedan más, un segundo botón como **Servir 3** los sirve todos.
+Para servir una porción concreta, toca la flecha que sigue al precio, toca la porción y elige
+**Servir 1**. La hoja también muestra los detalles del plato y sus acciones.
 
-Si marcas un plato como servido por error en una cuenta abierta, abre **Más** (⋮) en su fila y
+Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
 elige **Deshacer servido**.
 
-[**Mover platos**](table-service.md#move-dishes) te deja
-elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
-**Cancelar** actúan sobre la fila y te dejan elegir cuántos de sus platos. **Cambiar…**, en
-**Más** (⋮), devuelve una fila en espera o aún no empezada a **Nuevo pedido** para cambiarla y
-enviarla de nuevo; en una fila que la estación ya ha empezado, o si respondes **Empezado**, dice que la cocina
-ya la ha empezado; consulta con la cocina, y **La cocina puede cambiarlo** abre **Cambiar plato**, que cambia todos sus
-platos y permite aumentar la cantidad. Para reducirla, usa **Cancelar…**, que abre la [hoja **Cancelar**](table-service.md#cancel-sent-dish). Elige **Marchar ya** en **Más** (⋮) de una fila en
-espera para enviar todos sus platos con sus extras.
+**Mover a otra cuenta…**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
+con el plato o el grupo seleccionado. **Descuento…** y **Cancelar…** te dejan elegir cuántos platos
+cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
+cambiarlo y enviarlo de nuevo. Si la estación ya lo ha empezado o respondes **Empezado**, consulta
+con la cocina. Luego elige **La cocina puede cambiarlo** para abrir **Cambiar plato**. El **+** en
+la hoja de un plato enviado añade una porción a **Nuevo pedido** si el plato sigue disponible.
+Usa **Marchar** en el encabezado del grupo en espera para enviar ese grupo a cocina.
 
 Los alérgenos y las etiquetas dietéticas vienen de la carta publicada. Los detalles de un plato
 enviado conservan, en la caja, los que tenía al enviarlo; las pantallas de cocina y la comprobación
@@ -813,8 +813,8 @@ publicada** también imprime un aviso de corrección cuando la corrección añad
 en un plato enviado y aún no servido, marcado para un comensal con esa alergia; una publicación
 normal no imprime ninguno.
 
-Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca su fila, pulsa
-**Más** (⋮) y toca la fila de iconos. Un plato en espera muestra lo que está publicado
+Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca el plato y luego
+la fila de iconos en su hoja. Un plato en espera muestra lo que está publicado
 ahora hasta que lo liberas.
 
 Cada plato al peso va en su propia línea y pasa entero a otra cuenta. Para una medida como un
@@ -825,18 +825,18 @@ sirve toda la cantidad.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 
-En una mesa, toca un plato nuevo del pedido para abrirlo en su sitio. Toca la fila de iconos
-para leer los nombres de los alérgenos y las etiquetas dietéticas. Usa − y + para
-cambiar la cantidad. **Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
-plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
-**Opciones**. Para quitar platos, mantén pulsado uno para elegirlo, toca los demás y luego la papelera del pie, o arrastra un plato a la
-zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
+En una mesa, toca un plato nuevo para abrir su hoja. Toca la fila de iconos para leer los nombres
+de los alérgenos y las etiquetas dietéticas. Usa **−** y **+** para cambiar la cantidad, u **Opciones**
+si es un plato al peso o de un menú. **Nota** abre el editor en la nota. Con 1, **−** pide que
+confirmes antes de quitar el plato. **Quitar** en la hoja lo quita al momento. También puedes
+mantener pulsado un plato, tocar los demás y luego la papelera del pie, o arrastrar un plato a la
+zona roja **Quitar**. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 En el **Mostrador**, toca **Deshacer** al pie de la cesta antes de 5 segundos para recuperar un plato
 que has quitado antes de enviarlo.
 
-Toca la flecha junto a un plato de varias porciones para verlas debajo del total. Puedes cambiar
-las **Opciones** o la **Nota** de cada porción. Toca la fila del total para volver a plegar las
-porciones. En esa fila verás cuántas llevan cada opción, por ejemplo **2 Patatas · 1 Ensalada**.
+Toca la flecha junto a un plato de varias porciones para verlas debajo del total. Toca una porción
+para cambiar sus **Opciones** o su **Nota**. Usa la flecha de nuevo para plegar el grupo. En la hoja
+de un grupo plegado, **Opciones** y **Nota** se aplican a todas las porciones que muestra.
 
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
@@ -1208,7 +1208,7 @@ Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar enviados como se
 aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido, **Parar estos platos y
 reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
 la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
-el plato entre los platos enviados, arriba del pedido, pulsa **Más** (⋮) al final de su fila y elige
+el plato entre los platos enviados, arriba del pedido, y elige
 **Descuento…**. Si lo ya pagado es exactamente el total de la cuenta reabierta, se emite al
 momento el ticket nuevo y la cuenta queda pagada.
 

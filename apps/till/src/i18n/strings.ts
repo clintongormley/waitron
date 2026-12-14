@@ -2102,6 +2102,7 @@ export const en = {
   "move_station.save": "Save",
   "move_station.move": "Move",
   "table.move_station": "Move to station…",
+  "table.move_to_another_bill": "Move to another bill…",
   "move_station.refused.ticket.already_started":
     "Work on this item has already started, so it stays where it is",
   "move_station.refused.ticket.already_started_named":
@@ -5183,6 +5184,7 @@ export const es: Record<StringKey, string> = {
   "move_station.save": "Guardar",
   "move_station.move": "Pasar",
   "table.move_station": "Cambiar de estación…",
+  "table.move_to_another_bill": "Mover a otra cuenta…",
   "move_station.refused.ticket.already_started":
     "Este artículo ya se ha empezado a preparar, así que se queda donde está",
   "move_station.refused.ticket.already_started_named":

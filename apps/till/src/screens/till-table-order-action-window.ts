@@ -126,7 +126,7 @@ export class TableOrderActionWindow {
     options.moveDishesTo = undefined;
   }
 
-  chooseVerb(verb: ActionVerb): void {
+  chooseVerb(verb: ActionVerb, initialPicks?: () => Picks | undefined): void {
     const options = this.options;
     this.clearRelocation();
     options.actionVerb = verb;
@@ -141,6 +141,12 @@ export class TableOrderActionWindow {
           options.actionVerb !== verb
         )
           return;
+        const picks = initialPicks?.();
+        if (initialPicks !== undefined && picks === undefined) {
+          this.closeActions();
+          return;
+        }
+        if (picks !== undefined) options.moveDishesPicks = picks;
         options.actionStep = "move-dishes";
         this.#stepFocus = "step";
         this.watchActions();

@@ -9,6 +9,8 @@ import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { kitchenExtraLabel, sentQuantityText, sentUnitText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
+  OPEN_BORDER,
+  OPEN_INSET,
   discountQuantity,
   rowLineBleed,
   rowMore,
@@ -36,6 +38,7 @@ export interface SentRowView {
   /** A tap on the row, which opens or closes it. */
   open: (event: MouseEvent) => void;
   opened: boolean;
+  sheetVisible: boolean;
   sheet: (opener: TemplateResult) => TemplateResult;
   /** What the end column holds: the unfold arrow, or nothing. */
   end?: TemplateResult | typeof nothing;
@@ -156,7 +159,7 @@ export function sentRow(view: SentRowView): TemplateResult {
         aria-haspopup="dialog"
         class="sent-row-open"
         data-sent-row=${dish.lineId}
-        aria-expanded=${open}
+        aria-expanded=${view.sheetVisible}
         @pointerdown=${view.press}
         @contextmenu=${preventTouchContextMenu}
         @click=${view.open}
@@ -170,6 +173,7 @@ export function sentRow(view: SentRowView): TemplateResult {
       </button>`,
     )}
     ${view.under ?? nothing} ${view.end ?? nothing}
+    ${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
   </li>`;
 }
 
@@ -244,6 +248,7 @@ export const sentRowStyles = [
     .sent-row-open {
       grid-column: 2;
       display: grid;
+      column-gap: 0;
       align-items: center;
       align-content: center;
       min-height: var(--wt-tap-min);
@@ -256,6 +261,16 @@ export const sentRowStyles = [
       text-align: start;
       -webkit-user-select: none;
       user-select: none;
+    }
+    .sent-row[data-open] {
+      position: relative;
+    }
+    [data-row-clear] {
+      position: absolute;
+      inset-block: calc(-1 * ${OPEN_BORDER});
+      inset-inline: calc(-1 * (${OPEN_INSET} + var(--sent-row-bleed, 0px)))
+        calc(-1 * ${OPEN_BORDER});
+      pointer-events: none;
     }
     .sent-row > till-bill-discount-row::before {
       ${discountQuantity(

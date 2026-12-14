@@ -1,49 +1,30 @@
 import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
+import { t } from "../i18n/t.js";
 import { unfolds } from "../state/sent-portions.js";
 import type { SentRow } from "../state/sent-sections.js";
 import { draftSplitChevron } from "./draft-row.js";
-import { sentRowStateWords } from "./sent-row.js";
-import { sentServes } from "./sent-row-open.js";
 import { OPEN_BORDER, OPEN_MARGIN, openPortionRowStyles, portionRowStyles } from "./row-text.js";
 
-/** The arrow after a sent row that unfolds, or nothing for a row that does not: a mark, not a
- * control of its own, taking the row's press and tap so it does what the row does, the row's
- * button saying whether it is expanded. */
+/** The arrow changes which portions the list shows. The dish's row opens its sheet. */
 export function unfoldArrow(
   row: SentRow,
   unfolded: boolean,
-  press: (event: PointerEvent) => void,
   tap: (event: MouseEvent) => void,
 ): TemplateResult | typeof nothing {
   if (!unfolds(row)) return nothing;
-  return html`<span
+  return html`<button
+    type="button"
     class="sent-row-unfold"
     data-sent-unfold=${row.lead.row.lineId}
     ?data-unfolded=${unfolded}
-    aria-hidden="true"
-    @pointerdown=${press}
+    aria-expanded=${unfolded}
+    aria-label=${`${t("table.split_group_line")} · ${row.lead.row.name}`}
     @contextmenu=${preventTouchContextMenu}
     @click=${tap}
-    ><span class="sent-row-unfold-line">${draftSplitChevron()}</span></span
-  >`;
-}
-
-/** What an opened row of several dishes with nothing to serve says beside More, on its box's own
- * line, the arrow keeping the end of the dish's line; otherwise nothing. */
-export const boxState = (row: SentRow, now: number, heldNow: number | undefined) =>
-  unfolds(row) && sentServes(row).length === 0 ? sentRowStateWords(row, now, heldNow) : undefined;
-
-/** The last of the rows of one drawn under an opened row's `box`, if any. */
-export function portionsBelow(box: Element): Element | undefined {
-  let last: Element | undefined;
-  if (box.matches("[data-sent-portion]")) return undefined;
-  let next = box.nextElementSibling;
-  while (next?.matches("[data-sent-portion]")) {
-    last = next;
-    next = next.nextElementSibling;
-  }
-  return last;
+  >
+    <span class="sent-row-unfold-line">${draftSplitChevron()}</span>
+  </button>`;
 }
 
 export const sentUnfoldStyles = css`
@@ -52,7 +33,7 @@ export const sentUnfoldStyles = css`
   .sent-row:has(> .sent-row-unfold) {
     align-content: center;
   }
-  .sent-row:has(> .sent-row-unfold) > .sent-row-open {
+  .sent-row:has(> .sent-row-unfold) > [data-sent-dish-sheet] {
     align-self: baseline;
   }
   .sent-row-unfold {
@@ -67,6 +48,10 @@ export const sentUnfoldStyles = css`
     min-height: var(--wt-tap-min);
     margin: 0;
     padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
     -webkit-user-select: none;
     user-select: none;

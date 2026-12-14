@@ -1,3 +1,4 @@
+import { needsModifierPicker } from "../state/order-line.js";
 import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
 import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
 import { billActionRow } from "./order-bill-sheet.js";
@@ -581,6 +582,27 @@ export class TillTableOrderScreen extends LitElement {
         screen.sentChangeOvertaken = value;
       },
       draftStore: () => screen.#draftStore,
+      addToDraft: (product) => {
+        if (needsModifierPicker(product)) screen.#viewScroll.requestPane("menu");
+        screen.renderRoot.querySelector("till-menu-browser")?.pick(product);
+      },
+      offerBillMove: (members) => {
+        if (
+          screen.party === null ||
+          screen.#shownBill?.status !== "open" ||
+          members.some(({ kind }) => kind === "cancelled_charged")
+        )
+          return;
+        const seen = new Map<string, string>();
+        for (const { row, quantity } of members) {
+          if (seen.has(row.lineId)) return;
+          seen.set(row.lineId, quantity);
+        }
+        const initial = () => screen.#moveDishes.exactPicks(seen);
+        return initial() === undefined
+          ? undefined
+          : () => screen.#actionWindow.chooseVerb("move-dishes", initial);
+      },
       shownBill: () => screen.#shownBill,
       linesIndex: () => screen.#lookups.linesIndex(),
       liveProduct: (line) => screen.#lookups.liveProduct(line),

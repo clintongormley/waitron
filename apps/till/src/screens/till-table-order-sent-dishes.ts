@@ -24,17 +24,19 @@ import {
   type BillSetMenuState,
 } from "@waitron/shared";
 import { t } from "../i18n/t.js";
-import { servedOfText, trimQuantity } from "../widgets/dish-format.js";
+import { servedOfText, trimQuantity, wholePortions } from "../widgets/dish-format.js";
 import type { WorkingOrderStore, OrderLine } from "../state/working-order.js";
 import {
   sentChoices,
   type SentLineAction,
+  type SentSheetChoice,
   type SentOffers,
   sentDishSheet,
   sentPartStep,
   sentSliceState,
+  sentGroupFor,
 } from "../widgets/sent-dish-sheet.js";
-import { offeredListsOf, toWireModifiers } from "../state/order-line.js";
+import { needsModifierPicker, offeredListsOf, toWireModifiers } from "../state/order-line.js";
 import type {
   ModifierChangeDetail,
   ModifierConfirmDetail,
@@ -45,17 +47,13 @@ import { SentChangeFlow } from "./sent-change-flow.js";
 import {
   type SentChangeSeed,
   sentChangeSeedOf,
+  productToRepeat,
   storedSentFacts,
 } from "../state/sent-change-seed.js";
-import { isStarted } from "../state/adjust-target.js";
+import { hasWholePortions, isStarted } from "../state/adjust-target.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
-import type {
-  CurrentOrderGroup,
-  CurrentOrderRow,
-  CurrentOrders,
-  TabLine,
-} from "../api/kitchen-api.js";
+import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import {
@@ -120,6 +118,8 @@ interface SentDishesOptions {
   } | null;
   sentChangeOvertaken: SentLinePending | null;
   draftStore(): WorkingOrderStore | null;
+  addToDraft(product: TillProduct): void;
+  offerBillMove(members: readonly SentSlice[]): (() => void) | undefined;
   shownBill(): PartyBill | undefined;
   linesIndex(): LinesIndex;
   liveProduct(line: TabLine): TillProduct | undefined;
@@ -140,7 +140,6 @@ interface SentDishesOptions {
       | "recall-line"
       | "change-line"
       | "change-refusal-taken"
-      | "fire-held-line"
       | "adjust"
       | "cancel-item"
       | "move-station",
@@ -190,7 +189,6 @@ export class TableOrderSentDishes {
       selection: ModifierConfirmDetail;
     }
   >();
-  /** The product and selection the open Sent window's fields started from, and its dishes' counts. */
   #sentChangeSeed?: SentChangeSeed<SentLinePending>;
   readonly #beforeSentLineClose = (reason: LeaveReason): Promise<boolean> =>
     this.#host.renderRoot
@@ -212,12 +210,6 @@ export class TableOrderSentDishes {
     this.#followSentChange();
     this.#change.openRecalled(this.#host.groupCommandBusy, this.options.openRecalled);
     this.#change.follow(this.#host.renderRoot);
-  }
-
-  holdOpenLineId(): string | undefined {
-    // The app's command ends a render after its answer, which must not close the sheet.
-    const pending = this.options.sentLinePending;
-    return this.#change.of(pending) ? pending!.info.lineId : undefined;
   }
 
   lineClosed(event: Event): void {
@@ -325,7 +317,6 @@ export class TableOrderSentDishes {
 
   #sentSlicesRead?: { orders: CurrentOrders; billId: string; slices: SentSlice[] };
 
-  /** Every row Sent lists now, as its own slice; worked out once per read and bill. */
   #sentSlices(orders: CurrentOrders): SentSlice[] {
     const billId = this.#host.orderId ?? "";
     const read = this.#sentSlicesRead;
@@ -336,8 +327,6 @@ export class TableOrderSentDishes {
     return slices;
   }
 
-  /** The portions the open sheet speaks for, by line number: the row's one slice, or every member
-   * of a grouped row while they all still show as that one row. */
   #sentLineMembers(): SentSlice[] | undefined {
     const info = this.#sentLineInfo();
     return info && this.#sentPortions(info);
@@ -411,7 +400,6 @@ export class TableOrderSentDishes {
       );
   }
 
-  /** The slices `info` names, or its served ones, by line number, while all are identical portions. */
   #sentPortions(info: SentLineInfo, served = false): SentSlice[] | undefined {
     const lineIds = served ? info.servedLineIds : (info.lineIds ?? [info.lineId]);
     if (lineIds === undefined) return;
@@ -599,17 +587,6 @@ export class TableOrderSentDishes {
     );
   }
 
-  #canFireSent(slice: SentSlice): boolean {
-    if (slice.kind !== "held") return false;
-    const group = this.#host.currentOrders?.groups.find((group) =>
-      group.rows.some((row) => row.lineId === slice.row.lineId),
-    );
-    return (
-      group !== undefined &&
-      this.#host.groups.find((known) => known.id === group.id)?.state !== "fired"
-    );
-  }
-
   #canVoidSent(slice: SentSlice): boolean {
     const store = this.options.draftStore();
     const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
@@ -678,7 +655,6 @@ export class TableOrderSentDishes {
     if (
       members === undefined ||
       slice === undefined ||
-      (action === "fire" && !members.every((member) => this.#canFireSent(member))) ||
       (action === "station" && !members.every((member) => this.#canMoveSent(member))) ||
       (action === "void" && !this.#canVoidSent(slice)) ||
       (action === "comp" && this.#sentCompTarget(members) === undefined)
@@ -689,9 +665,7 @@ export class TableOrderSentDishes {
     this.#host.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
     const lineIds =
       members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {};
-    if (action === "fire")
-      this.options.dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
-    else if (action === "comp")
+    if (action === "comp")
       this.options.dispatch("adjust", {
         kind: "comp",
         target: this.#sentCompTarget(members)!,
@@ -725,15 +699,11 @@ export class TableOrderSentDishes {
     }
   }
 
-  #sentGroup(row: CurrentOrderRow): CurrentOrderGroup | undefined {
-    return this.#host.currentOrders?.groups.find((group) =>
-      group.rows.some(
-        (member) => member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
-      ),
-    );
-  }
-
-  sheet(row: SentRow, price: string): TemplateResult | typeof nothing {
+  sheet(
+    row: SentRow,
+    price: string,
+    serves: TemplateResult | typeof nothing,
+  ): TemplateResult | typeof nothing {
     const pending = this.options.sentLinePending;
     const members = this.#sentLineMembers();
     const slice = members?.[0];
@@ -757,11 +727,26 @@ export class TableOrderSentDishes {
       asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
         ? asked
         : undefined;
+    const move = this.options.offerBillMove(row.slices);
+    const add = this.#productToAdd(slice!);
+    const count = hasWholePortions(lead) ? wholePortions(row.quantity) : null;
+    const moveChoice: SentSheetChoice[] =
+      move === undefined
+        ? []
+        : [
+            {
+              action: "bill",
+              act: () => {
+                if (this.#sentLineInfo() === pending.info) move();
+              },
+            },
+          ];
     return sentDishSheet({
       row: lead,
+      serves,
       line: this.#sentBillLine(lead),
       extraLine: (extra) => this.#sentBillLine(lead, extra),
-      group: this.#sentGroup(lead),
+      group: sentGroupFor(this.#host.currentOrders, lead),
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
@@ -779,16 +764,27 @@ export class TableOrderSentDishes {
         recall?.busy === true,
       asking: this.options.sentStationAsking === pending,
       change: this.#change.step(pending, offers),
-      choices: sentChoices(
-        recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
-        (action) =>
-          action === "unserve"
-            ? this.#unserveFromSentLine(pending)
-            : action === "change"
-              ? this.#change.change(pending, offers.change, offers)
-              : this.#actOnSentLine(pending, action),
-        (action) => this.#askSentPart(pending, action),
-      ),
+      quantityActions:
+        count === null || (!offers.void && add === undefined)
+          ? undefined
+          : {
+              count: Number(count),
+              add: add === undefined ? undefined : () => this.#addSentPortion(pending),
+              remove: offers.void ? () => this.#actOnSentLine(pending, "void") : undefined,
+            },
+      choices: [
+        ...sentChoices(
+          recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
+          (action) =>
+            action === "unserve"
+              ? this.#unserveFromSentLine(pending)
+              : action === "change"
+                ? this.#change.change(pending, offers.change, offers)
+                : this.#actOnSentLine(pending, action),
+          (action) => this.#askSentPart(pending, action),
+        ),
+        ...moveChoice,
+      ],
       part:
         part === undefined || apart === undefined
           ? undefined
@@ -802,8 +798,26 @@ export class TableOrderSentDishes {
     });
   }
 
-  /** What the sheet may offer for the pending dish's `members`; `apart` is the served part a partly
-   * served row's Cancel… and Discount… may take alone. */
+  #productToAdd(slice: SentSlice): TillProduct | undefined {
+    if (slice.kind === "cancelled_charged" || this.#menuDishes().has(slice.row.lineId)) return;
+    const line = this.#sentOrderLine(slice);
+    return line && productToRepeat(line, this.options.liveProduct(line), this.options.draftStore());
+  }
+
+  #addSentPortion(pending: SentLinePending): void {
+    if (pending !== this.options.sentLinePending || this.#host.busy || this.#host.groupCommandBusy)
+      return;
+    const slice = this.#sentLine();
+    const product = slice && this.#productToAdd(slice);
+    if (product === undefined) return;
+    if (needsModifierPicker(product))
+      this.#host.renderRoot
+        .querySelector("till-sent-orders")
+        ?.openMore(pending.info.lineId)
+        ?.hide();
+    this.options.addToDraft(product);
+  }
+
   #sentOffers(members: readonly SentSlice[]): {
     offers: SentOffers;
     takeBack: readonly SentSlice[] | undefined;
@@ -812,7 +826,6 @@ export class TableOrderSentDishes {
     const takeBack = this.#sentTakeBack(members);
     const apart = this.#sentServedApart(members, takeBack);
     const offers: SentOffers = {
-      fire: members.every((member) => this.#canFireSent(member)),
       unserve: takeBack !== undefined && takeBack.every((member) => this.billOpen(member.row)),
       change: this.#change.offer(members) ?? false,
       station: members.every((member) => this.#canMoveSent(member)),
@@ -831,8 +844,6 @@ export class TableOrderSentDishes {
     this.options.sentWindow = pending;
   }
 
-  /** Asks which part `action` takes, or with none goes back to the dish's actions; then focuses
-   * `focus` in the open row. */
   #askSentPart(
     pending: SentLinePending,
     action: "void" | "comp" | undefined,
@@ -844,7 +855,6 @@ export class TableOrderSentDishes {
     this.#focusOpenSentRow(focus);
   }
 
-  /** Once drawn, focuses the first of `selectors` found in the open sent row. */
   #focusOpenSentRow(...selectors: string[]): void {
     void this.#host.updateComplete.then(async () => {
       const panel = this.#host.renderRoot.querySelector<LitElement>("till-sent-orders");

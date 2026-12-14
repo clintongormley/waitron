@@ -77,6 +77,7 @@ interface DraftFamilyView {
   dragging?: boolean;
   lead?: TemplateResult | typeof nothing;
   selecting?: { ticked: boolean; disabled: boolean; toggle: () => void };
+  sheet?: { open: () => void; wrap: (opener: TemplateResult) => TemplateResult };
 }
 
 /** A group's grip, tick and disclosure all name the same draft lines. */
@@ -99,22 +100,24 @@ function portionSummary(line: OrderLine, index: number, labelNote: boolean) {
 }
 
 export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
-  const { family, indexes, expanded, selecting } = view;
+  const { family, indexes, expanded, selecting, sheet } = view;
   const index = indexes[0]!;
+  const name = lineProductName(family[0]!.product);
   const count = quantityText(sumDecimals(family.map(({ quantity }) => decimal(quantity))));
   const control = html`<button
     type="button"
     class=${selecting === undefined ? "draft-family-row draft-family-toggle" : "draft-family-row"}
-    slot=${ifDefined(selecting === undefined ? undefined : `before-${index}`)}
-    data-fold-draft-family
+    slot=${ifDefined(sheet ? "opener" : selecting === undefined ? undefined : `before-${index}`)}
+    ?data-fold-draft-family=${sheet === undefined}
     data-draft-family=${index}
     data-draft-family-members=${indexes.join(",")}
     role=${ifDefined(selecting === undefined ? undefined : "checkbox")}
-    aria-expanded=${ifDefined(selecting === undefined ? String(expanded) : undefined)}
+    aria-expanded=${ifDefined(selecting === undefined && sheet === undefined ? String(expanded) : undefined)}
     aria-checked=${ifDefined(selecting === undefined ? undefined : String(selecting.ticked))}
     ?disabled=${selecting?.disabled ?? (view.keepsOpen === true || !view.canToggle())}
     @click=${() => {
       if (selecting !== undefined) selecting.toggle();
+      else if (sheet !== undefined) sheet.open();
       else if (view.keepsOpen !== true && view.canToggle()) view.toggle();
     }}
     @contextmenu=${preventTouchContextMenu}
@@ -122,7 +125,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
     ${selecting === undefined ? nothing : html`<span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>`}
     ${rowQuantity(count, false)}
     <span class="row-text"
-      ><span class="row-name">${lineProductName(family[0]!.product)}</span>
+      ><span class="row-name">${name}</span>
       ${
         selecting !== undefined && expanded
           ? html`<span class="draft-family-unfolded" data-draft-family-unfolded
@@ -134,7 +137,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
     <span class="row-price"
       >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
     >
-    ${selecting === undefined && view.keepsOpen !== true ? html`<span class="draft-family-arrow" aria-hidden="true">${draftSplitChevron()}</span>` : nothing}
+    ${selecting === undefined && sheet === undefined && view.keepsOpen !== true ? html`<span class="draft-family-arrow" aria-hidden="true">${draftSplitChevron()}</span>` : nothing}
   </button>`;
   return selecting === undefined
     ? html`<div
@@ -144,7 +147,24 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
         ?data-plain=${view.plain}
         ?data-draft-dragging=${view.dragging && !expanded}
       >
-        ${view.lead ?? nothing}${control}
+        ${view.lead ?? nothing}${sheet?.wrap(control) ?? control}
+        ${
+          sheet === undefined
+            ? nothing
+            : html`<button
+                class="draft-row-split draft-family-toggle"
+                type="button"
+                data-fold-draft-family
+                aria-expanded=${expanded}
+                aria-label=${`${t("table.split_group_line")} · ${name}`}
+                ?disabled=${view.keepsOpen === true || !view.canToggle()}
+                @click=${() => {
+                  if (view.keepsOpen !== true && view.canToggle()) view.toggle();
+                }}
+              >
+                ${view.keepsOpen ? nothing : draftSplitChevron()}
+              </button>`
+        }
       </div>`
     : control;
 }

@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { commands, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
-import {
-  actionSheetPart,
-  expectShownOnlyAt,
-  frames,
-  recordFrames,
-} from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -249,6 +244,10 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   range.setStart(note!, end - "No salt".length);
   range.setEnd(note!, end);
   expect.soft(range.getClientRects().length, "No salt stays on one line").toBe(1);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => sheetOpen(el)).toBe(false);
+  await userEvent.click(s(el, "[data-sent-unfold]"));
+  await panel.updateComplete;
   const portions = [...panel.shadowRoot!.querySelectorAll("[data-sent-portion] .row-more")];
   expect(portions.map((portion) => text(portion))).toEqual([
     `2 × Lime · Medium · ${t("table.group_held")}`,
@@ -274,12 +273,22 @@ it("A803 portion grouping: Move station on a grouped row moves every member", as
   ]);
 });
 
-it("Fire now on a grouped row names all three held portions", async () => {
-  const el = await openGrouped("held", {}, 3);
-  const events = capture(el, "fire-held-line");
-  await openMore(el);
-  await userEvent.click(s(el, "[data-sent-line-fire]"));
-  expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
+it("Fire on the course heading sends the selected group", async () => {
+  const el = await openGrouped(
+    "held",
+    {
+      groups: groups.map((group) => (group.id === "g3" ? { ...group, summary: "3 Steak" } : group)),
+    },
+    3,
+  );
+  const events = capture(el, "fire-group");
+  expect(s(el, "[data-sent-line-fire]")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => sheetOpen(el)).toBe(false);
+  await userEvent.click(s(el, '[data-group-fire="g3"]'));
+  expect(q(el, "[data-fire-summary]").textContent).toContain("3 Steak");
+  await userEvent.click(q(el, "[data-fire-confirm]"));
+  expect(events).toEqual([{ groupId: "g3" }]);
 });
 
 it("A803 portion grouping: Cancel… on a grouped row names every member", async () => {
@@ -940,7 +949,7 @@ it.each([
     expect(back.textContent!.trim()).toBe(t(words));
     expect(back.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
     const more = s(el, "li[data-open] [data-sent-more]");
-    const controls = [...more.querySelectorAll("button, wt-answer-row")];
+    const controls = [...more.querySelectorAll("button:not([slot=opener]), wt-answer-row")];
     expect(controls[0]).toBe(back);
     const probe = el.parentElement!.appendChild(document.createElement("span"));
     probe.style.color = "var(--wt-color-primary-text)";
@@ -971,66 +980,33 @@ it.each([
   },
 );
 
-it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is first shown where it ends up, and its which-part step keeps its top edge, every row unscrolled", async () => {
+it("keeps the which-part step inside the order column at till width", async () => {
   await page.viewport(1280, 800);
   try {
     const note =
-      "Cut the steak before serving and bring the lime, sauce and potatoes in separate bowls. Please bring the allergen list for the sauce and check that the potatoes are cooked without butter. The two guests sharing are seated opposite each other by the window.";
+      "Cut the steak before serving and bring the lime, sauce and potatoes in separate bowls. Please bring the allergen list for the sauce and check that the potatoes are cooked without butter.";
     const el = await openPartServed(
       {},
       1,
       (screen) => {
-        screen.style.cssText =
-          "position: fixed; top: 0; display: block; width: 1280px; height: 719px; min-height: 0; margin-top: 81px";
+        screen.style.height = "800px";
       },
       note,
     );
-    const more = el
-      .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
-      .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
-    const trigger = more.shadowRoot!.querySelector("button")!;
+    const more = s(el, "li[data-open] [data-sent-more]");
     const sheet = actionSheetPart(more.shadowRoot!, "sheet");
-    const rows = sheet.querySelector<HTMLElement>("[part='rows']")!;
-    const whole = () => {
-      const box = sheet.getBoundingClientRect();
-      return rows.scrollHeight <= rows.clientHeight + 1 && box.top >= 8 && box.bottom <= 792;
-    };
-    more.hide();
-    await frames(2);
-    const { top: initialTop, bottom: initialBottom } = trigger.getBoundingClientRect();
-    const shift = 420 - (initialTop + initialBottom) / 2;
-    el.style.marginTop = `${parseFloat(el.style.marginTop) + shift}px`;
-    await frames(2);
-    // With motion on it moves to that place as it opens, which packages/ui checks.
-    await commands.emulateReducedMotion(true);
-    const opening = recordFrames(() => sheet);
-    await userEvent.click(trigger);
-    await expect.poll(() => more.querySelectorAll("[data-sent-action]").length).toBeGreaterThan(0);
-    await expect.poll(whole).toBe(true);
-    const { top: triggerTop, bottom: triggerBottom } = trigger.getBoundingClientRect();
-    expect(sheet.getBoundingClientRect().height).toBeGreaterThan(
-      Math.max(triggerTop - 16, 800 - triggerBottom - 16),
-    );
-    await frames(3);
-    expectShownOnlyAt(opening.stop(), sheet.getBoundingClientRect());
-    const top = sheet.getBoundingClientRect().top;
-    const last = [...more.querySelectorAll("[data-sent-action]")].at(-1)!;
-    expect(last.getBoundingClientRect().bottom).toBeLessThan(sheet.getBoundingClientRect().bottom);
-    const step = recordFrames(() => sheet);
+    await slidIn(sheet);
+    const column = q(el, "[data-draft-pane]").getBoundingClientRect();
+    const first = sheet.getBoundingClientRect();
+    expect(first.left).toBeGreaterThanOrEqual(column.left - 0.5);
     await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
     await expect.poll(() => parts(el)).toHaveLength(2);
-    await expect.poll(whole).toBe(true);
-    await frames(3);
-    const tops = step
-      .stop()
-      .filter((frame) => frame.shown)
-      .map((frame) => Math.round(frame.top));
-    expect(new Set(tops)).toEqual(new Set([Math.round(top)]));
-    expect(inSheet(el, '[data-sent-part="served"]')!.getBoundingClientRect().bottom).toBeLessThan(
-      sheet.getBoundingClientRect().bottom,
-    );
+    const next = sheet.getBoundingClientRect();
+    expect(next.bottom).toBeCloseTo(first.bottom, 0);
+    expect(next.left).toBeCloseTo(first.left, 0);
+    expect(next.right).toBeLessThanOrEqual(column.right + 0.5);
+    expect(inSheet(el, '[data-sent-part="served"]')).toBeVisible();
   } finally {
-    await commands.emulateReducedMotion(false);
     await page.viewport(1280, 900);
   }
 });

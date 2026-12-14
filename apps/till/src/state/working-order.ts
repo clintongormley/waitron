@@ -486,9 +486,9 @@ export class WorkingOrderStore {
 
   /** Validate the whole line before changing it, so a refused raise cannot save only its note. */
   setLineDetails(
-    index: number,
+    target: number | readonly OrderLine[],
     update: {
-      quantity: string;
+      quantity?: string;
       note: string;
       selection: LineSelection;
       product?: TillProduct;
@@ -496,51 +496,57 @@ export class WorkingOrderStore {
     },
   ): boolean {
     if (this.#refusesEdits) return false;
-    const line = this.#lines[index];
-    if (line === undefined) return false;
-    assertQuantityPrecision(update.quantity, productUnit(line.product).precision, {
-      positive: true,
-    });
-    const product = withVariantOf(line, update.product);
-    const change = compareDecimal(decimal(update.quantity), decimal(line.quantity));
-    if (
-      (change > 0 || product !== line.product) &&
-      this.#refusesRaise(line, product, line.setMenuId)
-    )
-      return false;
-    const candidate: OrderLine = { ...line, product, quantity: update.quantity };
-    replaceLineSelection(candidate, update.selection);
+    const lines = typeof target === "number" ? [this.#lines[target]] : target;
+    if (lines.length === 0) return false;
+    const edits: { line: OrderLine; candidate: OrderLine }[] = [];
     const note = update.note.trim();
-    if (note === "") delete candidate.note;
-    else candidate.note = note;
-    if (update.course !== undefined) {
-      delete candidate.course;
-      delete candidate.courseId;
-      if (update.course.id !== undefined) candidate.courseId = update.course.id;
-      if (update.course.value !== undefined) candidate.course = update.course.value;
+    for (const line of lines) {
+      if (line === undefined || !this.#lines.includes(line)) return false;
+      const quantity = update.quantity ?? line.quantity;
+      assertQuantityPrecision(quantity, productUnit(line.product).precision, { positive: true });
+      const product = withVariantOf(line, update.product);
+      if (
+        (compareDecimal(decimal(quantity), decimal(line.quantity)) > 0 ||
+          product !== line.product) &&
+        this.#refusesRaise(line, product, line.setMenuId)
+      )
+        return false;
+      const candidate: OrderLine = { ...line, product, quantity };
+      replaceLineSelection(candidate, update.selection);
+      if (note === "") delete candidate.note;
+      else candidate.note = note;
+      if (update.course !== undefined) {
+        delete candidate.course;
+        delete candidate.courseId;
+        if (update.course.id !== undefined) candidate.courseId = update.course.id;
+        if (update.course.value !== undefined) candidate.course = update.course.value;
+      }
+      edits.push({ line, candidate });
     }
-    const courseBefore = lineCourseId(line);
     const recheck = this.#placementAfterEdit();
-    for (const key of [
-      "extras",
-      "notOfferedExtras",
-      "options",
-      "optionSnapshots",
-      "note",
-      "course",
-      "courseId",
-    ] as const)
-      delete line[key];
-    Object.assign(line, candidate);
-    if (
-      recheck === undefined &&
-      update.course !== undefined &&
-      courseBefore !== lineCourseId(line)
-    ) {
-      const placement = this.placer?.(lineCourseId(line), index);
-      if (placement !== undefined) {
-        if (placement.shift !== undefined) this.#shiftSlots(placement.shift.from);
-        line.place = { ...placement.place };
+    for (const { line, candidate } of edits) {
+      const courseBefore = lineCourseId(line);
+      for (const key of [
+        "extras",
+        "notOfferedExtras",
+        "options",
+        "optionSnapshots",
+        "note",
+        "course",
+        "courseId",
+      ] as const)
+        delete line[key];
+      Object.assign(line, candidate);
+      if (
+        recheck === undefined &&
+        update.course !== undefined &&
+        courseBefore !== lineCourseId(line)
+      ) {
+        const placement = this.placer?.(lineCourseId(line), this.#lines.indexOf(line));
+        if (placement !== undefined) {
+          if (placement.shift !== undefined) this.#shiftSlots(placement.shift.from);
+          line.place = { ...placement.place };
+        }
       }
     }
     recheck?.();
@@ -571,6 +577,17 @@ export class WorkingOrderStore {
     this.#invalidatePricing();
     this.#markDirty();
     this.emit("changed");
+  }
+
+  addPortionOf(line: OrderLine): void {
+    if (this.#refusesEdits || this.#refusesRaise(line, line.product, line.setMenuId)) return;
+    const index = this.#lines.indexOf(line);
+    if (index < 0 || line.workingOrderLineId !== undefined) return;
+    const portion = copyLine(line);
+    delete portion.draftLineId;
+    portion.quantity = "1";
+    this.#lines.splice(index + 1, 0, portion);
+    this.#changedLines();
   }
 
   /** Split quantity: a whole-unit line of N becomes N lines of one in its place, the first being the

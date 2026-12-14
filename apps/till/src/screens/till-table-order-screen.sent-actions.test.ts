@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
+import type { WtDishFacts, WtMenuRow, WtRowActions, WtStepper } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -8,7 +8,7 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
-import { mount, resized } from "./till-table-order-screen.test-helpers.js";
+import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
   groups,
@@ -91,7 +91,6 @@ async function openMore(el: TillTableOrderScreen) {
   expect(more).not.toBeNull();
   await more.updateComplete;
   expect(sheetIsOpen(el)).toBe(true);
-  expect(sheetActions(el).length).toBeGreaterThan(0);
   return more;
 }
 
@@ -106,7 +105,9 @@ it("opens a fired dish's sheet directly from its row without unfolding its porti
   expect(sheetIsOpen(el)).toBe(true);
   expect(sheetOf(el).contains(row)).toBe(true);
   expect(panel.renderRoot.querySelector("[data-sent-portion]")).toBeNull();
-  expect(sheetOf(el).querySelector("[data-sent-serve]")).not.toBeNull();
+  const serve = sheetOf(el).querySelector("[data-sent-serve]")!;
+  const facts = sheetOf(el).querySelector("wt-dish-facts")!;
+  expect(facts.compareDocumentPosition(serve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("shows the clock time of a fired dish in its sheet", async () => {
@@ -127,68 +128,10 @@ it("shows the clock time of a fired dish in its sheet", async () => {
   expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("Fired 15:21");
 });
 
-it("fires one paid held dish through its native More menu", async () => {
-  const orders = structuredClone(current());
-  orders.groups[2]!.rows[0] = { ...orders.groups[2]!.rows[0]!, billStatus: "settled" };
-  const el = await openLine("held", {
-    currentOrders: orders,
-    bills: [bill("settled")],
-  });
-  const events = capture(el, "fire-held-line");
-  await openMore(el);
-  await userEvent.click(s(el, "[data-sent-line-fire]"));
-  await el.updateComplete;
-  expect(events.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-    [{ lineId: "l-flan" }, true, true],
-  ]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
-  expect(sheetIsOpen(el)).toBe(false);
-});
-
-it.each([
-  "busy",
-  "groupCommandBusy",
-  "api",
-  "party",
-  "bill",
-  "serviceVisit",
-  "unread",
-  "fired",
-  "group-fired",
-  "gone",
-] as const)("a retained single-dish Fire sends nothing after %s changes", async (change) => {
-  const el = await openLine("held");
-  const events = capture(el, "fire-held-line");
-  await openMore(el);
-  const fire = s(el, "[data-sent-line-fire]");
-  expect(fire).not.toBeNull();
-  if (change === "busy" || change === "groupCommandBusy") el[change] = true;
-  if (change === "api") el.api = {} as TillTableOrderScreen["api"];
-  if (change === "party") el.party = { ...switcherParty, id: "other" };
-  if (change === "bill") el.orderId = "other";
-  if (change === "serviceVisit") el.serviceVisit++;
-  if (change === "unread") el.currentOrdersUnread = true;
-  if (change === "group-fired")
-    el.groups = groups.map((group) => (group.id === "g3" ? { ...group, state: "fired" } : group));
-  if (change === "fired" || change === "gone") {
-    const orders = structuredClone(current());
-    orders.groups = orders.groups.map((group) =>
-      group.id !== "g3"
-        ? group
-        : change === "gone"
-          ? { ...group, rows: [] }
-          : {
-              ...group,
-              state: "fired",
-              rows: group.rows.map((row) => ({ ...row, released: true })),
-            },
-    );
-    el.currentOrders = orders;
-  }
-  // A retained handler must read current authority even before Lit paints the update.
-  fire.click();
-  await el.updateComplete;
-  expect(events).toEqual([]);
+it("the held group keeps Fire while the dish sheet has no Fire now row", async () => {
+  const el = await openLine("held", { currentOrders: current({ reminder: null }) });
+  expect(s(el, "[data-sent-line-fire]")).toBeNull();
+  expect(panelOf(el).shadowRoot!.querySelector('[data-group-fire="g3"]')).not.toBeNull();
 });
 
 it("Not served is usable through the native More menu with the exact partial quantity", async () => {
@@ -273,6 +216,71 @@ function heldLine(over: Partial<TabLine> = {}): TabLine {
   };
 }
 
+it("sent minus opens cancellation for the dish with its usual one-portion starting choice", async () => {
+  const el = await openLine("held", { bills: [bill("open")] });
+  const events = capture(el, "cancel-item");
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]");
+  expect(stepper).not.toBeNull();
+  await userEvent.click(stepper!.shadowRoot!.querySelector('[data-step="-1"]')!);
+  expect(events.map(({ detail }) => detail)).toEqual([{ lineId: "l-flan" }]);
+});
+
+it("sent plus adds a new unsent portion from the current menu offer", async () => {
+  const draft = new DraftStore();
+  const el = await openLine("held", {
+    draftStore: draft,
+    lines: [heldLine({ productId: flan.id, menuItemId: flan.menuItemId ?? null })],
+    products: [flan],
+    menus: menuOf([flan]),
+    bills: [bill("open")],
+  });
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]");
+  expect(stepper).not.toBeNull();
+  await userEvent.click(stepper!.shadowRoot!.querySelector('[data-step="1"]')!);
+  expect(draft.lines).toMatchObject([{ product: { id: flan.id }, quantity: "1" }]);
+  expect(el.lines[0]!.quantity).toBe("2.000");
+});
+
+it("prefills Move to another bill with the tapped saved dish", async () => {
+  const orders = current();
+  orders.groups[2]!.rows[0]!.quantity = "1.000";
+  const el = await openLine("held", {
+    currentOrders: orders,
+    party: switcherParty,
+    bills: [bill("open")],
+    lines: [
+      heldLine({ quantity: "1.000" }),
+      heldLine({ id: "other-flan", lineNo: 9, quantity: "1.000" }),
+    ],
+  });
+  const move = sheetOf(el).querySelector("[data-sent-line-bill]");
+  expect(move).not.toBeNull();
+  await userEvent.click(move!);
+  await el.updateComplete;
+  const picker = q(el, "[data-move-dishes]").querySelector("till-portion-picker")!;
+  expect([...picker.picks]).toEqual(["l-flan"]);
+});
+
+it("unfolds with the keyboard and leaves Move off a portion that shares a saved line", async () => {
+  const el = await openLine("held", {
+    currentOrders: current({ reminder: null }),
+    party: switcherParty,
+    bills: [bill("open")],
+    lines: [heldLine()],
+  });
+  await expect.poll(() => s(el, "[data-sent-line-bill]")).not.toBeNull();
+  await closeSheet(el);
+  const arrow = s(el, '[data-sent-unfold="l-flan"]');
+  expect(arrow).toBeInstanceOf(HTMLButtonElement);
+  arrow.focus();
+  await userEvent.keyboard("{Enter}");
+  const portion = s(el, '[data-sent-portion] [data-sent-row="l-flan"]');
+  expect(portion).toBeVisible();
+  await userEvent.click(portion);
+  expect(s(el, "[data-sent-line-bill]")).toBeNull();
+  expect(sheetIsOpen(el)).toBe(true);
+});
+
 it("offers no Recall for a sent dish", async () => {
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   await openMore(el);
@@ -287,28 +295,25 @@ it.each([
   "paid",
   "owner",
   "missing-line",
-] as const)(
-  "More excludes Recall when %s prevents it, while shared Fire stays available",
-  async (refusal) => {
-    const orders = structuredClone(current());
-    const store = new DraftStore();
-    const lines = [heldLine(refusal === "station" ? { changesAfterSending: "never" } : {})];
-    if (refusal === "parent-started") lines[0]!.state = "preparing";
-    if (refusal === "extra-started")
-      lines.push(heldLine({ id: "l-cream", lineNo: 2, parentLineNo: 1, state: "ready" }));
-    if (refusal === "served") orders.groups[2]!.rows[0]!.servedQuantity = "1.000";
-    if (refusal === "owner") store.ownershipLocked = true;
-    const el = await openLine("held", {
-      lines: refusal === "missing-line" ? [] : lines,
-      bills: [bill(refusal === "paid" ? "settled" : "open")],
-      currentOrders: orders,
-      draftStore: store,
-    });
-    await openMore(el);
-    expect(s(el, "[data-sent-line-recall]")).toBeNull();
-    expect(s(el, "[data-sent-line-fire]")!.checkVisibility()).toBe(true);
-  },
-);
+] as const)("the dish sheet excludes Recall when %s prevents it", async (refusal) => {
+  const orders = structuredClone(current());
+  const store = new DraftStore();
+  const lines = [heldLine(refusal === "station" ? { changesAfterSending: "never" } : {})];
+  if (refusal === "parent-started") lines[0]!.state = "preparing";
+  if (refusal === "extra-started")
+    lines.push(heldLine({ id: "l-cream", lineNo: 2, parentLineNo: 1, state: "ready" }));
+  if (refusal === "served") orders.groups[2]!.rows[0]!.servedQuantity = "1.000";
+  if (refusal === "owner") store.ownershipLocked = true;
+  const el = await openLine("held", {
+    lines: refusal === "missing-line" ? [] : lines,
+    bills: [bill(refusal === "paid" ? "settled" : "open")],
+    currentOrders: orders,
+    draftStore: store,
+  });
+  await openMore(el);
+  expect(s(el, "[data-sent-line-recall]")).toBeNull();
+  expect(s(el, "[data-sent-line-fire]")).toBeNull();
+});
 
 it("station move from More carries the sent row's original bill, dish and station, holding the sheet until the app settles", async () => {
   const orders = structuredClone(current());
@@ -787,7 +792,6 @@ it("a dish cancelled with its charge kept offers no other action than Discount",
   const el = await openCancelledCharged();
   await openMore(el);
   for (const action of [
-    "[data-sent-line-fire]",
     "[data-sent-line-station]",
     "[data-sent-line-unserve]",
     "[data-sent-line-void]",
@@ -882,6 +886,6 @@ it("a sent dish already given away in full offers no Discount, while its other a
     bills: [bill("open")],
   });
   await openMore(el);
-  expect(s(el, "[data-sent-line-fire]")).not.toBeNull();
+  expect(s(el, "[data-sent-line-void]")).not.toBeNull();
   expect(s(el, "[data-sent-line-comp]")).toBeNull();
 });

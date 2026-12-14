@@ -80,9 +80,10 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       const assigned = header.closest(".draft-family-controls")!.assignedSlot!;
       expect(assigned.name).toBe("before-0");
       expect(header.getAttribute("aria-expanded")).toBe("true");
-      expect(header.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
-      expect(header.querySelector(".row-name")?.textContent?.trim()).toBe("Beer");
-      expect(header.querySelector(".row-price")?.textContent?.trim()).toMatch(/9[.,]00/);
+      const family = pane.querySelector("[data-draft-family]")!;
+      expect(family.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+      expect(family.querySelector(".row-name")?.textContent?.trim()).toBe("Beer");
+      expect(family.querySelector(".row-price")?.textContent?.trim()).toMatch(/9[.,]00/);
       const headerBox = header.getBoundingClientRect();
       const firstPortion = assigned.nextElementSibling as HTMLElement;
       const firstRow = firstPortion.getBoundingClientRect();
@@ -117,8 +118,9 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       await userEvent.keyboard(" ");
       await el.updateComplete;
       await basket.updateComplete;
-      expect(header.getAttribute("aria-expanded")).toBe("false");
-      expect(header.matches(":focus")).toBe(true);
+      const foldedArrow = pane.querySelector<HTMLButtonElement>("[data-fold-draft-family]")!;
+      expect(foldedArrow.getAttribute("aria-expanded")).toBe("false");
+      expect(foldedArrow.matches(":focus")).toBe(true);
       expect(draft.lines.map((line) => [line.quantity, line.note])).toEqual([
         ["1", "No ice, please"],
         ["1", "No ice, please"],
@@ -130,7 +132,7 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
         element: pane,
         path: `__screenshots__/order-7b-folded-${locale}-${theme}-${width}.png`,
       });
-      await userEvent.click(header);
+      await userEvent.click(foldedArrow);
       draft.addMerging(beer, "1", { note: "No ice, please" });
       await el.updateComplete;
       await basket.updateComplete;

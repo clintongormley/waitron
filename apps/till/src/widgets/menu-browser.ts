@@ -434,9 +434,9 @@ export class TillMenuBrowser extends LitElement {
     else this.store.addProduct(product, quantity, selection);
   }
 
-  #pick(product: TillProduct): void {
+  pick(product: TillProduct): void {
     if (this.openRoundFor && hasSomethingToSell(product))
-      return this.openRoundFor((menu) => menu.#pick(product));
+      return this.openRoundFor((menu) => menu.pick(product));
     this.notFound = false;
     pickProduct(
       product,
@@ -613,7 +613,7 @@ export class TillMenuBrowser extends LitElement {
       product,
       this.inOrder?.get(product.id),
       (tile, event) => {
-        this.#tap(event, () => this.#pick(product));
+        this.#tap(event, () => this.pick(product));
         if (this.weighs && !soldByTheUnit(product)) this.#keepTileAboveAmount(tile);
       },
       this.#dishHandlers,
@@ -953,7 +953,7 @@ export class TillMenuBrowser extends LitElement {
                 event.stopPropagation();
                 const current = this.#currentInfoOffer(event.detail);
                 this.infoProduct = undefined;
-                if (current) this.#tap(event, () => this.#pick(current));
+                if (current) this.#tap(event, () => this.pick(current));
               }}
             ></till-product-info>`
           : nothing

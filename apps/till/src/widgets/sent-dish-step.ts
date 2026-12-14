@@ -1,7 +1,6 @@
 import type { StyleInfo } from "lit/directives/style-map.js";
 import { orderSheetPlacement } from "../screens/table-action-panel-placement.js";
 import type { TillBasket } from "./basket.js";
-import { openRowClear } from "./sent-row-open.js";
 
 export interface SentDishStepState {
   /** Whether the step is still the one being shown. */
@@ -23,8 +22,8 @@ export interface SentDishStep {
   dismiss: () => void;
 }
 
-/** A step raised from the ⋮ sheet of a table's sent dish `lineId` in `root`, opening where that
- * sheet was: Back reopens the sheet, and a dismissal hands focus back to the dish's ⋮. */
+/** A step raised from a sent dish's sheet. Back reopens the sheet, and a dismissal returns focus
+ * to the dish's row. */
 export function sentDishStep(
   root: ParentNode,
   lineId: string,
@@ -37,7 +36,7 @@ export function sentDishStep(
     style: orderSheetPlacement(screen()?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor,
     floor: screen()?.footBar ?? null,
-    clear: anchor ? openRowClear(anchor) : null,
+    clear: anchor?.closest("li")?.querySelector(":scope > [data-row-clear]") ?? null,
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();
@@ -47,7 +46,7 @@ export function sentDishStep(
     dismiss: () => {
       if (!step.showing()) return;
       step.close();
-      more()?.focus();
+      more()?.querySelector<HTMLElement>('[slot="opener"]')?.focus();
     },
   };
 }

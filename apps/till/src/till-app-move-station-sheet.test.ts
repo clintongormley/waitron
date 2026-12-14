@@ -130,29 +130,35 @@ describe("a table's sent dish moves station in a step sheet", () => {
     expect(stationSheet(el)).toBeNull();
   });
 
-  it.each([390, 1280])("opens where the dish's ⋮ sheet was at %i wide", async (width) => {
-    await page.viewport(width, 800);
-    const { el } = await tableWithSentWine({}, width);
-    await openSentDetails(panelOf(el), "line-1");
-    await flush(el);
-    const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
-    // Until it is placed with its rows in, the sheet is unseen where it was first put.
-    await expect
-      .poll(() => more.shadowRoot!.querySelector("wt-step-sheet")!.hasAttribute("data-placing"))
-      .toBe(false);
-    const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
-    await userEvent.click(
-      panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
-    );
-    await expect.poll(() => stationSheet(el)?.open).toBe(true);
-    await stationSheet(el)!.updateComplete;
-    const step = box(stationSheet(el)!.shadowRoot!.querySelector("[part='sheet']")!);
-    if (width === 390) expect(dish).toEqual({ left: 0, right: 390, width: 390 });
-    else expect(dish.width).toBeLessThan(width / 2);
-    expect(Math.abs(step.left - dish.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(step.right - dish.right)).toBeLessThanOrEqual(1);
-    expect(Math.abs(step.width - dish.width)).toBeLessThanOrEqual(1);
-  });
+  it.each([390, 1280])(
+    "places the station step against the order column at %i wide",
+    async (width) => {
+      await page.viewport(width, 800);
+      const { el } = await tableWithSentWine({}, width);
+      await openSentDetails(panelOf(el), "line-1");
+      await flush(el);
+      const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
+      // Until it is placed with its rows in, the sheet is unseen where it was first put.
+      await expect
+        .poll(() => more.shadowRoot!.querySelector("wt-step-sheet")!.hasAttribute("data-placing"))
+        .toBe(false);
+      const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+      );
+      await expect.poll(() => stationSheet(el)?.open).toBe(true);
+      await stationSheet(el)!.updateComplete;
+      const step = box(stationSheet(el)!.shadowRoot!.querySelector("[part='sheet']")!);
+      if (width === 390) {
+        expect(dish).toEqual({ left: 0, right: 390, width: 390 });
+        expect(step).toEqual(dish);
+      } else {
+        expect(dish.right).toBe(width);
+        expect(step.right).toBeLessThanOrEqual(dish.left);
+        expect(step.width).toBeGreaterThan(0);
+      }
+    },
+  );
 
   it("comes back under the order column when the window narrows from 1280 × 800 to 390 × 844", async () => {
     await page.viewport(1280, 800);
@@ -196,7 +202,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     },
   );
 
-  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low, first shown at the ⋮ sheet's top edge", async () => {
+  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low, without jumping after it opens", async () => {
     await page.viewport(1280, 800);
     const four = [
       ...stations,
@@ -206,17 +212,15 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const { el, screen } = await tableWithSentWine({
       listStations: vi.fn().mockResolvedValue(four),
     });
-    screen.style.marginTop = "192px";
+    screen.style.marginTop = "256px";
     await flush(el);
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
     const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
-    const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const trigger = more.querySelector("[data-sent-row]")!.getBoundingClientRect();
     expect(trigger.top).toBeGreaterThan(340);
-    const menu = actionSheetPart(more.shadowRoot!, "sheet");
     await expect.poll(() => more.querySelector("[data-sent-line-station]") !== null).toBe(true);
     await frames(2);
-    const menuTop = menu.getBoundingClientRect().top;
     const panel = () =>
       stationSheet(el)?.shadowRoot?.querySelector<HTMLElement>("[part='sheet']") ?? null;
     const recording = recordFrames(panel);
@@ -233,7 +237,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const box = panel()!.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(8);
     expect(box.bottom).toBeLessThanOrEqual(792);
-    expect(box.top).toBeCloseTo(menuTop, 0);
+    expect(box.right).toBeLessThanOrEqual(trigger.left);
     expectShownOnlyAt(recording.stop(), box);
   });
 
@@ -500,16 +504,14 @@ describe("a table's sent dish moves station in a step sheet", () => {
     ["a tap on the veiled page", 390],
     ["a tap on the veiled page", 1280],
     ["a swipe from the heading", 390],
-  ] as const)("gives focus back to the dish's ⋮ after %s at %i wide", async (how, width) => {
+  ] as const)("gives focus back to the dish row after %s at %i wide", async (how, width) => {
     await page.viewport(width, 800);
     const { el } = await tableWithSentWine({}, width);
     const step = await openStationSheet(el);
     const bar = stationRow(el, "bar").shadowRoot!.querySelector("button")!;
     bar.focus();
     expect(deepActive()).toBe(bar);
-    const trigger = panelOf(el)
-      .shadowRoot!.querySelector("li[data-open] [data-sent-more]")!
-      .shadowRoot!.querySelector("button")!;
+    const trigger = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-row]")!;
     if (how === "Escape") await userEvent.keyboard("{Escape}");
     else if (how === "a swipe from the heading")
       await commands.touchGesture({
