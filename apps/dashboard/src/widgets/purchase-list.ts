@@ -74,7 +74,10 @@ export class PurchaseList extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
       .controls {
-        display: flex;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        flex-shrink: 0;
         align-items: center;
         gap: var(--wt-space-2);
       }

@@ -83,6 +83,8 @@ describe("purchase-list", () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice()],
     });
+    // Fixed-width glyphs let the longer label outgrow the minimum on different platforms.
+    el.style.setProperty("--wt-font-family", "var(--wt-font-family-mono)");
     const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
     const remove = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-pi-1]")!;
     expect(edit.textContent!.trim().length).not.toBe(remove.textContent!.trim().length);
