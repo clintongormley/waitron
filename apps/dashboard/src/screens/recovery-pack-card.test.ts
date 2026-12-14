@@ -502,7 +502,7 @@ describe("reading the status", () => {
     expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
   });
 
-  it("leaves a failed read to the Backups screen while it shows its own", async () => {
+  it("draws no failed-load panel while another panel on the Backups screen stands for its read", async () => {
     const api = stubApi(STATES["up to date"]);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
     const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
@@ -520,37 +520,41 @@ describe("reading the status", () => {
     );
   });
 
-  it("tells the Backups screen when its read fails and when it loads again", async () => {
+  it("tells the Backups screen, once each, when its read fails because the box cannot be reached and when it loads again", async () => {
     const api = stubApi(STATES["up to date"]);
     const first = deferred<RecoveryPackStatus>();
-    api.getRecoveryPackStatus.mockReturnValueOnce(first.promise);
+    api.getRecoveryPackStatus
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce({ code: "connection.failed" });
     const el = await mount(api);
     const reports: unknown[] = [];
-    el.addEventListener("read-failure", (event) => reports.push((event as CustomEvent).detail));
-    const down = { code: "connection.failed" };
-    first.reject(down);
+    el.parentElement!.addEventListener("backup-read-failure", (event) =>
+      reports.push((event as CustomEvent).detail),
+    );
+    first.reject({ code: "connection.failed" });
     await settle(el);
-    expect(reports).toEqual([{ error: down }]);
+    expect(reports).toEqual([{ unreachable: true }]);
     await el.retryRead();
     await settle(el);
-    expect(reports).toEqual([{ error: down }, null]);
+    expect(reports).toEqual([{ unreachable: true }]);
+    await el.retryRead();
+    await settle(el);
+    expect(reports).toEqual([{ unreachable: true }, { unreachable: false }]);
   });
 
-  it("draws the Backups screen's one panel for several failed reads in its place, and its Try again reads through the screen", async () => {
+  it("tells the Backups screen its read no longer fails once the card is taken away", async () => {
     const api = stubApi(STATES["up to date"]);
-    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
-    const retryReads = vi.fn(() => Promise.resolve());
-    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
-      api: api as unknown as DashboardApi,
-      canManage: true,
-      retryReads,
-    });
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await mount(api);
+    const reports: unknown[] = [];
+    el.addEventListener("backup-read-failure", (event) =>
+      reports.push((event as CustomEvent).detail),
+    );
+    el.hideReadFailure = true;
     await settle(el);
-    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-    await settle(el);
-    expect(retryReads).toHaveBeenCalledTimes(1);
-    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1);
+    el.remove();
+    await el.updateComplete;
+    expect(reports).toEqual([{ unreachable: false }]);
   });
 
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {

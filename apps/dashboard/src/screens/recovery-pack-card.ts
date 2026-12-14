@@ -17,6 +17,8 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { BackupReadReport } from "./backup-read-group.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = { url: string; number: number; madeAt: string };
@@ -143,8 +145,6 @@ export class RecoveryPackCard extends LitElement {
   @property({ type: Boolean }) canManage = false;
   /** Set while another failed-load panel on the Backups screen stands for this card's failed read. */
   @property({ type: Boolean }) hideReadFailure = false;
-  /** Set while the Backups screen's one panel for several failed reads draws in this card: its Try again. */
-  @property({ attribute: false }) retryReads?: () => Promise<unknown>;
 
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
@@ -160,6 +160,7 @@ export class RecoveryPackCard extends LitElement {
       this.readError = { error };
     },
   );
+  readonly #readReport = new BackupReadReport(this);
   /** How many statuses the dialog has handed over; a read started before the latest is dropped. */
   #taken = 0;
   /** Held here once the link's query is gone: Backups then binds `openRequested` false from the address. */
@@ -201,9 +202,8 @@ export class RecoveryPackCard extends LitElement {
     }
   }
 
-  protected override updated(changes: PropertyValues): void {
-    if (changes.has("readError"))
-      this.dispatchEvent(new CustomEvent("read-failure", { detail: this.readError }));
+  protected override updated(): void {
+    this.#readReport.send(isUnreachableReadError(this.readError?.error));
   }
 
   override disconnectedCallback(): void {
@@ -313,15 +313,11 @@ export class RecoveryPackCard extends LitElement {
       <h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>
       <p>${t("recovery_pack.intro")}</p>
       ${
-        this.retryReads
+        this.readError && !this.hideReadFailure
           ? html`<div data-test="pack-load-failed">
-              ${dashboardReadNotice({ code: "connection.failed" }, this.retryReads)}
+              ${dashboardReadNotice(this.readError.error, () => this.retryRead(), t("recovery_pack.load_failed"))}
             </div>`
-          : this.readError && !this.hideReadFailure
-            ? html`<div data-test="pack-load-failed">
-                ${dashboardReadNotice(this.readError.error, () => this.retryRead(), t("recovery_pack.load_failed"))}
-              </div>`
-            : nothing
+          : nothing
       }
       ${this.status && !this.readError ? this.#line(this.status) : nothing}
       ${this.status && !this.readError ? this.#rows(this.status) : nothing}

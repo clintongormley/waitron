@@ -287,8 +287,8 @@ export class BackupScreen extends LitElement {
   );
   readonly #reads = new BackupReadGroup(this, () => !this.status && this.refreshError?.error, {
     status: () => this.#load(),
-    pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")!.retryRead(),
-    stream: () => this.renderRoot.querySelector("dashboard-stream-settings")!.retryRead(),
+    pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")?.retryRead(),
+    stream: () => this.renderRoot.querySelector("dashboard-stream-settings")?.retryRead(),
   });
 
   // The configure and settings forms share this draft: only ONE of them renders at a time.
@@ -998,13 +998,13 @@ export class BackupScreen extends LitElement {
     const refresh = this.refreshError;
     const readFailed = !s && refresh !== null && refresh.code !== "authorization.not_permitted";
     const alertKey = this.errorKey ?? (readFailed ? null : (refresh?.code ?? null));
-    const groupRetry = this.#reads.retryAt("status");
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} .retryReads=${this.#reads.retryAt("pack")} @read-failure=${(event: CustomEvent<{ error: unknown } | null>) => this.#reads.report("pack", event.detail)} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
+      ${this.#reads.notice()}
+      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${groupRetry || readFailed ? html`<div class="card read-failed">${groupRetry ? dashboardReadNotice({ code: "connection.failed" }, groupRetry) : dashboardReadNotice(refresh!.error, () => this.#load(), t("backup.status_load_error"))}</div>` : s ? this.#renderBody(s) : refresh === null ? this.#statusRead.render() : nothing}
+      ${readFailed && !this.#reads.hides("status") ? html`<div class="card read-failed">${dashboardReadNotice(refresh!.error, () => this.#load(), t("backup.status_load_error"))}</div>` : s ? this.#renderBody(s) : refresh === null ? this.#statusRead.render() : nothing}
       ${alertKey ? html`<p class="error" data-local-error role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence
@@ -1022,7 +1022,7 @@ export class BackupScreen extends LitElement {
             : html`<dashboard-stream-settings
                   .api=${this.api}
                   .hideReadFailure=${this.#reads.hides("stream")}
-                  @read-failure=${(event: CustomEvent<{ error: unknown } | null>) => this.#reads.report("stream", event.detail)}
+                  @backup-read-failure=${this.#reads.listen.stream}
                   @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
                 ></dashboard-stream-settings>
                 ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`

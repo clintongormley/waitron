@@ -25,6 +25,8 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
+import { BackupReadReport } from "./backup-read-group.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 import {
   dashboardReadNotice,
@@ -192,6 +194,7 @@ export class StreamSettingsPanel extends LitElement {
       this.readFailure = { error };
     },
   );
+  readonly #readReport = new BackupReadReport(this);
 
   @state() private settings?: StreamSettingsView;
   @state() private draft: StreamBucketBody = { ...EMPTY };
@@ -264,8 +267,7 @@ export class StreamSettingsPanel extends LitElement {
         }),
       );
     }
-    if (changed.has("readFailure") || changed.has("settings"))
-      this.dispatchEvent(new CustomEvent("read-failure", { detail: this.#firstReadFailure }));
+    this.#readReport.send(isUnreachableReadError(this.#firstReadFailure?.error));
   }
 
   override connectedCallback(): void {
