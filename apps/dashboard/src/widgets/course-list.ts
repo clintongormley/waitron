@@ -149,6 +149,10 @@ export class CourseList extends LitElement {
       .table-read {
         position: relative;
       }
+      /* Inside the Courses screen's frame, which it draws from 620 px. */
+      @container courses-screen (width >= 620px) {
+        ${FirstListRead.insideCardStyles}
+      }
       .table-read > [data-first-read-failed]:not(.inline) {
         inset-block-start: var(--wt-floating-refusal-offset);
       }
@@ -257,6 +261,12 @@ export class CourseList extends LitElement {
       this.editingNames = null;
     }
     if (this.address) this.#restoreAddress();
+    this.toggleAttribute("data-read-notice-inline", this.#readNoticeInline);
+  }
+
+  /** Floats only over table rows it can keep greyed below their headings. */
+  get #readNoticeInline(): boolean {
+    return this.readFailure !== null && (this.readOnly || !this.courses.length);
   }
 
   #restoreAddress(): void {
@@ -335,8 +345,7 @@ export class CourseList extends LitElement {
   #readNotice({ error }: { error: unknown }) {
     const retry = () => this.#load();
     const subject = t("courses.load_error");
-    // Floats only over table rows it can keep greyed below their headings.
-    if (this.readOnly || !this.courses.length) return dashboardReadNotice(error, retry, subject);
+    if (this.#readNoticeInline) return dashboardReadNotice(error, retry, subject);
     const { message, unreachable } = dashboardReadError(error, subject);
     const view = unreachable ? "unreachable" : { failed: message };
     return firstReadNotice(view, readStateCopy(currentLocale()), retry);

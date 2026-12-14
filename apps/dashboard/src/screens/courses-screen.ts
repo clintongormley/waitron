@@ -23,7 +23,7 @@ export class CoursesScreen extends LitElement {
     css`
       :host {
         display: block;
-        container-type: inline-size;
+        container: courses-screen / inline-size;
       }
       .heading {
         display: grid;
@@ -60,6 +60,15 @@ export class CoursesScreen extends LitElement {
       /* Tucks the last row's divider under the card's own border. */
       .card > dashboard-course-list {
         margin-block-end: -1px;
+      }
+      /* An in-page failed panel draws its own outline, in the page rather than in the frame. */
+      .card:has(> dashboard-course-list[data-read-notice-inline]) {
+        border: 0;
+        background: transparent;
+        overflow: visible;
+      }
+      .card > dashboard-course-list[data-read-notice-inline] {
+        margin-block-end: 0;
       }
       @container (width < 620px) {
         .card {

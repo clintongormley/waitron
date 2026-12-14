@@ -526,6 +526,66 @@ describe("dashboard-courses-screen", () => {
     },
   );
 
+  it.each([
+    [390, "1px"],
+    [1280, "0px"],
+  ] as const)(
+    "draws one outline round the loading shapes, the list's or the shapes' own (%i px)",
+    async (width, shapesBorder) => {
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(width, 900);
+        const api = stubApi();
+        vi.mocked(api.listCourses).mockReturnValue(new Promise(() => {}));
+        const { el } = await mountWidget<CoursesScreen>("dashboard-courses-screen", { api });
+        const shapes = () => list(el).shadowRoot!.querySelector(".read-list-shapes");
+        await expect.poll(shapes).not.toBeNull();
+        const card = getComputedStyle(q(el, ".card")!).borderTopWidth;
+        expect(card).toBe(width === 390 ? "0px" : "1px");
+        expect(getComputedStyle(shapes()!).borderTopWidth).toBe(shapesBorder);
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
+
+  it.each(["first read", "no courses", "read only"] as const)(
+    "puts an in-page failed panel outside the list's frame at 1280 px (%s)",
+    async (which) => {
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(1280, 900);
+        const api = Object.assign(stubApi(which === "no courses" ? [] : COURSES), {
+          liveData: new LiveData(),
+        });
+        if (which === "first read")
+          vi.mocked(api.listCourses).mockRejectedValue({ code: "server.internal" });
+        const { el } = await mountWidget<CoursesScreen>("dashboard-courses-screen", {
+          api,
+          readOnly: which === "read only",
+        });
+        if (which === "no courses") {
+          await expect
+            .poll(() => list(el).shadowRoot!.querySelector(".empty-read-message"))
+            .not.toBeNull();
+          await openNew(el, "Tapas");
+        } else if (which === "read only") {
+          await vi.waitFor(() => expect(list(el).shadowRoot!.textContent).toContain("Starters"));
+        }
+        if (which !== "first read") {
+          vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "server.internal" });
+          api.liveData.refresh();
+        }
+        const panel = () => list(el).shadowRoot!.querySelector("[data-first-read-failed]");
+        await expect.poll(panel).not.toBeNull();
+        expect(panel()!.classList.contains("inline")).toBe(true);
+        expect(getComputedStyle(q(el, ".card")!).borderTopWidth).toBe("0px");
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
+
   it.each(["first read", "refresh"] as const)(
     "moves keyboard focus from Try again to the heading once a failed %s loads",
     async (which) => {
