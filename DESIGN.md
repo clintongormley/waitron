@@ -630,11 +630,24 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   Pass, Make now, the late-send window), the Counter's list, the floor's job list, the order
   screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
   parked on the Counter, the extras on the basket's rows, unsent and sent, and the extras in Last
-  added use it. On a row of identical dishes an extra's count is for one dish: a parked row of two
-  Bocadillo, each with two Cheese, reads `2 × Cheese`. Other screens and paper still write their
-  own forms and move to it: an extra's `Sauce ×2` and a picked dish's `Beer ×2` in Items Pay, the
-  extras in the bill's fallback list, Last added's count for a dish no longer offered or a set
-  menu's dish sold by the unit (`Paella ×2`), and a set menu's count in Items Pay (A1913, #5993).
+  added use it, as do:
+  - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there;
+  - the bill's read-only list when the order's portions cannot load (`2 × Burger`, `250 ml Juice`,
+    and a single counted dish by its name alone, `Steak`), each extra on its own smaller, muted
+    line with its amount for one dish (`2 × Cheese`, `0.25 kg Water`);
+  - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
+    **Extras** heading (`Extras` / `Extras`);
+  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed.
+
+  Where a list gives the amount a column of its own (Items, the priced review, Paid's dishes still
+  owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
+  takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
+  identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
+  Cheese, reads `2 × Cheese`. Other screens and paper still write their own forms and move to it:
+  Last added's count for a dish no longer offered or a set menu's dish sold by the unit
+  (`Paella ×2`), a set menu's count in Items Pay, and the extras on an ordinary set menu's bill,
+  which show the name alone (A1913, #5993, #6011).
+
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
   dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
@@ -668,7 +681,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
