@@ -7,6 +7,7 @@ import { readPendingDiscounts } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { centsToDecimal, subtractDecimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readLineCancellations } from "./line-service-state.js";
 import type { CancelItemAsk } from "./line-cancel.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
@@ -29,6 +30,7 @@ import {
   dishesOf,
   finishTable,
   payInCash,
+  printBill,
   reopenInPlace,
   revisionOf,
   serve,
@@ -408,6 +410,48 @@ describe("a bill reopened in a party Finish table closed", () => {
     ).toEqual(refused);
     expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
     expect(filedNow(venue)).toEqual(filed);
+  });
+});
+
+describe("the new bill a dish moved to off a bill reopened in a closed party", () => {
+  async function movedOff(name: string): Promise<string> {
+    const moved = await moveDish(party.partyId, party.reopened, name, { toBillId: null });
+    ok(moved);
+    return moved.json.billId as string;
+  }
+
+  it("cancels a dish there", async () => {
+    const newBill = await movedOff("Croquettes");
+    ok(await cancelOne(newBill, "Croquettes"));
+    expect((await dish(newBill, "Croquettes")).quantity).toBe(1000);
+    expect(await partyState(party.partyId)).toBe("closed");
+    expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("moves the dish back to the reopened bill", async () => {
+    const newBill = await movedOff("Tarta");
+    ok(await moveDish(party.partyId, newBill, "Tarta", { toBillId: party.reopened }));
+    expect(await dishNames(party.reopened)).toEqual(["Croquettes", "Tarta"]);
+    expect(await partyState(party.partyId)).toBe("closed");
+  });
+
+  it("prints that bill", async () => {
+    const newBill = await movedOff("Tarta");
+    const printedBill = await printBill(venue, { partyId: party.partyId }, newBill);
+    ok(printedBill);
+    expect(await statusOf(venue, newBill)).toBe("placed");
+    expect(await partyState(party.partyId)).toBe("closed");
+  });
+
+  it("still cancels there a dish its receipt lists once the reopened bill has closed", async () => {
+    const newBill = await movedOff("Tarta");
+    closeReopening(venue, party.reopened);
+    const tarta = await dish(newBill, "Tarta");
+    ok(await cancelOne(newBill, "Tarta"));
+    expect(await inTx(venue, (tx) => readLineCancellations(tx, [tarta.id]))).toEqual(
+      new Map([[tarta.id, tarta.quantity]]),
+    );
+    expect(await partyState(party.partyId)).toBe("closed");
   });
 });
 
