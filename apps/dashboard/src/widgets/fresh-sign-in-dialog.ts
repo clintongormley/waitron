@@ -30,6 +30,19 @@ export class FreshSignInDialog extends LitElement {
       :host {
         display: contents;
       }
+
+      wt-dialog[data-no-credentials]::part(dialog) {
+        width: var(--wt-modal-compact-width);
+        box-sizing: border-box;
+      }
+
+      wt-dialog[data-no-credentials]::part(body) {
+        --wt-form-actions-in-place: true;
+      }
+
+      wt-dialog[data-no-credentials]::part(heading-row) {
+        margin-block-end: var(--wt-space-4);
+      }
     `,
   ];
   @property({ attribute: false }) api!: Pick<
@@ -146,6 +159,7 @@ export class FreshSignInDialog extends LitElement {
       : bottomMessage(this.refusal, signIn?.notice);
     const dialog = html`<wt-dialog
       .open=${this.opened}
+      ?data-no-credentials=${noCredentials}
       heading=${t("fresh_sign_in.heading")}
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
@@ -172,7 +186,7 @@ export class FreshSignInDialog extends LitElement {
                   submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-proof]"));
                 }}
               ></dashboard-fresh-sign-in>
-              <wt-form-actions slot="footer" .error=${message}>
+              <wt-form-actions .slot=${noCredentials ? "" : "footer"} .error=${message}>
                 <wt-button
                   slot="cancel"
                   variant="secondary"

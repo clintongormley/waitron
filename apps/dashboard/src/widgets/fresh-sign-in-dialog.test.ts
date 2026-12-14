@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { userEvent } from "vitest/browser";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
@@ -229,6 +230,34 @@ it("keeps Continue disabled when the profile cannot be read after a passkey refu
   await userEvent.click(root.querySelector<HTMLElement>("[data-test=profile-retry]")!);
   await expect.poll(() => proceed()?.disabled).toBe(false);
   expect(api.freshSignInPasskeyOptions).toHaveBeenCalledOnce();
+  stop.abort();
+  expect(await result).toBe(false);
+});
+
+it("keeps the Set password refusal close to the title in a window wide enough for the sentence", async () => {
+  setLocale("en-GB");
+  const { el, api, stop, result } = await open({ ...profileWithPasskey, hasTotp: true });
+  el.onSetPassword = vi.fn();
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const native = dialog.shadowRoot!.querySelector("dialog")!;
+  await expect.poll(() => native.open).toBe(true);
+  await document.fonts.ready;
+  const signInWidth = native.getBoundingClientRect().width;
+
+  api.getProfile.mockResolvedValue({ ...profile, hasPassword: false });
+  api.liveData.invalidate([{ type: "persons" }]);
+  await expect.poll(() => dialog.querySelector("[data-test=set-password]")).not.toBeNull();
+  const row = dialog.querySelector("wt-form-actions")!;
+  const refusal = await formMessageOf(row);
+  expect(refusal?.textContent?.trim()).toBe("Your account has no password or passkey.");
+  const title = dialog.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
+  const sentence = refusal!.getBoundingClientRect();
+  const words = document.createRange();
+  words.selectNodeContents(refusal!);
+  expect.soft(sentence.top - title.bottom).toBeCloseTo(16, 0);
+  expect.soft(native.getBoundingClientRect().width).toBeGreaterThanOrEqual(signInWidth);
+  expect.soft(words.getClientRects()).toHaveLength(1);
+
   stop.abort();
   expect(await result).toBe(false);
 });
