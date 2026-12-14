@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billReopenings, printJobs, sales, taxpayer } from "@waitron/db";
+import { billReopenings, printJobs, sales, taxpayer, workingOrders } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { statusOf, inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -183,6 +183,24 @@ describe("the change since a full invoice was last closed", () => {
     await expect(change(billId)).rejects.toThrow(
       `bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
     );
+  });
+
+  it("reads as changed on the till's bill read of a bill whose receipt was made into one", async () => {
+    const { billId, invoiceId } = await madeFullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+    const [bill] = await venue.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+
+    const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${bill!.partyId}/bills`);
+
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(
+      (read.json as unknown as Record<string, unknown>[]).find(
+        (row) => row.workingOrderId === billId,
+      ),
+    ).toMatchObject({ reopened: true, changedSinceLastClose: true });
   });
 });
 

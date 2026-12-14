@@ -54,6 +54,9 @@ export interface ReopenedBillChange {
   changed: boolean;
 }
 
+/** {@link changeSinceLastClose}'s refusal of a bill whose invoice is not its own sale. */
+export class ChangeNotWorkedOut extends Error {}
+
 /** Money in cents of one row, as charged: its gross, its base and the divided set menu's part its
  * gross holds. */
 interface Charge {
@@ -194,7 +197,7 @@ async function invoiceReopened(tx: Transaction, billId: string): Promise<SaleId>
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   if (own!.id !== invoiceId || (await correctionTargetFor(tx, invoiceId)) !== invoiceId)
-    throw new Error(
+    throw new ChangeNotWorkedOut(
       `changeSinceLastClose: bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
     );
   return invoiceId;
