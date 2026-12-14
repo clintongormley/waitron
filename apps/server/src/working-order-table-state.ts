@@ -255,11 +255,11 @@ export async function listTablesWithState(
       -- are unaffected by this join — such a row is excluded from unserved_lines by the FILTER instead.
       left join kitchen_stations ks
         on ks.id = ti.station_id
-      -- An extra may be stored without a course; its dish's course names it.
+      -- An extra is named by its dish's course.
       left join working_order_lines dish
         on dish.id = wol.parent_line_id
       left join kitchen_courses kc
-        on kc.id = coalesce(dish.course_id, wol.course_id)
+        on kc.id = case when wol.parent_line_id is null then wol.course_id else dish.course_id end
       where pt.left_at is null
       group by pt.table_id
     ) tab on tab.table_id = dt.id
