@@ -1466,7 +1466,11 @@ export class FloorPlanEditor extends LitElement {
                 </p>`
               : this.readError !== undefined
                 ? html`<div class="read-error" data-load-error>
-                    ${dashboardReadNotice(this.readError, () => this.#load(this.#setId!, this.#zoneId!, this.#request))}
+                    ${dashboardReadNotice(
+                      this.readError,
+                      () => this.#load(this.#setId!, this.#zoneId!, this.#request),
+                      t("floor_plan_editor.load_error"),
+                    )}
                   </div>`
                 : this.draft === null
                   ? nothing

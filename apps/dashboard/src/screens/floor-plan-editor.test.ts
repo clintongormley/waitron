@@ -7,8 +7,7 @@ import "./floor-plan-editor.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { addTables, draftFromPlan, patchTable, type FloorPlanDraft } from "./floor-plan-draft.js";
 
@@ -515,7 +514,7 @@ it("a failed read shows the couldn't-load panel, and Try again opens the layout 
     panel()?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
   await expect.poll(() => retry()).toBeTruthy();
   expect(panel()!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-    codeMessage("server.internal"),
+    t("floor_plan_editor.load_error"),
   );
   expect(root.querySelector("wt-floor-plan-canvas")).toBeNull();
   retry()!.focus();
