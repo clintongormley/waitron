@@ -360,8 +360,8 @@ const en = {
   "prep.summary.screen":
     "Late {late} · overdue {overdue} · forgotten {forgotten} · ready warning {ready} · done {done}",
   "prep.ticket_grouping": "Identical dishes on a station ticket",
-  "prep.ticket_grouping.combined": "One line: 3 x Burger",
-  "prep.ticket_grouping.separate": "A line each: 1 x Burger, three times",
+  "prep.ticket_grouping.combined": "One line: 3 × Burger",
+  "prep.ticket_grouping.separate": "A line each: 1 × Burger, three times",
   "prep.ticket_grouping_hint":
     "Applies to new station tickets, reprints and Finish table cancellation slips.",
   "prep.bump_mode": "Done on the screen",
@@ -1428,8 +1428,8 @@ const es: Record<keyof typeof en, string> = {
   "prep.summary.screen":
     "Demora {late} · con retraso {overdue} · olvidado {forgotten} · listo sin recoger {ready} · marcar {done}",
   "prep.ticket_grouping": "Platos iguales en una comanda de estación",
-  "prep.ticket_grouping.combined": "Una línea: 3 x Hamburguesa",
-  "prep.ticket_grouping.separate": "Una por plato: 1 x Hamburguesa, tres veces",
+  "prep.ticket_grouping.combined": "Una línea: 3 × Hamburguesa",
+  "prep.ticket_grouping.separate": "Una por plato: 1 × Hamburguesa, tres veces",
   "prep.ticket_grouping_hint":
     "Se aplica a las comandas nuevas, las reimpresiones y los tickets de anulación al cerrar mesa.",
   "prep.bump_mode": "Marcado en la pantalla",

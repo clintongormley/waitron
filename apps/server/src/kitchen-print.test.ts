@@ -15,7 +15,6 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { EACH_UNIT, createProduct, readContentLanguages, units, updateUnit } from "@waitron/menu";
-import { thousandthsToDecimal } from "@waitron/shared";
 import { createCourse, createStation, setProductCourse, updateCourse } from "./kitchen.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { fireLines } from "./working-order-kitchen-fire.js";
@@ -170,13 +169,13 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(jobs).toHaveLength(1);
     const lines = printedLines(jobs[0]!.payload);
-    expect(lines).toContain(`2 x Croquette`);
-    expect(lines).toContain(`3 x Meatball`);
-    expect(lines).toContain(`${thousandthsToDecimal(500)} kg x Octopus`);
-    expect(lines).toContain(`200 g x Almonds`);
+    expect(lines).toContain(`2 × Croquette`);
+    expect(lines).toContain(`3 × Meatball`);
+    expect(lines).toContain(`0.5 kg Octopus`);
+    expect(lines).toContain(`200 g Almonds`);
     // Spelled like Each, but a unit of the venue's own: its abbreviation still prints, in the
     // default content language the line stored it in.
-    expect(lines).toContain(`1 ud x Bread`);
+    expect(lines).toContain(`1 ud Bread`);
   });
 
   it("a correction slip also leaves out the Each unit", async () => {
@@ -214,8 +213,8 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(slips).toHaveLength(2);
     const printed = slips.flatMap((slip) => printedLines(slip.payload));
-    expect(printed).toContain(`2 x Croquette`);
-    expect(printed).toContain(`${thousandthsToDecimal(500)} kg x Octopus`);
+    expect(printed).toContain(`2 × Croquette`);
+    expect(printed).toContain(`0.5 kg Octopus`);
   });
 
   // Fails if merging and splitting go by the unit's spelling while the unit's printing goes by its
@@ -227,28 +226,28 @@ describe("a dish sold by the piece prints no unit", () => {
       dish: "bread",
       name: "Bread",
       sold: ["1", "1"],
-      printed: ["1 ud x Bread", "1 ud x Bread"],
+      printed: ["1 ud Bread", "1 ud Bread"],
     },
     {
       grouping: "separate",
       dish: "bread",
       name: "Bread",
       sold: ["2"],
-      printed: ["2 ud x Bread"],
+      printed: ["2 ud Bread"],
     },
     {
       grouping: "combined",
       dish: "meatball",
       name: "Meatball",
       sold: ["1", "1"],
-      printed: ["2 x Meatball"],
+      printed: ["2 × Meatball"],
     },
     {
       grouping: "separate",
       dish: "meatball",
       name: "Meatball",
       sold: ["2"],
-      printed: ["1 x Meatball", "1 x Meatball"],
+      printed: ["1 × Meatball", "1 × Meatball"],
     },
   ] as const)(
     "merges or splits an entry only when its unit does not print ($dish, $grouping)",
@@ -270,7 +269,7 @@ describe("a dish sold by the piece prints no unit", () => {
       });
 
       expect(jobs).toHaveLength(1);
-      expect(printedLines(jobs[0]!.payload).filter((text) => text.endsWith(` x ${name}`))).toEqual(
+      expect(printedLines(jobs[0]!.payload).filter((text) => text.endsWith(` ${name}`))).toEqual(
         printed,
       );
     },
@@ -313,9 +312,9 @@ describe("a dish sold by the piece prints no unit", () => {
 
       const breads = (jobs: { payload: Uint8Array }[]) => {
         expect(jobs).toHaveLength(1);
-        return printedLines(jobs[0]!.payload).filter((text) => text.endsWith(" x Bread"));
+        return printedLines(jobs[0]!.payload).filter((text) => text.endsWith(" Bread"));
       };
-      expect(breads(counter)).toEqual(["1 ud x Bread", "1 ud x Bread"]);
+      expect(breads(counter)).toEqual(["1 ud Bread", "1 ud Bread"]);
       expect(breads(table)).toEqual(breads(counter));
     },
   );
@@ -339,12 +338,12 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(jobs).toHaveLength(1);
     const lines = printedLines(jobs[0]!.payload);
-    expect(lines.filter((text) => text.endsWith(" x Burger"))).toEqual([
-      "1 x Burger",
-      "1 x Burger",
-      "1 x Burger",
+    expect(lines.filter((text) => text.endsWith(" × Burger"))).toEqual([
+      "1 × Burger",
+      "1 × Burger",
+      "1 × Burger",
     ]);
-    expect(lines.filter((text) => text.endsWith(" x Salad"))).toEqual(["2 x Salad"]);
+    expect(lines.filter((text) => text.endsWith(" × Salad"))).toEqual(["2 × Salad"]);
   });
 });
 
@@ -563,7 +562,7 @@ describe("the party's name on a kitchen ticket", () => {
     expect(corrections[0]![3]).toBe(
       `${kitchenTicketWords("es").order} ${(await billRow(v, p.tabId)).orderNumber} · Ana`,
     );
-    expect(corrections[0]).toContain("1 x BURG");
+    expect(corrections[0]).toContain("1 × BURG");
   });
   /** A printer on the venue's default station; returns its id. */
   async function kitchenPrinter(v: PartyVenue): Promise<string> {

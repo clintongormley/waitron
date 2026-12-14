@@ -41,7 +41,7 @@ describe("A964 frame menu", () => {
     expect(lines).not.toContain("*** REPRINT 13:24 ***");
     expect(lines).toContain(`${kitchenTicketWords("es").order} 12`);
     expect(lines).not.toContain("GROUP 3");
-    expect(lines).toContain("2 x Pass roast");
+    expect(lines).toContain("2 × Pass roast");
   });
   it.each([
     ["VOID", "CANCELADO"],
@@ -65,7 +65,7 @@ describe("A964 frame menu", () => {
     );
     expect(lines).toContain(`*** ${heading} ***`);
     expect(lines).not.toContain("GROUP 3");
-    expect(lines).toContain("2 x Pass roast");
+    expect(lines).toContain("2 × Pass roast");
   });
   it.each(["added", "removed"] as const)(
     "translates held changes while retaining the %s sign",
@@ -87,7 +87,7 @@ describe("A964 frame menu", () => {
         ),
       );
       expect(lines).not.toContain("*** HOLD CHANGED ***");
-      expect(lines).toContain(`${direction === "added" ? "+" : "-"}2 x Pass roast`);
+      expect(lines).toContain(`${direction === "added" ? "+" : "-"}2 × Pass roast`);
     },
   );
   it("translates moved held and group headings", () => {
@@ -109,7 +109,7 @@ describe("A964 frame menu", () => {
     );
     expect(lines).not.toContain("HOLD");
     expect(lines).not.toContain("GROUP 3");
-    expect(lines).toContain("2 x Pass roast");
+    expect(lines).toContain("2 × Pass roast");
   });
   it("preserves the complete English frame and quantity", () => {
     expect(
@@ -138,7 +138,7 @@ describe("A964 frame menu", () => {
       "Order 12",
       "13:24",
       "GROUP 3",
-      "2 x Pass roast",
+      "2 × Pass roast",
       "",
     ]);
   });
@@ -200,14 +200,14 @@ describe("A964 complete paper frames", () => {
         `${w.forKitchen}Together`,
         `${w.group} 3`,
         "Grill",
-        "2 x Pass roast",
+        "2 × Pass roast",
         "  + Large",
         `  > ${w.withRef.replace("{name}", () => "$& roast").replace("{station}", () => "$& fryer")}`,
         "  * No salt",
         "Fryer",
-        "1 x Pass chips",
+        "1 × Pass chips",
         `-- ${w.alsoOnOrder} --`,
-        `1 x Water — Bar ${w.onHold}`,
+        `1 × Water — Bar ${w.onHold}`,
         "",
       ]);
     },
@@ -275,7 +275,7 @@ describe("A964 complete paper frames", () => {
         `${w.order} 12`,
         "13:24",
         `${w.group} 3`,
-        `${sign}2 x Pass roast`,
+        `${sign}2 × Pass roast`,
         ...tail,
         "",
       ]);
@@ -305,7 +305,7 @@ describe("A964 complete paper frames", () => {
       w.noteRemovedBody,
       `${w.was}: $& Together`,
       `${w.group} 3`,
-      "2 x Pass roast",
+      "2 × Pass roast",
       "",
     ]);
     expect(
@@ -335,7 +335,7 @@ describe("A964 complete paper frames", () => {
       "13:24",
       w.hold,
       `${w.group} 3`,
-      "2 x Pass roast",
+      "2 × Pass roast",
       "",
     ]);
   });

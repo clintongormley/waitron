@@ -167,7 +167,7 @@ describe("releaseHeldWorkOf", () => {
     const jobs = jobsByPrinterAfter(before).map((job) => job.lines);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]![0]).toBe(`*** ${kitchenTicketWords("es").fire} ***`);
-    expect(jobs[0]!.join("\n")).toContain("2 x BURG");
+    expect(jobs[0]!.join("\n")).toContain("2 × BURG");
   });
 
   it("fires a group shared by two bills once", async () => {
@@ -403,9 +403,9 @@ describe("moveSettledBillToCounter", () => {
     expect(slip![0]).toBe("*** MOVIDO ***");
     expect(slip).toContain("A:  (mostrador)");
     const text = slip!.join("\n");
-    expect(slip!.filter((line) => line.includes("2 x BURG"))).toHaveLength(1);
-    expect(text).not.toContain("1 x BURG");
-    expect(text).toContain("1 x RIBEYE");
+    expect(slip!.filter((line) => line.includes("2 × BURG"))).toHaveLength(1);
+    expect(text).not.toContain("1 × BURG");
+    expect(text).toContain("1 × RIBEYE");
     expect(await noticesOn(p.billId)).toEqual([
       { stationId: venue.stationId, kind: "moved", lineName: "BURG", movedTo: null },
       { stationId: venue.stationId, kind: "moved", lineName: "BURG", movedTo: null },
@@ -427,7 +427,7 @@ describe("moveSettledBillToCounter", () => {
 
     const jobs = jobsByPrinterAfter(before);
     expect(jobs.map((job) => job.printerId)).toEqual([venue.printerId]);
-    expect(jobs[0]!.lines.join("\n")).toContain("1 x BURG");
+    expect(jobs[0]!.lines.join("\n")).toContain("1 × BURG");
     expect(jobs[0]!.lines.join("\n")).not.toContain("GREENS");
     expect(await noticesOn(p.billId)).toEqual([
       { stationId: venue.stationId, kind: "moved", lineName: "BURG", movedTo: null },
@@ -450,7 +450,7 @@ describe("moveSettledBillToCounter", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]!.printerId).toBe(venue.printerId);
     const text = jobs[0]!.lines.join("\n");
-    expect(text).toContain("1 x BURG");
+    expect(text).toContain("1 × BURG");
     expect(text).not.toContain("RIBEYE");
     expect(text).not.toContain("GREENS");
     expect(await noticesOn(p.billId)).toEqual([
@@ -475,7 +475,7 @@ describe("moveSettledBillToCounter", () => {
     const jobs = jobsByPrinterAfter(before);
     expect(jobs.map((job) => job.printerId)).toEqual([venue.printerId]);
     expect(jobs[0]!.lines[0]).toBe("*** MOVIDO ***");
-    expect(jobs[0]!.lines.join("\n")).toContain("2 x BURG");
+    expect(jobs[0]!.lines.join("\n")).toContain("2 × BURG");
     expect(await noticesOn(p.billId)).toEqual([
       { stationId: venue.stationId, kind: "moved", lineName: "BURG", movedTo: null },
     ]);

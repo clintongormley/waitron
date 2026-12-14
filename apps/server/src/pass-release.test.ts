@@ -850,7 +850,7 @@ describe("A773 pass release: paper", () => {
     expect({ ...added, grill: [], pass: [] }).toEqual(nothing);
     for (const name of ["grill", "pass"] as const)
       expect(added[name]).toEqual([
-        `Grill\nSplit extras\nOrder 1\n${LATER_CLOCK}\nGROUP 1\n1 x BURG\n`,
+        `Grill\nSplit extras\nOrder 1\n${LATER_CLOCK}\nGROUP 1\n1 × BURG\n`,
       ]);
   });
 
@@ -878,7 +878,7 @@ describe("A773 pass release: paper", () => {
     const before = await printed(venue);
     await release(venue, every, askOf(card));
     const added = gained(before, await printed(venue));
-    const fired = `*** ${kitchenTicketWords("en").fire} ***\nGrill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`;
+    const fired = `*** ${kitchenTicketWords("en").fire} ***\nGrill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`;
     expect(added).toEqual({ ...nothing, grill: [fired], pass: [fired] });
   });
 
@@ -913,9 +913,9 @@ describe("A773 pass release: paper", () => {
     const before = await printed(venue);
     await release(venue, every, askOf(card!));
     const added = gained(before, await printed(venue));
-    const burger = "1 x BURG\n  > with CHIPS from Fryer\n";
+    const burger = "1 × BURG\n  > with CHIPS from Fryer\n";
     const chips =
-      "1 x CHIPS\n  > for BURG at Grill\n  Contains: Cereals containing gluten\n            (Wheat)\n";
+      "1 × CHIPS\n  > for BURG at Grill\n  Contains: Cereals containing gluten\n            (Wheat)\n";
     expect(added).toEqual({
       ...nothing,
       grill: [`Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\n${burger}`],
@@ -996,9 +996,9 @@ describe("A773 pass release: paper", () => {
     const head = `${station!.name}\nAllergy\n${kitchenTicketWords("es").order} 1\n${AT_CLOCK}\n`;
     const milk = ALLERGEN_NAMES.milk.es.toUpperCase();
     expect(added).toEqual([
-      `${words.ticketHeading}\n${head}${kitchenTicketWords("es").group} 1\n1 x BURG\n` +
+      `${words.ticketHeading}\n${head}${kitchenTicketWords("es").group} 1\n1 × BURG\n` +
         `  ${guest(ORIGINAL.who)}\n  ${milk}\n  Separate pan\n`,
-      `*** ${words.changed} ***\n${head}1 x BURG\n` +
+      `*** ${words.changed} ***\n${head}1 × BURG\n` +
         `  ${guest(CURRENT.who)}\n  ${milk}\n  New tools\n`,
     ]);
     expect((await notices()).map((notice) => notice.kind)).toEqual(["allergy_changed"]);
@@ -1058,7 +1058,7 @@ describe("A773 pass release: paper", () => {
     const before = await printed(venue);
     await release(venue, every, askOf(moved));
     const added = gained(before, await printed(venue));
-    const atFryer = `Fryer\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`;
+    const atFryer = `Fryer\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`;
     expect(added).toEqual({ ...nothing, fryer: [atFryer], pass: [atFryer] });
     expect(await closedStationAlerts(venue.party.tabId)).toEqual([]);
   });
@@ -1085,7 +1085,7 @@ describe("A773 pass release: paper", () => {
     const before = await printed(venue);
     await release(venue, every, askOf(card));
     const added = gained(before, await printed(venue));
-    const atGrill = `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`;
+    const atGrill = `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`;
     expect(added).toEqual({ ...nothing, grill: [atGrill], pass: [atGrill] });
     expect(await closedStationAlerts(venue.party.tabId)).toEqual([]);
   });
@@ -1127,7 +1127,7 @@ describe("A773 pass release: paper", () => {
     const added = gained(before, await printed(venue));
     expect(added).toEqual({
       ...nothing,
-      bar: [`Bar\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`],
+      bar: [`Bar\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`],
     });
     expect(await closedStationAlerts(venue.party.tabId)).toEqual([]);
   });
@@ -1193,7 +1193,7 @@ describe("A773 pass release: paper", () => {
     vi.setSystemTime(new Date(LATER));
     await release(venue, every, askOf(card));
     const added = gained(before, await printed(venue));
-    const chips = `Fryer\nSplit extras\nOrder 1\n${LATER_CLOCK}\nGROUP 1\n1 x CHIPS\n  > for BURG at Grill\n  Contains: Cereals containing gluten\n            (Wheat)\n`;
+    const chips = `Fryer\nSplit extras\nOrder 1\n${LATER_CLOCK}\nGROUP 1\n1 × CHIPS\n  > for BURG at Grill\n  Contains: Cereals containing gluten\n            (Wheat)\n`;
     expect(added).toEqual({ ...nothing, fryer: [chips], pass: [chips] });
     expect((await rows([placed.chips]))[0]).toMatchObject({
       stationId: venue.stations.fryer,
@@ -1402,7 +1402,7 @@ describe("A773 pass release: paper", () => {
     expect({ ...added, grill: [], pass: [] }).toEqual(nothing);
     for (const name of ["grill", "pass"] as const)
       expect(added[name]).toEqual([
-        `Grill\nSplit extras\nOrder ${bill!.orderNumber}\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`,
+        `Grill\nSplit extras\nOrder ${bill!.orderNumber}\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`,
       ]);
   });
 
@@ -1456,7 +1456,7 @@ describe("A773 pass release: paper", () => {
     await release(venue, every, askOf(card));
     const added = gained(before, await printed(venue));
     const ticket = (orderNumber: unknown, quantity: string) =>
-      `Grill\nSplit extras\nOrder ${orderNumber}\n${LATER_CLOCK}\nGROUP 1\n${quantity} x BURG\n`;
+      `Grill\nSplit extras\nOrder ${orderNumber}\n${LATER_CLOCK}\nGROUP 1\n${quantity} × BURG\n`;
     expect(added).toEqual({
       ...nothing,
       grill: [ticket(tabNumber, "2"), ticket(billNumber, "1")],
@@ -1487,7 +1487,7 @@ async function passWithProfile(venue: AnyVenue, name: string, stationIds: string
   };
 }
 
-const GRILL_FIRE = `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x BURG\n`;
+const GRILL_FIRE = `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × BURG\n`;
 
 const releasedRow = <T extends object>(row: T) => ({ ...row, firedAt: AT, queuedAt: AT });
 
@@ -1557,7 +1557,7 @@ describe("A773 pass release: races", () => {
         pass: [GRILL_FIRE],
       });
       expect(await printedAt(coldPrinter)).toEqual([
-        `Cold\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 x CHED\n`,
+        `Cold\nSplit extras\nOrder 1\n${AT_CLOCK}\nGROUP 1\n1 × CHED\n`,
       ]);
     });
 
@@ -1613,8 +1613,8 @@ describe("A773 pass release: races", () => {
           order === "move" ? { ...row, ...atFryer } : { ...releasedRow(row), ...atFryer },
         ),
       );
-      const moved = `*** MOVED TO FRYER ***\nGrill\nSplit extras\nOrder 1\n${AT_CLOCK}\n1 x BURG\n`;
-      const fromGrill = `Fryer\nSplit extras\nOrder 1\n${AT_CLOCK}\nFrom Grill\nGROUP 1\n1 x BURG\n`;
+      const moved = `*** MOVED TO FRYER ***\nGrill\nSplit extras\nOrder 1\n${AT_CLOCK}\n1 × BURG\n`;
+      const fromGrill = `Fryer\nSplit extras\nOrder 1\n${AT_CLOCK}\nFrom Grill\nGROUP 1\n1 × BURG\n`;
       expect(gained(f.start, await printed(f.venue))).toEqual(
         order === "move"
           ? nothing
@@ -1689,7 +1689,7 @@ describe("A773 pass release: races", () => {
       });
 
   const burgers = (quantity: string) =>
-    `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\n${quantity} x BURG\n`;
+    `Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\n${quantity} × BURG\n`;
 
   /** Two burgers in one round of the bill, waiting at Grill outside any group, and their card. */
   async function twoBurgersCard() {

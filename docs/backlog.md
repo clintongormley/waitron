@@ -675,8 +675,10 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **Add a device: check the QR code and dialogs on a box** (W104, size S). [Detail](backlog/till.md#bundle-add-a-device-loose-ends-from-a268)
 
-- **A1913. Remaining quantity labels.** Apply the shared format to paper, the dish counts
-  in Last added and the set menu count in Items Pay.
+- **A1913. Remaining quantity labels.** Apply the shared format to the dish counts in Last added
+  and the set menu count in Items Pay. Receipts still write their own form
+  (`0,350 kg Pescado`, `x2`); moving them changes a receipt's printed lines and is not yet
+  decided.
 
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
