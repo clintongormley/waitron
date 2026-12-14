@@ -9,12 +9,7 @@ import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
-import {
-  customGuestShort,
-  guestTipOptions,
-  type GuestTipOption,
-  type GuestTipPercent,
-} from "../state/guest-tip.js";
+import { customGuestShort, guestTipOptions, type GuestTipOption } from "../state/guest-tip.js";
 import {
   amountEntry,
   keypadAmountEntryStyles,
@@ -139,22 +134,19 @@ export const guestTipStyles = css`
   }
 `;
 
-/** The heading of step 2, the percentages, or with `custom` of step 3, the custom amount. */
-export function guestTipHeading(
+export function guestCustomHeading(
   labels: GuestBillLabels,
   total: string | null,
   language: string,
-  custom: boolean,
 ): TemplateResult {
-  const heading = custom ? labels.customHeading : labels.tipHeading;
-  return html`<h2 id="guest-bill-heading" class="tip-heading" tabindex="-1">${heading}</h2>
+  return html`<h2 id="guest-bill-heading" class="tip-heading" tabindex="-1">
+      ${labels.customHeading}
+    </h2>
     ${
       total === null
         ? nothing
-        : html`<p class="when" ?data-guest-tip-bill=${!custom} ?data-guest-custom-bill=${custom}>
-            ${fill(custom ? labels.customOnBill : labels.tipOnBill, {
-              amount: formatMoney(total, language),
-            })}
+        : html`<p class="when" data-guest-custom-bill>
+            ${fill(labels.customOnBill, { amount: formatMoney(total, language) })}
           </p>`
     }`;
 }
@@ -164,9 +156,10 @@ export function guestTipHeading(
 export function guestTipChoices(
   labels: GuestBillLabels,
   total: string | null,
-  chosen: GuestTipPercent | null,
+  rates: readonly string[],
+  agreed: number | null,
   language: string,
-  choose: (percent: GuestTipPercent) => void,
+  choose: (percent: number) => void,
   custom: () => void,
   typedTip: { amount: string | null } | null = null,
 ): TemplateResult {
@@ -174,15 +167,16 @@ export function guestTipChoices(
   const tile = ({ percent, amount }: GuestTipOption) =>
     html`<wt-choice-tile
       size="large"
-      check-position="hidden"
+      check-position=${percent === agreed ? "hidden" : "none"}
       data-guest-tip=${percent}
       .label=${formatPercent(percent, language)}
       .hint=${money(amount)}
-      .selected=${percent === chosen}
+      .selected=${percent === agreed}
+      ?disabled=${total === null}
       @click=${() => choose(percent)}
     ></wt-choice-tile>`;
   return html`<div class="tips" lang=${language}>
-      ${repeat(guestTipOptions(total), ({ percent }) => percent, tile)}
+      ${repeat(guestTipOptions(total, rates, agreed), ({ percent }) => percent, tile)}
     </div>
     <div class="tips" lang=${language}>
       <wt-choice-tile
@@ -192,6 +186,7 @@ export function guestTipChoices(
         .label=${labels.customAmount}
         .hint=${money(typedTip?.amount ?? null)}
         .selected=${typedTip !== null}
+        ?disabled=${total === null}
         @click=${custom}
       ></wt-choice-tile>
     </div>`;
@@ -277,13 +272,29 @@ export function guestCustomEntry({
   </div>`;
 }
 
-/** The foot under a choice of tip: step 2's, step 3's or a guest's share's. `done` is null while Done
- * stays off; `other` is the second button's, which goes back or, on a share, hands back with no tip. */
-export function guestTipFoot(
+export function guestTipBack(
+  labels: GuestBillLabels,
+  step: "tip" | "custom",
+  back: () => void,
+  sideways = false,
+) {
+  return step === "tip"
+    ? html`<wt-button slot="link" variant="ghost" data-guest-tip-back @click=${back}
+        >${labels.back}</wt-button
+      >`
+    : html`<wt-button
+        slot=${sideways ? nothing : "link"}
+        variant="ghost"
+        data-guest-custom-back
+        @click=${back}
+        >${labels.back}</wt-button
+      >`;
+}
+
+export function guestCustomFoot(
   labels: GuestBillLabels,
   done: (() => void) | null,
-  other: () => void,
-  step: "tip" | "custom" | "share",
+  back: () => void,
   sideways: boolean,
 ): TemplateResult {
   const main = html`<wt-button
@@ -293,16 +304,5 @@ export function guestTipFoot(
     @click=${done ?? nothing}
     >${labels.tipDone}</wt-button
   >`;
-  const second = {
-    tip: html`<wt-button variant="secondary" data-guest-tip-back @click=${other}
-      >${labels.tipBack}</wt-button
-    >`,
-    custom: html`<wt-button variant="secondary" data-guest-custom-back @click=${other}
-      >${labels.customBack}</wt-button
-    >`,
-    share: html`<wt-button variant="secondary" data-guest-done @click=${other}
-      >${labels.noTip}</wt-button
-    >`,
-  };
-  return mainLast(sideways, main, second[step]);
+  return mainLast(sideways, main, guestTipBack(labels, "custom", back, sideways));
 }

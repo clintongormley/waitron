@@ -129,6 +129,7 @@ function stubApi(over: Record<string, unknown>, counter = false) {
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       formFactor: "pos",
       capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,

@@ -1,7 +1,6 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { agreedItemsTip, agreedShareTip, type TableTip } from "../state/agreed-tip.js";
-import type { GuestTipPercent } from "../state/guest-tip.js";
 import type { ShareRun } from "../state/share-run.js";
 import type { GuestShare } from "./guest-share.js";
 
@@ -38,11 +37,7 @@ export class ShareGuests {
   }
 
   /** The guest handed the whole bill back. */
-  agree(
-    tip: string | null,
-    percent: GuestTipPercent | null,
-    payments: readonly BillPaymentView[],
-  ): void {
+  agree(tip: string | null, percent: number | null, payments: readonly BillPaymentView[]): void {
     this.#table().agree(
       tip === null
         ? null

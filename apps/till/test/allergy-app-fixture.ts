@@ -177,6 +177,7 @@ export function till(formFactor: WireFormFactor) {
     courses,
     cardProvider: "none" as const,
     tipsEnabled: false,
+    tipRates: ["5", "10", "15"],
     formFactor: formFactor,
     capabilities: ["print-receipt"] as CapabilityFlag[],
     inactivityTimeoutSeconds: null,

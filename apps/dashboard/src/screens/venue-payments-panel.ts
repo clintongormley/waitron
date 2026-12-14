@@ -1,15 +1,26 @@
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import { DEFAULT_TIP_RATES, parseSuggestedTipRates } from "@waitron/shared";
+import {
+  baseStyles,
+  draftScopeFor,
+  fieldFeedbackStyles,
+  FormFeedback,
+  parseDecimalInput,
+  saveActionState,
+  submitOnEnter,
+  type DraftScope,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
+import "@waitron/ui/src/components/wt-price-input.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -19,6 +30,12 @@ import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 
+type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "tipRates">;
+
+const fieldName = (index: number) => `tipRates.${index}`;
+const rateSlots = DEFAULT_TIP_RATES.map((_, index) => index);
+const sameSlots = (a: string[], b: string[]) => a.every((value, index) => value === b[index]);
+
 @customElement("dashboard-venue-payments-panel")
 export class VenuePaymentsPanel extends LitElement {
   static override styles = [
@@ -27,13 +44,35 @@ export class VenuePaymentsPanel extends LitElement {
     switchHintStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
+    fieldFeedbackStyles,
     css`
       :host {
         display: block;
         min-width: 0;
       }
-      p {
-        margin: var(--wt-space-3) 0 0;
+      .suggested-tips {
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .rate-fields {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 5.5rem));
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-1);
+      }
+      .rate-fields wt-price-input::part(field) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) max-content;
+      }
+      .rate-fields wt-price-input::part(amount) {
+        text-align: start;
+      }
+      .rate-fields wt-price-input::part(unit) {
+        padding-inline: var(--wt-space-1);
+      }
+      .tips-hint {
+        margin: var(--wt-space-1) 0 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       .body {
         display: grid;
@@ -46,13 +85,15 @@ export class VenuePaymentsPanel extends LitElement {
     failed: boolean,
     retry: () => Promise<void>,
   ) => void;
-  @state() private draft?: boolean;
+  @state() private draft?: TipsDraft;
   @state() private latest?: PaymentSettingsView;
   @state() private saving = false;
   @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
+  @state() private fieldError?: { field: string; code: string };
+  readonly #feedback = new FormFeedback(this);
   #read!: PaymentSettingsView;
-  #scope?: DraftScope<boolean>;
+  #scope?: DraftScope<TipsDraft>;
   #generation = 0;
   #queries = new DashboardQueries(
     this,
@@ -94,7 +135,7 @@ export class VenuePaymentsPanel extends LitElement {
     this.latest = this.draft = undefined;
     this.saving = false;
     this.#setReadError(null);
-    this.saveError = "";
+    this.#clearErrors();
     super.disconnectedCallback();
   }
 
@@ -107,16 +148,20 @@ export class VenuePaymentsPanel extends LitElement {
 
   #resetDraft(view: PaymentSettingsView): void {
     this.#read = view;
-    this.draft = view.tipsEnabled;
+    this.draft = {
+      tipsEnabled: view.tipsEnabled,
+      tipRates: rateSlots.map((i) => view.tipRates[i] ?? ""),
+    };
     if (this.#scope === undefined) {
-      const { scope } = draftScopeFor<boolean>(this, {
+      const { scope } = draftScopeFor<TipsDraft>(this, {
         id: this,
         current: () => this.draft!,
         snapshot: (draft) => draft,
-        equal: (a, b) => a === b,
+        equal: (a, b) =>
+          a.tipsEnabled === b.tipsEnabled && (!a.tipsEnabled || sameSlots(a.tipRates, b.tipRates)),
         restore: (draft) => {
           this.draft = draft;
-          this.saveError = "";
+          this.#clearErrors();
         },
       });
       this.#scope = scope;
@@ -124,23 +169,42 @@ export class VenuePaymentsPanel extends LitElement {
     this.#scope.commit(this.draft);
   }
 
-  #change(event: CustomEvent<{ checked: boolean }>): void {
-    if (this.draft === undefined || this.saving) return;
-    this.draft = event.detail.checked;
+  #clearErrors(): void {
+    this.#feedback.reset();
+    this.fieldError = undefined;
     this.saveError = "";
+  }
+
+  #change(draft: TipsDraft): void {
+    if (this.saving) return;
+    this.draft = draft;
+    this.#clearErrors();
     this.#scope?.changed();
     if (!this.#scope?.isDirty() && this.latest) this.#resetDraft(this.latest);
+  }
+
+  #refuseRate(field: string, code: string): void {
+    this.fieldError = { field, code };
+    this.#feedback.newRefusal(field);
+    void this.#feedback.focus(this.renderRoot);
   }
 
   async #save(): Promise<void> {
     const draft = this.draft;
     if (draft === undefined || this.saving || saveActionState(this.#scope).unchanged) return;
+    this.#clearErrors();
+    const rates = draft.tipsEnabled
+      ? parseSuggestedTipRates(draft.tipRates.map((rate) => parseDecimalInput(rate) ?? rate.trim()))
+      : null;
+    if (rates?.ok === false) {
+      this.#refuseRate(fieldName(rates.index ?? 0), rates.code);
+      return;
+    }
     this.saving = true;
-    this.saveError = "";
     const generation = this.#generation;
     try {
       const saved = await this.api.savePaymentSettings({
-        tipsEnabled: draft,
+        ...(rates === null ? { tipsEnabled: false } : { tipsEnabled: true, tipRates: rates.rates }),
         revision: this.#read.revision,
       });
       if (generation !== this.#generation) return;
@@ -149,14 +213,23 @@ export class VenuePaymentsPanel extends LitElement {
       this.api.liveData?.invalidate([{ type: "settings.payments" }]);
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.saveError = codeOf(error);
-      if (this.saveError === "settings.out_of_date") {
+      const code = codeOf(error);
+      const field = fieldOf(error);
+      if (draft.tipsEnabled && rateSlots.some((i) => fieldName(i) === field)) {
+        this.#refuseRate(field, code);
+        return;
+      }
+      this.saveError = code;
+      if (code === "settings.out_of_date") {
         try {
+          const editedRates = draft.tipRates.some(
+            (rate, index) => rate !== (this.#read.tipRates[index] ?? ""),
+          );
           const view = await this.api.getPaymentSettings();
           if (generation !== this.#generation) return;
           this.#received(view);
           this.#resetDraft(this.latest!);
-          this.draft = draft;
+          this.draft = { ...draft, tipRates: editedRates ? draft.tipRates : this.draft!.tipRates };
           this.#scope?.changed();
           this.saveError = "venue_settings.payments_refreshed";
         } catch (refreshError) {
@@ -188,12 +261,53 @@ export class VenuePaymentsPanel extends LitElement {
         name="tipsEnabled"
         label=${label}
         description=${hint}
-        .checked=${this.draft!}
+        .checked=${this.draft!.tipsEnabled}
         ?disabled=${this.saving}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change(event)}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
       ></wt-switch>`,
       hint,
     );
+  }
+
+  private renderRates(draft: TipsDraft) {
+    const error = this.fieldError;
+    return html`<div
+      class="suggested-tips"
+      role="group"
+      aria-labelledby="tips-label"
+      aria-describedby=${error ? "tips-error tips-hint" : "tips-hint"}
+    >
+      <div id="tips-label">${t("venue_settings.tip_rates_label")}</div>
+      <div class="rate-fields">
+        ${rateSlots.map(
+          (index) =>
+            html`<wt-price-input
+              name=${fieldName(index)}
+              label=${fill("venue_settings.tip_rate", { number: String(index + 1) })}
+              hide-label
+              fixed-unit
+              align-amount-end
+              unit="%"
+              variant="outlined"
+              decimal-locale=${currentLocale()}
+              .value=${draft.tipRates[index]!}
+              ?invalid=${error?.field === fieldName(index)}
+              ?keep-editing=${error?.field === fieldName(index)}
+              ?disabled=${this.saving}
+              @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("wt-form-actions wt-button"))}
+              @wt-change=${(event: CustomEvent<{ value: string }>) =>
+                this.#change({
+                  ...draft,
+                  tipRates: draft.tipRates.map((rate, i) =>
+                    i === index ? event.detail.value : rate,
+                  ),
+                })}
+            ></wt-price-input>`,
+        )}
+      </div>
+      ${error && this.#feedback.shows(error.field) ? html`<p id="tips-error" class="error" role="alert">${codeMessage(error.code)}</p>` : nothing}
+      <p class="tips-hint" id="tips-hint">${t("venue_settings.tip_rates_hint")}</p>
+    </div>`;
   }
 
   private renderActions() {
@@ -226,6 +340,7 @@ export class VenuePaymentsPanel extends LitElement {
             editing: this.dirty,
             body: html`<div class="body">
               ${this.renderSwitch(t("venue_settings.tips_label"), t("venue_settings.tips_hint"))}
+              ${this.draft.tipsEnabled ? this.renderRates(this.draft) : nothing}
               ${this.renderActions()}
             </div>`,
           })

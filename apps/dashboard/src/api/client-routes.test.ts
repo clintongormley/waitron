@@ -942,16 +942,21 @@ describe("DashboardApi routes", () => {
   it("saves tips and practice settings with the revision the manager edited", async () => {
     const saved = {
       tipsEnabled: true,
+      tipRates: ["5", "10", "15"],
       revision: 4,
     };
     const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
     const api = new DashboardApi("", fetchImpl);
 
-    await expect(api.savePaymentSettings({ tipsEnabled: true, revision: 3 })).resolves.toEqual(
-      saved,
-    );
+    await expect(
+      api.savePaymentSettings({ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 }),
+    ).resolves.toEqual(saved);
     expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/payments/settings", "PUT", { tipsEnabled: true, revision: 3 }],
+      [
+        "/management-api/payments/settings",
+        "PUT",
+        { tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 },
+      ],
     ]);
   });
 

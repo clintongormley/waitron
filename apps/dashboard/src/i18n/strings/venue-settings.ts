@@ -156,6 +156,10 @@ export const catalanVenueSettings = {
   "venue_settings.card.payments": "Pagaments",
   "venue_settings.tips_label": "Oferir propina a la caixa",
   "venue_settings.tips_hint": "El personal pot afegir una propina en cobrar a la caixa.",
+  "venue_settings.tip_rates_label": "Propines suggerides",
+  "venue_settings.tip_rate": "Propina suggerida {number}",
+  "venue_settings.tip_rates_hint":
+    "Fins a tres. Deixa una casella buida per oferir-ne menys. Els clients sempre poden triar Un altre import.",
   "venue_settings.payments_refreshed": "Els ajustos de pagament han canviat mentre els editaves.",
   "venue_settings.takeaway_vat_note": "Aquest és el tipus inicial de cada producte nou.",
   "venue_settings.required": "La descripció de l’operació de la factura és obligatòria.",
@@ -210,5 +214,7 @@ export const valencianVenueSettings = {
     "Canvia el nom o la raó social només després de registrar el nou nom en l’Agència Tributària. Les factures ja emeses conserven les seues dades.",
   "venue_details.business_guide": "Dades del negoci en les factures",
   "venue_privacy.notice_url_help_label": "Per a què servix esta pàgina",
+  "venue_settings.tip_rates_hint":
+    "Fins a tres. Deixa una casella buida per a oferir-ne menys. Els clients sempre poden triar Un altre import.",
   "venue_settings.takeaway_vat_note": "Este és el tipus inicial de cada producte nou.",
 } satisfies Partial<Record<keyof typeof catalanVenueSettings, string>>;

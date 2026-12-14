@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  GUEST_TIP_PERCENTS,
   chosenGuestTip,
   customGuestShort,
   customGuestTip,
@@ -12,12 +11,15 @@ import {
 
 describe("the guest's tip choices", () => {
   it("offers 5, 10 and 15% of a €73.20 bill as €3.66, €7.32 and €10.98", () => {
-    expect(GUEST_TIP_PERCENTS).toEqual([5, 10, 15]);
     expect(guestTipOptions("73.20")).toEqual([
       { percent: 5, amount: "3.66" },
       { percent: 10, amount: "7.32" },
       { percent: 15, amount: "10.98" },
     ]);
+  });
+
+  it("uses the supplied decimal rate and rounds only the resulting amount", () => {
+    expect(guestTipOptions("4.04", ["12.5"])).toEqual([{ percent: 12.5, amount: "0.51" }]);
   });
 
   it("rounds a half cent away from zero: 5, 10 and 15% of €0.10, and 15% of €4.10", () => {

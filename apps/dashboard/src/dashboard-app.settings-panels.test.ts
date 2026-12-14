@@ -123,6 +123,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: true,
+      tipRates: ["5", "10", "15"],
       revision: 1,
     }),
     listCourses: vi.fn().mockResolvedValue([]),

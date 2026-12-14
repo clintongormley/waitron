@@ -1,5 +1,6 @@
 import { defineSettingsDocument, readSettings, type Database, type Transaction } from "@waitron/db";
 import type { ModulePermission } from "@waitron/module";
+import { DEFAULT_TIP_RATES, parseSuggestedTipRates } from "@waitron/shared";
 
 export const PAYMENTS_PERMISSIONS: readonly ModulePermission[] = [
   { permission: "payments.providers.manage", defaultHolders: [] },
@@ -15,6 +16,7 @@ export interface OtherCardMachine {
 interface PaymentsDocument {
   providers: Record<string, boolean>;
   tipsEnabled: boolean;
+  tipRates: string[];
   otherCardMachines: OtherCardMachine[];
 }
 
@@ -55,10 +57,11 @@ function parseOtherCardMachines(value: unknown): OtherCardMachine[] | null {
 export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
   module: "payments",
   version: 1,
-  transfers: ["tipsEnabled", "otherCardMachines"] satisfies (keyof PaymentsDocument)[],
+  transfers: ["tipsEnabled", "tipRates", "otherCardMachines"] satisfies (keyof PaymentsDocument)[],
   defaults: () => ({
     providers: {},
     tipsEnabled: false,
+    tipRates: [...DEFAULT_TIP_RATES],
     otherCardMachines: [],
   }),
   parse(doc) {
@@ -66,10 +69,10 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     const extra = Object.keys(value).find(
-      (key) => !["providers", "tipsEnabled", "otherCardMachines"].includes(key),
+      (key) => !["providers", "tipsEnabled", "tipRates", "otherCardMachines"].includes(key),
     );
     if (extra !== undefined) return { ok: false, field: extra };
-    const { tipsEnabled = false } = value;
+    const { tipsEnabled = false, tipRates = DEFAULT_TIP_RATES } = value;
     if (typeof tipsEnabled !== "boolean") return { ok: false, field: "tipsEnabled" };
     if (
       typeof value.providers !== "object" ||
@@ -79,6 +82,8 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "providers" };
     if (Object.values(value.providers).some((enabled) => typeof enabled !== "boolean"))
       return { ok: false, field: "providers" };
+    const rates = parseSuggestedTipRates(tipRates);
+    if (!rates.ok) return { ok: false, field: "tipRates" };
     const otherCardMachines = parseOtherCardMachines(
       value.otherCardMachines === undefined ? [] : value.otherCardMachines,
     );
@@ -88,6 +93,7 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       doc: {
         providers: { ...value.providers } as Record<string, boolean>,
         tipsEnabled,
+        tipRates: rates.rates,
         otherCardMachines,
       },
     };

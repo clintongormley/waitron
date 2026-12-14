@@ -23,6 +23,7 @@ function api(readers: ReaderRow[] = [reader], overrides: Partial<DashboardApi> =
   return {
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       revision: 0,
     }),
     listPaymentProviders: vi.fn().mockResolvedValue([]),

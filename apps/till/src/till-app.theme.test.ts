@@ -136,6 +136,7 @@ const counterTill = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
+  tipRates: ["5", "10", "15"],
   formFactor: "pos" as const,
   capabilities: [],
   inactivityTimeoutSeconds: null,

@@ -61,7 +61,14 @@ import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
 import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
+import {
+  DEFAULT_TIP_RATES,
+  compareDecimal,
+  decimal,
+  equalShare,
+  formatMoney,
+  type Decimal,
+} from "@waitron/shared";
 import {
   FormFeedback,
   submitOnEnter,
@@ -230,6 +237,7 @@ export class TillBillPayDialog extends LitElement {
   /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
+  @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
   /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
    * a separate terminal, keyed by hand. */
   @property() cardReader: CardProvider = "none";
@@ -538,13 +546,18 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#askAgain();
     if (this.#guests.asking) {
+      const agreed = this.#guestShare()?.opens;
       if (
         !this.#paysOn(this.#guests.asking) ||
         !this.#tipByCard ||
-        !guestTipLeavable(this.#shareAmount())
+        !guestTipLeavable(
+          this.#shareAmount(),
+          this.tipRates,
+          agreed && "percent" in agreed ? agreed.percent : null,
+        )
       )
         this.#stopAsking();
-    } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard))
+    } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard, this.tipRates))
       this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
@@ -1213,7 +1226,14 @@ export class TillBillPayDialog extends LitElement {
         void this.#focusButton("wt-top-bar");
       },
     };
-    return guestBillPanel(view, this.#guestState(share), this.#tipByCard, actions, share);
+    return guestBillPanel(
+      view,
+      this.#guestState(share),
+      this.#tipByCard,
+      actions,
+      share,
+      this.tipRates,
+    );
   }
 
   /** A guest's share opens in the language last picked on its bill, which outlasts this Pay. */

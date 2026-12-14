@@ -53,6 +53,7 @@ export interface TillInfo {
   sumUpConnected?: boolean;
   otherCardMachines?: readonly TillOtherCardMachine[];
   tipsEnabled: boolean;
+  tipRates: string[];
   formFactor: WireFormFactor;
   /** The CALLING device's capability set from its profile; `[]` for a no-profile or cookieless request. */
   capabilities: CapabilityFlag[];

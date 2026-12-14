@@ -118,6 +118,7 @@ async function mount(
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       formFactor: "pos",
       capabilities: options.capabilities ?? ["take-orders"],
       inactivityTimeoutSeconds: null,

@@ -2105,6 +2105,24 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest proveïdor de pagaments està desactivat.",
     "ca-ES-valencia": "Este proveïdor de pagaments està desactivat.",
   },
+  "payment.tip_rates_required": {
+    en: "Enter at least one suggested tip.",
+    es: "Introduce al menos una propina sugerida.",
+    "ca-ES": "Introdueix almenys una propina suggerida.",
+    "ca-ES-valencia": "Introduïx almenys una propina suggerida.",
+  },
+  "payment.tip_rate_duplicate": {
+    en: "Each suggested tip must be different.",
+    es: "Cada propina sugerida debe ser distinta.",
+    "ca-ES": "Cada propina suggerida ha de ser diferent.",
+    "ca-ES-valencia": "Cada propina suggerida ha de ser diferent.",
+  },
+  "payment.tip_rate_out_of_range": {
+    en: "A suggested tip must be more than 0% and at most 100%.",
+    es: "Una propina sugerida debe ser mayor que el 0 % y como máximo del 100 %.",
+    "ca-ES": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
+    "ca-ES-valencia": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
+  },
   "payment.provider_in_use": {
     en: "This provider still has card readers switched on.",
     es: "Este proveedor todavía tiene lectores de tarjetas activados.",

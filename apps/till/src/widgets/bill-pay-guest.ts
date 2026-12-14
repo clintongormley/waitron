@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from "lit";
+import { DEFAULT_TIP_RATES } from "@waitron/shared";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
-import type { GuestTipPercent } from "../state/guest-tip.js";
 import type { GuestShare, GuestTipDone } from "./guest-share.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import "./guest-bill.js";
@@ -33,7 +33,7 @@ export interface GuestBillActions {
   history?: Pick<PayHistory, "enterPayChild">;
   change(state: GuestPayState): void;
   back(step: "guest-tip" | "guest-custom"): void;
-  done(tip: string | null, percent: GuestTipPercent | null): void;
+  done(tip: string | null, percent: number | null): void;
 }
 
 /** The guest's bill inside Pay, or with `share` one guest's share of it. */
@@ -43,11 +43,13 @@ export function guestBillPanel(
   tipOffered: boolean,
   actions: GuestBillActions,
   share: GuestShare | null = null,
+  tipRates: readonly string[] = DEFAULT_TIP_RATES,
 ): TemplateResult {
   return html`<till-guest-bill
     .view=${view}
     .picked=${state.picked}
     .tipOffered=${tipOffered}
+    .tipRates=${tipRates}
     .tipStep=${state.step !== null}
     .customStep=${state.step === "guest-custom"}
     .share=${share}

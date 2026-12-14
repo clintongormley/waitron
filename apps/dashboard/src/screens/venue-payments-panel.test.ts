@@ -11,11 +11,12 @@ import "./venue-payments-panel.js";
 
 const initial: PaymentSettingsView = {
   tipsEnabled: false,
+  tipRates: ["5", "10", "15"],
   revision: 3,
 };
 
 async function mount(
-  savePaymentSettings = vi.fn(async (draft) => ({ ...draft, revision: 4 })),
+  savePaymentSettings = vi.fn(async (draft) => ({ ...initial, ...draft, revision: 4 })),
   getPaymentSettings = async () => initial,
 ) {
   setLocale("en");
@@ -50,9 +51,58 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
   await save.click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
+    tipRates: ["5", "10", "15"],
     revision: 3,
   });
   await expect.element(save).toBeDisabled();
+});
+
+it("saves the decimal rates and fills the boxes from the saved answer", async () => {
+  const { savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  const first = page.getByRole("textbox", { name: "Suggested tip 1" });
+  const third = page.getByRole("textbox", { name: "Suggested tip 3" });
+  await first.fill("12,5");
+  await third.fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
+    tipsEnabled: true,
+    tipRates: ["10", "12.5"],
+    revision: 3,
+  });
+  await first.click();
+  await expect.element(first).toHaveValue("10");
+  await expect.element(third).toHaveValue("");
+});
+
+it("marks the offending box and shows its refusal below the three boxes", async () => {
+  const { el, savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  const third = page.getByRole("textbox", { name: "Suggested tip 3" });
+  await third.fill("5");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await expect.element(page.getByText("Each suggested tip must be different.")).toBeVisible();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+  expect(savePaymentSettings).not.toHaveBeenCalled();
+});
+
+it("saves switching tips off even when a hidden rate would be refused", async () => {
+  const { savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  await page.getByRole("textbox", { name: "Suggested tip 1" }).fill("0");
+  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({ tipsEnabled: false, revision: 3 });
+  await expect.element(page.getByRole("group", { name: "Suggested tips" })).not.toBeInTheDocument();
+  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await expect.element(page.getByRole("textbox", { name: "Suggested tip 1" })).toHaveValue("5");
 });
 
 it("draws the tips hint under the switch's label, smaller and muted", async () => {
@@ -86,8 +136,8 @@ it("keeps the person's tips change after a newer save", async () => {
   expect(savePaymentSettings).toHaveBeenCalledTimes(1);
   await save.click();
   expect(savePaymentSettings.mock.calls).toEqual([
-    [{ tipsEnabled: true, revision: 3 }],
-    [{ tipsEnabled: true, revision: 4 }],
+    [{ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 }],
+    [{ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 4 }],
   ]);
   await expect.element(save).toBeDisabled();
 });

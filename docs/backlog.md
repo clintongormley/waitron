@@ -727,13 +727,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
-- **A2045 — each venue sets its own suggested tips, and one tap on a tip finishes (owner,
-  2026-12-13).** One to three suggested tips under the "Offer tips at the till" switch, as three
-  percentage boxes (an empty box offers fewer), replacing the till's fixed 5, 10 and 15%. On the
-  guest's screens a tap on a rate hands the tip over with no Done; the tip page shows the bill in
-  large type like a guest's share, with a small Back link; Other amount keeps Done. Designed and
-  approved; for lane D. [Spec](superpowers/specs/2026-12-13-a2045-tip-rates-design.md).
-
 - **Test a card reader from the Prepare Dashboard (A2002, #5908).** Add the Card readers action
   for the SumUp charge and refund after the owner approves its drawings. The
   [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
@@ -747,10 +740,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
   to pay of the bill and optionally adds a tip, then hands it back or pays on the reader. Builds on
   the staff's shared An amount screen in Pay from a table or Counter order and the bill payments
-  design's tips. Not designed. The
-  guest's 5, 10 or 15% card tip, or a total they type with the tip above the bill, is built under
-  TILL-REDESIGN-1 on the whole bill, on each share of Split equally and on the dishes a guest pays
-  for on Items, where a tip agreed on the whole bill is shared out.
+  design's tips. The guest amount flow still needs a design. TILL-REDESIGN-1 lets guests choose a
+  suggested card tip or enter a total that includes their tip. This works on the whole bill, on
+  each share of Split equally and on the dishes a guest pays for on Items, where a tip agreed on
+  the whole bill is shared out.
 
 
 - **Stripe adapter upkeep** (bundle of 6, size S). [Detail](backlog/payments.md#bundle-stripe-adapter-upkeep)
@@ -1560,7 +1553,7 @@ partial scope; the detail for a live thread is in its area.
 | 10  | Tabs / table service         | TS-1 tables+tabs, TS-2 statuses, TS-3 move/join/merge, TS-4 transfer, till action-flow wiring, TS-5 split-bill (#324)                                                                                                                                                                                                                                                                                                             | core COMPLETE; owner-added extensions parked                                                                                                                                  |
 | 11  | Floor plan                   | FP-1 live floor + FP-2 spatial canvas/editor                                                                                                                                                                                                                                                                                                                                                                                      | —                                                                                                                                                                             |
 | 12  | KDS / devices                | KDS-1 stations/routing/tickets, KDS-2 courses/fire, KDS-3 expo, KDS-4 kitchen printing, order-timing alerts; device identity + profiles (#199, #231, #269)                                                                                                                                                                                                                                                                        | routing audit view; a device-scoped collect route                                                                                                       |
-| 13  | Tips                         | tip choices on card bill payments and on the whole-order screen for a connected reader, enabled in Card payments under Settings; kept off the invoice; a cash tip stays outside Waitron, in the tip jar; sharing and payroll: A793's first design not approved, needs a brainstorm                                                                                                                                                                             | sharing, the Tips page and the pay-period statement (A793); payroll export (integrate-not-build)                                                                              |
+| 13  | Tips                         | venue-set suggested rates and one-tap choices on guest card payments, under Venue settings → Venue → Payments; kept off the invoice; a cash tip stays outside Waitron, in the tip jar; sharing and payroll: A793's first design not approved, needs a brainstorm                                                                                                                                                                             | sharing, the Tips page and the pay-period statement (A793); payroll export (integrate-not-build)                                                                              |
 | 14  | Bookings                     | Bookings-1, now the `@waitron/bookings` module (#270, #273)                                                                                                                                                                                                                                                                                                                                                                       | public/online/QR, availability, reminders, CRM, recurring, calendar grid, deposits                                                                                            |
 | 15  | Online ordering              | —                                                                                                                                                                                                                                                                                                                                                                                                                                 | not started (later phase)                                                                                                                                                     |
 | 16  | Workforce                    | _registro de jornada_ library (chain per node since #268), till clocking and breaks, D2 scheduling, roster authoring + approvals, staff request path + portal; own/manager Hours and PDF and Excel working-time exports | inspector remote access; advisor export checks; wage-computation engine (convenio-gated); D3 payroll export (integrate-not-build)                                         |

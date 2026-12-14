@@ -620,7 +620,6 @@ it.each([
 
   await tap("[data-guest-leave-tip]");
   await tap('[data-guest-tip="10"]');
-  await tap("[data-guest-tip-done]");
 
   expect(unload()).toBe(true);
 });

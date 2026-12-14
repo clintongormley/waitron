@@ -123,6 +123,7 @@ import {
   MediaQueryController,
 } from "@waitron/ui";
 import {
+  DEFAULT_TIP_RATES,
   MONEY_SCALE,
   compareDecimal,
   decimal,
@@ -2408,6 +2409,7 @@ export class TillApp extends LitElement {
   /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
   @state() private cardProvider: TillInfo["cardProvider"] = "none";
   @state() private tipsEnabled = false;
+  @state() private tipRates: readonly string[] = DEFAULT_TIP_RATES;
   @state() private takeawayVatRates: string[] = [];
   #rates = new CustomItemRatesAsk(
     this,
@@ -6318,6 +6320,7 @@ export class TillApp extends LitElement {
     this.sumUpConnected = till.sumUpConnected === true;
     this.otherCardMachines = till.otherCardMachines ?? [];
     this.tipsEnabled = till.tipsEnabled;
+    this.tipRates = till.tipRates;
     this.takeawayVatRates = till.takeawayVatRates ?? [];
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
     this.fullInvoices = till.fullInvoices === true;
@@ -6658,6 +6661,7 @@ export class TillApp extends LitElement {
         .confirmationLocked=${this.#billPayLocked(open)}
         .sentMachineName=${this.#lockedMachineName(open)}
         .tipsEnabled=${this.tipsEnabled}
+        .tipRates=${this.tipRates}
         .deferredOffered=${this.#deferredClose.offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
         .invoiceChoiceOffered=${takesOrders && choice.offered}

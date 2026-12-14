@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TIP_RATES,
   compareDecimal,
   decimal,
   isZeroDecimal,
@@ -8,50 +9,52 @@ import {
 import { typedMoney } from "./bill-payment.js";
 import type { GuestBillView } from "./guest-bill.js";
 
-/** The tip percentages the guest can be offered, the same at every venue. */
-export const GUEST_TIP_PERCENTS = [5, 10, 15] as const;
-
-export type GuestTipPercent = (typeof GUEST_TIP_PERCENTS)[number];
-
 export interface GuestTipOption {
-  percent: GuestTipPercent;
+  percent: number;
   /** Null while the bill's total is unknown. */
   amount: string | null;
 }
 
 /** The tip a percentage of `total` comes to, rounded half away from zero to the cent. */
-export function guestTipAmount(
-  total: string | null,
-  percent: GuestTipPercent | null,
-): string | null {
+export function guestTipAmount(total: string | null, percent: number | null): string | null {
   if (total === null || percent === null) return null;
   return percentOf(decimal(total), decimal(String(percent)));
 }
 
-export function guestTipOptions(total: string | null): GuestTipOption[] {
-  return GUEST_TIP_PERCENTS.filter(
-    (percent) => total === null || chosenGuestTip(total, percent) !== null,
-  ).map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
+export function guestTipOptions(
+  total: string | null,
+  rates: readonly string[] = DEFAULT_TIP_RATES,
+  agreed: number | null = null,
+): GuestTipOption[] {
+  const percents = rates.map(Number);
+  if (agreed !== null && !percents.includes(agreed)) {
+    percents.push(agreed);
+    percents.sort((a, b) => a - b);
+  }
+  return percents
+    .map((percent) => ({ percent, amount: guestTipAmount(total, percent) }))
+    .filter(({ amount }) => amount === null || !isZeroDecimal(decimal(amount)));
 }
 
-export function guestTipLeavable(total: string | null): boolean {
-  return guestTipOptions(total).length > 0;
+export function guestTipLeavable(
+  total: string | null,
+  rates: readonly string[] = DEFAULT_TIP_RATES,
+  agreed: number | null = null,
+): boolean {
+  return guestTipOptions(total, rates, agreed).length > 0;
 }
 
-/** Whether the guest is offered a tip: never on a failed read, whose total is unknown for good,
- * though a total still being read offers all three percentages. */
+/** A read still in flight shows unavailable choices; a failed read offers none. */
 export function guestTipShown(
   view: Pick<GuestBillView, "total" | "failed"> | null,
   tipOffered: boolean,
+  rates: readonly string[] = DEFAULT_TIP_RATES,
 ): boolean {
-  return tipOffered && view !== null && !view.failed && guestTipLeavable(view.total);
+  return tipOffered && view !== null && !view.failed && guestTipLeavable(view.total, rates);
 }
 
-/** The tip Done hands over, null until there is one to hand over: a tip of €0.00 is none. */
-export function chosenGuestTip(
-  total: string | null,
-  percent: GuestTipPercent | null,
-): string | null {
+/** A rate that rounds to zero leaves no tip. */
+export function chosenGuestTip(total: string | null, percent: number | null): string | null {
   const amount = guestTipAmount(total, percent);
   return amount === null || isZeroDecimal(decimal(amount)) ? null : amount;
 }

@@ -21,6 +21,7 @@ export const till = {
   courses: [],
   cardProvider: "none",
   tipsEnabled: false,
+  tipRates: ["5", "10", "15"],
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
   servers: [],

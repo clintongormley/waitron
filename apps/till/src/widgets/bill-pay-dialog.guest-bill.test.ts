@@ -213,11 +213,11 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
 
     await press("[data-guest-leave-tip]");
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     await press("[data-guest-custom]");
     expect(name()).toBe("How much would you like to pay?");
     await press("[data-guest-custom-back]");
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     await press("[data-guest-tip-back]");
     expect(name()).toBe("Here is your bill");
     await press("[data-guest-leave-tip]");
@@ -256,7 +256,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await press("[data-guest-leave-tip]");
     await press("[data-guest-tip-back]");
     expect(calls).toEqual(["enter guest-tip", "back guest-tip"]);
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     el.leavePayChild("guest-tip");
     await settle(el);
     expect(name()).toBe("Here is your bill");
@@ -281,7 +281,6 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await settle(el);
     await press("[data-guest-leave-tip]");
     await press('[data-guest-tip="10"]');
-    await press("[data-guest-tip-done]");
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
   });
 
@@ -326,7 +325,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("How much would you like to pay?");
     el.leavePayChild("guest-custom");
     await settle(el);
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     expect(guest().querySelectorAll("[data-guest-tip]")).toHaveLength(3);
     await press("[data-guest-custom]");
     expect(typed()).toBe("80.00");

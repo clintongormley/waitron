@@ -4,12 +4,15 @@ import type { EquipmentHolder, ProfileReaderList } from "./devices-api.js";
 import { ServersApi } from "./servers-api.js";
 import type { StuckTenderRefundRow, TenderRefundView } from "./tender-refund-types.js";
 
-export interface PaymentSettingsEdit {
+export interface PaymentSettingsView {
   tipsEnabled: boolean;
+  tipRates: string[];
   revision: number;
 }
 
-export type PaymentSettingsView = PaymentSettingsEdit;
+export type PaymentSettingsEdit = { revision: number } & (
+  { tipsEnabled: false } | { tipsEnabled: true; tipRates: string[] }
+);
 
 export interface OtherCardMachine {
   id: string;

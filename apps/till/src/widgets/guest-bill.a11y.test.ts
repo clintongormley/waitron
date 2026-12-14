@@ -165,7 +165,7 @@ it("gives each choice in the open language menu at least the tap height, and tic
 });
 
 describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)", (theme) => {
-  it("has no violations on step 2 with 10% chosen, which reads as pressed", async () => {
+  it("has no violations on the tip step and exposes each rate as an action", async () => {
     const { el, host } = await mountWidget<TillGuestBill>(
       "till-guest-bill",
       { view: guestBillView({ ...source, total: "73.20" }), tipOffered: true },
@@ -174,13 +174,11 @@ describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)
     await expectNoA11yViolations(host);
     el.tipStep = true;
     await el.updateComplete;
-    inner(el, '[data-guest-tip="10"]').click();
-    await el.updateComplete;
     await expectNoA11yViolations(host);
     const pressed = [...el.shadowRoot!.querySelectorAll("[data-guest-tip]")].map((tile) =>
       tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
     );
-    expect(pressed).toEqual(["false", "true", "false"]);
+    expect(pressed).toEqual([null, null, null]);
   });
 });
 
@@ -209,7 +207,7 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
     const controls = [
       chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
       ...["5", "10", "15"].map((percent) => inner(el, `[data-guest-tip="${percent}"]`)),
-      inner(el, "[data-guest-tip-done]"),
+      inner(el, "[data-guest-custom]"),
       inner(el, "[data-guest-tip-back]"),
     ];
     expect(controls).toHaveLength(6);
@@ -286,9 +284,9 @@ const splitBill = guestBillView({ ...source, total: "73.30" });
 
 describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (theme) => {
   it.each([
-    ["nothing chosen", null, ["false", "false", "false", null]],
-    ["10% chosen", { percent: 10 }, ["false", "true", "false", null]],
-    ["a typed tip chosen", { tip: "2.24" }, ["false", "false", "false", "true"]],
+    ["nothing chosen", null, [null, null, null, null]],
+    ["10% chosen", { percent: 10 }, [null, "true", null, null]],
+    ["a typed tip chosen", { tip: "2.24" }, [null, null, null, "true"]],
   ] as const)(
     "has no violations with %s, the chosen tile reading as pressed",
     async (_, opens, pressed) => {
@@ -360,7 +358,7 @@ it.each([
     const controls = [
       chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
       ...tiles.map((tile) => tile.shadowRoot!.querySelector("button")!),
-      ...["skip", "tip-done", "done"].map((name) => inner(el, `[data-guest-${name}]`)),
+      ...["skip", "done"].map((name) => inner(el, `[data-guest-${name}]`)),
     ];
     for (const control of controls)
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

@@ -505,7 +505,7 @@ describe("receipt labels", () => {
         expect(labels?.[key].trim(), key).not.toBe("");
       }
       expect(labels?.table).toContain("{table}");
-      expect(labels?.tipOnBill).toContain("{amount}");
+      expect(labels?.customOnBill).toContain("{amount}");
     },
   );
 

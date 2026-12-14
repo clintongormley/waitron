@@ -19,6 +19,7 @@ import {
   receiptLabelsFor,
 } from "@waitron/country-packs";
 import {
+  DEFAULT_TIP_RATES,
   decimal,
   formatMoney,
   formatRecentMinute,
@@ -57,8 +58,9 @@ import {
 import {
   guestCustomEntry,
   guestTipChoices,
-  guestTipFoot,
-  guestTipHeading,
+  guestCustomFoot,
+  guestCustomHeading,
+  guestTipBack,
   guestTipStyles,
 } from "./guest-tip-steps.js";
 
@@ -94,6 +96,10 @@ export class TillGuestBill extends LitElement {
         --wt-action-text: var(--wt-color-text-muted);
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-button-padding-inline: var(--wt-space-1);
+      }
+      wt-foot-button-bar wt-button[data-guest-custom-back]:not([slot]) {
+        --wt-action-font-size: var(--wt-font-size-md);
+        --wt-action-text: var(--wt-color-primary-text);
       }
       .heading {
         padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4)
@@ -185,6 +191,7 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) picked: string | null = null;
   /** Whether this payment can take the guest's tip. */
   @property({ type: Boolean }) tipOffered = false;
+  @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
   /** Whether the tip's step is open, held by the host. */
   @property({ type: Boolean }) tipStep = false;
   /** Whether the custom amount's step is open, held by the host. */
@@ -219,7 +226,7 @@ export class TillGuestBill extends LitElement {
   }
 
   get #tipShown(): boolean {
-    return guestTipShown(this.view, this.tipOffered);
+    return guestTipShown(this.view, this.tipOffered, this.tipRates);
   }
 
   get #onTipStep(): boolean {
@@ -340,13 +347,12 @@ export class TillGuestBill extends LitElement {
     customDone: (() => void) | null,
   ) {
     if (step === "custom")
-      return guestTipFoot(labels, customDone, () => this.#custom(false), step, sideways);
-    if (step !== "bill") {
-      const chosen = choiceDone(this.#tippedOn, { tip: this.tip, typed: this.typed });
-      const done = chosen === null ? null : () => this.#tipDone(chosen);
-      const other = step === "tip" ? () => this.#openTip(false) : () => this.#done();
-      return guestTipFoot(labels, done, other, step, sideways);
-    }
+      return guestCustomFoot(labels, customDone, () => this.#custom(false), sideways);
+    if (step === "tip") return guestTipBack(labels, "tip", () => this.#openTip(false));
+    if (step === "share")
+      return html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
+        >${labels.noTip}</wt-button
+      >`;
     if (!this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
@@ -371,9 +377,13 @@ export class TillGuestBill extends LitElement {
     return guestTipChoices(
       labels,
       total,
+      this.tipRates,
       custom ? null : tip,
       language,
-      (percent) => this.#hold({ tip: percent, typed }, true),
+      (percent) => {
+        const amount = chosenGuestTip(this.#tippedOn, percent);
+        if (amount !== null) this.#tipDone({ amount, percent });
+      },
       () => this.#custom(true),
       custom && (typedTip !== null || total === null) ? { amount: typedTip } : null,
     );
@@ -448,8 +458,8 @@ export class TillGuestBill extends LitElement {
     const { view, share } = this;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
-        step === "share"
-          ? guestShareHeading(labels, view, share!, language)
+        step === "share" || step === "tip"
+          ? keyed(step, guestShareHeading(labels, view, share, language))
           : step === "bill"
             ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
                 <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
@@ -458,7 +468,7 @@ export class TillGuestBill extends LitElement {
                   ${formatRecentMinute(view.shownAt, language)}
                 </p>`
             : // A heading element of its own for each step, not one whose words change in place.
-              keyed(step, guestTipHeading(labels, this.#tippedOn, language, step === "custom"))
+              guestCustomHeading(labels, this.#tippedOn, language)
       }
     </div>`;
   }
@@ -483,7 +493,7 @@ export class TillGuestBill extends LitElement {
         done: customDone,
         type: (typed) => this.#hold({ tip: this.tip, typed }, true),
       })}`;
-    if (step === "share")
+    if (step === "share" || step === "tip")
       return guestShareBody(
         labels,
         this.#tippedOn,
@@ -491,7 +501,7 @@ export class TillGuestBill extends LitElement {
         heading,
         this.#tips(labels, language),
       );
-    return html`${heading}${step === "tip" ? this.#tips(labels, language) : this.#bill(language)}`;
+    return html`${heading}${this.#bill(language)}`;
   }
 
   override render() {
@@ -503,6 +513,7 @@ export class TillGuestBill extends LitElement {
     const words = guestBillLabelsFor(language);
     const labels = share === null ? words : shareLabels(words);
     const sideways = this.#landscape.matches;
+    const shareLayout = step === "share" || step === "tip";
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
     const heading = this.#heading(step, language, labels);
     const bodyLabel = {
@@ -514,10 +525,10 @@ export class TillGuestBill extends LitElement {
     return html`<wt-full-screen-panel
       .bodyLabel=${bodyLabel[step]}
       ?data-guest-custom-step=${step === "custom"}
-      ?data-guest-share-step=${step === "share"}
-      ?data-compact=${step === "share" && this.#shareFit.compactKeys}
-      ?data-crowded=${(step === "custom" && this.#fit.crowded) || (step === "share" && this.#shareFit.crowded)}
-      ?data-tight=${step === "share" && this.#shareFit.tight}
+      ?data-guest-share-step=${shareLayout}
+      ?data-compact=${shareLayout && this.#shareFit.compactKeys}
+      ?data-crowded=${(step === "custom" && this.#fit.crowded) || (shareLayout && this.#shareFit.crowded)}
+      ?data-tight=${shareLayout && this.#shareFit.tight}
     >
       <header slot="header">
         <div class="top">
