@@ -95,8 +95,9 @@ export class WtChoiceTile extends LitElement {
         display: contents;
       }
 
-      /* The label grows to fill its line, which pushes a hint that fits there to the row's end; a
-         hint that does not fit starts the next line, at the label's left edge. */
+      /* The label grows to fill its line, which pushes a hint that fits there to the end of the
+         words, before any ›; a hint that does not fit starts the next line, at the label's left
+         edge. */
       :host([size="row"]) .words {
         display: flex;
         flex: 1;
@@ -245,10 +246,10 @@ export class WtChoiceTile extends LitElement {
   /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
-  /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
-   * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
-   * it has no room there, under the label. `large` is a 64px tile with a 20px label and an `lg`
-   * hint at its end. */
+  /** `row` is an action row: at least the menu row's height, taller when its label wraps or its
+   * hint drops under it, any leading icon at `--wt-menu-row-icon-size` in the primary text colour,
+   * and a smaller medium hint at the end of the label's line or, when it has no room there, under
+   * the label. `large` is a 64px tile with a 20px label and an `lg` hint at its end. */
   @property({ reflect: true }) size: "default" | "row" | "large" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */

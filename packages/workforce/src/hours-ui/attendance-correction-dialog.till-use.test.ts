@@ -37,13 +37,16 @@ const mount = (times: Times, tillUse: string) =>
   mountDialog({ initialChanges: [], workerDay: fixDay(times), tillUse: used(tillUse) });
 const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
 const dialog = (el: AttendanceCorrectionDialog) => root(el).querySelector("wt-dialog")!;
-/** Each choice's label, its time at the row's end, and whether it is the shared boxed row with
- * no leading icon and no check. */
+/** Each choice's label, its time, and whether it is the shared boxed row with no leading icon, no
+ * check and a ›. */
 const choices = (el: AttendanceCorrectionDialog) =>
   [...root(el).querySelectorAll("wt-choice-tile")].map((tile) => [
     tile.label,
     tile.hint,
-    tile.size === "row" && tile.checkPosition === "none" && tile.childElementCount === 0,
+    tile.size === "row" &&
+      tile.checkPosition === "none" &&
+      tile.childElementCount === 0 &&
+      tile.chevron,
   ]);
 const groupLabels = (el: AttendanceCorrectionDialog) =>
   [...root(el).querySelectorAll("[data-group-label]")].map((label) => label.textContent!.trim());
@@ -93,10 +96,6 @@ describe("Fix my hours from a till-use question: the choices", () => {
     expect(choices(el)).toEqual([
       ["Change clock-in", "17:10", true],
       ["Add a separate shift", "", true],
-    ]);
-    expect([...root(el).querySelectorAll("wt-choice-tile")].map((tile) => tile.chevron)).toEqual([
-      true,
-      true,
     ]);
     expect(times(el)).toEqual([]);
     expect(send(el)).toBeNull();

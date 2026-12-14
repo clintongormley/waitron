@@ -530,11 +530,12 @@ test("a one-line row-sized action stays at --wt-menu-row-height with no hint, wi
   }
 });
 
-test("a row with chevron ends with a muted › after its hint, hidden from screen readers; a row without draws none", async () => {
+test("a row with chevron ends with a muted › after its hint, hidden from screen readers; a row without, or a tile that is not a row, draws none", async () => {
   await mount(
     `<div>
       <wt-choice-tile id="opens" size="row" check-position="none" label="Defer payment" hint="Account" chevron><wt-icon slot="leading" name="page" size="lg"></wt-icon></wt-choice-tile>
       <wt-choice-tile id="acts" size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer" size="lg"></wt-icon></wt-choice-tile>
+      <wt-choice-tile id="tile" check-position="none" label="Print again" chevron></wt-choice-tile>
     </div>`,
   );
   host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
@@ -559,6 +560,9 @@ test("a row with chevron ends with a muted › after its hint, hidden from scree
   expect(box.right - mark.right).toBe(15);
   const acts = host.querySelector("#acts")!;
   expect(acts.shadowRoot!.querySelector('wt-icon[name="chevron-right"]')).toBeNull();
+  const tile = host.querySelector("#tile")!;
+  expect(tile.hasAttribute("chevron")).toBe(true);
+  expect(tile.shadowRoot!.querySelector('wt-icon[name="chevron-right"]')).toBeNull();
 });
 
 test("a row whose › arrives after it is drawn puts a hint that loses its room under the label, and back beside it when the › goes, though the label keeps its size", async () => {
