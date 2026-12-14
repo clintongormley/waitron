@@ -624,11 +624,14 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   the amount has a column of its own, but the words and their order stay the same. Drawn by
   `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now, the late-send window), the Counter's list, the floor's job list, and the order
-  screen's sent and unsent rows, their opened portions, a sent dish's More sheet, and the extras in
-  the basket and Last added use it; other screens and paper still write their own forms, such as an
-  extra's `Sauce ×2` on an unsent dish's More sheet, a set menu's count in Last added and Items Pay,
-  and move to it.
+  Pass, Make now, the late-send window), the Counter's list, the floor's job list, the order
+  screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
+  parked on the Counter, the extras on the basket's rows, unsent and sent, and the extras in Last
+  added use it. On a row of identical dishes an extra's count is for one dish: a parked row of two
+  Bocadillo, each with two Cheese, reads `2 × Cheese`. Other screens and paper still write their
+  own forms and move to it: an extra's `Sauce ×2` and a picked dish's `Beer ×2` in Items Pay, the
+  extras in the bill's fallback list, Last added's count for a dish no longer offered or a set
+  menu's dish sold by the unit (`Paella ×2`), and a set menu's count in Items Pay (A1913, #5993).
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
   dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
