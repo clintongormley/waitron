@@ -3224,6 +3224,7 @@ describe("payments settings", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       revision: 0,
     });
     for (const method of ["GET", "PUT"] as const) {
@@ -3244,14 +3245,20 @@ describe("payments settings", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: false,
+          tipRates: ["5", "10", "15"],
           otherCardMachines: [],
         },
         expectedRevision: 0,
         personId: null,
       }),
     );
-    const saved = await put({ tipsEnabled: true, revision: 1 });
+    const saved = await put({ tipsEnabled: true, tipRates: ["12.50", "5"], revision: 1 });
     expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({
+      tipsEnabled: true,
+      tipRates: ["5", "12.5"],
+      revision: 2,
+    });
     const stale = await put({ tipsEnabled: false, revision: 1 });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toEqual({
@@ -3261,10 +3268,31 @@ describe("payments settings", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        tipRates: ["5", "12.5"],
         otherCardMachines: [],
       },
       revision: 2,
     });
+  });
+
+  it("keeps the saved rates when tips are off, regardless of the submitted rates", async () => {
+    await put({ tipsEnabled: true, tipRates: ["12.5"], revision: 0 });
+    const off = await put({ tipsEnabled: false, tipRates: ["invalid"], revision: 1 });
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ tipsEnabled: false, tipRates: ["12.5"], revision: 2 });
+  });
+
+  it.each([
+    [[], "payment.tip_rates_required", "tipRates.0"],
+    [["12.5", "", "12.50"], "payment.tip_rate_duplicate", "tipRates.2"],
+    [["101"], "payment.tip_rate_out_of_range", "tipRates.0"],
+    [["one"], "management.request_invalid", "tipRates.0"],
+    [null, "management.request_invalid", "tipRates"],
+  ])("returns a field refusal for rates %j", async (tipRates, code, field) => {
+    const response = await put({ tipsEnabled: true, tipRates, revision: 0 });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code, params: { field } } });
+    expect((await readPaymentsSettings(suite.db)).revision).toBe(0);
   });
 
   it.each([
@@ -3321,6 +3349,7 @@ describe("other card machines", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: true,
+          tipRates: ["8.5"],
           otherCardMachines: [],
         },
         expectedRevision: 0,
@@ -3352,6 +3381,7 @@ describe("other card machines", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        tipRates: ["8.5"],
         otherCardMachines: body.otherCardMachines,
       },
       revision: 2,
@@ -3475,6 +3505,7 @@ describe("provider On/Off", () => {
         doc: {
           providers: { sumup: false },
           tipsEnabled: true,
+          tipRates: ["8.5"],
           otherCardMachines: [],
         },
         expectedRevision: 0,
@@ -3496,6 +3527,7 @@ describe("provider On/Off", () => {
       doc: {
         providers: { sumup: false, stripe: false },
         tipsEnabled: true,
+        tipRates: ["8.5"],
         otherCardMachines: [],
       },
       revision: 2,

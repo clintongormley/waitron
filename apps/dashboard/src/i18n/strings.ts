@@ -1697,6 +1697,12 @@ export const en = {
   "venue_settings.card.payments": "Payments",
   "venue_settings.tips_label": "Offer tips at the till",
   "venue_settings.tips_hint": "Staff can add a tip when taking a payment at the till.",
+  "venue_settings.tip_rates_label": "Suggested tips",
+  "venue_settings.tip_rate": "Suggested tip {number}",
+  "venue_settings.tip_rate_invalid":
+    "A suggested tip must be a number with at most two decimal places.",
+  "venue_settings.tip_rates_hint":
+    "Up to three. Leave a box empty to offer fewer. Guests can always choose Other amount.",
   "venue_settings.payments_refreshed": "Payment settings changed while you were editing.",
   "venue_privacy.notice_url": "Privacy notice web page",
   "venue_privacy.notice_url_placeholder": "e.g. https://example.com/privacy",
@@ -7057,6 +7063,12 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.payments": "Pagos",
   "venue_settings.tips_label": "Ofrecer propina en la caja",
   "venue_settings.tips_hint": "El personal puede añadir una propina al cobrar en la caja.",
+  "venue_settings.tip_rates_label": "Propinas sugeridas",
+  "venue_settings.tip_rate": "Propina sugerida {number}",
+  "venue_settings.tip_rate_invalid":
+    "Una propina sugerida debe ser un número con dos decimales como máximo.",
+  "venue_settings.tip_rates_hint":
+    "Hasta tres. Deja una casilla vacía para ofrecer menos. Los clientes siempre pueden elegir Otro importe.",
   "venue_settings.payments_refreshed": "Los ajustes de pago cambiaron mientras los editabas.",
   "venue_privacy.notice_url": "Página web del aviso de privacidad",
   "venue_privacy.notice_url_placeholder": "p. ej. https://ejemplo.es/privacidad",

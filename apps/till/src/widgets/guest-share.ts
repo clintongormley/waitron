@@ -7,7 +7,7 @@ import { fill } from "../i18n/t.js";
 import type { GuestTipPart } from "../state/agreed-tip.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { GuestBillView } from "../state/guest-bill.js";
-import { chosenGuestTip, customGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
+import { chosenGuestTip, customGuestTip } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 
@@ -24,14 +24,14 @@ export type GuestShare = {
 
 /** A choice of tip: a percentage, or `custom`, what `typed` is above the bill or share. */
 export interface GuestTipChoice {
-  tip: GuestTipPercent | "custom" | null;
+  tip: number | "custom" | null;
   typed: string;
 }
 
 /** The tip handed back, with the percentage it was chosen as, or null for a typed amount. */
 export interface GuestTipDone {
   amount: string;
-  percent: GuestTipPercent | null;
+  percent: number | null;
 }
 
 export function openingChoice({ amount, opens }: GuestShare): GuestTipChoice {
@@ -60,6 +60,20 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
     customShort: labels.customShareShort,
   };
 }
+
+const stackedRateStyles = css`
+  .share [data-guest-tip]::part(button) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+  }
+  .share [data-guest-tip]::part(hint) {
+    flex: 0 0 100%;
+    max-inline-size: none;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+`;
 
 export const guestShareStyles = css`
   ${dotPartStyles}
@@ -127,7 +141,9 @@ export const guestShareStyles = css`
   }
   [data-guest-share-step][data-crowded] .share wt-choice-tile::part(button) {
     min-block-size: var(--wt-tap-min);
-    padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
+    padding-inline: calc(
+      var(--wt-share-tile-padding, var(--wt-space-3)) - var(--wt-choice-border-width)
+    );
   }
   [data-guest-share-step][data-crowded] .share [data-guest-tip]::part(label) {
     line-height: 1.2;
@@ -138,6 +154,10 @@ export const guestShareStyles = css`
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
   @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
+    /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
+    [data-guest-share-step]:not([data-crowded]) {
+      ${stackedRateStyles}
+    }
     [data-guest-share-step][data-tight] .when {
       display: flex;
       flex-direction: column;
@@ -178,21 +198,18 @@ export const guestShareStyles = css`
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Other amount in a row of its own, so that its words keep room beside a typed tip. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    ${stackedRateStyles}
     .share {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
     .share wt-choice-tile::part(button) {
-      padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
+      --wt-share-tile-padding: var(--wt-space-2);
+      padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
     }
-    .share [data-guest-tip]::part(button) {
-      flex-wrap: wrap;
-      align-content: center;
-      row-gap: 0;
-    }
-    .share [data-guest-tip]::part(hint) {
-      flex-basis: 100%;
-      text-align: start;
+    .share .tips:has([data-guest-tip]:nth-of-type(4)) {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 `;
@@ -200,21 +217,23 @@ export const guestShareStyles = css`
 export function guestShareHeading(
   labels: GuestBillLabels,
   view: Pick<GuestBillView, "venueName" | "table" | "total">,
-  { guest, guests, items }: GuestShare,
+  share: GuestShare | null,
   language: string,
 ): TemplateResult {
   // While the bill's total is unknown, its part of the line is left out.
-  const parts = (items ? labels.itemsLine : labels.shareLine)
+  const parts = (share === null ? labels.table : share.items ? labels.itemsLine : labels.shareLine)
     .split(" · ")
     .filter((part) => view.total !== null || !part.includes("{amount}"));
   const words = {
     table: view.table,
-    guest: String(guest),
-    guests: String(guests),
+    guest: String(share?.guest),
+    guests: String(share?.guests),
     amount: view.total === null ? "" : formatMoney(view.total, language),
   };
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
-    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
+    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">
+      ${share === null ? labels.tipHeading : labels.shareHeading}
+    </h2>
     <p class="when" data-guest-when>
       <span
         >${dotParts(
@@ -228,7 +247,7 @@ export function guestShareHeading(
     </p>`;
 }
 
-/** The share, large, over its tips. `heading` is drawn above it on a phone held sideways. */
+/** The amount, large, over its tips. `heading` is drawn above it on a phone held sideways. */
 export function guestShareBody(
   labels: GuestBillLabels,
   amount: string | null,

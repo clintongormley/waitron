@@ -1574,16 +1574,17 @@ To collect a bill, open **Pay** at the Counter or on the table's bill. In ordina
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 **Pay** on a table's whole unpaid bill, printed or not, first shows the guest their bill. Turn the
 screen to the guest. **Skip** or the guest's **Done** (**No tip** where a tip is offered) goes on to Pay.
-With tips on and a card method available, the guest's bill also offers **Leave a tip?**, with 5, 10 or 15%
-of the bill, or **Other amount**, where the guest types the total they want to pay and the tip is
-what is above the bill. **Done** goes on to Pay, which shows the bill and the tip.
+With tips on and a card method available, **Leave a tip?** opens **Your bill**, with the total and the
+venue's [suggested tips](modules.md#payment-settings). The guest taps a rate to return to Pay,
+which shows the bill and the tip. With **Other amount**, the guest types the total they want to pay
+and taps **Done**. The tip is what they entered above the bill. **Back** from **Other amount** keeps
+the typed total. On **Your bill**, **Back** returns to the bill, where the guest can choose **No tip**.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
 order or the table’s bill. From a guest’s share, Back takes you to **Split equally**, or to the
-dishes picked in **Items**, first, and from
-the guest’s **Leave a tip**, back to their bill. If you have
+dishes picked in **Items**, first, and from the guest’s **Your bill**, back to their bill. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
 With a window open over **Pay**, such as the receipt language or invoice details, Back closes the window and keeps you in **Pay**.
@@ -1601,7 +1602,9 @@ Choose **Split equally** for one equal share, **Items** for particular dishes, o
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
 **Start** for the next guest's share. At a venue that takes tips, on a device that can take a card,
 turn the screen to each guest first: they see their own share and can leave a tip on it. If the table
-already chose a tip on the whole bill, that guest's part is chosen for them to keep or change.
+already chose a tip on the whole bill, that guest's part is highlighted. They can tap the agreed
+rate or choose a different rate. If the agreed tip was typed, **Other amount** opens with their
+total filled in. **No tip** goes on to Pay without a tip.
 Their Pay screen lists every guest and shows who has paid.
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the
 Counter, enter how many people are still to pay, including this guest.

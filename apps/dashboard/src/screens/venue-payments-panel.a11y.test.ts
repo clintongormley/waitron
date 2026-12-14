@@ -23,6 +23,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
         if (state === "read-error") throw { code: "server.unavailable" };
         return {
           tipsEnabled: false,
+          tipRates: ["5", "10", "15"],
           revision: 1,
         };
       },

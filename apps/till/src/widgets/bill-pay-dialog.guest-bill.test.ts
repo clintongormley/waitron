@@ -213,11 +213,11 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
 
     await press("[data-guest-leave-tip]");
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     await press("[data-guest-custom]");
     expect(name()).toBe("How much would you like to pay?");
     await press("[data-guest-custom-back]");
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     await press("[data-guest-tip-back]");
     expect(name()).toBe("Here is your bill");
     await press("[data-guest-leave-tip]");
@@ -256,7 +256,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await press("[data-guest-leave-tip]");
     await press("[data-guest-tip-back]");
     expect(calls).toEqual(["enter guest-tip", "back guest-tip"]);
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     el.leavePayChild("guest-tip");
     await settle(el);
     expect(name()).toBe("Here is your bill");
@@ -281,7 +281,6 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await settle(el);
     await press("[data-guest-leave-tip]");
     await press('[data-guest-tip="10"]');
-    await press("[data-guest-tip-done]");
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
   });
 
@@ -326,7 +325,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("How much would you like to pay?");
     el.leavePayChild("guest-custom");
     await settle(el);
-    expect(name()).toBe("Leave a tip");
+    expect(name()).toBe("Your bill");
     expect(guest().querySelectorAll("[data-guest-tip]")).toHaveLength(3);
     await press("[data-guest-custom]");
     expect(typed()).toBe("80.00");
@@ -356,7 +355,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
   });
 
-  it("retires the tip's step and goes back to the guest's bill when the bill shrinks to where every percentage comes to €0.00", async () => {
+  it("keeps the tip step while only Other amount is available, and retires it at a zero bill", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
       if (phase === "guest-tip") calls.push(`${call} ${phase}`);
@@ -381,6 +380,12 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await press("[data-guest-leave-tip]");
 
     el.guestBill = { ...guestBill, total: "0.03" };
+    await settle(el);
+    expect(calls).toEqual(["enter guest-tip"]);
+    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+    expect(guest().querySelector("[data-guest-custom]")).not.toBeNull();
+
+    el.guestBill = { ...guestBill, total: "0.00" };
     await settle(el);
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
     expect(name()).toBe("Here is your bill");

@@ -1443,10 +1443,14 @@ it("uses one Venue connection retry for the four failed settings reads", async (
         defaultTakeawayVatRate: "10.00",
         vatRates: ["10.00"],
       }),
-    getPaymentSettings: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
-      tipsEnabled: true,
-      revision: 1,
-    }),
+    getPaymentSettings: vi
+      .fn()
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValue({
+        tipsEnabled: true,
+        tipRates: ["5", "10", "15"],
+        revision: 1,
+      }),
     getVenuePrivacy: vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue({
       privacyNoticeUrl: null,
       privacyEmail: "privacy@example.com",

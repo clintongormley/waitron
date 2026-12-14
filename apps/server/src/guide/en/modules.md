@@ -18,7 +18,9 @@ to see all optional modules.
 
 If you set up from scratch with Payments on, tips are on. This includes Demo. To change the
 setting, open **Venue settings → Venue** and find **Payments**. Set **Offer tips at the till**
-and choose **Save**.
+and choose **Save**. When tips are on, enter up to three percentages under **Suggested tips**.
+The starting rates are 5%, 10% and 15%. Leave boxes empty to offer fewer, and enter at least one.
+Guests can also choose **Other amount**. Switching tips off keeps your saved rates for next time.
 
 ## Disconnect a card provider {#disconnect-provider}
 

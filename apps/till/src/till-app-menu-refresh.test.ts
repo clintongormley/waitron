@@ -231,6 +231,7 @@ const till = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
+  tipRates: ["5", "10", "15"],
   formFactor: formFactor,
   capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null,

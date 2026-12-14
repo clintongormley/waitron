@@ -74,6 +74,7 @@ export const probeTillReload: BrowserCommand<[scenario: Scenario, leave?: Leave]
           courses: [],
           cardProvider: "none",
           tipsEnabled: false,
+          tipRates: ["5", "10", "15"],
           formFactor: "pos",
           capabilities: ["show-schedule"],
           inactivityTimeoutSeconds: null,

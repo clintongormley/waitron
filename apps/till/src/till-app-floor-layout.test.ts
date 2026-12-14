@@ -77,6 +77,7 @@ async function mount(over: Record<string, unknown>) {
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       formFactor: "pos",
       capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,

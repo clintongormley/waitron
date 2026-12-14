@@ -494,121 +494,121 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
-  it("shows the three percentages with their amounts, Done off, and no Skip", async () => {
+  it("shows the bill in the share layout with the venue's rates and only Back", async () => {
     const el = await mount(view(), true);
+    el.tipRates = ["7", "12.5"];
     await press(el, "[data-guest-leave-tip]");
-    expect(text(el, "h2")).toBe("Leave a tip");
-    expect(text(el, "[data-guest-tip-bill]")).toBe("On a bill of €39.15.");
+    expect(text(el, "h2")).toBe("Your bill");
+    expect(text(el, "[data-guest-when]")).toBe("Table 4");
+    expect(text(el, "wt-amount-block")).toBe("€39.15");
     expect(tiles(el)).toEqual([
-      { label: "5%", hint: "€1.96", pressed: "false" },
-      { label: "10%", hint: "€3.92", pressed: "false" },
-      { label: "15%", hint: "€5.87", pressed: "false" },
+      { label: "7%", hint: "€2.74", pressed: null },
+      { label: "12.5%", hint: "€4.89", pressed: null },
     ]);
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(chip(el)).not.toBeNull();
-    expect(foot(el)).toEqual([
-      { text: "Done", variant: "secondary", disabled: true },
-      { text: "Back to the bill", variant: "secondary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Back", variant: "ghost", disabled: false }]);
   });
 
-  it("turns Done on at 10%, and Done hands back its amount once", async () => {
+  it("hands back the rate's amount in one tap", async () => {
     const el = await mount(view(), true);
     const { tips, handBacks } = heard(el);
     await press(el, "[data-guest-leave-tip]");
     await press(el, '[data-guest-tip="10"]');
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
-    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
-    await press(el, "[data-guest-tip-done]");
     expect(tips).toEqual([{ amount: "3.92", percent: 10 }]);
     expect(handBacks).toEqual([]);
   });
 
-  it("goes Back to the bill with Skip shown again and keeps the choice", async () => {
+  it("goes Back to the bill with Skip and No tip shown again", async () => {
     const el = await mount(view(), true);
+    const { tips, handBacks } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    await press(el, '[data-guest-tip="15"]');
     await press(el, "[data-guest-tip-back]");
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-skip]")).not.toBeNull();
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
-    await press(el, "[data-guest-leave-tip]");
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "true"]);
-  });
-
-  it("clears a tip picked before Back when the guest presses No tip, handing back with none", async () => {
-    const el = await mount(view(), true);
-    const { tips, handBacks } = heard(el);
-    await press(el, "[data-guest-leave-tip]");
-    await press(el, '[data-guest-tip="10"]');
-    await press(el, "[data-guest-tip-back]");
+    expect(handBacks).toEqual([]);
     await press(el, "[data-guest-done]");
     expect(handBacks).toEqual([null]);
     expect(tips).toEqual([]);
-    await press(el, "[data-guest-leave-tip]");
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
-    expect(foot(el)[0]!.disabled).toBe(true);
   });
 
-  it("keeps a pressed tile chosen, with no amounts and Done off, while the bill's total is unknown", async () => {
+  it("leaves the tiles unavailable until the bill's total arrives", async () => {
     const el = await mount(view({ total: null }), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    expect(root(el).querySelector("[data-guest-tip-bill]")).toBeNull();
-    await press(el, '[data-guest-tip="10"]');
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
+    expect(root(el).querySelector("wt-amount-block wt-placeholder")).not.toBeNull();
     expect(tiles(el).map(({ hint }) => hint)).toEqual(["", "", ""]);
-    expect(foot(el)[0]!.disabled).toBe(true);
-    await press(el, "[data-guest-tip-done]");
+    const choice = (selector: string) =>
+      root(el).querySelector(selector)!.shadowRoot!.querySelector("button")!;
+    expect(choice("[data-guest-custom]").disabled).toBe(true);
+    expect(choice('[data-guest-tip="10"]').disabled).toBe(true);
+    await press(el, '[data-guest-tip="10"]');
     expect(tips).toEqual([]);
+    el.view = view();
+    await el.updateComplete;
+    expect(choice("[data-guest-custom]").disabled).toBe(false);
+    await press(el, '[data-guest-tip="10"]');
+    expect(tips).toEqual([{ amount: "3.92", percent: 10 }]);
   });
 
   it("leaves out 5% when it comes to €0.00 on a €0.09 bill, showing 10% and 15%", async () => {
     const el = await mount(view({ total: "0.09" }), true);
     await press(el, "[data-guest-leave-tip]");
     expect(tiles(el)).toEqual([
-      { label: "10%", hint: "€0.01", pressed: "false" },
-      { label: "15%", hint: "€0.01", pressed: "false" },
+      { label: "10%", hint: "€0.01", pressed: null },
+      { label: "15%", hint: "€0.01", pressed: null },
     ]);
     expect(root(el).querySelector('[data-guest-tip="5"]')).toBeNull();
   });
 
-  it("keeps the one Done button when all three percentages come to €0.00 on a €0.03 bill", async () => {
-    const el = await mount(view({ total: "0.03" }), true);
-    expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
-    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
-  });
+  it.each([
+    ["0.03", ["5", "10", "15"]],
+    ["20.00", ["0.01"]],
+  ] as const)(
+    "offers only Other amount when all rates round to zero on a €%s bill",
+    async (total, rates) => {
+      const el = await mount(view({ total }), true);
+      el.tipRates = rates;
+      await el.updateComplete;
+      expect(root(el).querySelector("[data-guest-leave-tip]")).not.toBeNull();
+      await press(el, "[data-guest-leave-tip]");
+      expect(tiles(el)).toEqual([]);
+      expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
+    },
+  );
 
-  it("goes back to the bill, focus on its heading, when the bill shrinks to €0.03 on the tip's step", async () => {
+  it("keeps the tip page and focuses its heading when the bill shrinks to €0.03 on a rate", async () => {
     const el = await mount(view(), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
     focusTile(el, 10);
-    await press(el, '[data-guest-tip="10"]');
     el.view = view({ total: "0.03" });
     await el.updateComplete;
 
-    expect(text(el, "h2")).toBe(english.heading);
-    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
-    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
+    expect(text(el, "h2")).toBe("Your bill");
+    expect(tiles(el)).toEqual([]);
+    expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
-    // Pay closes the step it holds when the bill shrinks so; this host has not.
     el.view = view();
     await el.updateComplete;
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null, null]);
     expect(tips).toEqual([]);
   });
 
-  it("drops a chosen percentage once the bill makes it €0.00, so it is not chosen again", async () => {
+  it("shows a rate again when the bill grows enough for its tip", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
-    await press(el, '[data-guest-tip="5"]');
     el.view = view({ total: "0.09" });
     await el.updateComplete;
+    expect(tiles(el).map(({ label }) => label)).toEqual(["10%", "15%"]);
     el.view = view();
     await el.updateComplete;
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
-    expect(foot(el)[0]!.disabled).toBe(true);
+    expect(tiles(el).map(({ label, pressed }) => [label, pressed])).toEqual([
+      ["5%", null],
+      ["10%", null],
+      ["15%", null],
+    ]);
   });
 
   it("keeps focus on 10% when the bill grows and 5% appears before it, so Enter picks 10%", async () => {
@@ -623,8 +623,6 @@ describe("till-guest-bill's tip", () => {
     expect((root(el).activeElement as HTMLElement | null)?.dataset.guestTip).toBe("10");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
-    await press(el, "[data-guest-tip-done]");
     expect(tips).toEqual([{ amount: "0.10", percent: 10 }]);
   });
 
@@ -638,12 +636,10 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
 
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
-    expect(text(el, "h2")).toBe("Leave a tip");
+    expect(text(el, "h2")).toBe("Your bill");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false"]);
-    expect(foot(el)[0]!.disabled).toBe(true);
-    await press(el, "[data-guest-tip-done]");
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null]);
     expect(tips).toEqual([]);
   });
 
@@ -654,9 +650,7 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el).map(({ text }) => text)).toEqual([labels.leaveTip, labels.noTip]);
     await press(el, "[data-guest-leave-tip]");
     expect(text(el, "h2")).toBe(labels.tipHeading);
-    expect(text(el, "[data-guest-tip-bill]")).toBe(
-      labels.tipOnBill.replace("{amount}", formatMoney("39.15", "ca-ES")).replace(/\s+/g, " "),
-    );
+    expect(text(el, "wt-amount-block")).toBe(formatMoney("39.15", "ca-ES").replace(/\s+/g, " "));
     expect(formatPercent(10, "ca-ES")).not.toBe(formatPercent(10, "en-GB"));
     expect(tiles(el).map(({ label, hint }) => `${label} ${hint}`)).toEqual(
       [
@@ -667,7 +661,7 @@ describe("till-guest-bill's tip", () => {
         return `${formatPercent(percent as number, "ca-ES")} ${formatMoney(amount as string, "ca-ES")}`;
       }),
     );
-    expect(foot(el).map(({ text }) => text)).toEqual([labels.tipDone, labels.tipBack]);
+    expect(foot(el).map(({ text }) => text)).toEqual([labels.back]);
     expect(root(el).querySelector("[data-guest-part]")!.getAttribute("lang")).toBe("ca-ES");
     expect(root(el).querySelector("wt-foot-button-bar")!.getAttribute("lang")).toBe("ca-ES");
     expect(
@@ -681,14 +675,13 @@ describe("till-guest-bill's tip", () => {
     const panel = root(el).querySelector<HTMLElement & { bodyLabel: string }>(
       "wt-full-screen-panel",
     )!;
-    expect(panel.bodyLabel).toBe("Leave a tip");
+    expect(panel.bodyLabel).toBe("Your bill");
   });
 
   it("goes back to the bill and forgets the choice when a tip can no longer be offered", async () => {
     const el = await mount(view(), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    await press(el, '[data-guest-tip="10"]');
     el.tipOffered = false;
     await el.updateComplete;
 
@@ -698,7 +691,7 @@ describe("till-guest-bill's tip", () => {
     // Pay closes the step it holds when the tip is withdrawn; this host has not.
     el.tipOffered = true;
     await el.updateComplete;
-    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null, null]);
     expect(tips).toEqual([]);
   });
 
@@ -707,7 +700,6 @@ describe("till-guest-bill's tip", () => {
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
     focusTile(el, 10);
-    await press(el, '[data-guest-tip="10"]');
     el.view = view({ lines: [], discounts: [], total: null, failed: true });
     await el.updateComplete;
 
@@ -733,7 +725,7 @@ describe("till-guest-bill's tip", () => {
     const el = await mount(view(), true);
     const focused = () => root(el).activeElement;
     await press(el, "[data-guest-leave-tip]");
-    await expect.poll(() => focused()?.textContent?.trim()).toBe("Leave a tip");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe("Your bill");
     expect(focused()?.localName).toBe("h2");
     await press(el, "[data-guest-tip-back]");
     await expect.poll(() => focused()?.textContent?.trim()).toBe(english.heading);
@@ -744,7 +736,7 @@ describe("till-guest-bill's tip", () => {
     const el = await mount(view(), true);
     const focused = () => root(el).activeElement;
     for (const [button, title] of [
-      ["data-guest-leave-tip", "Leave a tip"],
+      ["data-guest-leave-tip", "Your bill"],
       ["data-guest-tip-back", english.heading],
     ] as const) {
       root(el).querySelector<HTMLElement>(`[${button}]`)!.focus();
@@ -764,7 +756,7 @@ describe("till-guest-bill's tip", () => {
     return el;
   }
 
-  it("moves focus to the new step's heading after Other amount and after Back to the percentages", async () => {
+  it("moves focus to the new step's heading after Other amount and after Back from Other amount", async () => {
     const el = await mountCustom();
     const focused = () => root(el).activeElement;
     // From nowhere, as after a tap that focuses nothing, not from the heading focus already follows.
@@ -811,7 +803,7 @@ describe("till-guest-bill's tip", () => {
   });
 
   for (const [change, leaveOut] of [
-    ["the bill shrinks to €0.03", (el: TillGuestBill) => (el.view = view({ total: "0.03" }))],
+    ["the bill shrinks to €0.00", (el: TillGuestBill) => (el.view = view({ total: "0.00" }))],
     ["the tip is withdrawn", (el: TillGuestBill) => (el.tipOffered = false)],
   ] as const) {
     it(`moves focus from Leave a tip? to the bill's heading when ${change}`, async () => {
@@ -864,7 +856,7 @@ describe("till-guest-bill's tip", () => {
 
     el.tipStep = true;
     await el.updateComplete;
-    expect(text(el, "h2")).toBe("Leave a tip");
+    expect(text(el, "h2")).toBe("Your bill");
     expect(steps).toHaveLength(2);
   });
 });
@@ -1091,7 +1083,7 @@ describe("till-guest-bill on a sideways phone", () => {
   it("leaves the foot alone while the guest types, and while nothing changes, where its buttons take halves", async () => {
     const el = await mountAt(640, 360, view({ language: "ca-ES", total: "73.20" }), 130);
     await usePhoneFont();
-    await narrowFoot(el);
+    await narrowFoot(el, 260);
     await toCustomStep(el);
     await measured();
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
@@ -1124,9 +1116,9 @@ describe("till-guest-bill on a sideways phone", () => {
     expect([ten!.top, fifteen!.top]).toEqual([five!.top, five!.top]);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
     expect(footBar(el).getAttribute("layout")).toBe("row");
-    expect(footOrder(el)).toEqual(["data-guest-tip-back", "data-guest-tip-done"]);
-    const [back, done] = footButtons(el);
-    expect([done!.top, done!.left >= back!.right]).toEqual([back!.top, true]);
+    expect(footOrder(el)).toEqual(["data-guest-tip-back"]);
+    const [back] = footButtons(el);
+    expect(back!.left + back!.width / 2).toBeCloseTo(844 / 2, 0);
   });
 
   it("shares the row between the two tiles a €0.09 bill shows", async () => {
@@ -1152,9 +1144,9 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(noTip!.top).toBeGreaterThanOrEqual(leaveTip!.bottom);
     await toTipStep(el);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
-    expect(footOrder(el)).toEqual(["data-guest-tip-done", "data-guest-tip-back"]);
-    const [done, back] = footButtons(el);
-    expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
+    expect(footOrder(el)).toEqual(["data-guest-tip-back"]);
+    const [back] = footButtons(el);
+    expect(back!.left + back!.width / 2).toBeCloseTo(390 / 2, 0);
     const [five, ten] = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
       tile.getBoundingClientRect(),
     );
@@ -1181,7 +1173,7 @@ describe("till-guest-bill on a sideways phone", () => {
         .shadowRoot!.querySelector("button")!
         .click();
       await el.updateComplete;
-      expect(heading()).toEqual([size, "balance", "pretty"]);
+      expect(heading()).toEqual(["24px", "balance", "pretty"]);
       const label = (tile: Element) =>
         getComputedStyle(tile.shadowRoot!.querySelector('[part="label"]')!).fontSize;
       expect(
@@ -1516,7 +1508,7 @@ describe("till-guest-bill on a sideways phone", () => {
         await el.updateComplete;
         await measured();
         expect(root(el).querySelector("[data-guest-tip]")).not.toBeNull();
-        oneRowOfOneLine();
+        expect(footOrder(el)).toEqual(["data-guest-tip-back"]);
         root(el).querySelector("[data-guest-custom]")!.shadowRoot!.querySelector("button")!.click();
         await el.updateComplete;
         await measured();
@@ -1591,7 +1583,7 @@ describe("till-guest-bill on a sideways phone", () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }));
         const footTop = () => footBar(el).getBoundingClientRect().top;
         await toTipStep(el);
-        expect(getComputedStyle(heading(el)).fontSize).toBe(size);
+        expect(getComputedStyle(heading(el)).fontSize).toBe("24px");
         for (const tile of root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]"))
           expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
         el.addEventListener("guest-bill-custom-step", (event) => {
@@ -1668,7 +1660,7 @@ describe("till-guest-bill on a sideways phone", () => {
 
     for (const [step, buttons] of [
       ["the bill", ["data-guest-leave-tip", "data-guest-done"]],
-      ["the tip", ["data-guest-tip-done", "data-guest-tip-back"]],
+      ["the tip", ["data-guest-tip-back"]],
       ["the custom amount", ["data-guest-tip-done", "data-guest-custom-back"]],
     ] as const) {
       for (const button of buttons) {
@@ -1772,7 +1764,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(foot(el)).toEqual([
       { text: "Done", variant: "secondary", disabled: true },
-      { text: "Back to the percentages", variant: "secondary", disabled: false },
+      { text: "Back", variant: "ghost", disabled: false },
     ]);
   });
 
@@ -1973,7 +1965,7 @@ describe("till-guest-bill's custom amount", () => {
         `${labels.customBill.replace("{amount}", money("39.15"))} ${labels.customTip.replace("{amount}", money("6.35"))}`,
       ),
     );
-    expect(foot(el).map(({ text }) => text)).toEqual([labels.tipDone, labels.customBack]);
+    expect(foot(el).map(({ text }) => text)).toEqual([labels.tipDone, labels.back]);
     expect(
       root(el).querySelector("[data-guest-custom-row]")!.closest("[lang]")!.getAttribute("lang"),
     ).toBe("ca-ES");

@@ -9,18 +9,17 @@ import {
 } from "@waitron/shared";
 import type { BillPaymentView } from "../api/payments-api.js";
 import { refundableOf } from "./bill-payment.js";
-import { chosenGuestTip, type GuestTipPercent } from "./guest-tip.js";
+import { chosenGuestTip } from "./guest-tip.js";
 
 /** What the guest chose on the whole bill, to be shared out when the waiter then splits it.
  * `before` holds the ids of the payments on the bill at that moment, whose tips are no part of it. */
 export type AgreedTip =
-  | { kind: "percent"; percent: GuestTipPercent }
-  | { kind: "total"; tip: string; before: readonly string[] };
+  { kind: "percent"; percent: number } | { kind: "total"; tip: string; before: readonly string[] };
 
 const ZERO = decimal("0.00");
 
 /** The tip a guest's share opens with already chosen. */
-export type GuestTipPart = { percent: GuestTipPercent } | { tip: string };
+export type GuestTipPart = { percent: number } | { tip: string };
 
 const live = ({ state }: BillPaymentView) => state === "received" || state === "pending";
 
@@ -30,7 +29,7 @@ function tipsOn(payments: readonly BillPaymentView[]): Decimal {
 }
 
 /** An agreed percentage, unless it comes to no tip on `amount`; kept while `amount` is unknown. */
-function percentPart(percent: GuestTipPercent, amount: string | null): GuestTipPart | null {
+function percentPart(percent: number, amount: string | null): GuestTipPart | null {
   return amount !== null && chosenGuestTip(amount, percent) === null ? null : { percent };
 }
 

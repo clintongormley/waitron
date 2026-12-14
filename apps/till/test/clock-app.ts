@@ -92,6 +92,7 @@ export async function clockApp(
     cardProvider: "none",
     activeReaders: [],
     tipsEnabled: false,
+    tipRates: ["5", "10", "15"],
     formFactor: "pos",
     capabilities: options.action === false ? [] : ["clock-in"],
     inactivityTimeoutSeconds: options.timeoutSeconds ?? null,

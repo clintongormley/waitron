@@ -849,6 +849,7 @@ describe("TillApi", () => {
       orderFlow: "prepay",
       cardProvider: "none",
       tipsEnabled: false,
+      tipRates: ["5", "10", "15"],
       formFactor: "pos",
       capabilities: [],
     };

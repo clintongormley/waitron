@@ -199,13 +199,14 @@ it("refuses a menu colour no save would store", () => {
   );
 });
 
-it("carries tips and other card machines and keeps the destination's provider choices", async () => {
+it("carries the tips switch, rates and other card machines and keeps the destination's provider choices", async () => {
   const otherCardMachines = [{ id: "m1", name: "Bar terminal", paysInto: "connected_account" }];
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, payments, {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        tipRates: ["4", "12.5"],
         otherCardMachines,
       },
       expectedRevision: 0,
@@ -214,13 +215,17 @@ it("carries tips and other card machines and keeps the destination's provider ch
   );
   const exported = await exportSettingsDocuments(suite.db, ALL_MODULES);
   expect(exported).toEqual({
-    payments: { version: 1, doc: { tipsEnabled: true, otherCardMachines } },
+    payments: {
+      version: 1,
+      doc: { tipsEnabled: true, tipRates: ["4", "12.5"], otherCardMachines },
+    },
   });
   await withTransaction(suite.db, async (tx) => {
     await saveSettings(tx, payments, {
       doc: {
         providers: { sumup: false },
         tipsEnabled: false,
+        tipRates: ["7"],
         otherCardMachines: [{ id: "m9", name: "Old", paysInto: "other" }],
       },
       expectedRevision: 1,
@@ -231,6 +236,7 @@ it("carries tips and other card machines and keeps the destination's provider ch
   expect((await readSettings(suite.db, payments)).doc).toEqual({
     providers: { sumup: false },
     tipsEnabled: true,
+    tipRates: ["4", "12.5"],
     otherCardMachines,
   });
 });
@@ -258,6 +264,7 @@ it("refuses an imported payment document whose machine list is null and keeps th
   const stored = {
     providers: {},
     tipsEnabled: false,
+    tipRates: ["5", "10", "15"],
     otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
   };
   await withTransaction(suite.db, (tx) =>

@@ -133,6 +133,7 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     sumUpConnected,
     otherCardMachines: paymentSettings.otherCardMachines,
     tipsEnabled: paymentSettings.tipsEnabled,
+    tipRates: paymentSettings.tipRates,
     formFactor: device?.formFactor ?? "pos",
     capabilities,
     inactivityTimeoutSeconds,

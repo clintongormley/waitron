@@ -12,7 +12,7 @@ import {
   type OtherCardMachine,
 } from "@waitron/payments";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, parseSuggestedTipRates } from "@waitron/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
@@ -75,6 +75,7 @@ export function mountPaymentsProviderSettingsRoutes(
   }: Awaited<ReturnType<typeof readPaymentsSettings>>) {
     return {
       tipsEnabled: doc.tipsEnabled,
+      tipRates: doc.tipRates,
       revision,
     };
   }
@@ -96,8 +97,13 @@ export function mountPaymentsProviderSettingsRoutes(
       const revision = requireRevision(body.revision);
       const saved = await gated(sessionId, async (tx, personId) => {
         const { doc } = await readPaymentsSettings(tx);
+        const rates = parseSuggestedTipRates(tipsEnabled ? body.tipRates : doc.tipRates);
+        if (!rates.ok)
+          throw new AppError(rates.code, {
+            field: rates.index === null ? "tipRates" : `tipRates.${rates.index}`,
+          });
         return saveSettings(tx, PAYMENTS_SETTINGS, {
-          doc: { ...doc, tipsEnabled },
+          doc: { ...doc, tipsEnabled, tipRates: rates.rates },
           expectedRevision: revision,
           personId,
         });

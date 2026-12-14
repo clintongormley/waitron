@@ -50,6 +50,7 @@ const till = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
+  tipRates: ["5", "10", "15"],
   formFactor: "pos",
   capabilities: ["show-expo"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null,

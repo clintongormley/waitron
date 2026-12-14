@@ -108,6 +108,9 @@ declare module "@waitron/shared" {
     /** Never carries the rejected key. Registered here, not in an adapter package, because both
      * the SumUp and Stripe seats throw it. */
     "payment.provider_credential_rejected": { providerId: string };
+    "payment.tip_rates_required": { field: string };
+    "payment.tip_rate_duplicate": { field: string };
+    "payment.tip_rate_out_of_range": { field: string };
     "payment.provider_duplicate": { providerId: string };
     "payment.provider_unknown": { providerId: string };
     /** A card attempt refused before it is written because the device moved to another profile

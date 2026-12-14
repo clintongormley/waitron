@@ -1670,16 +1670,18 @@ habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra 
 **Cobrar** en la cuenta completa y pendiente de una mesa, impresa o no, muestra primero al cliente su
 cuenta. Gira la pantalla hacia el cliente. **Omitir** o su botón **Listo**
 (**Sin propina** si se ofrece propina) pasa a Cobrar.
-Si están activadas las propinas y puedes cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
-propina?**, con el 5, el 10 o el 15 % de la cuenta, o **Otro importe**, donde el cliente escribe el
-total que quiere pagar y la propina es lo que supera la cuenta. **Listo** pasa a
-Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que
+Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** abre **Su cuenta**
+con el total y las [propinas sugeridas](modules.md#payment-settings) del local. El cliente toca un
+porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
+total que quiere pagar y pulsa **Listo**. La propina es lo que supera la cuenta. **Volver** desde
+**Otro importe** conserva el total escrito. En **Su cuenta**, **Volver** lleva a la cuenta,
+donde el cliente puede elegir **Sin propina**. La propina se cobra con el pago con tarjeta que
 sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la propina. Con
 **Dividir a partes iguales** o **Artículos**, la propina se reparte entre los comensales.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
-**Dividir a partes iguales**, o a los platos elegidos en **Artículos**, y desde **Dejar propina**, a la cuenta del cliente.
+**Dividir a partes iguales**, o a los platos elegidos en **Artículos**, y desde **Su cuenta**, a la cuenta del cliente.
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
 Con una ventana abierta sobre **Cobrar**, como el idioma del ticket o los datos de factura, Atrás la cierra y te deja en **Cobrar**.
@@ -1698,8 +1700,9 @@ concretos o **Una cantidad** para aportar un importe. Para una parte igual en un
 número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. En un
 local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, gira antes la pantalla
 hacia cada comensal: ve su parte y puede dejar propina sobre ella. Si la mesa ya eligió una propina
-para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o la cambie. Su
-pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
+para toda la cuenta, se destaca la parte de ese comensal. Puede tocar el porcentaje acordado o
+elegir otro. Si la propina se escribió, **Otro importe** muestra su total ya rellenado. **Sin propina**
+pasa a Cobrar sin propina. Su pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
 En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
