@@ -1452,15 +1452,9 @@ describe("till-app: a table's draft is kept on the server", () => {
     try {
       const el = await wideFloorWithUnsentSecondBill(true);
 
-      floor(el)!
-        .shadowRoot!.querySelector("wt-floor-map")!
-        .dispatchEvent(
-          new CustomEvent("wt-table-tap", {
-            detail: { tableId: "t4" },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+      emit(floor(el)!.shadowRoot!.querySelector("wt-floor-map")!, "wt-table-tap", {
+        tableId: "t4",
+      });
       await flush(el);
 
       expect(tableOrder(el)!.orderId).toBe("wo-check");
@@ -1478,6 +1472,20 @@ describe("till-app: a table's draft is kept on the server", () => {
         tableId: "t4",
       });
       await openFromDetailsSheet(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
+  it("reopens the person's unsent dishes on a second bill from a tray table's tap on a 1024 px till", async () => {
+    try {
+      const el = await wideFloorWithUnsentSecondBill(false);
+
+      floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-tray-table="t4"]')!.click();
+      await flush(el);
 
       expect(tableOrder(el)!.orderId).toBe("wo-check");
       expect(rows(el)).toEqual(["Beer ×1"]);
