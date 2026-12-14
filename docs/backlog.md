@@ -1351,8 +1351,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
   Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
   services' status, and the Backups page's status, backup location settings, recovery pack and What
-  the box recorded window; their empty lists use the shared sentence. The sign-in's session check
-  keeps its own Read again.
+  the box recorded window; their empty lists use the shared sentence. Devices, Handover intervals,
+  the device profiles' printer list and the printing pages still need the shared pieces, and the
+  sign-in's session check keeps its own Read again.
   After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
   again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
   wherever Try again's handler returns the read. Retries that only send an event still drop focus to
