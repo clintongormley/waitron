@@ -715,9 +715,9 @@ describe("A773 pass screen: app", () => {
       },
     ];
     let finish!: (board: DevicePassBoard) => void;
-    const watch = vi.fn(
-      (_ids: readonly string[], _options: ReadOptions) =>
-        new Promise<DevicePassBoard>((resolve) => {
+    const watch = vi.fn<(ids: readonly string[], options: ReadOptions) => Promise<DevicePassBoard>>(
+      () =>
+        new Promise((resolve) => {
           finish = resolve;
         }),
     );
