@@ -849,6 +849,20 @@ raise as a plain line with no set-menu share, so the printed corrected bill show
 courses' shares as taken and the raise as separate lines; money and VAT match fresh pricing. 2a.4c
 decides how the latest version prints it.)
 
+(2026-12-14, PR 2a-ii-c, as built, where it differs from the text below: the close takes no
+`printerId` and refuses a body naming one, printing on the till's own receipt printer as Print the
+bill does; it checks no party revision, because it finds the bill's open reopening first, so a
+party check there could never refuse; and, as Print the bill does, it refuses while someone else is
+editing the bill or dishes on it are not yet sent. Copies and emails go through
+`apps/server/src/receipt-version.ts`: the latest version, then each correction by differences filed
+after it, each as filed (the watcher, lane L `questions.md`, 14 December 06:45); a raised set-menu
+extra prints as filed, a line of its own. A corrected receipt's payments come from
+`readSalePayments` (`apps/server/src/sale-payments.ts`). `set_menu.dish_on_reopened_bill` is
+retired. Left for PR 3 (Reopen on the till, 3-i-a to 3-ii), still reading the bill's own sale: the till's switch to a receipt, the
+dashboard invoice PDF, the order detail's status and reprint list, email retry,
+`GET /api/sales/:id/receipt`, `/receipt/retry` and `/receipt/handover`. No till control calls
+close-reopened yet.)
+
 **Files:**
 - Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`;
   `apps/server/src/bill-reopen-change.ts` (`changeSinceLastClose`), test `bill-reopen-change.test.ts`;
