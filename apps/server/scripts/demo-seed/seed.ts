@@ -7,7 +7,7 @@ import { readBusinessDayScheduleRevision } from "@waitron/venue-service";
 import { and, eq, isNull } from "drizzle-orm";
 import { deviceProfiles, floorZones, readVenueClock, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { validateCapabilities } from "@waitron/layouts";
+import { CAPABILITY_FLAGS, validateCapabilities } from "@waitron/layouts";
 import { replaceZoneClosedWeek, saveSpecialDay, venueLocalMoment } from "@waitron/venue-service";
 import type { CountryDemoIdentity } from "@waitron/country";
 import { createPrinter } from "@waitron/printing";
@@ -56,6 +56,11 @@ export interface SeedDemoResult {
   passStationIds: { kitchen: string; deli: string };
 }
 
+function knownCapabilities(saved: unknown): unknown[] {
+  if (!Array.isArray(saved)) return validateCapabilities(saved);
+  return saved.filter((flag) => CAPABILITY_FLAGS.some((known) => known === flag));
+}
+
 /** The default kitchen display profile does not run the pass; the demo's does. */
 async function giveKitchenDisplaysThePass(tx: Transaction): Promise<void> {
   const profiles = await tx
@@ -64,7 +69,7 @@ async function giveKitchenDisplaysThePass(tx: Transaction): Promise<void> {
     .where(eq(deviceProfiles.formFactor, "kds"));
   for (const profile of profiles) {
     const capabilities = validateCapabilities(
-      [...validateCapabilities(profile.capabilities), "run-the-pass"],
+      [...knownCapabilities(profile.capabilities), "run-the-pass"],
       "kds",
     );
     await tx.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, profile.id));
@@ -79,7 +84,7 @@ async function letWaitersDeferPayment(tx: Transaction): Promise<void> {
     .where(and(eq(deviceProfiles.starter, "waiter"), isNull(deviceProfiles.retiredAt)));
   for (const profile of profiles) {
     const capabilities = validateCapabilities(
-      [...validateCapabilities(profile.capabilities), "close-deferred"],
+      [...knownCapabilities(profile.capabilities), "close-deferred"],
       "pos",
     );
     await tx.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, profile.id));

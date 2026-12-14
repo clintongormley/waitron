@@ -116,9 +116,7 @@ export async function mountEquipmentAppAsKitchen(
       venueDefault: "en-GB",
       loginDefault: "en-GB",
     }),
-    getTill: vi
-      .fn()
-      .mockResolvedValue({ ...till, capabilities: ["act-as-kds"], formFactor: "kds" }),
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: [], formFactor: "kds" }),
     getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "kd-1",

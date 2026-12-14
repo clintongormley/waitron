@@ -46,7 +46,6 @@ export function kindOfFormFactor(ff: string): DeviceKind | undefined {
 export type CapabilityFlag =
   | "integrated-card-payment"
   | "open-cash-drawer"
-  | "act-as-kds"
   | "print-receipt"
   | "show-station"
   | "show-expo"

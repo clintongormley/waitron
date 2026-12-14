@@ -110,7 +110,7 @@ async function passDevice(venue: Venue): Promise<PassActor> {
     seedDeviceProfiles(tx, {
       name: "Pass profile",
       formFactor: "kds",
-      capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"],
+      capabilities: ["prepare-orders", "run-the-pass"],
     }),
   );
   const joined = await enrolDeviceForTest(db, venue.cfg, {

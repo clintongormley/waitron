@@ -117,7 +117,7 @@ describe("planVenue", () => {
           name: STARTER_PROFILE_NAMES.Kitchen.es,
           formFactor: "kds",
           starter: null,
-          capabilities: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
+          capabilities: ["prepare-orders", "take-orders", "hand-over-orders"],
           inactivityTimeoutSeconds: null,
         },
         {

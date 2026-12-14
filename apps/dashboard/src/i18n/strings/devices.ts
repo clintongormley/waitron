@@ -166,7 +166,6 @@ export const catalanDevices = {
   "device_profiles.capability.integrated-card-payment": "Cobra amb el lector de targetes integrat",
   "device_profiles.capability.open-cash-drawer": "Obre el calaix de caixa",
   "device_profiles.capability.clock-in": "Fitxa",
-  "device_profiles.capability.act-as-kds": "Funciona com a pantalla d’estació",
   "device_profiles.capability.print-receipt": "Imprimeix tiquets i comprovants de pagament",
   "device_profiles.capability.show-station": "Botó Estacions",
   "device_profiles.capability.show-expo": "Botó Passe",

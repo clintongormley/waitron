@@ -298,7 +298,7 @@ describe("device-profile store against a real migrated database", () => {
         managementSessionId: session,
         name: "Kitchen display",
 
-        capabilities: ["act-as-kds"],
+        capabilities: ["prepare-orders"],
         formFactor: "kds",
       }),
     );
@@ -306,7 +306,7 @@ describe("device-profile store against a real migrated database", () => {
       id: created.id,
       name: "Kitchen display",
 
-      capabilities: ["act-as-kds"],
+      capabilities: ["prepare-orders"],
       formFactor: "kds",
       inactivityTimeoutSeconds: null,
       startingScreen: null,
@@ -347,7 +347,7 @@ describe("device-profile store against a real migrated database", () => {
           name: "Kitchen",
           formFactor: "kds",
 
-          capabilities: ["act-as-kds"],
+          capabilities: ["prepare-orders"],
           inactivityTimeoutSeconds: 1_800,
         }),
       ),
@@ -404,7 +404,7 @@ describe("device-profile store against a real migrated database", () => {
         name: "P2",
         formFactor: "pos",
 
-        capabilities: ["act-as-kds"],
+        capabilities: ["prepare-orders"],
       }),
     );
     const listed = await inTx((tx) => listDeviceProfiles(tx));
@@ -1079,8 +1079,8 @@ describe("a profile's starting screen and shared-display actions", () => {
       const [row] = await seedDeviceProfiles(suite.db, {
         name: "Written directly",
         formFactor: "pos",
-        capabilities: ["show-expo", "act-as-kds"],
-        startingScreen: "act-as-kds",
+        capabilities: ["show-expo", "run-the-pass"],
+        startingScreen: "run-the-pass",
       });
       const [other] = await seedDeviceProfiles(suite.db, {
         name: "Unknown screen",
@@ -1174,14 +1174,14 @@ describe("a profile's starting screen and shared-display actions", () => {
           }),
         );
       for (const flag of ["take-cash", "hand-keyed-card-payment", "open-cash-drawer"]) {
-        const error = await errorOf(() => kds(["act-as-kds", flag]));
+        const error = await errorOf(() => kds([flag]));
         expect(typeof error === "string" ? error : error.params).toEqual({
           reason: "shared_display_action",
         });
       }
-      const taking = await kds(["act-as-kds", "take-orders", "hand-over-orders"]);
-      expect(taking.capabilities).toEqual(["act-as-kds", "take-orders", "hand-over-orders"]);
-      const created = await kds(["act-as-kds", "prepare-orders"]);
+      const taking = await kds(["take-orders", "hand-over-orders"]);
+      expect(taking.capabilities).toEqual(["take-orders", "hand-over-orders"]);
+      const created = await kds(["prepare-orders"]);
       const error = await errorOf(() =>
         inTx((tx) =>
           updateDeviceProfile(tx, {
@@ -1190,7 +1190,7 @@ describe("a profile's starting screen and shared-display actions", () => {
             name: created.name,
             formFactor: "kds",
 
-            capabilities: ["act-as-kds", "integrated-card-payment"],
+            capabilities: ["integrated-card-payment"],
           }),
         ),
       );

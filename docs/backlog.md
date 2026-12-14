@@ -521,10 +521,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the house does. All zones on a phone gets Map and List. Changes A1988-2 PRs 2, 3 and 6.
   [Detail](backlog/till.md#a2043-the-counter-and-the-zones-on-a-phone).
 
-- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Retire the
-  unused `act-as-kds` profile flag. Lane D;
-  [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
-
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.

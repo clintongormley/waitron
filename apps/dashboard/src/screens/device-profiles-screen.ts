@@ -2215,7 +2215,7 @@ export class DeviceProfilesScreen extends LitElement {
       const created = await this.api.copyDeviceProfile(
         profile.id,
         name,
-        profile.capabilities,
+        profile.capabilities.filter((flag) => CAPABILITY_FLAGS.some((known) => known === flag)),
         profile.formFactor,
         ordering ? profile.inactivityTimeoutSeconds : null,
         {

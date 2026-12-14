@@ -2092,7 +2092,7 @@ describe("till-app", () => {
         ...till,
         locale: "en-GB",
         formFactor: kdsFormFactor,
-        capabilities: ["act-as-kds"],
+        capabilities: [],
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
@@ -2138,7 +2138,7 @@ describe("till-app", () => {
           ...till,
           locale: "en-GB",
           formFactor: kdsFormFactor,
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "dev-1",
@@ -2193,7 +2193,7 @@ describe("till-app", () => {
       getTill: vi.fn().mockResolvedValue({
         ...till,
         formFactor: kdsFormFactor,
-        capabilities: ["act-as-kds"],
+        capabilities: [],
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
@@ -2268,7 +2268,7 @@ describe("till-app", () => {
             ...till,
             locale: "en-GB",
             formFactor: kdsFormFactor,
-            capabilities: ["act-as-kds"],
+            capabilities: [],
           }),
           getDeviceIdentity: vi.fn().mockResolvedValue({
             deviceId: "display",
@@ -2371,7 +2371,7 @@ describe("till-app", () => {
             ...till,
             locale: "en-GB",
             formFactor: kdsFormFactor,
-            capabilities: ["act-as-kds"],
+            capabilities: [],
           }),
           getDeviceIdentity: vi.fn().mockResolvedValue({
             deviceId: "display",
@@ -3411,9 +3411,7 @@ describe("till-app", () => {
 
   it("a fresh KDS enrols through the front door and re-boots into the kiosk shell", async () => {
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi
         .fn()
         .mockRejectedValueOnce({ code: "device.unauthorized" })
@@ -3460,9 +3458,7 @@ describe("till-app", () => {
     // revoked/expired) and the station screen emits `device-unauthorized`; the app re-boots and the
     // identity probe now 401s too, so the unified front door routes it to the two-step enrol screen.
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValueOnce({
@@ -3507,9 +3503,7 @@ describe("till-app", () => {
   // `handheldMode`/`deviceMode`/`frontDoor` unconditionally, then re-establishes the correct one.
   it("a re-boot resolving handheld after a prior kds device-mode state ends in handheld mode on login", async () => {
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValueOnce({
@@ -10364,9 +10358,7 @@ describe("till-app", () => {
   it("session activity: a KDS boot configures the controller as a kds_station", async () => {
     const sa = fakeSessionActivity();
     const api = stubApi({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "kds1",
         name: "Pass",
@@ -15711,7 +15703,7 @@ describe("till-app", () => {
       const { el } = await mountApp({
         getTill: vi
           .fn()
-          .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+          .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "dev-1",
           formFactor: "kds",
@@ -16663,9 +16655,7 @@ describe("till-app", () => {
   it("switches a kitchen display's language without writing an operator preference", async () => {
     const putLocale = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
         formFactor: "kds",
@@ -16706,7 +16696,7 @@ describe("till-app", () => {
           ...till,
           locale: "en-GB",
           formFactor: kdsFormFactor,
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId,
@@ -16748,7 +16738,7 @@ describe("till-app", () => {
           ...till,
           locale: "es-ES",
           formFactor: kdsFormFactor,
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "dev-1",
@@ -17836,9 +17826,7 @@ describe("persistent till destinations", () => {
   it("does not restore operator destinations on an enrolled kitchen display", async () => {
     history.replaceState(null, "", "/app/tabs/kitchen/view/station/station/forbidden");
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValue({ deviceId: "d1", formFactor: "kds", kitchenScreens: [stationScreen] }),
@@ -18756,7 +18744,7 @@ describe("the main-server strip", () => {
         cloudEmergency: { address: "https://emergency.example.test" },
         servers: bothServers,
         formFactor: kdsFormFactor,
-        capabilities: ["act-as-kds"],
+        capabilities: [],
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
@@ -24343,7 +24331,7 @@ describe("till-app: a box update while a kitchen display's dish move still waits
       getTill: vi.fn().mockResolvedValue({
         ...till,
         formFactor: kdsFormFactor,
-        capabilities: ["act-as-kds", "take-orders"],
+        capabilities: ["take-orders"],
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",

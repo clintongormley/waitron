@@ -1585,7 +1585,7 @@ describe("a kitchen display", () => {
     const [kitchen] = await seedDeviceProfiles(suite.db, {
       name: `Kitchen ${randomUUID()}`,
       formFactor: "kds",
-      capabilities: ["act-as-kds", "prepare-orders"],
+      capabilities: ["prepare-orders"],
     });
     const device = await enrolDeviceForTest(suite.db, v.cfg, {
       name: `Kitchen ${randomUUID()}`,
