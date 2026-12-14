@@ -438,12 +438,9 @@ describe("till-table-order-screen: a dish split by a give-away", () => {
     const rows = [...fallback.querySelectorAll(".sent-fallback-row")];
     expect(
       rows.map((row) =>
-        row
-          .querySelector(".sent-fallback-name")!
-          .textContent!.trim()
-          .replace(/ ×[\d.]+[\s\S]*$/, ""),
+        row.querySelector(".sent-fallback-name")!.textContent!.trim().replace(/\s+/g, " "),
       ),
-    ).toEqual(["Pizza", "Olives", "Steak", "Pizza", "Olives"]);
+    ).toEqual(["1 × Pizza", "Olives", "2 × Steak", "1 × Pizza", "Olives"]);
     expect(rows.map((row) => row.parentElement!.hasAttribute("data-sent-fallback-extra"))).toEqual([
       false,
       true,

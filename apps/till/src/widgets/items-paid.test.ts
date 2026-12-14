@@ -36,6 +36,48 @@ it("groups matching paid and remaining portions, with the combined price of thos
   ]);
 });
 
+it("shows the saved measure and per-dish extra on a remaining dish", () => {
+  const host = document.createElement("div");
+  onTestFinished(() => {
+    render(nothing, host);
+  });
+  const result = itemsPaid(
+    {
+      amount: "5.00",
+      dishes: [{ name: "Soup", quantity: "1", lineNo: 1 }],
+      tip: "0.00",
+      source: billOf(),
+      remaining: {
+        due: "5.00",
+        lines: [
+          line({
+            lineNo: 2,
+            name: "Juice",
+            quantity: "250.000",
+            priceQuantity: "250.000",
+            unitName: { en: "ml" },
+            unitPriceGross: "2.00",
+          }),
+          line({ lineNo: 3, name: "Burger", quantity: "2.000" }),
+          line({
+            lineNo: 4,
+            parentLineNo: 3,
+            name: "Water",
+            quantity: "0.500",
+            priceQuantity: "0.500",
+            unitName: { en: "kg" },
+          }),
+        ],
+      },
+    },
+    "Bill 2",
+  );
+  render(result.content, host);
+  const [juice, burger] = host.querySelectorAll("wt-dish-pick-row");
+  expect(juice!.quantity).toBe("250 ml");
+  expect(burger!.description).toBe("0.25 kg Water");
+});
+
 it.each(["available", "handed over", "refused"] as const)(
   "shows the Counter's paid dishes and a %s hand-over row",
   (state) => {

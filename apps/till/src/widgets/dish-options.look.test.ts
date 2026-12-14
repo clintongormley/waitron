@@ -424,7 +424,7 @@ describe("a sent row's read-only panel", () => {
     expect(headings(root)).toEqual(["Quantity", "Doneness", "Side", "Cheese", "Note", "Contains"]);
     expect(
       [...root.querySelectorAll(".recorded-value")].map((value) => value.textContent!.trim()),
-    ).toEqual(["1", "Medium", "Chips", "Cheddar ×2", "No salt"]);
+    ).toEqual(["1", "Medium", "Chips", "2 × Cheddar", "No salt"]);
     expect(root.querySelector("wt-choice-tile")).toBeNull();
     expect(
       [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")].map((chip) =>

@@ -1,7 +1,9 @@
 import { expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
+import { line } from "../../test/bill-pay-app.js";
 import { formatMoney } from "@waitron/shared";
+import { applyTokens } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
@@ -99,6 +101,54 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
   } finally {
     setLocale("en");
   }
+});
+
+it("shows the saved dish's measure in the priced review", async () => {
+  const host = document.createElement("div");
+  applyTokens(host);
+  host.style.width = "390px";
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const juice = line({
+    lineNo: 4,
+    name: "Juice",
+    quantity: "250.000",
+    priceQuantity: "250.000",
+    unitName: { en: "ml" },
+    unitPriceGross: "7.00",
+  });
+  render(
+    itemsField({
+      lines: [{ ...ham, name: "Juice", quantity: "250", unitName: { en: "ml" } }],
+      picks: new Map([[4, 1]]),
+      busy: false,
+      wholeFirst: true,
+      review: true,
+      quote: {
+        kind: "allocated",
+        applied: "7.00",
+        tip: "0.00",
+        change: null,
+        charged: null,
+        total: "7.00",
+        itemsBill: {
+          lines: [juice],
+          setMenus: { dishes: [], setMenus: [], copies: [], recorded: {}, exact: true },
+          discounts: [],
+        },
+      },
+      change: () => undefined,
+    }),
+    host,
+  );
+  const bill = host.querySelector("till-set-menu-bill-view")!;
+  await bill.updateComplete;
+  const quantity = bill.shadowRoot!.querySelector("[data-bill-dish] .quantity")!;
+  expect(quantity.textContent).toBe("250 ml");
+  const measure = document.createRange();
+  measure.selectNodeContents(quantity);
+  const lines = [...measure.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+  expect(new Set(lines.map((rect) => rect.top)).size).toBe(1);
 });
 
 it("starts a set-menu dish's one grey line with its menu's name, joined like Move dishes", async () => {

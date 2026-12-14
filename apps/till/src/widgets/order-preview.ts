@@ -1,6 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { decimal, divideDecimal, perDishOptionQuantity, QUANTITY_SCALE } from "@waitron/shared";
-import { dishQuantityText, kitchenExtraLabel } from "./dish-format.js";
+import { dishQuantityText, storedExtraLabel } from "./dish-format.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 
@@ -61,25 +60,12 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
             item.extras.length === 0
               ? nothing
               : html`<ul class="dish-extras" role="list">
-                  ${item.extras.map((extra) => {
-                    const label = kitchenExtraLabel(
-                      extra.unitName === undefined
-                        ? {
-                            name: extra.name,
-                            perDish: perDishOptionQuantity(extra.quantity, item.quantity),
-                          }
-                        : {
-                            name: extra.name,
-                            unitName: extra.unitName,
-                            amount: divideDecimal(
-                              decimal(extra.quantity),
-                              decimal(item.quantity),
-                              QUANTITY_SCALE,
-                            ),
-                          },
-                    );
-                    return html`<li data-preview-extra>${kitchenExtraLine(label)}</li>`;
-                  })}
+                  ${item.extras.map(
+                    (extra) =>
+                      html`<li data-preview-extra>
+                        ${kitchenExtraLine(storedExtraLabel(extra, item.quantity))}
+                      </li>`,
+                  )}
                 </ul>`
           }
           ${item.note === null || item.note === "" ? nothing : html`<div class="preview-note">${item.note}</div>`}

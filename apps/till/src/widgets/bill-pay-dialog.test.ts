@@ -1023,7 +1023,9 @@ it("confirms matching portions with one counted name", async () => {
   await type(el, "tendered", "20");
   await previewed(el, { ...cashPreview("18.00", "2.00"), total: "18.00" });
   expect(scope(el)).toBe(
-    t("bill_pay.scope_items").replace("{items}", "Tiramisu ×3").replace("{amount}", money("18.00")),
+    t("bill_pay.scope_items")
+      .replace("{items}", "3 × Tiramisu")
+      .replace("{amount}", money("18.00")),
   );
 });
 
@@ -1412,7 +1414,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     const el = await mount({ lines: [ham] });
     expect(offered(el)).toEqual([[shown, "Ham", money("7.00")]]);
     await pick(el, "line", "4");
-    expect(scope(el)).toContain(`Ham ×${shown}`);
+    expect(scope(el)).toContain(`${shown} × Ham`);
   });
 
   it("names the chosen items, with no figure of its own, before anything is asked", async () => {
@@ -1423,7 +1425,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await stepPayDish(el, 2);
 
     expect(scope(el)).not.toContain(money("44.00"));
-    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×3" }));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, 3 × Beer" }));
   });
 
   it("A1762: names a free dish too when the dishes chosen beside it are the whole bill", async () => {
@@ -1457,7 +1459,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await click(el, "[data-pay-continue]");
 
     expect(scope(el)).not.toContain(money("41.00"));
-    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×2" }));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, 2 × Beer" }));
     expect(asked).toEqual([
       {
         choice: {
@@ -1824,7 +1826,7 @@ describe("till-bill-pay-dialog: moving between steps", () => {
     await stepPayDish(el, 2);
     await pick(el, "line", "1");
 
-    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Beer ×3" }));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "3 × Beer" }));
   });
 
   it("names an item exactly as typed when its name spells the amount's slot", async () => {
@@ -1835,7 +1837,7 @@ describe("till-bill-pay-dialog: moving between steps", () => {
     await type(el, "tendered", "9");
     await previewed(el, { ...cashPreview("9.00", "0.00"), total: "9.00" });
 
-    expect(scope(el)).toBe(`Paying for Beer {amount} ×3: ${money("9.00")}`);
+    expect(scope(el)).toBe(`Paying for 3 × Beer {amount}: ${money("9.00")}`);
   });
 
   it("goes back to cash after choosing a card", async () => {

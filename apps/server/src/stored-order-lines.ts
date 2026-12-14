@@ -436,8 +436,7 @@ export interface TabLine {
   unitPrecision: number | null;
   /** Whether the dish was sold in counted portions. Extras carry false. */
   countsWholePortions: boolean;
-  /** A measured dish's unit, for display: its saved word, then any that readStaffUnitNames
-   * (apps/server/src/staff-unit-names.ts) adds. */
+  /** A measured dish or extra's saved unit, with translations for staff display. */
   unitName?: Record<string, string>;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
@@ -513,6 +512,7 @@ export async function readBillLines(
       priceQuantity: workingOrderLines.priceQuantity,
       unitPrecision: workingOrderLines.unitPrecision,
       countsWholePortions: workingOrderLines.countAsPortions,
+      soldInEach: workingOrderLines.soldInEach,
       unitName: workingOrderLines.unitName,
       unitPriceGross: workingOrderLines.unitPriceGross,
       listUnitPriceGross: workingOrderLines.listUnitPriceGross,
@@ -554,7 +554,9 @@ export async function readBillLines(
   const nutrition = await readDisplayLineNutrition(tx, rows);
   const unitNames = await readStaffUnitNames(
     tx,
-    rows.flatMap((row) => (row.parentLineId === null && !row.countsWholePortions ? [row.id] : [])),
+    rows
+      .filter((row) => row.unitName !== null && !row.soldInEach && !row.countsWholePortions)
+      .map((row) => row.id),
   );
   const menuItemByLine = new Map(
     contexts.map((context) => [context.workingOrderLineId, context.menuItemId]),
@@ -610,7 +612,7 @@ export async function readBillLines(
       priceQuantity: thousandthsToDecimal(row.priceQuantity),
       unitPrecision: row.unitPrecision,
       countsWholePortions: row.countsWholePortions,
-      ...(row.parentLineId === null && !row.countsWholePortions && row.unitName !== null
+      ...(!row.soldInEach && !row.countsWholePortions && row.unitName !== null
         ? { unitName: unitNames.get(row.id) ?? row.unitName }
         : {}),
       unitPriceGross: centsToDecimal(row.unitPriceGross),

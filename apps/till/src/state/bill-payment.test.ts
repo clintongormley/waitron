@@ -692,8 +692,8 @@ describe("payLines", () => {
       row({
         lineNo: 3,
         name: "Cheese",
-        quantity: "2.000",
-        unitPriceGross: "1.50",
+        quantity: "4.000",
+        unitPriceGross: "0.75",
         parentLineNo: 2,
       }),
       row({ lineNo: 4, name: "Ham", quantity: "0.250", unitPrecision: 3, unitPriceGross: "40.00" }),
@@ -711,7 +711,7 @@ describe("payLines", () => {
 
     const pay = payLines(lines, (line) => line.name!, undefined);
     const juice = pay.find((line) => line.name === "Juice")!;
-    expect(pickedDishNames([juice], new Map([[6, 1]]))).toBe("Juice 250 ml");
+    expect(pickedDishNames([juice], new Map([[6, 1]]))).toBe("250 ml Juice");
     expect(shownPickQuantity(juice, 1)).toBe("250 ml");
     expect(pay).toEqual([
       {
@@ -726,7 +726,7 @@ describe("payLines", () => {
         lineNo: 2,
         lineId: "line-2",
         name: "Burger",
-        description: ["Cheese ×2"],
+        description: ["2 × Cheese"],
         quantity: "2",
         total: "23.00",
         unitTotal: null,

@@ -42,6 +42,7 @@ import { RowQuantities } from "./row-quantities.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 import { dishesTarget, lineIdsOf, listedDishes, rowCancelling } from "./basket-listed-lines.js";
+import { storedExtraLabel } from "./dish-format.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
@@ -427,9 +428,7 @@ export class TillBasket extends LitElement {
     | undefined {
     const dish = this.#sentLine(line);
     if (dish !== undefined) {
-      const child = this.#nutritionExtraByPick.get(
-        JSON.stringify([dish.lineNo, extra.listId, extra.productId]),
-      );
+      const child = this.#savedExtra(dish, extra);
       return child?.nutrition === undefined
         ? undefined
         : {
@@ -856,6 +855,8 @@ export class TillBasket extends LitElement {
               .quantity=${this.modifierLine.quantity}
               .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
+              .recordedExtraLabel=${(extra: SelectedExtra) =>
+                this.modifierLine && this.#recordedExtraLabel(this.modifierLine, extra)}
               .stagedRemoval=${this.#modifierRemoval}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
                 event.stopPropagation();
@@ -971,13 +972,31 @@ export class TillBasket extends LitElement {
     emitBasketAdjustment(this, kind, target);
   }
 
-  #sentLine(line: OrderLine): TabLine | undefined {
+  #savedLine(line: OrderLine): TabLine | undefined {
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
-    const row =
-      listing === null || line.workingOrderLineId === undefined
-        ? undefined
-        : this.#nutritionById.get(line.workingOrderLineId);
+    return listing === null || line.workingOrderLineId === undefined
+      ? undefined
+      : this.#nutritionById.get(line.workingOrderLineId);
+  }
+
+  #sentLine(line: OrderLine): TabLine | undefined {
+    const row = this.#savedLine(line);
     return row?.sentAt == null && row?.firedAt == null ? undefined : row;
+  }
+
+  #savedExtra(dish: TabLine, extra: SelectedExtra): TabLine | undefined {
+    return this.#nutritionExtraByPick.get(
+      JSON.stringify([dish.lineNo, extra.listId, extra.productId]),
+    );
+  }
+
+  #recordedExtraLabel(line: OrderLine, extra: SelectedExtra): string | undefined {
+    const dish = this.#savedLine(line);
+    if (dish === undefined) return undefined;
+    const child = this.#savedExtra(dish, extra);
+    return child === undefined
+      ? undefined
+      : storedExtraLabel({ ...child, name: extra.name }, dish.quantity);
   }
 
   #nutrition(line: OrderLine) {

@@ -217,6 +217,11 @@ describe("a sent dish's unit on staff screens", () => {
     };
     await inTx(v, (tx) => placeGroupedRound(tx, v.cfg, seat, round, OPERATOR));
     const words = { es: "rac", en: "srv" };
+    const bill = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
+    expect(bill.find((line) => line.name === "Water")).toMatchObject({
+      quantity: "1.000",
+      unitName: words,
+    });
     const current = await inTx(v, (tx) => readCurrentOrders(tx, seat.partyId));
     expect(current.groups[0]!.rows.find((row) => row.name === "Burger")).toMatchObject({
       quantity: "2.000",

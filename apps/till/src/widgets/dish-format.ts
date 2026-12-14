@@ -2,7 +2,10 @@ import {
   compareDecimal,
   conjunctionList,
   decimal,
+  divideDecimal,
   formatQuantityName,
+  perDishOptionQuantity,
+  QUANTITY_SCALE,
   resolveEnabledContentText,
   resolveSnapshotText,
 } from "@waitron/shared";
@@ -61,11 +64,6 @@ export function countedNameText(n: string | null, name: string): string {
 
 export function dishQuantityText(name: string, quantity: string): string {
   return formatQuantityName(quantityText(quantity), name);
-}
-
-export function countedExtraText(name: string, quantity: string): string {
-  const count = quantityText(quantity);
-  return count === "1" ? name : `${name} ×${count}`;
 }
 
 /** A not-served dish as listed: "Steak", or "2 × Beer" for any other quantity. */
@@ -152,6 +150,28 @@ export function extraLine(extra: {
         amount: extra.amountPerDish,
         unitName: extra.unitName,
       });
+}
+
+export function storedExtraLabel(
+  extra: { name: string; quantity: string; unitName?: Record<string, string> | undefined },
+  dishQuantity: string,
+): string {
+  const unitName = extra.unitName ?? null;
+  return extraLine({
+    name: extra.name,
+    unitName,
+    soldInEach: unitName === null,
+    perDish: perDishOptionQuantity(extra.quantity, dishQuantity),
+    ...(unitName === null
+      ? {}
+      : {
+          amountPerDish: divideDecimal(
+            decimal(extra.quantity),
+            decimal(dishQuantity),
+            QUANTITY_SCALE,
+          ),
+        }),
+  });
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

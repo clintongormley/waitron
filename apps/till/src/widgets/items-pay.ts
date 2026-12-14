@@ -17,7 +17,7 @@ import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
-import { countedExtraText, quantityText } from "./dish-format.js";
+import { dishLine, quantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import "./set-menu-bill-view.js";
 
@@ -126,10 +126,11 @@ export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, nu
   return payPortionGroups(picked)
     .map((group) => {
       const line = group[0]!;
-      const shown =
-        group.length > 1 ? String(group.length) : shownPickQuantity(line, picks.get(line.lineNo)!);
-      if (line.unitName !== undefined) return `${line.name} ${shown}`;
-      return shown === "1" ? line.name : `${line.name} ×${shown}`;
+      const quantity =
+        group.length > 1 ? String(group.length) : pickQuantity(line, picks.get(line.lineNo)!);
+      return quantity === "1" && quantityText(quantity, line.unitName) === "1"
+        ? line.name
+        : dishLine({ ...line, quantity }, line.name);
     })
     .join(", ");
 }
@@ -160,11 +161,12 @@ function pickAmount(line: PayLine, units: number): Decimal {
 
 const owedOf = (line: PayLine): Decimal => decimal(line.owed ?? line.total);
 
+function pickQuantity(line: PayLine, units: number): string {
+  return line.unitName !== undefined || line.unitTotal === null ? line.quantity : String(units);
+}
+
 export function shownPickQuantity(line: PayLine, units: number): string {
-  if (line.unitName !== undefined) return quantityText(line.quantity, line.unitName);
-  return line.unitTotal === null
-    ? formatDecimalInput(line.quantity, currentLocale())
-    : String(units);
+  return quantityText(pickQuantity(line, units), line.unitName);
 }
 
 export function itemsReceiptWarning(
@@ -258,11 +260,11 @@ export function itemsField(field: ItemsField): TemplateResult {
               [],
               undefined,
               [],
-              (line) => {
+              (line, dish) => {
                 const name = line.name ?? "";
-                return line.parentLineNo == null || name === ""
+                return dish === undefined || name === ""
                   ? name
-                  : countedExtraText(name, line.quantity);
+                  : storedExtraLabel({ ...line, name }, dish.quantity);
               },
             )}
             .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}

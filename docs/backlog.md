@@ -659,8 +659,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **Add a device: check the QR code and dialogs on a box** (W104, size S). [Detail](backlog/till.md#bundle-add-a-device-loose-ends-from-a268)
 
-- **A1913. Shared quantity labels on recorded dishes.** Apply the shared format to Items Pay,
-  recorded details, the bill-lines fallback list and paper.
+- **A1913. Remaining quantity labels.** Apply the shared format to paper, the dish counts
+  in Last added and the remaining screen suffixes, including the set menu count in Items Pay.
 
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)

@@ -1,9 +1,13 @@
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, type PendingDiscountView } from "@waitron/shared";
-import { courses, daily, special } from "../../test/set-menu-widgets.js";
+import { courses, daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import type { BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import {
+  tableSetMenuBill,
+  type BillMenu,
+  type TableSetMenuBill,
+} from "../state/table-set-menu-bill.js";
 import type { BillDiscountsView, TillBillDiscountRow } from "./bill-discount-row.js";
 import { TillSetMenuBillView } from "./set-menu-bill-view.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -54,6 +58,17 @@ async function mountBill(count: number, theme?: "light" | "dark") {
     theme,
   );
 }
+
+it("shows the unit on an unsent weighed dish in the bill view", async () => {
+  const dish = {
+    ...seaBass,
+    product: { ...seaBass.product, pricingUnit: "weight" as const },
+    quantity: "0.500",
+  };
+  const bill = tableSetMenuBill({ total: "0.00" }, [], [dish], undefined, [], () => "");
+  const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", { bill });
+  expect(el.shadowRoot!.querySelector("[data-bill-dish] .quantity")?.textContent).toBe("0.5 kg");
+});
 
 it("shows the options, unfilled places and a charged cancellation in the itemised review", async () => {
   const { el } = await mountBill(6);

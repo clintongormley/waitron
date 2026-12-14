@@ -615,7 +615,7 @@ describe("Current orders and Sent service", () => {
       lines,
       groups: [{ ...orderGroup("g1", 1, "fired"), lineIds: ["l-beer"] }],
     });
-    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer ×0.75");
+    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0.75 × Beer");
     expect(q(el, "[data-serve-row]")).toBeNull();
     expect(q(el, "[data-serve-group]")).toBeNull();
     expect(q(el, "[data-group-summary]")).toBeNull();
@@ -625,7 +625,7 @@ describe("Current orders and Sent service", () => {
     try {
       el.requestUpdate();
       await el.updateComplete;
-      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer ×0,75");
+      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0,75 × Beer");
     } finally {
       setLocale(previous);
     }

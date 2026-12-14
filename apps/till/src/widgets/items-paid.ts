@@ -11,6 +11,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
+import { quantityText } from "./dish-format.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -128,7 +129,7 @@ function remainingDishes(
   return html`<section class="items-paid-remaining">
     <h2>${label}</h2>
     ${payPortionGroups(payLines(lines, (line) => line.name ?? "", setMenus)).map((group) => {
-      const { lineId, name, description, quantity, total } = group[0]!;
+      const { lineId, name, description, quantity, unitName, total } = group[0]!;
       const dishes = setMenus?.dishes
         .filter(({ setMenuLineId }) => setMenuLineId === lineId)
         .map((dish) => byId.get(dish.lineId))
@@ -140,7 +141,7 @@ function remainingDishes(
         ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
         .label=${name}
         .description=${(description ?? []).join(" · ")}
-        .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
+        .quantity=${quantityText(grouped ? String(group.length) : quantity, unitName)}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
         >${dishes ? html`<span slot="details">${dishes}</span>` : nothing}</wt-dish-pick-row
       >`;

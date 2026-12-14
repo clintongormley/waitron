@@ -1617,7 +1617,8 @@ and **Separate receipt** otherwise. Press **Pay** with the amount shown, then ch
 For a card tip on this payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
-dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
+dishes. Extra amounts are for one dish. You might see `2 × Olives` or `0.25 kg Water` even when
+the row holds several portions. Tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Each set menu has its own price row. Its dishes show
 any supplements and paid extras. Choose every dish in a set menu to pay for it together.
 Tap **Pay for …** when it shows the price of the selected dishes. At a venue that takes tips, on a
