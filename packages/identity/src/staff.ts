@@ -187,6 +187,8 @@ async function managerPinAuthority(tx: Transaction, actorId: string) {
   return actor;
 }
 
+const managerPinEligibleStatus = () => inArray(persons.status, ["active", "pending"]);
+
 export async function listManagerPinStaff(tx: Transaction, actorId: string, locale: string) {
   const actor = await managerPinAuthority(tx, actorId);
   if (!holds(actor, "person.admin")) return [];
@@ -201,7 +203,7 @@ export async function listManagerPinStaff(tx: Transaction, actorId: string, loca
     .from(persons)
     .leftJoin(personRoles, eq(personRoles.personId, persons.id))
     .leftJoin(roles, eq(roles.id, personRoles.roleId))
-    .where(and(eq(persons.status, "active"), ne(persons.id, actorId)));
+    .where(and(managerPinEligibleStatus(), ne(persons.id, actorId)));
   const people = new Map<string, (typeof rows)[number][]>();
   for (const row of rows) {
     const members = people.get(row.personId);
@@ -235,12 +237,15 @@ export async function setManagerPin(
   if (actorId === personId)
     throw new AppError("authorization.not_permitted", { permission: "person.admin" });
   const [person] = await tx
-    .select({ hasPin: isNotNull(persons.pinHash).mapWith(Boolean) })
+    .select({ status: persons.status, hasPin: isNotNull(persons.pinHash).mapWith(Boolean) })
     .from(persons)
-    .where(and(eq(persons.id, personId), eq(persons.status, "active")));
+    .where(and(eq(persons.id, personId), managerPinEligibleStatus()));
   if (person === undefined) throw new AppError("person.not_found", { personId });
   await assertLoginChangeAuthority(tx, actor, personId);
   await replacePersonPin(tx, personId, pinHash);
+  if (person.status === "pending") {
+    await tx.update(persons).set({ status: "active" }).where(eq(persons.id, personId));
+  }
   if (person.hasPin) {
     const [editor] = await tx
       .select({ name: persons.displayName })

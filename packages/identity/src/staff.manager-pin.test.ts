@@ -33,7 +33,7 @@ async function pinHashOf(personId: string) {
 }
 
 describe("listManagerPinStaff", () => {
-  it("lists the active colleagues the manager covers, once each, name-sorted, without the manager", async () => {
+  it("lists the active and pending colleagues the manager covers, once each, in name order", async () => {
     const manager = await seed("Marta", "manager");
     const staff = await seed("Carla", "staff");
     const supervisor = await seed("Bea", "supervisor", { pinHash: null });
@@ -44,6 +44,7 @@ describe("listManagerPinStaff", () => {
     await suite.db.delete(personRoles).where(eq(personRoles.personId, roleless));
     await seed("Admin", "admin");
     await seed("Eva", "staff", { status: "suspended" });
+    const pending = await seed("Fay", "staff", { status: "pending", pinHash: null });
 
     const rows = await withTransaction(suite.db, (tx) => listManagerPinStaff(tx, manager, "en"));
 
@@ -52,6 +53,7 @@ describe("listManagerPinStaff", () => {
       { personId: supervisor, displayName: "Bea", firstNames: null, hasPin: false },
       { personId: staff, displayName: "Carla", firstNames: null, hasPin: true },
       { personId: twoRoles, displayName: "Dora", firstNames: null, hasPin: true },
+      { personId: pending, displayName: "Fay", firstNames: null, hasPin: false },
     ]);
   });
 
@@ -111,6 +113,29 @@ describe("setManagerPin", () => {
     );
 
     expect(await pinHashOf(staff)).toBe("new-pin-hash");
+    expect(await suite.db.select().from(outgoingMail)).toEqual([]);
+  });
+
+  it("activates a pending colleague when the manager sets their first PIN", async () => {
+    const manager = await seed("Marta", "manager");
+    const [invitee] = await seedPersons(suite.db, {
+      displayName: "Fay",
+      email: "fay@example.test",
+      role: "staff",
+      status: "pending",
+    });
+
+    await withTransaction(suite.db, (tx) =>
+      setManagerPin(tx, { actorId: manager, personId: invitee!.id, pinHash: "new-pin-hash" }),
+    );
+
+    const [saved] = await suite.db.select().from(persons).where(eq(persons.id, invitee!.id));
+    expect(saved).toMatchObject({
+      status: "active",
+      pinHash: "new-pin-hash",
+      emailVerifiedAt: null,
+      passwordHash: null,
+    });
     expect(await suite.db.select().from(outgoingMail)).toEqual([]);
   });
 

@@ -40,6 +40,11 @@ email is set up; for when Waitron refuses it, see
 PIN, password, passkeys, two-factor settings, recovery codes and Google link. Re-enabling it sends a new invitation. Waitron refuses to reset the login of, or re-enable, a person with no email address until you add one with **Edit…**. You can change another person's sign-in only when you
 hold every permission they hold.
 
+You can set a colleague's first PIN on a till while their account is Pending, including after
+**Reset login** or re-enabling their account. They appear Active in Users and can sign in to any
+till their role allows. They can set their first dashboard password later via **Forgot password?**.
+Waitron emails them that their password changed, and they keep the same PIN.
+
 Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
 to remove. Press **Save access roles**. Locked roles stay ticked. You can change a role only when
 you hold all its permissions. A person with **No access role** can still sign in and use their own

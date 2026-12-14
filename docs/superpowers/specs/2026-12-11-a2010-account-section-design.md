@@ -101,6 +101,12 @@ On 12 December the watcher confirmed that the usual unsaved-changes check runs b
 changes hands. Save and Cancel both return to sign-in so the colleague holding the till cannot
 continue under the manager's session.
 
+On 12 December at 10:42 the owner chose “Yes to all three (Recommended)” in
+`desk/done/20261211-2236-d-a2010-first-pin.md`. Setting the first PIN makes the invited colleague
+Active in Users and lets them sign in on the till immediately. They can set a later dashboard
+password by email code and keep the PIN. The watcher confirmed on 14 December at 08:47 that the
+roster includes colleagues returned to Pending by Reset login or re-enable.
+
 ### 3. Anyone with a PIN reaches their own You on any device
 
 - A till's sign-in lists the people its profile's job roles admit, as today, then a quiet

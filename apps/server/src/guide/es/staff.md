@@ -43,6 +43,12 @@ vínculo con Google. Al volver a habilitarla se envía una nueva
 invitación. Waitron no permite restablecer el acceso ni volver a habilitar a una persona sin correo
 electrónico hasta que lo añadas con **Editar…**. Solo puedes cambiar el acceso de otra persona si tienes todos sus permisos.
 
+Puedes poner el primer PIN de una persona en una caja mientras su cuenta esté pendiente, también
+después de restablecer el acceso o volver a habilitarla. Su cuenta aparece activa en Usuarios y
+puede entrar en las cajas que permita su rol. Más adelante puede crear su primera contraseña del
+panel con **¿Has olvidado tu contraseña?**. Waitron le avisa por correo del cambio de contraseña y
+la persona conserva el mismo PIN.
+
 Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
 quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
 puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
