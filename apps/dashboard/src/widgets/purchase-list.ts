@@ -166,8 +166,8 @@ export class PurchaseList extends LitElement {
 
   override render() {
     if (this.narrow) return this.#phoneList();
-    const editLabel = t("action.edit");
-    const deleteLabel = t("purchase.delete");
+    const editLabel = t("action.edit_dialog");
+    const deleteLabel = t("action.delete_dialog");
     return html`
       <div class="list">
         ${repeat(

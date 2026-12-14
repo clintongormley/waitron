@@ -93,6 +93,18 @@ describe("purchase-list", () => {
     expect(edit.getBoundingClientRect().width).toBe(remove.getBoundingClientRect().width);
   });
 
+  it("marks both wide card actions as opening a further step", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const edit = el.shadowRoot!.querySelector("[data-test=edit-pi-1]")!;
+    const remove = el.shadowRoot!.querySelector("[data-test=delete-pi-1]")!;
+    expect([edit.textContent?.trim(), remove.textContent?.trim()]).toEqual([
+      "Editar…",
+      "Eliminar…",
+    ]);
+  });
+
   it("renders one wt-card row per invoice", async () => {
     const invoices = [invoice({ id: "a" }), invoice({ id: "b" }), invoice({ id: "c" })];
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", { invoices });
@@ -266,8 +278,8 @@ describe("purchase-list", () => {
     await el.updateComplete;
     expect(deleted).toEqual([{ id: "b" }]);
     const control = del(el, "b");
-    expect(control.textContent!.trim()).toBe(t("purchase.delete", "es-ES"));
-    expect(control.getAttribute("aria-label")).toBe(`${t("purchase.delete", "es-ES")} B-2`);
+    expect(control.textContent!.trim()).toBe(t("action.delete_dialog", "es-ES"));
+    expect(control.getAttribute("aria-label")).toBe(`${t("action.delete_dialog", "es-ES")} B-2`);
   });
 
   it("emits edit-purchase and delete-purchase as bubbling, composed events", async () => {
