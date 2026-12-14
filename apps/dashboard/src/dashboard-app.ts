@@ -1429,8 +1429,6 @@ export class DashboardApp extends LitElement {
     void this.#boot();
   }
 
-  /** Account-action links open their form even with an existing session. Otherwise probe first,
-   * then seed the login language only when signed out, preserving a signed-in person's preference. */
   async #boot(): Promise<void> {
     const url = new URL(window.location.href);
     const googleCallback = url.searchParams.get("login") === "google";
@@ -1442,12 +1440,6 @@ export class DashboardApp extends LitElement {
       const guard = navigationGuardFor(window);
       if (guard) await guard.write(url, true);
       else history.replaceState(history.state, "", url);
-    }
-    if (url.searchParams.get("purpose") === "invitation" && url.searchParams.has("token")) {
-      diag.record("info", "nav", { screen: "login" });
-      this.checkingSession = false;
-      await this.#seedLocale();
-      return;
     }
     await this.#probeSession(preference);
     this.checkingSession = false;

@@ -59,9 +59,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     listStaff: vi.fn().mockResolvedValue(people),
     getStaffRoster: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ada" }]),
     login: vi.fn().mockResolvedValue({ personId: "p1" }),
-    inspectAccountAction: vi
-      .fn()
-      .mockResolvedValue({ email: "new@example.test", purpose: "invitation" }),
     createPerson: vi.fn().mockResolvedValue({ id: "p2" }),
     logout: vi.fn().mockResolvedValue(undefined),
     listMyShifts: vi.fn().mockResolvedValue([]),

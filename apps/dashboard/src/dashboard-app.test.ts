@@ -258,9 +258,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       .mockResolvedValue({ rows: [], next: null, timeZone: "Europe/Madrid" }),
     getStaffRoster: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ada" }]),
     login: vi.fn().mockResolvedValue({ personId: "p1" }),
-    inspectAccountAction: vi
-      .fn()
-      .mockResolvedValue({ email: "new@example.test", purpose: "invitation" }),
     createPerson: vi.fn().mockResolvedValue({ id: "p2" }),
     logout: vi.fn().mockResolvedValue(undefined),
     listMyShifts: vi.fn().mockResolvedValue([]),
@@ -993,7 +990,7 @@ describe("dashboard-app", () => {
     }
   });
 
-  it("shows an account-action link before probing an existing management session", async () => {
+  it("keeps the existing management session when opening an old invitation link", async () => {
     history.replaceState(
       null,
       "",
@@ -1014,9 +1011,9 @@ describe("dashboard-app", () => {
     });
     await flush(el);
 
-    expect(login(el)?.shadowRoot?.querySelector("[data-test=complete-account]")).not.toBeNull();
-    expect(overview(el)).toBeNull();
-    expect(getMe).not.toHaveBeenCalled();
+    expect(getMe).toHaveBeenCalledOnce();
+    expect(login(el)).toBeNull();
+    expect(brandBanner(el)).not.toBeNull();
   });
 
   it("puts the account menu on the right side of the authenticated banner", async () => {
@@ -2044,14 +2041,17 @@ describe("dashboard-app", () => {
     await vi.waitFor(() => expect(getGoogleConfig).toHaveBeenCalledOnce());
   });
 
-  it("prepares the ways to sign in for an account link without checking for a session", async () => {
-    history.replaceState(null, "", "/account?token=t1&purpose=invitation");
-    const getGoogleConfig = vi.fn().mockResolvedValue({ configured: false });
-    const api = stubApi({ getGoogleConfig });
+  it("opens the ordinary email step when signed out and following an old invitation link", async () => {
+    history.replaceState(null, "", "/account?token=t1&purpose=invitation#email=old%40example.test");
+    const api = signedOut();
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
-    expect(api.getMe).not.toHaveBeenCalled();
-    expect(getGoogleConfig).toHaveBeenCalledOnce();
+    expect(api.getMe).toHaveBeenCalledOnce();
+    const email =
+      login(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="email"]',
+      );
+    expect(email?.value).toBe("");
   });
 
   it("treats ANY probe rejection as not-logged-in, never an unhandled rejection", async () => {

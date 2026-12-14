@@ -18,11 +18,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   openFreshManagementSession as openManagementSession,
   seedPerson,
+  TOTP_KEY_RING,
 } from "../test/fixtures.js";
 import {
-  completeAccountAction,
+  completeInvitationByCode,
+  completePasswordResetByCode,
   queueInvitation,
-  inspectAccountAction,
   issueAccountAction,
 } from "./account-action.js";
 import {
@@ -358,12 +359,12 @@ describe("non-admin sign-in authority", () => {
   );
 });
 
-describe("account links across admin role changes", () => {
+describe("account codes across admin role changes", () => {
   it.each([
     { method: "access roles", purpose: "password_reset" },
     { method: "access roles", purpose: "invitation" },
   ] as const)(
-    "serves a $purpose link issued before $method promotes the person",
+    "serves a $purpose code issued before $method promotes the person",
     async ({ purpose }) => {
       const actor = await openManagementSession(suite.db, "admin");
       const target = await seedPerson(
@@ -375,25 +376,27 @@ describe("account links across admin role changes", () => {
         .update(persons)
         .set(withFoldedPersonChanges({ email: "manager-controlled@example.test" }))
         .where(eq(persons.id, target));
-      const issued = await run((tx) => issueAccountAction(tx, { personId: target, purpose }));
+      const issued = await run((tx) =>
+        issueAccountAction(tx, { personId: target, purpose, keyRing: TOTP_KEY_RING }),
+      );
       await run((tx) =>
         changeRole(tx, { managementSessionId: actor.token, personId: target, role: "admin" }),
       );
+      const credentials = {
+        email: issued.email,
+        code: issued.code!,
+        keyRing: TOTP_KEY_RING,
+        password: "manager chosen password",
+      };
       await expect(
         run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose,
-            password: "manager chosen password",
-            pin: "4321",
-          }),
+          purpose === "invitation"
+            ? completeInvitationByCode(tx, { ...credentials, pin: "4321" })
+            : completePasswordResetByCode(tx, credentials),
         ),
       ).resolves.toMatchObject({ personId: target });
       expect((await row(target)).role).toBe("admin");
       expect((await row(target)).status).toBe("active");
-      await expect(
-        run((tx) => inspectAccountAction(tx, { token: issued.token, purpose })),
-      ).rejects.toMatchObject({ code: "account_action.invalid" });
     },
   );
 });
@@ -409,12 +412,13 @@ it("serves an invitation issued after an admin approves the promotion", async ()
     changeRole(tx, { managementSessionId: actor.token, personId: target, role: "admin" }),
   );
   const issued = await run((tx) =>
-    issueAccountAction(tx, { personId: target, purpose: "invitation" }),
+    issueAccountAction(tx, { personId: target, purpose: "invitation", keyRing: TOTP_KEY_RING }),
   );
   const completed = await run((tx) =>
-    completeAccountAction(tx, {
-      token: issued.token,
-      purpose: "invitation",
+    completeInvitationByCode(tx, {
+      email: issued.email,
+      code: issued.code!,
+      keyRing: TOTP_KEY_RING,
       password: "new owner password",
       pin: "4321",
     }),
@@ -435,16 +439,17 @@ it("preserves an unused reset when a non-admin becomes a manager", async () => {
     .set(withFoldedPersonChanges({ email: "future-manager@example.test" }))
     .where(eq(persons.id, target));
   const issued = await run((tx) =>
-    issueAccountAction(tx, { personId: target, purpose: "password_reset" }),
+    issueAccountAction(tx, { personId: target, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
   );
   await run((tx) =>
     changeRole(tx, { managementSessionId: actor.token, personId: target, role: "manager" }),
   );
   await expect(
     run((tx) =>
-      completeAccountAction(tx, {
-        token: issued.token,
-        purpose: "password_reset",
+      completePasswordResetByCode(tx, {
+        email: issued.email,
+        code: issued.code!,
+        keyRing: TOTP_KEY_RING,
         password: "new manager password",
       }),
     ),
@@ -462,16 +467,21 @@ it.each(["access roles"] as const)(
       .set(withFoldedPersonChanges({ email: "former-admin@example.test" }))
       .where(eq(persons.id, target));
     const issued = await run((tx) =>
-      issueAccountAction(tx, { personId: target, purpose: "password_reset" }),
+      issueAccountAction(tx, {
+        personId: target,
+        purpose: "password_reset",
+        keyRing: TOTP_KEY_RING,
+      }),
     );
     await run((tx) =>
       changeRole(tx, { managementSessionId: actor.token, personId: target, role: "manager" }),
     );
     await expect(
       run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "password_reset",
+        completePasswordResetByCode(tx, {
+          email: issued.email,
+          code: issued.code!,
+          keyRing: TOTP_KEY_RING,
           password: "new manager password",
         }),
       ),

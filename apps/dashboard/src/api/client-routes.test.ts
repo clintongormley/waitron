@@ -245,7 +245,12 @@ describe("DashboardApi routes", () => {
     await expect(api.disableTotp(credentials)).resolves.toBeUndefined();
     await expect(api.unlinkGoogle({})).resolves.toBeUndefined();
     await expect(
-      api.completeAccountAction("token-1", "invitation", "a new password", "4321"),
+      api.completeInvitationByCode({
+        email: "invitee@example.test",
+        code: "012345",
+        password: "a new password",
+        pin: "4321",
+      }),
     ).resolves.toEqual({ personId: "p1", authenticated: true });
 
     expect(callsOf(fetchImpl)).toEqual([
@@ -259,7 +264,13 @@ describe("DashboardApi routes", () => {
       [
         "/management-api/account-actions/complete",
         "POST",
-        { token: "token-1", purpose: "invitation", password: "a new password", pin: "4321" },
+        {
+          email: "invitee@example.test",
+          code: "012345",
+          purpose: "invitation",
+          password: "a new password",
+          pin: "4321",
+        },
       ],
     ]);
   });

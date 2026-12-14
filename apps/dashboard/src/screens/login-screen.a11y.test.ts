@@ -27,9 +27,6 @@ function stubApi(googleConfigured = false): DashboardApi {
       .fn()
       .mockResolvedValue({ challengeHandle: "h1", options: { challenge: "abc" } }),
     passkeyAuthVerify: vi.fn().mockResolvedValue({ personId: "p1" }),
-    inspectAccountAction: vi
-      .fn()
-      .mockResolvedValue({ email: "new@example.test", purpose: "invitation" }),
     getLocales: vi
       .fn()
       .mockResolvedValue({ locales: [{ code: "en-GB", label: "English" }], venueDefault: "es-ES" }),
@@ -109,21 +106,6 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
       expect(el.shadowRoot!.querySelector("[data-test=google-login]")).not.toBeNull();
       await expectNoA11yViolations(host);
     }
-  });
-
-  it("renders account setup accessibly", async () => {
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=new%40example.test",
-    );
-    const { el, host } = await mountWidget<LoginScreen>(
-      "dashboard-login-screen",
-      { api: stubApi() },
-      theme,
-    );
-    await flush(el);
-    await expectNoA11yViolations(host);
   });
 
   it("renders the required invitation setup accessibly", async () => {

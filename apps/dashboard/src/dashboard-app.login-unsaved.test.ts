@@ -45,20 +45,10 @@ async function mount(path = "/", overrides: Partial<DashboardApi> = {}) {
         venueName: "Venue",
         onboardingIntent: "prepare",
       }),
-      inspectAccountAction: async (_token: string, purpose: string) => ({
-        email: "new@example.test",
-        purpose,
-      }),
       ...overrides,
     } as unknown as DashboardApi,
   });
-  await expect
-    .poll(() =>
-      login(app)?.shadowRoot?.querySelector(
-        path.includes("token=") ? "[name=new-password]" : "[name=email]",
-      ),
-    )
-    .not.toBeNull();
+  await expect.poll(() => field(app, "email")).not.toBeNull();
   return app;
 }
 function login(app: DashboardApp) {
@@ -139,22 +129,6 @@ it.each(["typed", "clean", "reverted"])(
   },
 );
 
-it("the dashboard's login action URL is removed by Cancel at once, keeping history state", async () => {
-  const app = await mount("/account?token=synthetic&purpose=invitation");
-  await enter(app, "new-password", "synthetic password");
-  await enter(app, "new-pin", "4321");
-  expect(unload()).toBe(false);
-  login(app).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-account-action]")!.click();
-  await expect.poll(() => location.pathname).toBe("/");
-  await expect.poll(() => field(app, "email")).not.toBeNull();
-  expect(asked(app)).toBe(false);
-  expect(location.search).toBe("");
-  expect(history.state).toMatchObject({
-    external: "preserved",
-    __wtNavigation: expect.any(Object),
-  });
-  expect(unload()).toBe(false);
-});
 it("the actual dashboard history adapter accepts Back/Forward over a typed login email without asking", async () => {
   const app = await mount();
   await navigationGuardFor(window)!.write("/?view=login-next");
@@ -186,11 +160,18 @@ it("changing the login language retains the same native draft without a warning"
   expect(asked(app)).toBe(false);
   expect(unload()).toBe(false);
 });
-it.each(["management_session.expired", "management_session.required", "person.suspended"])(
+it.each(["management_session.expired", "person.suspended"])(
   "%s clears the retained login credentials immediately",
   async (code) => {
-    const app = await mount("/account?token=synthetic&purpose=invitation");
+    const app = await mount("/", {
+      login: async () => ({ changeRequired: "invitation" }),
+    });
     const screen = login(app);
+    await enter(app, "email", "new@example.test");
+    await userEvent.click(screen.shadowRoot!.querySelector("wt-button[data-test=continue]")!);
+    await enter(app, "password", "012345");
+    await userEvent.click(screen.shadowRoot!.querySelector("wt-button[data-test=submit]")!);
+    await expect.poll(() => field(app, "new-pin")).not.toBeNull();
     const password = await enter(app, "new-password", "synthetic password");
     const pin = await enter(app, "new-pin", "4321");
     window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));

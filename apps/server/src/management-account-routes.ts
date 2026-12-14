@@ -10,8 +10,6 @@ import {
   loginManager,
   shouldOfferPasskey,
   queueAccountRecovery,
-  inspectAccountAction,
-  completeAccountAction,
   completePasswordResetByCode,
   completeInvitationByCode,
   assertPasswordResetAttemptAvailable,
@@ -156,28 +154,6 @@ export function mountManagementAccountRoutes(
     }),
   );
 
-  // Inspection validates the emailed token without consuming it.
-  app.post("/management-api/account-actions/inspect", (c) =>
-    run(c, log, async () => {
-      const body = await readJsonBody<{
-        token?: unknown;
-        purpose?: unknown;
-      }>(c);
-      completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
-      if (typeof body.token !== "string" || body.purpose !== "invitation") {
-        throw new AppError("account_action.invalid", {});
-      }
-      const inspection = await withTransaction(deps.db, async (tx) => {
-        return inspectAccountAction(tx, {
-          token: body.token as string,
-          purpose: "invitation",
-        });
-      });
-      return c.json(inspection);
-    }),
-  );
-
-  // A scanner-safe action link: GET merely loads the SPA; only this explicit POST consumes the token.
   app.post("/management-api/account-actions/complete", (c) =>
     run(c, log, async () => {
       const body = await readJsonBody<{
@@ -190,45 +166,29 @@ export function mountManagementAccountRoutes(
       }>(c);
       const { purpose, email, code, password, pin } = body;
       if (
-        body.token === undefined &&
-        typeof email === "string" &&
-        typeof code === "string" &&
-        typeof password === "string" &&
-        (purpose === "password_reset" || (purpose === "invitation" && typeof pin === "string"))
-      ) {
-        completionRateLimiter.check(email.trim().toLowerCase());
-        // The refusal deadline runs outside the database write lock.
-        const refusalReady = delay(20);
-        const credentials = { email, code, password, keyRing: credentialKeyRing };
-        const completion = await withTransaction(deps.db, (tx) =>
-          typeof pin === "string" && purpose === "invitation"
-            ? completeInvitationByCode(tx, { ...credentials, pin })
-            : completePasswordResetByCode(tx, credentials),
-        );
-        if (completion === null) {
-          await refusalReady;
-          throw new AppError("account_action.invalid", {});
-        }
-        if (completion.session === null) clearManagementCookie(c);
-        else setManagementCookie(c, completion.session.token, secureCookie(c));
-        return c.json({
-          personId: completion.personId,
-          authenticated: completion.session !== null,
-        });
-      }
-      completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
-      if (
-        typeof body.token !== "string" ||
-        body.purpose !== "invitation" ||
+        body.token !== undefined ||
+        typeof email !== "string" ||
+        typeof code !== "string" ||
         typeof password !== "string" ||
-        typeof pin !== "string"
+        (purpose !== "password_reset" && (purpose !== "invitation" || typeof pin !== "string"))
       ) {
+        completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
         throw new AppError("account_action.invalid", {});
       }
-      const { token } = body;
+
+      completionRateLimiter.check(email.trim().toLowerCase());
+      // The refusal deadline runs outside the database write lock.
+      const refusalReady = delay(20);
+      const credentials = { email, code, password, keyRing: credentialKeyRing };
       const completion = await withTransaction(deps.db, (tx) =>
-        completeAccountAction(tx, { purpose: "invitation", token, password, pin }),
+        typeof pin === "string" && purpose === "invitation"
+          ? completeInvitationByCode(tx, { ...credentials, pin })
+          : completePasswordResetByCode(tx, credentials),
       );
+      if (completion === null) {
+        await refusalReady;
+        throw new AppError("account_action.invalid", {});
+      }
       if (completion.session === null) clearManagementCookie(c);
       else setManagementCookie(c, completion.session.token, secureCookie(c));
       return c.json({ personId: completion.personId, authenticated: completion.session !== null });

@@ -12,7 +12,6 @@ import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
-import { NavigationGuard } from "@waitron/ui";
 import { SERIF_BOLD_SHEET, TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { LoginScreen } from "./login-screen.js";
 
@@ -66,10 +65,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     confirmFreshSignIn: vi.fn().mockResolvedValue(undefined),
     passkeyOfferSeen: vi.fn().mockResolvedValue(undefined),
     requestPasswordReset: vi.fn().mockResolvedValue(undefined),
-    inspectAccountAction: vi.fn((_token, purpose) =>
-      Promise.resolve({ email: "new@example.test", purpose }),
-    ),
-    completeAccountAction: vi.fn().mockResolvedValue({ personId: "p1", authenticated: true }),
+    completeInvitationByCode: vi.fn().mockResolvedValue({ personId: "p1", authenticated: true }),
     completePasswordResetByCode: vi
       .fn()
       .mockResolvedValue({ personId: "p1", authenticated: false }),
@@ -177,14 +173,18 @@ async function bottomOf(el: LoginScreen): Promise<string> {
   return (await bottomMessageOf(el))?.textContent?.trim() ?? "";
 }
 
-async function mountPasskeyOffer(overrides: Partial<DashboardApi> = {}) {
-  history.replaceState(null, "", "/account?token=setup&purpose=invitation");
+async function mountValidatedInvitation(overrides: Partial<DashboardApi> = {}) {
   const api = stubApi(overrides);
   const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-  await flush(el);
+  await openTemporaryPassword(el, "new@example.test", "invitation");
+  return { el, api };
+}
+
+async function mountPasskeyOffer(overrides: Partial<DashboardApi> = {}) {
+  const { el, api } = await mountValidatedInvitation(overrides);
   input(el, "new-password", "new password");
   input(el, "new-pin", "4321");
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-reset-password]")!.click();
   await flush(el);
   return { el, api };
 }
@@ -245,27 +245,6 @@ function passkeyRegistrationStubs(): Partial<DashboardApi> {
 }
 
 describe("login-screen", () => {
-  it("keeps an opted-in account when cancelling someone else's setup link", async () => {
-    const saved = JSON.stringify({ email: "saved@example.test", method: "password" });
-    localStorage.setItem("waitron-login-preference", saved);
-    history.replaceState(null, "", "/account?token=setup&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-account-action]")!.click();
-    await flush(el);
-    expect(localStorage.getItem("waitron-login-preference")).toBe(saved);
-  });
-
-  it("keeps an opted-in account while completing someone else's setup link", async () => {
-    const saved = JSON.stringify({ email: "saved@example.test", method: "password" });
-    localStorage.setItem("waitron-login-preference", saved);
-    const { el } = await mountPasskeyOffer();
-    expect(localStorage.getItem("waitron-login-preference")).toBe(saved);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=skip-passkey]")!.click();
-    await flush(el);
-    expect(localStorage.getItem("waitron-login-preference")).toBe(saved);
-  });
-
   it("restarts passive passkey autofill after changing away from a remembered account", async () => {
     conditionalMediationAvailable.mockResolvedValue(true);
     vi.mocked(navigator.credentials.get).mockImplementation(() => new Promise(() => undefined));
@@ -293,9 +272,8 @@ describe("login-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await flush(el);
-    expect(api.inspectAccountAction).not.toHaveBeenCalled();
     expect(field(el, "email").value).toBe("");
-    expect(el.shadowRoot!.querySelector("[data-test=complete-account]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=save-reset-password]")).toBeNull();
   });
 
   it("clears enrollment errors and returns to password entry after Skip", async () => {
@@ -448,27 +426,7 @@ describe("login-screen", () => {
     expect(loggedIn).toHaveBeenCalledTimes(1);
   });
 
-  it("ignores account inspection after disconnect", async () => {
-    let finish!: (value: { email: string; purpose: "invitation" }) => void;
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({
-        inspectAccountAction: vi.fn().mockImplementation(
-          () =>
-            new Promise((resolve) => {
-              finish = resolve;
-            }),
-        ),
-      }),
-    });
-    el.remove();
-    finish({ email: "old@example.test", purpose: "invitation" });
-    await flush(el);
-    expect((el as unknown as { actionValidated: boolean }).actionValidated).toBe(false);
-  });
-
   it("offers a passkey after activation through the shared confirmation", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
     const api = stubApi({
       passkeyRegisterOptions: vi.fn().mockResolvedValue({
         challengeHandle: "register",
@@ -494,12 +452,12 @@ describe("login-screen", () => {
       getClientExtensionResults: () => ({}),
     } as unknown as PublicKeyCredential);
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
+    await openTemporaryPassword(el, "new@example.test", "invitation");
     const loggedIn = vi.fn();
     el.addEventListener("logged-in", loggedIn);
     input(el, "new-password", "a replacement password");
     input(el, "new-pin", "4321");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-reset-password]")!.click();
     await flush(el);
     expect(loggedIn).not.toHaveBeenCalled();
     expect(navigator.credentials.create).not.toHaveBeenCalled();
@@ -744,13 +702,6 @@ describe("login-screen", () => {
     expect(api.passkeyAuthOptions).not.toHaveBeenCalled();
   });
 
-  it("reads an account link before the shell has checked for a session", async () => {
-    history.replaceState(null, "", "/account?token=setup&purpose=invitation");
-    const api = stubApi();
-    await mountWidget<LoginScreen>("dashboard-login-screen", { api, checkingSession: true });
-    await vi.waitFor(() => expect(api.inspectAccountAction).toHaveBeenCalledOnce());
-  });
-
   it("cancels a pending conditional ceremony before submitting a password", async () => {
     conditionalMediationAvailable.mockResolvedValue(true);
     vi.mocked(navigator.credentials.get).mockReturnValueOnce(new Promise(() => undefined));
@@ -911,71 +862,6 @@ describe("login-screen", () => {
     expect(field(el, "password").value).toBe("");
   });
 
-  it("validates an emailed action before showing credential fields", async () => {
-    let resolveInspection!: (value: { email: string; purpose: "invitation" }) => void;
-    const inspection = new Promise<{ email: string; purpose: "invitation" }>((resolve) => {
-      resolveInspection = resolve;
-    });
-    const api = stubApi({ inspectAccountAction: vi.fn().mockReturnValue(inspection) });
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=untrusted%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-
-    expect(el.shadowRoot!.querySelector("wt-input[name=new-password]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=login-context]")).toBeNull();
-    resolveInspection({ email: "pending@example.test", purpose: "invitation" });
-    await flush(el);
-
-    expect(api.inspectAccountAction).toHaveBeenCalledWith("token-1", "invitation");
-    expect(el.shadowRoot!.querySelector("[data-test=login-context]")?.textContent).toBe(
-      "pending@example.test",
-    );
-    expect(el.shadowRoot!.querySelector("wt-input[name=new-password]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>("[data-autofill-username]")!.value).toBe(
-      "pending@example.test",
-    );
-  });
-
-  it("offers generic recovery for an expired invitation link", async () => {
-    setLocale("en-GB");
-    const api = stubApi({
-      inspectAccountAction: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
-    });
-    history.replaceState(
-      null,
-      "",
-      "/account?token=expired&purpose=invitation#email=pending%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
-
-    expect(el.shadowRoot!.querySelector("[data-test=resend-account-link]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=resend-account-link]")!.click();
-    await flush(el);
-
-    expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
-    expect(field(el, "password")).toBeTruthy();
-    const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
-    expect(notice).toContain("pending@example.test");
-    expect(notice).toContain("Enter it in the Password field.");
-  });
-
-  it("cancels account setup and returns to a blank email form", async () => {
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=new%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-account-action]")!.click();
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-input[name=email]")).not.toBeNull();
-    expect(new URLSearchParams(location.search).has("token")).toBe(false);
-  });
-
   it("asks for email first, then offers password and passkey for every account", async () => {
     const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
@@ -1101,12 +987,7 @@ describe("login-screen", () => {
   });
 
   it("groups account-setup credentials and lets each secret be revealed", async () => {
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=new%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    const { el } = await mountValidatedInvitation();
     await el.updateComplete;
     const fields = [...el.shadowRoot!.querySelectorAll<WtInput>("wt-input:not([readonly])")];
     const inputs = fields.map((field) => {
@@ -1151,10 +1032,9 @@ describe("login-screen", () => {
   });
 
   it("submits account setup with Enter from every field", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    const { el } = await mountValidatedInvitation();
     await flush(el);
-    const submit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!;
+    const submit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-reset-password]")!;
     const click = vi.spyOn(submit, "click").mockImplementation(() => undefined);
     const fields = [...el.shadowRoot!.querySelectorAll<WtInput>("wt-input:not([readonly])")];
     expect(fields).toHaveLength(2);
@@ -1185,13 +1065,8 @@ describe("login-screen", () => {
   });
 
   it("marks a missing PIN without asking for confirmation", async () => {
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=new%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
+    const { el } = await mountValidatedInvitation();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-reset-password]")!.click();
     await el.updateComplete;
 
     expect(
@@ -1489,21 +1364,15 @@ describe("login-screen", () => {
     expect(username.value).toBe("owner@x.com");
   });
 
-  it("completes an invitation token with one password and logs in", async () => {
-    const api = stubApi();
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=invitation#email=new%40example.test",
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  it("reports the completed invitation sign-in after the passkey offer is skipped", async () => {
+    const { el, api } = await mountValidatedInvitation();
     (el as unknown as { password: string }).password = "a replacement password";
     (el as unknown as { pin: string }).pin = "4321";
     await el.updateComplete;
     const loggedIn = new Promise<{ personId: string }>((resolve) =>
       el.addEventListener("logged-in", (e) => resolve((e as CustomEvent).detail)),
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-reset-password]")!.click();
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=skip-passkey]")!.click();
     expect(await loggedIn).toEqual({
@@ -1512,12 +1381,12 @@ describe("login-screen", () => {
       loginMethod: "password",
       rememberEmail: false,
     });
-    expect(api.completeAccountAction).toHaveBeenCalledWith(
-      "token-1",
-      "invitation",
-      "a replacement password",
-      "4321",
-    );
+    expect(api.completeInvitationByCode).toHaveBeenCalledWith({
+      email: "new@example.test",
+      code: "012345",
+      password: "a replacement password",
+      pin: "4321",
+    });
   });
 
   it("runs the passkey ceremony and logs in the returned person", async () => {
@@ -2021,97 +1890,14 @@ describe("login-screen: remembering the account", () => {
   });
 });
 
-describe("login-screen: emailed account links", () => {
-  it("cancels a link that is still being checked", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({ inspectAccountAction: vi.fn(never) }),
-    });
-    expect(el.shadowRoot!.textContent).toContain(t("account.validating_link"));
-    click(el, "cancel-account-action");
-    await el.updateComplete;
-    expect(field(el, "email")).not.toBeNull();
-    expect(new URLSearchParams(location.search).has("token")).toBe(false);
-  });
-
-  it("leaves the address alone when it no longer carries the cancelled link", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    await flush(el);
-    history.replaceState(null, "", "/elsewhere?keep=1");
-    click(el, "cancel-account-action");
-    await el.updateComplete;
-    expect(field(el, "email")).not.toBeNull();
-    expect(location.pathname + location.search).toBe("/elsewhere?keep=1");
-  });
-
-  async function mountExpiredLink(overrides: Partial<DashboardApi> = {}) {
-    history.replaceState(
-      null,
-      "",
-      "/account?token=expired&purpose=invitation#email=pending%40example.test",
-    );
-    const api = stubApi({
-      inspectAccountAction: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "account_action.invalid" })
-        .mockImplementation(never),
-      ...overrides,
-    });
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
-    return { el, api };
-  }
-
-  it("sends one new recovery email when Resend is pressed twice before the first request lands", async () => {
-    const request = deferred<void>();
-    const { el, api } = await mountExpiredLink({
-      requestPasswordReset: vi.fn().mockReturnValue(request.promise),
-    });
-    click(el, "resend-account-link");
-    click(el, "resend-account-link");
-    request.resolve();
-    await flush(el);
-    expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("pending@example.test");
-    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
-  });
-
-  it("does not open the code form when a resend answers after the screen is removed", async () => {
-    const request = deferred<void>();
-    const { el } = await mountExpiredLink({
-      requestPasswordReset: vi.fn().mockReturnValue(request.promise),
-    });
-    click(el, "resend-account-link");
-    await whileDetached(el, () => request.resolve());
-    expect(el.shadowRoot!.textContent).toContain(t("account.validating_link"));
-    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
-  });
-
-  it("explains a refused resend", async () => {
-    const { el } = await mountExpiredLink({
-      requestPasswordReset: vi.fn().mockRejectedValue({ code: "account_action.rate_limited" }),
-    });
-    click(el, "resend-account-link");
-    await flush(el);
-    expect(await bottomOf(el)).toBe(codeMessage("account_action.rate_limited"));
-    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
-  });
-
-  async function mountValidatedInvitation(overrides: Partial<DashboardApi> = {}) {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const api = stubApi(overrides);
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
-    return { el, api };
-  }
-
+describe("login-screen: invitation Save", () => {
   it("explains a new password or PIN that is too short without submitting", async () => {
     const { el, api } = await mountValidatedInvitation();
     input(el, "new-password", "short");
     input(el, "new-pin", "12");
-    click(el, "complete-account");
+    click(el, "save-reset-password");
     await el.updateComplete;
-    expect(api.completeAccountAction).not.toHaveBeenCalled();
+    expect(api.completeInvitationByCode).not.toHaveBeenCalled();
     expect(field(el, "new-password").error).toBe(codeMessage("password.too_short"));
     expect(field(el, "new-pin").error).toBe(codeMessage("pin.too_short"));
     expect(await bottomOf(el)).toBe("");
@@ -2120,72 +1906,37 @@ describe("login-screen: emailed account links", () => {
   it("completes an account once when Set password is pressed twice", async () => {
     const completion = deferred<{ personId: string; authenticated: boolean }>();
     const { el, api } = await mountValidatedInvitation({
-      completeAccountAction: vi.fn().mockReturnValue(completion.promise),
+      completeInvitationByCode: vi.fn().mockReturnValue(completion.promise),
     });
     input(el, "new-password", "new password");
     input(el, "new-pin", "4321");
-    click(el, "complete-account");
-    click(el, "complete-account");
+    click(el, "save-reset-password");
+    click(el, "save-reset-password");
     completion.resolve({ personId: "p1", authenticated: true });
     await flush(el);
-    expect(api.completeAccountAction).toHaveBeenCalledTimes(1);
+    expect(api.completeInvitationByCode).toHaveBeenCalledTimes(1);
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
   });
 
   it("ignores a completed account whose answer arrives after the screen is removed", async () => {
     const completion = deferred<{ personId: string; authenticated: boolean }>();
     const { el } = await mountValidatedInvitation({
-      completeAccountAction: vi.fn().mockReturnValue(completion.promise),
-      inspectAccountAction: vi
-        .fn()
-        .mockResolvedValueOnce({ email: "new@example.test", purpose: "invitation" })
-        .mockImplementation(never),
+      completeInvitationByCode: vi.fn().mockReturnValue(completion.promise),
     });
     input(el, "new-password", "new password");
     input(el, "new-pin", "4321");
-    click(el, "complete-account");
+    click(el, "save-reset-password");
     await whileDetached(el, () => completion.resolve({ personId: "p1", authenticated: true }));
-    expect(new URLSearchParams(location.search).get("token")).toBe("token-1");
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBeNull();
-  });
-
-  it.each([
-    [
-      "beside the new password",
-      "password.too_short",
-      codeMessage("password.too_short", "es-ES"),
-      "",
-    ],
-    [
-      "only at the bottom",
-      "account_action.invalid",
-      "",
-      codeMessage("account_action.invalid", "es-ES"),
-    ],
-  ])("shows a refused completion %s", async (_where, code, fieldError, bottom) => {
-    const { el } = await mountValidatedInvitation({
-      completeAccountAction: vi.fn().mockRejectedValue({ code }),
-    });
-    input(el, "new-password", "new password");
-    input(el, "new-pin", "4321");
-    click(el, "complete-account");
-    await flush(el);
-    expect(field(el, "new-password").error).toBe(fieldError);
-    expect(await bottomOf(el)).toBe(bottom);
   });
 });
 
-it.each(["password", "factor", "invitation"])(
+it.each(["password", "factor"])(
   "keeps the %s username hidden and available even with no email",
   async (step) => {
-    if (step === "invitation")
-      history.replaceState(null, "", "/account?token=held&purpose=invitation");
-    const api = stubApi({ inspectAccountAction: () => new Promise(() => {}) });
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    if (step !== "invitation") {
-      Object.assign(el, { email: "", step });
-      await el.updateComplete;
-    }
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    Object.assign(el, { email: "", step });
+    await el.updateComplete;
     const username = el.shadowRoot!.querySelector<HTMLInputElement>("[data-autofill-username]")!;
     expect(username).not.toBeNull();
     expect(username.name).toBe("email");
@@ -3291,16 +3042,12 @@ describe("login-screen: field errors and request refusals", () => {
     {
       name: "account setup",
       open: async () => {
-        history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-        const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-          api: stubApi({ completeAccountAction: vi.fn(never) }),
-        });
-        await flush(el);
+        const { el } = await mountValidatedInvitation({ completeInvitationByCode: vi.fn(never) });
         input(el, "new-pin", "4321");
         return el;
       },
       field: "new-password",
-      action: "complete-account",
+      action: "save-reset-password",
       bad: "short",
       good: "new password",
       message: codeMessage("password.too_short", "es-ES"),
@@ -3356,43 +3103,35 @@ describe("login-screen: field errors and request refusals", () => {
     {
       name: "a short new password",
       open: async () => {
-        history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-        const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-          api: stubApi({
-            completeAccountAction: vi.fn().mockRejectedValue({ code: "password.too_short" }),
-          }),
+        const { el } = await mountValidatedInvitation({
+          completeInvitationByCode: vi.fn().mockRejectedValue({ code: "password.too_short" }),
         });
-        await flush(el);
         input(el, "new-password", "new password");
         input(el, "new-pin", "4321");
-        click(el, "complete-account");
+        click(el, "save-reset-password");
         await flush(el);
         return el;
       },
       field: "new-password",
-      action: "complete-account",
+      action: "save-reset-password",
       code: "password.too_short",
     },
     {
       name: "a short new PIN",
       open: async () => {
-        history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-        const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-          api: stubApi({
-            completeAccountAction: vi
-              .fn()
-              .mockRejectedValue({ code: "pin.too_short", params: { min: 4 } }),
-          }),
+        const { el } = await mountValidatedInvitation({
+          completeInvitationByCode: vi
+            .fn()
+            .mockRejectedValue({ code: "pin.too_short", params: { min: 4 } }),
         });
-        await flush(el);
         input(el, "new-password", "new password");
         input(el, "new-pin", "4321");
-        click(el, "complete-account");
+        click(el, "save-reset-password");
         await flush(el);
         return el;
       },
       field: "new-pin",
-      action: "complete-account",
+      action: "save-reset-password",
       code: "pin.too_short",
     },
   ];
@@ -3435,26 +3174,24 @@ describe("login-screen: field errors and request refusals", () => {
 
   it("keeps the action waiting on a field emptied while a request was out, even when the refusal names it", async () => {
     const answer = deferred<{ personId: string; authenticated: boolean }>();
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({ completeAccountAction: vi.fn().mockReturnValue(answer.promise) }),
+    const { el } = await mountValidatedInvitation({
+      completeInvitationByCode: vi.fn().mockReturnValue(answer.promise),
     });
-    await flush(el);
     input(el, "new-password", "new password");
     input(el, "new-pin", "4321");
-    click(el, "complete-account");
+    click(el, "save-reset-password");
     await el.updateComplete;
     input(el, "new-password", "");
     await el.updateComplete;
     answer.reject({ code: "password.too_short" });
     await flush(el);
     expect(field(el, "new-password").error).toBe(codeMessage("password.too_short"));
-    expect(await nativeDisabled(el, "complete-account")).toBe(true);
+    expect(await nativeDisabled(el, "save-reset-password")).toBe(true);
 
     input(el, "new-password", "another password");
     await el.updateComplete;
     expect(field(el, "new-password").error).toBe("");
-    expect(await nativeDisabled(el, "complete-account")).toBe(false);
+    expect(await nativeDisabled(el, "save-reset-password")).toBe(false);
   });
 
   it.each([
@@ -3486,19 +3223,15 @@ describe("login-screen: field errors and request refusals", () => {
   );
 
   it("leaves Set password working after a refusal that names no field", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({
-        completeAccountAction: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
-      }),
+    const { el } = await mountValidatedInvitation({
+      completeInvitationByCode: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
-    await flush(el);
     input(el, "new-password", "new password");
     input(el, "new-pin", "4321");
-    click(el, "complete-account");
+    click(el, "save-reset-password");
     await flush(el);
-    expect(await bottomOf(el)).toBe(codeMessage("account_action.invalid"));
-    expect(action(el, "complete-account").disabled).toBe(false);
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
+    expect(action(el, "save-reset-password").disabled).toBe(false);
   });
 
   it("keeps a passkey-offer refusal naming a field the offer does not show in the bottom message", async () => {
@@ -3705,10 +3438,7 @@ describe("login-screen: the sign-in card", () => {
   }
 
   async function openInvitation() {
-    history.replaceState(null, "", "/account?token=setup&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    await flush(el);
-    return el;
+    return (await mountValidatedInvitation()).el;
   }
 
   async function openResetSent() {
@@ -4680,8 +4410,7 @@ describe("login-screen: chosen email", () => {
   });
 
   it("shows the invitation's address in the account box without a Change action", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    const { el } = await mountValidatedInvitation();
     await flush(el);
     await expect.element(page.getByText("new@example.test", { exact: true })).toBeVisible();
     await expect
@@ -4690,85 +4419,6 @@ describe("login-screen: chosen email", () => {
     expect(el.shadowRoot!.querySelector("[data-test=change-account]")).toBeNull();
   });
 });
-
-it("account-link cancellation preserves the accepted history index and publishes the login address", async () => {
-  const original = location.href;
-  history.replaceState({ marker: "retained" }, "", "/account?token=token-1&purpose=invitation");
-  const guard = new NavigationGuard(window, {
-    isDirty: () => false,
-    request: async (proceed) => {
-      await proceed();
-      return "proceeded";
-    },
-  });
-  const index = history.state.__wtNavigation;
-  const push = vi.spyOn(history, "pushState");
-  try {
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({ inspectAccountAction: vi.fn(never) }),
-    });
-    click(el, "cancel-account-action");
-    await el.updateComplete;
-    expect(new URL(guard.href).pathname).toBe("/");
-    expect(new URL(guard.href).search).toBe("");
-    expect(history.state).toEqual({ marker: "retained", __wtNavigation: index });
-    expect(push).not.toHaveBeenCalled();
-    await expect.poll(() => field(el, "email")).not.toBeNull();
-  } finally {
-    cleanupWidgets();
-    guard.dispose();
-    history.replaceState(null, "", original);
-  }
-});
-
-it.each(["keep", "discard"] as const)(
-  "account-link cancellation waits for %s before clearing its form",
-  async (decision) => {
-    const original = location.href;
-    history.replaceState({ marker: "retained" }, "", "/account?token=token-1&purpose=invitation");
-    let answer!: (decision: "keep" | "discard") => void;
-    const guard = new NavigationGuard(window, {
-      isDirty: () => true,
-      request: (proceed) =>
-        new Promise((resolve) => {
-          answer = async (choice) => {
-            if (choice === "discard") {
-              await proceed();
-              resolve("proceeded");
-            } else resolve("kept");
-          };
-        }),
-    });
-    try {
-      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-      await flush(el);
-      input(el, "new-password", "changed password");
-      click(el, "cancel-account-action");
-      await el.updateComplete;
-      await expect.poll(() => typeof answer).toBe("function");
-      expect(el.shadowRoot!.querySelector('wt-input[name="new-password"]')).not.toBeNull();
-      expect(field(el, "new-password").value).toBe("changed password");
-      expect(location.search).toContain("token=token-1");
-      answer(decision);
-      await expect.poll(() => guard.write(guard.href)).toBe("proceeded");
-      await el.updateComplete;
-      if (decision === "keep") {
-        expect(field(el, "new-password").value).toBe("changed password");
-        expect(location.search).toContain("token=token-1");
-      } else {
-        await expect
-          .poll(() => el.shadowRoot!.querySelector('wt-input[name="email"]'))
-          .not.toBeNull();
-        expect(location.pathname + location.search).toBe("/");
-        expect(el.shadowRoot!.querySelector('wt-input[name="new-password"]')).toBeNull();
-      }
-    } finally {
-      guard.dispose();
-      cleanupWidgets();
-      history.replaceState(null, "", original);
-    }
-  },
-);
 
 it.each(["en-GB", "es-ES"])(
   "keeps password sign-in usable after a passkey refusal (%s)",

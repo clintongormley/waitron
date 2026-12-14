@@ -58,20 +58,11 @@ async function mount(
 ) {
   history.replaceState({ external: "retained" }, "", path);
   const logins: unknown[] = [];
-  const completions: unknown[][] = [];
   const api = {
     getGoogleConfig: async () => ({ configured: true }),
-    inspectAccountAction: async (_token: string, purpose: string) => ({
-      email: "new@example.test",
-      purpose,
-    }),
     login: async (body: unknown) => {
       logins.push(body);
       return { personId: "p1", offerPasskey: false };
-    },
-    completeAccountAction: async (...args: unknown[]) => {
-      completions.push(args);
-      return { personId: "p1", authenticated: false };
     },
     requestPasswordReset: async () => undefined,
     confirmFreshSignIn: async () => undefined,
@@ -87,14 +78,10 @@ async function mount(
       app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
   });
   await expect
-    .poll(() =>
-      screen.shadowRoot!.querySelector(
-        path.includes("token=") ? "[name=new-password]" : "[name=email], [name=password]",
-      ),
-    )
+    .poll(() => screen.shadowRoot!.querySelector("[name=email], [name=password]"))
     .not.toBeNull();
   await screen.updateComplete;
-  return { app, screen, logins, completions };
+  return { app, screen, logins };
 }
 function control(screen: Screen, name: string) {
   return screen.shadowRoot!.querySelector<HTMLElement>(`[data-test=${name}]`)!;
@@ -132,6 +119,13 @@ async function password(screen: Screen) {
   await change(screen, "email", "ada@example.test");
   await click(screen, "continue");
   await expect.poll(() => screen.shadowRoot!.querySelector("[name=password]")).not.toBeNull();
+}
+
+async function openInvitation(screen: Screen) {
+  await password(screen);
+  await change(screen, "password", "012345");
+  await click(screen, "submit");
+  await expect.poll(() => screen.shadowRoot!.querySelector("[name=new-pin]")).not.toBeNull();
 }
 
 it("typed email never installs the unload warning nor holds navigation", async () => {
@@ -201,26 +195,17 @@ it("successful login reports the authenticated result with no unload warning", a
   await expect.poll(() => dirtiness).toEqual([false]);
   expect(logins).toEqual([{ email: "ada@example.test", password: "synthetic password" }]);
 });
-it("Cancel with typed invitation credentials removes only the action without asking", async () => {
-  const { app, screen } = await mount("/account?token=synthetic&purpose=invitation");
+it("Back from invitation setup clears the draft without asking", async () => {
+  const { app, screen } = await mount("/", {
+    login: async () => ({ changeRequired: "invitation" }),
+  });
+  await openInvitation(screen);
   await change(screen, "new-password", "synthetic new password");
   await change(screen, "new-pin", "4321");
   expect(unload()).toBe(false);
-  await click(screen, "cancel-account-action");
-  await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
-  expect(asked(app)).toBe(false);
-  expect(location.pathname).toBe("/");
-  expect(location.search).toBe("");
-  expect(history.state).toMatchObject({ external: "retained" });
-  expect(unload()).toBe(false);
-});
-it("accepted account credentials leave the action URL with no question or warning", async () => {
-  const { app, screen, completions } = await mount("/account?token=synthetic&purpose=invitation");
-  await change(screen, "new-password", "synthetic new password");
-  await change(screen, "new-pin", "4321");
-  await click(screen, "complete-account");
-  await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
-  expect(completions).toEqual([["synthetic", "invitation", "synthetic new password", "4321"]]);
+  await click(screen, "back-to-password");
+  expect(value(screen, "password")).toBe("");
+  expect(screen.shadowRoot!.querySelector("[name=new-pin]")).toBeNull();
   expect(asked(app)).toBe(false);
   expect(unload()).toBe(false);
 });
@@ -317,22 +302,30 @@ it("switching to a passkey opens its native prompt at once without asking", asyn
   expect(unload()).toBe(false);
 });
 it("an accepted account write moves on with the submitted values even after later input", async () => {
-  const pending = deferred<{ personId: string; authenticated: boolean }>();
-  const bodies: unknown[][] = [];
-  const { app, screen } = await mount("/account?token=synthetic&purpose=invitation", {
-    completeAccountAction: async (...args) => {
-      bodies.push(args);
+  const pending = deferred<{ personId: string; authenticated: true }>();
+  const bodies: unknown[] = [];
+  const { app, screen } = await mount("/", {
+    login: async () => ({ changeRequired: "invitation" }),
+    completeInvitationByCode: async (body) => {
+      bodies.push(body);
       return pending.promise;
     },
   });
+  await openInvitation(screen);
   await change(screen, "new-password", "submitted synthetic password");
   await change(screen, "new-pin", "4321");
-  await click(screen, "complete-account");
+  await click(screen, "save-reset-password");
   await change(screen, "new-password", "newer synthetic password");
-  pending.resolve({ personId: "p1", authenticated: false });
-  await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
-  expect(bodies).toEqual([["synthetic", "invitation", "submitted synthetic password", "4321"]]);
-  expect(location.search).toBe("");
+  pending.resolve({ personId: "p1", authenticated: true });
+  await expect.poll(() => control(screen, "setup-passkey")).not.toBeNull();
+  expect(bodies).toEqual([
+    {
+      email: "ada@example.test",
+      code: "012345",
+      password: "submitted synthetic password",
+      pin: "4321",
+    },
+  ]);
   expect(asked(app)).toBe(false);
   expect(unload()).toBe(false);
 });
@@ -361,27 +354,6 @@ it.each(["resolve", "reject"])(
     expect(unload()).toBe(false);
   },
 );
-it("a cancelled account inspection never reopens or changes the later login form", async () => {
-  const inspection = deferred<{ email: string; purpose: "invitation" }>();
-  history.replaceState(null, "", "/account?token=synthetic&purpose=invitation");
-  const { el: app } = await mountWidget<LoginLeaveApp>("login-leave-test-app", {
-    api: {
-      getGoogleConfig: async () => ({ configured: false }),
-      inspectAccountAction: async () => inspection.promise,
-    } as unknown as DashboardApi,
-  });
-  const screen = app.shadowRoot!.querySelector("dashboard-login-screen")!;
-  await screen.updateComplete;
-  await click(screen, "cancel-account-action");
-  await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
-  await change(screen, "email", "later@example.test");
-  inspection.resolve({ email: "departed@example.test", purpose: "invitation" });
-  await settle(screen);
-  expect(value(screen, "email")).toBe("later@example.test");
-  expect(screen.shadowRoot!.querySelector("[name=new-password]")).toBeNull();
-  expect(unload()).toBe(false);
-});
-
 it("requesting a reset with a typed password changes to the read-only notice without asking", async () => {
   const resets: string[] = [];
   const { app, screen } = await mount("/", {
@@ -598,17 +570,16 @@ it("a successful autofill passkey sends the authenticated event with no unload w
 it.each(["email", "password", "new-password", "new-pin", "one-time-code"])(
   "%s input never installs the unload warning nor holds navigation",
   async (name) => {
-    const action = name.startsWith("new-");
-    const { app, screen } = await mount(
-      action ? "/account?token=synthetic&purpose=invitation" : "/",
-      {
-        login: async () => {
-          if (name === "one-time-code") throw { code: "totp.required" };
-          return { personId: "p1", offerPasskey: true };
-        },
+    const invitation = name.startsWith("new-");
+    const { app, screen } = await mount("/", {
+      login: async () => {
+        if (name === "one-time-code") throw { code: "totp.required" };
+        if (invitation) return { changeRequired: "invitation" };
+        return { personId: "p1", offerPasskey: true };
       },
-    );
-    if (!action && name !== "email") {
+    });
+    if (invitation) await openInvitation(screen);
+    else if (name !== "email") {
       await password(screen);
       if (name === "one-time-code") {
         await change(screen, "password", "synthetic password");
