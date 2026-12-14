@@ -624,11 +624,14 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   the amount has a column of its own, but the words and their order stay the same. Drawn by
   `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now, the late-send window), the Counter's list, the floor's job list, and the order
-  screen's sent and unsent rows, their opened portions, a sent dish's More sheet, and the extras in
-  the basket and Last added use it; other screens and paper still write their own forms, such as an
-  extra's `Sauce ×2` on an unsent dish's More sheet, a set menu's count in Last added and Items Pay,
-  and move to it.
+  Pass, Make now, the late-send window), the Counter's list, the floor's job list, the order
+  screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
+  parked on the Counter, the extras on the basket's rows, unsent and sent, and the extras in Last
+  added use it. On a row of identical dishes an extra's count is for one dish: a parked row of two
+  Bocadillo, each with two Cheese, reads `2 × Cheese`. Other screens and paper still write their
+  own forms and move to it: an extra's `Sauce ×2` and a picked dish's `Beer ×2` in Items Pay, the
+  extras in the bill's fallback list, Last added's count for a dish no longer offered or a set
+  menu's dish sold by the unit (`Paella ×2`), and a set menu's count in Items Pay (A1913, #5993).
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
   dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
@@ -1515,11 +1518,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   one-of-each round 13. Approved 24 Nov; 2 Dec.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
-  round 13. Approved 2 Dec. The restore waiting page's clock check is the till's Check the time
-  window (`wt-box-time-dialog`, no frame; owner, 13 Dec 2026, "reuse reuse reuse"), with the page's
-  language links inside that window at its top right while it is open, and Check again where the
-  till's correction step offers Close. The built window: owner approved landing 13 Dec 2026, 23:02
-  (A2020, #5900).
+  round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
+  the box's and this device's clocks are the till's Check the time window (`wt-box-time-dialog`, no
+  frame; owner, 13 Dec 2026, "reuse reuse reuse"). While it is open, the page's language links sit
+  inside it at its top right. Both readings show seconds, and Check again appears where the till's
+  correction step offers Close. First setup shows both readings in the venue's time zone, asks only
+  once These details are correct. is ticked when the clocks agree, and closes the window when it
+  asks for the setup password. The built window: owner approved landing 13 Dec 2026, 23:02 (A2020,
+  #5900); first setup's use: A2030 (#5988).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 
