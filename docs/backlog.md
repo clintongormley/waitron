@@ -677,8 +677,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **A1913. Remaining quantity labels.** Apply the shared format to the dish counts in Last added
   and the set menu count in Items Pay. Receipts still write their own form
-  (`0,350 kg Pescado`, `x2`); moving them changes a receipt's printed lines, so it waits for the
-  watcher's decision.
+  (`0,350 kg Pescado`, `x2`); moving them changes a receipt's printed lines and is not yet
+  decided.
 
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
