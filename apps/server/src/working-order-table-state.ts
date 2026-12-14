@@ -76,8 +76,6 @@ export interface TableParty {
    * its department's reminders off, or once the party is no longer open.
    */
   reminder: ReleaseReminder | null;
-  /** Dishes in the reminder’s group, when there is a reminder. */
-  reminderDishCount?: number;
 }
 /** Whether a party holds the table, it waits to be cleared, or it is free. */
 export type TableCondition = "free" | "held" | "needs_clearing";
@@ -472,10 +470,7 @@ async function readSeatedParties(
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
-  const reminders = await readReleaseReminders(tx, partyIds, {
-    includeNaturalDue: true,
-    includeDishCount: true,
-  });
+  const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
     tx,
     partyIds.map((partyId) => ({ partyId })),
@@ -519,7 +514,6 @@ async function readSeatedParties(
       billCount: own.filter((bill) => bill.status !== "abandoned").length,
       tableIds: [member.tableId],
       unsentDrafts: unsentDrafts.get(member.partyId)!,
-      ...(reminder?.dishCount === undefined ? {} : { reminderDishCount: reminder.dishCount }),
       reminder:
         reminder === null
           ? null

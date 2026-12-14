@@ -607,7 +607,7 @@ it.each([
         dueAt: new Date(now - 33 * 60_000).toISOString(),
       };
       const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-        tables: [seated({}, { reminder, reminderDishCount: 4 })],
+        tables: [seated({}, { reminder })],
         zones: [zone],
         tablesAnswered: true,
         handheld: width === 390,
@@ -664,7 +664,6 @@ it("shows the Fire job's course and time with no dish count or party totals", as
             courseName: "Mains",
             dueAt: new Date(now - 60_000).toISOString(),
           },
-          reminderDishCount: 4,
         },
       ),
     ],

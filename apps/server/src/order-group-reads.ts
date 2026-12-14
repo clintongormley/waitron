@@ -196,7 +196,6 @@ export interface ReleaseReminder {
 }
 interface ReleaseReminderRead extends ReleaseReminder {
   naturalDueAt?: string;
-  dishCount?: number;
 }
 interface ReminderTiming {
   warnMinutes: number | null;
@@ -279,13 +278,7 @@ function groupReminderTiming(
 export async function readReleaseReminders(
   tx: Transaction,
   partyIds: readonly string[],
-  {
-    includeNaturalDue,
-    includeDishCount,
-  }: {
-    includeNaturalDue?: boolean;
-    includeDishCount?: boolean;
-  } = {},
+  { includeNaturalDue }: { includeNaturalDue?: boolean } = {},
 ): Promise<Map<string, ReleaseReminderRead | null>> {
   const reminders = new Map<string, ReleaseReminderRead | null>(partyIds.map((id) => [id, null]));
   if (partyIds.length === 0) return reminders;
@@ -355,11 +348,6 @@ export async function readReleaseReminders(
       timingFor,
       includeNaturalDue,
     );
-    if (reminder && includeDishCount) {
-      reminder.dishCount = partyLines
-        .filter((line) => line.groupId === reminder.groupId)
-        .reduce((count, line) => count + heldDishPortions(line), 0);
-    }
     reminders.set(partyId, reminder);
   }
   return reminders;

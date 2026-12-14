@@ -120,7 +120,6 @@ export interface TableParty {
    * open.
    */
   reminder: ReleaseReminder | null;
-  reminderDishCount?: number;
 }
 /** A full-invoice customer as a merge names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
