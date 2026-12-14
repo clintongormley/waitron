@@ -251,6 +251,35 @@ describe("management account actions", () => {
       ).resolves.toBeNull();
     });
 
+    it("retires an invitation at five refused entries even after the address block ends", async () => {
+      const email = "invite-retired@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await makePending(personId);
+      vi.mocked(randomInt)
+        .mockImplementationOnce(() => 123456)
+        .mockImplementationOnce(() => 654321);
+      const issue = (at: Date) =>
+        run((tx) =>
+          issueAccountAction(tx, {
+            personId,
+            purpose: "invitation",
+            keyRing,
+            now: at,
+          }),
+        );
+      const check = (code: string, at: Date) =>
+        checkTemporaryPassword(suite.db, { email, code, keyRing, now: at });
+      const first = await issue(now);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await expect(check("000000", now)).resolves.toBeNull();
+      }
+      const afterBlock = new Date("2026-12-14T09:00:00Z");
+      await expect(check(first.code!, afterBlock)).resolves.toBeNull();
+      const fresh = await issue(afterBlock);
+      await expect(check(fresh.code!, afterBlock)).resolves.toBe("invitation");
+      await expect(redeem(email, fresh.code!, afterBlock)).resolves.toMatchObject({ personId });
+    });
+
     it("shares the Dashboard attempt limit and preserves it when a manager resends an invitation", async () => {
       const email = "invite-limit@x.com";
       const personId = await seedManager(suite.db, { email });

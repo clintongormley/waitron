@@ -559,6 +559,12 @@ async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose?: 
       .insert(passwordResetAttempts)
       .values({ emailDigest, count, expiresAt })
       .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
+    // An invitation can outlive the address block, so exhaust the outstanding proof as well.
+    if (action?.status === "pending" && count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+      await tx
+        .update(accountActions)
+        .set({ usedAt: nowIso })
+        .where(eq(accountActions.id, action.id));
     return null;
   }
   return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined, dashboardPurpose };

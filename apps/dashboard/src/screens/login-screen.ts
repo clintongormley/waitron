@@ -854,12 +854,14 @@ export class LoginScreen extends LitElement {
       }
       if (out.authenticated) {
         this.password = submittedPassword;
-        this.#offerPasskey({
+        const login: CompletedLogin = {
           personId: out.personId,
-          accountSetup: !resetByCode,
+          accountSetup: true,
           loginMethod: "password",
           rememberEmail: false,
-        });
+        };
+        if (this.continuation) this.#announceLogin(login);
+        else this.#offerPasskey(login);
       } else {
         this.offerAfterLogin = true;
         this.noticeCode = "password.reset_complete";

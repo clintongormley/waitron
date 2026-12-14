@@ -7,7 +7,6 @@ import {
   listActiveStaff,
   checkManagerPassword,
   checkTemporaryPassword,
-  foldedLoginEmail,
   loginManager,
   shouldOfferPasskey,
   queueAccountRecovery,
@@ -79,13 +78,6 @@ export function mountManagementAccountRoutes(
       }
       const { email, password, totp, recoveryCode } = body;
       if (/^[0-9]{6}$/.test(password)) {
-        try {
-          completionRateLimiter.check(foldedLoginEmail(email));
-        } catch (error) {
-          if (isAppError(error) && error.code === "account_action.rate_limited")
-            throw new AppError("password.invalid", {}, { reason: "temporary_password_throttled" });
-          throw error;
-        }
         const changeRequired = await checkTemporaryPassword(deps.db, {
           email,
           code: password,

@@ -1378,37 +1378,44 @@ describe("login-screen", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("requires a password and PIN after an invitation checks in ordinary sign-in", async () => {
-    const completeInvitationByCode = vi
-      .fn()
-      .mockResolvedValue({ personId: "p1", authenticated: true });
-    const api = stubApi({ completeInvitationByCode });
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    const loggedIn = vi.fn();
-    el.addEventListener("logged-in", loggedIn);
-    expect(el.shadowRoot!.querySelector("[data-test=have-code]")).toBeNull();
-    await openTemporaryPassword(el, "new@example.test", "invitation");
-    expect(api.login).toHaveBeenCalledExactlyOnceWith({
-      email: "new@example.test",
-      password: "012345",
-    });
-    expect(loggedIn).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("[data-test=use-password-reset-code]")).toBeNull();
-    expect(field(el, "new-password").value).toBe("");
-    expect(field(el, "new-password").getAttribute("autocomplete")).toBe("new-password");
-    input(el, "new-password", "a secure new password");
-    input(el, "new-pin", "4321");
-    pressEnter(el, "new-pin");
-    await flush(el);
-    expect(completeInvitationByCode).toHaveBeenCalledExactlyOnceWith({
-      email: "new@example.test",
-      code: "012345",
-      password: "a secure new password",
-      pin: "4321",
-    });
-    expect(el.shadowRoot!.querySelector("[data-test=skip-passkey]")).not.toBeNull();
-    expect(api.requestPasswordReset).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    "requires new credentials for an invitation (permission dialog: %s)",
+    async (continuation) => {
+      const completeInvitationByCode = vi
+        .fn()
+        .mockResolvedValue({ personId: "p1", authenticated: true });
+      const api = stubApi({ completeInvitationByCode });
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+        api,
+        continuation,
+      });
+      const loggedIn = vi.fn();
+      el.addEventListener("logged-in", loggedIn);
+      expect(el.shadowRoot!.querySelector("[data-test=have-code]")).toBeNull();
+      await openTemporaryPassword(el, "new@example.test", "invitation");
+      expect(api.login).toHaveBeenCalledExactlyOnceWith({
+        email: "new@example.test",
+        password: "012345",
+      });
+      expect(loggedIn).not.toHaveBeenCalled();
+      expect(el.shadowRoot!.querySelector("[data-test=use-password-reset-code]")).toBeNull();
+      expect(field(el, "new-password").value).toBe("");
+      expect(field(el, "new-password").getAttribute("autocomplete")).toBe("new-password");
+      input(el, "new-password", "a secure new password");
+      input(el, "new-pin", "4321");
+      pressEnter(el, "new-pin");
+      await flush(el);
+      expect(completeInvitationByCode).toHaveBeenCalledExactlyOnceWith({
+        email: "new@example.test",
+        code: "012345",
+        password: "a secure new password",
+        pin: "4321",
+      });
+      expect(loggedIn).toHaveBeenCalledTimes(continuation ? 1 : 0);
+      expect(el.shadowRoot!.querySelector("[data-test=skip-passkey]") !== null).toBe(!continuation);
+      expect(api.requestPasswordReset).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps the submitted temporary password if the Password field is edited while checking", async () => {
     const check = deferred<{ changeRequired: "password_reset" }>();

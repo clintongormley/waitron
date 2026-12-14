@@ -35,7 +35,7 @@ including the existing authenticator step for anyone enrolled. An expired Save r
 
 Preserve `apps/server/src/{password-throttle,account-rate-limit,pin-check-ahead}.ts` and `packages/identity/src/pin-throttle.ts`.
 Dashboard uses one recovery attempt count per folded email for invitation and reset, including unknown addresses. Keep the 60-second
-resend delay and stored five-try, 30-minute block. Manager resend leaves the block in force. The latest mail works once it ends.
+resend delay and stored five-try, 30-minute block. Five wrong entries retire the outstanding invitation. A manager can send a fresh one during the block and its digits work once the block ends. The sign-in check leaves the existing Save limiter available (watcher, 14 December at 17:45).
 Commit a refused attempt before returning the ordinary `password.invalid` or `pin.invalid` response. Six-digit tries do the same
 real or dummy credential hash work as ordinary sign-in, using `checkManagerPassword` or the existing PIN check. Keep valid ordinary
 sign-in available under a recovery block.

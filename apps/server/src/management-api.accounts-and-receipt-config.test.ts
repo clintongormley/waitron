@@ -179,6 +179,7 @@ function mountApp(
   log: Logger = noopLog,
   accountMailMode?: ManagementApiDeps["accountMailMode"],
   assertAccountMailPrimary?: ManagementApiDeps["assertAccountMailPrimary"],
+  accountActionRateLimiters?: ManagementApiDeps["accountActionRateLimiters"],
 ): Hono & MountedManagementApi & { flushMail(send?: MailTransport): Promise<void> } {
   const app = new Hono();
   const mounted = mountManagementApi(
@@ -192,6 +193,7 @@ function mountApp(
       origin: "http://localhost",
       accountMailMode: accountMailMode ?? (sink ? async () => "smtp" : undefined),
       assertAccountMailPrimary,
+      accountActionRateLimiters,
       passwordThrottle,
       credentialKeyRing: { current: { version: 1, key: TOTP_KEY } },
       ...(google === undefined
@@ -646,37 +648,32 @@ describe("Management API staff + session routes", () => {
   it("requests and completes a password reset without revealing unknown emails", async () => {
     const sent: Parameters<MailSink>[0][] = [];
     const { staffId } = await setupVenue();
-    const app = mountApp(async (message) => {
-      sent.push(message);
-      return "sent";
-    });
-    const unknown = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "unknown@x.com" }),
-    });
-    expect(unknown.status).toBe(202);
-    await app.settle();
+    const check = vi
+      .fn((): void => {
+        throw new AppError("account_action.rate_limited", {});
+      })
+      .mockImplementationOnce(() => {});
+    const app = mountApp(
+      async (message) => {
+        sent.push(message);
+        return "sent";
+      },
+      undefined,
+      undefined,
+      noopLog,
+      undefined,
+      undefined,
+      { completion: { check } },
+    );
+    expect((await requestReset(app, "unknown@x.com")).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(0);
 
-    const requested = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: STAFF_EMAIL }),
-    });
-    expect(requested.status).toBe(202);
-    await app.settle();
+    expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.purpose).toBe("password_reset");
-    const repeated = await app.request("/management-api/password-reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: `  ${STAFF_EMAIL.toUpperCase()}  ` }),
-    });
-    expect(repeated.status).toBe(202);
-    await app.settle();
+    expect((await requestReset(app, `  ${STAFF_EMAIL.toUpperCase()}  `)).status).toBe(202);
     await app.flushMail();
     expect(sent).toHaveLength(1);
     const code = sent[0]!.code;
@@ -800,6 +797,11 @@ describe("Management API staff + session routes", () => {
     expect(blocked.status).toBe(401);
     expect(await blocked.json()).toEqual({ error: { code: "password.invalid", params: {} } });
     expect(blocked.headers.get("set-cookie")).toBeNull();
+    const resend = await requestReset(app, STAFF_EMAIL);
+    expect(resend.status).toBe(429);
+    expect(await resend.json()).toEqual({
+      error: { code: "account_action.rate_limited", params: {} },
+    });
     await login(app, STAFF_EMAIL);
   });
 

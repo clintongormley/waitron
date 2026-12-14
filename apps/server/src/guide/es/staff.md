@@ -52,8 +52,8 @@ la persona conserva el mismo PIN.
 Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
 quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
 puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
-entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni códigos para
-restablecer la contraseña. Guarda los nombres y datos de contacto por separado.
+entrar y usar sus páginas personales. Las invitaciones y las contraseñas temporales siguen vigentes
+cuando cambias los roles. Guarda los nombres y datos de contacto por separado.
 
 Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona la contraseña temporal más reciente. Waitron limita los reenvíos de invitaciones a uno por minuto.
 
@@ -70,8 +70,10 @@ La confirmación es la misma para todas las direcciones. Introduce los seis díg
 en **Contraseña**. Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** en un
 plazo de diez minutos. Luego inicia sesión con la nueva contraseña y el código de la aplicación
 de autenticación si la usas. Tu contraseña anterior funciona hasta que guardes la nueva.
-Tras cinco contraseñas temporales incorrectas, el acceso con seis dígitos se bloquea durante
-30 minutos.
+Tras cinco intentos fallidos de inicio de sesión con seis dígitos, el servidor bloquea durante
+30 minutos el acceso con contraseña temporal y las solicitudes de otra contraseña temporal.
+Si una invitación llega a este límite, un responsable puede reenviarla. Puedes usar la nueva
+cuando termine la espera.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.
 Introduce el código de seis dígitos de tu correo, elige un PIN nuevo y vuelve a introducirlo para
