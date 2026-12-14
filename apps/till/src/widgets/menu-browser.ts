@@ -181,7 +181,6 @@ export class TillMenuBrowser extends LitElement {
 
   /** Every served menu's offers as till products, through the same diet lens as `products`. */
   @property({ attribute: false }) servedProducts: TillProduct[] = [];
-
   @property({ attribute: false }) unfilteredServedProducts?: TillProduct[];
 
   @property({ attribute: false }) store!: WorkingOrderStore;
