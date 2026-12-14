@@ -91,6 +91,21 @@ it("explains why the box cannot record a sale while its clock is unconfirmed in 
   );
 });
 
+it.each([
+  ["bill_pay.quiet_amount", "Por pagar"],
+  ["bill_pay.tendered", "Efectivo recibido"],
+  ["bill_pay.tendered_short", "O importe é inferior ao total do pagamento."],
+  ["invoice.pay_printed_on", "Imprímese en {printer}"],
+  ["invoice.pay_printed_a4", "Imprímese en A4"],
+  ["invoice.pay_emailed_to", "Envíase por correo a {address}"],
+  [
+    "bill_pay.late_not_charged",
+    "O pagamento anterior de {amount} con tarxeta non se cobrou. O importe segue por pagar.",
+  ],
+] as const)("reads the staged Galician Pay wording for %s", (key, words) => {
+  expect(t(key, "gl-ES")).toBe(words);
+});
+
 it("distinguishes this box from the main box the till follows in Galician", () => {
   expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
     "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",

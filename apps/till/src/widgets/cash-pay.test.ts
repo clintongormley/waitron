@@ -109,15 +109,15 @@ describe("CashPayHost's check of the cash chosen", () => {
       el.cash.open(undefined);
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("wt-amount-block [slot=label]")?.textContent).toBe(
-        "Por pagar",
+        t("bill_pay.quiet_amount"),
       );
       const amount = el.shadowRoot!.querySelector("[data-quiet-pay-amount]");
       expect(amount?.textContent?.replace(/\s/g, " ")).toBe("80,52 €");
       expect(el.shadowRoot!.querySelector(".cash-tiles")?.getAttribute("aria-label")).toBe(
-        "Efectivo recibido",
+        t("bill_pay.tendered"),
       );
       await typeCash(el, "50");
-      expect(el.cash.check("80.52").error).toBe("O importe é inferior ao total do pagamento.");
+      expect(el.cash.check("80.52").error).toBe(t("bill_pay.tendered_short"));
     } finally {
       setLocale(previous);
     }
