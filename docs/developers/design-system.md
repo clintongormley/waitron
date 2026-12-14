@@ -920,7 +920,9 @@ What each element sends, and what its code does not show at a glance:
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
-  `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
+  `wt-close`. When Escape asked for the close, `slideAway()` closes it now and keeps it
+  drawn, inert and no longer modal while its sheet goes, and answers a promise that settles once it
+  has gone; otherwise it answers `undefined` and does nothing. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `form-width` sets
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
@@ -1119,13 +1121,22 @@ whether a menu or sheet is open. Opened again meanwhile, it comes back from wher
 A menu open over another one's sheet gives that sheet back at once, with nothing moving; when both
 close together, the one on top slides away and the veil they share fades out.
 
+A menu the browser would close itself slides away too: after a tap outside it (the tap still lands,
+on the bar kept clear below it as anywhere), Escape pressed with focus outside it, or a window
+opening over it. `wt-row-actions` keeps its layer for the slide with `holdLayer` and
+`onWindowOpening` (`packages/ui/src/leaving-layer.ts`). A tap on the page or a window opened while a
+menu slides away ends its slide, and so does Escape unless a keypad on the screen takes it first.
+
+A dialog (a `modal` step sheet, or a `rising` panel in a `wt-dialog`) closed by Escape slides or
+fades away too. Its `wt-dialog` stops being modal at once and stays drawn, inert, while its sheet goes. A page
+that takes such a window out of the page itself calls `slideAway()` on it first, as `leavingSheet`
+does.
+
 A sheet goes at once when:
 
-- it is a dialog: a `modal` step sheet or a `rising` panel in a `wt-dialog`. A dialog kept open for
-  its slide would hold back taps on the page;
-- the browser closes the menu itself, as for a tap on the bar kept clear below it or a window opened
-  over it. A tap on the page or a window opened while a menu slides away also ends its slide, and so
-  does Escape unless a keypad on the screen takes it first;
+- it is a dialog closed by its own buttons or by its page, or by Escape once the person has pressed
+  something else after it (an answer to the page's own question, say);
+- it is a `wt-dialog` with no sliding sheet in it, by any close;
 - it is closed before its slide in has started;
 - its owner takes it out of the page without `leavingSheet`
   (`apps/till/src/widgets/leaving-sheet.ts`), or a step takes its place.

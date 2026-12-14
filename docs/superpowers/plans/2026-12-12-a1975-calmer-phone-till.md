@@ -217,7 +217,7 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
   plain box, and there is no Apple device (`docs/backlog/till.md:2348-2349`). The sheet is solid white, so its text
   reads the same whether or not the screen behind is blurred. The PR says this.
 
-**Closes that do not slide: the sheet goes at once, as today**
+**Closes that do not slide: the sheet goes at once, as today** (13 Dec: Escape and the closes the browser starts now slide; see open question 1)
 
 - Closes the browser does itself, in both browsers probed: a tap on the bar below an open menu, and a window opening
   over it. Android's Back is the same kind of close, not probed. A menu whose own row or screen leaves the page
@@ -675,7 +675,8 @@ PR 1a's, and the owner answered on 12 Dec 12:36: "Keep it (Recommended)".
    order), and a menu closed by a tap on the bar below it, by Android's Back or by a window opening over it. Every menu and every step of a menu
    slides out otherwise. Recommend: leave these. Sliding the first group out would make the page ignore taps for the
    sixth of a second it takes. **Owner, 13 Dec: those windows' own buttons still close them at once (15:15,
-   "agreed"); a menu closed by a tap on the bar slides (15:15), and so does every close by Escape (22:31). PR 1b
+   "agreed"); a menu closed by a tap on the bar slides (15:15), and so does every sheet, menu or window
+   that slid in when Escape closes it (22:31). PR 1b
    builds both.**
 2. **For the owner, with PR 1's pictures: wide panels beside their button have no drawing for motion** (the Key and
    Table details at 1024). Recommend: a 16 px move from the button's side with a fade, not a full slide.
