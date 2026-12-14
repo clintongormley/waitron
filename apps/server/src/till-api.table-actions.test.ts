@@ -25,6 +25,9 @@ import { numbersOf } from "./testing/bill-identities.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { createServiceZone } from "@waitron/venue-service";
+import { reopenInPlace, written } from "./testing/split-after-print-fixture.js";
 import { mountTillApi } from "./till-api.js";
 import { decimal } from "@waitron/shared";
 
@@ -2176,5 +2179,126 @@ describe("A803 split: the panel's read", () => {
     const notPassive = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
     expect(notPassive.status).toBe(200);
     expect(await lastSeen()).not.toBe(longAgo);
+  });
+});
+
+describe("a party holding a bill reopened in place", () => {
+  /** A seated party whose printed bill was reopened in place. */
+  async function reopened(...names: string[]) {
+    const party = await seatedWith(venue, ...names);
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    const answer = await reopenInPlace(venue, party.tabId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return party;
+  }
+
+  /** What a refused table action must leave as it was: the parties' revisions and tables too. */
+  function state(...partyIds: string[]) {
+    return {
+      written: written(venue),
+      parties: partyIds.map((id) => ({ revision: revisionOf(id), tables: tablesOf(id) })),
+    };
+  }
+
+  async function expectReopenedRefusal(
+    billId: string,
+    partyIds: string[],
+    act: () => Promise<{ status: number; json: Record<string, unknown> }>,
+  ) {
+    const before = state(...partyIds);
+    const answer = await act();
+    expect({ status: answer.status, json: answer.json }).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: billId } },
+    });
+    expect(state(...partyIds)).toEqual(before);
+    expect(await statusOf(venue, billId)).toBe("open");
+  }
+
+  it("Move bill to another table is refused", async () => {
+    const anna = await reopened("Small beer");
+    const lewis = await seatedWith(venue, "Octopus");
+    await expectReopenedRefusal(anna.tabId, [anna.partyId, lewis.partyId], () =>
+      post(`/api/bills/${anna.tabId}/move`, {
+        partyId: anna.partyId,
+        expectedPartyRevision: revisionOf(anna.partyId),
+        to: { tableId: lewis.tableId },
+        otherPartyId: lewis.partyId,
+        expectedOtherPartyRevision: revisionOf(lewis.partyId),
+      }),
+    );
+  });
+
+  it("Split a table taking the reopened bill is refused", async () => {
+    const anna = await reopened("Small beer");
+    const second = await freeTable();
+    const joined = await post(`/api/parties/${anna.partyId}/join`, {
+      tableId: second,
+      expectedPartyRevision: revisionOf(anna.partyId),
+    });
+    expect(joined.status, JSON.stringify(joined.json)).toBe(200);
+    await expectReopenedRefusal(anna.tabId, [anna.partyId], () =>
+      post(`/api/parties/${anna.partyId}/split-table`, {
+        tableId: second,
+        selection: { wholeBillIds: [anna.tabId], loose: [] },
+        expectedPartyRevision: revisionOf(anna.partyId),
+      }),
+    );
+  });
+
+  it("Move guests onto a seated table is refused", async () => {
+    const anna = await reopened("Small beer");
+    const lewis = await seatedWith(venue, "Octopus");
+    await expectReopenedRefusal(anna.tabId, [anna.partyId, lewis.partyId], () =>
+      post(`/api/parties/${anna.partyId}/move`, {
+        toTableId: lewis.tableId,
+        expectedPartyRevision: revisionOf(anna.partyId),
+        otherPartyId: lewis.partyId,
+        expectedOtherPartyRevision: revisionOf(lewis.partyId),
+      }),
+    );
+  });
+
+  it("Join tables with the reopened bill's table is refused", async () => {
+    const anna = await seatedWith(venue, "Octopus");
+    const lewis = await reopened("Small beer");
+    await expectReopenedRefusal(lewis.tabId, [anna.partyId, lewis.partyId], () =>
+      post(`/api/parties/${anna.partyId}/join`, {
+        tableId: lewis.tableId,
+        expectedPartyRevision: revisionOf(anna.partyId),
+        otherPartyId: lewis.partyId,
+        expectedOtherPartyRevision: revisionOf(lewis.partyId),
+      }),
+    );
+  });
+
+  it("Move guests to a free table in another zone is refused", async () => {
+    const anna = await reopened("Small beer");
+    const { id: tableId } = await withTransaction(venue.db, async (tx) =>
+      createTable(tx, {
+        label: `Mesa ${randomUUID().slice(0, 8)}`,
+        zoneId: (
+          await createServiceZone(tx, {
+            name: `Terraza ${randomUUID().slice(0, 8)}`,
+            departmentId: venue.db.all<{ id: string }>(
+              sql`select department_id as id from floor_zones where id = ${venue.zoneId}`,
+            )[0]!.id,
+            orderStart: "table",
+          })
+        ).id,
+      }),
+    );
+    await expectReopenedRefusal(anna.tabId, [anna.partyId], () =>
+      post(`/api/parties/${anna.partyId}/move`, {
+        toTableId: tableId,
+        expectedPartyRevision: revisionOf(anna.partyId),
+        otherPartyId: null,
+      }),
+    );
   });
 });
