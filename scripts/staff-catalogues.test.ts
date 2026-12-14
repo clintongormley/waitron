@@ -658,6 +658,16 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates Hardware help in %s", (locale) 
   checkWords(tillHelpEnglish, { [key]: text });
 });
 
+it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
+  const locale = "ca-ES-valencia";
+  expect(tillText("equipment.scan_not_available", locale)).toBe(
+    "Este equipament no està disponible en este dispositiu.",
+  );
+  expect(tillText("equipment.free_to_choose", locale)).toBe("Disponible per a triar");
+  expect(tillText("device_sheet.caption", locale)).toContain("repetix si cal");
+  expect(tillHelpText("help.more.equipment", locale)).toContain("imprimix este dispositiu");
+});
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
