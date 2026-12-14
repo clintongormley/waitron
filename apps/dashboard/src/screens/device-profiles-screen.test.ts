@@ -5230,3 +5230,125 @@ describe("the editor's message in a short scroller", () => {
     expect(save.top - message.bottom).toBeLessThan(save.height);
   });
 });
+
+describe("the Printers and card readers tab draws each list the same way in every state", () => {
+  const never = () => vi.fn().mockReturnValue(new Promise<Printer[]>(() => {}));
+  const toEquipment = async (api: DashboardApi) => {
+    const el = await mount(api);
+    await openNewProfile(el);
+    await flush(el);
+    await selectProfileTab(el, "equipment");
+    await flush(el);
+    return el;
+  };
+  const loadingView = (el: DeviceProfilesScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=printers-loading]");
+  /** The nearest element round `inner` that draws an outline. */
+  const frameOf = (inner: Element) => {
+    for (let node: Element | null = inner; node; node = node.parentElement)
+      if (getComputedStyle(node).borderTopWidth !== "0px") return node;
+    return null;
+  };
+  const filledFrame = async () => {
+    const el = await toEquipment(
+      stubApi({
+        listPrinters: vi
+          .fn()
+          .mockResolvedValue([
+            { id: "pr1", name: "Bar", active: true, hasCashDrawer: false } as Printer,
+          ]),
+      }),
+    );
+    await vi.waitFor(() => expect(profilePrinterTable(el)).not.toBeNull());
+    const table = profilePrinterTable(el)!;
+    await table.updateComplete;
+    const frame = table.shadowRoot!.querySelector(".scroll")!;
+    const style = getComputedStyle(frame);
+    const { left, width } = frame.getBoundingClientRect();
+    const look = {
+      border: style.borderTopWidth,
+      colour: style.borderTopColor,
+      radius: style.borderTopLeftRadius,
+      background: getComputedStyle(table.shadowRoot!.querySelector("table")!).backgroundColor,
+      left,
+      width,
+    };
+    cleanupWidgets();
+    return look;
+  };
+  const looksLike = (frame: Element | null, filled: Awaited<ReturnType<typeof filledFrame>>) => {
+    expect(frame).not.toBeNull();
+    const style = getComputedStyle(frame!);
+    const { left, width } = frame!.getBoundingClientRect();
+    expect({
+      border: style.borderTopWidth,
+      colour: style.borderTopColor,
+      radius: style.borderTopLeftRadius,
+      background: style.backgroundColor,
+    }).toEqual({
+      border: filled.border,
+      colour: filled.colour,
+      radius: filled.radius,
+      background: filled.background,
+    });
+    expect(left).toBeCloseTo(filled.left);
+    expect(width).toBeCloseTo(filled.width);
+  };
+  const within = (inner: Element, frame: Element) => {
+    const box = inner.getBoundingClientRect();
+    const outer = frame.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(frame).borderLeftWidth);
+    expect(box.left).toBeGreaterThanOrEqual(outer.left + border - 0.5);
+    expect(box.right).toBeLessThanOrEqual(outer.right - border + 0.5);
+    expect(box.top).toBeGreaterThanOrEqual(outer.top + border - 0.5);
+    expect(box.bottom).toBeLessThanOrEqual(outer.bottom - border + 0.5);
+  };
+
+  it("keeps the Printers heading above the grey shapes while the printers load", async () => {
+    const el = await toEquipment(stubApi({ listPrinters: never() }));
+    await expect.poll(() => loadingView(el)?.querySelector("wt-placeholder")).not.toBeNull();
+    const heading = [...el.shadowRoot!.querySelectorAll(".equipment-heading")].find(
+      (node) => node.textContent!.trim() === t("nav.printers"),
+    );
+    expect(heading).toBeDefined();
+    expect(
+      heading!.compareDocumentPosition(loadingView(el)!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws the grey shapes, and later the waiting strip, inside a frame like the filled list's", async () => {
+    const filled = await filledFrame();
+    const el = await toEquipment(stubApi({ listPrinters: never() }));
+    await expect.poll(() => loadingView(el)?.querySelector("wt-placeholder")).not.toBeNull();
+    const frame = frameOf(loadingView(el)!.querySelector("wt-placeholder")!)!;
+    looksLike(frame, filled);
+    for (const shape of loadingView(el)!.querySelectorAll("wt-placeholder")) within(shape, frame);
+    await expect
+      .poll(() => loadingView(el)!.querySelector('[data-stage="waiting"]'), { timeout: 10_000 })
+      .not.toBeNull();
+    within(loadingView(el)!.querySelector('[data-stage="waiting"]')!, frame);
+  }, 20_000);
+
+  it("says there are no printers yet inside a frame like the filled list's", async () => {
+    const filled = await filledFrame();
+    const el = await toEquipment(stubApi());
+    const sentence = () =>
+      el.shadowRoot!.querySelector("[data-test=no-printers] .empty-read-message");
+    await vi.waitFor(() => expect(sentence()).not.toBeNull());
+    expect(sentence()!.textContent!.trim()).toBe(t("printers.no_printers"));
+    const frame = frameOf(sentence()!)!;
+    looksLike(frame, filled);
+    within(sentence()!, frame);
+  });
+
+  it("says there are no card readers as the shared empty sentence, unframed like the switches", async () => {
+    const el = await toEquipment(stubApi());
+    const sentence = () =>
+      el.shadowRoot!.querySelector("[data-test=no-profile-readers] .empty-read-message");
+    await vi.waitFor(() => expect(sentence()).not.toBeNull());
+    expect(sentence()!.textContent!.trim()).toBe(t("device_profiles.readers_empty"));
+    const form = el.shadowRoot!.querySelector("[data-test=editor-form]")!;
+    for (let node = sentence(); node && node !== form; node = node.parentElement)
+      expect(getComputedStyle(node).borderTopWidth).toBe("0px");
+  });
+});

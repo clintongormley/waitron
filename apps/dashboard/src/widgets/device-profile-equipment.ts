@@ -8,6 +8,7 @@ import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
+import { FirstListRead } from "./first-list-read.js";
 import type { DashboardQueries } from "../api/query-controller.js";
 import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 
@@ -146,6 +147,7 @@ interface PrinterListsProps<L extends PrinterList> extends PrinterListState {
 
 export const profileEquipmentStyles = css`
   ${emptyReadMessageStyles}
+  ${FirstListRead.insideCardStyles}
   @media (width > 768px) {
     wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
       display: flex;
@@ -205,7 +207,18 @@ export const profileEquipmentStyles = css`
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
   }
-  [data-test="printer-assignments"] {
+  .printer-frame:has(.first-content-read, .empty-read-message) {
+    padding: var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface);
+  }
+  [data-test="no-profile-readers"] {
+    display: grid;
+    justify-items: center;
+  }
+  [data-test="printer-assignments"],
+  .printer-frame {
     inline-size: max-content;
     min-inline-size: min(100%, var(--wt-modal-standard-width));
     max-inline-size: 100%;
@@ -336,8 +349,10 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   const { reading, readFailed, rows, lists } = props;
   // The failed read is the form's bottom message.
   if (rows.length === 0 && readFailed && !reading) return nothing;
-  if (printerListLoading(props)) return props.loadingView;
   const title = t("nav.printers");
+  if (printerListLoading(props))
+    return html`<h2 class="equipment-heading">${title}</h2>
+      <div class="printer-frame">${props.loadingView}</div>`;
   const compare = createLabelComparator(currentLocale());
   const byName = [...rows].sort((a, b) => compare(a.name, b.name));
   const columns: DataTableColumn<PrinterAssignmentRow>[] = [
@@ -358,7 +373,9 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   return html`<h2 class="equipment-heading">${title}</h2>
     ${
       rows.length === 0
-        ? html`<div data-test="no-printers">${emptyReadMessage(t("printers.no_printers"))}</div>`
+        ? html`<div class="printer-frame" data-test="no-printers">
+            ${emptyReadMessage(t("printers.no_printers"))}
+          </div>`
         : html`<p class="hint" data-test="printer-jobs-hint">
               ${t("device_profiles.printer_jobs_hint")}
             </p>
@@ -388,10 +405,10 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
 
 export function renderEmptyProfileReaders(canOpen: boolean): TemplateResult {
   return html`<h2 class="equipment-heading">${t("device_profiles.card_readers")}</h2>
-    <p class="hint" data-test="no-profile-readers">
-      ${t("device_profiles.readers_empty")}
+    <div data-test="no-profile-readers">
+      ${emptyReadMessage(t("device_profiles.readers_empty"))}
       ${canOpen ? html`<a href="/payments">${t("device_profiles.readers_empty_link")}</a>` : nothing}
-    </p>`;
+    </div>`;
 }
 
 export function renderDeviceProfileReaders({
