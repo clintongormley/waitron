@@ -129,12 +129,14 @@ describe("till-equipment-dialog", () => {
   it.each([
     ["en", "This device's hardware"],
     ["es", es["equipment.title"]],
+    ["ca-ES", "Equipament d’aquest dispositiu"],
+    ["ca-ES-valencia", "Equipament d’este dispositiu"],
   ] as const)("names this device's hardware in the window (%s)", async (locale, title) => {
     setLocale(locale);
     await mountDialog();
     const heading = page.getByRole("heading", { name: title, exact: true });
     await expect.element(heading).toBeVisible();
-    await expect.element(heading).toHaveTextContent(/hardware/i);
+    await expect.element(heading).toHaveTextContent(title);
   });
 
   it("shows the equipment roles in the order staff use them", async () => {

@@ -256,6 +256,22 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+function tillHardware(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(equipment\.(?!option_a4$)|device_sheet\.)/.test(key),
+    ),
+  );
+}
+
+const tillHardwareCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(device\.(binding_invalid|equipment_held)|printer\.not_found|reader\.(not_found|payment_in_progress))$/.test(
+      code,
+    ),
+  ),
+);
+
 function tillDiscounts(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
@@ -635,6 +651,44 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"])("translates Hardware help in %s", (locale) => {
+  const key = "help.more.equipment";
+  const text = tillHelpText(key, locale);
+  expect(text).not.toBe(tillHelpEnglish[key]);
+  checkWords(tillHelpEnglish, { [key]: text });
+});
+
+it.each([
+  ["en", "its sticker"],
+  ["es-ES", "su pegatina"],
+] as const)(
+  "calls the scannable sticker by the same name in Hardware help in %s",
+  (locale, term) => {
+    expect(tillHelpText("help.more.equipment", locale)).toContain(term);
+  },
+);
+
+it.each([
+  ["ca-ES", "torni"],
+  ["ca-ES-valencia", "torne"],
+] as const)("describes switched-off Hardware as deactivated in %s", (locale, reactivate) => {
+  expect(tillText("equipment.printer_switched_off", locale)).toContain("està desactivada");
+  expect(tillText("equipment.switched_off", locale)).toContain("està desactivat");
+  expect(tillText("pay_equipment.printer_switched_off", locale)).toContain(
+    `està desactivada. El tiquet s’imprimirà quan la impressora es ${reactivate} a activar.`,
+  );
+});
+
+it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
+  const locale = "ca-ES-valencia";
+  expect(tillText("equipment.scan_not_available", locale)).toBe(
+    "L’equipament no està disponible en este dispositiu.",
+  );
+  expect(tillText("equipment.free_to_choose", locale)).toBe("Disponible per a triar");
+  expect(tillText("device_sheet.caption", locale)).toContain("repetix si cal");
+  expect(tillHelpText("help.more.equipment", locale)).toContain("imprimix este dispositiu");
+});
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
@@ -899,6 +953,18 @@ const topics: {
     english: localizedCodeText(tillCounterChangeCodes, "en"),
     base: localizedCodeText(tillCounterChangeCodes, "ca-ES"),
     overrides: localizedCodeText(tillCounterChangeCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till Hardware",
+    english: tillHardware(tillEnglish),
+    base: tillHardware(tillCatalogues["ca-ES"]),
+    overrides: tillHardware(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till Hardware refusals",
+    english: localizedCodeText(tillHardwareCodes, "en"),
+    base: localizedCodeText(tillHardwareCodes, "ca-ES"),
+    overrides: localizedCodeText(tillHardwareCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till Counter and kitchen",

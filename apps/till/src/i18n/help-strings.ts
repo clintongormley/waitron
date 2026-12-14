@@ -34,7 +34,7 @@ export const helpEn = {
   "help.more.profile":
     "Switches this device to another profile it is approved for. Park or clear the order in progress first.",
   "help.more.equipment":
-    "Chooses what this device prints receipts, payment slips and invoices on, which card reader it uses and which cash drawer it opens. Pick each from the list; a printer or card reader can also be scanned by its label.",
+    "Chooses what this device prints receipts, payment slips and invoices on, which card reader it uses and which cash drawer it opens. Pick each from the list; a printer or card reader can also be scanned by its sticker.",
   "help.more.transfers":
     "Asks another department to take over the current tab, and shows the tabs other departments send you to accept or decline. Your department stays responsible for a tab until the other accepts it.",
   "help.kitchen.card":
@@ -85,7 +85,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.more.profile":
     "Cambia este dispositivo a otro perfil para el que está aprobado. Antes, aparca o vacía el pedido en curso.",
   "help.more.equipment":
-    "Elige dónde imprime este dispositivo los tickets, los justificantes de pago y las facturas, qué lector de tarjetas usa y qué cajón abre. Elige cada uno de la lista; una impresora o un lector de tarjetas también se puede escanear por su etiqueta.",
+    "Elige dónde imprime este dispositivo los tickets, los justificantes de pago y las facturas, qué lector de tarjetas usa y qué cajón abre. Elige cada uno de la lista; una impresora o un lector de tarjetas también se puede escanear por su pegatina.",
   "help.more.transfers":
     "Pide a otro departamento que se haga cargo de la cuenta actual y muestra las cuentas que otros departamentos te envían para aceptarlas o rechazarlas. Tu departamento sigue siendo responsable hasta que el otro la acepte.",
   "help.kitchen.card":
@@ -122,6 +122,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Toca un plat per afegir-lo. Mantén-lo premut o prem Maj+F10 per veure’n abans els al·lèrgens i les dietes. La cerca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
       "Envia tramet tots els plats nous que poden sortir. Els plats en espera no es preparen fins que toques «Envia ara». Mantén premut un plat per seleccionar-lo i poder enviar, moure o treure només els plats seleccionats.",
+    "help.more.equipment":
+      "Tria on imprimeix aquest dispositiu els tiquets, els justificants de pagament i les factures, quin lector de targetes fa servir i quin calaix obre. Pots triar de la llista o escanejar l’adhesiu d’una impressora o d’un lector de targetes.",
     "help.kitchen.card":
       "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per avançar-lo un pas o la capçalera per passar tota la targeta a la columna següent. Toca «Desfés» per tornar un plat a «En preparació». A la columna «A punt», toca el plat. A «Tota la comanda», quan toques un plat, es mouen junts. Una vora discontínua indica que la comanda és en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a vermell.",
     "help.kitchen.cards_part": "Targetes",
@@ -166,6 +168,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Toca un plat per a afegir-lo. Mantín-lo premut o prem Maj+F10 per a vore’n abans els al·lèrgens i les dietes. La busca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
       "Envia tramet tots els plats nous que poden eixir. Els plats en espera no es preparen fins que toques «Envia ara». Mantín premut un plat per a seleccionar-lo i poder enviar, moure o traure només els plats seleccionats.",
+    "help.more.equipment":
+      "Tria on imprimix este dispositiu els tiquets, els justificants de pagament i les factures, quin lector de targetes fa servir i quin calaix obri. Pots triar de la llista o escanejar l’adhesiu d’una impressora o d’un lector de targetes.",
     "help.kitchen.card":
       "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per a avançar-lo un pas o la capçalera per a passar tota la targeta a la columna següent. Toca «Desfés» per a tornar un plat a «En preparació». En la columna «A punt», toca el plat. En «Tota la comanda», quan toques un plat, es mouen junts. Una vora discontínua indica que la comanda està en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a roig.",
     "help.kitchen.columns":
