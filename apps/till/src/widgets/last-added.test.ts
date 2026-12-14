@@ -3,7 +3,11 @@ import { commands, page, userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
+import type { HeldOrder } from "../api/orders-api.js";
+import { fromDraftLine, toDraftLineInput } from "../state/draft-lines.js";
+import { basketLinesOf } from "../state/held-order.js";
 import { TillLastAdded } from "./last-added.js";
+import { productUnit } from "./product-name.js";
 import { allergenLabel } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
@@ -100,27 +104,77 @@ const nameText = (el: TillLastAdded) => {
   for (const child of [...name.children]) child.remove();
   return name.textContent!.trim();
 };
-async function mountNotOffered(quantity: string) {
+/** The dish just added, saved to the draft, then read back from it once the menu no longer offers
+ * it: the draft rebuilds it with no name and an unknown unit. */
+async function mountUnofferedDraftDish(quantity: string) {
   const store = new WorkingOrderStore();
-  const unknownUnit = {
-    id: "",
-    staffName: "",
-    staffAbbreviation: "",
-    name: {},
-    abbreviation: {},
-    precision: 3,
-    hardwareUnit: null,
-  };
-  store.addProduct({ ...dish, unit: unknownUnit }, quantity);
-  store.lines[0]!.notOffered = true;
+  store.addProduct(dish, quantity);
+  const added = store.lines[0]!;
+  added.draftLineId = "dl-soup";
+  const reread = fromDraftLine(
+    { ...toDraftLineInput(added), id: "dl-soup", unavailable: false },
+    new Map(),
+  );
+  store.loadFrom(store.id, [reread]);
+  expect(store.lastAdded).toBe(reread);
+  expect(reread.product.name).toBe("");
   const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
   return el;
 }
 it.each([
-  ["2", "2 × Staff soup"],
-  ["1", "Staff soup"],
-])("A1913 a dish no longer offered, %s of it, reads %s in Last added", async (quantity, text) => {
-  expect(nameText(await mountNotOffered(quantity))).toBe(text);
+  ["2", "2 × Not offered now"],
+  ["1", "Not offered now"],
+])(
+  "A1913 a draft dish no longer offered, its unit unknown, %s of it, reads %s in Last added",
+  async (quantity, text) => {
+    expect(nameText(await mountUnofferedDraftDish(quantity))).toBe(text);
+  },
+);
+it("A1913 a weighed dish no longer offered, read back from a held order, keeps its amount and unit", async () => {
+  const pulpo: TillProduct = {
+    ...dish,
+    id: "pulpo",
+    menuItemId: "offer-pulpo",
+    name: "Pulpo",
+    pricingUnit: "weight",
+    unit: productUnit({ pricingUnit: "weight" }),
+  };
+  const store = new WorkingOrderStore();
+  store.addProduct(pulpo, "0.5");
+  store.lines[0]!.workingOrderLineId = "wol-pulpo";
+  const held: HeldOrder = {
+    id: store.id,
+    zoneId: null,
+    expectedEdit: null,
+    kitchenNote: { scope: { workingOrderId: store.id }, note: null, revision: 0, ownerRevision: 0 },
+    orderNumber: 5,
+    label: null,
+    revision: 1,
+    total: "9.00",
+    invoiceType: "F2",
+    dining: "eat_in",
+    diningChoice: "none",
+    discounts: [],
+    lines: [
+      {
+        menuItemId: "offer-pulpo",
+        workingOrderLineId: "wol-pulpo",
+        quantity: "0.500",
+        product: pulpo,
+      },
+    ],
+  };
+  const { lines } = basketLinesOf(held, null, [], () => undefined);
+  store.loadFrom(store.id, lines);
+  expect(store.lastAdded).toBe(lines[0]);
+  expect(lines[0]!.notOffered).toBe(true);
+  const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
+  expect(nameText(el)).toBe("0.5 kg Pulpo");
+});
+it("A1913 a dish sold by the unit, with its stepper drawn, reads its name alone", async () => {
+  const { el } = await mount("2");
+  expect(nameText(el)).toBe("Staff soup");
+  expect(await lastAddedCount(el.shadowRoot!)).toBe("2");
 });
 it("A1913 a set menu's dish sold by the unit reads by the shared form in Last added", async () => {
   const { el, store } = await mount("1");
