@@ -2238,6 +2238,23 @@ describe("login-screen: password reset by email", () => {
     expect(field(el, "password").value).toBe("");
     expect(field(el, "password").error).toBe("");
     expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).not.toBeNull();
+  });
+
+  it("draws a refusal that keeps the new password form 16 px under the field and 12 px above Save", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({
+        completePasswordResetByCode: vi
+          .fn()
+          .mockRejectedValue({ code: "account_action.rate_limited" }),
+      }),
+    });
+    await openTemporaryPassword(el);
+    input(el, "new-password", "a replacement password");
+    input(el, "repeat-password", "a replacement password");
+    click(el, "save-reset-password");
+    await flush(el);
+    expect(await bottomOf(el)).toBe(codeMessage("account_action.rate_limited"));
     const line = (await bottomMessageOf(el))!.getBoundingClientRect();
     const save = el.shadowRoot!.querySelector("[data-test=save-reset-password]")!;
     expect(line.top - field(el, "repeat-password").getBoundingClientRect().bottom).toBe(16);
