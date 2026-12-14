@@ -16,7 +16,10 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLevel, DiagnosticsLog, Verbosity } from "../api/servers-api.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 
 const POLL_MS = 1500;
