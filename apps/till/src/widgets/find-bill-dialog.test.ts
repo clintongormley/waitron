@@ -97,7 +97,7 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
-  it("marks where a refusal makes room: one block holding the summary and the slip button with no action rows, else the action rows alone", async () => {
+  it("marks where a refusal makes room: an empty block below the summary and the slip button with no action rows, else the action rows alone", async () => {
     const plain = await mount();
     plain.paymentSlip = { print: () => {} };
     await plain.updateComplete;
@@ -105,8 +105,11 @@ describe("Find a bill", () => {
     expect(root.querySelector(".actions")).toBeNull();
     const marked = [...root.querySelectorAll("[data-refusal-steps]")];
     expect(marked).toHaveLength(1);
-    expect(marked[0]!.contains(root.querySelector(".summary"))).toBe(true);
-    expect(marked[0]!.contains(root.querySelector("[data-print-payment-slip]"))).toBe(true);
+    expect(marked[0]!.childElementCount).toBe(0);
+    for (const above of [".summary", "[data-print-payment-slip]"])
+      expect(root.querySelector(above)!.compareDocumentPosition(marked[0]!), above).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
     cleanupWidgets();
     const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
     const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
@@ -115,6 +118,28 @@ describe("Find a bill", () => {
       withActions.querySelector(".actions"),
     ]);
   });
+
+  it.each([false, true])(
+    "at 390 px wide with no refusal, the slip offered: %s, sets the buttons one gap below the bill",
+    async (slip) => {
+      await pageAt(390, 844);
+      try {
+        const el = await mount();
+        if (slip) el.paymentSlip = { print: () => {} };
+        await el.updateComplete;
+        const root = el.shadowRoot!;
+        const last = root.querySelector(slip ? "[data-print-payment-slip]" : ".summary")!;
+        const gap = parseFloat(getComputedStyle(root.querySelector(".body")!).rowGap);
+        expect(gap).toBeGreaterThan(0);
+        expect(
+          root.querySelector("wt-form-actions")!.getBoundingClientRect().top -
+            last.getBoundingClientRect().bottom,
+        ).toBeCloseTo(gap, 1);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
 
   it("hides Defer payment while a payment of the bill is unanswered", async () => {
     const deferred = {

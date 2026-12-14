@@ -62,6 +62,10 @@ function* footRefusals(root: ParentNode): Generator<HTMLElementTagNameMap["till-
   }
 }
 
+/** Whether any box in `window`'s foot shows. */
+export const footRefusalShown = (window: Element): boolean =>
+  [...footRefusals(window)].some((box) => !box.hidden);
+
 /** The box a window's foot shows, once it has been placed. */
 export async function shownFootRefusal(
   window: Element,

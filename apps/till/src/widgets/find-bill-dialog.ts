@@ -49,13 +49,10 @@ export class TillFindBillDialog extends LitElement {
     tablePickerStyles,
     paymentSlipStyles,
     css`
-      .body,
-      .bill {
+      .body {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
-      }
-      .body {
         width: min(
           var(--wt-form-max-width),
           calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
@@ -67,6 +64,10 @@ export class TillFindBillDialog extends LitElement {
       }
       wt-dialog[data-behind-pay]::part(dialog) {
         opacity: 0;
+      }
+      /* Empty: it takes back the gap before it, so it moves nothing while no refusal shows. */
+      .room {
+        margin-block-start: calc(-1 * var(--wt-space-4));
       }
       .summary {
         display: flex;
@@ -271,19 +272,18 @@ export class TillFindBillDialog extends LitElement {
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
     const reopen = bill.reopenElsewhere !== undefined && !this.unconfirmed;
     const actions = saleId !== undefined || deferred || reopen;
-    // A refusal box makes room only under the first `data-refusal-steps`, so only one is marked.
+    // A press inside a `data-refusal-steps` brings back a closed refusal, and printing a slip retries
+    // nothing, so with no action rows the room is made under an empty mark below the slip.
     return html`<div class="body">
-      <div class="bill" ?data-refusal-steps=${!actions}>
-        <div class="summary">
-          <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
-          ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
-          ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
-        </div>
-        ${paymentSlipButton(this.paymentSlip)}
+      <div class="summary">
+        <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
+        ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
+        ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
+      ${paymentSlipButton(this.paymentSlip)}
       ${
         !actions
-          ? nothing
+          ? html`<div class="room" data-refusal-steps></div>`
           : html`<div class="actions" data-refusal-steps>
               ${
                 saleId === undefined

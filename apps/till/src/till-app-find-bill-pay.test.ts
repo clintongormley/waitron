@@ -60,7 +60,11 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
+import {
+  closeRefusalBox,
+  footRefusalShown,
+  shownFootRefusal,
+} from "./widgets/refusal-box.test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -2341,7 +2345,11 @@ it("a reader payment the box takes for less than the bill owes offers its paymen
   await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-52", "part"));
 });
 
-it("at 390×844 a second reader payment left unanswered after a part payment keeps the bill's lines and its payment slip clear of the refusal's box", async () => {
+/** At 390×844, a part card payment, then a second one the reader leaves unanswered, so the window
+ * shows `find_bill.reader_unanswered` with its payment slip offered. */
+async function unansweredAfterPart(
+  printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" }),
+) {
   await pageAt(390, 844);
   onTestFinished(resetPage);
   const { el } = await findBill(
@@ -2357,6 +2365,7 @@ it("at 390×844 a second reader payment left unanswered after a part payment kee
     {},
     {
       smallScreen: true,
+      printPaymentSlip,
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
       }),
@@ -2373,6 +2382,11 @@ it("at 390×844 a second reader payment left unanswered after a part payment kee
   emit(again, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   await vi.waitFor(() => expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered"));
+  return { el, root };
+}
+
+it("at 390×844 a second reader payment left unanswered after a part payment keeps the bill's lines and its payment slip clear of the refusal's box", async () => {
+  const { el, root } = await unansweredAfterPart();
 
   const box = await shownFootRefusal(windowOf(el)!);
   const top = box.getBoundingClientRect().top;
@@ -2381,6 +2395,21 @@ it("at 390×844 a second reader payment left unanswered after a part payment kee
       top - root().querySelector(shown)!.getBoundingClientRect().bottom,
       shown,
     ).toBeGreaterThanOrEqual(15.5);
+});
+
+it("printing the payment slip does not bring back a reader refusal closed with ✕, the window having no action rows", async () => {
+  const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
+  const { el, root } = await unansweredAfterPart(printPaymentSlip);
+  expect(root().querySelector(".actions")).toBeNull();
+  await shownFootRefusal(windowOf(el)!);
+  await closeRefusalBox();
+
+  await userEvent.click(root().querySelector<HTMLElement>("[data-print-payment-slip]")!);
+  await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-52", "part"));
+  for (let at = 0; at < 10; at += 1) await new Promise(requestAnimationFrame);
+
+  expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
+  expect(footRefusalShown(windowOf(el)!)).toBe(false);
 });
 
 it("Cash refused for unsent dishes on a bill named Lucy says so on Pay by that name", async () => {
