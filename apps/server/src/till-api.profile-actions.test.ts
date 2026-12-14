@@ -794,8 +794,15 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "device cookie (source)",
     actions: [],
     basis:
-      "The lock screen proves the device for PIN sign-in and the visit roster. Only operator sign-in checks admission.",
-    routes: ["POST /api/session", "POST /api/session/visit", "GET /api/session/visit/staff"],
+      "The lock screen proves the device for PIN sign-in, recovery and the visit roster. Only operator sign-in checks admission. till-api.session-pin.test.ts.",
+    routes: [
+      "POST /api/session",
+      "POST /api/session/visit",
+      "GET /api/session/visit/staff",
+      "POST /api/session/pin-recovery/request",
+      "POST /api/session/pin-recovery/check",
+      "POST /api/session/pin-recovery/complete",
+    ],
   },
   {
     proof: "device cookie (source)",

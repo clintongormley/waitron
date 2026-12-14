@@ -18,7 +18,12 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { verifyPassword, webauthnCredentials, startManagementSession } from "@waitron/identity";
+import {
+  queueAccountMail,
+  verifyPassword,
+  webauthnCredentials,
+  startManagementSession,
+} from "@waitron/identity";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { openBreakGlassVenue, runBreakGlassReset } from "./break-glass-command.js";
@@ -189,6 +194,17 @@ describe("runBreakGlassReset (SQLite venue directory)", () => {
     const { verifyPin } = await import("@waitron/identity");
     expect(await verifyPin("9999", after)).toBe(true);
     expect(await verifyPin("1234", after)).toBe(false);
+  });
+
+  it("cancels a queued code when the emergency reset sets a PIN", async () => {
+    const { adminId } = await setupVenue();
+    await withTransaction(suite.db, (tx) =>
+      queueAccountMail(tx, { personId: adminId, purpose: "pin_recovery" }),
+    );
+    expect((await run({ ...baseEnv(), WAITRON_BREAKGLASS_PIN: "9999" })).code).toBe(0);
+    expect(suite.db.get(sql`select status from outgoing_mail where person_id=${adminId}`)).toEqual({
+      status: "cancelled",
+    });
   });
 
   it("reactivates a suspended admin (status → active)", async () => {

@@ -8,6 +8,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   completeAccountAction,
   completePasswordResetByCode,
+  completePinRecoveryByCode,
+  checkPinRecoveryCode,
+  hashPin,
+  replacePersonPin,
+  type AccountActionPurpose,
   queueAccountMail,
   saveOwnProfile,
   startManagementSession,
@@ -67,9 +72,7 @@ describe("account mail owner", () => {
       },
     };
   });
-  const queue = async (
-    purpose: "password_reset" | "invitation" | "email_change" = "password_reset",
-  ) =>
+  const queue = async (purpose: AccountActionPurpose = "password_reset") =>
     withTransaction(suite.db, (tx) =>
       queueAccountMail(tx, {
         personId,
@@ -78,11 +81,13 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
-  it.each(["invitation", "password_reset"] as const)(
+  it.each(["invitation", "password_reset", "pin_recovery"] as const)(
     "sends a usable %s through Cloud instead of capture",
     async (purpose) => {
       if (purpose === "invitation")
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
+      if (purpose === "pin_recovery")
+        await withTransaction(suite.db, (tx) => replacePersonPin(tx, personId, hashPin("1234")));
       await queue(purpose);
       const authority = {
         id: randomUUID(),
@@ -111,7 +116,8 @@ describe("account mail owner", () => {
       expect(connections).toEqual([]);
       expect(messageId).toMatch(/^[0-9a-f-]{36}$/);
       expect(submitted).toEqual({
-        class: purpose,
+        class: purpose === "invitation" ? "invitation" : "password_reset",
+        ...(purpose === "pin_recovery" ? { purpose } : {}),
         recipient: "person@example.test",
         displayName: "Recipient",
         locale: "en-GB",
@@ -127,7 +133,18 @@ describe("account mail owner", () => {
         submitted!.code ?? submitted!.token,
       );
       expect(
-        await withTransaction(suite.db, (tx) => {
+        await withTransaction(suite.db, async (tx) => {
+          if (purpose === "pin_recovery") {
+            return {
+              personId: await completePinRecoveryByCode(tx, {
+                email: submitted!.recipient,
+                code: submitted!.code!,
+                pinHash: hashPin("2468"),
+                keyRing,
+                now: time,
+              }),
+            };
+          }
           const credentials = { password: "a new secure password", now: time };
           return purpose === "invitation"
             ? completeAccountAction(tx, {
@@ -146,6 +163,54 @@ describe("account mail owner", () => {
       ).toMatchObject({ personId });
     },
   );
+  it("delivers PIN wording and does not retry if the PIN changes while sending", async () => {
+    await withTransaction(suite.db, (tx) => replacePersonPin(tx, personId, hashPin("1234")));
+    await queue("pin_recovery");
+    let release!: () => void;
+    let offered!: (message: { subject: string | undefined; text: string }) => void;
+    const sending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const composed = new Promise<{ subject: string | undefined; text: string }>((resolve) => {
+      offered = resolve;
+    });
+    let attempts = 0;
+    deps.send = async (_, message) => {
+      attempts++;
+      offered({ subject: message.subject, text: String(message.text) });
+      await sending;
+      return { status: "rejected", reason: "email.test_refused", serverRefused: true };
+    };
+    const pass = runMailPass(deps);
+    try {
+      const message = await Promise.race([composed, pass.then(() => null)]);
+      expect(message?.subject).toBe("Reset your Waitron PIN");
+      const code = /^PIN recovery code: (\d{6})$/m.exec(message!.text)?.[1];
+      expect(code).toBeDefined();
+      await withTransaction(suite.db, (tx) => replacePersonPin(tx, personId, hashPin("2468")));
+      await expect(
+        withTransaction(suite.db, (tx) =>
+          checkPinRecoveryCode(tx, {
+            email: "person@example.test",
+            code: code!,
+            keyRing,
+            now: time,
+          }),
+        ),
+      ).resolves.toBe(false);
+    } finally {
+      release();
+      await pass;
+    }
+    time = new Date(time.getTime() + 60_000);
+    await runMailPass(deps);
+    expect(attempts).toBe(1);
+    expect(suite.db.get(sql`select status, failure_code from outgoing_mail`)).toEqual({
+      status: "unknown",
+      failure_code: "mail.claim_abandoned",
+    });
+  });
+
   it("ends an ambiguous Cloud claim without retry or SMTP fallback", async () => {
     await queue();
     deps.resolveAccountRelay = async () => ({

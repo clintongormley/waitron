@@ -1,5 +1,6 @@
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import type { KeyRing } from "@waitron/credentials";
 import type { PinThrottle } from "@waitron/identity";
 import type {
   BookingPayments,
@@ -67,6 +68,11 @@ export interface TillApiDeps {
   onboardingIntent?: OnboardingIntent;
   /** Injected by tests; production gets one `createPinThrottle()` per mount. */
   pinThrottle?: PinThrottle;
+  pinRecovery?: {
+    keyRing: KeyRing;
+    assertPrimary: () => Promise<void>;
+    mailAvailable: () => Promise<boolean>;
+  };
   /** "Check the time": mounts the till's clock check when the seat can confirm a stop. */
   boxClock?: TillBoxClockDeps;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;

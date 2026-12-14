@@ -18,6 +18,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "receipt.no_printer": 409,
   "receipt.printer_unavailable": 409,
   "pin.invalid": 401,
+  "account_action.rate_limited": 429,
+  "account_action.delivery_unavailable": 409,
   // 429, not 401, so the till can tell "wait N seconds" apart from "wrong PIN".
   "pin.throttled": 429,
   "person.not_found": 401,

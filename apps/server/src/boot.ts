@@ -2796,6 +2796,11 @@ async function bootServer(
       devMode: config.devMode,
       deviceChooserEnabled,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+      pinRecovery: {
+        keyRing: ring,
+        assertPrimary: assertAccountMailPrimary,
+        mailAvailable: async () => (await accountMailMode(db)) !== "unconfigured",
+      },
       addressLookup: { connection: cloudConnection, isPrimary: () => cloudServing() },
       testPages,
       workforceEnabled,

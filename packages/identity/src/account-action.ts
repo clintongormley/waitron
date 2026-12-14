@@ -25,7 +25,7 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
-import { authorizePersonLoginChange } from "./staff.js";
+import { authorizePersonLoginChange, replacePersonPin } from "./staff.js";
 import { normalizeEmail, isValidEmail } from "./email.js";
 import { assertPasswordLength, hashPasswordAsync } from "./verify-password.js";
 import { assertPinLength, hashPinAsync } from "./verify-pin.js";
@@ -33,13 +33,15 @@ import { startManagementSession, type ManagementSession } from "./management-ses
 import { foldForUniqueness } from "./fold.js";
 import { PERSONS_EMAIL } from "./person-constraints.js";
 
-export type AccountActionPurpose = "invitation" | "password_reset" | "email_change";
-type CredentialActionPurpose = Exclude<AccountActionPurpose, "email_change">;
+export type AccountActionPurpose =
+  "invitation" | "password_reset" | "email_change" | "pin_recovery";
+type CredentialActionPurpose = Exclude<AccountActionPurpose, "email_change" | "pin_recovery">;
 
 export const ACCOUNT_ACTION_TTL_MS = {
   invitation: 24 * 60 * 60 * 1000,
   password_reset: 30 * 60 * 1000,
   email_change: 30 * 60 * 1000,
+  pin_recovery: 10 * 60 * 1000,
 } as const;
 export const ACCOUNT_ACTION_CODE_TTL_MS = 10 * 60 * 1000;
 export const ACCOUNT_ACTION_CODE_ATTEMPTS = 5;
@@ -109,6 +111,7 @@ export async function issueAccountAction(
       displayName: persons.displayName,
       locale: persons.locale,
       status: persons.status,
+      pinHash: persons.pinHash,
     })
     .from(persons)
     .where(eq(persons.id, input.personId));
@@ -119,7 +122,10 @@ export async function issueAccountAction(
   if (input.purpose === "invitation" && person.status !== "pending") {
     throw new AppError("person.transition_invalid", {});
   }
-  if (input.purpose === "email_change" && person.status !== "active") {
+  if (
+    (input.purpose === "email_change" && person.status !== "active") ||
+    (input.purpose === "pin_recovery" && (person.status !== "active" || person.pinHash === null))
+  ) {
     throw new AppError("person.transition_invalid", {});
   }
   if (person.email === null) throw new AppError("person.email_invalid", {});
@@ -127,8 +133,10 @@ export async function issueAccountAction(
     input.purpose === "email_change" ? normalizeEmail(person.pendingEmail ?? "") : person.email;
   if (!isValidEmail(deliveryEmail)) throw new AppError("person.email_invalid", {});
 
-  if (input.purpose === "password_reset" && input.keyRing !== undefined)
-    await assertPasswordResetAttemptAvailable(tx, deliveryEmail, now);
+  if (input.purpose === "pin_recovery" && input.keyRing === undefined)
+    throw new AppError("account_action.invalid", {});
+  if (isRecoveryPurpose(input.purpose) && input.keyRing !== undefined)
+    await assertRecoveryAttemptAvailable(tx, deliveryEmail, input.purpose, now);
   await deleteDeadActions(tx, input.personId, input.purpose, nowIso);
   await tx
     .update(accountActions)
@@ -416,13 +424,27 @@ export async function completeAccountAction(
   return finishClaimedAction(tx, input, personId, nowIso);
 }
 
-function passwordResetEmailDigest(email: string): string {
-  return createHash("sha256").update(foldForUniqueness(email), "utf8").digest("hex");
+type RecoveryPurpose = "password_reset" | "pin_recovery";
+
+function isRecoveryPurpose(purpose: AccountActionPurpose): purpose is RecoveryPurpose {
+  return purpose === "password_reset" || purpose === "pin_recovery";
 }
 
-async function readAvailableResetAttempts(tx: Transaction, emailDigest: string, nowIso: string) {
+function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
+  const folded = foldForUniqueness(email);
+  return createHash("sha256")
+    .update(purpose === "pin_recovery" ? `${purpose}\0${folded}` : folded, "utf8")
+    .digest("hex");
+}
+
+async function readAvailableResetAttempts(
+  tx: Transaction,
+  emailDigest: string,
+  nowIso: string,
+  purpose: RecoveryPurpose,
+) {
   const [attempts] = await tx
-    .select({ count: passwordResetAttempts.count })
+    .select({ count: passwordResetAttempts.count, expiresAt: passwordResetAttempts.expiresAt })
     .from(passwordResetAttempts)
     .where(
       and(
@@ -432,31 +454,47 @@ async function readAvailableResetAttempts(tx: Transaction, emailDigest: string, 
       ),
     );
   if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
-    throw new AppError("account_action.rate_limited", {});
+    throw new AppError(
+      "account_action.rate_limited",
+      purpose === "pin_recovery"
+        ? {
+            retryAfterSeconds: Math.ceil(
+              (Date.parse(attempts.expiresAt) - Date.parse(nowIso)) / 1000,
+            ),
+          }
+        : {},
+    );
   return attempts;
 }
 
-export async function assertPasswordResetAttemptAvailable(
+export async function assertRecoveryAttemptAvailable(
   db: Transaction,
   email: string,
+  purpose: RecoveryPurpose,
   now = new Date(),
 ): Promise<void> {
   if (isValidEmail(email))
-    await readAvailableResetAttempts(db, passwordResetEmailDigest(email), now.toISOString());
+    await readAvailableResetAttempts(
+      db,
+      recoveryEmailDigest(email, purpose),
+      now.toISOString(),
+      purpose,
+    );
+}
+
+export function assertPasswordResetAttemptAvailable(db: Transaction, email: string, now?: Date) {
+  return assertRecoveryAttemptAvailable(db, email, "password_reset", now);
 }
 
 const MISSING_RESET_CODE_HASH = "0".repeat(64);
+type RecoveryCode = { email: string; code: string; keyRing: KeyRing; now?: Date };
 
-export async function completePasswordResetByCode(
-  tx: Transaction,
-  input: { email: string; code: string; password: string; keyRing: KeyRing; now?: Date },
-): Promise<AccountActionCompletion | null> {
+async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose: RecoveryPurpose) {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
-  assertPasswordLength(input.password);
   const nowIso = (input.now ?? new Date()).toISOString();
-  const emailDigest = passwordResetEmailDigest(email);
-  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso);
+  const emailDigest = recoveryEmailDigest(email, purpose);
+  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, purpose);
   const expiresAt = latestLiveExpiry(nowIso, "password_reset");
   await tx
     .delete(passwordResetAttempts)
@@ -479,7 +517,8 @@ export async function completePasswordResetByCode(
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
         eq(persons.status, "active"),
-        eq(accountActions.purpose, "password_reset"),
+        eq(accountActions.purpose, purpose),
+        purpose === "pin_recovery" ? isNotNull(persons.pinHash) : undefined,
         isNull(accountActions.usedAt),
         lte(accountActions.createdAt, nowIso),
         gt(accountActions.codeExpiresAt, nowIso),
@@ -489,7 +528,7 @@ export async function completePasswordResetByCode(
   const valid = matchesCode(
     input.keyRing,
     action?.email ?? email,
-    "password_reset",
+    purpose,
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
@@ -503,17 +542,53 @@ export async function completePasswordResetByCode(
       .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
     return null;
   }
-  await tx.update(accountActions).set({ usedAt: nowIso }).where(eq(accountActions.id, action.id));
-  if (attempts !== undefined)
+  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined };
+}
+
+async function consumeRecoveryCode(
+  tx: Transaction,
+  proof: NonNullable<Awaited<ReturnType<typeof findRecoveryCode>>>,
+): Promise<void> {
+  await tx
+    .update(accountActions)
+    .set({ usedAt: proof.nowIso })
+    .where(eq(accountActions.id, proof.action.id));
+  if (proof.hadAttempts)
     await tx
       .delete(passwordResetAttempts)
-      .where(eq(passwordResetAttempts.emailDigest, emailDigest));
+      .where(eq(passwordResetAttempts.emailDigest, proof.emailDigest));
+}
+
+export async function completePasswordResetByCode(
+  tx: Transaction,
+  input: RecoveryCode & { password: string },
+): Promise<AccountActionCompletion | null> {
+  if (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)) return null;
+  assertPasswordLength(input.password);
+  const proof = await findRecoveryCode(tx, input, "password_reset");
+  if (proof === null) return null;
+  await consumeRecoveryCode(tx, proof);
   return finishClaimedAction(
     tx,
     { purpose: "password_reset", password: input.password },
-    action.personId,
-    nowIso,
+    proof.action.personId,
+    proof.nowIso,
   );
+}
+
+export async function checkPinRecoveryCode(tx: Transaction, input: RecoveryCode): Promise<boolean> {
+  return (await findRecoveryCode(tx, input, "pin_recovery")) !== null;
+}
+
+export async function completePinRecoveryByCode(
+  tx: Transaction,
+  input: RecoveryCode & { pinHash: string },
+): Promise<string | null> {
+  const proof = await findRecoveryCode(tx, input, "pin_recovery");
+  if (proof === null) return null;
+  await consumeRecoveryCode(tx, proof);
+  await replacePersonPin(tx, proof.action.personId, input.pinHash);
+  return proof.action.personId;
 }
 
 export type AccountMailParams = { purpose: AccountActionPurpose; origin?: string };
@@ -543,32 +618,35 @@ export async function queueAccountMail(
 }
 export async function queueAccountRecovery(
   tx: Transaction,
-  input: { email: string; origin: string; now?: Date },
+  input: { email: string; origin?: string; purpose?: RecoveryPurpose; now?: Date },
 ): Promise<void> {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email)) return;
+  const purpose = input.purpose ?? "password_reset";
   const [person] = await tx
     .select({ id: persons.id, status: persons.status })
     .from(persons)
     .where(
       and(
         eq(loginEmailKey(), foldForUniqueness(email)),
-        inArray(persons.status, ["active", "pending"]),
+        purpose === "pin_recovery"
+          ? and(eq(persons.status, "active"), isNotNull(persons.pinHash))
+          : inArray(persons.status, ["active", "pending"]),
       ),
     );
   if (person === undefined) {
     // The unknown address writes and removes one mail under deferred foreign keys. Its two
-    // change-feed rows differ from the known address's single row; the answer has already gone.
+    // change-feed rows differ from the known address's single row.
     const personId = randomUUID();
     await tx.execute(sql`pragma defer_foreign_keys = on`);
-    await queueAccountMail(tx, { ...input, personId, purpose: "password_reset" });
+    await queueAccountMail(tx, { ...input, personId, purpose });
     await tx.delete(outgoingMail).where(eq(outgoingMail.personId, personId));
     return;
   }
   await queueAccountMail(tx, {
     ...input,
     personId: person.id,
-    purpose: person.status === "pending" ? "invitation" : "password_reset",
+    purpose: person.status === "pending" ? "invitation" : purpose,
   });
 }
 

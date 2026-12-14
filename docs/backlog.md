@@ -784,7 +784,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   2026-12-11).** Add You to the kitchen screen's ⋮ for anyone with a PIN. Add My hours and
   My schedule to the dashboard's account menu. Account
   settings gets one name, one Edit form and a Sign-in tab. Emailed codes replace invitation links.
-  Add Forgot PIN? on the till. Let an invited person use the till and appear active in Users as
+  Add the Forgot PIN? screens on the till. Let an invited person use the till and appear active in Users as
   soon as a manager sets their first PIN. A code can set their dashboard password later while
   keeping that PIN. Demo people get first and last names.
   [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)

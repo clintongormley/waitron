@@ -36,7 +36,9 @@ export function composeAccountEmail(
       ? copy.invitationSubject
       : message.purpose === "password_reset"
         ? copy.resetSubject
-        : copy.emailChangeSubject;
+        : message.purpose === "pin_recovery"
+          ? copy.pinRecoverySubject
+          : copy.emailChangeSubject;
   const expiryInVenue = (iso: string) => {
     const at = new Date(iso);
     const { timeZone } = config;
@@ -48,9 +50,13 @@ export function composeAccountEmail(
     config.privacyNoticeUrl === undefined
       ? ""
       : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`;
-  if (message.purpose === "password_reset") {
-    if (message.code === undefined) throw new Error("Missing password reset code");
-    const lines = [subject, copy.code(message.code), copy.codeExpiry(codeExpiry)];
+  if (message.purpose === "password_reset" || message.purpose === "pin_recovery") {
+    if (message.code === undefined)
+      throw new Error(
+        `Missing ${message.purpose === "pin_recovery" ? "PIN recovery" : "password reset"} code`,
+      );
+    const code = message.purpose === "pin_recovery" ? copy.pinRecoveryCode : copy.code;
+    const lines = [subject, code(message.code), copy.codeExpiry(codeExpiry)];
     return {
       subject,
       text: [

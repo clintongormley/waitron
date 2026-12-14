@@ -411,9 +411,9 @@ const message = () => ({
   code: "012345",
 });
 
-it("submits one signed structured message and waits for acceptance with a separate status id", async () => {
+async function assertSignedEmail(purpose: "pin_recovery" | undefined) {
   const id = randomUUID(),
-    payload = message(),
+    payload = { ...message(), ...(purpose === undefined ? {} : { purpose }) },
     authority = grant();
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
@@ -461,7 +461,12 @@ it("submits one signed structured message and waits for acceptance with a separa
   } finally {
     await f.close();
   }
-});
+}
+
+it.each([[undefined], ["pin_recovery"]] as const)(
+  "signs one structured message and polls with a separate status id (%s)",
+  assertSignedEmail,
+);
 
 it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
   const id = randomUUID();

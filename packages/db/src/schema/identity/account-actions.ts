@@ -31,7 +31,7 @@ export const accountActions = table(
     index("account_actions_person_idx").on(t.personId, t.purpose),
     check(
       "account_actions_purpose_ck",
-      sql`${t.purpose} in ('invitation', 'password_reset', 'email_change')`,
+      sql`${t.purpose} in ('invitation', 'password_reset', 'email_change', 'pin_recovery')`,
     ),
     check("account_actions_token_hash_ck", sql`length(${t.tokenHash}) = 64`),
     check("account_actions_code_hash_ck", sql`${t.codeHash} is null or length(${t.codeHash}) = 64`),

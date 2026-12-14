@@ -42,6 +42,7 @@ import {
   visitDeadline,
 } from "./till-session.js";
 import { completeTillSetup, readTillSetup, setupRevisionOf } from "./till-setup.js";
+import { mountTillPinRecoveryRoutes } from "./till-pin-recovery-routes.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -136,6 +137,7 @@ export function mountTillSessionRoutes(
     });
   app.post("/api/session", signIn(false));
   app.post("/api/session/visit", signIn(true));
+  mountTillPinRecoveryRoutes(app, deps, log, pinThrottle);
 
   // A sign-out carrying the person header never clears the cookie: its answer can reach the browser after the
   // next person's sign-in has replaced it.

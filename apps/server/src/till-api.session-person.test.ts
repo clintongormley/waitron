@@ -55,6 +55,11 @@ const BLIND: readonly { route: string; class: Class; reason: string }[] = [
     class: "device only",
     reason: "the device's PIN-holder list",
   },
+  ...["request", "check", "complete"].map((step) => ({
+    route: `POST /api/session/pin-recovery/${step}`,
+    class: "device only" as const,
+    reason: "the paired device and emailed PIN code",
+  })),
   { route: "GET /api/staff", class: "public", reason: "the lock screen's roster" },
   { route: "GET /api/till", class: "public", reason: "the till's boot read, before sign-in" },
   { route: "GET /api/locales", class: "public", reason: "read before sign-in" },
