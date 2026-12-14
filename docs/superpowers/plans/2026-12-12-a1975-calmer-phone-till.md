@@ -674,7 +674,9 @@ PR 1a's, and the owner answered on 12 Dec 12:36: "Keep it (Recommended)".
    booking or a delivery, the two for an overpaid bill, clocking out, a manager's PIN, a dish's options beside the
    order), and a menu closed by a tap on the bar below it, by Android's Back or by a window opening over it. Every menu and every step of a menu
    slides out otherwise. Recommend: leave these. Sliding the first group out would make the page ignore taps for the
-   sixth of a second it takes.
+   sixth of a second it takes. **Owner, 13 Dec: those windows' own buttons still close them at once (15:15,
+   "agreed"); a menu closed by a tap on the bar slides (15:15), and so does every close by Escape (22:31). PR 1b
+   builds both.**
 2. **For the owner, with PR 1's pictures: wide panels beside their button have no drawing for motion** (the Key and
    Table details at 1024). Recommend: a 16 px move from the button's side with a fade, not a full slide.
 3. **Does every till sheet get the frost, or only menus?** The frames draw two menus; the approved rule says "a

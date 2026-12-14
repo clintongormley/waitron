@@ -612,10 +612,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   rights sees only Find a bill and Transfers. Transfers is not about bills or cash. Find a bill
   already finds paid receipts and card payments (its Kind filter and its search by card digits or
   amount), and nothing in the menu says so. Regroup and rename for every combination of rights.
-- **Ask the owner which sheets may go at once** (the plan's open question 1, put in PR 1b's text):
-  today dialogs, and a menu the browser closes itself, go at once
-  ([which, and why](../developers/design-system.md#menu-sheets)). A wide panel beside its button
-  moves 16 px and fades (owner, 12 December 12:36, "Keep it (Recommended)").
 - **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
   fit") and the floor. A table with any unsent order carries the unsent mark on the table
   itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
