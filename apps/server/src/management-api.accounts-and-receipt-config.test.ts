@@ -973,14 +973,21 @@ describe("Management API staff + session routes", () => {
     }
   });
 
-  it("refuses a legacy invitation token at Save without setting a session cookie", async () => {
+  it.each([
+    { proof: "a legacy invitation token alone", coded: false },
+    { proof: "a legacy invitation token and a valid code", coded: true },
+  ])("refuses $proof at Save without changing the pending account", async ({ coded }) => {
     const { staffId } = await setupVenue();
     const issued = await withTransaction(suite.db, async (tx) => {
       await tx
         .update(persons)
-        .set(withFoldedPersonChanges({ status: "pending" }))
+        .set(withFoldedPersonChanges({ status: "pending", passwordHash: null, pinHash: null }))
         .where(eq(persons.id, staffId));
-      return issueAccountAction(tx, { personId: staffId, purpose: "invitation" });
+      return issueAccountAction(tx, {
+        personId: staffId,
+        purpose: "invitation",
+        ...(coded ? { keyRing: { current: { version: 1, key: TOTP_KEY } } } : {}),
+      });
     });
     const app = mountApp();
     const response = await app.request("/management-api/account-actions/complete", {
@@ -989,6 +996,7 @@ describe("Management API staff + session routes", () => {
       body: JSON.stringify({
         purpose: "invitation",
         token: issued.token,
+        ...(coded ? { email: issued.email, code: issued.code } : {}),
         password: "a replacement password",
         pin: "4321",
       }),
@@ -998,6 +1006,15 @@ describe("Management API staff + session routes", () => {
       error: { code: "account_action.invalid", params: {} },
     });
     expect(response.headers.get("set-cookie")).toBeNull();
+    expect(
+      suite.db.get(sql`select status, password_hash, pin_hash from persons where id = ${staffId}`),
+    ).toEqual({ status: "pending", password_hash: null, pin_hash: null });
+    expect(suite.db.get(sql`select used_at from account_actions where id = ${issued.id}`)).toEqual({
+      used_at: null,
+    });
+    expect(
+      suite.db.all(sql`select id from dashboard_sessions where person_id = ${staffId}`),
+    ).toEqual([]);
   });
 
   it("completes a coded invitation and allows admin resends for pending accounts", async () => {
