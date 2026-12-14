@@ -1,4 +1,5 @@
-import { css, html } from "lit";
+import { css, html, unsafeCSS } from "lit";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
 export const pinDotsStyles = css`
   .pin-display {
@@ -55,6 +56,19 @@ export const pinCirclesStyles = css`
   .pin-dots[data-wrong] span {
     border-color: var(--wt-color-danger);
     background: var(--wt-color-danger);
+  }
+
+  /* Sideways, the words, the dots and two key rows fit between a sheet's top and its buttons. */
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .pin-line {
+      padding-block-start: 0;
+      min-block-size: 1lh;
+    }
+
+    .pin-dots {
+      min-block-size: calc(var(--wt-font-size-md) + var(--wt-space-1) + var(--wt-space-2));
+      padding-block: var(--wt-space-1) var(--wt-space-2);
+    }
   }
 `;
 

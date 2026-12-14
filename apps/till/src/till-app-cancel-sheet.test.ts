@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { WtRowActions, WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import {
   api,
   banner,
@@ -22,7 +23,13 @@ import type { AdjustmentReason } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { t } from "./i18n/t.js";
 import type { CancelItemDetail } from "./screens/item-cancellation.js";
-import { adjustmentStubs, cancellationStubs, cancelReason } from "./widgets/test-helpers.js";
+import {
+  adjustmentStubs,
+  cancellationStubs,
+  cancelReason,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
@@ -1564,6 +1571,43 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
     await expect.poll(() => approval(el)).not.toBeNull();
   }
+
+  it("shows the keys 1 to 6 whole after a wrong PIN on a phone held sideways", async () => {
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem: vi.fn().mockRejectedValue({ code: "pin.invalid" }),
+    });
+    await askedForPin(el);
+    await authorise(el, "0000");
+    await expect.poll(() => shownRefusal(approval(el)!)).toBe(t("override.pin_invalid"));
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const step = approval(el)!;
+    const keys = [
+      ...step
+        .shadowRoot!.querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelectorAll<HTMLElement>("[data-key]"),
+    ];
+    const rows = scrollersOf(keys[0]!).at(-1)!;
+    const top = rows.getBoundingClientRect().top;
+    const edge = step.shadowRoot!.querySelector(".step-actions")!.getBoundingClientRect().top;
+    const whole = keys.flatMap((key) => {
+      const box = key.getBoundingClientRect();
+      return box.top >= top - 0.5 && box.bottom <= edge + 0.5 ? [key.dataset.key] : [];
+    });
+    const at = JSON.stringify({
+      top,
+      edge,
+      scrollTop: rows.scrollTop,
+      keys: keys.map((key) => [key.dataset.key, key.getBoundingClientRect().top]),
+    });
+    expect(whole, at).toEqual(expect.arrayContaining(["1", "2", "3", "4", "5", "6"]));
+    const words = document.createRange();
+    words.selectNodeContents(step.shadowRoot!.querySelector(".pin-line")!);
+    expect(words.getBoundingClientRect().top, at).toBeGreaterThanOrEqual(top - 0.5);
+  });
 
   it("ignores a second tap on the stop's button that follows Authorise at once, and sends a later one", async () => {
     const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
