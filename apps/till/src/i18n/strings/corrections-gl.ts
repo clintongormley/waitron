@@ -261,7 +261,7 @@ export const galicianCorrections = {
   "give_back.given_free": "De balde",
   "give_back.goodwill": "Un importe",
   "give_back.goodwill_hint": "Por exemplo, por unha queixa.",
-  "give_back.how": "Método de devolución",
+  "give_back.how": "Como devolver",
   "give_back.loading": "Cargando o tícket…",
   "give_back.lost":
     "O servidor non respondeu e non se sabe se se completou a devolución. Unha mesma devolución faise unha soa vez.",
