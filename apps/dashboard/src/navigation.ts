@@ -15,6 +15,10 @@ export function invoicePreviewAddress(from: string, to: string, saleId: string):
   return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(saleId)}`;
 }
 
+export function purchaseAddress(id: string): string {
+  return `/purchases/purchase/${encodePathSegment(id)}`;
+}
+
 export function deviceProfileAddress(id: string): string {
   return `/device-profiles/profile/${encodePathSegment(id)}`;
 }
@@ -161,6 +165,7 @@ export const dashboardPath: UrlPathConfig = {
     printers: { view: "view", agent: "agent", printer: "printer", editor: "editor", step: "step" },
     devices: { "devices-profile": "profile", device: "device" },
     payments: { view: "view", reader: "reader" },
+    purchases: { purchase: "purchase" },
     "device-profiles": { profile: "profile", editor: "editor", view: "view" },
     "floor-plan": { set: "set", zone: "zone" },
   },

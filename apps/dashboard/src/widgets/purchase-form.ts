@@ -208,6 +208,7 @@ export class PurchaseForm extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
 
+  @property({ attribute: false }) opener: HTMLElement | null = null;
   @property({ attribute: false }) invoice: PurchaseInvoice | null = null;
 
   @property({ attribute: false }) invoices: readonly PurchaseInvoice[] = [];
@@ -602,6 +603,7 @@ export class PurchaseForm extends LitElement {
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]"))}
         heading=${this.invoice ? t("purchase.edit") : t("purchase.new")}
         .open=${this.open}
+        .opener=${this.opener}
         .dismissible=${!this.busy}
         .beforeClose=${this.#leave ? this.#beforeClose : undefined}
         @wt-close=${() => this.#onClose()}
@@ -743,6 +745,14 @@ export class PurchaseForm extends LitElement {
         >
 
         <wt-form-actions slot="footer" .error=${bottom}>
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            data-test="cancel"
+            ?disabled=${this.busy}
+            @click=${() => void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")}
+            >${t("action.cancel")}</wt-button
+          >
           <wt-button
             variant=${s.variant}
             data-test="confirm"

@@ -8,7 +8,8 @@ Choose **Add invoice** and copy the supplier's tax ID, name, invoice number and 
 their invoice. Enter the date you received it, the total and each line of its VAT breakdown.
 Use up to two decimals for each amount. Correct any highlighted numbers before you save.
 Choose **Save** to record it. To correct an existing invoice, choose **Edit**. On a phone, tap the
-invoice row.
+invoice row. On a computer, you can open **Edit** in a new tab to keep the list where it is.
+The new tab opens Purchases with that invoice ready to edit.
 
 ## Invoice numbers {#invoice-numbers}
 

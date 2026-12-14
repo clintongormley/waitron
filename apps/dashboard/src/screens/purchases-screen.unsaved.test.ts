@@ -1,12 +1,13 @@
-import { afterEach, expect, it } from "vitest";
+import { LiveData } from "@waitron/dashboard-kit";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController } from "@waitron/ui";
+import { LeaveController, NavigationGuard } from "@waitron/ui";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import "./purchases-screen.js";
 
 const invoice: PurchaseInvoice = {
@@ -46,7 +47,11 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-async function mount(write: (body: unknown) => Promise<unknown>, refresh: () => void = () => {}) {
+async function mount(
+  write: (body: unknown) => Promise<unknown>,
+  refresh: () => void = () => {},
+  overrides: Partial<DashboardApi> = {},
+) {
   let reads = 0;
   const api = {
     listPurchaseInvoices: async () => {
@@ -55,11 +60,12 @@ async function mount(write: (body: unknown) => Promise<unknown>, refresh: () => 
     },
     createPurchaseInvoice: write,
     updatePurchaseInvoice: async (_id: string, body: unknown) => write(body),
+    ...overrides,
   } as unknown as DashboardApi;
   setLocale("en-GB");
   const { el: app } = await mountWidget<PurchasesLeaveApp>("purchases-leave-test-app", { api });
   const screen = app.shadowRoot!.querySelector("dashboard-purchases-screen")!;
-  await expect.poll(() => reads).toBe(1);
+  if (overrides.listPurchaseInvoices === undefined) await expect.poll(() => reads).toBe(1);
   await screen.updateComplete;
   return { app, screen };
 }
@@ -207,4 +213,105 @@ it("a departed invoice's refused write cannot mark the replacement form", async 
   expect(form.open).toBe(true);
   expect(form.invoice?.id).toBe("pi-2");
   expect(form.fieldErrors).toEqual({});
+});
+
+function guardNavigation(app: PurchasesLeaveApp): void {
+  const coordinator = app.leave.coordinator;
+  const guard = new NavigationGuard(window, {
+    isDirty: () => coordinator.isDirty(),
+    request: (proceed, signal) =>
+      coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
+  });
+  onTestFinished(() => guard.dispose());
+}
+
+it("keeps a dirty purchase on Back until Discard is chosen", async () => {
+  history.replaceState(null, "", "/purchases");
+  const { app, screen } = await mount(async () => {});
+  guardNavigation(app);
+
+  const form = await editor(screen, false);
+  await expect.poll(() => location.pathname).toBe("/purchases/purchase/pi-1");
+  const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  history.back();
+  await expect.poll(() => question.open).toBe(true);
+  await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+  await expect.poll(() => question.open).toBe(false);
+  expect(location.pathname).toBe("/purchases/purchase/pi-1");
+  expect(form.open).toBe(true);
+  expect(form.shadowRoot!.querySelector("[name=supplier-name]")).toHaveProperty(
+    "value",
+    "Changed supplier",
+  );
+
+  history.back();
+  await expect.poll(() => question.open).toBe(true);
+  await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!);
+  await expect.poll(() => location.pathname).toBe("/purchases");
+  await expect.poll(() => form.open).toBe(false);
+});
+
+it("keeps the open purchase draft when a live refresh removes its invoice", async () => {
+  history.replaceState(null, "", "/purchases/purchase/pi-1");
+  const liveData = new LiveData();
+  const other = { ...invoice, id: "pi-2", supplierName: "Other" };
+  let invoices = [invoice, other];
+  const { screen } = await mount(async () => {}, undefined, {
+    liveData,
+    listPurchaseInvoices: async () => invoices,
+  });
+  const form = screen.shadowRoot!.querySelector("dashboard-purchase-form")!;
+  await expect.poll(() => form.open).toBe(true);
+  const field = form.shadowRoot!.querySelector("[name=supplier-name]")!;
+  await userEvent.fill(
+    page.elementLocator(field.shadowRoot!.querySelector("input")!),
+    "Changed supplier",
+  );
+  invoices = [other];
+  liveData.invalidate([{ type: "purchase_invoices", id: invoice.id }]);
+  await expect
+    .poll(() => screen.shadowRoot!.querySelector("dashboard-purchase-list")?.invoices)
+    .toEqual([other]);
+  expect(form.open).toBe(true);
+  expect(field).toHaveProperty("value", "Changed supplier");
+  expect(location.pathname).toBe("/purchases/purchase/pi-1");
+});
+
+it("lets staff cancel from a dirty Add invoice form without filing it", async () => {
+  history.replaceState(null, "", "/purchases");
+  const { app, screen } = await mount(async () => {
+    throw new Error("Cancel must not submit an invoice");
+  });
+  const form = await editor(screen, true);
+  expect(unload()).toBe(true);
+  const cancel = form.shadowRoot!.querySelector("[data-test=cancel]");
+  expect(cancel).toBeTruthy();
+  const closed = dialogClosed(form.shadowRoot!.querySelector("wt-dialog")!);
+  await userEvent.click(cancel!);
+  await closed;
+  expect(form.open).toBe(false);
+  expect(unload()).toBe(false);
+  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
+  expect(location.pathname).toBe("/purchases");
+});
+
+it("returns to the list when Save finishes while Back is asking about the draft", async () => {
+  history.replaceState(null, "", "/purchases");
+  let finish!: () => void;
+  const writing = new Promise<void>((resolve) => (finish = resolve));
+  const { app, screen } = await mount(() => writing);
+  guardNavigation(app);
+
+  const form = await editor(screen, false);
+  await expect.poll(() => location.pathname).toBe("/purchases/purchase/pi-1");
+  await userEvent.click(form.shadowRoot!.querySelector("[data-test=confirm]")!);
+  await expect.poll(() => form.busy).toBe(true);
+  const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  history.back();
+  await expect.poll(() => question.open).toBe(true);
+  finish();
+
+  await expect.poll(() => location.pathname).toBe("/purchases");
+  await expect.poll(() => form.open).toBe(false);
+  expect(question.open).toBe(false);
 });

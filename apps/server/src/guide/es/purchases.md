@@ -8,7 +8,8 @@ Elige **Añadir factura** y copia el NIF, el nombre, el número y la fecha de ex
 del proveedor. Introduce la fecha de recepción, el total y cada línea del desglose de IVA.
 Usa hasta dos decimales en cada importe. Corrige los números resaltados antes de guardar.
 Elige **Guardar** para registrarla. Para corregir una factura, elige **Editar**. En el móvil, toca
-la fila de la factura.
+la fila de la factura. En el ordenador, puedes abrir **Editar** en otra pestaña para mantener
+la lista donde está. La nueva pestaña abre Compras con esa factura lista para editar.
 
 ## Números de factura {#invoice-numbers}
 
