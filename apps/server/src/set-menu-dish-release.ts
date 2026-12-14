@@ -6,7 +6,7 @@ import type { Row } from "./adjustment-rows.js";
 import type { AdjustmentAsk } from "./adjustments-apply.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
-import { refuseOrderOverSimplifiedLimit, storedOrderTotal } from "./stored-order-lines.js";
+import { refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -82,13 +82,9 @@ export async function refuseAdjustedTotal(
   cfg: TradingContext,
   orderId: string,
   before: Decimal | null,
-  /** The bill's total as stored now, where the caller has just read it. */
-  after?: Decimal,
+  /** The bill's total as stored now. */
+  after: Decimal,
 ): Promise<void> {
-  await refuseBelowAdvances(
-    tx,
-    orderId,
-    async () => after ?? (await storedOrderTotal(tx, orderId)),
-  );
+  await refuseBelowAdvances(tx, orderId, async () => after);
   await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before, after);
 }

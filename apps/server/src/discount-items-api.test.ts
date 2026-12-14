@@ -541,10 +541,12 @@ describe("a repeated request", () => {
       status: 409,
       json: { code: "working_order.out_of_date" },
     });
-    expect(await asking({})).toEqual({
-      status: 409,
-      json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
-    });
+    // Refused before any dish is given: the complaint reason's limit needs an approver, none sent.
+    for (const body of [{}, { reasonId: venue.reasonId.complaint }])
+      expect(await asking(body), JSON.stringify(body)).toEqual({
+        status: 409,
+        json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
+      });
     expect(await everything()).toEqual(before);
   });
 

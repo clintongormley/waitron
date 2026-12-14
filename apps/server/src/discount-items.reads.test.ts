@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { workingOrderLines } from "@waitron/db";
+import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
+import { readRows } from "./adjustment-rows.js";
 import {
   billWith,
   provisionAdjustmentVenue,
@@ -47,16 +47,10 @@ useVenueDb({
   },
 });
 
-async function dishIds(billId: string) {
-  const rows = await venue.db
-    .select({ id: workingOrderLines.id })
-    .from(workingOrderLines)
-    .where(
-      and(eq(workingOrderLines.workingOrderId, billId), isNull(workingOrderLines.parentLineId)),
-    )
-    .orderBy(asc(workingOrderLines.lineNo));
-  return rows.map(({ id }) => id);
-}
+const dishIds = async (billId: string) =>
+  (await withTransaction(venue.db, (tx) => readRows(tx, billId)))
+    .filter(({ parentLineId }) => parentLineId === null)
+    .map(({ id }) => id);
 
 const BILLS: Record<string, RoundLine[]> = {
   "separate dishes": Array.from({ length: DISHES }, (_, at) => ({
@@ -82,7 +76,9 @@ describe.each([
         action: "discount_percent",
         percentBp: 1000,
       });
+      // Each count capped at the bound, so a failure prints every count beside its cap.
       const counts: Record<string, Record<string, number>> = {};
+      const capped: typeof counts = {};
       for (const [step, { path, body }] of [
         ["preview", previewOf(request)],
         ["save", request],
@@ -91,14 +87,10 @@ describe.each([
         const answer = await send(venue.app, venue.cookie.staff, "POST", path, body);
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
         counts[step] = Object.fromEntries(COUNTED.map((name) => [name, calls.get(name) ?? 0]));
+        capped[step] = Object.fromEntries(
+          COUNTED.map((name) => [name, Math.min(BOUND, counts[step]![name]!)]),
+        );
       }
-      // Each count capped at the bound, so a failure prints every count beside its cap.
-      const capped = Object.fromEntries(
-        Object.entries(counts).map(([step, of]) => [
-          step,
-          Object.fromEntries(COUNTED.map((name) => [name, Math.min(BOUND, of[name]!)])),
-        ]),
-      );
       expect(counts).toEqual(capped);
     },
   );

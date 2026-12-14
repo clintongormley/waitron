@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Transaction } from "@waitron/db";
@@ -19,6 +18,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
 
 // The bill's figures a dish's save hands to the next dish of the same request, read once its
@@ -43,14 +43,10 @@ async function argsFor(
   lineId: string,
   ask: Pick<AdjustmentArgs, "action" | "percentBp" | "lineIds">,
 ): Promise<AdjustmentArgs> {
-  const [order] = await tx
-    .select({ revision: workingOrders.revision })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
   return {
     orderId: billId,
     expectedEdit: await readBillEditState(tx, billId),
-    expectedRevision: order!.revision,
+    expectedRevision: await readOrderRevision(tx, billId),
     submissionId: randomUUID(),
     lineId,
     reasonId: venue.reasonId.house,
@@ -83,29 +79,21 @@ async function giveSaved(
 const tenPercent = { action: "discount_percent", percentBp: 1000 } as const;
 
 describe("the figures a held discount hands to the next dish", () => {
-  it("hands back the bill as read after holding it", async () => {
+  it.each([
+    ["the bill as read after holding it", false],
+    ["nothing once it approves the rows the plan held, so the next dish reads afresh", true],
+  ])("hands back %s", async (_, approving) => {
     const billId = await billOf([{ name: "Soup", quantity: "2" }]);
     const row = [await lineIdOf(venue, billId, 1), await lineIdOf(venue, billId, 2)];
     await inTx(venue, async (tx) => {
       // A till row is held while it is judged.
       const args = await argsFor(tx, billId, row[0]!, { ...tenPercent, lineIds: row });
-      const { plan, given } = await giveSaved(tx, args, { approvedBy: null });
+      const approvedBy = approving ? venue.managerId : null;
+      const { plan, given } = await giveSaved(tx, args, { approvedBy });
 
       expect(plan.dish?.given).toBeDefined();
-      expect(given.figures).toEqual(await storedOrderFigures(tx, args.orderId));
-    });
-  });
-
-  it("hands back nothing once it approves the rows the plan held, so the next dish reads afresh", async () => {
-    const billId = await billOf([{ name: "Soup", quantity: "2" }]);
-    const row = [await lineIdOf(venue, billId, 1), await lineIdOf(venue, billId, 2)];
-    await inTx(venue, async (tx) => {
-      // A till row is held while it is judged.
-      const args = await argsFor(tx, billId, row[0]!, { ...tenPercent, lineIds: row });
-      const { plan, given } = await giveSaved(tx, args, { approvedBy: venue.managerId });
-
-      expect(plan.dish?.given).toBeDefined();
-      expect(given).not.toHaveProperty("figures");
+      if (approving) expect(given).not.toHaveProperty("figures");
+      else expect(given.figures).toEqual(await storedOrderFigures(tx, args.orderId));
     });
   });
 
@@ -119,12 +107,7 @@ describe("the figures a held discount hands to the next dish", () => {
         complete: () =>
           issueIfFullyPaid(
             tx,
-            {
-              db: venue.db,
-              backend: venue.backend,
-              clock: venue.clock,
-              admission: testTradingAdmission(),
-            },
+            { ...venue, admission: testTradingAdmission() },
             venue.cfg,
             args.orderId,
             venue.staffId,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decimalToCents } from "@waitron/shared";
 import { referenceWorkOutBillDiscounts } from "../test/bill-discounts.reference.js";
+import { seededRandom, type SeededRandom } from "../test/random.js";
 import { groupFiledRows } from "./filed-rows.js";
 import {
   lineGross,
@@ -12,24 +13,6 @@ import {
 } from "./bill-discounts.js";
 
 const CASES = 2000;
-
-/** Mulberry32: the same seed gives the same bills on every run. */
-function generator(seed: number) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const int = (low: number, high: number) => low + Math.floor(next() * (high - low + 1));
-  const chance = (p: number) => next() < p;
-  const pick = <T>(values: readonly T[]): T => values[int(0, values.length - 1)]!;
-  return { int, chance, pick };
-}
-
-type Random = ReturnType<typeof generator>;
 
 interface Draft {
   id: string;
@@ -47,7 +30,7 @@ const GROUPS = ["croquettes", "steak", "wine", "bread"];
 /** A bill: bound dish groups, some of their dishes at no price, some with the same extras at the
  * same prices on every dish, a weighed dish bound alone (a measured portion never shares its
  * group), lone dishes, extras weighed and not, set menus holding both kinds. */
-function generateBill(random: Random): BillDiscountLine[] {
+function generateBill(random: SeededRandom): BillDiscountLine[] {
   const { int, chance, pick } = random;
   const drafts: Draft[] = [];
   let next = 0;
@@ -158,7 +141,7 @@ function generateBill(random: Random): BillDiscountLine[] {
  * naming no line or a line no longer on the bill.
  */
 function generateDiscounts(
-  random: Random,
+  random: SeededRandom,
   lines: readonly BillDiscountLine[],
 ): PendingBillDiscount[] {
   const { int, chance, pick } = random;
@@ -248,7 +231,7 @@ describe("workOutBillDiscounts against its copy from before per-group repricing"
       errors: 0,
     };
     for (let seed = 1; seed <= CASES; seed += 1) {
-      const random = generator(seed);
+      const random = seededRandom(seed);
       const lines = generateBill(random);
       const discounts = generateDiscounts(random, lines);
       const now = outcome(() => workOutBillDiscounts(lines, discounts));

@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { Hono } from "hono";
+import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { billDiscounts, persons, workingOrderLines } from "@waitron/db";
+import { billDiscounts, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -16,14 +15,12 @@ import {
   sendSpecDishes,
   setupSetMenuSpecVenue,
   specBill,
-  specDeps,
   specGrouping,
   specLineId,
   specRows,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { sessionCookieForTest } from "./testing/session-device.js";
-import { mountTillApi } from "./till-api.js";
+import { specTillApp } from "./testing/spec-till-app.js";
 import { readOrderRevision } from "./working-order-context.js";
 
 let spec: SpecVenue;
@@ -39,24 +36,7 @@ useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     const { venue } = spec;
     reasonId = await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON));
-    const { token } = await inTx(venue, async (tx) => {
-      const [admin] = await tx
-        .select({ id: persons.id })
-        .from(persons)
-        .where(eq(persons.email, "owner@example.test"));
-      return loginWithPin(tx, {
-        deviceId: venue.cfg.origin.deviceId,
-        personId: admin!.id,
-        pin: "1234",
-      });
-    });
-    cookie = await sessionCookieForTest(db, token);
-    app = new Hono();
-    mountTillApi(
-      app,
-      { ...specDeps(spec), cfg: venue.cfg, venueLocale: "es-ES", secureCookies: false },
-      () => {},
-    );
+    ({ app, cookie } = await specTillApp(spec));
   },
 });
 

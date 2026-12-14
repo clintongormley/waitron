@@ -1,10 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
-import { Hono } from "hono";
+import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { adjustments } from "@waitron/adjustments";
-import { kitchenPrintJobs, kitchenStations, orderEvents, persons, ticketItems } from "@waitron/db";
+import { kitchenPrintJobs, kitchenStations, orderEvents, ticketItems } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { attachPrinterToStation } from "./station-printers.js";
@@ -20,14 +19,12 @@ import {
   sendSpecDishes,
   setupSetMenuSpecVenue,
   specBill,
-  specDeps,
   specGrouping,
   specLineId,
   specRows,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { sessionCookieForTest } from "./testing/session-device.js";
-import { mountTillApi } from "./till-api.js";
+import { specTillApp } from "./testing/spec-till-app.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 
 let spec: SpecVenue;
@@ -51,24 +48,7 @@ useVenueDb({
       for (const { id } of stations)
         await attachPrinterToStation(tx, { stationId: id, printerId: printer.id });
     });
-    const { token } = await inTx(venue, async (tx) => {
-      const [admin] = await tx
-        .select({ id: persons.id })
-        .from(persons)
-        .where(eq(persons.email, "owner@example.test"));
-      return loginWithPin(tx, {
-        deviceId: venue.cfg.origin.deviceId,
-        personId: admin!.id,
-        pin: "1234",
-      });
-    });
-    cookie = await sessionCookieForTest(db, token);
-    app = new Hono();
-    mountTillApi(
-      app,
-      { ...specDeps(spec), cfg: venue.cfg, venueLocale: "es-ES", secureCookies: false },
-      () => {},
-    );
+    ({ app, cookie } = await specTillApp(spec));
   },
 });
 

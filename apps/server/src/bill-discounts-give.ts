@@ -366,7 +366,9 @@ async function holdDiscount(
   }
   const ids = new Set([discountId, ...copies.map(({ id }) => id)]);
   const figures = await storedOrderFigures(tx, orderId);
-  const { bill, worked } = figures.discounts ?? (await readHeldBillDiscounts(tx, orderId));
+  // The bill has lines: the discount stands on one, or is the whole bill's, which the plan refuses
+  // on a lineless bill as taking nothing.
+  const { bill, worked } = figures.discounts!;
   let takes = 0;
   let cutDown = false;
   for (const discount of worked.discounts) {
@@ -557,7 +559,7 @@ export async function replacingDishTotal(
     });
     return {
       before,
-      after: await storedOrderTotal(tx, ask.orderId),
+      after: given.figures.total,
       takes: centsToDecimal(given.takes),
     };
   });
