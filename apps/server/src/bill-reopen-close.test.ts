@@ -95,7 +95,13 @@ async function close(
     revision,
     app = venue.app,
     ...more
-  }: { revision?: number; app?: Hono; recipient?: string; requestKey?: string } = {},
+  }: {
+    revision?: number;
+    app?: Hono;
+    recipient?: string;
+    requestKey?: string;
+    printerId?: string | null;
+  } = {},
 ): Promise<Answer> {
   return send(app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
     how,
@@ -902,6 +908,24 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
       code: "bill.not_reopened",
       params: { workingOrderId: party.tabId },
     });
+  });
+
+  it("refuses a printer named in the request, filing nothing: a close prints on the till's own receipt printer", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    await reopen(party.tabId);
+    await giveAway(party.tabId, "Croquettes");
+    const was = { filed: filed(), jobs: await jobs() };
+
+    for (const printerId of [randomUUID(), null])
+      expect(refusal(await close(party.tabId, "print", { printerId }))).toEqual({
+        status: 400,
+        code: "management.request_invalid",
+        params: { field: "printerId" },
+      });
+
+    expect(filed()).toEqual(was.filed);
+    expect(await jobs()).toEqual(was.jobs);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
   });
 
   it("refuses a way of closing it does not take", async () => {

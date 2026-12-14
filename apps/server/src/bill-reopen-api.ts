@@ -90,6 +90,9 @@ export function mountBillReopenApi(
       const body = asObject(await readRawJsonBody<unknown>(c));
       const how = CLOSE_HOW.get(body.how as string);
       if (how === undefined) throw new AppError("management.request_invalid", { field: "how" });
+      // The close prints on the till's own receipt printer, as Print the bill does.
+      if (body.printerId !== undefined)
+        throw new AppError("management.request_invalid", { field: "printerId" });
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
       if (how === "printed") assertProfileAction(session.device, "print-receipt", "receipt");
       // As the till's receipt email (`POST /api/sales/:id/deliveries`) asks.
