@@ -979,12 +979,8 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "6.80" });
   });
 
-  it.each([
-    [768, "22px"],
-    [820, "26px"],
-  ])(
-    "on a 1024×%i till, draws the tip steps' headings at %s in Pay's docked pane, with every tile and key above the foot in every guest language",
-    async (height, size) => {
+  describe("tip steps in Pay's docked pane", () => {
+    async function openDockedTip(height: number) {
       await pageAt(1024, height);
       onTestFinished(resetPage);
       const face = await loadPhoneFont();
@@ -1035,17 +1031,37 @@ describe("the guest's tip, charged once with the card", () => {
       expect(guest.getBoundingClientRect().width).toBeLessThan(430);
 
       await tap("[data-guest-leave-tip]");
-      for (const language of languages) {
-        await pickLanguage(language);
-        expect(headingSize()).toBe("24px");
-        for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
-          expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
-      }
-      await tap("[data-guest-custom]");
-      const keys = () => [
-        ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
-      ];
-      for (const typed of ["", "5"]) {
+      return { shadow, languages, pickLanguage, headingSize, footTop, tap, settle };
+    }
+
+    it.each([768, 820])(
+      "on a 1024×%i till, keeps tip tiles above the foot in every guest language",
+      async (height) => {
+        const { shadow, languages, pickLanguage, headingSize, footTop } =
+          await openDockedTip(height);
+        for (const language of languages) {
+          await pickLanguage(language);
+          expect(headingSize()).toBe("24px");
+          for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+            expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+        }
+      },
+    );
+
+    for (const [typed, step] of [
+      ["", "the empty custom tip keypad"],
+      ["5", "the custom tip keypad with 5 entered"],
+    ] as const) {
+      it.each([
+        [768, "22px"],
+        [820, "26px"],
+      ])(`on a 1024×%i till, fits ${step} in every guest language`, async (height, size) => {
+        const { shadow, languages, pickLanguage, headingSize, footTop, tap, settle } =
+          await openDockedTip(height);
+        await tap("[data-guest-custom]");
+        const keys = () => [
+          ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+        ];
         if (typed) {
           keys()
             .find((key) => key.getAttribute("data-key") === typed)!
@@ -1061,9 +1077,9 @@ describe("the guest's tip, charged once with the card", () => {
           for (const key of keys())
             expect(key.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
         }
-      }
-    },
-  );
+      });
+    }
+  });
 
   describe("the browser's Back from the guest's tip", () => {
     async function phonePay(phone = true) {
