@@ -319,7 +319,10 @@ export class BoxStatusScreen extends LitElement {
   /** When the health read now shown arrived, on this device's steady clock. */
   #healthReadAt = 0;
   #healthError: unknown;
+  #alertsError: unknown;
   #networkError: unknown;
+  /** The `data-test` of the panel whose Try again had focus as this update began. */
+  #focusedRetry: string | null = null;
 
   // One controller per read: a controller's error callback does not say which query failed.
   readonly #healthQueries = new DashboardQueries(
@@ -336,6 +339,8 @@ export class BoxStatusScreen extends LitElement {
     () => this.api,
     (error) => {
       this.#networkError = error;
+      // A repeated failure can change only the error, which the panel words.
+      this.requestUpdate();
       this.network = null;
       this.networkState = codeOf(error) === "box_host.unavailable" ? "unavailable" : "failed";
       if (this.networkState === "unavailable") this.#networkQueries.release("getBoxNetwork");
@@ -344,7 +349,10 @@ export class BoxStatusScreen extends LitElement {
   readonly #alertQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => this.#readFailed("listAlerts"),
+    (error) => {
+      this.#alertsError = error;
+      this.#readFailed("listAlerts");
+    },
   );
   constructor() {
     super();
@@ -359,11 +367,29 @@ export class BoxStatusScreen extends LitElement {
   }
 
   override willUpdate(): void {
-    const retry = this.shadowRoot?.activeElement;
-    if (!retry?.hasAttribute("data-first-read-retry")) return;
-    const inNetwork = retry.closest(".box-network") !== null;
-    if (inNetwork ? this.networkState !== "failed" : !this.failingReads.has("getBoxHealth"))
-      this.renderRoot.querySelector<HTMLElement>(inNetwork ? "#network-title" : "h1")?.focus();
+    const active = this.shadowRoot?.activeElement;
+    this.#focusedRetry = active?.hasAttribute("data-first-read-retry")
+      ? (active.closest("[data-test]")?.getAttribute("data-test") ?? null)
+      : null;
+  }
+
+  /** A focused Try again that is gone hands focus to the page's panel when that panel took over its
+   * still-failing read, and otherwise to its section's heading. */
+  override updated(): void {
+    const panel = this.#focusedRetry;
+    const root = this.renderRoot;
+    if (panel === null || root.querySelector(`[data-test=${panel}] [data-first-read-retry]`))
+      return;
+    const network = panel === "network-load-error";
+    const stillFailing = network
+      ? this.networkState === "failed"
+      : panel === "alerts-unavailable" && this.failingReads.has("listAlerts");
+    const target = network ? "#network-title" : "h1";
+    root
+      .querySelector<HTMLElement>(
+        stillFailing ? "[data-test=load-error] [data-first-read-retry]" : target,
+      )
+      ?.focus();
   }
 
   /** Each named read waits for one already in flight, and asks again only if it is still failing. */
@@ -950,10 +976,10 @@ export class BoxStatusScreen extends LitElement {
           : nothing
       }
       ${
-        alertsFailed
-          ? html`<p class="note" data-test="alerts-unavailable">
-              ${t("box_status.alerts_unavailable")}
-            </p>`
+        alertsFailed && !this.#inOutage(this.#alertsError)
+          ? html`<div class="load-error" data-test="alerts-unavailable">
+              ${dashboardReadNotice(this.#alertsError, () => this.#retryReads(["listAlerts"]), t("box_status.alerts_unavailable"))}
+            </div>`
           : nothing
       }
       ${
@@ -978,21 +1004,39 @@ export class BoxStatusScreen extends LitElement {
     `;
   }
 
-  #renderError(): TemplateResult | typeof nothing {
-    // A read's failure never replaces the press's refusal.
-    if (this.actionError !== null)
-      return html`<p class="error" role="alert">
-        ${
-          this.actionError === "node.read_only"
-            ? t("box_status.free_read_only")
-            : codeMessage(this.actionError)
-        }
-      </p>`;
-    if (this.failingReads.has("getBoxHealth"))
-      return html`<div class="load-error" data-test="load-error">
-        ${dashboardReadNotice(this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"))}
-      </div>`;
-    return nothing;
+  /** The press's refusal and the page's read panel: a read's failure never replaces the refusal. */
+  #renderError(): TemplateResult {
+    const outage = this.#outage();
+    const refused = this.actionError;
+    return html`${
+      refused === null
+        ? nothing
+        : html`<p class="error" role="alert">
+            ${refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused)}
+          </p>`
+    }
+    ${
+      outage === undefined && !this.failingReads.has("getBoxHealth")
+        ? nothing
+        : html`<div class="load-error" data-test="load-error">
+            ${dashboardReadNotice(outage ?? this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"))}
+          </div>`
+    }`;
+  }
+
+  /** The first failed read's error when several failed because the box cannot be reached. */
+  #outage(): unknown {
+    const errors = [
+      this.failingReads.has("getBoxHealth") && this.#healthError,
+      this.failingReads.has("listAlerts") && this.#alertsError,
+      this.networkState === "failed" && this.#networkError,
+    ].filter(isUnreachableReadError);
+    return errors.length > 1 ? errors[0] : undefined;
+  }
+
+  /** Whether the page's one panel speaks for a read that failed with this error. */
+  #inOutage(error: unknown): boolean {
+    return isUnreachableReadError(error) && this.#outage() !== undefined;
   }
 
   /** Ends the restarting note at a successful read after one that failed since the box accepted
@@ -1346,15 +1390,6 @@ export class BoxStatusScreen extends LitElement {
       </wt-form-actions>
     </wt-dialog>`;
   }
-  /** Both reads failed because the box cannot be reached: the page's one panel speaks for both. */
-  #boxUnreachable(): boolean {
-    return (
-      this.failingReads.has("getBoxHealth") &&
-      isUnreachableReadError(this.#healthError) &&
-      isUnreachableReadError(this.#networkError)
-    );
-  }
-
   #renderNetwork(): TemplateResult | typeof nothing {
     if (this.networkState === "unavailable") return nothing;
     const network = this.network;
@@ -1367,7 +1402,7 @@ export class BoxStatusScreen extends LitElement {
       ${
         network === null
           ? this.networkState === "failed"
-            ? this.#boxUnreachable()
+            ? this.#inOutage(this.#networkError)
               ? nothing
               : html`<div class="load-error" data-test="network-load-error">
                   ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}

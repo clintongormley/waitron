@@ -387,3 +387,24 @@ it("shows a panel with Try again when the network read fails, and focuses its he
   expect(document.activeElement).not.toBe(document.body);
   expect(el.shadowRoot!.activeElement).toBe(card(el)!.querySelector("h2"));
 });
+
+it("leaves focus the person moved when the retried network loads", async () => {
+  let answer!: (value: BoxNetwork) => void;
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "box_host.failed" })
+    .mockReturnValueOnce(new Promise<BoxNetwork>((resolve) => (answer = resolve)))
+    .mockResolvedValue(observation);
+  const el = await mount(api(read));
+  const retry = () =>
+    card(el)?.querySelector<HTMLElement>("[data-test=network-load-error] [data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => read).toHaveBeenCalledTimes(2);
+  const guide = card(el)!.querySelector<HTMLElement>("a")!;
+  guide.focus();
+  answer(observation);
+  await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
+  expect(el.shadowRoot!.activeElement).toBe(guide);
+});

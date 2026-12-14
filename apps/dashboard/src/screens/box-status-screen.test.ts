@@ -1057,9 +1057,11 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-test=row-disk]")!.getAttribute("data-state")).toBe("stopped");
     expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
     expect(freeButton(el)!.hasAttribute("disabled")).toBe(false);
-    expect(text(q(el, "[data-test=alerts-unavailable]"))).toBe(t("box_status.alerts_unavailable"));
+    expect(text(q(el, "[data-test=alerts-unavailable] [role=alert]"))).toBe(
+      `${t("box_status.alerts_unavailable")} ${codeMessage("storage.disk_full")}`,
+    );
     expect(q(el, "[data-test=other]")).toBeNull();
-    expect(q(el, "[role=alert]")).toBeNull();
+    expect(qa(el, "[role=alert]")).toEqual([q(el, "[data-test=alerts-unavailable] [role=alert]")]);
 
     api.liveData.refresh();
     await flush(el);
@@ -1078,8 +1080,10 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(api);
     api.liveData.refresh();
     await flush(el);
-    expect(text(q(el, "[data-test=alerts-unavailable]"))).toBe(t("box_status.alerts_unavailable"));
-    expect(q(el, "[role=alert]")).toBeNull();
+    expect(text(q(el, "[data-test=alerts-unavailable] [role=alert]"))).toBe(
+      t("box_status.alerts_unavailable"),
+    );
+    expect(qa(el, "[role=alert]")).toEqual([q(el, "[data-test=alerts-unavailable] [role=alert]")]);
     expect(q(el, "[data-test=row-printers]")!.getAttribute("data-state")).toBe("attention");
   });
 
@@ -2723,5 +2727,166 @@ describe("couldn't-load panel", () => {
     expect([getBoxHealth, getBoxNetwork, listAlerts].map((read) => read.mock.calls.length)).toEqual(
       [2, 2, 2],
     );
+  });
+});
+
+describe("couldn't-load panels across the page's reads", () => {
+  const unreachable = { code: "connection.failed" };
+  const NETWORK = {
+    wired: { connected: true, address: "192.0.2.8" },
+    wifi: { connectedSsidHex: null, savedSsidHex: null },
+    change: null,
+    bootCopy: { state: "absent", reason: "cable-only", failure: null },
+  };
+  const panel = (el: BoxStatusScreen) => q(el, "[data-test=load-error]");
+  const alertsPanel = (el: BoxStatusScreen) => q(el, "[data-test=alerts-unavailable]");
+  const retryOf = (node: Element | null) =>
+    node?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
+  const unreachableText = () => readStateCopy(currentLocale()).unreachable;
+
+  it("keeps a refused press's line beside the one panel when the box cannot be reached, and Try again recovers", async () => {
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const getBoxNetwork = vi.fn().mockResolvedValue(NETWORK);
+    const api = stubApi({
+      getBoxHealth,
+      getBoxNetwork,
+      freeBoxSpace: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+    });
+    const { el } = await mount(api);
+    await userEvent.click(freeButton(el)!);
+    await flush(el);
+    const refusal = codeMessage("authorization.not_permitted");
+    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+
+    getBoxHealth.mockRejectedValueOnce(unreachable);
+    getBoxNetwork.mockRejectedValueOnce(unreachable);
+    api.liveData.refresh();
+    await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(text(panel(el)?.querySelector("[role=alert]") ?? null)).toBe(unreachableText());
+    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+
+    retryOf(panel(el))!.click();
+    await expect.poll(() => panel(el)).toBeNull();
+    await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(0);
+    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+  });
+
+  it("moves focus from the network's Try again to the page's when the box stops answering", async () => {
+    let fail!: (error: unknown) => void;
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const getBoxNetwork = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "box_host.failed" })
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockRejectedValue(unreachable);
+    const api = stubApi({ getBoxHealth, getBoxNetwork });
+    const { el } = await mount(api);
+    const networkRetry = () => retryOf(q(el, "[data-test=network-load-error]"));
+    await expect.poll(networkRetry).toBeTruthy();
+    networkRetry()!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBoxNetwork).toHaveBeenCalledTimes(2);
+
+    getBoxHealth.mockRejectedValue(unreachable);
+    vi.mocked(api.listAlerts).mockRejectedValue(unreachable);
+    api.liveData.refresh();
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    fail(unreachable);
+    await expect.poll(networkRetry).toBeNull();
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(el.shadowRoot!.activeElement).toBe(retryOf(panel(el)));
+  });
+
+  it.each([
+    ["moves focus from Try again to the heading", null, "h1"],
+    ["leaves focus the person moved", "[data-test=free]", "[data-test=free]"],
+  ])(
+    "shows the alerts' own panel, whose Try again reads only the alerts, and %s",
+    async (_case, moveTo, expected) => {
+      let answer!: (value: AlertsResponse) => void;
+      const listAlerts = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockReturnValueOnce(new Promise<AlertsResponse>((resolve) => (answer = resolve)));
+      const api = stubApi({ listAlerts });
+      const { el } = await mount(api);
+      await expect.poll(() => retryOf(alertsPanel(el))).toBeTruthy();
+      expect(qa(el, "ul.rows > li")).toHaveLength(7);
+      expect(text(alertsPanel(el)!.querySelector("[role=alert]"))).toBe(
+        t("box_status.alerts_unavailable"),
+      );
+      expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+      const [healthReads, networkReads] = [api.getBoxHealth, api.getBoxNetwork].map(
+        (read) => vi.mocked(read).mock.calls.length,
+      );
+      retryOf(alertsPanel(el))!.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => listAlerts).toHaveBeenCalledTimes(2);
+      if (moveTo !== null) q(el, moveTo)!.closest<HTMLElement>("wt-button")!.focus();
+      answer({ visible: true, alerts: [PRINTER_ALERT] });
+      await expect.poll(() => alertsPanel(el)).toBeNull();
+      expect(q(el, "[data-test=row-printers]")!.getAttribute("data-state")).toBe("attention");
+      expect(api.getBoxHealth).toHaveBeenCalledTimes(healthReads!);
+      expect(api.getBoxNetwork).toHaveBeenCalledTimes(networkReads!);
+      expect(el.shadowRoot!.activeElement).toBe(q(el, expected));
+    },
+  );
+
+  it("shows one panel when the alerts and the network cannot reach the box, and its Try again reads both", async () => {
+    const listAlerts = vi
+      .fn()
+      .mockRejectedValueOnce(unreachable)
+      .mockResolvedValue({ visible: true, alerts: [] });
+    const getBoxNetwork = vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValue(NETWORK);
+    const api = stubApi({ listAlerts, getBoxNetwork });
+    const { el } = await mount(api);
+    await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(text(panel(el)?.querySelector("[role=alert]") ?? null)).toBe(unreachableText());
+    expect(qa(el, "ul.rows > li")).toHaveLength(7);
+    retryOf(panel(el))!.click();
+    await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(0);
+    expect(alertsPanel(el)).toBeNull();
+    expect(
+      [api.getBoxHealth, getBoxNetwork, listAlerts].map(
+        (read) => vi.mocked(read).mock.calls.length,
+      ),
+    ).toEqual([1, 2, 2]);
+  });
+
+  it("leaves focus the person moved when the box's retried read answers", async () => {
+    let answer!: (value: BoxHealth) => void;
+    const getBoxHealth = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(new Promise<BoxHealth>((resolve) => (answer = resolve)));
+    const { el } = await mount(
+      stubApi({ getBoxHealth, getBoxNetwork: vi.fn().mockResolvedValue(NETWORK) }),
+    );
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    retryOf(panel(el))!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBoxHealth).toHaveBeenCalledTimes(2);
+    const guide = q(el, "[data-test=box-network] a") as HTMLElement;
+    guide.focus();
+    answer(health());
+    await expect.poll(() => qa(el, "ul.rows > li")).toHaveLength(7);
+    expect(el.shadowRoot!.activeElement).toBe(guide);
+  });
+
+  it("keeps focus on the page's Try again when the read fails again", async () => {
+    const getBoxHealth = vi.fn().mockRejectedValue({ code: "server.internal" });
+    const { el } = await mount(stubApi({ getBoxHealth }));
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    const retry = retryOf(panel(el))!;
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBoxHealth).toHaveBeenCalledTimes(2);
+    await expect.poll(() => retry.hasAttribute("loading")).toBe(false);
+    await flush(el);
+    expect(retryOf(panel(el))).toBe(retry);
+    expect(el.shadowRoot!.activeElement).toBe(retry);
   });
 });
