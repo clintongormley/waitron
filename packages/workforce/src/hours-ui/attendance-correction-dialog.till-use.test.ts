@@ -37,11 +37,13 @@ const mount = (times: Times, tillUse: string) =>
   mountDialog({ initialChanges: [], workerDay: fixDay(times), tillUse: used(tillUse) });
 const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
 const dialog = (el: AttendanceCorrectionDialog) => root(el).querySelector("wt-dialog")!;
+/** Each choice's label, its time at the row's end, and whether it is the shared boxed row with
+ * no leading icon and no check. */
 const choices = (el: AttendanceCorrectionDialog) =>
-  [...root(el).querySelectorAll("wt-menu-row")].map((row) => [
-    row.label,
-    String(row.value),
-    row.action && row.chevron,
+  [...root(el).querySelectorAll("wt-choice-tile")].map((tile) => [
+    tile.label,
+    tile.hint,
+    tile.size === "row" && tile.checkPosition === "none" && tile.childElementCount === 0,
   ]);
 const groupLabels = (el: AttendanceCorrectionDialog) =>
   [...root(el).querySelectorAll("[data-group-label]")].map((label) => label.textContent!.trim());
@@ -59,7 +61,7 @@ const tillUsed = (el: AttendanceCorrectionDialog) => {
   );
 };
 async function choose(el: AttendanceCorrectionDialog, label: string) {
-  const row = [...root(el).querySelectorAll("wt-menu-row")].find((r) => r.label === label)!;
+  const row = [...root(el).querySelectorAll("wt-choice-tile")].find((r) => r.label === label)!;
   await row.updateComplete;
   row.shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
@@ -73,8 +75,8 @@ async function back(el: AttendanceCorrectionDialog) {
 /** The label of the choice row whose button holds focus, or the name of what else holds it. */
 const focused = (el: AttendanceCorrectionDialog) => {
   const active = root(el).activeElement;
-  if (active?.localName !== "wt-menu-row") return active?.localName ?? "nothing";
-  const row = active as HTMLElementTagNameMap["wt-menu-row"];
+  if (active?.localName !== "wt-choice-tile") return active?.localName ?? "nothing";
+  const row = active as HTMLElementTagNameMap["wt-choice-tile"];
   return row.shadowRoot!.activeElement?.localName === "button" ? row.label : "the row's host";
 };
 
@@ -115,8 +117,8 @@ describe("Fix my hours from a till-use question: the choices", () => {
       ["Change clock-in", "19:10", true],
       ["Add a separate shift", "", true],
     ]);
-    const order = [...root(el).querySelectorAll("[data-group-label], wt-menu-row")].map(
-      (node) => node.textContent!.trim() || (node as HTMLElementTagNameMap["wt-menu-row"]).label,
+    const order = [...root(el).querySelectorAll("[data-group-label], wt-choice-tile")].map(
+      (node) => node.textContent!.trim() || (node as HTMLElementTagNameMap["wt-choice-tile"]).label,
     );
     expect(order).toEqual([
       "Shift 12:05–15:30",
@@ -307,6 +309,22 @@ describe("Fix my hours from a till-use question: the time", () => {
     expect([backButton().disabled, cancel.disabled]).toEqual([false, false]);
   });
 
+  it("disables the choices while the request is sending", async () => {
+    const el = await mount(evening, "2026-11-26T16:52");
+    const disabled = () =>
+      [...root(el).querySelectorAll("wt-choice-tile")].map((tile) => [tile.label, tile.disabled]);
+    expect(disabled()).toEqual([
+      ["Change clock-in", false],
+      ["Add a separate shift", false],
+    ]);
+    el.busy = true;
+    await el.updateComplete;
+    expect(disabled()).toEqual([
+      ["Change clock-in", true],
+      ["Add a separate shift", true],
+    ]);
+  });
+
   it("closes from the choices with Cancel at once", async () => {
     const el = await mount(evening, "2026-11-26T16:52");
     let closed = 0;
@@ -493,12 +511,18 @@ describe("Fix my hours from a till-use question: the look", () => {
     host.setAttribute("data-theme", "dark");
     const tillRow = root(el).querySelector(".till-use > [data-till-use]")!;
     const [shift1, shift2] = root(el).querySelectorAll("[data-group-label]");
-    const [out, clockIn, separate] = root(el).querySelectorAll(".till-use-choice");
+    const [out, clockIn, separate] = root(el).querySelectorAll("wt-choice-tile");
     const probe = document.createElement("div");
     probe.style.background = "var(--wt-color-surface)";
     host.append(probe);
-    const choice = getComputedStyle(out!);
+    await out!.updateComplete;
+    const button = out!.shadowRoot!.querySelector("button")!;
+    const hint = out!.shadowRoot!.querySelector('[part="hint"]')!;
+    const choice = getComputedStyle(button);
     expect({
+      hostBorder: getComputedStyle(out!).borderTopWidth,
+      hintOnLabelLine: !button.hasAttribute("data-hint-under"),
+      hintFromEnd: Math.round(box(button).right - box(hint).right),
       tillRowLabelColumn: getComputedStyle(tillRow).gridTemplateColumns.split(" ")[0],
       tillRowFill: getComputedStyle(tillRow).backgroundColor,
       choiceFill: choice.backgroundColor,
@@ -513,8 +537,13 @@ describe("Fix my hours from a till-use question: the look", () => {
     }).toEqual({
       tillRowLabelColumn: "110px",
       tillRowFill: "rgba(0, 0, 0, 0)",
+      hostBorder: "0px",
+      hintOnLabelLine: true,
+      hintFromEnd: Math.round(
+        parseFloat(choice.paddingInlineEnd) + parseFloat(choice.borderRightWidth),
+      ),
       choiceFill: getComputedStyle(probe).backgroundColor,
-      corner: "12px",
+      corner: "8px",
       spacing: [16, 8, 16, 8, 16],
     });
     expect(getComputedStyle(probe).backgroundColor).toBe("rgb(25, 28, 34)");
@@ -549,13 +578,13 @@ describe("Fix my hours from a till-use question: the look", () => {
   };
   /** Whether a field of the window, other than the till use, lies under the point. */
   const underneath = (el: AttendanceCorrectionDialog, tillUse: Element, x: number, y: number) =>
-    [...root(el).querySelectorAll("wt-input, wt-textarea, wt-menu-row, [data-group-label]")].some(
-      (field) => {
-        if (inside(field, tillUse)) return false;
-        const { left, right, top, bottom } = box(field);
-        return x >= left && x <= right && y >= top && y <= bottom;
-      },
-    );
+    [
+      ...root(el).querySelectorAll("wt-input, wt-textarea, wt-choice-tile, [data-group-label]"),
+    ].some((field) => {
+      if (inside(field, tillUse)) return false;
+      const { left, right, top, bottom } = box(field);
+      return x >= left && x <= right && y >= top && y <= bottom;
+    });
 
   const frames = async (count: number) => {
     for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
@@ -636,7 +665,7 @@ describe("Fix my hours from a till-use question: the look", () => {
   it("puts the first choice 16 under the till use where there is no label, and a time 8 under its label", async () => {
     const blank = await mount([], "2026-11-26T16:52");
     const tillRow = root(blank).querySelector(".till-use > [data-till-use]")!;
-    expect(gap(tillRow, root(blank).querySelector(".till-use-choice")!)).toBe(16);
+    expect(gap(tillRow, root(blank).querySelector("wt-choice-tile")!)).toBe(16);
     cleanup();
     const el = await mount(evening, "2026-11-26T16:52");
     await choose(el, "Change clock-in");

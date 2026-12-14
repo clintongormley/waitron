@@ -925,8 +925,8 @@ describe("till correction editors", () => {
     const editor = await correction(f.el);
     expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-26", expect.anything());
     const choice = await vi.waitFor(() => {
-      const rows = [...editor.shadowRoot!.querySelectorAll("wt-menu-row")];
-      expect(rows.map((row) => [row.label, row.value])).toEqual([
+      const rows = [...editor.shadowRoot!.querySelectorAll("wt-choice-tile")];
+      expect(rows.map((row) => [row.label, row.hint])).toEqual([
         ["Change clock-in", "17:10"],
         ["Add a separate shift", ""],
       ]);

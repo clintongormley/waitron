@@ -294,7 +294,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     await this.updateComplete;
     await this.renderRoot.querySelector("wt-dialog")?.updateComplete;
     const row =
-      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(".till-use-choice");
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(".till-use-choice");
     await row?.updateComplete;
     if (this.open) row?.shadowRoot?.querySelector("button")?.focus();
   }

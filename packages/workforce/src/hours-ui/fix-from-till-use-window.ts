@@ -1,6 +1,6 @@
 import { css, html, nothing, type LitElement, type ReactiveController } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import type { AttendanceDayView } from "../attendance-contract.js";
 import { nextDate } from "../record-dates.js";
 import { tillUseChoices, type TillUseChoice } from "./fix-from-till-use.js";
@@ -132,15 +132,15 @@ function tillUseChoiceRows(
             choice.kind === "add-shift" ? "hours.add_shift" : "hours.add_separate_shift",
           );
     return html`${choice.kind === "change" ? groupLabel(locale, choice) : nothing}
-      <wt-menu-row
-        action
-        chevron
+      <wt-choice-tile
         class="till-use-choice"
+        size="row"
+        check-position="none"
         .label=${label}
-        .value=${choice.kind === "change" ? choice.time : ""}
+        .hint=${choice.kind === "change" ? choice.time : ""}
         .disabled=${disabled}
         @click=${() => choose(choice)}
-      ></wt-menu-row>`;
+      ></wt-choice-tile>`;
   });
 }
 
@@ -181,12 +181,6 @@ export const tillUseStyles = [
     .till-use-choice + .till-use-choice,
     .till-use-choice + .group-label {
       margin-block-start: var(--wt-space-1);
-    }
-    .till-use-choice {
-      border: var(--wt-field-line-width) solid var(--wt-color-border);
-      border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
-      background: var(--wt-color-surface);
-      overflow: hidden;
     }
   `,
 ];
