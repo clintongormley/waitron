@@ -1474,8 +1474,11 @@ de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por
 preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. En **Tareas**, comprueba el pase y el número de platos en la fila y toca
-**Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
+**Deshacer**. En **Tareas**, cada mesa tiene una fila: su nombre y su tarea más urgente. Una fila
+con retraso u olvidada nombra el pase, como **Principales · Retraso 12 min**. Los iconos grises
+pequeños al final de la fila son las otras tareas de la mesa, y la **Leyenda** del mapa dice qué
+significan. Una mesa con platos en **Para recoger** muestra aquí su siguiente tarea. Comprueba el
+pase en una fila de **Marchar** y toca **Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
 el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.

@@ -611,16 +611,15 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". What is left is PR 3 of the
-[plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md) and the grid below. Check the floor
-jobs-list rule in `DESIGN.md` first (the owner's rule of 6 December: with one zone chosen, the floor
-lists that zone's jobs only).
+same table" and "less is more". The floor list now gives each table one row, with its other jobs as
+small grey icons that the Key names ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
+PR 3). What is left:
 
-- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Forgotten,
-  Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
-  small marks on that row. The Key gains a line naming those marks.
-- **A list row says only the table and its job**, with no guests, total, bill number or person's
-  name.
+- **A due booking on a seated table (the plan's open question 6, with the owner).** Until the owner
+  answers, a due booking on a table with another job keeps a row of its own with **Move the booking**
+  (`dueBookingKeepsItsRow`, `apps/till/src/state/floor-jobs.ts`); the other choice is a booking icon on
+  the table's one row.
+- **The look of a table that needs moving**, next in lane B's queue after PR 3.
 - **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
   cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
   that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the

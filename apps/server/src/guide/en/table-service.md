@@ -1390,7 +1390,10 @@ have been ready. The rows are grouped by prep station, with the longest wait fir
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Jobs**, check the course and dish count on the row, then tap **Fire** to send those
+In **Jobs**, each table has one row: its name and its most urgent job. A late or forgotten row
+names the course, such as **Mains · Late 12 min**. Small grey icons at the end of the row are the
+table's other jobs, and the **Key** on the map says what they mean. A table with dishes under
+**To collect** shows its next job here. Check the course on a **Fire** row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
