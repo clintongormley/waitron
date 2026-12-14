@@ -14,17 +14,12 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician for Point of Sale (A1998):** held orders, order entry, Counter order handling, Station,
-  Pass, Pay, Find a bill, payment deferral, refunds, invoice corrections and delivery, Hours,
-  attendance, the cash drawer, My schedule, Department transfers, discounts, cancellation, unpaid
-  departure and receipt reprints have staged wording. The till also has Galician help for transfers,
-  deferred payment and refunds. Equipment, service and staff wording remains under [PR 2 of the final till plan](../superpowers/plans/2026-12-14-e-a1998-galician-final.md#pr-2--equipment-service-and-staff).
+- **Galician for Point of Sale (A1998):** the till’s catalogue, refusal tables and in-app help
+  have Galician wording and a parity check.
+  Lane K owns the remaining [release checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md):
+  compare the till’s pairing instructions with Dashboard Devices, check same-name built-in and custom
+  access roles wherever their labels appear, and run setup, sign-in, reload and a sale in the release build.
   Replace both fallback page and export action names in deferred-payment help when Dashboard Sales & takings gains Galician.
-  Include «rolda» for a sent Counter round and the three shared read labels in the Galician wording review.
-  Check Counter-specific invoice limits, email-to-print fallback, bill payment and refund wording
-  where those flows appear. Before offering Galician, match the till’s pairing instructions to the
-  Dashboard’s device labels and run the [release checks in the till plan](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
-  With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
   display name and check the picker before offering the Basque interface.

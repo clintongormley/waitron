@@ -192,6 +192,10 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
   "gl-ES": {
+    "help.more.equipment":
+      "Escolle onde imprime este dispositivo os tíckets, os xustificantes de pagamento e as facturas, que lector de tarxetas usa e que caixón abre. Escolle nas listas ou escanea o adhesivo da impresora ou do lector.",
+    "help.more.profile":
+      "Cambia este dispositivo a outro perfil para o que ten autorización. Antes, aparca ou baleira o pedido en curso.",
     "help.label": "Axuda",
     "help.badge_label": "Axuda: {part}",
     "help.guide_link": "Máis información na guía",

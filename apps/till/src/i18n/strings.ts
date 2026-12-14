@@ -1093,7 +1093,6 @@ export const en = {
   "find_page.joined_card_digits": "card ··{last4}",
   // Placing and prep
   "action.place": "Send",
-  "action.send_to_prep": "Send to prep",
   // The view toggles name the view they switch to.
   "kitchen_screen.station": "Station screen",
   "kitchen_screen.pass": "Pass",
@@ -1315,7 +1314,6 @@ export const en = {
   "equipment.card_terminal": "Card reader",
   "equipment.cash_drawer": "Cash drawer",
   "equipment.invoice": "Invoice printer",
-  "equipment.option_a4": "{item} · A4",
   "equipment.none": "None",
   "equipment.none_printer": "None",
   "equipment.free_to_choose": "Free to choose",
@@ -4190,7 +4188,6 @@ export const es: Record<StringKey, string> = {
   "find_page.joined_other": "otro",
   "find_page.joined_card_digits": "tarjeta ··{last4}",
   "action.place": "Enviar",
-  "action.send_to_prep": "Enviar a la estación",
   "kitchen_screen.station": "Pantalla de estación",
   "kitchen_screen.pass": "Pase",
   "kitchen_screen.pass_display": "Pantalla de pase",
@@ -4405,7 +4402,6 @@ export const es: Record<StringKey, string> = {
   "equipment.card_terminal": "Lector de tarjetas",
   "equipment.cash_drawer": "Cajón",
   "equipment.invoice": "Impresora de facturas",
-  "equipment.option_a4": "{item} · A4",
   "equipment.none": "Ninguno",
   "equipment.none_printer": "Ninguna",
   "equipment.free_to_choose": "Disponible para elegir",

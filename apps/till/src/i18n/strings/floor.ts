@@ -415,6 +415,17 @@ export const valencianFloor = {
 } satisfies Partial<Record<keyof typeof catalanFloor, string>>;
 
 export const galicianFloor = {
+  "party.changed": "Outro dispositivo cambiou {table} e a mesa volveu cargarse.",
+  "party.changed_bill_request_cancelled": "Cancelouse a petición da conta.",
+  "party.changed_bill_requested": "Pediron a conta.",
+  "party.changed_bills": "Cambiaron as contas e quedan {amount} por pagar.",
+  "party.changed_gone": "Os clientes xa non están nesta mesa.",
+  "party.changed_other": "Cambiaron os pratos ou as contas.",
+  "party.changed_tables": "Os clientes están agora en {tables}.",
+  "refusal.close_message": "Pecha a mensaxe",
+  "service_zone.basket_active": "Non se puido cambiar de zona porque hai pratos na cesta.",
+  "service_zone.load_error": "Non se puideron cargar as cartas desta zona",
+  "service_zone.order_in_progress": "Non se puido cambiar de zona porque hai un pedido en curso.",
   "departure.left_unpaid": "Quedou sen pagar",
   "action.back_to_floor": "Volve a Mesas",
   "action.pay": "Cobra",

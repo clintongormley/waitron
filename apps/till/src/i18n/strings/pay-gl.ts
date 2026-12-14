@@ -1,6 +1,67 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianPay = {
+  "copied_bill.answered_elsewhere":
+    "Xa non hai que responder «Pagou esta mesa?» para esta conta. Respondeuse noutro dispositivo ou a conta xa está pechada.",
+  "copied_bill.back": "Volve á conta",
+  "copied_bill.body":
+    "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",
+  "copied_bill.close": "Pecha como pagada no servidor anterior",
+  "copied_bill.heading": "Pagou esta mesa?",
+  "copied_bill.normal": "Sen pagar: trata como unha conta normal",
+  "copied_bill.number_body":
+    "O tícket dos clientes indica o número de factura do servidor anterior.",
+  "copied_bill.number_label": "Número de factura",
+  "copied_bill.number_too_long": "Introduce como máximo {max} caracteres",
+  "copied_bill.paid": "Pagada no servidor anterior",
+  "copied_bill.refused_payment_in_flight":
+    "Aínda non se coñece o resultado dun pagamento con tarxeta desta conta.",
+  "copied_bill.refused_payments":
+    "Esta conta xa ten un pagamento e non se pode pechar como pagada no servidor anterior.",
+  "copied_bill.refused_refund_in_progress":
+    "Unha devolución con tarxeta desta conta segue pendente de resposta do provedor de pagamentos.",
+  "copied_bill.refused_unsent":
+    "Esta conta ten pratos sen enviar e non se pode pechar como pagada no servidor anterior.",
+  "copied_bill.unknown": "Non se sabe",
+  "device_sheet.caption": "Escanea o QR do equipo · repite se cómpre",
+  "device_sheet.done": "Listo",
+  "device_sheet.drawer_placeholder": "Escolle un caixón",
+  "device_sheet.hint": "Ou escolle nas listas de abaixo.",
+  "device_sheet.hint_nfc":
+    "Nun móbil con NFC, tamén podes achegalo a un adhesivo desde calquera pantalla.",
+  "device_sheet.label": "Equipamento",
+  "device_sheet.label_problem": "Equipamento: hai unha impresora que precisa atención",
+  "device_sheet.reader_placeholder": "Escolle un lector",
+  "equipment.camera_label": "Cámara",
+  "equipment.camera_unavailable": "A cámara non está dispoñible.",
+  "equipment.cash_drawer": "Caixón",
+  "equipment.close": "Pecha",
+  "equipment.free_to_choose": "Dispoñible",
+  "equipment.held_by": "{item} lévao {device}",
+  "equipment.held_by_person": "{item} lévao {device} ({person})",
+  "equipment.nfc_blocked": "NFC está bloqueado para Waitron.",
+  "equipment.nfc_hint": "Achega o móbil ao adhesivo NFC do equipo.",
+  "equipment.nfc_not_ours": "Non se recoñeceu o adhesivo como equipamento de Waitron.",
+  "equipment.nfc_read_error": "Non se puido ler o adhesivo.",
+  "equipment.nfc_unavailable": "NFC non está dispoñible.",
+  "equipment.no_pickup_role": "Esta impresora non ten ningunha función asignada ao recollela.",
+  "equipment.no_printer_role": "Non se escolleu ningunha función para a impresora.",
+  "equipment.option_busy": "{item}, en uso",
+  "equipment.option_held": "{item}, lévao {device}",
+  "equipment.payment_slip": "Impresora de xustificantes de pagamento",
+  "equipment.picked_up": "Agora usas {item}",
+  "equipment.picked_up_receipt_only": "Agora usas {item} para os tíckets",
+  "equipment.picked_up_slip_only": "Agora usas {item} para os xustificantes de pagamento",
+  "equipment.printer_switched_off": "{item} está desactivada",
+  "equipment.save": "Garda",
+  "equipment.scan": "Escanea",
+  "equipment.scan_hint": "Apunta coa cámara ao adhesivo do equipo.",
+  "equipment.scan_not_available": "Ese equipo non está dispoñible neste dispositivo.",
+  "equipment.scan_not_ours": "Ese adhesivo non é de equipamento de Waitron.",
+  "equipment.scan_not_printer": "Ese adhesivo non é dunha impresora.",
+  "equipment.scan_not_reader": "Ese adhesivo non é dun lector de tarxetas.",
+  "equipment.scan_or": "ou",
+  "equipment.title": "Equipamento deste dispositivo",
   "departure.record": "Rexistra a saída sen pagar",
   "departure.title": "Rexistra a saída sen pagar",
   "departure.scope":

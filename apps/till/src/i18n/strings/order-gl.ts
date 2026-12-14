@@ -1,6 +1,9 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianOrderEntry = {
+  "product_info.add": "Engade ao pedido",
+  "product_info.dietary": "Dieta",
+  "product_info.not_reviewed": "Alérxenos pendentes de revisión",
   "action.add": "Engade",
   "action.choose": "Escolle",
   "action.decrease": "Reduce {label}",

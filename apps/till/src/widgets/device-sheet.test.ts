@@ -103,6 +103,7 @@ describe("till-device-sheet", () => {
     ["es", "Hardware", es["device_sheet.label_problem"]],
     ["ca-ES", "Equipament", "Equipament: cal revisar una impressora"],
     ["ca-ES-valencia", "Equipament", "Equipament: cal revisar una impressora"],
+    ["gl-ES", "Equipamento", "Equipamento: hai unha impresora que precisa atención"],
   ] as const)(
     "names the Pay sheet and its printer warning in %s",
     async (locale, label, warning) => {

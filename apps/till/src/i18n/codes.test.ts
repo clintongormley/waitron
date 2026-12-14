@@ -1066,6 +1066,14 @@ it.each([
   );
 });
 
+it.each([
+  ["unchecked", "O servizo está a iniciarse."],
+  ["missing", "O servizo está parado ata que se confirme o fuso horario do local."],
+  ["restart_required", "Gardouse o fuso horario. O servidor está pendente de reiniciar."],
+])("explains zone admission %s in Galician", (reason, words) => {
+  expect(codeMessage("venue.time_zone_not_ready", "gl-ES", { reason })).toBe(words);
+});
+
 it("A773 pass says the action failed and the screen refreshed when its card went stale", () => {
   expect(codeMessage("ticket.pass_context_changed", "en-GB")).toBe(en["station.table_changed"]);
   expect(codeMessage("ticket.pass_context_changed", "es-ES")).toBe(es["station.table_changed"]);
