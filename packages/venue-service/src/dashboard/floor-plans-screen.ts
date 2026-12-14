@@ -16,11 +16,14 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import {
-  isPhoneRowWidth,
-  PHONE_ROW_MAX_WIDTH,
   phoneJoinedRowInset,
   type PhoneRowSummary,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  PhoneRowLayout,
+  phoneRowLayoutProbe,
+  phoneRowLayoutStyles,
+} from "@waitron/ui/src/phone-row-layout.js";
 import { navigationGuardFor } from "@waitron/ui/src/navigation-guard.js";
 import {
   codeOf,
@@ -92,17 +95,11 @@ export class FloorPlansScreen extends LitElement {
     pageTitleStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
+    phoneRowLayoutStyles,
     css`
       :host {
         display: block;
         min-width: 0;
-      }
-      .layout-probe {
-        block-size: 0;
-      }
-      /* The phone table keeps its focusable controls until the screen swaps in the grid. */
-      wt-data-table {
-        max-inline-size: ${unsafeCSS(PHONE_ROW_MAX_WIDTH)};
       }
       wt-data-table::part(zone-row-content) {
         display: block;
@@ -319,8 +316,11 @@ export class FloorPlansScreen extends LitElement {
     set?: { id: string; name: string };
     department: Department;
   };
-  @state() private narrow?: boolean;
-  private sizeObserver?: ResizeObserver;
+  readonly #layout = new PhoneRowLayout(
+    this,
+    (focused) =>
+      focused.closest(".grid, wt-data-table")?.closest("section")?.querySelector("h2") ?? null,
+  );
   @state() private busy = false;
   @state() private confirmingDefault?: SetTarget;
   @state() private defaultError = "";
@@ -330,14 +330,6 @@ export class FloorPlansScreen extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    void this.updateComplete.then(() => {
-      if (!this.isConnected) return;
-      const probe = this.renderRoot.querySelector(".layout-probe")!;
-      // The probe keeps its height when the screen swaps layouts.
-      this.sizeObserver ??= new ResizeObserver(() => this.chooseLayout(probe));
-      this.sizeObserver.observe(probe);
-      this.chooseLayout(probe);
-    });
     if (!this.model && !this.readError) {
       this.firstRead = "quiet";
       this.stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage));
@@ -366,23 +358,7 @@ export class FloorPlansScreen extends LitElement {
     this.stopFirstRead = undefined;
     this.detach?.();
     this.detach = undefined;
-    this.sizeObserver?.disconnect();
     super.disconnectedCallback();
-  }
-
-  private chooseLayout(probe: Element) {
-    const narrow = isPhoneRowWidth(probe.getBoundingClientRect().width);
-    if (narrow === this.narrow) return;
-    const root = this.shadowRoot!;
-    const heading = root.activeElement
-      ?.closest(".grid, wt-data-table")
-      ?.closest("section")
-      ?.querySelector("h2");
-    this.narrow = narrow;
-    if (heading)
-      void this.updateComplete.then(() => {
-        if (heading.isConnected && !root.activeElement) heading.focus({ preventScroll: true });
-      });
   }
 
   private defaultMark(set: FloorPlanSet) {
@@ -535,6 +511,7 @@ export class FloorPlansScreen extends LitElement {
       };
     };
     return html`<wt-data-table
+      class="phone-row-table"
       aria-label=${department.name}
       initiallyCollapsed
       .rows=${rows}
@@ -589,7 +566,7 @@ export class FloorPlansScreen extends LitElement {
                     >`
               }
             </div>`
-          : this.narrow
+          : this.#layout.narrow
             ? this.phoneSets(department)
             : !department.sets.length
               ? html`<div class="empty">
@@ -877,7 +854,7 @@ export class FloorPlansScreen extends LitElement {
   override render() {
     const model = this.model;
     const copy = readStateCopy(currentLocale());
-    return html`<div class="layout-probe" aria-hidden="true"></div>
+    return html`${phoneRowLayoutProbe}
       <div class="title">
         <h1>${t("floor_plans.title")}</h1>
         <wt-help-tooltip
@@ -918,7 +895,7 @@ export class FloorPlansScreen extends LitElement {
       }
       ${this.actionError ? html`<p role="alert" data-test="action-error">${this.actionError}</p>` : nothing}
       ${
-        model && this.narrow !== undefined
+        model && this.#layout.narrow !== undefined
           ? model.departments.length
             ? repeat(
                 model.departments,

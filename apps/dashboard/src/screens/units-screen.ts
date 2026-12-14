@@ -63,6 +63,12 @@ type UnitDeletion = {
 };
 
 const productKey = (product: ProductUsingUnit) => product.id;
+const productStatus = (product: ProductUsingUnit) =>
+  t(product.active ? "product.active_badge" : "product.deleted_badge");
+const productPhoneRow = (product: ProductUsingUnit) => ({
+  title: product.name,
+  end: productStatus(product),
+});
 
 @customElement("dashboard-units-screen")
 export class UnitsScreen extends LitElement {
@@ -627,8 +633,7 @@ export class UnitsScreen extends LitElement {
       {
         key: "status",
         label: t("units.status"),
-        cell: (product) =>
-          product.active ? t("product.active_badge") : t("product.deleted_badge"),
+        cell: productStatus,
         sortValue: (product) => (product.active ? 1 : 0),
       },
       rowLinkColumn(t("action.edit")),
@@ -890,6 +895,7 @@ export class UnitsScreen extends LitElement {
                   .rows=${this.inUseProducts}
                   .searchTerm=${this.inUseSearch}
                   .columns=${this.#productColumns()}
+                  .phoneRow=${productPhoneRow}
                   .rowKey=${productKey}
                   .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
                   .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}

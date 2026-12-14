@@ -1,3 +1,4 @@
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -44,7 +45,8 @@ function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): Book
 }
 
 let locale: string;
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   locale = currentLocale();
   setLocale("en");
 });
@@ -93,6 +95,49 @@ describe("a booking's payments", () => {
     );
     expect(lines[0]).toBe(expected);
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
+  });
+
+  it("opens Record for the booked guest and Email for the chosen payment of a seated guest", async () => {
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi([
+        ACME,
+        {
+          ...ACME,
+          id: "bk-seated",
+          status: "seated",
+          payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
+        },
+      ]),
+    });
+    host.style.inlineSize = "390px";
+    const root = el.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.hasAttribute("phone-rows"))
+      .toBe(true);
+    const rows = root.querySelector("wt-data-table")!.shadowRoot!;
+    const choose = async (id: string, label: string) => {
+      const row = rows.querySelector(`[data-row-key="${id}"]`)!;
+      const menu = row.querySelector("wt-row-actions")!;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const item = [...menu.querySelectorAll("wt-button")].find(
+        (item) => item.textContent?.trim() === label,
+      );
+      expect(item).toBeDefined();
+      await userEvent.click(item!);
+    };
+    await choose("bk-acme", "Record a payment…");
+    expect(paymentDialog(el).booking?.id).toBe("bk-acme");
+    const paymentModal = paymentDialog(el).shadowRoot!.querySelector("wt-modal")!;
+    await paymentModal.requestClose("cancel");
+    await expect.poll(() => paymentDialog(el).open).toBe(false);
+
+    expect(
+      rows.querySelector('[data-row-key="bk-seated"] [part="phone-row-detail"]')?.textContent,
+    ).toContain("S/118");
+    await choose("bk-seated", "Email Receipt S/118…");
+    const email = root.querySelector("wt-invoice-email-dialog")!;
+    expect(email.open).toBe(true);
+    expect(email.labels.heading).toBe("Email Receipt S/118");
   });
 
   it("records a payment on a booked booking through its route and reads the list again", async () => {

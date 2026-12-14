@@ -89,7 +89,10 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
-  it("renders a refused delete and its products accessibly", async () => {
+  it.each([390, 1280])("checks refused delete and unit products at %i px", async (width) => {
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(width, 900);
     const { el, host } = await mountWidget<UnitsScreen>(
       "dashboard-units-screen",
       { api: api() },
@@ -109,10 +112,11 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
       "[data-test=in-use-dialog]",
     )!;
     await vi.waitFor(() => expect(products.open).toBe(true));
+    const table = products.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
     await expectNoA11yViolations(host);
     products.querySelector<HTMLElement>("[data-test=select-products]")!.click();
     await el.updateComplete;
-    const table = products.querySelector("wt-data-table")!;
     await table.updateComplete;
     table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!.click();
     await el.updateComplete;

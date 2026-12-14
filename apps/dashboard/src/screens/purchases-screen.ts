@@ -5,6 +5,11 @@ import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import {
+  PhoneRowLayout,
+  phoneRowLayoutProbe,
+  phoneRowLayoutStyles,
+} from "@waitron/ui/src/phone-row-layout.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -33,6 +38,7 @@ export class PurchasesScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    phoneRowLayoutStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
     ListRefusalActions.styles,
@@ -54,6 +60,12 @@ export class PurchasesScreen extends LitElement {
     (error) => {
       this.readError = error;
     },
+  );
+
+  readonly #layout = new PhoneRowLayout(this, (focused) =>
+    focused.matches("dashboard-purchase-list")
+      ? this.renderRoot.querySelector<HTMLElement>("[data-test=add-purchase]")
+      : null,
   );
 
   @state() private invoices?: PurchaseInvoice[];
@@ -285,6 +297,7 @@ export class PurchasesScreen extends LitElement {
     const invoices = this.invoices;
     const readFailed = this.#queries.failing("listPurchaseInvoices");
     return html`
+      ${phoneRowLayoutProbe}
       <div class="heading">
         <h1 tabindex="-1">${t("purchase.title")}</h1>
         <wt-button variant="primary" data-test="add-purchase" @click=${() => this.#openForm()}
@@ -308,11 +321,14 @@ export class PurchasesScreen extends LitElement {
             ? nothing
             : this.#invoiceRead.render()
           : invoices.length > 0
-            ? html`<dashboard-purchase-list
-                .invoices=${invoices}
-                @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
-                @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
-              ></dashboard-purchase-list>`
+            ? this.#layout.narrow === undefined
+              ? nothing
+              : html`<dashboard-purchase-list
+                  .invoices=${invoices}
+                  .narrow=${this.#layout.narrow}
+                  @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
+                  @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
+                ></dashboard-purchase-list>`
             : html`<wt-card data-test="no-invoices"
                 >${emptyReadMessage(t("purchase.empty"))}</wt-card
               >`

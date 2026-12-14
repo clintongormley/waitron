@@ -1,4 +1,5 @@
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./purchase-list.js";
 import type { PurchaseList } from "./purchase-list.js";
@@ -37,12 +38,17 @@ const invoices: PurchaseInvoice[] = [
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("purchase-list a11y (%s theme)", (theme) => {
-  it("renders accessibly", async () => {
+  it.each([390, 1280])("renders accessibly at %i px", async (width) => {
+    await page.viewport(width, 900);
     const { host } = await mountWidget<PurchaseList>(
       "dashboard-purchase-list",
-      { invoices },
+      { invoices, narrow: width === 390 },
       theme,
     );
+    if (width === 390) {
+      await page.getByRole("button", { name: "Invoice actions: F-2026/001" }).click();
+      await expect.element(page.getByRole("button", { name: "Delete…" })).toBeVisible();
+    }
     await expectNoA11yViolations(host);
   });
 });

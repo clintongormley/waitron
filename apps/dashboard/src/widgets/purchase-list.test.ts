@@ -1,5 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -106,7 +106,7 @@ describe("purchase-list", () => {
     const text = el.shadowRoot!.querySelector("[data-test=row]")!.textContent!;
     expect(text).toContain("Westfield Distribution Ltd");
     expect(text).toContain("F-2026/001");
-    expect(text).toContain("2026-08-12");
+    expect(text).toContain("12 ago 2026");
     expect(text).toContain("121,00\u00a0€");
   });
 
@@ -159,22 +159,56 @@ describe("purchase-list", () => {
     expect(Math.abs(centre(badge) - centre(words.getBoundingClientRect()))).toBeLessThanOrEqual(1);
   });
 
-  it("shows the Spanish regime in full on a phone beside the row's actions", async () => {
+  it("fits each invoice summary and routes both phone menu actions to its own invoice", async () => {
     const { el, host } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ regime: "equivalence_surcharge" })],
+      invoices: [
+        invoice({ id: "a" }),
+        invoice({ id: "b", supplierInvoiceNumber: "B-2", regime: "equivalence_surcharge" }),
+      ],
+      narrow: true,
     });
-    host.style.inlineSize = "320px";
-    const root = el.shadowRoot!;
-    const regime = root.querySelector<HTMLElement>("[data-test=regime]")!;
-    expect(regime.textContent?.trim()).toBe(regimeName("equivalence_surcharge", "es-ES"));
-    expect(
-      root.querySelector("[data-test=edit-pi-1]")!.getBoundingClientRect().width,
-    ).toBeGreaterThan(0);
-    const words = regime.shadowRoot!.querySelector("span")!;
-    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
-    expect(regime.getBoundingClientRect().right).toBeLessThanOrEqual(
-      root.querySelector(".controls")!.getBoundingClientRect().left,
+    host.style.inlineSize = "390px";
+    const table = el.shadowRoot!.querySelector("wt-data-table");
+    expect(table).not.toBeNull();
+    await expect.poll(() => table!.hasAttribute("phone-rows")).toBe(true);
+    const row = table!.shadowRoot!.querySelector('[data-row-key="b"]')!;
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe(
+      "Westfield Distribution Ltd",
     );
+    expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("121,00\u00a0€");
+    const detail = row.querySelector('[part="phone-row-detail"]')!;
+    expect(detail.textContent).toContain("B-2");
+    expect(detail.textContent).toContain("12 ago 2026");
+    const regime = detail.querySelector("wt-lozenge")!;
+    expect(regime.textContent?.trim()).toBe(regimeName("equivalence_surcharge", "es-ES"));
+    expect(regime.getBoundingClientRect().right).toBeLessThanOrEqual(
+      row.getBoundingClientRect().right,
+    );
+    const menu = row.querySelector("wt-row-actions")!;
+    const actions = vi.fn();
+    el.addEventListener("edit-purchase", actions);
+    el.addEventListener("delete-purchase", actions);
+    const openPurchase = row.querySelector("button.row-activate")!;
+    expect(openPurchase).toHaveAccessibleName(
+      `${t("action.edit", "es-ES")}: Westfield Distribution Ltd`,
+    );
+    await userEvent.click(openPurchase);
+    expect(actions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "edit-purchase", detail: { id: "b" } }),
+    );
+    for (const event of ["edit", "delete"]) {
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(menu.querySelector(`[data-test=${event}-b]`)!);
+      expect(actions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: `${event}-purchase`, detail: { id: "b" } }),
+      );
+    }
+    expect(actions).toHaveBeenCalledTimes(3);
+
+    host.style.inlineSize = "320px";
+    const words = regime.shadowRoot!.querySelector("span")!;
+    expect(getComputedStyle(words).getPropertyValue("text-wrap-mode")).toBe("wrap");
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
   });
 
   it("emits edit-purchase with the invoice id when a row's Edit control is clicked", async () => {

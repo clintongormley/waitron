@@ -2059,7 +2059,7 @@ describe("at phone width", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "keeps every in-use product row's chevron link target on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "fits each in-use product, its status and its link on one phone row (390 px, %s)",
     async (locale) => {
       await atPhoneWidth(locale, async () => {
         const el = await mount(
@@ -2071,20 +2071,23 @@ describe("at phone width", () => {
         const dialog = await openInUseModal(el);
         expect(dialog.open).toBe(true);
         const table = dialog.querySelector("wt-data-table")!;
-        await table.updateComplete;
+        await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
         const heading = table.shadowRoot!.querySelector('thead th[data-pinned="end"]')!;
         expect(heading.querySelector("wt-icon")).toBeNull();
         expect(heading.querySelector(".heading-label")).toBeNull();
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-        expect(scroll.scrollWidth, "the table overflows its box").toBeGreaterThan(
-          scroll.clientWidth,
-        );
-        expect(scroll.scrollLeft).toBe(0);
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
         const box = scroll.getBoundingClientRect();
-        for (const product of longProducts) {
-          const cell = table.shadowRoot!.querySelector(
-            `tr[data-row-key="${product.id}"] td[data-pinned="end"]`,
-          )!;
+        const statuses = [t("product.active_badge"), t("product.deleted_badge")];
+        for (const [index, product] of longProducts.entries()) {
+          const row = table.shadowRoot!.querySelector(`tr[data-row-key="${product.id}"]`)!;
+          expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe(
+            product.name,
+          );
+          expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe(
+            statuses[index],
+          );
+          const cell = row.querySelector('td[data-pinned="end"]')!;
           const link = cell.querySelector(".pinned-row-link");
           const marker = cell.querySelector('wt-icon[name="chevron-right"]');
           expect(marker).not.toBeNull();
@@ -2101,6 +2104,22 @@ describe("at phone width", () => {
       });
     },
   );
+
+  it("ticks the product on a phone without opening its editor", async () => {
+    await atPhoneWidth("en-GB", async () => {
+      const el = await mount(inUseApi());
+      const edit = vi.fn();
+      el.addEventListener("wt-edit-product", edit);
+      const dialog = await openInUseModal(el);
+      const table = dialog.querySelector("wt-data-table")!;
+      await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+      await enableProductSelection(el, dialog);
+      const checkbox = table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!;
+      await userEvent.click(checkbox);
+      await expect.poll(() => table.selected).toEqual(["p1"]);
+      expect(edit).not.toHaveBeenCalled();
+    });
+  });
 });
 
 it("puts the units table's Filters before its search, beside the rows on a wide screen", async () => {
@@ -2173,10 +2192,13 @@ it.each(
       el.parentElement!.setAttribute("data-theme", theme);
       const dialog = await openInUseModal(el);
       await enableProductSelection(el, dialog);
-      const root = dialog.querySelector("wt-data-table")!.shadowRoot!;
+      const table = dialog.querySelector("wt-data-table")!;
+      await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+      const root = table.shadowRoot!;
 
       const header = root.querySelector<HTMLInputElement>("[data-test=select-all]")!;
       expect(header).not.toBeNull();
+      if (width === 390) header.focus();
       const h = header.getBoundingClientRect();
       const boxes = [...root.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]")];
       expect(boxes.length).toBeGreaterThan(0);
@@ -2194,7 +2216,7 @@ it.each(
       expect(root.querySelector('[part~="drag-grip"]')).toBeNull();
       header.click();
       await el.updateComplete;
-      await dialog.querySelector("wt-data-table")!.updateComplete;
+      await table.updateComplete;
       expect(
         [...root.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]")].map(
           (box) => box.checked,

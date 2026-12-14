@@ -80,6 +80,8 @@ async function mount(
   setLocale("en");
   app = document.createElement("booking-leave-test-app") as BookingLeaveApp;
   app.api = api;
+  app.style.inlineSize = "1280px";
+  app.style.display = "block";
   applyTokens(app);
   document.body.append(app);
   await app.updateComplete;

@@ -92,6 +92,11 @@ const allowed = new Map<string, Reason>([
   ],
   ['apps/dashboard/src/screens/printers-screen.ts | ${t("printers.discovered_title")}', "picker"],
   ['apps/dashboard/src/screens/servers-screen.ts | ${t("servers.title")}', "owner decision"],
+  ['apps/dashboard/src/widgets/purchase-list.ts | ${t("purchase.title")}', "nothing to offer"],
+  [
+    'packages/bookings/src/dashboard/bookings-screen.ts | ${t("booking.title")}',
+    "nothing to offer",
+  ],
   ['apps/dashboard/src/screens/units-screen.ts | ${t("units.in_use_title")}', "dialog"],
   [
     'apps/dashboard/src/widgets/invoice-customer-dialog.ts | ${t("invoice_customer.heading")}',

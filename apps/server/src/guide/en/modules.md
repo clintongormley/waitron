@@ -56,8 +56,9 @@ staff take the payment off the table's bill instead of charging it again
 ([Take off a booking's payment](table-service.md#booking-payment)). You need **Manage bookings**,
 which managers have by default.
 
-In **Bookings**, find the booking and choose **Record a payment**. Only a booking that is still
-booked, not yet seated, cancelled or a no-show, takes one. Enter the **Amount** and, in **Received
+In **Bookings**, find the booking and choose **Record a payment**. On a phone, open the booking's
+row menu to find **Record a payment…**. You can record a payment while the booking is **Booked**.
+Enter the **Amount** and, in **Received
 on**, the day the transfer arrived, which cannot be after today. Choose **Receipt**, or **Full
 invoice** and the company's name, tax number, address and country, then **Record payment**.
 
@@ -68,8 +69,9 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its invoice number, amount and date. **Email** beside a payment
-sends its receipt or invoice to the address you enter.
+The booking lists each payment with its invoice number, amount and date. Choose **Email** to send
+the receipt or invoice to the address you enter. On a phone, choose the document by number in the
+booking's row menu.
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 
