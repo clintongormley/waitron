@@ -7,6 +7,7 @@ import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
   cleanupWidgets,
+  computedLength,
   paletteFill,
   dialogClosed,
   dialogMessageOf,
@@ -6371,6 +6372,28 @@ it("shows grey shapes while a destination's preview loads, never the previous de
   expect(box().querySelector('[data-test="routing-preview-table"]')).toBeNull();
   expect(box().querySelector("p[role=status]")).toBeNull();
   expect(operationConfirm(el)!.disabled).toBe(true);
+});
+
+it("keeps the folder preview's grey shapes and failed panel a field gap below Destination", async () => {
+  const el = await mountBrowser();
+  const gap = computedLength(el.shadowRoot!, "var(--wt-space-4)");
+  const field = () => el.shadowRoot!.querySelector('wt-combobox[name="destination"]')!;
+  const spaceAbove = (block: Element) =>
+    block.getBoundingClientRect().top - field().getBoundingClientRect().bottom;
+  const box = () => el.shadowRoot!.querySelector('[data-test="folder-routing-preview"]')!;
+  let fail!: (reason: unknown) => void;
+  vi.mocked(el.api.previewProductItemsRouting).mockReturnValueOnce(
+    new Promise((_, reject) => (fail = reject)),
+  );
+  await selectKeys(el, ["folder:d"]);
+  await press(el, "move");
+  await destination(el, "f");
+  await vi.waitFor(() => expect(box().querySelector('[data-test="loading"]')).not.toBeNull());
+  expect(gap).toBeGreaterThan(0);
+  expect(spaceAbove(box().querySelector('[data-test="loading"]')!)).toBeCloseTo(gap, 0);
+  fail(new Error("offline"));
+  await vi.waitFor(() => expect(box().querySelector("[data-first-read-failed]")).not.toBeNull());
+  expect(spaceAbove(box().querySelector("[data-first-read-failed]")!)).toBeCloseTo(gap, 0);
 });
 
 it("retries a failed folder preview without saving and lets a refused destination change", async () => {

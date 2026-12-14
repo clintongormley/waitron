@@ -74,16 +74,12 @@ export class ProductMovePreview {
   }
 
   render() {
-    return html`<div data-test="folder-routing-preview">
+    return html`<div class="folder-routing-preview" data-test="folder-routing-preview">
       ${this.#busy ? this.#firstRead.render() : nothing}
       ${this.preview ? routingPreviewTable(this.preview) : nothing}
       ${
         this.#failure
-          ? dashboardReadNotice(
-              this.#failure.error,
-              () => this.read(),
-              t("folders.preview_error"),
-            )
+          ? dashboardReadNotice(this.#failure.error, () => this.read(), t("folders.preview_error"))
           : nothing
       }
     </div>`;

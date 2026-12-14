@@ -124,6 +124,9 @@ export class ProductBrowser extends LitElement {
       .operation-footer {
         width: 100%;
       }
+      .folder-routing-preview > * {
+        margin-block-start: var(--wt-space-4);
+      }
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
