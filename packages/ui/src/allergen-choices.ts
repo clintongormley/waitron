@@ -7,6 +7,7 @@ import {
   type Kind,
 } from "@waitron/shared";
 import { togglePill, type TogglePillOptions } from "./toggle-pill.js";
+import { menuSheetHeadingStyles } from "./components/menu-sheet-styles.js";
 
 type AllergenWithKinds = "gluten" | "nuts";
 
@@ -18,13 +19,9 @@ export const allergenGridStyles = css`
     min-width: 0;
   }
   .allergen-fieldset > legend {
+    ${menuSheetHeadingStyles}
     margin-block-end: var(--wt-space-2);
     padding: 0;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
   }
   .allergen-grid {
     display: grid;
@@ -33,7 +30,6 @@ export const allergenGridStyles = css`
   }
   .allergen-grid > .toggle-pill {
     justify-content: flex-start;
-    column-gap: calc(var(--wt-space-1) / 2);
   }
   .allergen-grid > .toggle-pill > wt-icon {
     width: var(--wt-font-size-xl);

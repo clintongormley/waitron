@@ -104,7 +104,7 @@ it("distinguishes untouched allergens from explicit None and emits only the edit
   expect(el.value.allergens).toBeNull();
 });
 
-it("requires explicit cereal and nut kinds, keeps them separate and clears removed codes", async () => {
+it("keeps cereal and nut declarations separate and clears them with None", async () => {
   const { el, changes } = await mount();
   await click(el, "allergen-gluten");
   expect(changes.at(-1)).toEqual({ field: "allergens", value: { gluten: {} } });

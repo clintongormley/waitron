@@ -368,9 +368,10 @@ describe("A669 allergy dialog", () => {
   });
   it("validates Who and allergens, requires cereal/nut kinds and sends multiple guests", async () => {
     const el = await mount();
-    const allergenError = () => el.shadowRoot!.querySelector("#guest-0-error")!;
     const results = confirmations(el);
     await click(el, "[data-allergies]");
+    const guest = el.shadowRoot!.querySelector('[data-guest="0"]')!;
+    const allergenError = () => guest.querySelector("#guest-0-error")!;
     await click(el, "[data-primary]");
     expect(
       el
@@ -382,17 +383,18 @@ describe("A669 allergy dialog", () => {
     );
     expect(allergenError()).toHaveTextContent("No allergen is chosen.");
     await fill(el, "guest-0-who", "  Seat 4  ");
-    const gluten = el.shadowRoot!.querySelector('[data-guest="0"] [data-code="gluten"]')!;
+    const gluten = guest.querySelector('[data-code="gluten"]')!;
     expect(gluten.tagName).toBe("BUTTON");
-    expect(el.shadowRoot!.querySelector("legend")).toHaveTextContent("Allergic to *");
+    expect(guest.querySelector("legend")!.textContent).toBe("Allergic to *");
+    expect(gluten).toHaveAttribute("aria-pressed", "false");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
     expect(gluten).toHaveAttribute("aria-pressed", "true");
     expect(gluten.lastElementChild).toHaveClass("toggle-pill-tick");
     const kinds = el.shadowRoot!.querySelector(".allergen-kinds")!;
     expect(kinds.previousElementSibling).toHaveAttribute("data-code", "crustaceans");
-    expect(kinds.getBoundingClientRect().width).toBe(
-      kinds.parentElement!.getBoundingClientRect().width,
-    );
+    const kindWidth = kinds.getBoundingClientRect().width;
+    expect(kindWidth).toBeGreaterThan(0);
+    expect(kindWidth).toBe(kinds.parentElement!.getBoundingClientRect().width);
     expect(allergenError()).toHaveTextContent("No kind is chosen for Cereals containing gluten.");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
