@@ -15,6 +15,9 @@ on:
       minutes:
         type: number
         required: true
+      max_parallel:
+        type: number
+        required: true
 
 permissions:
   contents: read
@@ -27,6 +30,7 @@ jobs:
   mutation:
     strategy:
       fail-fast: false
+      max-parallel: ${{ inputs.max_parallel }}
       matrix:
         shard: ${{ fromJSON(inputs.shards) }}
     runs-on: ubuntu-latest

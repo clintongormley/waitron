@@ -10,6 +10,7 @@ export function mutationCallers(text) {
     const pkg = value("package");
     const browser = value("browser");
     const minutes = value("minutes");
+    const maxParallel = value("max_parallel");
     let shards;
     try {
       const quoted = /^(['"])(.*)\1$/.exec(value("shards") ?? "");
@@ -21,6 +22,7 @@ export function mutationCallers(text) {
       !/^[a-z][a-z-]*$/.test(pkg ?? "") ||
       !["true", "false"].includes(browser) ||
       !/^[1-9]\d*$/.test(minutes ?? "") ||
+      !/^[1-9]\d*$/.test(maxParallel ?? "") ||
       !Array.isArray(shards) ||
       shards.length === 0 ||
       shards.some((shard, index) => shard !== index + 1)
@@ -32,6 +34,7 @@ export function mutationCallers(text) {
       package: pkg,
       browser: browser === "true",
       minutes: Number(minutes),
+      maxParallel: Number(maxParallel),
       shards,
     });
   }

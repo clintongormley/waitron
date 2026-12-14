@@ -1313,11 +1313,45 @@ during it waited a median of 330 s to start (90th percentile 737 s, longest 777 
 run `38257189737`). With no mutation run going, the 69 jobs created from 14:10 to 14:50 waited a
 median of 3 s (longest 188 s), and the 33 from 12:20 to 13:00 a median of 3 s (longest 131 s).
 
-The hour is chosen for that. Over 6 to 11 October the account sat at 20 running jobs for 2.2% of
+The hour is chosen for that. With the cap described below, the quiet hour covers only the run's
+start: the run now lasts until about 09:15 to 09:45 UTC. Over 6 to 11 October the account sat at 20 running jobs for 2.2% of
 the 05:00 UTC hour, the least of any hour, against 24.2% at 11:00 and 23.6% at 19:00; its jobs
 started a median of 3 s after creation (90th percentile 77 s). 03:00 was about as quiet
 (2.5%) but holds image-nightly; stripe-sandbox runs at 04:00 and CodeQL at 01:37. The 2026-10-12
 scheduled run was created at 05:11.
+
+**Each sharded caller runs only a few shards at once** (A2049): ui 7, db 2 and ui-core 1, set by
+each caller's `max_parallel` and applied as the shard job's `max-parallel`. Together that is 10 of
+GitHub's 20 job slots for this account. Node-db and handover run as single jobs during roughly the
+run's first six minutes, so the run holds at most 12 slots then and at most 10 afterwards, leaving
+about 8 to 10 for pull requests and the other workflows' `ubuntu-latest` jobs. Before the cap the
+run took nearly every slot for over two hours, and a pull-request job that overflowed to GitHub
+waited up to 91 minutes to start (watcher, 2026-12-14 07:45). The four scheduled runs before the
+cap, each job from start to finish (`gh api repos/clintongormley/waitron/actions/runs/<id>/jobs`,
+latest attempt):
+
+| Run (scheduled) | Wall | Job-minutes | ui (58 shards) | db (28) | ui-core (6) | Most jobs at once |
+| --- | --- | --- | --- | --- | --- | --- |
+| 48233459096, 9 Dec | 128 min | 1,837 | 1,466, longest 48 | 307 | 56 | 20 |
+| 48477070043, 10 Dec | 141 min | 1,890 | 1,549, longest 46 | 277 | 56 | 20 |
+| 48934396241, 12 Dec | 165 min | 1,931 | 1,560, 2 hit 50 | 304 | 60 | 19 |
+| 49069922051, 13 Dec | 129 min | 2,046 | 1,674, 8 hit 50 | 301 | 64 | 20 |
+
+Node-db took about 2 minutes, handover about 6, and `select` and the aggregates under one each.
+The expected length with the cap, from the 13 December figures: ui 1,674 / 7 is about 240 minutes,
+plus at most the tail of one 50-minute shard; db 301 / 2 is about 150; ui-core 64. So the run
+takes about 4 to 4.5 hours, ending about 09:15 to 09:45 UTC. This is an estimate, not a measured
+run. A shard held back by the cap has not started, so its `timeout-minutes` has not started either.
+The shard step's `TOTAL` reads `strategy.job-total`, the number of shards in the matrix, not the
+cap.
+
+The longer run has one side effect. A run started by hand on `main` with no `packages` shares the
+nightly run's concurrency group (`${{ github.workflow }}-${{ github.ref }}-${{ inputs.packages }}`,
+with `cancel-in-progress: true`), so it cancels a nightly run still going. That window grows from
+about 2.25 hours to about 4.5. Guard: the "runs the nightly mutation packages through one bounded
+shard and score workflow" case in `scripts/ci-workflow.test.mjs`, weaker than its name: it reads
+each caller's `max_parallel` and the shared file's `max-parallel` line as text, and checks that the
+callers' caps add up to at most 10.
 
 To rerun by hand, `gh workflow run mutation.yml --ref main` runs every package, as the nightly run
 does. Add `-f packages=db`, or `-f packages="ui,ui-core"`, to run only those (names are ui-core, ui,
@@ -3702,12 +3736,12 @@ since the SQLite switch (#489, 2026-09-23), because its earlier shards ran a dif
 
 Current sharded mutation limits are unchanged by the shared workflow:
 
-| caller in mutation.yml | job in mutation-sharded.yml | minutes |
-| --- | --- | --- |
-| mutation-ui-core | mutation | 25 |
-| mutation-ui | mutation | 50 |
-| mutation-db | mutation | 25 |
-| each selected caller | aggregate | 5 |
+| caller in mutation.yml | job in mutation-sharded.yml | minutes | shards at once |
+| --- | --- | --- | --- |
+| mutation-ui-core | mutation | 25 | 1 |
+| mutation-ui | mutation | 50 | 7 |
+| mutation-db | mutation | 25 | 2 |
+| each selected caller | aggregate | 5 | one job |
 
 The following table starts with the October measurements above and gives run IDs for newer
 mutation measurements. Since 13 November, the three
