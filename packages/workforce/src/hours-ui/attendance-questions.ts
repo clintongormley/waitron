@@ -7,6 +7,7 @@ import { MovedItems } from "@waitron/ui/src/moved-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
+import { fixMyHoursDayToRead } from "./fix-my-hours-rows.js";
 import { attendanceDateInWords } from "./time.js";
 import {
   attendanceQuestionBody,
@@ -144,11 +145,13 @@ export class AttendanceQuestions extends LitElement {
   }
 
   #prompt(prompt: AttendancePrompt) {
+    const date = fixMyHoursDayToRead(prompt) ?? prompt.businessDay;
     return html`<article data-prompt=${prompt.id}>
-      ${prompt.businessDay ? html`<h2>${attendanceDateInWords(this.locale, prompt.businessDay)}</h2>` : nothing}
+      ${date ? html`<h2>${attendanceDateInWords(this.locale, date)}</h2>` : nothing}
       ${attendanceQuestionBody({
         locale: this.locale,
         prompt,
+        headingDate: date,
         items: this.inbox?.items ?? [],
         disabled: this.busy || this.reading || this.blocked || this.leaving,
         emit: (event, type, detail) => this.#emit(event, type, detail),

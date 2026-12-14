@@ -297,13 +297,16 @@ rota shift at its start, anything else after the rows), with no **Fix my hours**
 question is drawn on that day. The dashboard passes none.
 
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
-question cards in both apps. The till opens it when the person presses **Clock in** with questions
+question cards in both apps. A rota card shows the local calendar date the shift starts on,
+matching **Fix my hours** even when the business day began the evening before.
+The till opens it when the person presses **Clock in** with questions
 open, and offers **Answer later**, which goes on to the clock-in. The dashboard
 opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
 message and connection flag. Each app sends answers through its own attendance API. A question's
 sentence, history and answers are drawn by
 [`attendanceQuestionBody`](../../packages/workforce/src/hours-ui/attendance-question-body.ts),
-which the till's My hours day draws too.
+which the till's My hours day draws too. Pass the card's date as `headingDate` so the shift's
+times show (+1) only when they fall on the following day.
 
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and

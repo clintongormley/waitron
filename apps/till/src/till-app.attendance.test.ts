@@ -1014,6 +1014,14 @@ describe("till correction editors", () => {
     dayOf(f, []);
     await signIn(f.el);
     await askAtClockIn(f);
+    await vi.waitFor(() =>
+      expect(questions(f.el)?.shadowRoot!.querySelector("[data-prompt=rota] h2")?.textContent).toBe(
+        "Fri 27 Nov",
+      ),
+    );
+    expect(
+      questions(f.el)!.shadowRoot!.querySelector("[data-prompt=rota] .short-time")?.textContent,
+    ).toBe("00:30–03:00");
     await questionButton(f.el, "[data-prompt=rota] [data-edit]");
     const editor = await correction(f.el);
     expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-27", expect.anything());
