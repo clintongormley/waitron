@@ -1169,6 +1169,39 @@ describe("A reopened bill, closed", () => {
     expect(await emailsOf(bill.addedId)).toEqual(guest);
   });
 
+  it("answers an email request sent again after a close filed a new version with its first attempt, queueing nothing", async () => {
+    const party = await printedBill("Tarta", "Croquettes");
+    printedAll();
+    const app = emailing();
+    const body = { medium: "email", recipient: "guest@example.test", requestKey: randomUUID() };
+    const first = await send(
+      app,
+      venue.cookie,
+      "POST",
+      `/api/sales/${party.tabId}/deliveries`,
+      body,
+    );
+    ok(first);
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    ok(await close(party.tabId, "print"));
+    const [version] = await correctivesOf(await ownSale(party.tabId));
+    printedAll();
+    const was = venue.db.all(sql`select id from invoice_deliveries`);
+
+    const again = await send(
+      app,
+      venue.cookie,
+      "POST",
+      `/api/sales/${party.tabId}/deliveries`,
+      body,
+    );
+
+    expect(again).toEqual(first);
+    expect(venue.db.all(sql`select id from invoice_deliveries`)).toEqual(was);
+    expect(await emailsOf(version!.id)).toEqual([]);
+  });
+
   it("emails its latest version", async () => {
     const party = await closedWithOctopusAdded();
     const receiptId = await ownSale(party.tabId);

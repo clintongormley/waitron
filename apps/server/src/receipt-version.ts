@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
-import { billReopenings, sales, type Transaction } from "@waitron/db";
+import { billReopenings, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
@@ -44,16 +44,45 @@ export async function wasReopened(tx: Transaction, workingOrderId: string): Prom
  * The documents a copy or email of `saleId`, bill `workingOrderId`'s own sale, gives the guest:
  * once the bill has been reopened, its latest version ({@link receiptVersionOf}) followed by each
  * correction by differences filed after that version, in the order this box filed them;
- * otherwise `saleId` alone.
+ * otherwise `saleId` alone. With `requestKey`, a reopened bill's document that already has a
+ * delivery under that key answers alone, the first such, so a request sent again replays its
+ * first attempt rather than delivering what has been filed since.
  */
 export async function receiptDocumentsOf(
   tx: Transaction,
   workingOrderId: string,
   saleId: string,
+  requestKey?: string,
 ): Promise<SaleId[]> {
   const version = await reopenedVersionOf(tx, workingOrderId, saleId);
   if (version === undefined) return [brandSaleId(saleId)];
+  const delivered =
+    requestKey === undefined ? undefined : await firstDeliveredUnder(tx, saleId, requestKey);
+  if (delivered !== undefined) return [delivered];
   return [version, ...(await correctionsByDifferencesAfter(tx, saleId, version))];
+}
+
+/** The first of the sale `saleId`, the invoice its corrections are filed against and each of
+ * those corrections to have a delivery under `requestKey`. */
+async function firstDeliveredUnder(
+  tx: Transaction,
+  saleId: string,
+  requestKey: string,
+): Promise<SaleId | undefined> {
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const corrections = await earlierCorrectionTotalsOf(tx, target);
+  const [first] = await tx
+    .select({ saleId: invoiceDeliveries.saleId })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        inArray(invoiceDeliveries.saleId, [saleId, target, ...corrections.map(({ id }) => id)]),
+        eq(invoiceDeliveries.requestKey, requestKey),
+      ),
+    )
+    .orderBy(sql`${invoiceDeliveries}.rowid`)
+    .limit(1);
+  return first === undefined ? undefined : brandSaleId(first.saleId);
 }
 
 async function correctionsByDifferencesAfter(
@@ -84,13 +113,15 @@ async function correctionsByDifferencesAfter(
 export type ReceiptCopy = { saleId: SaleId; readTicket: () => Promise<TillSaleResult> };
 
 /** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints, in order:
- * each document {@link receiptDocumentsOf} names, its ticket as filed once the bill was reopened. */
+ * each document {@link receiptDocumentsOf} names under `requestKey`, its ticket as filed once the
+ * bill was reopened. */
 export async function receiptCopiesOf(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
   ownSaleId: string,
+  requestKey?: string,
 ): Promise<ReceiptCopy[]> {
   if (!(await wasReopened(tx, workingOrderId)))
     return [
@@ -100,7 +131,7 @@ export async function receiptCopiesOf(
       },
     ];
   // A reopened bill's dishes are no longer those its receipts filed: print what was filed.
-  return (await receiptDocumentsOf(tx, workingOrderId, ownSaleId)).map((saleId) => ({
+  return (await receiptDocumentsOf(tx, workingOrderId, ownSaleId, requestKey)).map((saleId) => ({
     saleId,
     readTicket: () => readTransactionReceipt(backend, tx, cfg, saleId),
   }));

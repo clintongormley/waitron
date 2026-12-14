@@ -286,6 +286,7 @@ export function mountTillSaleReceiptRoutes(
             cfg,
             id,
             await zonedOwnSale(tx, session, id),
+            requestKey,
           );
           const attempt = await print(version!);
           for (const copy of corrections) await print(copy);
@@ -305,6 +306,7 @@ export function mountTillSaleReceiptRoutes(
           tx,
           id,
           await zonedOwnSale(tx, session, id),
+          requestKey,
         );
         const attempt = await email(version!);
         for (const saleId of corrections) await email(saleId);

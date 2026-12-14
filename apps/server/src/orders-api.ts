@@ -341,7 +341,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               recipient,
               transport: () => Promise.resolve(transport),
             });
-          const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId);
+          const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId, requestKey);
           const attempt = await email(version!);
           for (const saleId of corrections) await email(saleId);
           return attempt;
@@ -378,6 +378,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
           deps.tradingContext,
           id,
           sale.id,
+          requestKey,
         );
         const attempt = await print(version!);
         for (const copy of corrections) await print(copy);

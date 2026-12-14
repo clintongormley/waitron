@@ -15,7 +15,9 @@ import {
   printJobs,
   printers,
   receiptReprints,
+  sales,
   taxpayer,
+  workingOrders,
 } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
 import { recordSale } from "@waitron/core";
@@ -23,11 +25,14 @@ import {
   saleId as brandSaleId,
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
+  type SaleId,
 } from "@waitron/shared";
-import { inTx, send } from "./testing/bill-venue.js";
+import { inTx, send, tabWith, type Answer } from "./testing/bill-venue.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { readBillEditState } from "./bill-editing.js";
 import * as giveBack from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
@@ -1102,12 +1107,35 @@ describe("dashboard print on a receipt printer", () => {
   });
 });
 
-describe("dashboard delivery of a full invoice corrected by differences", () => {
-  /** A paid full invoice and a correction by differences filed after it; with `reopened`, the bill
-   * was reopened in place and closed unchanged before the correction. */
-  async function corrected(reopened: boolean) {
+describe("delivery of a reopened or corrected bill", () => {
+  /** Runs `act` while the venue's till profile may print on its receipt printer, which is also its
+   * invoice printer, as a close and the till's deliveries need. */
+  async function withTillPrinting<T>(act: () => Promise<T>): Promise<T> {
+    const [profile] = venue.db.all<{ id: string; capabilities: string; lists: string }>(
+      sql`select id, capabilities, printer_lists as lists from device_profiles
+        where name = 'Counter till'`,
+    );
+    venue.db.run(sql`update device_profiles
+      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where id = ${profile!.id}`);
+    await inTx(venue, (tx) =>
+      listInvoicePrinter(tx, {
+        profileId: profile!.id,
+        printerId: venue.printerId,
+        isDefault: true,
+      }),
+    );
+    try {
+      return await act();
+    } finally {
+      venue.db.run(sql`update device_profiles
+        set capabilities = ${profile!.capabilities}, printer_lists = ${profile!.lists}
+        where id = ${profile!.id}`);
+    }
+  }
+
+  /** A paid full invoice; with `reopened`, its bill reopened in place and closed unchanged. */
+  async function paidInvoice(reopened: boolean) {
     const { billId, saleId } = await giveBack.fullInvoice(venue, { cash: "37.00" });
-    const invoiceId = brandSaleId(saleId);
     if (reopened) {
       const reopening = await reopenInPlace(venue, billId);
       expect(reopening.status, JSON.stringify(reopening.json)).toBe(200);
@@ -1120,10 +1148,18 @@ describe("dashboard delivery of a full invoice corrected by differences", () => 
       );
       expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     }
-    const correctionId = await seedFullInvoiceCorrection(venue, invoiceId, "5.00", {
+    return { billId, invoiceId: brandSaleId(saleId) };
+  }
+
+  const correctByDifferences = async (invoiceId: SaleId) =>
+    seedFullInvoiceCorrection(venue, invoiceId, "5.00", {
       sessionId: await adminSessionOf(venue),
     });
-    return { billId, invoiceId, correctionId };
+
+  /** {@link paidInvoice}, then a correction by differences filed after it. */
+  async function corrected(reopened: boolean) {
+    const { billId, invoiceId } = await paidInvoice(reopened);
+    return { billId, invoiceId, correctionId: await correctByDifferences(invoiceId) };
   }
 
   const addedSince = <T extends { id: string }>(was: readonly { id: string }[], rows: T[]) =>
@@ -1177,6 +1213,103 @@ describe("dashboard delivery of a full invoice corrected by differences", () => 
     expect(printing.status, JSON.stringify(printing.json)).toBe(200);
     expect(addedSince(was, allJobs()).map(({ saleId }) => saleId)).toEqual([invoiceId]);
   });
+
+  /** A paid receipt, the delivery `deliver` made, then reopened, a House salad added and closed
+   * with Print, which files a new version. */
+  async function deliveredThenRestated(deliver: (billId: string) => Promise<Answer>) {
+    email.transport = true;
+    const billId = await tabWith(venue, "Steak", "House salad");
+    await giveBack.payPart(venue, billId, { cash: "37.00" });
+    const saleId = await giveBack.saleOf(venue, billId);
+    const first = await deliver(billId);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const reopening = await reopenInPlace(venue, billId);
+    expect(reopening.status, JSON.stringify(reopening.json)).toBe(200);
+    const [bill] = await inTx(venue, (tx) =>
+      tx
+        .select({ partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId)),
+    );
+    const ordered = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${bill!.partyId}/groups`,
+      {
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        submissionId: randomUUID(),
+        expectedPartyRevision: revisionOf(venue, bill!.partyId!),
+        groups: [
+          {
+            lines: [{ menuItemId: venue.offerFor("House salad"), quantity: "1" }],
+            release: "fire",
+          },
+        ],
+      },
+    );
+    expect(ordered.status, JSON.stringify(ordered.json)).toBe(200);
+    const closed = await withTillPrinting(async () =>
+      send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+        how: "print",
+        expectedRevision: await billRevisionOf(venue, billId),
+      }),
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const [version] = venue.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.restatesSaleId, saleId))
+      .all();
+    expect(version).toBeDefined();
+    venue.db.run(sql`update print_jobs set status = 'done'`);
+    return { billId, first, versionId: version!.id };
+  }
+
+  it("answers an email request sent again after a close filed a new version with its first attempt, queueing nothing", async () => {
+    const requestKey = randomUUID();
+    const { billId, first, versionId } = await deliveredThenRestated((billId) =>
+      emailIt(venue.adminDashboard, billId, { requestKey }),
+    );
+    const was = allDeliveries();
+
+    const again = await emailIt(venue.adminDashboard, billId, { requestKey });
+
+    expect(again).toEqual(first);
+    expect(allDeliveries()).toEqual(was);
+    expect(await deliveriesOf(versionId)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "the dashboard",
+      (billId: string, body: Record<string, unknown>) =>
+        printInvoice(venue.adminDashboard, billId, body),
+    ],
+    [
+      "the till",
+      (billId: string, body: Record<string, unknown>) =>
+        withTillPrinting(() =>
+          send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/deliveries`, body),
+        ),
+    ],
+  ])(
+    "answers a print request from %s sent again after a correction by differences with its first attempt, printing nothing",
+    async (_from, request) => {
+      const { billId, invoiceId } = await paidInvoice(true);
+      const body = printBody(randomUUID(), venue.printerId);
+      const first = await request(billId, body);
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      await correctByDifferences(invoiceId);
+      venue.db.run(sql`update print_jobs set status = 'done'`);
+      const was = { deliveries: allDeliveries(), jobs: allJobs() };
+
+      const again = await request(billId, body);
+
+      expect(again).toEqual(first);
+      expect({ deliveries: allDeliveries(), jobs: allJobs() }).toEqual(was);
+    },
+  );
 
   it.each([
     ["reopened in place", true, "its latest version, then the correction", (ids: string[]) => ids],
