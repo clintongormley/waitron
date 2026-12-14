@@ -85,6 +85,19 @@ export function pathScreen(url: URL): string | undefined {
   }
 }
 
+export function removeOldInvitationDetails(url: URL): boolean {
+  if (url.searchParams.get("purpose") !== "invitation" || !url.searchParams.has("token"))
+    return false;
+  url.searchParams.delete("token");
+  url.searchParams.delete("purpose");
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  if (fragment.has("email")) {
+    fragment.delete("email");
+    url.hash = fragment.toString();
+  }
+  return true;
+}
+
 export function movedDashboardPage(screen: string | null) {
   switch (screen) {
     case "printing-rules":

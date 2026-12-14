@@ -13,6 +13,7 @@ import {
   dashboardPath,
   movedDashboardPage,
   pathScreen,
+  removeOldInvitationDetails,
   translationsNav,
 } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
@@ -1434,17 +1435,7 @@ export class DashboardApp extends LitElement {
     const googleCallback = url.searchParams.get("login") === "google";
     const returnPath = consumePermissionReturn(googleCallback);
     const preference = consumeGoogleLoginPreference(googleCallback);
-    const oldInvitation =
-      url.searchParams.get("purpose") === "invitation" && url.searchParams.has("token");
-    if (oldInvitation) {
-      url.searchParams.delete("token");
-      url.searchParams.delete("purpose");
-      const fragment = new URLSearchParams(url.hash.slice(1));
-      if (fragment.has("email")) {
-        fragment.delete("email");
-        url.hash = fragment.toString();
-      }
-    }
+    const oldInvitation = removeOldInvitationDetails(url);
     if (googleCallback) {
       url.searchParams.delete("login");
       if (returnPath !== undefined) url.pathname = returnPath;
