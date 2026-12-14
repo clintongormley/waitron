@@ -488,7 +488,10 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     const before = recordCount();
     const kit = deferredCloseKit(venue, "");
     const payLater = kit.close(await kit.requestFor(bill.tabId, "0.00", bill.partyId));
-    expect(await refusalOf(payLater)).toMatchObject(cancelled(bill));
+    expect(await refusalOf(payLater)).toMatchObject({
+      code: "deferred_close.ineligible",
+      params: { workingOrderId: bill.tabId, reason: "correction" },
+    });
     const printing = send(
       venue.app,
       venue.cookie,
@@ -502,7 +505,9 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
         printAnyway: true,
       },
     );
-    expect(await printing).toEqual({ status: 409, json: cancelled(bill) });
+    expect(await printing).toEqual(
+      refusal("meal_end.already_issued", { workingOrderId: bill.tabId }),
+    );
     expect(recordCount()).toBe(before);
   });
 });
