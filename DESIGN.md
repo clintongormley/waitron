@@ -1168,9 +1168,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Dish options sheet:** `mockups/2026-12-09-order-screen-quieter/b3` frame 10: no course field;
   a required choice starts unpicked unless the venue set a default. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside: `till/f` 1.
-- **Set menus on the order:** `mockups/2026-11-27-set-menus-on-the-till/` `sm-ab` 2–3, `sm-ac`,
-  `sm-ad`. Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set
-  aside: `sm-ab` 1.
+- **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
+  `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
+  its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`
+  draw it, with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay
+  opens the bill"). Each set menu, with its dishes and its places still to order, is read in Pay's
+  Items review: `sm-ab` 3's lines without the course word under each dish, and `sm-ac` 1's grey
+  "still to order" row, drawn by `till-set-menu-bill-view`. Order shows no count of them (watcher,
+  14 Dec 2026, A1984, #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a.
+  Approved 27 Nov. Set aside: `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3
+  and `sm-ac`; `sm-ad`.
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
@@ -1201,7 +1208,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Guests carry the two-person icon (`menu-guests`). Move dishes: `till/h` 3; a table's
   long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
-  (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`.
+  (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`. Under the bill's ⋮, after Discount the
+  bill and only when staff can discount a saved set menu, **Discount a set menu…** («Descuento en un
+  menú…») with the discount icon opens a sheet with the table menu's Back heading (no "…") and one
+  row per saved set menu: its name and price, with its saved dishes on a grey line below in the
+  Items review's order, joined by " · ". Nothing is highlighted until a row is tapped. Two menus
+  with the same name read "Menu of the day 1" and "Menu of the day 2", and the order's Discounts
+  foot names the discounted menu the same way. Choosing a row opens the Discount sheet (watcher,
+  14 Dec 2026 02:07 and 04:08, A1984, #5990; no frame).
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
   `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
