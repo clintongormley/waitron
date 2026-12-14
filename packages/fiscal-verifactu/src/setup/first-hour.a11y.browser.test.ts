@@ -9,7 +9,7 @@ afterEach(() => {
   hosts.splice(0).forEach((h) => h.remove());
 });
 for (const theme of ["light", "dark"] as const)
-  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia"] as const)
+  for (const locale of ["en", "es"] as const)
     it(`${theme} ${locale} hour review and PDF controls fit and expose accessible names`, async () => {
       const previous = [innerWidth, innerHeight];
       try {

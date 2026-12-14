@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
@@ -2818,8 +2818,6 @@ it("only the pressed clock choice shows a spinner and a double press sets the cl
     expect(control.disabled).toBe(true);
     expect(control.getAttribute("aria-busy")).toBe(choice === "device" ? "true" : null);
   }
-  if (import.meta.env["VITE_FIRST_HOUR_LOOK"] === "1")
-    await page.screenshot({ path: "__screenshots__/first-hour-look/en-light-busy.png" });
   release();
   await shows(el, "selected-hour");
   expect(actionsOf(calls.slice(before))).toEqual([

@@ -686,6 +686,25 @@ describe("This device sets the box's clock", () => {
     ).toBe("La hora del servidor ya está puesta desde este dispositivo.");
   });
 
+  it("keeps a completed clock set when a request from the previous setup answers late", async () => {
+    const wait = disagreeing();
+    let reject!: (error: Error) => void;
+    const first = box(new Promise<never>((_resolve, fail) => (reject = fail)));
+    const late = wait.setFromDevice(first.send);
+    await vi.waitFor(() => expect(first.sent).toHaveLength(2));
+
+    wait.show();
+    await wait.setFromDevice(box({ status: "set" }).send);
+    const stale = new Error("Setup changed while the clock request was pending");
+    const refused = expect(late).rejects.toBe(stale);
+    reject(stale);
+    await refused;
+
+    expect(text(draw(wait).querySelector("[data-test=device-clock]"))).toBe(
+      "The box's time is now set from this device.",
+    );
+  });
+
   it("keeps saying the time was set while the next comparison's answer is a wait, until the person starts again", async () => {
     const wait = disagreeing();
     await wait.setFromDevice(box({ status: "set" }).send);
