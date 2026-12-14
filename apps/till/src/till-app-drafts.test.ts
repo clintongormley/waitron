@@ -3496,6 +3496,7 @@ describe("till-app: signing out while a save is out", () => {
     await tap(el, "Beer");
     await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 50);
 
+    localStorage.removeItem("waitron.lastOperator.till-dev");
     emit(tableOrder(el)!, "logout");
     await flush(el);
     const signingIn = lock(el);
