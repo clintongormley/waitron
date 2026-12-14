@@ -599,6 +599,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.remove_break": "Quita o descanso engadido",
   "hours.recorded_time": "Waitron: {time}",
   "hours.new_shift_date": "Usa a data da xornada para a nova entrada.",
+  "hours.before_work_date": "A quenda non pode comezar antes da data da xornada.",
   "hours.new_shift_after_midnight": "Unha quenda nova non pode comezar despois da medianoite.",
   "hours.time_past_next_day": "A hora non pode ser posterior ao día seguinte da xornada.",
   "hours.break_time_order": "O descanso ten que rematar despois de comezar.",
