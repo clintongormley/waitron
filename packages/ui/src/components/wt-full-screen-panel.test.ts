@@ -332,6 +332,47 @@ test("a rising panel's window whose page refuses Escape stays open, and its own 
   }
 });
 
+test("a rising panel's window goes at once when a key is pressed between Escape and its page agreeing", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const guard = vi.fn(
+      () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 120)),
+    );
+    const { dialog, native } = await risingInWindow(guard);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("x");
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    await dialog.updateComplete;
+    expect([native.open, native.matches(":popover-open"), native.inert]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
+
+test("a rising panel's window still slides when Escape is pressed again before its page agrees", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const guard = vi.fn(
+      () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 120)),
+    );
+    const { dialog, native, panel } = await risingInWindow(guard);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    await dialog.updateComplete;
+    expect(guard).toHaveBeenCalledOnce();
+    expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
+    await endSlide(native, panel);
+    expect(native.matches(":popover-open")).toBe(false);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
+
 test("a rising panel's window closed by its own Done goes at once", async () => {
   await commands.emulateReducedMotion("no-preference");
   try {

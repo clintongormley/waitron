@@ -463,8 +463,8 @@ export class WtDialog extends LitElement {
     if (this.open) {
       // Taken out by its page, which has already heard of the close and places focus itself.
       this.returnTarget = null;
-      this.reportedCloseGeneration = this.openingGeneration;
       this.open = false;
+      this.reportedCloseGeneration = this.openingGeneration;
     }
     dialog.close();
     dialog.popover = "manual";

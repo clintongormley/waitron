@@ -221,6 +221,37 @@ it.each(["modal sheet", "panel window"] as const)(
   },
 );
 
+it.each(["modal sheet", "panel window"] as const)(
+  "a %s its owner takes out on Escape reports no close of its own and leaves focus to its owner",
+  async (kind) => {
+    const before = document.createElement("button");
+    before.textContent = "Opener";
+    owner.before(before);
+    before.focus();
+    const { host, dialog } = await shownWindow(kind);
+    const closes = vi.fn();
+    dialog.addEventListener("wt-close", closes);
+    host.querySelector("button")!.focus();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(host.inert).toBe(true));
+    await expectSlidesAway(host);
+    for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    before.remove();
+    expect(closes).not.toHaveBeenCalled();
+    expect(deepActiveElement()).toBe(document.body);
+  },
+);
+
+it("a window its owner takes out on its own button goes at once, reporting no close", async () => {
+  const { host, dialog } = await shownWindow("modal sheet");
+  const closes = vi.fn();
+  dialog.addEventListener("wt-close", closes);
+  drawNothing();
+  expect(host.isConnected).toBe(false);
+  for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(closes).not.toHaveBeenCalled();
+});
+
 it("a window its owner takes out on its own button goes at once", async () => {
   const { host } = await shownWindow("modal sheet");
   drawNothing();
