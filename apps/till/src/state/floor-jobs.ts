@@ -1,4 +1,5 @@
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
+import type { FloorCueIcon } from "@waitron/ui";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
@@ -7,6 +8,7 @@ import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 import {
   floorJob,
   jobMinuteStart,
+  kindCue,
   kindWords,
   MAP_PRECEDENCE,
   mapKinds,
@@ -29,9 +31,11 @@ export interface FloorOtherJob {
   since: number;
   text: string;
   time?: string;
+  /** The course a late or forgotten entry is about, when its dish has one. */
+  course?: string;
+  /** The table's other jobs, drawn as small icons at the row's end. */
+  marks: FloorCueIcon[];
 }
-
-const perTable = new Set<MapKind>(["clearing", "moving", "reserved", "delivery"]);
 
 function timeOf(station: ReadyAtStation): number {
   const time = Date.parse(station.oldestReadyAt ?? "");
@@ -91,6 +95,51 @@ function counterPreparationJobs(counters: readonly CounterZoneSummary[], now: nu
   );
 }
 
+function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
+  const collecting = signalOf(table.signals, "ready")?.byStation.length;
+  return kinds.filter(
+    (kind) => kind !== "nothing-needed" && kind !== "free" && !(kind === "ready" && collecting),
+  );
+}
+
+/**
+ * Open question 6 (A1974): a due booking on a table with another job. Until the owner answers, it
+ * keeps a row of its own, the floor's only Move the booking for a seated table.
+ */
+function dueBookingKeepsItsRow(member: TableState, row: FloorOtherJob): boolean {
+  return member.nextReservation?.due === true && (row.kind !== "reserved" || row.table !== member);
+}
+
+function otherJob(
+  members: readonly TableState[],
+  kinds: ReadonlyMap<TableState, MapKind[]>,
+  kind: MapKind,
+  name: string,
+  now: number,
+  marks: FloorCueIcon[] = [],
+): FloorOtherJob {
+  const withKind = members.filter((member) => kinds.get(member)!.includes(kind));
+  const [table] = withKind
+    .map((member) => ({ member, since: jobMinuteStart(member, now, kind) }))
+    .sort((a, b) => a.since - b.since);
+  const words = floorJob(kind, withKind, now);
+  const late = kind === "overdue" || kind === "forgotten";
+  const course = late ? table!.member.waitingCourseName : undefined;
+  return {
+    table: table!.member,
+    name,
+    kind,
+    since: table!.since,
+    text:
+      kind === "reserved" && table!.member.nextReservation?.due === true
+        ? t("floor.booking_due_at")
+        : (words?.text ?? kindWords(kind, withKind, now)),
+    time: words?.time,
+    ...(course === undefined ? {} : { course }),
+    marks,
+  };
+}
+
 export function floorJobs(
   tables: readonly TableState[],
   now: number,
@@ -99,36 +148,34 @@ export function floorJobs(
   const stations = floorCollectionJobs(tables);
   const counterJobs = counterPreparationJobs(counters, now);
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
+  const listed = new Map(tables.map((table) => [table, listedKinds(table, kinds.get(table)!)]));
+  const members = new Map<string, TableState[]>();
+  const groups = groupTables(
+    tables,
+    (table) => {
+      if (listed.get(table)!.length === 0) return null;
+      const key = table.party?.id ?? table.id;
+      members.set(key, [...(members.get(key) ?? []), table]);
+      return { key, value: key };
+    },
+    FLOOR_JOIN_SEPARATOR,
+  );
   const other: FloorOtherJob[] = [];
-  for (const kind of MAP_PRECEDENCE) {
-    if (kind === "nothing-needed" || kind === "free") continue;
-    const jobs = groupTables(
-      tables,
-      (table) => {
-        if (!kinds.get(table)!.includes(kind)) return null;
-        if (kind === "ready" && signalOf(table.signals, "ready")?.byStation.length) return null;
-        return {
-          key: perTable.has(kind) || table.party === null ? table.id : table.party.id,
-          value: null,
-        };
-      },
-      FLOOR_JOIN_SEPARATOR,
+  for (const { table, name, value } of groups) {
+    const group = members.get(value)!;
+    const [top, ...rest] = MAP_PRECEDENCE.filter((kind) =>
+      group.some((member) => listed.get(member)!.includes(kind)),
     );
-    for (const { table, name } of jobs) {
-      const words = floorJob(kind, [table], now);
-      const dueBooking = kind === "reserved" && table.nextReservation?.due === true;
-      other.push({
-        table,
-        name: perTable.has(kind) ? shownName(table) : (table.party?.name ?? name),
-        kind,
-        since: jobMinuteStart(table, now, kind),
-        text: dueBooking
-          ? t("floor.booking_due_at")
-          : (words?.text ?? kindWords(kind, [table], now)),
-        time: words?.time,
-      });
-    }
+    const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
+    const marks = [...new Set(rest.flatMap((kind) => kindCue(kind, has(kind), now)?.icon ?? []))];
+    const shown = table.party === null ? shownName(table) : (table.party.name ?? name);
+    const row = otherJob(group, listed, top!, shown, now, marks);
+    other.push(row);
+    for (const member of group)
+      if (dueBookingKeepsItsRow(member, row))
+        other.push(otherJob([member], listed, "reserved", shownName(member), now));
   }
+  other.sort((a, b) => MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind));
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
