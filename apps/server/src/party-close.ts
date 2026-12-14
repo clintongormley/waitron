@@ -60,8 +60,9 @@ export async function finishTable(
   const { partyId } = args;
   await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
 
-  const bills = await readFinishingBills(tx, await partyFamily(tx, partyId));
-  if (bills.some(billOwes)) {
+  const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
+  // Its one caller, `finish`, has refused a settled bill that owes in this transaction already.
+  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false }))) {
     throw new AppError("party.bill_outstanding", { partyId });
   }
   const empty = bills.filter((bill) => bill.status === "open").map((bill) => bill.id);
@@ -187,27 +188,34 @@ export async function readFamilyBills(
     .groupBy(workingOrders.id);
 }
 /** {@link readFamilyBills}, with whether each settled bill not left unpaid still owes money, as a
- * refund can leave it: what Finish table reads. */
-export async function readFinishingBills(tx: Transaction, family: readonly string[]) {
+ * refund can leave it; `paidInFull`, a bill just settled by its payments, is not read. */
+export async function readFinishingBills(
+  tx: Transaction,
+  family: readonly string[],
+  paidInFull?: string,
+) {
   const bills = await readFamilyBills(tx, family);
   const money = await closedBillMoney(
     tx,
-    bills.filter((bill) => bill.status === "settled" && !bill.leftUnpaid).map((bill) => bill.id),
+    bills
+      .filter((bill) => bill.status === "settled" && !bill.leftUnpaid && bill.id !== paidInFull)
+      .map((bill) => bill.id),
   );
   return bills.map((bill) => ({ ...bill, settledOwing: (money.get(bill.id)?.owed ?? 0) > 0 }));
 }
-/** A bill that still blocks finishing service; recorded debts are collected separately. */
+/** A bill that still blocks finishing service; recorded debts are collected separately.
+ * `settledOwing` is whether a settled bill still owes, as {@link readFinishingBills} reads it. */
 export function billOwes(bill: {
   status: PartyBill["status"];
   lines: number;
   leftUnpaid?: boolean;
-  settledOwing?: boolean;
+  settledOwing: boolean;
 }): boolean {
   return (
     !bill.leftUnpaid &&
     (bill.status === "placed" ||
       (bill.status === "open" && bill.lines > 0) ||
-      (bill.status === "settled" && bill.settledOwing === true))
+      (bill.status === "settled" && bill.settledOwing))
   );
 }
 /** The table is ready for the next party. Clearing a table that does not need it is not refused. */

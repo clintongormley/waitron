@@ -552,7 +552,14 @@ export async function settleIssuedOwingNothing(
  */
 export async function settleIssuedOrder(
   tx: Transaction,
-  order: { workingOrderId: string; saleId: SaleId; label?: string | null; paid?: boolean },
+  order: {
+    workingOrderId: string;
+    saleId: SaleId;
+    label?: string | null;
+    paid?: boolean;
+    /** Settled by payments covering it: see {@link clearBillRequestIfPaid}. */
+    paidInFull?: true;
+  },
   tenders: SettleSaleTender[],
   settledAt: Date,
   log: TillSaleDeps["log"],
@@ -571,7 +578,13 @@ export async function settleIssuedOrder(
     tx,
     order.workingOrderId,
     log,
-    order.paid === undefined ? undefined : { at: settledAt.toISOString(), paid: order.paid },
+    order.paid === undefined
+      ? undefined
+      : {
+          at: settledAt.toISOString(),
+          paid: order.paid,
+          ...(order.paidInFull ? { paidInFull: true as const } : {}),
+        },
   );
 }
 

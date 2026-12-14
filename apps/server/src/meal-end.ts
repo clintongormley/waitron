@@ -129,7 +129,8 @@ export async function endMeal(
       await refuseReopenedBills(tx, [req.billId]);
       if ((await readIssuedSales(tx, [req.billId])).has(req.billId))
         throw new AppError("meal_end.already_issued", { workingOrderId: req.billId });
-      if (!billOwes(bill))
+      // An issued bill, settled ones included, was refused above.
+      if (!billOwes({ ...bill, settledOwing: false }))
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
       await refuseBillPaymentInFlight(tx, req.billId, bill.status);
       const used =

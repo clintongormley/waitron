@@ -200,6 +200,9 @@ type IssueOptions = {
   unattended?: true;
   closeZero?: boolean;
   refundCompletedAt?: string;
+  /** When a payment on the bill was received, by a caller that has just received it: on a settled
+   * bill, its party's bill request is then cleared once nothing of the family is left to pay. */
+  received?: string;
   /** The bill's figures from earlier in this transaction, with no sale or advance issued or
    * corrected, and none of its lines or held discounts written, since. */
   figures?: BillFigures;
@@ -261,7 +264,7 @@ async function readyToIssue(
     IssueOptions,
     "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal" | "refundCompletedAt"
   >,
-): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({
@@ -274,6 +277,7 @@ async function readyToIssue(
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
+  if (order?.status === "settled") return { ...notYet, settled: true };
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
@@ -381,7 +385,14 @@ async function issueOrSettleWhenFullyPaid(
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
-  if (!("ready" in found)) return found.outcome;
+  if (!("ready" in found)) {
+    if (found.settled && options.received !== undefined)
+      await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
+        at: options.received,
+        paid: true,
+      });
+    return found.outcome;
+  }
   await options.beforeClosing?.();
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
     found.ready;
@@ -429,7 +440,7 @@ async function issueOrSettleWhenFullyPaid(
           : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,
-      { workingOrderId, saleId: issued.saleId, paid },
+      { workingOrderId, saleId: issued.saleId, paid, paidInFull: true },
       tendersOfBill,
       settledAt,
       deps.log,
@@ -518,7 +529,11 @@ async function issueOrSettleWhenFullyPaid(
     .set({ label: receiptOrder.orderLabel, status: "settled", settledAt })
     .where(eq(workingOrders.id, workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
-  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, { at: settledAt, paid });
+  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
+    at: settledAt,
+    paid,
+    paidInFull: true,
+  });
   if (notSent !== null) {
     await raiseDishesNotSent(
       tx,
@@ -765,7 +780,14 @@ export async function completeBillPayment(
     takenAt,
     payment!.workingOrderId,
     payment!.requestedBy,
-    { moneyMoved: true, paymentUnderWay: true, guestCount, datedByLatestAcceptance, printers },
+    {
+      moneyMoved: true,
+      paymentUnderWay: true,
+      guestCount,
+      datedByLatestAcceptance,
+      printers,
+      received: payment!.receivedAt!,
+    },
   );
   const items = await itemsPaymentSource(tx, payment!);
   if (items !== null) await issueHeldSource(tx, deps, takenAt, payment!, items.sourceId);

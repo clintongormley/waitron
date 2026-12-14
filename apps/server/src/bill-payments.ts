@@ -904,6 +904,7 @@ async function takeBillPaymentWithin(
       figures: begun.figures,
       printers,
       guestCount: req.guestCount,
+      received: payment.receivedAt!,
       ...(mealEndedBy === undefined ? {} : { mealEndedBy }),
     },
   );

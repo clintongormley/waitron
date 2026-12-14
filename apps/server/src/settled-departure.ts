@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { parties, sales, type Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { clearBillRequestIfPaid } from "./bill-request.js";
+import type { Logger } from "./logger.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { refuseTenderRefundInProgress, settledBillOwing } from "./settled-bill-payable.js";
@@ -23,6 +25,7 @@ export async function leaveSettledUnpaid(
   partyId: string,
   req: UnpaidDepartureRequest,
   by: { operatorId: string; authorizedBy: string },
+  log: Logger | undefined,
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const bill = (await readBillsOfParties(tx, [partyId]))
     .get(partyId)
@@ -52,6 +55,7 @@ export async function leaveSettledUnpaid(
       deviceId: cfg.origin.deviceId,
     },
   );
+  await clearBillRequestIfPaid(tx, req.billId, log);
   const [party] = await tx
     .select({ state: parties.state })
     .from(parties)
