@@ -158,14 +158,13 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   const { beforeRestore, cancelled, ...order } = row;
   if (isUnansweredCopy({ beforeRestore, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
+  if (order.status !== "open" && order.status !== "placed")
+    throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") return { ...order, status: "open" };
-  if (order.status === "placed") {
-    if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
-    const held = await readHeld(tx, [workingOrderId]);
-    return { ...order, status: "placed", held, invoiced: true };
-  }
-  throw new AppError("working_order.not_open", { workingOrderId });
+  if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
+  const held = await readHeld(tx, [workingOrderId]);
+  return { ...order, status: "placed", held, invoiced: true };
 }
 
 /** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
