@@ -4170,7 +4170,7 @@ export const es: Record<StringKey, string> = {
     "El perfil de este dispositivo ya no ofrece esta pantalla.",
   "station.title": "Estaciones",
   "station.settings_caption":
-    "Las estaciones en seguimiento se muestran en las comandas, solo para consulta",
+    "Las estaciones en seguimiento se muestran en las tarjetas, solo para consulta",
   "station.settings_controlled": "{count} a cargo",
   "station.settings_watched": "{count} en seguimiento",
   "station.role_control": "Controlar",

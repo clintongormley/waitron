@@ -43,7 +43,7 @@ import {
   withTransaction,
   type Database,
 } from "@waitron/db";
-import { seedDevice, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedDeviceProfiles, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import {
   hashPin,
@@ -1565,11 +1565,16 @@ describe("a start on a real full disk", () => {
       await waitingDish(db, venue, venue.defaultStationId, "2026-10-02T18:00:00.000Z", now);
       const ids: string[] = [];
       for (const kind of ["station", "pass", "pass_monitor"] as const) {
+        const [profile] = await seedDeviceProfiles(db, {
+          name: kind,
+          formFactor: "kds",
+          capabilities: kind === "station" ? ["prepare-orders"] : [],
+        });
         ids.push(
           await kitchenScreenDevice(
             db,
             {
-              deviceProfileId: await kitchenProfile(db, "kds"),
+              deviceProfileId: profile!.id,
               label: kind,
               tokenHash: hashDeviceToken("screen-token"),
               lastSeenAt: old,

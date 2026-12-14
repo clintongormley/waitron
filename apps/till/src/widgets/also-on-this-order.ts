@@ -20,7 +20,7 @@ export const alsoOnThisOrderStyles = [
     }
     [data-watched] .elsewhere-name,
     [data-watched] .elsewhere-state {
-      font-weight: var(--wt-font-weight-semibold);
+      font-weight: var(--wt-font-weight-bold);
     }
     .elsewhere-state[data-ready] {
       color: var(--wt-color-success);
