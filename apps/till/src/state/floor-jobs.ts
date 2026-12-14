@@ -113,8 +113,8 @@ function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
 }
 
 /**
- * Open question 6 (A1974): a due booking on a table with another job. Until the owner answers, it
- * keeps a row of its own, the floor's only Move the booking for a seated table.
+ * The owner's exception to one row per table (14 Dec 2026): a due booking on a table with another
+ * job keeps a row of its own, the floor's only Move the booking for a seated table.
  */
 function dueBookingKeepsItsRow(member: TableState, row: FloorOtherJob): boolean {
   return member.nextReservation?.due === true && (row.kind !== "reserved" || row.table !== member);

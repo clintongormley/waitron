@@ -615,10 +615,6 @@ same table" and "less is more". The floor list now gives each table one row, wit
 small grey icons that the Key names ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
 PR 3). What is left:
 
-- **A due booking on a seated table (the plan's open question 6, with the owner).** Until the owner
-  answers, a due booking on a table with another job keeps a row of its own with **Move the booking**
-  (`dueBookingKeepsItsRow`, `apps/till/src/state/floor-jobs.ts`); the other choice is a booking icon on
-  the table's one row.
 - **The look of a table that needs moving**, next in lane B's queue after PR 3.
 - **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
   cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
