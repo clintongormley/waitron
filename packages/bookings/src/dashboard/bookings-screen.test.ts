@@ -230,14 +230,17 @@ describe("bookings-screen", () => {
     "opens a copied booking after its own day loads and clears the address on %s",
     async (action) => {
       startAt("/bookings/date/2026-08-20/booking/bk-late");
-      const { promise, resolve } = Promise.withResolvers<Booking[]>();
-      const listBookings = vi.fn().mockReturnValueOnce(promise).mockResolvedValue(BOOKINGS);
+      let finish!: (bookings: Booking[]) => void;
+      const pending = new Promise<Booking[]>((resolve) => {
+        finish = resolve;
+      });
+      const listBookings = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(BOOKINGS);
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
         api: stubApi({ listBookings }),
       });
       expect(listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
       expect(form(el).open).toBe(false);
-      resolve(BOOKINGS);
+      finish(BOOKINGS);
       await expect.poll(() => form(el).booking?.id).toBe("bk-late");
       expect(form(el).open).toBe(true);
       if (action === "save") {
@@ -274,7 +277,9 @@ describe("bookings-screen", () => {
     await expect.poll(() => location.pathname).toBe("/bookings");
     expect(listBookings).toHaveBeenCalledExactlyOnceWith(date);
     expect(form(el).open).toBe(false);
-    await expect.poll(() => el.shadowRoot!.querySelector(".list wt-banner")?.message).toBe(message);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector(".list")?.querySelector("wt-banner")?.message)
+      .toBe(message);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
