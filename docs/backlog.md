@@ -1196,10 +1196,6 @@ section records what remains.
   exists (decision D7); the bucket-copy risk in the detail stays open.
   [Detail](backlog/replication-cloud.md#a1273-the-shared-key-ring-has-no-rotation-path-to-the-spare)
 
-- **A1274: a box that handed over and then loses its node.db can start as a second main box.**
-  Could cost a filing.
-  [Detail](backlog/replication-cloud.md#a1274-a-box-that-handed-over-and-then-loses-its-nodedb-can-start-as-a-second-main-box)
-
 - **A1296: code-quality follow-ups from A947 slice 3a's finish review.** Parallel venue and node
   handle types, staged node-copy opening and the remaining transaction stages.
   [Detail](backlog/replication-cloud.md#a1296-code-quality-follow-ups-from-a947-slice-3as-finish-review)

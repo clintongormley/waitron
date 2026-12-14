@@ -21,3 +21,5 @@
 **Limits for watcher clearance.** Preserve existing restore behaviour. A restore can supply its own `node.db` (`restore.ts:445–451`). A pre-handover backup with the same ID and key could still let two boxes sell. Blocking that restore changes recovery policy. An old file can also stop a later legitimate main with the same ID if it loses its database. No protection for loss of both stores or earlier handovers. No chart, protocol, schema or fiscal changes.
 
 **Estimated changed lines.** Production 45–65, tests 100–125 including the 47-line regression, test support 0, backlog cleanup about 16.
+
+**Watcher clearance, 14 December 2026 at 23:47, after Claude’s review.** Put the file helpers in `stop-mark.ts` and share the presence check. Keep its existing blocked-folder test. Leave same-id backup recovery unchanged and record the risk under A1425 in the replication backlog.

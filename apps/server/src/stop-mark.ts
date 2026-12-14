@@ -1,11 +1,11 @@
 import { lockVenueDatabase, readVenueHolder } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { isAppError } from "@waitron/shared";
-import { REPLACED_FILE, STOP_MARK_FILE } from "@waitron/store";
+import { isAppError, nodeId } from "@waitron/shared";
+import { HANDOVER_DIR, REPLACED_FILE, STOP_MARK_FILE } from "@waitron/store";
 import { lstat, readFile, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { errnoOf } from "./errno.js";
-import { syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
+import { mkdirDurable, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import type { Logger } from "./logger.js";
 import type { BucketReplacement } from "./stream-host.js";
 
@@ -28,9 +28,30 @@ export function writeReplacementMark(stateDir: string, evidence: BucketReplaceme
   return writeFileDurable(join(stateDir, REPLACED_FILE), JSON.stringify(evidence), 0o600);
 }
 
-export async function hasReplacementMark(stateDir: string): Promise<boolean> {
+export function hasReplacementMark(stateDir: string): Promise<boolean> {
+  return hasMark(join(stateDir, REPLACED_FILE));
+}
+
+function relinquishmentMark(stateDir: string, sourceId: string): string {
+  return join(stateDir, HANDOVER_DIR, `relinquished-${nodeId(sourceId)}`);
+}
+
+export async function writeRelinquishmentMark(stateDir: string, sourceId: string): Promise<void> {
+  const file = relinquishmentMark(stateDir, sourceId);
+  const folder = dirname(file);
+  await mkdirDurable(folder, 0o700);
+  // Capture may already have created the folder without syncing its parent.
+  await syncFolderHolding(folder);
+  await writeFileDurable(file, "", 0o600);
+}
+
+export function hasRelinquishmentMark(stateDir: string, sourceId: string): Promise<boolean> {
+  return hasMark(relinquishmentMark(stateDir, sourceId));
+}
+
+async function hasMark(file: string): Promise<boolean> {
   try {
-    await lstat(join(stateDir, REPLACED_FILE));
+    await lstat(file);
     return true;
   } catch (error) {
     if (errnoOf(error) === "ENOENT") return false;

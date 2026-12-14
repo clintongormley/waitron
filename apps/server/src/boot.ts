@@ -1912,7 +1912,7 @@ async function bootServer(
   await finishPromotedRole({ venue: db, node: store.node, ring, nodeId: config.node.nodeId, log });
   // Before the start check: a spare that lost its node.db cannot sign its question, so the main box
   // it counts reads as silent and the start would wait, answering the venue's name.
-  await refuseLostNodeState(db, store.node, ring, config.node.nodeId);
+  await refuseLostNodeState(db, store.node, ring, config.node.nodeId, config.stateDir);
   const listenBox = (page: Hono, stopWork: BootTeardown["stopWork"], names = ownNameOnly) => {
     const server = startTradingListener(config, page, now, log);
     undoOnFailure.push(() => closeListener(server));
