@@ -382,6 +382,40 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     expect(recordCount()).toBe(before);
   });
 
+  const tarta = () => [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+  const editOf = (bill: Bill) => inTx(venue, (tx) => readBillEditState(tx, bill.tabId));
+  const saves = {
+    basket: async (bill: Bill) => {
+      const [held] = await venue.db
+        .select({ revision: workingOrders.revision, dining: workingOrders.dining })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.tabId));
+      return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${bill.tabId}`, {
+        ...held,
+        expectedEdit: await editOf(bill),
+        lines: tarta(),
+      });
+    },
+    draft: async (bill: Bill) =>
+      send(venue.app, venue.cookie, "PUT", `/api/parties/${bill.partyId}/drafts`, {
+        billId: bill.tabId,
+        draftId: null,
+        revision: 0,
+        expectedEdit: await editOf(bill),
+        lines: tarta(),
+      }),
+  };
+
+  it.each(["basket", "draft"] as const)(
+    "no %s saved to it, so its last refund ends it",
+    async (kind) => {
+      const { bill, ids, before } = await unprinted({ amount: "5.00" });
+      expect(await saves[kind](bill)).toEqual({ status: 409, json: cancelled(bill) });
+      await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+      await expectEndedUnsold(bill, before);
+    },
+  );
+
   it("no dishes merged or moved onto it, so nothing is filed", async () => {
     const bill = await nothingServed();
     const command = async () => ({

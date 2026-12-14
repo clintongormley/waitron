@@ -75,6 +75,7 @@ import {
   type SetMenuOfferLookup,
 } from "./set-menu-offers.js";
 import "./errors.js";
+import { refuseCancelledBill } from "./cancelled-bill.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
 import { enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -428,6 +429,7 @@ export async function saveDraft(
     if (named?.billId !== undefined && named.billId !== billId) throw invalid("billId");
   }
   await requireBillOfParty(tx, partyId, billId);
+  await refuseCancelledBill(tx, billId);
   await refusePaymentInFlight(tx, [billId]);
   const edit = await requireBillEditor(tx, billId, operatorId, expected);
   if (parsed.length === 0 && edit.draftId === null) return { draft: null, edit };

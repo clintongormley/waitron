@@ -50,6 +50,7 @@ import type { VariantSwap } from "./working-order-line-edit-plan.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";
+import { refuseCancelledBill } from "./cancelled-bill.js";
 
 export async function setWorkingOrderLabel(
   db: Database,
@@ -131,6 +132,7 @@ export async function saveHeldOrderIn(
   attendance?: OrderAttendance,
 ) {
   const { label, partyId } = await requireEditableOrder(tx, id, req.revision);
+  await refuseCancelledBill(tx, id);
   await requireOrderDining(tx, id, req.dining);
   await requireOrderBillEditor(tx, id, {
     operatorId: req.operatorId,
