@@ -4536,7 +4536,7 @@ export class TillApp extends LitElement {
           "contribution",
           this.#counterPayLines(),
           out.balance.outstanding,
-          { surface: "counter", billId: id, visit: session },
+          { surface: "counter", billId: id, visit: session, startAtAmount: true },
         );
         if (!readerMakesSlip) this.#offerShortCaptureSlip(open, out.slipPaymentId);
         return;
@@ -5110,7 +5110,12 @@ export class TillApp extends LitElement {
           billId: row.workingOrderId,
           visit: session,
           printed: true,
-          found: { expectedEdit: foundBillEdit(row), invoice: row },
+          startAtAmount: true,
+          found: {
+            expectedEdit: foundBillEdit(row),
+            label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+            invoice: row,
+          },
         });
         return;
       }
@@ -5159,6 +5164,7 @@ export class TillApp extends LitElement {
                   billId: row.workingOrderId,
                   visit: session,
                   counterPayPanel: whole,
+                  startAtAmount: whole ? undefined : true,
                 },
               );
             }
@@ -6595,7 +6601,7 @@ export class TillApp extends LitElement {
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
-        .billName=${this.#payItems.billName(open) || (open.surface === "counter" && quiet ? t("tab.counter") : "")}
+        .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.surface === "counter" && quiet ? (open.found ? t("find_bill.title") : [t("tab.counter"), counterZone].filter(Boolean).join(" · ")) : ""}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}

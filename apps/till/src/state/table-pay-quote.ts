@@ -20,9 +20,13 @@ export interface PayingOrder {
   /** The bill's receipt was issued before the window opened, so the payment settling it issues none. */
   printed?: boolean;
   counterPayPanel?: boolean;
-  /** A bill Find bill pays without loading it into a screen: the edit state its row was read with,
-   * sent in place of the basket's, undefined when the row carried none, and its invoice. */
-  found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
+  startAtAmount?: true;
+  /** Find a bill can pay without loading the order into the basket. Use the found edit, label and invoice. */
+  found?: {
+    expectedEdit: BillEditExpected | null | undefined;
+    label?: string;
+    invoice?: StoredInvoice;
+  };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;
 }
@@ -55,7 +59,7 @@ export interface BillPaying extends PayingOrder {
 
 /** Pay uses its full-screen view for the Counter's amount step even when opened away from its order. */
 export function quietPayOf(open: BillPaying): boolean {
-  return open.surface === "table" || open.counterPayPanel === true || open.way === "contribution";
+  return open.surface === "table" || open.counterPayPanel === true || open.startAtAmount === true;
 }
 
 type ZeroTender = Pick<Parameters<TillApi["closeZeroBill"]>[1], "method" | "entry">;

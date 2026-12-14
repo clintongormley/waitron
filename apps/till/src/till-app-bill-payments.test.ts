@@ -4735,7 +4735,10 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
       expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
-      expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+      expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
+        "subtitle",
+        `${printedRow(partyId).label} · ${money("25.00")} to pay`,
+      );
       expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25.00");
       emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
       await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')?.disabled).toBe(true);
@@ -5912,7 +5915,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
     expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
       "subtitle",
-      expect.stringContaining(money("70.00")),
+      `Ana · ${money("70.00")} to pay`,
     );
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("120.00"));
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("50.00"));
