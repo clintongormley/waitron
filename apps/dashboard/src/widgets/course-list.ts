@@ -149,9 +149,12 @@ export class CourseList extends LitElement {
       .table-read {
         position: relative;
       }
-      /* Inside the Courses screen's frame, which it draws from 620 px. */
+      /* Inside the Courses screen's frame, which it draws from 620 px with no padding of its own. */
       @container courses-screen (width >= 620px) {
         ${FirstListRead.insideCardStyles}
+        .first-content-read > .read-list-shapes {
+          padding: var(--wt-space-4);
+        }
       }
       .table-read > [data-first-read-failed]:not(.inline) {
         inset-block-start: var(--wt-floating-refusal-offset);

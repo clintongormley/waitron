@@ -543,6 +543,7 @@ describe("dashboard-courses-screen", () => {
         const card = getComputedStyle(q(el, ".card")!).borderTopWidth;
         expect(card).toBe(width === 390 ? "0px" : "1px");
         expect(getComputedStyle(shapes()!).borderTopWidth).toBe(shapesBorder);
+        expect(getComputedStyle(shapes()!).paddingInlineStart).not.toBe("0px");
       } finally {
         await page.viewport(...previous);
       }
