@@ -7,14 +7,19 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, elapsedAgo, fill, t } from "../i18n/t.js";
-import { latenessJob, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
+import { latenessJob, readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
   type FloorJobActions,
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
-import type { FloorCollectionJob, FloorOtherJob, floorJobs } from "../state/floor-jobs.js";
+import {
+  otherJobOrder,
+  type FloorCollectionJob,
+  type FloorOtherJob,
+  type floorJobs,
+} from "../state/floor-jobs.js";
 import {
   elapsedMinutes,
   readyByStation,
@@ -272,17 +277,17 @@ export function floorStationList(
 function otherRows(jobs: Jobs, now: number, actions: ListActions) {
   const other = [...jobs.other, ...jobs.counterJobs];
   if (jobs.counterJobs.length > 0)
-    other.sort((a, b) => {
-      const byKind = MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind);
-      if (byKind !== 0) return byKind;
-      return a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0;
-    });
+    other.sort(
+      (a, b) =>
+        otherJobOrder(a, b) ||
+        (a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0),
+    );
   return other.length === 0
     ? nothing
     : html`<ul class="floor-job-rows">
         ${repeat(
           other,
-          (job) => ("table" in job ? `${job.kind}:${job.table.id}` : `counter:${job.id}`),
+          (job) => ("table" in job ? job.key : `counter:${job.id}`),
           (job) => {
             if (!("table" in job)) {
               const { text, time } = latenessJob(job.kind, job.since, now);

@@ -254,6 +254,68 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  "puts a due booking's own row below every other job (Counter jobs: %s)",
+  async (counter) => {
+    try {
+      await pageAt(390, 844);
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        zones: [zone],
+        tables: [
+          seated({
+            timingBand: "overdue",
+            waitingSince: new Date(now - 12 * 60_000).toISOString(),
+            nextReservation: { time: "22:00", due: true },
+          }),
+          table({ id: "t6", label: "6", nextReservation: { time: "21:30" } }),
+        ],
+        counterCards: counter
+          ? [
+              {
+                id: "bar",
+                name: "Downstairs bar",
+                ready: [],
+                preparing: 1,
+                parked: 0,
+                timedPreparing: [
+                  {
+                    id: "waiting-43",
+                    orderNumber: 43,
+                    label: null,
+                    since: now - 20 * 60_000,
+                    preparationTiming: {
+                      overdueAt: now - 5 * 60_000,
+                      forgottenAt: now + 60_000,
+                      forgottenStationName: "Bar",
+                    },
+                  },
+                ],
+              },
+            ]
+          : [],
+        tablesAnswered: true,
+        allZones: true,
+        handheld: true,
+        useFloorFooter: true,
+        now,
+      });
+      const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > li")];
+      await expect.poll(() => rows().length).toBeGreaterThan(0);
+      expect(
+        rows().map(({ dataset }) => `${dataset.job} ${dataset.jobTable ?? "counter"}`),
+      ).toEqual([
+        ...(counter ? ["overdue counter"] : []),
+        "overdue t4",
+        "reserved t6",
+        "reserved t4",
+      ]);
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
+
 it("ticks a transfer's wait even when there are no table jobs", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(now - 1_000);

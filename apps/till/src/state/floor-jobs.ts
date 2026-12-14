@@ -26,6 +26,8 @@ export interface FloorCollectionJob {
 }
 
 export interface FloorOtherJob {
+  /** Stays the same while the table or party keeps its row, whichever job leads it. */
+  key: string;
   table: TableState;
   name: string;
   kind: MapKind;
@@ -36,6 +38,8 @@ export interface FloorOtherJob {
   course?: string;
   /** The table's other jobs, drawn as small icons at the row's end. */
   marks: FloorJobMark[];
+  /** A due booking's own row beside its table's row, which goes below every other job. */
+  dueBookingRow?: true;
 }
 
 /**
@@ -136,7 +140,18 @@ function jobMarks(
   return [...marks].map(([icon, name]) => ({ icon, name }));
 }
 
+export function otherJobOrder(
+  a: { kind: MapKind; dueBookingRow?: true },
+  b: { kind: MapKind; dueBookingRow?: true },
+): number {
+  return (
+    Number(a.dueBookingRow === true) - Number(b.dueBookingRow === true) ||
+    MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind)
+  );
+}
+
 function otherJob(
+  key: string,
   members: readonly TableState[],
   kinds: ReadonlyMap<TableState, MapKind[]>,
   kind: MapKind,
@@ -147,11 +162,17 @@ function otherJob(
   const withKind = members.filter((member) => kinds.get(member)!.includes(kind));
   const [table] = withKind
     .map((member) => ({ member, since: jobMinuteStart(member, now, kind) }))
-    .sort((a, b) => a.since - b.since);
-  const words = floorJob(kind, withKind, now);
+    .sort((a, b) =>
+      kind === "reserved"
+        ? a.member.nextReservation!.time.localeCompare(b.member.nextReservation!.time)
+        : a.since - b.since,
+    );
+  // A booking row's time and its Move the booking act on one table's booking.
+  const words = floorJob(kind, kind === "reserved" ? [table!.member] : withKind, now);
   const late = kind === "overdue" || kind === "forgotten";
   const course = late ? table!.member.waitingCourseName : undefined;
   return {
+    key,
     table: table!.member,
     name,
     kind,
@@ -195,13 +216,16 @@ export function floorJobs(
     const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
     const marks = jobMarks(rest, has, now);
     const shown = group.length === 1 && table.today?.joinId == null ? shownName(table) : name;
-    const row = otherJob(group, listed, top!, shown, now, marks);
+    const row = otherJob(`table:${value}`, group, listed, top!, shown, now, marks);
     other.push(row);
     for (const member of group)
       if (dueBookingKeepsItsRow(member, row))
-        other.push(otherJob([member], listed, "reserved", shownName(member), now));
+        other.push({
+          ...otherJob(`booking:${member.id}`, [member], listed, "reserved", shownName(member), now),
+          dueBookingRow: true,
+        });
   }
-  other.sort((a, b) => MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind));
+  other.sort(otherJobOrder);
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );

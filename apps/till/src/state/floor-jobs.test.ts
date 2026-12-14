@@ -227,3 +227,36 @@ it("keeps a due booking on a busy table as its own row and folds a later booking
     ["reserved", "4", []],
   ]);
 });
+
+it("names, times and moves a party's booking row by the table whose booking is soonest", () => {
+  const party = { tableIds: ["t4", "t5"] };
+  const later = seated({ nextReservation: { time: "22:00", due: true } }, party);
+  const sooner = seated(
+    { id: "t5", label: "5", nextReservation: { time: "21:59", due: true } },
+    party,
+  );
+
+  const rows = floorJobs([later, sooner], now).other;
+  expect(rows.map(({ table, name, time }) => [table.id, name, time])).toEqual([
+    ["t5", "4 and 5", "21:59"],
+    ["t4", "4", "22:00"],
+  ]);
+  for (const row of rows) expect(row.time).toBe(row.table.nextReservation?.time);
+});
+
+it("puts a due booking's own row below every other job, a free table's booking included", () => {
+  const due = seated({
+    timingBand: "overdue",
+    waitingSince: at(12),
+    nextReservation: { time: "22:00", due: true },
+  });
+  const booked = table({ id: "t6", label: "6", nextReservation: { time: "21:30" } });
+
+  expect(
+    floorJobs([due, booked], now).other.map(({ kind, table: { id }, time }) => [kind, id, time]),
+  ).toEqual([
+    ["overdue", "t4", "12 min"],
+    ["reserved", "t6", "21:30"],
+    ["reserved", "t4", "22:00"],
+  ]);
+});
