@@ -446,5 +446,10 @@ export const basketStyles = [
   `,
   // After billNoteMenuStyles, which brings actionChoiceStyles.
   dishSheetStyles,
+  css`
+    [data-draft-dish-sheet] {
+      display: contents;
+    }
+  `,
   draftRowStyles,
 ];

@@ -12,6 +12,8 @@ import { fill, t } from "../i18n/t.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "./basket.js";
 import { dishFacts } from "./product-info.js";
+import { sentChangeQuestion, sentStepBack } from "./sent-change-step.js";
+import "@waitron/ui/src/components/wt-answer-row.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
@@ -24,6 +26,7 @@ import { revealOpenBox } from "./row-text.js";
  * kind closes the other.
  */
 export class OpenDraftRow implements ReactiveController {
+  #confirmRemove?: OrderLine;
   #opened?: { store: WorkingOrderStore; line: OrderLine; generation: number };
   readonly #host: ReactiveControllerHost & HTMLElement;
   readonly #inFlight: () => boolean;
@@ -37,6 +40,7 @@ export class OpenDraftRow implements ReactiveController {
     inFlight: () => boolean,
     current: () => WorkingOrderStore | null,
     scroller: () => Element,
+    private readonly sheet = false,
   ) {
     this.#host = host;
     this.#inFlight = inFlight;
@@ -48,16 +52,33 @@ export class OpenDraftRow implements ReactiveController {
   hostConnected(): void {
     this.#host.addEventListener("draft-row-tap", this.#tap);
     this.#host.addEventListener("sent-row-opened", this.#sentOpened);
+    if (this.sheet) this.#host.addEventListener("wt-row-actions-toggle", this.#sheetToggle);
   }
 
   hostDisconnected(): void {
     this.#host.removeEventListener("draft-row-tap", this.#tap);
     this.#host.removeEventListener("sent-row-opened", this.#sentOpened);
+    if (this.sheet) this.#host.removeEventListener("wt-row-actions-toggle", this.#sheetToggle);
   }
 
   readonly #sentOpened = (event: Event): void => {
     event.stopPropagation();
     if (this.#opened !== undefined) this.#closeNew();
+  };
+
+  readonly #sheetToggle = (event: Event): void => {
+    const target = event.composedPath()[0];
+    const opened = this.#opened;
+    if (
+      opened === undefined ||
+      !(target instanceof HTMLElement) ||
+      target.getAttribute("data-draft-dish-sheet") !==
+        String(opened.store.lines.indexOf(opened.line)) ||
+      (event as CustomEvent<{ open: boolean }>).detail.open
+    )
+      return;
+    const basket = (target.getRootNode() as ShadowRoot).host;
+    if (!basket.shadowRoot?.querySelector("till-modifier-picker")) this.#closeNew();
   };
 
   readonly #tap = (event: Event): void => {
@@ -69,12 +90,17 @@ export class OpenDraftRow implements ReactiveController {
   /** Opens `line`'s row, unless `store` is sending, locked or has an order in flight; once drawn,
    * its row button takes focus if `takeFocus` then says so. */
   open(store: WorkingOrderStore, line: OrderLine, takeFocus?: () => boolean): void {
+    this.#confirmRemove = undefined;
     this.#opened = this.#blocked(store)
       ? undefined
       : { store, line, generation: store.loadGeneration };
     if (this.#opened !== undefined) this.#closeSent();
     this.#host.requestUpdate();
     if (this.#opened === undefined) return;
+    if (this.sheet) {
+      if (takeFocus !== undefined) void this.#showRecalled(store, line);
+      return;
+    }
     void this.reveal().then(() => {
       if (takeFocus === undefined || this.line(store) !== line || !takeFocus()) return;
       const at = store.lines.indexOf(line);
@@ -86,11 +112,25 @@ export class OpenDraftRow implements ReactiveController {
     });
   }
 
+  async #showRecalled(store: WorkingOrderStore, line: OrderLine): Promise<void> {
+    await this.#host.updateComplete;
+    const index = store.lines.indexOf(line);
+    const basket = this.#host.shadowRoot
+      ?.querySelector(`[data-draft-open="${index}"]`)
+      ?.closest<TillBasket>("till-basket");
+    await basket?.updateComplete;
+    const sheet = basket?.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      `[data-draft-dish-sheet="${index}"]`,
+    );
+    await sheet?.updateComplete;
+    if (this.line(store) === line) sheet?.show();
+  }
+
   /** Brings the open row's box's foot above the bar at the scroll area's foot, which the row's
    * `scroll-margin-block-end` measures, once drawn. Where the box is taller than the area, its foot
    * wins. The screen calls it again when its width changes, once the new bar is measured. */
   async reveal(): Promise<void> {
-    if (this.#opened === undefined) return;
+    if (this.sheet || this.#opened === undefined) return;
     const { store, line } = this.#opened;
     await this.#host.updateComplete;
     const basket = this.#host.shadowRoot
@@ -113,6 +153,7 @@ export class OpenDraftRow implements ReactiveController {
   }
 
   #closeNew(): void {
+    this.#confirmRemove = undefined;
     this.#opened = undefined;
     this.#host.requestUpdate();
   }
@@ -167,12 +208,35 @@ export class OpenDraftRow implements ReactiveController {
         .closest<TillBasket>("till-basket")
         ?.openLineDetails(line, { note });
     };
+    if (this.sheet && this.#confirmRemove === line && remove?.allowed) {
+      const label = fill(t("action.remove_named"), { label: name });
+      return html`<div slot=${`opened-${index}`} data-draft-open=${index}>
+        ${sentStepBack("data-sent-change-back", name, () => {
+          this.#confirmRemove = undefined;
+          this.#host.requestUpdate();
+        })}
+        ${sentChangeQuestion(
+          null,
+          `${label}?`,
+          html`<wt-answer-row
+            data-draft-remove-confirm
+            tone="danger"
+            label=${t("action.remove")}
+            @click=${() => {
+              if (live() && Number(line.quantity) <= 1) remove.run();
+            }}
+          ></wt-answer-row>`,
+        )}
+      </div>`;
+    }
     return html`<div slot=${`opened-${index}`} data-draft-open=${index}>
       <div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
       <div class="draft-open-acts">
         ${
           stepped
             ? html`<wt-stepper
+                data-keep-open
+                .clearable=${this.sheet && remove?.allowed === true}
                 .value=${count}
                 .min=${1}
                 .max=${addable ? null : count}
@@ -181,7 +245,7 @@ export class OpenDraftRow implements ReactiveController {
                 .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
                 .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
                 .removeLabel=${
-                  remove?.allowed === true
+                  !this.sheet && remove?.allowed === true
                     ? (label: string) => fill(t("action.remove_named"), { label })
                     : null
                 }
@@ -190,10 +254,16 @@ export class OpenDraftRow implements ReactiveController {
                   // The stepper knows only the count it was last given, which the order may since have changed.
                   if (live() && Number(line.quantity) <= 1) remove?.run();
                 }}
-                @wt-change=${(event: CustomEvent<{ value: number }>) => {
+                @wt-change=${(event: CustomEvent<{ value: number | null }>) => {
                   event.stopPropagation();
-                  if (live())
-                    store.setLineQuantity(store.lines.indexOf(line), String(event.detail.value));
+                  if (live()) {
+                    if (event.detail.value !== null)
+                      store.setLineQuantity(store.lines.indexOf(line), String(event.detail.value));
+                    else if (remove?.allowed && Number(line.quantity) <= 1) {
+                      this.#confirmRemove = line;
+                      this.#host.requestUpdate();
+                    }
+                  }
                   (event.currentTarget as WtStepper).value = Number(line.quantity);
                 }}
               ></wt-stepper>`

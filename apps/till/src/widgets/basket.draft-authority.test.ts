@@ -47,7 +47,6 @@ async function openPicker(store: WorkingOrderStore) {
   const { el } = await mountWidget<TillBasket>("till-basket", {
     store,
     lineDetails: true,
-    courses: [{ id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }],
   });
   const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-line-detail]");
   expect(edit).not.toBeNull();

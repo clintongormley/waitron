@@ -35,13 +35,10 @@ export interface SentRowView {
   press: (event: PointerEvent) => void;
   /** A tap on the row, which opens or closes it. */
   open: (event: MouseEvent) => void;
-  /** The opened row's line under it, or nothing while it is closed. */
-  opened: TemplateResult | typeof nothing;
+  opened: boolean;
+  sheet: (opener: TemplateResult) => TemplateResult;
   /** What the end column holds: the unfold arrow, or nothing. */
   end?: TemplateResult | typeof nothing;
-  /** Whether the row's button reads expanded, when not whether it is open: an unfolding row's
-   * dishes showing under it. */
-  expanded?: boolean;
   /** The state is already shown in the section heading or the opened row. */
   hideState?: boolean;
   /** Set on an unfolded row's portion: its id. */
@@ -127,8 +124,8 @@ export function sentRow(view: SentRowView): TemplateResult {
         ><wt-icon name="menu-print" aria-hidden="true"></wt-icon>${t("table.row_not_printed")}</span
       >`
     : stateText(view);
-  const open = view.opened !== nothing;
-  const folded = view.expanded !== undefined;
+  const open = view.opened;
+  const folded = view.end !== undefined && view.end !== nothing;
   const more: (TemplateResult | string)[] = [...extraWords(dish), ...view.options];
   if (folded && dish.note) more.push(dish.note);
   if (state !== undefined) more.push(state);
@@ -152,24 +149,27 @@ export function sentRow(view: SentRowView): TemplateResult {
     ?data-open=${open}
     part=${open ? "opened-row" : nothing}
   >
-    <button
-      type="button"
-      class="sent-row-open"
-      data-sent-row=${dish.lineId}
-      aria-expanded=${view.expanded ?? open}
-      @pointerdown=${view.press}
-      @contextmenu=${preventTouchContextMenu}
-      @click=${view.open}
-    >
-      ${contents}
-      ${
-        row.state === "served" && view.portion === undefined
-          ? html`<span class="visually-hidden">${t("table.row_served")}</span>`
-          : nothing
-      }
-    </button>
-    ${view.opened} ${view.under ?? nothing}
-    ${view.end ?? nothing}${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
+    ${view.sheet(
+      html`<button
+        type="button"
+        slot="opener"
+        aria-haspopup="dialog"
+        class="sent-row-open"
+        data-sent-row=${dish.lineId}
+        aria-expanded=${open}
+        @pointerdown=${view.press}
+        @contextmenu=${preventTouchContextMenu}
+        @click=${view.open}
+      >
+        ${contents}
+        ${
+          row.state === "served" && view.portion === undefined
+            ? html`<span class="visually-hidden">${t("table.row_served")}</span>`
+            : nothing
+        }
+      </button>`,
+    )}
+    ${view.under ?? nothing} ${view.end ?? nothing}
   </li>`;
 }
 

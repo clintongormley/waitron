@@ -9,7 +9,12 @@ import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
+import {
+  current,
+  groups,
+  now,
+  row as sentDish,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails, sentRowButton } from "../../test/open-sent-row.js";
@@ -89,6 +94,38 @@ async function openMore(el: TillTableOrderScreen) {
   expect(sheetActions(el).length).toBeGreaterThan(0);
   return more;
 }
+
+it("opens a fired dish's sheet directly from its row without unfolding its portions", async () => {
+  const { el } = await mount({ currentOrders: current(), groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  const row = sentRowButton(panel, "l-croq", "fired");
+  await userEvent.click(row);
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetOf(el).contains(row)).toBe(true);
+  expect(panel.renderRoot.querySelector("[data-sent-portion]")).toBeNull();
+  expect(sheetOf(el).querySelector("[data-sent-serve]")).not.toBeNull();
+});
+
+it("shows the clock time of a fired dish in its sheet", async () => {
+  const orders = current();
+  const firedAt = new Date(2026, 8, 28, 15, 21).toISOString();
+  orders.groups[0]!.rows = [
+    sentDish("l-pasta", "Pasta", "1", {
+      firedAt,
+      kitchen: { stationId: null, movable: false, state: "queued", firedAt },
+    }),
+  ];
+  const { el } = await mount({ currentOrders: orders, groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  await userEvent.click(sentRowButton(panel, "l-pasta", "fired"));
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(sheetOf(el).querySelector("wt-dish-facts")?.textContent).toContain("Fired 15:21");
+});
 
 it("fires one paid held dish through its native More menu", async () => {
   const orders = structuredClone(current());

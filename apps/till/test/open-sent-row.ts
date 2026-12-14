@@ -41,59 +41,51 @@ export function sentRowButton(
   return button!;
 }
 
-/** Opens `lineId`'s sent row in place unless it is already open, and returns its list item. */
-export async function openSentRow(
-  panel: LitElement,
-  lineId: string,
-  kind?: SentRowKind,
-): Promise<HTMLLIElement> {
-  const button = sentRowButton(panel, lineId, kind);
-  await expandSentDone(button);
-  const heading = button.closest("section[data-sent-section]")?.querySelector("wt-course-heading");
-  if (heading) await expandSentCourse(heading);
-  expect(button.checkVisibility(), `the sent row for ${lineId} is visible`).toBe(true);
-  if (button.getAttribute("aria-expanded") !== "true") {
-    await userEvent.click(button);
-    await panel.updateComplete;
-  }
-  expect(button.getAttribute("aria-expanded"), `the sent row for ${lineId} opened`).toBe("true");
-  return button.closest("li")!;
-}
-
-/** The open row's More trigger, after opening `lineId`'s row; its sheet holds the dish's details
- * and actions. */
+/** The dish's sheet opener after making its course or Done section visible. */
 export async function sentDetailsButton(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): Promise<HTMLButtonElement> {
-  const row = await openSentRow(panel, lineId, kind);
-  const more = row.querySelector<LitElement>("[data-sent-more]");
-  expect(more, `More for ${lineId} is offered`).not.toBeNull();
-  await more!.updateComplete;
-  const trigger = more!.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-  expect(trigger.checkVisibility(), `More for ${lineId} is visible`).toBe(true);
-  return trigger;
+  const button = sentRowButton(panel, lineId, kind);
+  await expandSentDone(button);
+  const heading = button.closest("section[data-sent-section]")?.querySelector("wt-course-heading");
+  if (heading) await expandSentCourse(heading);
+  expect(button.checkVisibility(), `the sent row for ${lineId} is visible`).toBe(true);
+  return button;
 }
 
-/** Opens `lineId`'s row and its More sheet, the dish's details and actions, and returns the sheet's
- * `wt-row-actions`. */
+/** Opens the sent dish's sheet and returns its list item. */
+export async function openSentRow(
+  panel: LitElement,
+  lineId: string,
+  kind?: SentRowKind,
+): Promise<HTMLLIElement> {
+  const button = await sentDetailsButton(panel, lineId, kind);
+  await showDishSheet(button);
+  return button.closest("li")!;
+}
+
+/** Opens the sent dish's sheet and waits for it to be ready for a pointer action. */
 export async function openSentDetails(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): Promise<LitElement> {
-  const trigger = await sentDetailsButton(panel, lineId, kind);
-  const more = (trigger.getRootNode() as ShadowRoot).host as LitElement;
-  // A scripted click on the real trigger: each pointer press costs these suites a frame wait, and
-  // the sheet's own pointer path is tested in sent-row-open.test.ts.
-  if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
-  await more.updateComplete;
-  expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
-  // Wait for the sheet's slide to end in one step; a pointer press would wait on it frame by frame.
-  await slidIn(actionSheetPart(more.shadowRoot!));
-  await panel.updateComplete;
-  return more;
+  const button = await sentDetailsButton(panel, lineId, kind);
+  const sheet = await showDishSheet(button);
+  await slidIn(actionSheetPart(sheet.shadowRoot!));
+  return sheet;
+}
+
+async function showDishSheet(button: HTMLButtonElement) {
+  const sheet = button.closest("wt-row-actions")!;
+  await sheet.updateComplete;
+  const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+  if (!popup.matches(":popover-open")) await userEvent.click(button);
+  await ((button.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
+  expect(popup.matches(":popover-open"), "the dish sheet opened").toBe(true);
+  return sheet;
 }
 
 /** The open ⋮ sheet's facts (`wt-dish-facts`), after `openSentDetails`: its `heading`, `price` and

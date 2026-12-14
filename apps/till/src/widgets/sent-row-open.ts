@@ -12,27 +12,6 @@ import {
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
-import {
-  menuSheetBackIconStyles,
-  menuSheetBackStyles,
-} from "@waitron/ui/src/components/menu-sheet-styles.js";
-import {
-  GRIP_WIDTH,
-  OPEN_BORDER,
-  OPEN_INSET,
-  OPEN_MARGIN,
-  discountQuantity,
-  endColumnMore,
-  endColumnMoreReach,
-  moreRingInside,
-  openRowBox,
-  quantityCell,
-  quantityWidth,
-} from "./row-text.js";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 
 export interface ServeItem {
   lineId: string;
@@ -222,6 +201,7 @@ export class OpenSentRow {
 
 export interface SentOpenView {
   row: SentRow;
+  active: boolean;
   busy: boolean;
   /** What More's sheet stays above on a wide till. */
   floor?: Element | null;
@@ -237,7 +217,7 @@ export interface SentOpenView {
   sheet: TemplateResult | typeof nothing;
   /** With nothing to serve, the row's state, said on the box's own line before More rather than
    * More taking the end of the dish's line. */
-  state?: TemplateResult | string;
+  opener: TemplateResult;
 }
 
 const serveWords = (serve: SentServe) =>
@@ -249,48 +229,42 @@ const serveWords = (serve: SentServe) =>
  * whose menu sheet holds the dish's facts and actions. With neither, More alone sits at the end of the dish's own
  * line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
-  const { row, state } = view;
+  const { row } = view;
   const name = row.lead.row.name;
-  const serves = sentServes(row);
-  const moreOnly = serves.length === 0 && state === undefined;
-  const stateOnly = serves.length === 0 && state !== undefined;
-  return html`<div
-    class="sent-open"
-    data-sent-open
-    ?data-more-only=${moreOnly}
-    ?data-state-only=${stateOnly}
-  >
-    ${
-      stateOnly ? html`<span class="sent-open-state" data-sent-open-state>${state}</span>` : nothing
-    }${serves.map(
-      (each) =>
-        html`<wt-button
-          variant="secondary"
-          part="opened-serve"
-          data-sent-serve=${each.kind}
-          ?disabled=${view.busy}
-          @pointerdown=${(event: PointerEvent) => view.press(each, event)}
-          @click=${(event: Event) => view.serve(each, event)}
-          >${serveWords(each)}</wt-button
-        >`,
-    )}<wt-row-actions
-      data-sent-more
-      bottom-sheet
-      focus-sheet
-      .floor=${view.floor ?? null}
-      ${ref((more) => {
-        if (more) (more as WtRowActions).clear = openRowClear(more);
-      })}
-      label=${t("table.sent_more").replace("{name}", name)}
-      sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
-      ?disabled=${view.busy && view.holdOpen !== true}
-      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-        (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
-        view.toggle(event.detail.open, event);
-      }}
-      >${view.sheet}</wt-row-actions
-    >
-  </div>`;
+  return html`<wt-row-actions
+    data-sent-more
+    bottom-sheet
+    focus-sheet
+    .floor=${view.floor ?? null}
+    ${ref((more) => {
+      if (more) (more as WtRowActions).clear = openRowClear(more);
+    })}
+    label=${t("table.sent_more").replace("{name}", name)}
+    sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
+    ?disabled=${view.busy && view.holdOpen !== true}
+    @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+      (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
+      view.toggle(event.detail.open, event);
+    }}
+    >${view.opener}${
+      view.active
+        ? html` <div class="sent-sheet-serves" data-keep-open>
+              ${sentServes(row).map(
+                (each) =>
+                  html`<wt-button
+                    variant=${each.kind === "one" ? "primary" : "secondary"}
+                    data-sent-serve=${each.kind}
+                    ?disabled=${view.busy}
+                    @pointerdown=${(event: PointerEvent) => view.press(each, event)}
+                    @click=${(event: Event) => view.serve(each, event)}
+                    >${serveWords(each)}</wt-button
+                  >`,
+              )}
+            </div>
+            ${view.sheet}`
+        : nothing
+    }</wt-row-actions
+  >`;
 }
 
 /** What a step raised from the open row holding `element` keeps clear of. */
@@ -310,7 +284,8 @@ export function openRowMore(root: ParentNode, lineId: string): WtRowActions | nu
 
 export interface SentRowControls {
   row: SentRow;
-  state?: TemplateResult | string;
+  active: boolean;
+  opener: TemplateResult;
   groupId: string | null;
   /** {@link sentRowDrawn} of the row as drawn. */
   drawn: string;
@@ -327,11 +302,12 @@ export interface SentRowControls {
 /** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
  * on and what it offered then. */
 export function sentRowControls(controls: SentRowControls): TemplateResult {
-  const { row, state, groupId, drawn, busy, floor, holdOpen, presses } = controls;
+  const { row, active, opener, groupId, drawn, busy, floor, holdOpen, presses } = controls;
   const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
   return sentOpenControls({
     row,
-    state,
+    opener,
+    active,
     busy,
     floor,
     holdOpen,
@@ -350,158 +326,14 @@ export function sentRowControls(controls: SentRowControls): TemplateResult {
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
   ${dishSheetStyles}
-  .sent-row[data-open] {
-    ${openRowBox}
-    /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
-    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) minmax(0, 1fr) minmax(
-        calc(var(--wt-tap-min) - ${OPEN_INSET}),
-        auto
-      );
-    color: var(--wt-color-text);
-    container-type: inline-size;
-    position: relative;
+  [data-sent-more] {
+    display: contents;
   }
-  .sent-row[data-open] > [data-row-clear] {
-    position: absolute;
-    inset-block: calc(-1 * ${OPEN_BORDER});
-    inset-inline: calc(-1 * (${OPEN_INSET} + var(--sent-row-bleed, 0px))) calc(-1 * ${OPEN_BORDER});
-    pointer-events: none;
-  }
-  .sent-row[data-open] > .sent-row-open {
-    min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-  }
-  .sent-row[data-open] .row-qty {
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .sent-row[data-open] .row-name {
-    font-weight: var(--wt-font-weight-medium);
-  }
-  /* One line under the dish, starting where its name does: after the quantity's column. */
-  .sent-open {
-    grid-column: 2 / -1;
+  .sent-sheet-serves {
     display: flex;
-    align-items: center;
     gap: var(--wt-space-2);
-    padding: 0 0 var(--wt-space-2);
   }
-  .sent-open:not([data-more-only])::before {
-    ${quantityWidth}
-    ${quantityCell}
-    flex: none;
-    max-width: calc(0.4 * (100% - var(--wt-tap-min) + ${OPEN_INSET}));
-    margin-inline-end: calc(-1 * var(--wt-space-2));
-  }
-  .sent-row[data-open] > till-bill-discount-row::before {
-    ${discountQuantity(
-      css`
-        ${GRIP_WIDTH} - ${OPEN_MARGIN}
-      `,
-      css`
-        ${GRIP_WIDTH} - ${OPEN_MARGIN} + var(--wt-tap-min) - ${OPEN_INSET}
-      `,
-    )}
-  }
-  .sent-open[data-more-only] {
-    grid-row: 1;
-    grid-column: 3;
-    gap: 0;
-    padding: 0;
-  }
-  /* More centres on an empty line of the name's size, whose baseline the dish line's is aligned
-     with, so it stays level with the name's first line however many lines follow it. */
-  .sent-open[data-more-only]::before {
-    content: "\\200b";
-    font-size: var(--wt-font-size-lg);
-  }
-  .sent-row[data-open]:has(> .sent-open[data-more-only]) > .sent-row-open,
-  .sent-open[data-more-only] {
-    align-self: baseline;
-  }
-  /* A group's box with nothing to serve says its state on the line under the dish's text, More
-     centred on that line's end, its square taking no height. More's tap area is 24 px tall (WCAG
-     2.2's 2.5.8 minimum), ending at that line's bottom and reaching up over the arrow's lowest
-     pixels, below --wt-tap-min by the watcher's decision (design-system.md → The order's sent rows
-     (till)); the arrow keeps the rest of its box, and the row's button everywhere else from its
-     start to the box's end. */
-  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open {
-    min-height: 0;
-    padding-block-end: 0;
-  }
-  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) 0;
-  }
-  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-unfold {
-    position: relative;
-  }
-  .sent-open[data-state-only] {
-    position: relative;
-    padding-block-end: var(--wt-space-1);
-    pointer-events: none;
-  }
-  .sent-open[data-state-only] > [data-sent-more] {
-    margin-block: calc(-1 * var(--wt-tap-min));
-  }
-  .sent-open[data-state-only] > [data-sent-more]::part(popup) {
-    pointer-events: auto;
-  }
-  .sent-open[data-state-only] > [data-sent-more]::part(trigger) {
-    position: static;
-  }
-  .sent-open[data-state-only] > [data-sent-more]::part(trigger)::after {
-    content: "";
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-end: 0;
-    width: var(--wt-tap-min);
-    height: var(--wt-space-5);
-    z-index: 1;
-    pointer-events: auto;
-  }
-  .sent-open > [data-sent-serve] {
-    flex: 1 1 0;
-  }
-  .sent-open-state {
-    min-width: 0;
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
-  }
-  .sent-open > [data-sent-serve]:not([disabled]) {
-    --wt-action-text: var(--wt-color-primary-text);
-  }
-  .sent-open > [data-sent-more] {
-    flex: none;
-    margin-inline-start: auto;
-  }
-  .sent-open[data-more-only] > [data-sent-more]::part(trigger) {
-    ${endColumnMore}
-  }
-  .sent-open[data-more-only] > [data-sent-more]::part(trigger)::after {
-    ${endColumnMoreReach}
-  }
-  .sent-open > [data-sent-more]::part(trigger):focus-visible {
-    ${moreRingInside}
-  }
-  .sent-part-back {
-    ${menuSheetBackStyles}
-  }
-  .sent-part-back > wt-icon {
-    ${menuSheetBackIconStyles}
-  }
-  /* A question under a refusal starts about as far below it as a row's label would. */
-  [data-sheet-message] + [data-sheet-question] {
-    padding-block-start: var(--wt-space-4);
-  }
-  /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
-     start under the quantity and keep a narrower inline padding. */
-  @container (width < 330px) {
-    .sent-open:not([data-state-only], [data-more-only])::before {
-      display: none;
-    }
-    .sent-open > [data-sent-serve] {
-      --wt-button-padding-inline: var(--wt-space-1);
-    }
+  .sent-sheet-serves:empty {
+    display: none;
   }
 `;

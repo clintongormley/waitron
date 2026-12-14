@@ -43,6 +43,7 @@ import {
   quantitySizerStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { draftDishSheet, type DraftDishSheetPlacement } from "./draft-dish-sheet.js";
 import { lineTotal } from "./price-was.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
@@ -149,8 +150,8 @@ export interface DraftRowView {
     extra: SelectedExtra,
   ) => { addAllergens: ProductAllergens | null; suitableFor: readonly string[] } | undefined;
   lastAdded: boolean;
-  /** Open in place: boxed, with the screen's controls in `opened-<n>` under the row. */
   opened: boolean;
+  sheet?: DraftDishSheetPlacement;
   dragging: boolean;
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
@@ -164,7 +165,6 @@ export interface DraftRowView {
   disabled: boolean;
   /** The row's discount lines, inside the row under the dish. */
   discounts?: TemplateResult | typeof nothing;
-  /** Drawn at the end of the opened row's controls line, after the screen's `opened-<n>`. */
   openedEnd?: TemplateResult | typeof nothing;
   open: () => void;
 }
@@ -242,12 +242,43 @@ export function draftRow(view: DraftRowView): TemplateResult {
         ),
       ]);
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
+  const opener = html`<button
+    slot=${view.sheet ? "opener" : nothing}
+    type="button"
+    class="draft-row-open"
+    data-line-detail=${index}
+    data-draft-row=${index}
+    aria-haspopup=${view.sheet ? "dialog" : nothing}
+    aria-expanded=${view.opened}
+    ?disabled=${view.disabled}
+    @click=${view.open}
+    @contextmenu=${preventTouchContextMenu}
+  >
+    ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
+    <span class="row-text"
+      ><span class="row-name"
+        ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}>${name}</span
+        >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
+          withEnded: false,
+        })}</span
+      >${more}${splittable ? nothing : rowNote(line.note)}</span
+    >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
+    ${
+      view.priceBefore === undefined
+        ? html`<span
+            class="row-price"
+            ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
+            >${price}</span
+          >`
+        : lineTotal(view.priceBefore, view.price, "row-price")
+    }
+  </button>`;
   return html`<slot name=${`before-${index}`}></slot>
     <div
       class=${`entry draft-row${ended ? " period-ended-entry" : ""}${view.sent ? " sent-row" : ""}`}
-      part=${view.opened ? "entry opened-entry" : "entry"}
+      part=${view.opened && !view.sheet ? "entry opened-entry" : "entry"}
       ?data-last-added=${view.lastAdded}
-      ?data-open=${view.opened}
+      ?data-open=${view.opened && !view.sheet}
       ?data-draft-portion=${view.portion === "portion"}
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
@@ -258,44 +289,17 @@ export function draftRow(view: DraftRowView): TemplateResult {
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
-      <button
-        type="button"
-        class="draft-row-open"
-        data-line-detail=${index}
-        data-draft-row=${index}
-        aria-expanded=${view.opened}
-        ?disabled=${view.disabled}
-        @click=${view.open}
-        @contextmenu=${preventTouchContextMenu}
-      >
-        ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
-        <span class="row-text"
-          ><span class="row-name"
-            ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
-              >${name}</span
-            >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
-              withEnded: false,
-            })}</span
-          >${more}${splittable ? nothing : rowNote(line.note)}</span
-        >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
-        ${
-          view.priceBefore === undefined
-            ? html`<span
-                class="row-price"
-                ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
-                >${price}</span
-              >`
-            : lineTotal(view.priceBefore, view.price, "row-price")
-        }
-      </button>
+      ${view.sheet === undefined ? opener : draftDishSheet(opener, index, name, view.sheet)}
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
       ${
-        view.openedEnd === undefined || view.openedEnd === nothing
-          ? html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
-          : html`<div class="draft-row-opened-line">
-              <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
-              <div class="draft-row-opened-end">${view.openedEnd}</div>
-            </div>`
+        view.sheet !== undefined
+          ? nothing
+          : view.openedEnd === undefined || view.openedEnd === nothing
+            ? html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
+            : html`<div class="draft-row-opened-line">
+                <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
+                <div class="draft-row-opened-end">${view.openedEnd}</div>
+              </div>`
       }
       ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
@@ -338,7 +342,7 @@ export const draftRowStyles = css`
     display: block;
     text-align: end;
   }
-  :host .draft-row.sent-row > .draft-row-open {
+  :host .draft-row.sent-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
     color: var(--wt-color-text-muted);
   }
   .row-price[data-in-menu] {
@@ -428,7 +432,7 @@ export const draftRowStyles = css`
   :host .draft-row[data-grip-box] > .draft-row-lead {
     display: none;
   }
-  :host .draft-row[data-grip-box] > .draft-row-open {
+  :host .draft-row[data-grip-box] :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
     grid-column: 2;
   }
   :host .draft-row[data-grip-box] > .draft-row-end {
@@ -500,7 +504,7 @@ export const draftRowStyles = css`
     place-items: center;
     align-self: stretch;
   }
-  :host .draft-row > .draft-row-open {
+  :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
     grid-column: 3;
     display: grid;
     align-items: center;
@@ -519,7 +523,7 @@ export const draftRowStyles = css`
     user-select: none;
   }
   /* Under the name and the price both, so the price's column is the mark's to use too. */
-  :host .draft-row > .draft-row-open > .period-ended {
+  :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) > .period-ended {
     grid-column: 2 / -1;
     grid-row: 2;
     justify-self: start;
@@ -607,7 +611,7 @@ export const draftRowStyles = css`
   :host .draft-row[data-plain] > .draft-row-lead {
     display: none;
   }
-  :host .draft-row[data-plain] > .draft-row-open {
+  :host .draft-row[data-plain] :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
     grid-column: 1;
     touch-action: pan-y;
   }
@@ -621,11 +625,16 @@ export const draftRowStyles = css`
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
   }
-  :host([counter-round]) .draft-row[data-plain] > .draft-row-open {
+  :host([counter-round])
+    .draft-row[data-plain]
+    :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
     grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
   }
-  :host([counter-round]) .draft-row[data-plain] > .draft-row-open > .row-qty {
+  :host([counter-round])
+    .draft-row[data-plain]
+    :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open)
+    > .row-qty {
     min-width: var(--wt-space-6);
     padding-inline-end: 0;
   }
@@ -651,7 +660,7 @@ export const draftRowStyles = css`
     :host .draft-row > .draft-row-lead {
       grid-column: 1;
     }
-    :host .draft-row > .draft-row-open {
+    :host .draft-row :is(.draft-row-open, [data-draft-dish-sheet] > .draft-row-open) {
       grid-column: 2;
     }
     :host .draft-row > .draft-row-end {

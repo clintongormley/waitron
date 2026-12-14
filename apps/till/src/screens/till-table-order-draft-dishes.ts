@@ -409,7 +409,6 @@ export class TableOrderDraftDishes {
           courseId: section.course?.id ?? "",
           readOrderSheetInsets: this.options.readOrderSheetInsets,
           draftParent: this.#host,
-          courses: this.#host.courses,
           orderInFlight: this.#host.groupCommandBusy,
           openedLine: this.options.openRow.line(store),
           draggedLines: this.options.drag.dragging ? this.options.drag.press?.chosen : undefined,

@@ -91,6 +91,45 @@ async function tapRow(el: TillTableOrderScreen, index: number) {
   await stepper(el, index)?.updateComplete;
 }
 
+it("opens a draft dish in a sheet when staff tap the row", async () => {
+  const { el } = await open();
+  await tapRow(el, 0);
+  const sheet = basketOf(el, 0).renderRoot.querySelector("wt-row-actions[data-draft-dish-sheet]");
+  expect(sheet?.shadowRoot?.querySelector("[popover]")?.matches(":popover-open")).toBe(true);
+  expect(sheet?.contains(row(el, 0))).toBe(true);
+  expect(row(el, 0).closest(".entry")?.hasAttribute("data-open")).toBe(false);
+});
+
+it("asks before removing the last portion with minus and keeps Undo after removal", async () => {
+  const { el, draft } = await open();
+  await tapRow(el, 1);
+  expect(stepper(el, 1)!.shadowRoot!.querySelector('[data-step="-1"]:enabled')).not.toBeNull();
+  await userEvent.click(step(el, 1, -1));
+  await settled(el);
+  expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
+  const remove = controls(el, 1)!.querySelector<HTMLElement>("[data-draft-remove-confirm]");
+  expect(remove).not.toBeNull();
+  await userEvent.click(remove!);
+  await settled(el);
+  expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
+  expect(el.renderRoot.querySelector("[data-undo-bar]")).not.toBeNull();
+});
+
+it("does not offer a course field when Options opens for a dish with a course", async () => {
+  const course = { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: [] };
+  const { el } = await open([
+    { product: beer, quantity: "1", course, courseId: course.id, place: { kind: "fire" } },
+  ]);
+  el.courses = [course];
+  await settled(el);
+  await tapRow(el, 0);
+  await userEvent.click(options(el, 0));
+  await settled(el);
+  const details = picker(el, 0)!;
+  await details.updateComplete;
+  expect(details.renderRoot.querySelector('wt-combobox[name="course"]')).toBeNull();
+});
+
 it("a tap opens the row in place with a stepper, Options and Note, and a second tap closes it", async () => {
   const { el } = await open();
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");

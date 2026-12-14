@@ -765,7 +765,7 @@ export class TableOrderSentDishes {
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
-      state: sentSliceState(slice!, this.#host.now),
+      state: sentSliceState(slice!),
       served:
         slice!.kind === "fired" || partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {

@@ -1075,6 +1075,7 @@ export class TillTableOrderScreen extends LitElement {
     () => this.groupCommandBusy,
     () => this.#draftStore,
     () => (this.wide && this.renderRoot.querySelector("[data-draft-pane]")) || scrollAreaOf(this),
+    true,
   );
   #draftEpoch = 0;
   readonly #drag = new DraftDrag(this, {

@@ -63,7 +63,6 @@ export class TableOrderDock {
     );
     if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height, this.screen.wide);
     await this.options.reveal();
-    await this.screen.renderRoot.querySelector("till-sent-orders")?.revealOpen();
   }
 
   // The basket can reveal a row before ResizeObserver reports the new height.

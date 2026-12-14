@@ -22,7 +22,6 @@ import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js"
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "./fired-ago.js";
 
 /** "Sent {time} by {name}", or "Held since…" for a held group. */
 export function sentByText(group: CurrentOrderGroup): string {
@@ -297,26 +296,18 @@ export function sentChoices(
   return [...plain, ...split("comp"), ...split("void")];
 }
 
-/** What was recorded of a row, and nothing more: no kitchen item means no kitchen state. */
-function rowState(row: CurrentOrderRow, now: number | undefined) {
-  if (row.servedAt !== null) return t("table.row_served");
-  if (!row.released) return t("table.group_held");
-  if (row.firedAt === null && row.requestedAt !== null) return t("table.at_the_pass");
-  const kitchen = row.kitchen;
-  if (kitchen === null || kitchen.firedAt === null) return nothing;
-  if (kitchen.state === "ready") return t("table.group_ready");
-  if (kitchen.state === "preparing") return t("table.row_preparing");
-  return html`<till-fired-ago .firedAt=${kitchen.firedAt} .now=${now}></till-fired-ago>`;
-}
-
-/** A sent slice's state: cancelled with its charge kept, held, or its row's recorded state. */
-export function sentSliceState(
-  slice: SentSlice,
-  now: number | undefined,
-): string | TemplateResult | typeof nothing {
+/** The dish sheet names the recorded time of the served or fired portion. */
+export function sentSliceState(slice: SentSlice): string | typeof nothing {
+  const { row } = slice;
   if (slice.kind === "cancelled_charged") return t("table.cancelled_charged");
-  if (slice.kind === "held") return t("table.group_held");
-  return rowState(slice.row, now);
+  if (slice.kind === "served")
+    return row.servedAt === null
+      ? t("table.row_served")
+      : `${t("table.row_served")} ${clockTime(Date.parse(row.servedAt))}`;
+  if (slice.kind === "held" || !row.released) return t("table.group_held");
+  const firedAt = row.kitchen?.firedAt ?? row.firedAt;
+  if (firedAt !== null) return `${t("table.group_fired")} ${clockTime(Date.parse(firedAt))}`;
+  return row.requestedAt !== null ? t("table.at_the_pass") : nothing;
 }
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */

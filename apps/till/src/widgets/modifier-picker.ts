@@ -3,7 +3,6 @@ import { modifierPickerStyles } from "./modifier-picker-styles.js";
 import { LitElement, html, nothing } from "lit";
 import {
   renderAllergenRemoval,
-  renderPickerCourse,
   renderPickerQuantity,
   renderRetainedExtras,
   renderStaleExtras,
@@ -14,13 +13,7 @@ import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { typedAmountEntryStyles } from "./till-amount-entry.js";
-import type {
-  ComboboxOption,
-  DraftScope,
-  LeaveCoordinator,
-  LeaveReason,
-  WtDialog,
-} from "@waitron/ui";
+import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type { ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -56,7 +49,6 @@ import {
 } from "./dish-options-panel.js";
 import type { LineSelection, OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { OfferedExtraItem, OfferedExtrasList } from "../api/client.js";
-import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import {
   countOf,
@@ -78,7 +70,6 @@ interface ModifierDraft {
   picks: Record<string, number>;
   answers: Record<string, string>;
   note: string;
-  courseId: string | null;
 }
 
 export type StagedRemoval = "note" | { listId: string; productId: string };
@@ -86,7 +77,6 @@ export type StagedRemoval = "note" | { listId: string; productId: string };
 export interface ModifierConfirmDetail extends LineSelection {
   quantity?: string;
   product: TillProduct;
-  courseId?: string;
 }
 
 /** What an inline picker tells its host after any update that moves one of these. `quantity` and
@@ -141,9 +131,6 @@ export class TillModifierPicker extends LitElement {
   /** Opens with the note field open and focused, as Add note does. */
   @property({ type: Boolean }) focusNote = false;
 
-  @property({ attribute: false }) initialCourse?: string;
-  @property({ attribute: false }) courseSnapshot?: TillCourse;
-  @property({ attribute: false }) courseChoices: readonly ComboboxOption[] = [];
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
@@ -176,7 +163,6 @@ export class TillModifierPicker extends LitElement {
    * shows no amount, since the box, not this panel, prices the change. */
   @property({ attribute: false }) setMenuRowPrice?: CoursePrice;
   #reported?: ModifierChangeDetail;
-  @state() private courseId = "";
   @state() private editedQuantity = "1";
   /** Until the first key, the keypad replaces the amount the row opened with. */
   #quantityTyped = false;
@@ -215,12 +201,7 @@ export class TillModifierPicker extends LitElement {
       picks: { ...this.picks },
       answers: { ...this.answers },
       note: this.note.trim(),
-      courseId: this.#hasCourse ? this.courseId : null,
     };
-  }
-
-  get #hasCourse(): boolean {
-    return this.initialCourse !== undefined && !this.inline;
   }
 
   override connectedCallback(): void {
@@ -271,7 +252,6 @@ export class TillModifierPicker extends LitElement {
         a.quantity === b.quantity &&
         a.variantId === b.variantId &&
         a.note === b.note &&
-        a.courseId === b.courseId &&
         Object.keys(a.picks).length === Object.keys(b.picks).length &&
         Object.entries(a.picks).every(([key, count]) => b.picks[key] === count) &&
         Object.keys(a.answers).length === Object.keys(b.answers).length &&
@@ -283,7 +263,6 @@ export class TillModifierPicker extends LitElement {
         this.picks = { ...value.picks };
         this.answers = { ...value.answers };
         this.note = value.note;
-        this.courseId = value.courseId ?? "";
       },
     });
     this.#leave = coordinator;
@@ -330,7 +309,6 @@ export class TillModifierPicker extends LitElement {
     this.#seeded = true;
     this.editedQuantity = this.quantity;
     this.#quantityTyped = false;
-    this.courseId = this.initialCourse ?? "";
     if (this.initialSelections !== undefined) {
       this.variantId = this.product.variantId ?? "";
       if (this.withNote) this.note = this.initialSelections.note ?? "";
@@ -378,27 +356,6 @@ export class TillModifierPicker extends LitElement {
   get #selectedProduct(): TillProduct {
     const variant = this.#chosenVariant;
     return variant === undefined ? this.product : productAsVariant(this.product, variant);
-  }
-
-  #courseName(id: string | null | undefined): string {
-    return (
-      this.courseChoices.find((choice) => choice.value === id)?.label ??
-      (this.courseSnapshot?.id === id ? this.courseSnapshot?.name : undefined) ??
-      t("equipment.none")
-    );
-  }
-
-  #courseOptions(): ComboboxOption[] {
-    const valueLabel = this.#courseName(this.#selectedProduct.courseId);
-    return [
-      {
-        value: "",
-        label: fill(t("inherit.value"), { value: valueLabel }),
-        valueLabel,
-        inherited: true,
-      },
-      ...this.courseChoices,
-    ];
   }
 
   /**
@@ -552,7 +509,6 @@ export class TillModifierPicker extends LitElement {
     const detail: ModifierConfirmDetail = {
       product: this.#selectedProduct,
       ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
-      ...(this.#hasCourse ? { courseId: this.courseId } : {}),
       ...(extras.length === 0 ? {} : { extras }),
       ...(options.length === 0
         ? {}
@@ -734,7 +690,7 @@ export class TillModifierPicker extends LitElement {
         adding || this.readOnly
           ? undefined
           : html`${this.#editsQuantity && !this.#stepsPortions ? this.#renderQuantityField() : nothing}
-              ${this.#renderCourse()}<slot name="line-details"></slot>${renderStaleExtras(stale)}
+              <slot name="line-details"></slot>${renderStaleExtras(stale)}
               ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
@@ -808,31 +764,6 @@ export class TillModifierPicker extends LitElement {
 
   get #countsQuantity(): boolean {
     return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
-  }
-
-  #renderCourse() {
-    return !this.#hasCourse
-      ? nothing
-      : renderPickerCourse(
-          this.#courseName(this.courseId),
-          this.#courseOptions(),
-          this.courseId,
-          (event) => this.#changeCourse(event),
-        );
-  }
-
-  #changeCourse(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    if (
-      !this.isConnected ||
-      !this.active ||
-      this.disabled ||
-      (event.detail.value !== "" &&
-        !this.courseChoices.some((choice) => choice.value === event.detail.value))
-    )
-      return;
-    this.courseId = event.detail.value;
-    this.#scope?.changed();
   }
 
   /** A list allowing one extra moves its pick, and a required one keeps it, as a radio does; a
