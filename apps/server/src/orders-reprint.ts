@@ -12,9 +12,10 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import { enqueueReceiptCopy } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
-import { readSettledTicket } from "./till-sale.js";
+import { readReceiptCopies } from "./receipt-version.js";
 
-/** A receipt copy files nothing and uses a document job, which cannot open the drawer. */
+/** A copy of each document {@link readReceiptCopies} reads; the first's job. A receipt copy files
+ * nothing and uses a document job, which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
@@ -32,18 +33,26 @@ export async function reprintOrderReceipt(
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
   if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
-  const ticket = await readSettledTicket(deps.backend, tx, deps.tradingContext, billId);
-  const copy = await enqueueReceiptCopy(
+  const jobIds = [];
+  for (const { saleId, ticket } of await readReceiptCopies(
+    deps.backend,
     tx,
     deps.tradingContext,
-    ticket,
+    billId,
     sale.id,
-    printer,
-    undefined,
-    personId,
-  );
-  if (copy === undefined) throw new Error("Cannot build a receipt without the taxpayer");
-  const { jobId } = copy;
-  await tx.insert(receiptReprints).values({ saleId: sale.id, printJobId: jobId, personId });
-  return { jobId };
+  )) {
+    const copy = await enqueueReceiptCopy(
+      tx,
+      deps.tradingContext,
+      ticket,
+      saleId,
+      printer,
+      undefined,
+      personId,
+    );
+    if (copy === undefined) throw new Error("Cannot build a receipt without the taxpayer");
+    await tx.insert(receiptReprints).values({ saleId, printJobId: copy.jobId, personId });
+    jobIds.push(copy.jobId);
+  }
+  return { jobId: jobIds[0]! };
 }

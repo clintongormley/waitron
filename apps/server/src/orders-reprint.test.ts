@@ -3,13 +3,14 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   drawerOpens,
+  invoiceSeries,
   kitchenPrintJobs,
   printJobs,
   printers,
@@ -19,7 +20,19 @@ import {
 } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
 import type { FiscalBackend } from "@waitron/fiscal";
+import { previewCorrectionAmounts } from "@waitron/core";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import {
+  decimal,
+  negateDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  type SaleId,
+} from "@waitron/shared";
+import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { adminSessionOf } from "./testing/invoice-correction.js";
+import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -474,5 +487,98 @@ describe("a receipt copy printed on a printer later deleted", () => {
     );
     expect(tombstone).toMatchObject({ name: "Old kitchen", active: false });
     expect(tombstone!.deletedAt).not.toBeNull();
+  });
+});
+
+describe("a dashboard receipt copy of a receipt corrected by differences", () => {
+  /** An administrator's correction by differences of `gross` off the receipt `receiptId`. */
+  async function correctByDifferences(receiptId: SaleId, gross: string): Promise<SaleId> {
+    const sessionId = await adminSessionOf(venue);
+    return inTx(venue, async (tx) => {
+      const preview = await previewCorrectionAmounts(
+        tx,
+        venue.backend,
+        receiptId,
+        venue.cfg.nodeId,
+        { gross: decimal(gross) },
+        AS_ADMITTED,
+      );
+      const [series] = await tx
+        .select({ id: invoiceSeries.id })
+        .from(invoiceSeries)
+        .where(
+          and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+        );
+      const filed = await seedReceiptCorrectionByDifferences(tx, venue.backend, {
+        operationDescription: "Restaurant service",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(series!.id),
+        correctsSaleId: receiptId,
+        total: negateDecimal(preview.gross),
+        lines: preview.lines,
+        partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: negateDecimal(base),
+          tax: negateDecimal(tax),
+        })),
+        clock: venue.clock,
+        authz: { sessionId },
+      });
+      return filed.saleId;
+    });
+  }
+
+  /** A counter bill's paid receipt and a correction by differences filed after it; with `reopened`, the
+   * bill was reopened in place and closed unchanged before the correction. */
+  async function corrected(reopened: boolean) {
+    const billId = await placedIssuedBill(venue, "Tarta");
+    expect((await collect(venue, billId, "18.00")).status).toBe(200);
+    const [own] = await inTx(venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    const receiptId = brandSaleId(own!.id);
+    if (reopened) {
+      const reopening = await reopenInPlace(venue, billId);
+      expect(reopening.status, JSON.stringify(reopening.json)).toBe(200);
+      closeReopening(venue, billId);
+    }
+    return { billId, receiptId, correctionId: await correctByDifferences(receiptId, "5.00") };
+  }
+
+  const allJobs = () =>
+    venue.db
+      .select({ id: printJobs.id, saleId: printJobs.saleId })
+      .from(printJobs)
+      .orderBy(sql`${printJobs}.rowid`)
+      .all();
+
+  it.each([
+    ["reopened in place", true, "its receipt, then the correction", (ids: string[]) => ids],
+    ["never reopened", false, "its receipt alone", (ids: string[]) => ids.slice(0, 1)],
+  ])("copies a bill %s: %s", async (_how, reopened, _what, expected) => {
+    const { billId, receiptId, correctionId } = await corrected(reopened);
+    const was = allJobs();
+    const reprintsBefore = (await counts()).reprints;
+
+    const answer = await post(venue.adminDashboard, billId, venue.printerId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(202);
+    const added = allJobs().filter((job) => !was.some(({ id }) => id === job.id));
+    expect(added.map(({ saleId }) => saleId)).toEqual(expected([receiptId, correctionId]));
+    expect((answer.json as { jobId: string }).jobId).toBe(added[0]!.id);
+    const audits = await inTx(venue, (tx) =>
+      tx
+        .select({ saleId: receiptReprints.saleId, printJobId: receiptReprints.printJobId })
+        .from(receiptReprints)
+        .where(
+          inArray(
+            receiptReprints.printJobId,
+            added.map(({ id }) => id),
+          ),
+        ),
+    );
+    expect(audits).toHaveLength(added.length);
+    expect((await counts()).reprints).toBe(reprintsBefore + added.length);
   });
 });
