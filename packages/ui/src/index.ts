@@ -365,4 +365,4 @@ export { TableRequestController } from "./components/table-request-controller.js
 
 export { startWithPopover } from "./popover-startup.js";
 
-export { tickList, tickListRows, tickListStyles } from "./tick-list.js";
+export { tickGroup, tickList, tickListRows, tickListStyles } from "./tick-list.js";

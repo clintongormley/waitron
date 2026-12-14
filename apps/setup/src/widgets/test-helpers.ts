@@ -326,3 +326,55 @@ export async function enterRecoveryDetails(
   tick("retained");
   await (entry as Updating).updateComplete;
 }
+
+/**
+ * The restore page's confirmation part in page order: the Review backup copy, the "Before you
+ * restore" heading, the I confirm tick, the old-box heading, its reason and tick, the button row.
+ */
+export function confirmationOrder(root: ShadowRoot): string[] {
+  return [
+    ...root.querySelectorAll(
+      "setup-recovery-copy, [data-test=before-restore], [data-test=acknowledge], [data-test=old-box-heading], [data-test=old-box-reason], [data-test=old-box-gone], wt-form-actions",
+    ),
+  ].map((node) => node.getAttribute("data-test") ?? node.localName);
+}
+
+/** The order `confirmationOrder` reads while the old-box question shows. */
+export const CONFIRMATION_ORDER = [
+  "setup-recovery-copy",
+  "before-restore",
+  "acknowledge",
+  "old-box-heading",
+  "old-box-reason",
+  "old-box-gone",
+  "wt-form-actions",
+];
+
+/** How many times `sentence` appears in the text drawn under `root`, shadow roots included. */
+export function timesShown(root: Node, sentence: string): number {
+  const text = (node: Node): string =>
+    node.nodeType === Node.TEXT_NODE
+      ? node.textContent!
+      : node.nodeName === "STYLE"
+        ? ""
+        : [
+            ...(node instanceof Element && node.shadowRoot ? [text(node.shadowRoot)] : []),
+            ...[...node.childNodes].map(text),
+          ].join("\n");
+  return text(root).split(sentence).length - 1;
+}
+
+/** The red line directly above Review backup, which holds only Review's own refusals; "" when none. */
+export function reviewRefusalOf(copy: HTMLElement): string {
+  const line = copy.shadowRoot!.querySelector("[data-test=preview]")!.previousElementSibling;
+  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
+}
+
+/**
+ * The red line directly under the review panel, which holds failures from preparing the restore;
+ * "" when none or no panel shows.
+ */
+export function preparationRefusalOf(copy: HTMLElement): string {
+  const line = copy.shadowRoot!.querySelector("[data-test=selected-copy]")?.nextElementSibling;
+  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
+}

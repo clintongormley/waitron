@@ -201,12 +201,12 @@ export const startEn = {
   "admin.back": "Back",
   "admin.next": "Next",
 
+  "old_box.heading": "The old box may still be working",
   "old_box.problem": "Confirm that the old box is switched off for good.",
-  "old_box.wrote_at": "The old box wrote to its backup location at",
+  "old_box.wrote_at": "The old box wrote to its backup location at {time}.",
   "old_box.unchecked":
-    "Whether the old box is still writing to its backup location could not be checked.",
-  "old_box.consequence":
-    "If it is still running, two boxes would sell from the same records, and that cannot be undone. Switch it off for good before you go on.",
+    "The box could not check whether the old box still writes to its backup location.",
+  "old_box.consequence": "If two boxes sell, it cannot be undone.",
   "old_box.gone": "The old box is switched off for good.",
 
   // The message's 120 is `NOMBRE_RAZON_MAX` (`packages/fiscal-verifactu/src/venue-fields.ts`).
@@ -429,12 +429,13 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.back": "Volver",
   "admin.next": "Siguiente",
 
+  "old_box.heading": "Puede que el servidor anterior siga funcionando",
   "old_box.problem": "Confirma que el servidor anterior está apagado para siempre.",
-  "old_box.wrote_at": "El servidor anterior escribió en su ubicación de la copia de seguridad el",
+  "old_box.wrote_at":
+    "El servidor anterior escribió en su ubicación de la copia de seguridad el {time}.",
   "old_box.unchecked":
-    "No se ha podido comprobar si el servidor anterior sigue escribiendo en su ubicación de la copia de seguridad.",
-  "old_box.consequence":
-    "Si sigue funcionando, dos servidores venderían a partir de los mismos registros, y eso no se puede deshacer. Apágalo para siempre antes de continuar.",
+    "El servidor no ha podido comprobar si el anterior sigue escribiendo en su ubicación de la copia de seguridad.",
+  "old_box.consequence": "Si venden dos servidores, no se puede deshacer.",
   "old_box.gone": "El servidor anterior está apagado para siempre.",
 
   "server_fields.legal_name":
@@ -664,13 +665,13 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.back": "Enrere",
   "admin.next": "Següent",
 
+  "old_box.heading": "Pot ser que el servidor anterior encara funcioni",
   "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
   "old_box.wrote_at":
-    "Data i hora en què el servidor anterior va escriure dades a la seva ubicació de la còpia de seguretat:",
+    "El servidor anterior va escriure a la seva ubicació de la còpia de seguretat el {time}.",
   "old_box.unchecked":
-    "No s’ha pogut comprovar si el servidor anterior continua escrivint a la seva ubicació de la còpia de seguretat.",
-  "old_box.consequence":
-    "Si encara funciona, dos servidors farien vendes a partir dels mateixos registres, i això no es pot desfer. Apaga’l definitivament abans de continuar.",
+    "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seva ubicació de la còpia de seguretat.",
+  "old_box.consequence": "Si venen dos servidors, no es pot desfer.",
   "old_box.gone": "El servidor anterior està apagat definitivament.",
 
   "server_fields.legal_name":
@@ -704,10 +705,11 @@ export const startValencia = {
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
   "role.bucket.copy":
     "Si el servidor anterior ja no hi és, recupera el restaurant al servidor nou a partir de la còpia contínua del teu emmagatzematge. Necessites les seues dades, les claus d’accés i la clau mestra.",
+  "old_box.heading": "Pot ser que el servidor anterior encara funcione",
   "old_box.wrote_at":
-    "Data i hora en què el servidor anterior va escriure dades a la seua ubicació de la còpia de seguretat:",
+    "El servidor anterior va escriure a la seua ubicació de la còpia de seguretat el {time}.",
   "old_box.unchecked":
-    "No s’ha pogut comprovar si el servidor anterior continua escrivint a la seua ubicació de la còpia de seguretat.",
+    "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seua ubicació de la còpia de seguretat.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",

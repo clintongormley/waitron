@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { applyTokens, tickList, tickListRows, tickListStyles } from "./index.js";
+import { applyTokens, tickGroup, tickList, tickListRows, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
@@ -189,4 +189,199 @@ it("dims unavailable choices and aligns their reason under the name", async () =
   expect.soft(getComputedStyle(unavailable!).opacity).toBe("0.5");
   expect.soft(reason.getBoundingClientRect().left).toBe(name.getBoundingClientRect().left);
   expect(getComputedStyle(reason).paddingBottom).toBe("8px");
+});
+
+function mountRows(row: Parameters<typeof tickListRows>[0]["rows"][number], fullSize = false) {
+  host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    html`<style>
+        ${tickListStyles.cssText}
+      </style>
+      <fieldset class=${fullSize ? "tick-list tick-list-full-size" : "tick-list"}>
+        <legend>Old box</legend>
+        ${tickListRows({
+          name: "old-server-gone",
+          inputIdPrefix: "old-box-",
+          rows: [row],
+          getSelected: () => new Set(),
+          change: () => {},
+        })}
+      </fieldset>`,
+    host,
+  );
+  return host.querySelector<HTMLInputElement>("input")!;
+}
+
+it("marks a required row and joins its error to the box", async () => {
+  const box = mountRows({
+    id: "a",
+    label: "Gone",
+    required: true,
+    description: "Why",
+    error: "Confirm it.",
+  });
+  const star = host.querySelector("label .required")!;
+  expect(star.textContent).toBe("*");
+  expect(star.getAttribute("aria-hidden")).toBe("true");
+  expect(box.required).toBe(true);
+  expect(box.name).toBe("old-server-gone");
+  expect(box.dataset.test).toBe("old-box-a");
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+  expect(box.getAttribute("aria-describedby")).toBe("old-box-a-description old-box-a-error");
+  const error = host.querySelector<HTMLElement>("small.error")!;
+  expect(error.id).toBe("old-box-a-error");
+  expect(error.textContent).toBe("Confirm it.");
+  await expect
+    .element(page.getByRole("checkbox", { name: "Gone" }))
+    .toHaveAccessibleDescription("Why Confirm it.");
+});
+
+it("a row without an error is not marked invalid", () => {
+  const box = mountRows({ id: "a", label: "Gone", required: true, description: "Why" });
+  expect(box.hasAttribute("aria-invalid")).toBe(false);
+  expect(box.getAttribute("aria-describedby")).toBe("old-box-a-description");
+  expect(host.querySelector(".error")).toBeNull();
+});
+
+it("a row that is neither required nor wrong carries no mark", () => {
+  const box = mountRows({ id: "a", label: "Gone" });
+  expect(box.required).toBe(false);
+  expect(box.hasAttribute("aria-describedby")).toBe(false);
+  expect(host.querySelector(".required")).toBeNull();
+});
+
+it("paints the error in the danger colour", () => {
+  mountRows({ id: "a", label: "Gone", required: true, error: "Confirm it." });
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  host.style.setProperty("--wt-font-size-sm", "11px");
+  const error = host.querySelector<HTMLElement>("small.error")!;
+  expect(getComputedStyle(error).color).toBe("rgb(21, 22, 23)");
+  expect(getComputedStyle(error).fontSize).toBe("11px");
+  expect(getComputedStyle(host.querySelector(".required")!).color).toBe("rgb(21, 22, 23)");
+});
+
+it.each([false, true])(
+  "lays an error out under the name, below the reason when there is one (full size %s)",
+  (fullSize) => {
+    const box = mountRows(
+      { id: "a", label: "Gone", required: true, description: "Why", error: "Confirm it." },
+      fullSize,
+    );
+    const name = host.querySelector(".name")!.getBoundingClientRect();
+    const reason = host.querySelector("small:not(.error)")!.getBoundingClientRect();
+    const error = host.querySelector("small.error")!.getBoundingClientRect();
+    expect(reason.left).toBe(name.left);
+    expect(error.left).toBe(name.left);
+    expect(reason.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(error.top).toBeGreaterThanOrEqual(reason.bottom);
+    expect(box.getBoundingClientRect().right).toBeLessThan(name.left);
+    host.remove();
+    mountRows({ id: "a", label: "Gone", error: "Confirm it." }, fullSize);
+    const alone = host.querySelector(".name")!.getBoundingClientRect();
+    const errorAlone = host.querySelector("small.error")!.getBoundingClientRect();
+    expect(errorAlone.left).toBe(alone.left);
+    expect(errorAlone.top).toBeGreaterThanOrEqual(alone.bottom);
+  },
+);
+
+it("names a row's reason and error after the list when it has no id prefix", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    tickListRows({
+      name: "drink",
+      rows: [{ id: "barrel", label: "Barrel Gin", description: "Sold out", error: "Pick one." }],
+      getSelected: () => new Set(),
+      change: () => {},
+    }),
+    host,
+  );
+  expect(host.querySelector("input")!.getAttribute("aria-describedby")).toBe(
+    "drink-barrel-description drink-barrel-error",
+  );
+  expect(host.querySelector("small.error")!.id).toBe("drink-barrel-error");
+});
+
+it("leaves a caller's own error line outside the rows alone", () => {
+  mountRows({ id: "a", label: "Gone", error: "Confirm it." });
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  const outside = document.createElement("p");
+  outside.className = "error";
+  outside.textContent = "Request unsuccessful, please try again.";
+  host.append(outside);
+  expect(getComputedStyle(host.querySelector("small.error")!).color).toBe("rgb(21, 22, 23)");
+  expect(getComputedStyle(outside).color).not.toBe("rgb(21, 22, 23)");
+  expect(getComputedStyle(outside).marginTop).not.toBe(
+    getComputedStyle(host.querySelector("small.error")!).marginTop,
+  );
+});
+
+it("an empty id prefix names the box by its row id alone", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    html`<fieldset class="tick-list">
+      <legend>Confirm</legend>
+      ${tickListRows({
+        name: "acknowledge",
+        inputIdPrefix: "",
+        rows: [{ id: "acknowledge", label: "I confirm", description: "Why", error: "Tick it." }],
+        getSelected: () => new Set(),
+        change: () => {},
+      })}
+    </fieldset>`,
+    host,
+  );
+  const box = host.querySelector<HTMLInputElement>("input")!;
+  expect(box.id).toBe("acknowledge");
+  expect(box.dataset.test).toBe("acknowledge");
+  expect(box.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
+  expect(host.querySelector("small.error")!.id).toBe("acknowledge-error");
+  expect(host.querySelector("small:not(.error)")!.id).toBe("acknowledge-description");
+});
+
+it("a tick group names no group, so its one tick's sentence is read once", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    tickGroup({
+      name: "acknowledge",
+      inputIdPrefix: "",
+      rows: [{ id: "acknowledge", label: "I confirm", required: true }],
+      getSelected: () => new Set(),
+      change: () => {},
+    }),
+    host,
+  );
+  const group = host.querySelector(".tick-list.tick-list-full-size")!;
+  expect(group).not.toBeNull();
+  expect(host.querySelector("fieldset, legend, [aria-label], [aria-labelledby]")).toBeNull();
+  expect(group.textContent!.match(/I confirm/g)).toHaveLength(1);
+  expect(group.querySelector<HTMLInputElement>("input")!.id).toBe("acknowledge");
+});
+
+it("a tick group draws its row where a full-size fieldset with a hidden legend does", () => {
+  const tick = { id: "gone", label: "Gone", description: "Why", required: true, error: "Tick it." };
+  const fieldsetBox = mountRows(tick, true).closest("li")!.getBoundingClientRect();
+  host.remove();
+  host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    html`<style>
+        ${tickListStyles.cssText}
+      </style>
+      ${tickGroup({
+        name: "old-server-gone",
+        inputIdPrefix: "old-box-",
+        rows: [tick],
+        getSelected: () => new Set(),
+        change: () => {},
+      })}`,
+    host,
+  );
+  const groupBox = host.querySelector("li")!.getBoundingClientRect();
+  expect(groupBox.toJSON()).toEqual(fieldsetBox.toJSON());
 });

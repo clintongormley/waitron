@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
-import { setLocale, t } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import {
+  preparationRefusalOf,
+  reviewRefusalOf,
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
@@ -139,6 +141,44 @@ it("keeps the review and the staged copy when the same file is named again as a 
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
 });
 
+it.each(["en-GB", "es-ES"])(
+  "shows the selected backup's date through the shared formatter (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mounted();
+    const time = el.shadowRoot!.querySelector("[data-test=selected-copy] dl time")!;
+    expect(time.getAttribute("datetime")).toBe(copy.createdAt);
+    expect(time.textContent!.trim()).toBe(localTime(copy.createdAt, "absolute"));
+    expect(time.textContent).not.toContain(copy.createdAt);
+  },
+);
+
+it("shows a backup date the formatter cannot read as the box sent it", async () => {
+  const api = new SetupApi("", async () => Response.json({ ...copy, createdAt: "not a date" }));
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  sources.file(el);
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).not.toBeNull(),
+  );
+  const date = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] dt")].find(
+    (term) => term.textContent!.trim() === t("restore.preview_date"),
+  )!.nextElementSibling!;
+  expect(date.textContent!.trim()).toBe("not a date");
+  expect(date.querySelector("time")).toBeNull();
+});
+
+it("draws Review backup as an outlined button on its own, never in a button row", async () => {
+  const { el } = await mounted();
+  const review = el.shadowRoot!.querySelector("[data-test=preview]")!;
+  expect(review.getAttribute("variant")).toBe("secondary");
+  expect(review.closest("wt-form-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  const panel = el.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+  expect(review.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("changing only the drive of the chosen file discards the review", async () => {
   const { el } = await mounted();
   el.file = { ...driveChoice(DRIVE_BACKUP), drive: "sdc1" };
@@ -147,7 +187,7 @@ it("changing only the drive of the chosen file discards the review", async () =>
 });
 
 it.each([
-  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "setup.request_invalid", params: { field: "file" } }, undefined],
   [{ code: "restore.drive_file_unreadable" }, "shell.restore.drive_file_unreadable"],
 ] as const)("names the file for a refused drive file %o at Review", async (refusal, words) => {
   const api = new SetupApi("", async () => Response.json({ error: refusal }, { status: 409 }));
@@ -160,16 +200,10 @@ it.each([
   el.masterKey = "key";
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await expect
-    .poll(
-      () =>
-        (
-          el.shadowRoot!.querySelector("wt-form-actions") as
-            (HTMLElement & { error: string }) | null
-        )?.error,
-    )
-    .toBe(t(words));
-  expect(fields.at(-1)).toBe("file");
+  // The page draws a file refusal under its file row; only words that differ show here too.
+  await expect.poll(() => fields.at(-1)).toBe("file");
+  await el.updateComplete;
+  expect(reviewRefusalOf(el)).toBe(words === undefined ? "" : t(words));
 });
 
 it("stages again after a refused staging request", async () => {
@@ -395,7 +429,7 @@ it("Edit these details from the restore page goes back to choosing the backup an
   expect(calls).toHaveLength(sent);
 });
 it.each([
-  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "setup.request_invalid", params: { field: "file" } }, undefined],
   [{ code: "restore.drive_file_unreadable", params: {} }, "shell.restore.drive_file_unreadable"],
 ] as const)(
   "names the file for a drive file %o refused while it is copied, and clears it on retry",
@@ -407,15 +441,14 @@ it.each([
     el.addEventListener("preview-refusal", (event) =>
       fields.push((event as CustomEvent<{ field?: string }>).detail.field),
     );
-    const actions = () =>
-      el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string };
     await expect(prepare()(request())).rejects.toMatchObject({ code });
     await el.updateComplete;
-    expect(actions().error).toBe(t(words));
+    expect(preparationRefusalOf(el)).toBe(words === undefined ? "" : t(words));
+    expect(reviewRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file"]);
     await prepare()(request());
     await el.updateComplete;
-    expect(actions().error).toBe("");
+    expect(preparationRefusalOf(el)).toBe("");
     expect(fields).toEqual(["file", undefined]);
   },
 );
@@ -428,14 +461,48 @@ it("explains an interrupted staging request and clears the message after retry",
     code: "restore.connection_interrupted",
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-    t("shell.restore.connection_interrupted"),
-  );
+  expect(preparationRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
+  expect(reviewRefusalOf(el)).toBe("");
   await prepare()(request());
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).not.toContain(
-    t("shell.restore.connection_interrupted"),
+  expect(preparationRefusalOf(el)).toBe("");
+});
+
+it("draws a timed-out preparation request's message directly under the review panel", async () => {
+  const { el, prepare } = await mounted(() => new Response("Request Timeout", { status: 408 }));
+  await expect(prepare()(request())).rejects.toMatchObject({
+    code: "restore.connection_interrupted",
+  });
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const panel = root.querySelector("[data-test=selected-copy]")!.getBoundingClientRect();
+  const lines = [...root.querySelectorAll(".form-message[data-error]")].filter(
+    (line) => line.textContent!.trim() !== "",
   );
+  expect(lines.map((line) => line.textContent!.trim())).toEqual([
+    t("shell.restore.connection_interrupted"),
+  ]);
+  const line = lines[0]!.getBoundingClientRect();
+  expect(line.height).toBeGreaterThan(0);
+  expect(line.top).toBeGreaterThan(panel.bottom);
+  expect(line.top - panel.bottom).toBeLessThan(40);
+});
+
+it("draws Review backup's own refusal directly above the button, with no panel under it", async () => {
+  const api = new SetupApi("", async () =>
+    Response.json({ error: { code: "restore.connection_interrupted" } }, { status: 409 }),
+  );
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.file = driveChoice(DRIVE_BACKUP);
+  el.masterKey = "key";
+  await el.updateComplete;
+  const review = el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!;
+  review.click();
+  await expect.poll(() => reviewRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
+  const line = review.previousElementSibling!.getBoundingClientRect();
+  expect(line.height).toBeGreaterThan(0);
+  expect(line.bottom).toBeLessThanOrEqual(review.getBoundingClientRect().top);
+  expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
 });
 
 it.each(["invalid", "unsupported"])(
@@ -453,13 +520,7 @@ it.each(["invalid", "unsupported"])(
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await expect
-      .poll(
-        () =>
-          (
-            el.shadowRoot!.querySelector("wt-form-actions") as
-              (HTMLElement & { error: string }) | null
-          )?.error,
-      )
+      .poll(() => reviewRefusalOf(el))
       .toBe(
         reason === "unsupported"
           ? "This backup uses an unsupported format."
@@ -521,16 +582,49 @@ it.each([
     choose(el);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await expect
-      .poll(
-        () =>
-          (
-            el.shadowRoot!.querySelector("wt-form-actions") as
-              (HTMLElement & { error: string }) | null
-          )?.error,
-      )
-      .toBe(words);
+    await expect.poll(() => reviewRefusalOf(el)).toBe(words);
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+  },
+);
+
+const sources = {
+  file: (el: SetupRecoveryCopy) => {
+    el.file = driveChoice(DRIVE_BACKUP);
+    el.masterKey = "key";
+  },
+  bucket: (el: SetupRecoveryCopy) => {
+    el.bucket = REVIEWED_BUCKET.bucket;
+    el.masterKey = REVIEWED_BUCKET.masterKey;
+  },
+  Cloud: (el: SetupRecoveryCopy) => {
+    el.cloudPointId = "point";
+    el.masterKey = REVIEWED_BUCKET.masterKey;
+  },
+};
+it.each([
+  ["file", "backup.archive_invalid", "file", ""],
+  ["bucket", "backup.archive_invalid", "file", "The backup file was not accepted."],
+  ["Cloud", "backup.archive_invalid", "file", "The backup file was not accepted."],
+  ["file", "promotion.break_glass_invalid", "masterKey", ""],
+  ["bucket", "promotion.break_glass_invalid", "masterKey", ""],
+  ["Cloud", "promotion.break_glass_invalid", "masterKey", ""],
+] as const)(
+  "a %s copy refused %s at Review names the %s field, drawing only what its page does not",
+  async (source, code, field, line) => {
+    const api = new SetupApi("", async () =>
+      Response.json({ error: { code, params: {} } }, { status: 422 }),
+    );
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    const fields: unknown[] = [];
+    el.addEventListener("preview-refusal", (event) =>
+      fields.push((event as CustomEvent<{ field?: string }>).detail.field),
+    );
+    sources[source](el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await expect.poll(() => fields.at(-1)).toBe(field);
+    await el.updateComplete;
+    expect(reviewRefusalOf(el)).toBe(line);
   },
 );
 
@@ -552,13 +646,7 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await expect
-    .poll(
-      () =>
-        (
-          el.shadowRoot!.querySelector("wt-form-actions") as
-            (HTMLElement & { error: string }) | null
-        )?.error,
-    )
+    .poll(() => reviewRefusalOf(el))
     .toBe(
       "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
     );

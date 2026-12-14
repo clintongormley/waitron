@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canFilm } from "@waitron/ui";
-import { setLocale } from "../i18n/t.js";
+import { userEvent } from "vitest/browser";
+import { localTime, setLocale } from "../i18n/t.js";
 import { SetupApi, type DriveFileChoice } from "../api/client.js";
 import type { SetupDriveBackups } from "../widgets/drive-backups.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -9,6 +10,9 @@ import {
   OLDER_DRIVE_BACKUP,
   chooseDriveFile,
   cleanupWidgets,
+  reviewRefusalOf,
+  CONFIRMATION_ORDER,
+  confirmationOrder,
   driveChoice,
   mountWidget,
   mountWithLeave,
@@ -18,6 +22,7 @@ import {
   fakeDriveList,
   reviewBackup,
   stubRestoreDrives,
+  timesShown,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -84,15 +89,19 @@ async function bottomOf(el: SetupRestoreScreen): Promise<string> {
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
 
+/** What the box found, drawn under the old-box question's heading; null when it asks nothing. */
+const reasonOf = (el: SetupRestoreScreen): string | null =>
+  q(el, "[data-test=old-box-reason]")?.textContent?.replace(/\s+/g, " ").trim() ?? null;
+
 /** The messages shown under the fields, in page order: the screen's own paragraphs, and each
  * shared field's `error`. */
 function fieldMessages(el: SetupRestoreScreen): string[] {
   return [
     ...el.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>(
-      "p.error[id$='-error'], setup-drive-backups, wt-master-key-input, wt-input, wt-combobox",
+      ".error[id$='-error'], setup-drive-backups, wt-master-key-input, wt-input, wt-combobox",
     ),
   ]
-    .map((node) => (node instanceof HTMLParagraphElement ? node.textContent! : node.error!).trim())
+    .map((node) => (node.matches(".error") ? node.textContent! : node.error!).trim())
     .filter((message) => message !== "");
 }
 
@@ -123,6 +132,37 @@ describe("SetupRestoreScreen", () => {
     await actions.updateComplete;
     expect(actions.shadowRoot!.querySelector("[role=alert]")).not.toBeNull();
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(3);
+  });
+
+  it("reads the I confirm sentence once: no group title repeats it", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+    const sentence = words(ack.closest("label")!.querySelector(".name")!).replace(/\*$/, "");
+    expect(sentence).toMatch(/^I confirm/);
+    const legends = [...el.shadowRoot!.querySelectorAll("legend")].map(words);
+    expect(legends).not.toContain(sentence);
+  });
+
+  it("draws the I confirm tick as a required tick-list row with its reason under it", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    expect(ack.closest(".tick-list.tick-list-full-size")).not.toBeNull();
+    const star = ack.closest("label")!.querySelector(".required")!;
+    expect(star.textContent).toBe("*");
+    expect(star.getAttribute("aria-hidden")).toBe("true");
+    expect(ack.closest(".tick-list")!.querySelector("wt-help-tooltip")).toBeNull();
+    expect(q(el, "#acknowledge-description")!.textContent).toBe(
+      "A backup may be older than a box that is still running.",
+    );
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description");
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(ack.getAttribute("aria-invalid")).toBe("true");
+    expect(ack.getAttribute("aria-describedby")).toBe("acknowledge-description acknowledge-error");
+    expect(q(el, "#acknowledge-error")!.textContent).toBe(
+      "Confirm that no other running box has newer data.",
+    );
   });
 
   it.each([
@@ -223,14 +263,34 @@ describe("SetupRestoreScreen", () => {
     const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
     await copy.updateComplete;
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    const panelError = () =>
-      (copy.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error;
+    const panelError = () => reviewRefusalOf(copy);
     await expect.poll(panelError).not.toBe("");
     expect(panelError()).toBe("Couldn't review this backup.");
     await el.updateComplete;
     expect(await bottomOf(el)).toBe("");
     expect(fieldMessages(el)).toEqual([]);
   });
+
+  it.each(["restore.stream_source_live", "restore.stream_source_unchecked"])(
+    "a file's review refused with %s keeps the panel's general refusal, as this page asks no question at Review",
+    async (code) => {
+      const api = new SetupApi("", async () =>
+        Response.json(
+          { error: { code, params: { lastChangeAt: "2026-12-12T19:14:00.000Z" } } },
+          { status: 409 },
+        ),
+      );
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+      await fill(el, { file: true, masterKey: true, acknowledge: true });
+      const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+      await copy.updateComplete;
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const panelError = () => reviewRefusalOf(copy);
+      await expect.poll(panelError).not.toBe("");
+      expect(panelError()).toBe("Couldn't review this backup.");
+      expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+    },
+  );
 
   it("has no environment field and sends none", async () => {
     const previews: Record<string, unknown>[] = [];
@@ -486,7 +546,7 @@ describe("SetupRestoreScreen", () => {
     });
     chooseBackup(el, driveChoice(BACKUP));
     await el.updateComplete;
-    expect(q(el, "[data-test=live-warning]")).not.toBeNull();
+    expect(q(el, "[data-test=old-box-heading]")).not.toBeNull();
     expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
   });
 
@@ -514,7 +574,9 @@ describe("SetupRestoreScreen", () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
-    expect(q(el, "[data-test=live-warning]")!.textContent).toContain("2026-09-23T11:58:00.000Z");
+    const sentence = `The old box wrote to its backup location at ${localTime("2026-09-23T11:58:00.000Z", "absolute")}.`;
+    expect(reasonOf(el)).toBe(sentence);
+    expect(await bottomOf(el)).toBe("");
     await fill(el, { file: true, masterKey: true, acknowledge: true });
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
@@ -523,6 +585,7 @@ describe("SetupRestoreScreen", () => {
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual(["Confirm that the old box is switched off for good."]);
     expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(reasonOf(el)).toBe(sentence);
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(
       "Confirm that the old box is switched off for good.",
     );
@@ -539,17 +602,226 @@ describe("SetupRestoreScreen", () => {
     ).toBe(true);
   });
 
+  it("sends nothing when everything but the I confirm tick is answered", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    await fill(el, { file: true, masterKey: true });
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(fieldMessages(el)).toEqual(["Confirm that no other running box has newer data."]);
+  });
+
+  it("sends nothing once the I confirm tick is ticked and then unticked", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    await fill(el, { file: true, masterKey: true });
+    q(el, "[data-test=old-box-gone]")!.click();
+    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
+    ack.click();
+    await el.updateComplete;
+    expect(ack.checked).toBe(true);
+    ack.click();
+    await el.updateComplete;
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(q<HTMLInputElement>(el, "[data-test=acknowledge]")!.checked).toBe(false);
+    expect(fieldMessages(el)).toEqual(["Confirm that no other running box has newer data."]);
+  });
+
   it("asks the same question when whether the old server is writing could not be checked", async () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       liveUnknown: true,
     });
-    expect(q(el, "[data-test=live-warning]")!.textContent).toContain("could not be checked");
+    expect(reasonOf(el)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
+    expect(await bottomOf(el)).toBe("");
     expect(q(el, "[data-test=old-box-gone]")).not.toBeNull();
+  });
+
+  it("keeps what the box found under the heading once the old-box tick is ticked", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    q(el, "[data-test=old-box-gone]")!.click();
+    await el.updateComplete;
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
+    expect(reasonOf(el)).toBe(
+      "The box could not check whether the old box still writes to its backup location.",
+    );
+  });
+
+  it("moves focus to the old-box question when it appears", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+    el.liveUnknown = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
+  });
+
+  it("draws the old-box heading at the large size with room above it and before the buttons", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    host.style.setProperty("--wt-font-size-lg", "19px");
+    host.style.setProperty("--wt-space-5", "23px");
+    host.style.setProperty("--wt-space-2", "7px");
+    const heading = getComputedStyle(q(el, "[data-test=old-box-heading]")!);
+    expect(heading.fontSize).toBe("19px");
+    expect(heading.marginTop).toBe("23px");
+    expect(heading.marginBottom).toBe("7px");
+    expect(getComputedStyle(q(el, ".old-box-question")!).marginBottom).toBe("23px");
+  });
+
+  it("groups Review backup, then Before you restore and its tick, then the old-box question last", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    expect(confirmationOrder(el.shadowRoot!)).toEqual(CONFIRMATION_ORDER);
+    const before = q(el, "[data-test=before-restore]")!;
+    expect(before.localName).toBe("h2");
+    expect(before.textContent!.trim()).toBe("Before you restore");
+  });
+
+  it("makes Restore the only filled button among the page's own buttons and Review backup", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const copy = q(el, "setup-recovery-copy")!;
+    const filled = [
+      ...el.shadowRoot!.querySelectorAll("wt-button"),
+      ...copy.shadowRoot!.querySelectorAll("wt-button"),
+    ].filter((button) => button.getAttribute("variant") === "primary");
+    expect(filled.map((button) => button.getAttribute("data-test"))).toEqual(["restore"]);
+  });
+
+  it("draws Before you restore like the old-box heading, with room from Review above it", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    host.style.setProperty("--wt-font-size-lg", "19px");
+    host.style.setProperty("--wt-space-6", "31px");
+    host.style.setProperty("--wt-space-2", "7px");
+    const before = getComputedStyle(q(el, "[data-test=before-restore]")!);
+    const oldBox = getComputedStyle(q(el, "[data-test=old-box-heading]")!);
+    expect(before.fontSize).toBe("19px");
+    expect(before.fontWeight).toBe(oldBox.fontWeight);
+    expect(before.marginTop).toBe("31px");
+    expect(before.marginBottom).toBe("7px");
+  });
+
+  it("draws the old box's reason as the bold red line with the warning triangle between its heading and tick", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    host.style.setProperty("--wt-space-2", "7px");
+    const line = q(el, "[data-test=old-box-reason]")!;
+    const reason = getComputedStyle(line);
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    danger.style.fontWeight = "var(--wt-font-weight-bold)";
+    el.shadowRoot!.append(danger);
+    const intro = getComputedStyle(q(el, "h1 ~ p:not(:has(wt-button))")!);
+    const svg = line.querySelector<SVGElement>("svg[data-danger-icon]")!;
+    expect(line.firstElementChild!.contains(svg)).toBe(true);
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    const icon = svg.getBoundingClientRect();
+    expect([icon.width, icon.height]).toEqual([20, 20]);
+    const words = line.lastElementChild as HTMLElement;
+    expect(words.getBoundingClientRect().left - icon.right).toBe(7);
+    const look = getComputedStyle(words);
+    expect(look.color).toBe(getComputedStyle(danger).color);
+    expect(look.color).not.toBe(intro.color);
+    expect(look.fontWeight).toBe(getComputedStyle(danger).fontWeight);
+    expect(look.fontWeight).not.toBe(intro.fontWeight);
+    expect(look.fontSize).toBe("16px");
+    expect(look.lineHeight).toBe(`${16 * 1.35}px`);
+    expect(reason.marginTop).toBe("0px");
+    expect(reason.marginBottom).toBe("7px");
+  });
+
+  it("shows no ring on the old-box heading when a keyboard press brought the question", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    q(el, "[data-test=restore]")!.focus();
+    await userEvent.keyboard("{Shift}");
+    el.liveUnknown = true;
+    await el.updateComplete;
+    const heading = q(el, "[data-test=old-box-heading]")!;
+    expect(el.shadowRoot!.activeElement).toBe(heading);
+    expect(heading.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(heading).outlineStyle).toBe("none");
+  });
+
+  it("when the question appears the red line is empty, the reason sits under the heading and the tick shows no error", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true });
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    await fill(el, { acknowledge: true });
+    const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
+    el.liveSince = liveSince;
+    await el.updateComplete;
+    const sentence = `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`;
+    expect(await bottomOf(el)).toBe("");
+    expect(reasonOf(el)).toBe(sentence);
+    expect(q<HTMLTimeElement>(el, "[data-test=old-box-reason] time")!.dateTime).toBe(liveSince);
+    expect(fieldMessages(el)).toEqual([]);
+    expect(q(el, "#old-box-gone-error")).toBeNull();
+    expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
+    const restore = q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!;
+    expect(restore.disabled).toBe(false);
+    restore.click();
+    await el.updateComplete;
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(reasonOf(el)).toBe(sentence);
+  });
+
+  it("a press with the tick unticked shows the tick's error and '1 field is not valid.'", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    await reviewBackup(el);
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(q(el, "#old-box-gone-error")!.textContent).toBe(
+      "Confirm that the old box is switched off for good.",
+    );
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+  });
+
+  it("a server refusal after the question appeared takes the red line", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      liveUnknown: true,
+    });
+    el.errorMessage = "The connection was interrupted.";
+    el.refusal = {};
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe("The connection was interrupted.");
   });
 
   it("sends no old-server answer when it was not asked", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    expect(q(el, "[data-test=live-warning]")).toBeNull();
+    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
     await fill(el, { file: true, masterKey: true, acknowledge: true });
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
@@ -607,7 +879,7 @@ describe("SetupRestoreScreen", () => {
     expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
     chooseBackup(el, OTHER);
     await el.updateComplete;
-    expect(q(el, "[data-test=live-warning]")).toBeNull();
+    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
     await reviewBackup(el);
@@ -846,12 +1118,13 @@ describe("SetupRestoreScreen in Spanish", () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       liveSince: new Date(2026, 8, 23, 11, 58).toISOString(),
     });
-    const warning = q(el, "[data-test=live-warning]")!.textContent!;
-    expect(warning).toContain(
-      "El servidor anterior escribió en su ubicación de la copia de seguridad el",
+    expect(reasonOf(el)).toBe(
+      "El servidor anterior escribió en su ubicación de la copia de seguridad el 23 sep 2026 11:58.",
     );
-    expect(warning).toContain("Apágalo para siempre antes de continuar.");
-    expect(q(el, "[data-test=live-warning] time")!.textContent).toBe("23 sep 2026 11:58");
+    expect(await bottomOf(el)).toBe("");
+    expect(q(el, "[data-test=old-box-heading]")!.textContent!.trim()).toBe(
+      "Puede que el servidor anterior siga funcionando",
+    );
     await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -884,21 +1157,57 @@ describe("SetupRestoreScreen drive file refusals", () => {
   }
 
   it.each([
-    [
-      { code: "setup.request_invalid", params: { field: "file" } },
-      "The backup file was not accepted.",
-    ],
+    [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
     [{ code: "restore.drive_file_unreadable" }, "The backup file could not be read."],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
     const { el, copy } = await mountWith(previewsAs(refusal));
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await vi.waitFor(() => expect(filePicker(el).error).toBe("The backup file was not accepted."));
     expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
-    const actions = copy.shadowRoot!.querySelector<
-      HTMLElement & { error: string; updateComplete: Promise<unknown> }
-    >("wt-form-actions")!;
-    await actions.updateComplete;
-    expect(actions.error).toBe(bottom);
+    await copy.updateComplete;
+    expect(reviewRefusalOf(copy)).toBe(bottom);
+  });
+
+  it.each([
+    [{ code: "setup.request_invalid", params: { field: "file" } }, 400],
+    [{ code: "recovery.passphrase_invalid" }, 422],
+  ] as const)(
+    "a file refused with %o at Review says so once, under the list, and the bottom line counts it",
+    async (refusal, status) => {
+      const api = new SetupApi("", async () => Response.json({ error: refusal }, { status }));
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+      await fill(el, { file: true, masterKey: true, acknowledge: true });
+      const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+      await copy.updateComplete;
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const sentence = "The backup file was not accepted.";
+      await vi.waitFor(() => expect(filePicker(el).error).toBe(sentence));
+      await copy.updateComplete;
+      expect(reviewRefusalOf(copy)).toBe("");
+      expect(timesShown(el, sentence)).toBe(1);
+      expect(await bottomOf(el)).toBe("1 field is not valid.");
+    },
+  );
+
+  it("a master key refused at Review says so once, under the field", async () => {
+    const api = new SetupApi("", async () =>
+      Response.json({ error: { code: "promotion.break_glass_invalid" } }, { status: 400 }),
+    );
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    const sentence = "The master key was not accepted.";
+    await vi.waitFor(() =>
+      expect(q<HTMLElement & { error: string }>(el, "[data-test=master-key]")!.error).toBe(
+        sentence,
+      ),
+    );
+    await copy.updateComplete;
+    expect(reviewRefusalOf(copy)).toBe("");
+    expect(timesShown(el, sentence)).toBe(1);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it.each([
@@ -1100,11 +1409,8 @@ describe("Restore from backup's master key", () => {
       expect(field.shadowRoot?.textContent).toContain(line);
       expect(line).toContain(KEY_NAME);
       // The field says which key to use, so Review backup adds no vaguer line of its own.
-      const actions = copy.shadowRoot!.querySelector<
-        HTMLElement & { error: string; updateComplete: Promise<unknown> }
-      >("wt-form-actions")!;
-      await actions.updateComplete;
-      expect(actions.error).toBe("");
+      await copy.updateComplete;
+      expect(reviewRefusalOf(copy)).toBe("");
     },
   );
 

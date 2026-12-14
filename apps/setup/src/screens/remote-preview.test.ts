@@ -2,7 +2,7 @@ import { LitElement } from "lit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { localTime, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   enterBucket,
@@ -90,7 +90,7 @@ it.each(["bucket", "cloud"])(
     const { el } = await mount(kind, transport);
     click(el);
     await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
-    expect(child(el).shadowRoot!.textContent).toContain("2026-10-01");
+    expect(child(el).shadowRoot!.textContent).toContain(localTime(saved.createdAt, "absolute"));
     expect(child(el).shadowRoot!.textContent).toContain("Saved venue");
     expect(child(el).shadowRoot!.textContent).toContain(
       "Keep older master keys until no older backup remains.",

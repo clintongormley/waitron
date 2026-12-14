@@ -6,6 +6,7 @@ import {
   driveChoice,
   expectNoA11yViolations,
   mountWidget,
+  reviewRefusalOf,
 } from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
 import { setLocale } from "../i18n/t.js";
@@ -55,15 +56,11 @@ it.each(["light", "dark"] as const)(
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await el.updateComplete;
     complete(
-      new Response(JSON.stringify({ error: { code: "promotion.break_glass_invalid" } }), {
-        status: 400,
+      new Response(JSON.stringify({ error: { code: "restore.drive_file_unreadable" } }), {
+        status: 409,
       }),
     );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-        "The master key was not accepted.",
-      ),
-    );
+    await vi.waitFor(() => expect(reviewRefusalOf(el)).toBe("The backup file could not be read."));
     await expectNoA11yViolations(host);
   },
 );

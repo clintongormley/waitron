@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
@@ -7,6 +7,8 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
+  tickGroup,
+  tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
   type WtMasterKeyInput,
@@ -22,7 +24,13 @@ import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } 
 import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { oldBoxQuestion } from "./old-box-question.js";
+import {
+  OldBoxPrompt,
+  beforeRestoreHeading,
+  oldBoxQuestion,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
 import {
   SetupApi,
   type ApiError,
@@ -50,13 +58,12 @@ export class SetupRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    tickListStyles,
+    oldBoxStyles,
     actionsStyles,
     css`
       :host {
         display: block;
-      }
-      .acknowledgement-end {
-        text-wrap: nowrap;
       }
     `,
   ];
@@ -70,7 +77,7 @@ export class SetupRestoreScreen extends LitElement {
   @property() invalidField?: RestoreField;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
-  /** Set by the shell from `restore.stream_source_unchecked`. */
+  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
@@ -89,6 +96,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private previewKeyName?: string;
 
   private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
@@ -144,10 +152,15 @@ export class SetupRestoreScreen extends LitElement {
       this.oldBoxGone = this.request.oldBoxGone;
       this.#scope?.changed();
     }
+    this.#oldBoxPrompt.sync(
+      this.#askingOldBox,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
   }
 
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (changed.has("request") && this.request !== undefined)
       this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!.fill(
         this.request.masterKey,
@@ -230,22 +243,27 @@ export class SetupRestoreScreen extends LitElement {
     return this.#askingOldBox && !this.oldBoxGone;
   }
 
-  get #incomplete(): boolean {
+  get #oldBoxMarked(): boolean {
+    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
+  }
+
+  #incomplete(oldBoxCounts = true): boolean {
     return (
       this.file === undefined ||
       this.masterKey === "" ||
       !this.acknowledged ||
       this.recoveryInvalid ||
-      this.#oldBoxUnanswered
+      (oldBoxCounts && this.#oldBoxUnanswered)
     );
   }
 
   #restore(): void {
     this.feedback.press("refusal");
+    this.#oldBoxPrompt.press();
     this.previewRefusal = undefined;
     const file = this.file;
-    if (file === undefined || this.#incomplete) {
-      void this.feedback.focus(this.shadowRoot!);
+    if (file === undefined || this.#incomplete()) {
+      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
@@ -262,7 +280,7 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete;
+    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(
@@ -279,8 +297,6 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
-    const acknowledgement = t("restore.acknowledge");
-    const lastWord = acknowledgement.lastIndexOf(" ") + 1;
     const bottom = bottomMessage(
       this.feedback.shows("refusal") && this.invalidField === undefined
         ? (this.errorMessage ?? null)
@@ -290,7 +306,7 @@ export class SetupRestoreScreen extends LitElement {
           fileError,
           keyError,
           this.feedback.attempted && !this.acknowledged,
-          this.feedback.attempted && this.#oldBoxUnanswered,
+          this.#oldBoxMarked,
           refused !== undefined && refused !== "file" && refused !== "masterKey",
         ].filter(Boolean).length + this.recoveryInvalidCount,
       ),
@@ -367,32 +383,32 @@ export class SetupRestoreScreen extends LitElement {
           this.previewKeyName = refusedKeyName(event.detail.cause);
         }}
       ></setup-recovery-copy>
-      <label class="field">
-        <input
-          name="no-running-server"
-          type="checkbox"
-          required
-          aria-invalid=${this.feedback.attempted && !this.acknowledged ? "true" : "false"}
-          aria-describedby="acknowledge-error"
-          data-test="acknowledge"
-          .checked=${this.acknowledged}
-          @change=${(event: Event) => {
-            this.acknowledged = (event.currentTarget as HTMLInputElement).checked;
-          }}
-        />
-        ${acknowledgement.slice(0, lastWord)}<span class="acknowledgement-end"
-          >${acknowledgement.slice(lastWord)}<wt-help-tooltip
-            aria-label=${t("restore.acknowledge_help_label")}
-            >${t("restore.acknowledge_help")}</wt-help-tooltip
-          ></span
-        >
-      </label>
-      ${this.feedback.attempted && !this.acknowledged ? html`<p class="error" id="acknowledge-error">${t("restore.acknowledge_missing")}</p>` : nothing}
+      ${beforeRestoreHeading()}
+      ${tickGroup({
+        name: "no-running-server",
+        inputIdPrefix: "",
+        rows: [
+          {
+            id: "acknowledge",
+            label: t("restore.acknowledge"),
+            description: t("restore.acknowledge_help"),
+            required: true,
+            error:
+              this.feedback.attempted && !this.acknowledged
+                ? t("restore.acknowledge_missing")
+                : undefined,
+          },
+        ],
+        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+        change: (selected) => {
+          this.acknowledged = selected.has("acknowledge");
+        },
+      })}
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,
         checked: this.oldBoxGone,
-        invalid: this.feedback.attempted && this.#oldBoxUnanswered,
+        invalid: this.#oldBoxMarked,
         onChange: (checked) => {
           this.oldBoxGone = checked;
         },

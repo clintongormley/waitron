@@ -7,6 +7,8 @@ import {
   baseStyles,
   pageTitleStyles,
   bottomMessage,
+  tickGroup,
+  tickListStyles,
   focusFirstInvalid,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -24,7 +26,13 @@ import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { oldBoxQuestion } from "./old-box-question.js";
+import {
+  OldBoxPrompt,
+  beforeRestoreHeading,
+  oldBoxQuestion,
+  oldBoxStyles,
+  revealOldBoxTick,
+} from "./old-box-question.js";
 
 export type CloudField = "oldBoxGone" | "masterKey" | RecoveryEntryField;
 
@@ -42,6 +50,8 @@ export class SetupCloudRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    tickListStyles,
+    oldBoxStyles,
     css`
       :host {
         display: block;
@@ -50,10 +60,6 @@ export class SetupCloudRestoreScreen extends LitElement {
         font-size: var(--wt-font-size-xl);
         letter-spacing: var(--wt-space-1);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .warning {
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
-        padding: var(--wt-space-2) var(--wt-space-4);
       }
       fieldset {
         display: grid;
@@ -75,7 +81,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
-  /** Set by the shell from `restore.stream_source_unchecked`. */
+  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   @state() private acknowledged = false;
   @state() private masterKey = "";
@@ -89,6 +95,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @state() private reviewing = false;
   @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
+  readonly #oldBoxPrompt = new OldBoxPrompt();
   #approvalBinding?: string;
   #returnChoiceFocus = false;
 
@@ -133,9 +140,14 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
+    this.#oldBoxPrompt.sync(
+      this.#asksOldBoxNow,
+      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+    );
   }
 
   override updated(changed: PropertyValues<this>): void {
+    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -183,13 +195,25 @@ export class SetupCloudRestoreScreen extends LitElement {
     return this.liveSince !== undefined || this.liveUnknown;
   }
 
+  /** The question is on the screen: it is drawn only beside an approved snapshot. */
+  get #asksOldBoxNow(): boolean {
+    return this.view?.state === "approved" && Boolean(this.view.point) && this.#askingOldBox;
+  }
+
   get #oldBoxUnanswered(): boolean {
     return this.#askingOldBox && !this.oldBoxGone;
   }
 
-  get #incomplete(): boolean {
+  get #oldBoxMarked(): boolean {
+    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
+  }
+
+  #incomplete(oldBoxCounts = true): boolean {
     return (
-      !this.acknowledged || this.masterKey === "" || this.recoveryInvalid || this.#oldBoxUnanswered
+      !this.acknowledged ||
+      this.masterKey === "" ||
+      this.recoveryInvalid ||
+      (oldBoxCounts && this.#oldBoxUnanswered)
     );
   }
 
@@ -203,9 +227,10 @@ export class SetupCloudRestoreScreen extends LitElement {
       )
         return;
       this.feedback.press();
-      if (this.#incomplete) {
+      this.#oldBoxPrompt.press();
+      if (this.#incomplete()) {
         this.feedback.dismiss("refusal");
-        void this.feedback.focus(this.shadowRoot!);
+        void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
         return;
       }
     }
@@ -247,7 +272,8 @@ export class SetupCloudRestoreScreen extends LitElement {
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.reviewing || this.reviewed || notice === "fixed";
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
-    const fieldsInvalid = Boolean(approved) && this.feedback.attempted && this.#incomplete;
+    const fieldsInvalid =
+      Boolean(approved) && this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const previewKeyName = refusedKeyName(this.previewKeyRefusal);
@@ -270,7 +296,7 @@ export class SetupCloudRestoreScreen extends LitElement {
             [
               keyError,
               acknowledgeInvalid,
-              refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+              refused === "oldBoxGone" || this.#oldBoxMarked,
               refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
             ].filter(Boolean).length + this.recoveryInvalidCount,
           )
@@ -427,28 +453,31 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .selectionId=${this.#currentApprovalBinding()}
                           .reviewDisabled=${this.busy}
                         ></setup-recovery-copy>
-                        <p class="warning">${t("cloud_restore.later_changes")}</p>
-                        <label class="field"
-                          ><input
-                            name="no-running-server"
-                            type="checkbox"
-                            required
-                            data-test="acknowledge"
-                            aria-invalid=${acknowledgeInvalid ? "true" : "false"}
-                            aria-describedby=${acknowledgeInvalid ? "acknowledge-error" : nothing}
-                            .checked=${this.acknowledged}
-                            @change=${(event: Event) => {
-                              this.acknowledged = (event.currentTarget as HTMLInputElement).checked;
-                            }}
-                          />
-                          ${t("cloud_restore.acknowledge")}</label
-                        >
-                        ${acknowledgeInvalid ? html`<p class="error" id="acknowledge-error">${t("cloud_restore.acknowledge_missing")}</p>` : nothing}
+                        ${beforeRestoreHeading()}
+                        ${tickGroup({
+                          name: "no-running-server",
+                          inputIdPrefix: "",
+                          rows: [
+                            {
+                              id: "acknowledge",
+                              label: t("cloud_restore.acknowledge"),
+                              description: t("cloud_restore.later_changes"),
+                              required: true,
+                              error: acknowledgeInvalid
+                                ? t("cloud_restore.acknowledge_missing")
+                                : undefined,
+                            },
+                          ],
+                          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
+                          change: (selected) => {
+                            this.acknowledged = selected.has("acknowledge");
+                          },
+                        })}
                         ${oldBoxQuestion({
                           liveSince: this.liveSince,
                           liveUnknown: this.liveUnknown,
                           checked: this.oldBoxGone,
-                          invalid: this.feedback.attempted && this.#oldBoxUnanswered,
+                          invalid: this.#oldBoxMarked,
                           refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
                           onChange: (checked) => {
                             this.oldBoxGone = checked;

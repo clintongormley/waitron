@@ -1,9 +1,8 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { shortNodeId } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   SetupApi,
   type ApiError,
@@ -14,7 +13,7 @@ import {
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
-import { t } from "../i18n/t.js";
+import { localTime, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameDriveFile } from "../api/client.js";
 
@@ -28,15 +27,20 @@ interface StagedCopy {
 export class SetupRecoveryCopy extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
         margin-block: var(--wt-space-4);
       }
       section {
+        margin-block-start: var(--wt-space-4);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-4);
+      }
+      section + .form-message {
+        margin-block-start: var(--wt-space-2);
       }
       dl {
         display: grid;
@@ -338,9 +342,15 @@ export class SetupRecoveryCopy extends LitElement {
       if (current() && !this.#endIfSetupConflict(cause)) {
         const error = cause as ApiError | undefined;
         const field = error?.params?.field;
+        // The backup location page asks its old-box question for these; its red line says why.
+        const oldBoxQuestion =
+          bucket !== undefined &&
+          (error?.code === "restore.stream_source_live" ||
+            error?.code === "restore.stream_source_unchecked");
         // File and bucket restores take the copy's own environment; only Cloud refuses one.
-        this.error =
-          error?.code === "restore.manifest_invalid"
+        this.error = oldBoxQuestion
+          ? undefined
+          : error?.code === "restore.manifest_invalid"
             ? error.params?.reason === "unsupported"
               ? "unsupported"
               : "manifest"
@@ -422,73 +432,86 @@ export class SetupRecoveryCopy extends LitElement {
             ? "shell.cloud.other_version"
             : "shell.restore.other_version",
     } as const;
-    return html` ${
+    // The host page draws these under the master key field or the file row.
+    const refusal =
+      this.error === undefined ||
+      this.error === "namedKey" ||
+      this.error === "key" ||
+      (this.error === "file" && this.#fileSource)
+        ? ""
+        : t(errors[this.error]);
+    const madeShown = preview === undefined ? null : localTime(preview.createdAt, "absolute");
+    // A review on screen means Review succeeded, so a refusal then came from preparing the restore.
+    return html`${formMessage(preview === undefined ? refusal : "")}
+      <wt-button
+        data-test="preview"
+        variant="secondary"
+        ?disabled=${!this.#canReview || this.busy || this.reviewDisabled}
+        ?loading=${this.busy}
+        @click=${() => void this.#review()}
+        >${t("restore.preview_action")}</wt-button
+      >${
         preview === undefined
           ? nothing
           : html` <section aria-label=${t("restore.preview_heading")} data-test="selected-copy">
-              <h2>${t("restore.preview_heading")}</h2>
-              <dl>
-                <dt>${t("restore.preview_source")}</dt>
-                <dd>${preview.sourceId}</dd>
-                <dt>${t("restore.preview_business")}</dt>
-                <dd>${preview.taxpayer.legalName} (${preview.taxpayer.taxId})</dd>
-                <dt>${t("restore.preview_venue")}</dt>
-                <dd>${preview.venueName}</dd>
-                <dt>${t("restore.preview_date")}</dt>
-                <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
-                <dt>${t("restore.preview_environment")}</dt>
-                <dd>
-                  ${t(
-                    preview.environment === "production"
-                      ? "restore.environment_production"
-                      : "restore.environment_preproduction",
-                  )}
-                </dd>
-                <dt>${t("restore.preview_node")}</dt>
-                <dd>${shortNodeId(preview.nodeId)}</dd>
+                <h2>${t("restore.preview_heading")}</h2>
+                <dl>
+                  <dt>${t("restore.preview_source")}</dt>
+                  <dd>${preview.sourceId}</dd>
+                  <dt>${t("restore.preview_business")}</dt>
+                  <dd>${preview.taxpayer.legalName} (${preview.taxpayer.taxId})</dd>
+                  <dt>${t("restore.preview_venue")}</dt>
+                  <dd>${preview.venueName}</dd>
+                  <dt>${t("restore.preview_date")}</dt>
+                  <dd>
+                    ${
+                      madeShown === null
+                        ? preview.createdAt || "—"
+                        : html`<time datetime=${preview.createdAt}>${madeShown}</time>`
+                    }
+                  </dd>
+                  <dt>${t("restore.preview_environment")}</dt>
+                  <dd>
+                    ${t(
+                      preview.environment === "production"
+                        ? "restore.environment_production"
+                        : "restore.environment_preproduction",
+                    )}
+                  </dd>
+                  <dt>${t("restore.preview_node")}</dt>
+                  <dd>${shortNodeId(preview.nodeId)}</dd>
+                  ${
+                    preview.nodeRecoveryKeyName
+                      ? html`<dt>${t("restore.preview_node_key")}</dt>
+                          <dd>${preview.nodeRecoveryKeyName}</dd>`
+                      : nothing
+                  }
+                </dl>
                 ${
-                  preview.nodeRecoveryKeyName
-                    ? html`<dt>${t("restore.preview_node_key")}</dt>
-                        <dd>${preview.nodeRecoveryKeyName}</dd>`
-                    : nothing
+                  preview.fiscalSelection === undefined
+                    ? nothing
+                    : html`<p>${t("restore.preview_older_key")}</p>
+                        <p>${t("restore.preview_keep_keys")}</p>`
                 }
-              </dl>
-              ${
-                preview.fiscalSelection === undefined
-                  ? nothing
-                  : html`<p>${t("restore.preview_older_key")}</p>
-                      <p>${t("restore.preview_keep_keys")}</p>`
-              }
-              <setup-recovery-allocation
-                @recovery-edit-details=${(event: Event) => {
-                  event.stopPropagation();
-                  this.#invalidate();
-                }}
-                .preview=${preview}
-                .masterKey=${this.masterKey}
-                .prepare=${this.#prepare}
-                .boxAddress=${this.boxAddress}
-                .errorMessage=${
-                  this.ownKeyName === undefined
-                    ? this.errorMessage
-                    : masterKeyFieldWords().wrongKey(this.ownKeyName)
-                }
-                .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
-              ></setup-recovery-allocation>
-            </section>`
-      }
-      <wt-form-actions
-        .error=${this.error === undefined || this.error === "namedKey" || (this.cloudPointId !== undefined && this.error === "key") ? "" : t(errors[this.error])}
-      >
-        <wt-button
-          data-test="preview"
-          variant=${this.#canReview ? "primary" : "secondary"}
-          ?disabled=${!this.#canReview || this.busy || this.reviewDisabled}
-          ?loading=${this.busy}
-          @click=${() => void this.#review()}
-          >${t("restore.preview_action")}</wt-button
-        >
-      </wt-form-actions>`;
+                <setup-recovery-allocation
+                  @recovery-edit-details=${(event: Event) => {
+                    event.stopPropagation();
+                    this.#invalidate();
+                  }}
+                  .preview=${preview}
+                  .masterKey=${this.masterKey}
+                  .prepare=${this.#prepare}
+                  .boxAddress=${this.boxAddress}
+                  .errorMessage=${
+                    this.ownKeyName === undefined
+                      ? this.errorMessage
+                      : masterKeyFieldWords().wrongKey(this.ownKeyName)
+                  }
+                  .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
+                ></setup-recovery-allocation>
+              </section>
+              ${formMessage(refusal)}`
+      }`;
   }
 }
 
