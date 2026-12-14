@@ -14,6 +14,7 @@ import { type FootMessageDrawing, setFootMessageDrawing } from "./wt-form-action
 import "./wt-input.js";
 import "./wt-modal.js";
 import "./wt-row-actions.js";
+import "./wt-top-bar.js";
 
 /**
  * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
@@ -3950,4 +3951,26 @@ test("a sticky element with z-index 1 in the window's body does not paint over t
   while (hit?.shadowRoot?.elementFromPoint(x, y) && hit.shadowRoot.elementFromPoint(x, y) !== hit)
     hit = hit.shadowRoot.elementFromPoint(x, y);
   expect(hit?.closest("[data-box]")).not.toBeNull();
+});
+
+test.each([
+  ["its own heading", `<wt-dialog heading="Tables"><h1>Inside</h1></wt-dialog>`, "own"],
+  ["a heading inside it, with none of its own", `<wt-dialog><h1>Inside</h1></wt-dialog>`, "h1"],
+  [
+    "a top bar's heading inside it, with none of its own",
+    `<wt-dialog><wt-top-bar heading="Inside"></wt-top-bar><h1>Later</h1></wt-dialog>`,
+    "bar",
+  ],
+])("focusHeading focuses %s", async (_case, markup, expected) => {
+  const el = (await mount(markup)) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  el.focusHeading();
+  const heading =
+    expected === "own"
+      ? el.shadowRoot!.querySelector("h2")
+      : expected === "h1"
+        ? el.querySelector("h1")
+        : el.querySelector("wt-top-bar")!.shadowRoot!.querySelector("h2");
+  expect(deepActiveElement()).toBe(heading);
 });

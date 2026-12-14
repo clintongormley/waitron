@@ -5,6 +5,10 @@ import "./components/wt-spinner.js";
 import { css, html, nothing } from "lit";
 import { dangerPanelIcon, dangerPanelStyles } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
+import { WtDialog } from "./components/wt-dialog.js";
+import type { WtTopBar } from "./components/wt-top-bar.js";
+import { focusAsHeading } from "./heading-focus.js";
+import { composedContains, deepActiveElement } from "./tabbable.js";
 
 export const firstReadNoticeBaseStyles = css`
   .first-content-read {
@@ -155,12 +159,17 @@ export function firstReadNotice(
             @click=${function (this: unknown, event: Event) {
               const button = event.currentTarget as WtButton;
               if (button.loading) return;
+              const focused = composedContains(button, deepActiveElement());
               const read: unknown = retryAction.call(this, event);
               if (read instanceof Promise) {
                 button.loading = true;
-                void read.finally(() => {
+                const root = button.getRootNode();
+                const heading = focused ? retryHeading(button) : undefined;
+                const settled = () => {
                   button.loading = false;
-                });
+                  if (focused) void placeFocusAfterRetry(root, heading);
+                };
+                void read.then(settled, settled);
               }
             }}
             >${copy.retry}</wt-button
@@ -168,6 +177,42 @@ export function firstReadNotice(
         : nothing
     }
   </div>`;
+}
+
+type Heading = WtDialog | WtTopBar | HTMLElement;
+
+/** The heading of the window or screen holding `button`: at each shadow root outward, an enclosing
+ * window, then a till top bar, then an `h1`. */
+function retryHeading(button: Element): Heading | undefined {
+  for (let at: Element = button; ;) {
+    for (let el: Element | null = at; el; el = el.parentElement)
+      if (el instanceof WtDialog) return el;
+    const root = at.getRootNode() as Document | ShadowRoot;
+    const heading = root.querySelector<HTMLElement>("wt-top-bar, h1");
+    if (heading) return heading;
+    if (!(root instanceof ShadowRoot)) return undefined;
+    at = root.host;
+  }
+}
+
+/** Once the retried read has settled and every host has drawn its result, a keyboard user whose
+ * Try again went away lands on the panel drawn again, or, with none, on the heading. Focus the
+ * screen moved elsewhere stays. */
+async function placeFocusAfterRetry(root: Node, heading: Heading | undefined): Promise<void> {
+  const hosts: Element[] = [];
+  for (let at = root; at instanceof ShadowRoot; at = at.host.getRootNode()) hosts.unshift(at.host);
+  // Outermost first: a host passes the result to the one inside it as it draws.
+  for (const host of hosts)
+    if ("updateComplete" in host)
+      await (host as { updateComplete: Promise<unknown> }).updateComplete;
+  const focused = deepActiveElement();
+  if (focused !== null && focused !== document.body) return;
+  const again = (root as ParentNode).querySelector<HTMLElement>("[data-first-read-retry]");
+  if (again) again.focus();
+  else if (heading?.isConnected !== true) return;
+  else if (heading instanceof WtDialog || heading.localName === "wt-top-bar")
+    (heading as WtDialog | WtTopBar).focusHeading();
+  else focusAsHeading(heading);
 }
 
 export function listReadShapes() {

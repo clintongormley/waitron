@@ -689,6 +689,33 @@ test("returns keyboard focus to Try again after a second read failure", async ()
   );
 });
 
+test.each([
+  ["Try again when the read fails again", false],
+  ["the page heading when the read loads", true],
+])(
+  "after a promised retry hides the panel while loading, keyboard focus goes to %s",
+  async (_case, loads) => {
+    const el = await table({ rows: [] });
+    const heading = host.insertBefore(document.createElement("h1"), el);
+    const retry = async () => {
+      el.loading = true;
+      await el.updateComplete;
+      el.loading = false;
+      if (loads) el.readError = undefined;
+    };
+    el.readError = { message: "Users could not be loaded.", retry };
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    if (loads) await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+    else
+      await vi.waitFor(() =>
+        expect(root.activeElement?.hasAttribute("data-first-read-retry")).toBe(true),
+      );
+  },
+);
+
 test("shows the read failure in place of a no-matches message", async () => {
   const el = await table({
     columns: [

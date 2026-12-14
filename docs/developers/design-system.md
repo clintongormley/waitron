@@ -340,7 +340,8 @@ their paper boundary.
 `baseStyles` sets body text (`--wt-font-size-md`) on the host of each component that includes it,
 and gives `strong`, `b`, `h1`–`h6` and `th` the Bold weight wherever a component sets none of its
 own; pages built without `baseStyles` (the custodian's offline page, the server's own pages) keep
-the browser's 700. Each app's `index.html` sets the body size and the Normal weight on `<body>` for
+the browser's 700. `@waitron/ui`'s `baseStyles` draws no focus ring on an `h1`–`h3` with
+`tabindex="-1"`, which takes focus only to place a keyboard user. Each app's `index.html` sets the body size and the Normal weight on `<body>` for
 anything drawn outside the app's element; the weight is set there and not on each host, so a
 component drawn inside bold text stays bold (`packages/ui-core/src/base-styles.test.ts`). The three
 apps opt into native OS text scaling with `<meta name="text-scale" content="scale">`; Safari and
@@ -518,7 +519,9 @@ title. On Schedule, Purchases and the till's Department transfers, use the in-pa
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
 the screen's own read. While the notice remains visible, a returned promise keeps the button busy
-and focused until it settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
+and focused until it settles. When that promise settles and Try again had keyboard focus but is
+gone, focus moves to a Try again drawn again, else to the enclosing window's heading, else the
+screen's `wt-top-bar` or `h1`, unless the screen has already moved it. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
@@ -634,6 +637,7 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
 `wt-back`. Set `back-icon="home"` for the order’s 24 px Home icon and use `back-label` to name it.
 Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button.
+`focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
@@ -869,7 +873,8 @@ What each element sends, and what its code does not show at a glance:
   Chromium picks its unfilled track from that colour's lightness alone. `wt-change` — `{ value }`, on
   release or a keyboard step (during input with `continuous`).
 - `wt-dialog`: set `.dismissible=${false}` so Escape cannot close it. `opener` is where focus goes on
-  close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
+  close when it would otherwise be left on the body or inside the dialog. `focusHeading()` focuses
+  its heading, or with none the first `wt-top-bar` or heading inside it, without making it a Tab stop. A `wt-form-actions` placed
   directly in `footer` shows its message once in the footer instead; with an app's foot-message
   drawing (see `wt-form-actions`), unless the dialog sets `footer-message-as-line`, which keeps the
   red line, it floats 8 px above the footer's line and 12 px in from the window's sides, over the

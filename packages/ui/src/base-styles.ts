@@ -19,6 +19,11 @@ export const popoverVisibilityStyles = css`
 
 export const baseStyles = css`
   ${sharedBaseStyles}${popoverVisibilityStyles}
+
+  /* A heading takes focus only to place a keyboard user, never as a control to act on. */
+  :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
 `;
 
 export const popupSurfaceStyles = css`

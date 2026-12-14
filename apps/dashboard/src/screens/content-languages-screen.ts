@@ -422,7 +422,7 @@ export class ContentLanguagesScreen extends LitElement {
       ${
         this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
           ? html`<div data-test="gaps-error">
-              ${dashboardReadNotice(this.gapsFailed.error, () => void this.#loadGaps(), t("content_gaps.load_error"))}
+              ${dashboardReadNotice(this.gapsFailed.error, () => this.#loadGaps(), t("content_gaps.load_error"))}
             </div>`
           : nothing
       }
@@ -588,7 +588,7 @@ export class ContentLanguagesScreen extends LitElement {
         this.loadFailed && !configUnreachable
           ? dashboardReadNotice(
               this.loadFailed.error,
-              () => void this.#load(),
+              () => this.#load(),
               t("content_languages.load_error"),
             )
           : nothing

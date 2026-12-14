@@ -102,7 +102,6 @@ export class PurchasesScreen extends LitElement {
    * shows either otherwise, or no invoice, closes it unless its delete is being sent, and a refusal
    * the closed question held is said on the page. */
   override willUpdate(changed: PropertyValues): void {
-    this.#keepRetryFocus();
     const asked = this.deleting;
     if (!(changed.has("invoices") || changed.has("busy")) || asked === null || this.busy) return;
     const current = this.invoices?.find((i) => i.id === asked.id);
@@ -137,14 +136,6 @@ export class PurchasesScreen extends LitElement {
     await this.#queries.settled("listPurchaseInvoices");
     if (this.#latestReload !== reload) await this.#latestReload;
     else if (this.#queries.failing("listPurchaseInvoices")) await this.#reload();
-  }
-
-  #keepRetryFocus(): void {
-    if (
-      !this.#queries.failing("listPurchaseInvoices") &&
-      this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
-    )
-      this.renderRoot.querySelector("h1")?.focus();
   }
 
   #openForm(): void {

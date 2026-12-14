@@ -580,9 +580,9 @@ export class TillDrawerClose extends LitElement {
       ? nothing
       : html`<div class="first-content-read">
           ${stage === "placeholder" || stage === "waiting" ? html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>` : nothing}
-          ${firstReadNotice(stage, () => {
-            if (firstReadFailed(this.firstRead)) void this.#load();
-          })}
+          ${firstReadNotice(stage, () =>
+            firstReadFailed(this.firstRead) ? this.#load() : undefined,
+          )}
         </div>`;
   }
 

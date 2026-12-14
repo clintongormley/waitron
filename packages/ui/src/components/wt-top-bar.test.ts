@@ -203,3 +203,16 @@ test("a Back label wrapped onto several lines starts each line beside the chevro
     wrap.remove();
   }
 });
+
+test("focusHeading puts focus on the heading without making it a Tab stop", async () => {
+  const element = await mountThemed(
+    `<wt-top-bar heading="Pay" back-label="Bill"></wt-top-bar>`,
+    "light",
+  );
+  const bar = element as WtTopBar;
+  const heading = bar.shadowRoot!.querySelector("h2")!;
+  bar.focusHeading();
+  expect(bar.shadowRoot!.activeElement).toBe(heading);
+  bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!.focus();
+  expect(heading.hasAttribute("tabindex")).toBe(false);
+});
