@@ -2204,6 +2204,8 @@ export class TillApp extends LitElement {
   @state() private counterServiceZoneId = "";
   #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
   #counterOfferRequest = 0;
+  /** Counts accepted floor-zone choices, so a counter's menus that arrive after one open nothing. */
+  #floorZoneChoice = 0;
   @state() private selectedMenuId = "";
   @state() private selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   @state() private operatorName = "";
@@ -4103,8 +4105,10 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const from = this.#handheld() ? pageAddress() : undefined;
     const allZones = this.floorAllZones;
+    const floorZoneChoice = this.#floorZoneChoice;
     const current = () =>
       request === this.#counterOfferRequest &&
+      floorZoneChoice === this.#floorZoneChoice &&
       session === this.#operatorSession &&
       (from === undefined || (pageAddress() === from && this.floorAllZones === allZones));
     try {
@@ -11932,6 +11936,10 @@ export class TillApp extends LitElement {
     this.floorAllZones = all;
   };
 
+  readonly #floorZoneChosen = (): void => {
+    this.#floorZoneChoice += 1;
+  };
+
   #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
     const document = this.settlementDocument;
     if (document === null) return nothing;
@@ -12084,6 +12092,7 @@ export class TillApp extends LitElement {
         .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
+        .zoneChosen=${this.#floorZoneChosen}
         .writeZone=${this.#navigation.writeZone}
         .live=${this.#live}
         .zones=${
@@ -13323,6 +13332,7 @@ export class TillApp extends LitElement {
                             )
                               return;
                             this.#requestLeave(() => {
+                              this.#floorZoneChoice += 1;
                               this.floorAllZones = zone === null;
                               if (zone !== null) this.floorReturnZoneId = zone;
                               this.#onTabSelect("floor");

@@ -539,8 +539,12 @@ export class TillShell extends LitElement {
             ?inert=${hasDrill}
             @floor-footer-update=${() => this.requestUpdate()}
             @counter-ticket-change=${() => this.requestUpdate()}
-            @zone-page=${(event: CustomEvent<-1 | 1>) => {
-              if (pageFromCounter(this, event.detail, (type, detail) => this.#emit(type, detail)))
+            @zone-page=${(event: CustomEvent<{ direction: -1 | 1 }>) => {
+              if (
+                pageFromCounter(this, event.detail.direction, (type, detail) =>
+                  this.#emit(type, detail),
+                )
+              )
                 event.preventDefault();
             }}
           >

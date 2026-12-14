@@ -101,7 +101,7 @@ export function zoneStep(
  * on screen has slid off, unless a page the other way brings that plan back first or one the same
  * way opens the page after it, and the plan any other page opens slides in from the side it comes
  * from. A counter's list opens only once its menu has loaded, and may be refused, so a page to a
- * counter leaves the plan where it is. */
+ * counter brings the plan back to rest. */
 export class ZonePageSlide implements ReactiveController {
   #enter: -1 | 0 | 1 = 0;
   /** What the last slide away opens; stale unless the map says one is under way. */
@@ -111,6 +111,8 @@ export class ZonePageSlide implements ReactiveController {
     private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly select: (key: string | null) => void,
     private readonly openCounter: (zoneId: string) => void,
+    /** Runs as a page to anything but a counter is taken, before any slide that opens it ends. */
+    private readonly chose: () => void,
   ) {
     host.addController(this);
   }
@@ -126,15 +128,20 @@ export class ZonePageSlide implements ReactiveController {
     const next = zoneStep(rooms, shown, direction);
     if (next === undefined) return false;
     const map = this.#map();
-    if (map?.slideBack(direction)) return true;
+    if (map?.slideBack(direction)) {
+      this.chose();
+      return true;
+    }
     const after =
       map?.slidingAway === direction ? zoneStep(rooms, this.#opening, direction) : undefined;
     // Of two pages, the one after the page being opened is the one on screen: its plan slides on off.
     const target = after !== undefined && after.key !== shown ? after : next;
     if (target.counter) {
+      if (target === after) map?.slideBack(direction === 1 ? -1 : 1);
       this.openCounter(target.key);
       return "counter";
     }
+    this.chose();
     const room = direction < 0 ? map?.swipeZones?.previous : map?.swipeZones?.next;
     if (target === after) this.#open(after.key, direction);
     else if (map && room?.tables.length === 0) {
@@ -165,7 +172,7 @@ export class ZonePageSlide implements ReactiveController {
 
 /** Pages by a pan that starts on the background of the element `watched` finds, not on a card or a
  * control. */
-export class AllZonesPaging implements ReactiveController {
+export class ZonePageSwipe implements ReactiveController {
   #gestures?: Gestures;
   #on?: HTMLElement;
 

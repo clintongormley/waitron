@@ -28,7 +28,7 @@ import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overvi
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
-  AllZonesPaging,
+  ZonePageSwipe,
   floorZoneDots,
   floorZonePagingStyles,
   swipeRooms,
@@ -287,7 +287,7 @@ export class TillFloorScreen extends LitElement {
         this.#tableDialogs.showDetails(tableId, restoreFocus, draft),
     );
     const page = (direction: -1 | 1) => this.#pageZone(direction);
-    new AllZonesPaging(this, () => this.shadowRoot?.querySelector("[data-all-zones-paging]"), page);
+    new ZonePageSwipe(this, () => this.shadowRoot?.querySelector("[data-all-zones-paging]"), page);
     new ZonePageKeys(this, page);
   }
 
@@ -363,6 +363,8 @@ export class TillFloorScreen extends LitElement {
   }
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
+  /** Called as a person chooses a room or All zones, which may open only after a slide. */
+  @property({ attribute: false }) zoneChosen?: () => void;
   @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
@@ -472,7 +474,8 @@ export class TillFloorScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #selectZone(key: string | null): void {
+  #selectZone(key: string | null, chosen = true): void {
+    if (chosen) this.zoneChosen?.();
     this.collectionStation = null;
     this.refusedZoneId = null;
     this.refusal = null;
@@ -492,8 +495,9 @@ export class TillFloorScreen extends LitElement {
 
   readonly #zoneSlide = new ZonePageSlide(
     this,
-    (key) => this.#selectZone(key),
+    (key) => this.#selectZone(key, false),
     (zoneId) => (this.openCounterFromCard ?? this.#openCounterFloor)(zoneId),
+    () => this.zoneChosen?.(),
   );
   #pageZone(direction: -1 | 1) {
     const shown = this.#showAllZones ? ALL_ZONES_KEY : this.#zone.activeKey;

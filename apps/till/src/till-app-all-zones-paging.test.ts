@@ -632,3 +632,140 @@ it("at 1024×768 a counter's list draws its dots without arrows, and Right opens
   await userEvent.keyboard("{ArrowRight}");
   await vi.waitFor(() => expect(shown(el)).toBe("c2"));
 });
+
+it("at 1024×768 a counter's menus that arrive after Left has paged back to the room leave the room shown", async () => {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openCounter(el, "c1");
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  await blurAll();
+  await userEvent.keyboard("{ArrowRight}");
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c2");
+  expect(shown(el)).toBe("c1");
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await vi.waitFor(() => expect(shown(el)).toBe("z3"));
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("z3");
+  expect(counterScreen(el)).toBeNull();
+});
+
+it("at 1024×768 a room picked in the zone chooser while a counter's menus load stays shown when they arrive", async () => {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z3");
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+
+  await openRoom(el, "z1");
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("z1");
+  expect(counterScreen(el)).toBeNull();
+});
+
+/** The till on its first room at 1024×768, its slides lasting a minute so a test ends them itself. */
+async function slowSlides() {
+  const el = await venue(1024, 768, free, twoCounters);
+  await toFloor(el);
+  await openRoom(el, "z1");
+  el.style.setProperty("--wt-duration-page", "60000ms");
+  floor(el)!.reducedMotion = false;
+  await settle(el);
+  const content = () =>
+    floor(el)!
+      .shadowRoot!.querySelector("wt-floor-map")!
+      .shadowRoot!.querySelector<HTMLElement>(".map-content")!;
+  const finishSlides = async () => {
+    for (const slide of content().getAnimations()) slide.finish();
+    // A finished animation's `finish` event, which runs what the slide opens, fires a frame later.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await settle(el);
+  };
+  return { el, finishSlides };
+}
+
+it("at 1024×768 a second Left while the first room slides towards All zones opens the last counter, the room back at rest", async () => {
+  const { el, finishSlides } = await slowSlides();
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c2");
+
+  await finishSlides();
+  expect(shown(el)).toBe("z1");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+  release();
+  await vi.waitFor(() => expect(shown(el)).toBe("c2"));
+});
+
+it("at 1024×768 a counter's menus that arrive while Left slides the room towards All zones open nothing", async () => {
+  const { el, finishSlides } = await slowSlides();
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(counterScreen(el)).toBeNull();
+  await finishSlides();
+  expect(shown(el)).toBe(ALL);
+});
+
+it("at 1024×768 a counter's menus that arrive after Right has brought a sliding room back open nothing", async () => {
+  const { el, finishSlides } = await slowSlides();
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await userEvent.keyboard("{ArrowRight}");
+  await settle(el);
+
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(counterScreen(el)).toBeNull();
+  await finishSlides();
+  expect(shown(el)).toBe("z1");
+  expect(mapAtRest(el)).toEqual([0, "none"]);
+});
+
+it("at 1024×768 a counter chosen while Left slides the room towards All zones opens once its menus arrive after the slide", async () => {
+  const { el, finishSlides } = await slowSlides();
+  await blurAll();
+  await userEvent.keyboard("{ArrowLeft}");
+  await settle(el);
+  let release!: () => void;
+  menuReads.hold = new Promise((resolve) => (release = resolve));
+  emit(shell(el), "counter-zone-selected", { zoneId: "c1", counterFloor: true });
+  await settle(el);
+  expect(vi.mocked(apiStub.listZoneOffers).mock.calls.at(-1)?.[0]).toBe("c1");
+  await finishSlides();
+  release();
+  await vi.mocked(apiStub.listZoneOffers).mock.results.at(-1)!.value;
+  await settle(el);
+  expect(shown(el)).toBe("c1");
+});
