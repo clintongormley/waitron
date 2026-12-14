@@ -245,6 +245,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) paidBack = "";
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
@@ -1632,7 +1633,7 @@ export class TillBillPayDialog extends LitElement {
       ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom(new Map())),
       balance,
       billName: this.billName,
-      place: this.openingBack || this.tableName || t("action.back"),
+      place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(),

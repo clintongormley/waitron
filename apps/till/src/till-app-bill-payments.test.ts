@@ -4673,6 +4673,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       orderStatus: "placed",
       collectionStatus: null,
       invoiceNumber: "A/7",
+      ...(partyId === "v-departed" ? { label: null } : {}),
     }),
     edit,
   });
@@ -4737,7 +4738,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
       expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
         "subtitle",
-        `${printedRow(partyId).label} · ${money("25.00")} to pay`,
+        `${printedRow(partyId).label ?? "A/7"} · ${money("25.00")} to pay`,
       );
       expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25.00");
       emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");

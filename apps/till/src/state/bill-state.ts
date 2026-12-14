@@ -286,14 +286,14 @@ export function billLabel(bill: Pick<PartyBill, "billNumber" | "billName">): str
   return bill.billName === null ? label : `${label} · ${bill.billName}`;
 }
 
-/** A table bill no longer in its list returns null so Pay can refresh it. */
+/** The bill's name as Pay shows it: the Counter's name on its Pay panel, none off a table, and
+ * null for a table's bill no longer in its list. */
 export function payBillName(
-  open: Pick<BillPaying, "counterPayPanel" | "startAtAmount" | "found" | "surface" | "billId">,
+  open: Pick<BillPaying, "counterPayPanel" | "surface" | "billId">,
   bills: readonly PartyBill[],
   counterName: () => string,
 ): string | null {
-  if (open.found?.label !== undefined) return open.found.label;
-  if (open.counterPayPanel || open.startAtAmount) return counterName() || t("tab.counter");
+  if (open.counterPayPanel) return counterName();
   if (open.surface !== "table") return "";
   const bill = bills.find((row) => row.workingOrderId === open.billId);
   return bill === undefined ? null : billLabel(bill);

@@ -379,7 +379,12 @@ it("persists the first Counter payment before opening the window, then offers th
   });
   expect(dialog(el)!.balance).toMatchObject({ received: "10.00", outstanding: "20.00" });
   const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen");
-  expect(paid).toMatchObject({ heading: "Paid", sentence: `${money("10.00")} in cash` });
+  expect(paid).toMatchObject({
+    heading: "Paid",
+    sentence: `${money("10.00")} in cash`,
+    backLabel: t("tab.counter"),
+    backToTable: `Back to ${t("tab.counter")}`,
+  });
   expect(paid?.next).toBe(`Pay the rest\u00a0· ${money("20.00")}`);
   expect(paid?.payRest).toBe("Another amount");
   vi.mocked(api.previewBillPayment).mockResolvedValue(cash("20.00", "0.00"));

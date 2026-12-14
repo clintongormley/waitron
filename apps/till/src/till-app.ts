@@ -6573,6 +6573,13 @@ export class TillApp extends LitElement {
         : undefined;
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
+    const counterBack =
+      open.surface === "counter" && quiet ? t(open.found ? "find_bill.title" : "tab.counter") : "";
+    const openingBack =
+      counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
+    const counterBillName =
+      counterBack && (this.#counterBillName() ?? this.#store.label ?? t("tab.counter"));
+    const billName = open.found?.label ?? (this.#payItems.billName(open) || counterBillName);
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
@@ -6595,8 +6602,9 @@ export class TillApp extends LitElement {
         .quiet=${quiet}
         .printedTableBill=${printedTableBill}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
-        .billName=${this.#payItems.billName(open) ?? ""}
-        .openingBack=${open.surface === "counter" && quiet ? (open.found ? t("find_bill.title") : [t("tab.counter"), counterZone].filter(Boolean).join(" · ")) : ""}
+        .billName=${billName}
+        .openingBack=${openingBack}
+        .paidBack=${counterBack}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
         .otherCardMachines=${this.otherCardMachines}
