@@ -1,7 +1,7 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { boxTimeWord } from "../i18n/box-time.js";
-import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
+import { actionButtons, cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { BoxTimeAction, BoxTimeView, WtBoxTimeDialog } from "./wt-box-time-dialog.js";
 import "./wt-box-time-dialog.js";
 
@@ -87,33 +87,8 @@ it("keeps Close at the row's left and puts a choice that wraps under the others,
   await dialog.updateComplete;
   const row = dialog.shadowRoot!.querySelector("wt-form-actions")!;
   expect(row.hasAttribute("stacked")).toBe(false);
-  const drawn = async () => {
-    const buttons = [
-      ...row.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>("wt-button"),
-    ];
-    await Promise.all(buttons.map((button) => button.updateComplete));
-    const edge = row.getBoundingClientRect();
-    return buttons.map((button) => {
-      const control = button.shadowRoot!.querySelector("button")!;
-      const box = control.getBoundingClientRect();
-      const words = document.createRange();
-      words.selectNodeContents(button);
-      const tops = [...words.getClientRects()]
-        .filter((rect) => rect.width > 0)
-        .map((rect) => Math.round(rect.top));
-      return {
-        label: button.textContent!.replace(/\s+/g, " ").trim(),
-        lines: new Set(tops).size,
-        height: control.offsetHeight,
-        width: box.width,
-        top: box.top - edge.top,
-        left: box.left - edge.left,
-        right: edge.right - box.right,
-      };
-    });
-  };
   await vi.waitFor(async () => {
-    const buttons = await drawn();
+    const buttons = await actionButtons(row);
     expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
       (
         ["box_time.close", "box_time.server", "box_time.device", "box_time.both_wrong"] as const
