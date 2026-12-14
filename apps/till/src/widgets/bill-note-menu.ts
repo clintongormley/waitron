@@ -48,6 +48,7 @@ export function billNoteMenu(
 ) {
   return html`<wt-row-actions
     class="bill-actions table-action-sheet"
+    iconSize="lg"
     bottom-sheet
     sheet-heading=${label}
     label=${t("table.bill_actions")}
