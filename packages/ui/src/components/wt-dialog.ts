@@ -27,6 +27,7 @@ import {
   takesFocus,
 } from "../tabbable.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { EscapeMark } from "./escape-mark.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
@@ -373,6 +374,7 @@ export class WtDialog extends LitElement {
   private lastBodyScrollTop = 0;
 
   private opened = false;
+  private readonly escaped = new EscapeMark();
   private openingGeneration = 0;
   private reportedCloseGeneration?: number;
   @property({ type: Boolean, reflect: true })
@@ -383,7 +385,7 @@ export class WtDialog extends LitElement {
     if (this.opened === value) return;
     this.opened = value;
     this.openingGeneration++;
-    if (value) this.markEscaped(false);
+    if (value) this.escaped.set(false);
     this.pendingClose = undefined;
     this.backdropPress = false;
   }
@@ -420,7 +422,7 @@ export class WtDialog extends LitElement {
 
   async requestClose(reason: LeaveReason): Promise<boolean> {
     if (!this.open || !this.dismissible || this.pendingClose || !this.isConnected) return false;
-    this.markEscaped(reason === "escape");
+    this.escaped.set(reason === "escape");
     const pending = {};
     this.pendingClose = pending;
     const generation = this.openingGeneration;
@@ -443,21 +445,6 @@ export class WtDialog extends LitElement {
     }
   }
 
-  /** Whether Escape asked for this opening's close and the person has pressed nothing since: the
-   * close it leads to may land after the page's own questions, or its history moving back. */
-  private escaped = false;
-
-  private readonly forgetEscape = (event: Event): void => {
-    if (!(event instanceof KeyboardEvent && event.key === "Escape")) this.markEscaped(false);
-  };
-
-  private markEscaped(on: boolean): void {
-    this.escaped = on;
-    for (const type of ["pointerdown", "keydown"])
-      if (on) document.addEventListener(type, this.forgetEscape, true);
-      else document.removeEventListener(type, this.forgetEscape, true);
-  }
-
   /** A rising `wt-full-screen-panel` in it, or else the dialog itself, which a sheet's page can
    * give a slide. */
   private sheet(): HTMLElement {
@@ -471,8 +458,8 @@ export class WtDialog extends LitElement {
   slideAway(): Promise<void> | undefined {
     const dialog = this.dialog;
     if (dialog && layerLeaving(dialog)) return layerGone(dialog);
-    if (!this.escaped || !dialog?.open) return undefined;
-    this.markEscaped(false);
+    if (!this.escaped.on || !dialog?.open) return undefined;
+    this.escaped.set(false);
     if (this.open) {
       // Taken out by its page, which has already heard of the close and places focus itself.
       this.returnTarget = null;
@@ -511,7 +498,7 @@ export class WtDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.markEscaped(false);
+    this.escaped.set(false);
     WtDialog.untrack(this);
     this.bodyResize.disconnect();
     this.messageResize.disconnect();
