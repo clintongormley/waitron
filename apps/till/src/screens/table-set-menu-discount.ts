@@ -19,6 +19,7 @@ export function setMenuDiscountPicker(
   if (choices.length === 0) return nothing;
   const key = "table.discount_set_menu";
   const label = t(key);
+  const heading = label.replace(/…$/, "");
   return html`<wt-row-actions
     class="table-action-sheet"
     data-set-menu-discount-picker
@@ -26,12 +27,12 @@ export function setMenuDiscountPicker(
     bottom-sheet
     panel
     label=${label}
-    sheet-label=${label}
+    sheet-label=${heading}
   >
     <button slot="opener" type="button" data-row-choice>
       <wt-menu-row label=${label} chevron>${tableActionIcon(key)}</wt-menu-row>
     </button>
-    ${tableMenuSubheading(label)}
+    ${tableMenuSubheading(heading)}
     ${repeat(
       choices,
       ({ menu }) => menu.key,

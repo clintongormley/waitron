@@ -69,6 +69,9 @@ export const sentOrdersStyles = [
       touch-action: none;
       user-select: none;
     }
+    [data-group-fire] {
+      --wt-button-padding-inline: var(--wt-space-2);
+    }
     [data-serve-all]:not([disabled]) {
       --wt-action-text: var(--wt-color-primary-text);
     }

@@ -131,6 +131,7 @@ export class TableOrderSetMenuDisplay {
     if (
       !this.options.adjustable() ||
       !host.orderingAllowed ||
+      shownBill === undefined ||
       !linesCurrent(shownBill, host) ||
       store?.editsLocked ||
       store?.sending ||
@@ -140,21 +141,25 @@ export class TableOrderSetMenuDisplay {
       return [];
     const choices = this.namedSavedMenus;
     if (choices.length === 0) return [];
-    const lines = new Map(host.lines.map((line) => [line.id, line]));
     // A draft quote can regroup dishes before Send. Name the dishes in the saved discount target.
-    const dishesByMenu = new Map<string, Set<string>>();
-    for (const { lineId, setMenuLineId } of shownBill?.setMenus?.dishes ?? []) {
-      const line = lines.get(lineId);
-      if (line === undefined || Number(line.cancelledQuantity ?? "0") >= Number(line.quantity)) {
-        continue;
-      }
-      const dishes = dishesByMenu.get(setMenuLineId) ?? new Set<string>();
-      dishes.add(this.options.nameForLine(line));
-      dishesByMenu.set(setMenuLineId, dishes);
-    }
+    const saved = tableSetMenuBill(shownBill, host.lines, [], undefined, [], (line) =>
+      this.options.nameForLine(line),
+    );
+    const descriptions = new Map(
+      saved.menus.map(({ key, places }) => [
+        key,
+        [
+          ...new Set(
+            places.flatMap(({ dishes }) =>
+              dishes.filter(({ cancelled }) => !cancelled).map(({ name }) => name),
+            ),
+          ),
+        ].join(" · "),
+      ]),
+    );
     return choices.map((choice) => ({
       ...choice,
-      description: [...(dishesByMenu.get(choice.menu.key) ?? [])].join(" · "),
+      description: descriptions.get(choice.menu.key) ?? "",
     }));
   }
 

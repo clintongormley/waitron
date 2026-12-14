@@ -1,11 +1,16 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countButton, countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  PHONE_FONT,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import {
   beer,
@@ -95,6 +100,57 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
   expect(panel(el).billId).toBe("wo-4");
   expect(inside(el, '[data-held-line="l-flan"] .row-more').textContent?.trim()).toBe("Cream");
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
+});
+
+it("fits the Spanish held course and its actions on one line at 390 px", async () => {
+  setLocale("es");
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 844);
+  const face = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(face);
+  });
+  const mains = { id: "mains", name: "Platos principales", displayOrder: 1, fireNowZoneIds: [] };
+  const orders = current({ reminder: null });
+  orders.groups = orders.groups.map((group) =>
+    group.id === "g3"
+      ? { ...group, rows: group.rows.map((dish) => ({ ...dish, courseId: mains.id })) }
+      : group,
+  );
+  const { el, host } = await mount({
+    currentOrders: orders,
+    groups: groups.map((group) =>
+      group.id === "g3" ? { ...group, courseIds: [mains.id] } : group,
+    ),
+    now,
+    courses: [mains],
+    handheld: true,
+  });
+  host.style.setProperty("--wt-font-family", PHONE_FONT);
+  // The phone’s order column has another small inset inside the viewport.
+  el.style.width = "374px";
+  await resized(el);
+  await showView(el, "order", { ifShown: true });
+  await panel(el).updateComplete;
+  const title = inside(el, '[data-held-group="g3"] [data-section-title]');
+  const fire = inside(el, '[data-group-fire="g3"]');
+  const more = inside(el, '[data-group-more="g3"]');
+  expect(title.textContent).toContain(mains.name);
+  const words = title.querySelector(".course-name")!.getBoundingClientRect();
+  const marker = title
+    .closest("wt-course-heading")!
+    .shadowRoot!.querySelector(".course-toggle > span")!
+    .getBoundingClientRect();
+  const fireBox = fire.getBoundingClientRect();
+  expect(Math.min(fireBox.width, fireBox.height)).toBeGreaterThanOrEqual(44);
+  expect(words.bottom).toBeGreaterThan(marker.top);
+  expect(words.top).toBeLessThan(marker.bottom);
+  expect(words.top).toBeGreaterThanOrEqual(fireBox.top);
+  expect(words.bottom).toBeLessThanOrEqual(fireBox.bottom);
+  expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(
+    more.getBoundingClientRect().left,
+  );
 });
 
 it("leaves out the empty basket below the sent dishes", async () => {
