@@ -877,7 +877,8 @@ What each element sends, and what its code does not show at a glance:
   directly in the row's slots, links (`variant="link"`) apart, with
   `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size`. The till app sets them
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
-  those buttons still wins. `wt-form-error` — `{ message }`. An app calls
+  those buttons still wins. The main group fills the room the Cancel group leaves, so a button
+  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`. An app calls
   `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
   `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,
@@ -2090,7 +2091,9 @@ shared password button.
 
 Put the final action row at the bottom of the form with `wt-form-actions`. Its default slot stays on
 the bottom right. Put the expected primary action there. Put Cancel or Back in the `cancel` slot so
-it stays on the bottom left. The `start` slot holds a leading action before it. Use the `above`
+it stays on the bottom left. The `start` slot holds a leading action before it. Where a Close or No
+must wrap with the other choices as one row (the till's time window, the merge window's three
+choices), put it unslotted first and add `choicesBesideClose`; see `wt-form-actions` above. Use the `above`
 slot for a full-width bar inside the sticky footer, above the message and buttons. An empty
 `above` slot takes no space. The floor plan editor's header is the owner's exception: Undo, Redo,
 then Cancel beside Save (A502). **A destructive action in the row — Delete, Clear setting — goes in

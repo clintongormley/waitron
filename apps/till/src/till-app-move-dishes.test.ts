@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney, type BillSetMenuState, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
@@ -7,7 +7,17 @@ import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
-import { cleanupWidgets, partyBillOf, quantityButton } from "./widgets/test-helpers.js";
+import { es } from "./i18n/strings.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
+  pageAt,
+  partyBillOf,
+  quantityButton,
+  resetPage,
+  usePhoneFont,
+} from "./widgets/test-helpers.js";
 import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import type { TillPortionPicker } from "./widgets/portion-picker.js";
@@ -662,6 +672,43 @@ describe("A803 move dishes app:", () => {
     expect(api.moveDishes).not.toHaveBeenCalled();
     expect(bannerText(el)).toBe("");
   });
+
+  it.each([
+    [390, "stacked, Cancelar above", expectActionsStacked],
+    [1024, "side by side", expectActionsSideBySide],
+  ] as const)(
+    "at %i px the different-people question's buttons are %s, with 16 px labels, in Spanish",
+    async (width, _look, expectActions) => {
+      onTestFinished(resetPage);
+      onTestFinished(() => setLocale("en"));
+      await usePhoneFont();
+      const { el, order } = await open({
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till(drillFormFactor), simplifiedInvoiceLimit: "3000.00" }),
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            bill("wo-4", 1, { total: "3500.00", outstanding: "3500.00" }),
+            bill("bill-1", 2),
+          ]),
+      });
+      emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: null });
+      await flush(el);
+      setLocale("es");
+      await pageAt(width, 844);
+      const row = el.shadowRoot!.querySelector("[data-confirm-different-people] wt-form-actions")!;
+      expect(row).not.toBeNull();
+      await vi.waitFor(
+        () =>
+          expectActions(row, [es["action.cancel"], es["table.confirm_different_people_action"]]),
+        5_000,
+      );
+      for (const button of row.querySelectorAll("wt-button")) {
+        expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+      }
+    },
+  );
 
   it.each([
     { to: "a new bill", toBillId: null },

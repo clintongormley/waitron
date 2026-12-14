@@ -1,5 +1,7 @@
-import { afterEach, expect, it } from "vitest";
-import { cleanup, mount } from "../test-helpers.js";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
+import { boxTimeWord } from "../i18n/box-time.js";
+import { actionButtons, cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { BoxTimeAction, BoxTimeView, WtBoxTimeDialog } from "./wt-box-time-dialog.js";
 import "./wt-box-time-dialog.js";
 
@@ -61,4 +63,50 @@ it("does not offer Close for a required clock check", async () => {
   const window = dialog.shadowRoot!.querySelector("wt-dialog")!;
   expect(window.dismissible).toBe(false);
   expect(window.dismissOnBackdrop).toBe(false);
+});
+
+it("keeps Close at the row's left and puts a choice that wraps under the others, its right edge level, at 700 px in Spanish", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  await page.viewport(700, 844);
+  const dialog = (await mount(
+    '<wt-box-time-dialog open locale="es-ES"></wt-box-time-dialog>',
+  )) as WtBoxTimeDialog;
+  dialog.style.setProperty("--wt-font-family", PHONE_FONT);
+  dialog.style.setProperty(
+    "--wt-form-actions-button-height",
+    "calc(var(--wt-tap-min) + var(--wt-space-2))",
+  );
+  dialog.style.setProperty(
+    "--wt-form-actions-button-font-size",
+    "calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2)",
+  );
+  dialog.view = differing;
+  await dialog.updateComplete;
+  const row = dialog.shadowRoot!.querySelector("wt-form-actions")!;
+  expect(row.hasAttribute("stacked")).toBe(false);
+  await vi.waitFor(async () => {
+    const buttons = await actionButtons(row);
+    expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
+      (
+        ["box_time.close", "box_time.server", "box_time.device", "box_time.both_wrong"] as const
+      ).map((key) => ({ label: boxTimeWord("es-ES", key), lines: 1, height: 52 })),
+    );
+    const [close, server, device, bothWrong] = buttons as [
+      (typeof buttons)[number],
+      (typeof buttons)[number],
+      (typeof buttons)[number],
+      (typeof buttons)[number],
+    ];
+    expect(close.left).toBeCloseTo(0, 0);
+    expect(server.top).toBeCloseTo(close.top, 0);
+    expect(server.left).toBeGreaterThan(close.left + close.width);
+    expect(device.top).toBeCloseTo(close.top, 0);
+    expect(device.right).toBeCloseTo(0, 0);
+    expect(bothWrong.top).toBeGreaterThanOrEqual(close.top + close.height);
+    expect(bothWrong.right).toBeCloseTo(0, 0);
+    expect(bothWrong.left).toBeGreaterThan(0);
+  }, 5_000);
 });

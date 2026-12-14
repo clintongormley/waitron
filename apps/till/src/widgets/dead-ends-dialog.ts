@@ -1,10 +1,11 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "./dead-ends-section.js";
 
 export interface DeadEndsDecision {
@@ -14,16 +15,7 @@ export interface DeadEndsDecision {
 
 @customElement("till-dead-ends-dialog")
 export class TillDeadEndsDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      .actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
-      }
-    `,
-  ];
+  static override styles = [baseStyles];
 
   @property({ attribute: false }) answer: DeadEndAnswer = {
     sends: false,
@@ -147,8 +139,8 @@ export class TillDeadEndsDialog extends LitElement {
         @make-at=${(event: CustomEvent<{ key: string; stationId: string }>) => this.#choose(event)}
         @remove=${(event: CustomEvent<{ key: string }>) => this.#remove(event)}
       ></till-dead-ends-section>
-      <div slot="footer" class="actions">
-        <wt-button data-cancel variant="secondary" @click=${() => this.#cancel()}
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" data-cancel variant="secondary" @click=${() => this.#cancel()}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
@@ -158,7 +150,7 @@ export class TillDeadEndsDialog extends LitElement {
           @click=${() => this.#continue()}
           >${t("dead_end.continue")}</wt-button
         >
-      </div>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

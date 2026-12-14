@@ -7,6 +7,7 @@ import type { TillCloudEmergency } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 @customElement("till-cloud-emergency-dialog")
 export class TillCloudEmergencyDialog extends LitElement {
@@ -48,16 +49,18 @@ export class TillCloudEmergencyDialog extends LitElement {
         ${unsafeHTML(qrSvg(this.entrance.address))}
       </div>
       <p>${t("cloud_emergency.master_key")}</p>
-      <wt-button
-        slot="footer"
-        variant="secondary"
-        data-close
-        @click=${() => void this.dialog.requestClose("cancel")}
-        >${t("cloud_emergency.close")}</wt-button
-      >
-      <wt-button slot="footer" data-open-here @click=${() => this.#emit("open-cloud-emergency")}
-        >${t("cloud_emergency.open")}</wt-button
-      >
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          data-close
+          @click=${() => void this.dialog.requestClose("cancel")}
+          >${t("cloud_emergency.close")}</wt-button
+        >
+        <wt-button data-open-here @click=${() => this.#emit("open-cloud-emergency")}
+          >${t("cloud_emergency.open")}</wt-button
+        >
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

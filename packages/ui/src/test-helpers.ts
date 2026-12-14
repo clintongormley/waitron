@@ -236,6 +236,37 @@ export function textLines(element: Element): DOMRectList {
   return range.getClientRects();
 }
 
+/** The client rects of `node`'s text, measured where they are drawn: a break inside a word splits
+ * them, and an `overflow: hidden` ancestor does not cut them down. */
+export function textRects(node: Node): DOMRect[] {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return [...range.getClientRects()].filter((rect) => rect.width > 0);
+}
+
+/** The buttons of a window's `wt-form-actions`, in the order written, as drawn: `lines` of words,
+ * `height`, and how far each stands from the row's `top`, `left` and `right` edges. */
+export async function actionButtons(row: Element) {
+  const buttons = [
+    ...row.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>("wt-button"),
+  ];
+  await Promise.all(buttons.map((button) => button.updateComplete));
+  const edge = row.getBoundingClientRect();
+  return buttons.map((button) => {
+    const control = button.shadowRoot!.querySelector("button")!;
+    const box = control.getBoundingClientRect();
+    return {
+      label: button.textContent!.replace(/\s+/g, " ").trim(),
+      lines: new Set(textRects(button).map((rect) => Math.round(rect.top))).size,
+      height: control.offsetHeight,
+      width: box.width,
+      top: box.top - edge.top,
+      left: box.left - edge.left,
+      right: edge.right - box.right,
+    };
+  });
+}
+
 /**
  * Whether a box's vertical middle falls within `line`. Middles, not whole boxes: line boxes differ by
  * a pixel between machines' fonts.

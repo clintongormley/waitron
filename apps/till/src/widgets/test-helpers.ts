@@ -4,9 +4,10 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionButtons, actionSheetPart, slidIn, textRects } from "@waitron/ui/src/test-helpers.js";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL, TillApi } from "../api/client.js";
+import { WINDOW_BUTTON_FONT_SIZE, WINDOW_BUTTON_HEIGHT } from "../window-button-size.js";
 import type { SessionPerson } from "../api/client.js";
 import type { PartyBill, TableState } from "../api/floor-api.js";
 import type {
@@ -36,6 +37,8 @@ import type { TillShell } from "./till-shell.js";
 import type { TillNoticeStrip } from "./notice-strip.js";
 import type { SignedInAccount } from "./till-signed-in-account.js";
 import { watchKeyboardInsets } from "../state/keyboard-inset.js";
+
+export { actionButtons, textRects };
 
 export function signedInAccount(): SignedInAccount {
   const personId = "ana";
@@ -513,35 +516,11 @@ export function placeGlyphsFractionally(root: ShadowRoot): void {
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, fractionalGlyphs];
 }
 
-/** The client rects of `node`'s text, measured where they are drawn: a break inside a word splits
- * them, and an `overflow: hidden` ancestor does not cut them down. */
-export function textRects(node: Node): DOMRect[] {
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  return [...range.getClientRects()].filter((rect) => rect.width > 0);
-}
-
-/** The buttons of a window's `wt-form-actions`, in the order written, as drawn: `lines` of words,
- * `height`, and how far each stands from the row's `top`, `left` and `right` edges. */
-export async function actionButtons(row: Element) {
-  const buttons = [
-    ...row.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>("wt-button"),
-  ];
-  await Promise.all(buttons.map((button) => button.updateComplete));
-  const edge = row.getBoundingClientRect();
-  return buttons.map((button) => {
-    const control = button.shadowRoot!.querySelector("button")!;
-    const box = control.getBoundingClientRect();
-    return {
-      label: button.textContent!.replace(/\s+/g, " ").trim(),
-      lines: new Set(textRects(button).map((rect) => Math.round(rect.top))).size,
-      height: control.offsetHeight,
-      width: box.width,
-      top: box.top - edge.top,
-      left: box.left - edge.left,
-      right: edge.right - box.right,
-    };
-  });
+/** Sizes the form-action buttons under `host` as the till app does for every window
+ * (`till-app-layout-styles.ts`), for a window mounted without the app. */
+export function sizeActionsAsTheTill(host: HTMLElement): void {
+  host.style.setProperty("--wt-form-actions-button-height", WINDOW_BUTTON_HEIGHT);
+  host.style.setProperty("--wt-form-actions-button-font-size", WINDOW_BUTTON_FONT_SIZE);
 }
 
 /** Holds that `row` draws `labels` one above the next, each 52 px tall, its words on one line, as
@@ -575,6 +554,17 @@ export async function expectActionsSideBySide(row: Element, labels: readonly str
     expect(top, label).toBeCloseTo(before.top, 0);
     expect(left, label).toBeGreaterThanOrEqual(before.left + before.width);
   }
+}
+
+/** Holds that `row` draws `label` alone, 52 px tall with its words on one line, at the row's left
+ * edge and at its own width. */
+export async function expectLoneActionAtLeft(row: Element, label: string) {
+  const buttons = await actionButtons(row);
+  expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual([
+    { label, lines: 1, height: 52 },
+  ]);
+  expect(buttons[0]!.left, label).toBeCloseTo(0, 0);
+  expect(buttons[0]!.right, label).toBeGreaterThan(0);
 }
 
 function ownTextNodes(root: Element): Text[] {

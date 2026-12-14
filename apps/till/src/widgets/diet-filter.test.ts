@@ -1,9 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ALLERGEN_CODES } from "@waitron/shared";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 import { TillDietFilter } from "./diet-filter.js";
 
@@ -19,6 +28,29 @@ function option(el: TillDietFilter, name: string) {
 afterEach(cleanupWidgets);
 
 describe("till-diet-filter", () => {
+  it.each([390, 1024])(
+    "puts Cerrar at the window's left and Borrar todos at its right on the shared row, at %i px",
+    async (width) => {
+      onTestFinished(resetPage);
+      onTestFinished(() => setLocale("en"));
+      await usePhoneFont();
+      setLocale("es");
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillDietFilter>("till-diet-filter", {});
+      sizeActionsAsTheTill(el);
+      await open(el);
+      const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+      expect(row).not.toBeNull();
+      await vi.waitFor(
+        () => expectActionsSideBySide(row, [es["equipment.close"], es["menu.filter.clear"]]),
+        5_000,
+      );
+      expect(row.querySelector('[slot="cancel"]')).toBe(
+        el.shadowRoot!.querySelector("[data-filter-close]"),
+      );
+    },
+  );
+
   it("registers as a custom element", () => {
     expect(customElements.get("till-diet-filter")).toBe(TillDietFilter);
   });

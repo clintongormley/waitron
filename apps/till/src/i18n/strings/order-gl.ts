@@ -69,8 +69,6 @@ export const galicianOrderEntry = {
   "custom_item.rates_title": "IVE para levar",
   "custom_item.send_to": "Envía a",
   "custom_item.title": "Artigo fóra da carta",
-  "dead_end.choose": "Escolle onde se prepara cada prato.",
-  "dead_end.choose_or_remove": "Escolle onde se prepara cada prato, ou retírao.",
   "dead_end.choose_station": "Escolle unha estación",
   "dead_end.closed": "{station} está pechada e ningunha outra estación a pode substituír.",
   "dead_end.continue": "Continúa",

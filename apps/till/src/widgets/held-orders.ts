@@ -12,6 +12,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { seatedRead, type SeatedRead } from "./table-targets.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
 import { amountToPay, paidInPart } from "../state/bill-state.js";
@@ -193,14 +194,16 @@ export class TillHeldOrders extends LitElement {
         empty: t("held.no_tables"),
         zones: this.zones,
       })}
-      <wt-button
-        slot="footer"
-        data-picker-cancel
-        variant="secondary"
-        @click=${() => this.#closePicker()}
-      >
-        ${t("action.cancel")}
-      </wt-button>
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          data-picker-cancel
+          variant="secondary"
+          @click=${() => this.#closePicker()}
+        >
+          ${t("action.cancel")}
+        </wt-button>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 

@@ -17333,7 +17333,7 @@ describe("remembered dietary filters", () => {
       .shadowRoot!.querySelector<HTMLElement>(`[data-test="diet-filter-${predicate}"]`)!
       .click();
     await widget.updateComplete;
-    widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [slot=footer]:last-child")!.click();
+    widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [data-filter-close]")!.click();
     await widget.updateComplete;
   };
   const pressed = (screen: HTMLElement, predicate: string) =>
@@ -17510,7 +17510,7 @@ describe("remembered dietary filters", () => {
     expect(
       c.store.lines.map((line) => ({ name: line.product.name, quantity: line.quantity })),
     ).toEqual(before);
-    widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [slot=footer]:last-child")!.click();
+    widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [data-filter-close]")!.click();
     await flush(el);
     await settledAt(index + 1, menuPath);
     expect(pushedPaths(push)).toEqual([menuPath, `${menuPath}/window/1`]);

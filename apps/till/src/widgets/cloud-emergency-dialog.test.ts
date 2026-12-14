@@ -1,6 +1,14 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { qrSvg } from "@waitron/shared/src/qr.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import type { WtDialog } from "@waitron/ui";
@@ -73,3 +81,24 @@ it("closes through the shared dialog", async () => {
   await closed;
   expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.open).toBe(false);
 });
+
+it.each([390, 1024])(
+  "puts Close at the window's left and Open here at its right on the shared row, in Spanish, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const { el } = await mountWidget<TillCloudEmergencyDialog>("till-cloud-emergency-dialog", {
+      entrance,
+    });
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [es["cloud_emergency.close"], es["cloud_emergency.open"]]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("[data-close]"));
+  },
+);

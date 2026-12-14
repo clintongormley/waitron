@@ -26,10 +26,15 @@ import {
   cancelReason,
   cancelThroughSheet,
   cleanupWidgets,
+  actionButtons,
+  expectActionsSideBySide,
   expectNoA11yViolations,
   mountWidget,
+  pageAt,
   panelBackButton,
   pickerCancel,
+  resetPage,
+  usePhoneFont,
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
@@ -13073,6 +13078,7 @@ const barSol = {
 };
 const question = (el: TillApp) =>
   el.shadowRoot!.querySelector<WtDialog & HTMLElement>("[data-merge-invoice]");
+type Drawn = Awaited<ReturnType<typeof actionButtons>>[number];
 const buttons = (el: TillApp) =>
   [...question(el)!.querySelectorAll<HTMLElement>("wt-button")].map((b) => b.textContent!.trim());
 const press = async (el: TillApp, selector: string) => {
@@ -13184,6 +13190,84 @@ describe("till-app: merging a bill set for a full invoice", () => {
       setLocale("en");
     }
   });
+
+  const threeChoices = [
+    "No juntar",
+    "Facturar a Bar Sol SL · B22222222",
+    "Facturar a Acme Travel SL · B11111111",
+  ];
+
+  async function threeChoiceRow(width: number, bills = [barSolTab, acmeCheck], height = 844) {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    const el = await mergeCheckInto(bills, {}, "es");
+    await pageAt(width, height);
+    const row = question(el)!.querySelector("wt-form-actions")!;
+    expect(row).not.toBeNull();
+    for (const button of row.querySelectorAll("wt-button")) {
+      expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+    }
+    return row;
+  }
+
+  // At 390 px a customer's name and tax number can take two lines even with the whole row.
+  it("at 390 px the three invoice choices each take a full-width row, No juntar first, at least 52 px tall with 16 px labels, in Spanish", async () => {
+    const row = await threeChoiceRow(390);
+    await vi.waitFor(async () => {
+      const drawn = await actionButtons(row);
+      expect(drawn.map(({ label }) => label)).toEqual(threeChoices);
+      expect(drawn[0]!.height).toBe(52);
+      for (const [index, { label, height, top, left, right }] of drawn.entries()) {
+        expect(height, label).toBeGreaterThanOrEqual(52);
+        expect(left, label).toBeCloseTo(0, 0);
+        expect(right, label).toBeCloseTo(0, 0);
+        if (index > 0) expect(top, label).toBeGreaterThanOrEqual(drawn[index - 1]!.top + 52);
+      }
+    }, 5_000);
+  });
+
+  it("at 1024 px three invoice choices that fit share one row, No juntar at the left and both customers at the right, in Spanish", async () => {
+    const row = await threeChoiceRow(1024, [
+      { ...barSolTab, recipient: { ...barSol, legalName: "Sol SL" } },
+      { ...acmeCheck, recipient: { ...acme, legalName: "Acme SL" } },
+    ]);
+    await vi.waitFor(
+      () =>
+        expectActionsSideBySide(row, [
+          "No juntar",
+          "Facturar a Sol SL · B22222222",
+          "Facturar a Acme SL · B11111111",
+        ]),
+      5_000,
+    );
+  });
+
+  // A phone held sideways keeps the row: a stack would cover the question above it.
+  it.each([
+    [700, 844],
+    [1024, 844],
+    [568, 320],
+  ])(
+    "at %i × %i px the customer that does not fit sits alone under the row, its right edge level, No juntar still at the left, in Spanish",
+    async (width, height) => {
+      const row = await threeChoiceRow(width, undefined, height);
+      await vi.waitFor(async () => {
+        const drawn = await actionButtons(row);
+        expect(drawn.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
+          threeChoices.map((label) => ({ label, lines: 1, height: 52 })),
+        );
+        const [keepNone, into, from] = drawn as [Drawn, Drawn, Drawn];
+        expect(keepNone.left).toBeCloseTo(0, 0);
+        expect(into.top).toBeCloseTo(keepNone.top, 0);
+        expect(into.left).toBeGreaterThan(keepNone.left + keepNone.width);
+        expect(into.right).toBeCloseTo(0, 0);
+        expect(from.top).toBeGreaterThanOrEqual(into.top + into.height);
+        expect(from.right).toBeCloseTo(0, 0);
+        expect(from.left).toBeGreaterThan(0);
+      }, 5_000);
+    },
+  );
 
   it("tells apart two customers with the same legal name by their tax numbers", async () => {
     const acmeMadrid: PartyBill = {

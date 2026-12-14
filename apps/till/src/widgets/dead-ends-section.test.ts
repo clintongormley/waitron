@@ -61,7 +61,7 @@ it("shows each reason, closed option, required station, and removal events", asy
   host.addEventListener("make-at", (event) => events.push((event as CustomEvent).detail));
   selects[0]!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "kitchen" } }));
   expect(events).toEqual([{ key: "first", stationId: "kitchen" }]);
-  expect(root.textContent).toContain("Choose where to make each dish, or remove it.");
+  expect(root.textContent).not.toContain("Choose where to make each dish");
 });
 
 it("says a disabled station is disabled in Spanish", async () => {
@@ -75,3 +75,16 @@ it("says a disabled station is disabled in Spanish", async () => {
     "Upstairs bar está deshabilitada y ninguna estación puede sustituirla.",
   );
 });
+
+it.each([true, false])(
+  "opens with no instruction under the dishes, where removing them is %s",
+  async (allowRemove) => {
+    const { el: host } = await mountWidget<TillDeadEndsSection>("till-dead-ends-section", {
+      answer,
+      allowRemove,
+    });
+    const text = host.shadowRoot!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Upstairs bar is closed, and no station can replace it.");
+    expect(text).not.toContain("Choose where to make each dish");
+  },
+);

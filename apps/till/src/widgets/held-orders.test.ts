@@ -1,10 +1,19 @@
 import { userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { codeMessage } from "../i18n/codes.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
+import {
+  cleanupWidgets,
+  expectLoneActionAtLeft,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { TillHeldOrders } from "./held-orders.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
@@ -573,6 +582,27 @@ describe("till-held-orders: moving a counter order to a table", () => {
     expect(picker(el)).toBeNull();
     expect(moved).toEqual([]);
   });
+
+  it.each([390, 1024])(
+    "puts the list of tables' lone Cancelar at the window's left on the shared row, at %i px",
+    async (width) => {
+      onTestFinished(resetPage);
+      onTestFinished(() => setLocale("en"));
+      await usePhoneFont();
+      setLocale("es");
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
+        orders: [labeledOrder],
+        tables,
+      });
+      await openPicker(el);
+      sizeActionsAsTheTill(el);
+      const row = picker(el)!.querySelector('wt-form-actions[slot="footer"]')!;
+      expect(row).not.toBeNull();
+      await vi.waitFor(() => expectLoneActionAtLeft(row, es["action.cancel"]), 5_000);
+      expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+    },
+  );
 
   it("Cancel in the list of tables closes it and sends nothing", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {

@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
@@ -158,13 +158,6 @@ export const tillAppStyles = css`
   .mode-indicator:first-child {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
-
-  .edit-dead-ends-actions {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    inline-size: 100%;
-  }
 `;
 
 /** Every style sheet the till app's own shadow root adopts, in order. */
@@ -175,4 +168,5 @@ export const tillAppSheets = [
   ...refusalBoxStyles,
   baseStyles,
   tillAppStyles,
+  choicesBesideClose("wt-button[data-merge-cancel]"),
 ];

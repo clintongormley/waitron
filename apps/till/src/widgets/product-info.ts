@@ -13,6 +13,7 @@ import { productName } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
 import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 
 export function dishFacts(product: TillProduct) {
   const { allergens } = product;
@@ -86,21 +87,22 @@ export class TillProductInfo extends LitElement {
     >
       ${this.closedWords === undefined ? nothing : lastOrdersNote(this.closedWords, "closed")}
       ${dishFacts(product)}
-      <wt-button
-        slot="footer"
-        variant="secondary"
-        data-close
-        @click=${() => this.#emit("close-info")}
-        >${t("equipment.close")}</wt-button
-      >
-      <wt-button
-        slot="footer"
-        data-add
-        ?disabled=${!hasSomethingToSell(product)}
-        variant=${hasSomethingToSell(product) ? "primary" : "secondary"}
-        @click=${() => this.#emit("add-product")}
-        >${t("product_info.add")}</wt-button
-      >
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          data-close
+          @click=${() => this.#emit("close-info")}
+          >${t("equipment.close")}</wt-button
+        >
+        <wt-button
+          data-add
+          ?disabled=${!hasSomethingToSell(product)}
+          variant=${hasSomethingToSell(product) ? "primary" : "secondary"}
+          @click=${() => this.#emit("add-product")}
+          >${t("product_info.add")}</wt-button
+        >
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

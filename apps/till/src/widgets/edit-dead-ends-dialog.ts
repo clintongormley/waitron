@@ -40,8 +40,9 @@ export function renderEditDeadEnds(
           handlers.pickStation(event.detail.stationId || undefined);
         }}
       ></till-dead-ends-section>
-      <div slot="footer" class="edit-dead-ends-actions">
+      <wt-form-actions slot="footer">
         <wt-button
+          slot="cancel"
           variant="secondary"
           data-edit-dead-ends-cancel
           @click=${(event: Event) => {
@@ -61,7 +62,7 @@ export function renderEditDeadEnds(
           }}
           >${t("table.preview_confirm")}</wt-button
         >
-      </div>
+      </wt-form-actions>
     </wt-dialog>`,
   )}`;
 }

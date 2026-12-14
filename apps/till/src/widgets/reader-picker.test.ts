@@ -1,7 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import {
+  cleanupWidgets,
+  expectLoneActionAtLeft,
+  mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { TillReaderPicker } from "./reader-picker.js";
 import type { ReaderOption } from "./reader-picker.js";
 
@@ -98,3 +107,20 @@ describe("till-reader-picker", () => {
     expect(chosen).not.toHaveBeenCalled();
   });
 });
+
+it.each([390, 1024])(
+  "puts its lone Cancelar at the window's left on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    setLocale("es");
+    await pageAt(width, 844);
+    const { el } = await mountWidget<TillReaderPicker>("till-reader-picker", { readers });
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectLoneActionAtLeft(row, es["action.cancel"]), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+  },
+);

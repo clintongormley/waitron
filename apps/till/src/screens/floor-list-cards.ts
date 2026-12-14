@@ -18,6 +18,7 @@ import { chipState } from "../widgets/signal-chips.js";
 import { answeringWarning, warningChip, type WarningReply } from "../widgets/step-chip.js";
 import { paidWords, partyPaid, unsentText } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   needsClearing,
   RING_OF,
@@ -63,10 +64,12 @@ export function floorWaitingDialog(
   table: TableState | null,
   canAct: boolean,
   actions: WaitingActions,
+  uprightPhone: boolean,
 ): TemplateResult | typeof nothing {
   if (table === null) return nothing;
   const words = WAITING[kind];
   const clear = kind === "clear";
+  const leaveHere = !clear && canAct;
   return html`<wt-dialog
     ${trackDialog()}
     ?data-clear-dialog=${clear}
@@ -81,40 +84,40 @@ export function floorWaitingDialog(
         : nothing
     }
     <p>${t(words.body)}</p>
-    <wt-button
-      slot="footer"
-      ?data-clear-cancel=${clear}
-      ?data-move-cancel=${!clear}
-      variant=${clear ? "secondary" : "ghost"}
-      @click=${actions.close}
-    >
-      ${t("action.cancel")}
-    </wt-button>
-    ${
-      !clear && canAct
-        ? html`<wt-button
-            slot="footer"
-            data-leave-here
-            variant="secondary"
-            @click=${() => actions.leaveHere(table)}
-          >
-            ${t("floor.leave_here")}
-          </wt-button>`
-        : nothing
-    }
-    ${
-      canAct
-        ? html`<wt-button
-            slot="footer"
-            ?data-mark-cleared=${clear}
-            ?data-mark-moved=${!clear}
-            variant="primary"
-            @click=${() => actions.markWaiting(kind, table)}
-          >
-            ${t(words.action)}
-          </wt-button>`
-        : nothing
-    }
+    <wt-form-actions slot="footer" ?stacked=${leaveHere && uprightPhone}>
+      <wt-button
+        slot="cancel"
+        ?data-clear-cancel=${clear}
+        ?data-move-cancel=${!clear}
+        variant="secondary"
+        @click=${actions.close}
+      >
+        ${t("action.cancel")}
+      </wt-button>
+      ${
+        leaveHere
+          ? html`<wt-button
+              data-leave-here
+              variant="secondary"
+              @click=${() => actions.leaveHere(table)}
+            >
+              ${t("floor.leave_here")}
+            </wt-button>`
+          : nothing
+      }
+      ${
+        canAct
+          ? html`<wt-button
+              ?data-mark-cleared=${clear}
+              ?data-mark-moved=${!clear}
+              variant="primary"
+              @click=${() => actions.markWaiting(kind, table)}
+            >
+              ${t(words.action)}
+            </wt-button>`
+          : nothing
+      }
+    </wt-form-actions>
   </wt-dialog>`;
 }
 

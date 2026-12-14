@@ -12,10 +12,13 @@ import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
   cleanupWidgets,
+  expectActionsSideBySide,
   mountWidget,
+  resizeTestWindow,
   segmentedButton,
   servedMenus,
   startCounterBasket,
+  usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TabLines } from "./api/kitchen-api.js";
@@ -422,6 +425,33 @@ it("refuses a Counter order over the limit before saving or quoting it, and its 
   expect(dialog(el)).toBeNull();
   expect(api.parkOrder).not.toHaveBeenCalled();
 });
+
+it.each([390, 1024])(
+  "the Counter's Hold window draws Cancel at its left and Hold at its right, both 52 px tall with 16 px labels (%i px wide)",
+  async (width) => {
+    await usePhoneFont();
+    await resizeTestWindow(width, 844);
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.loadFrom("large", [{ product, quantity: "1" }]);
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".hold")!);
+    await flush(el);
+    const row = tender.shadowRoot!.querySelector('wt-dialog wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(
+      () => expectActionsSideBySide(row, [t("action.cancel"), t("action.hold")]),
+      5_000,
+    );
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector(".cancel"));
+    for (const button of row.querySelectorAll("wt-button"))
+      expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+  },
+);
 
 it.each([undefined, "F1/7"])(
   "a placed Counter bill offers parts only before invoicing (%s)",

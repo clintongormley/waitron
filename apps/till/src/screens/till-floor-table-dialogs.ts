@@ -1,4 +1,4 @@
-import { inNumberOrder, type FloorMapTable } from "@waitron/ui";
+import { inNumberOrder, MediaQueryController, type FloorMapTable } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -26,6 +26,7 @@ import type {
   TodayNameDetail,
   TodayNameRefusal,
 } from "../widgets/today-name-dialog.js";
+import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
 import { floorWaitingDialog } from "./floor-list-cards.js";
 import {
   floorSeatDialog,
@@ -87,7 +88,11 @@ interface FloorTableDialogsOptions {
 }
 
 export class FloorTableDialogs {
-  constructor(private readonly options: FloorTableDialogsOptions) {}
+  readonly #uprightPhone: MediaQueryController;
+
+  constructor(private readonly options: FloorTableDialogsOptions) {
+    this.#uprightPhone = new MediaQueryController(options.host, UPRIGHT_PHONE);
+  }
 
   openTable(
     table: TableState,
@@ -402,6 +407,7 @@ export class FloorTableDialogs {
         leaveHere: (table) => this.leaveHere(table),
         markWaiting: (action, table) => this.markWaiting(action, table),
       },
+      this.#uprightPhone.matches,
     );
   }
 

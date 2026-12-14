@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { currentHelpMode, setHelpMode, type WtHelpTooltip, type WtModal } from "@waitron/ui";
 import {
   cleanupWidgets,
+  expectLoneActionAtLeft,
   mountWidget,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
+  usePhoneFont,
   servedMenus,
   showCounterMenu,
   startCounterBasket,
@@ -89,7 +94,7 @@ describe("the guide sheet", () => {
     expect(dialog.width).toBeGreaterThan(innerWidth * 0.9);
     expect(dialog.height).toBeGreaterThan(innerHeight * 0.9);
     expect(frame.getBoundingClientRect().height).toBeGreaterThan(innerHeight / 2);
-    const close = sheet.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="footer"]')!;
+    const close = sheet.shadowRoot!.querySelector<HTMLElement>('[slot="footer"] wt-button')!;
     expect(close.textContent!.trim()).toBe(helpEn["help.guide_close"]);
   });
 
@@ -113,7 +118,7 @@ describe("the guide sheet", () => {
   it("Close and Escape close it and tell the shell", async () => {
     const sheet = await mountSheet();
     let done = closed(sheet);
-    const button = sheet.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="footer"]')!;
+    const button = sheet.shadowRoot!.querySelector<HTMLElement>('[slot="footer"] wt-button')!;
     await userEvent.click(button.shadowRoot!.querySelector("button")!);
     const event = await done;
     expect(event.bubbles && event.composed).toBe(true);
@@ -197,7 +202,7 @@ describe("the guide sheet", () => {
 
       if (ending === "Close") {
         const closes = recordCloses(sheet);
-        const button = sheet.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="footer"]')!;
+        const button = sheet.shadowRoot!.querySelector<HTMLElement>('[slot="footer"] wt-button')!;
         await userEvent.click(button.shadowRoot!.querySelector("button")!);
         await vi.waitFor(() => expect(closes).toHaveLength(1));
       } else if (ending === "its address is cleared") {
@@ -287,7 +292,7 @@ describe("a guide link on the till", () => {
     const { el, badge } = await mountShellWithBadge("en");
     const { sheet } = await openGuide(el, badge);
     const done = closed(sheet);
-    const button = sheet.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="footer"]')!;
+    const button = sheet.shadowRoot!.querySelector<HTMLElement>('[slot="footer"] wt-button')!;
     await userEvent.click(button.shadowRoot!.querySelector("button")!);
     await done;
     await el.updateComplete;
@@ -517,3 +522,22 @@ describe("reading the guide and the idle logout", () => {
     },
   );
 });
+
+it.each([390, 1024])(
+  "puts the guide's lone Cerrar at the window's left on the shared row, at %i px",
+  async (width) => {
+    onTestFinished(resetPage);
+    onTestFinished(() => setLocale("en"));
+    await usePhoneFont();
+    await pageAt(width, 844);
+    const el = await mountSheet();
+    setLocale("es");
+    el.requestUpdate();
+    await el.updateComplete;
+    sizeActionsAsTheTill(el);
+    const row = el.shadowRoot!.querySelector('wt-form-actions[slot="footer"]')!;
+    expect(row).not.toBeNull();
+    await vi.waitFor(() => expectLoneActionAtLeft(row, helpEs["help.guide_close"]), 5_000);
+    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+  },
+);

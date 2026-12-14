@@ -105,7 +105,7 @@ async function closeSheet(el: TillShell, sheet: TillGuideSheet): Promise<void> {
   const closed = new Promise((resolve) =>
     sheet.addEventListener("guide-close", resolve, { once: true }),
   );
-  const close = sheet.shadowRoot!.querySelector<Lit>('wt-button[slot="footer"]')!;
+  const close = sheet.shadowRoot!.querySelector<Lit>('[slot="footer"] wt-button')!;
   await userEvent.click(inner(close));
   await closed;
   await el.updateComplete;

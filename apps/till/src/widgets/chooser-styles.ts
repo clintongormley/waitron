@@ -3,6 +3,10 @@ import { css, unsafeCSS } from "lit";
 /** The till's phone width. */
 export const PHONE_WIDTH = "(max-width: 40rem)";
 
+/** A phone held upright: for a window whose buttons, stacked on a phone held sideways, would
+ * cover the text above them. */
+export const UPRIGHT_PHONE = `${PHONE_WIDTH} and (orientation: portrait)`;
+
 export const POS_WIDE = "(min-width: 800px)";
 
 /** A phone on its side. */

@@ -4,6 +4,7 @@ import { baseStyles, draftScopeFor, saveActionState } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type { Station } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
@@ -225,21 +226,22 @@ export class TillStationChoiceDialog extends LitElement {
               : html`<p class="refusal" role="alert">${this.#refusal()}</p>`
           }
         </div>
-        <wt-button slot="footer" data-cancel variant="secondary" @click=${() => this.#cancel()}>
-          ${t("action.cancel")}
-        </wt-button>
-        <wt-button
-          slot="footer"
-          data-submit
-          variant=${moving ? "secondary" : saveAction.variant}
-          ?disabled=${
-            this.busy ||
-            (moving ? choice === null || choice === this.currentStationId : saveAction.unchanged)
-          }
-          @click=${() => this.#submit()}
-        >
-          ${t(moving ? "move_station.move" : "move_station.save")}
-        </wt-button>
+        <wt-form-actions slot="footer">
+          <wt-button slot="cancel" data-cancel variant="secondary" @click=${() => this.#cancel()}>
+            ${t("action.cancel")}
+          </wt-button>
+          <wt-button
+            data-submit
+            variant=${moving ? "secondary" : saveAction.variant}
+            ?disabled=${
+              this.busy ||
+              (moving ? choice === null || choice === this.currentStationId : saveAction.unchanged)
+            }
+            @click=${() => this.#submit()}
+          >
+            ${t(moving ? "move_station.move" : "move_station.save")}
+          </wt-button>
+        </wt-form-actions>
       </wt-dialog>
     `;
   }

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { formatBoxTime } from "../box-time-format.js";
 import { baseStyles } from "../base-styles.js";
+import { choicesBesideClose } from "../choices-beside-close.js";
 import { MediaQueryController } from "../media-query-controller.js";
 import { boxTimeWord, type BoxTimeWord } from "../i18n/box-time.js";
 import "./wt-button.js";
@@ -66,11 +67,8 @@ export class WtBoxTimeDialog extends LitElement {
       wt-button[slot="cancel"] {
         text-wrap: nowrap;
       }
-      /* The empty Cancel place leaves one gap before it. */
-      wt-form-actions:not([stacked]) wt-button[data-box-time="close"]:not([slot]) {
-        margin-inline: calc(-1 * var(--wt-space-2)) auto;
-      }
     `,
+    choicesBesideClose('wt-button[data-box-time="close"]'),
   ];
 
   // Upright only: on a small phone held sideways a stack covers the times above it.

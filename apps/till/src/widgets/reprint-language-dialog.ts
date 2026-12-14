@@ -6,6 +6,7 @@ import { baseStyles } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 export interface ReprintLanguageDetail {
@@ -89,22 +90,19 @@ export class TillReprintLanguageDialog extends LitElement {
           )}
         </div>
       </fieldset>
-      <wt-button
-        slot="footer"
-        data-reprint-cancel
-        variant="secondary"
-        @click=${() => this.#cancel()}
-      >
-        ${t("action.cancel")}
-      </wt-button>
-      <wt-button
-        slot="footer"
-        data-reprint-confirm
-        variant="primary"
-        @click=${() => this.#confirm()}
-      >
-        ${t(reprint ? "action.reprint" : "action.choose")}
-      </wt-button>
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          data-reprint-cancel
+          variant="secondary"
+          @click=${() => this.#cancel()}
+        >
+          ${t("action.cancel")}
+        </wt-button>
+        <wt-button data-reprint-confirm variant="primary" @click=${() => this.#confirm()}>
+          ${t(reprint ? "action.reprint" : "action.choose")}
+        </wt-button>
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

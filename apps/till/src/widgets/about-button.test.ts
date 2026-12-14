@@ -100,7 +100,7 @@ it("a read that answers after the sheet closed heads nothing", async () => {
   const closed = new Promise((resolve) =>
     sheet.addEventListener("guide-close", resolve, { once: true }),
   );
-  await userEvent.click(inner(sheet.shadowRoot!.querySelector<Lit>('wt-button[slot="footer"]')!));
+  await userEvent.click(inner(sheet.shadowRoot!.querySelector<Lit>('[slot="footer"] wt-button')!));
   await closed;
   answerAbout(true);
   await frame();
@@ -114,7 +114,7 @@ it.each([
   [
     "Close",
     (sheet: TillGuideSheet) =>
-      userEvent.click(inner(sheet.shadowRoot!.querySelector<Lit>('wt-button[slot="footer"]')!)),
+      userEvent.click(inner(sheet.shadowRoot!.querySelector<Lit>('[slot="footer"] wt-button')!)),
   ],
   ["Escape", () => userEvent.keyboard("{Escape}")],
 ] as const)(
