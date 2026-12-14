@@ -4735,17 +4735,13 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
       expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
-      expect(dialog(el)).not.toBeNull();
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"]:checked')!.value,
-      ).toBe("contribution");
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"][value="items"]')!
-          .disabled,
-      ).toBe(true);
-      expect(text(dialog(el)!.shadowRoot!.querySelector("[data-pay-items-reason]"))).toBe(
-        t("bill_pay.items_barred_found"),
-      );
+      expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+      expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "25.00");
+      emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
+      await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')?.disabled).toBe(true);
+      expect(text(inDialog(el, "[data-pay-items-reason]"))).toBe(t("bill_pay.items_barred_found"));
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "25.00");
       await takeCash(el, { tendered: "30" });
 
       expect(takeBillPayment).toHaveBeenCalledOnce();
@@ -4829,9 +4825,13 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
           balanceOf({ status: "placed", total: "30.00", received: "5.00", outstanding: "25.00" }),
         ),
     });
-    expect(dialog(el)).not.toBeNull();
-    await type(el, "tendered", "25");
-    await press(el, "[data-pay-continue]");
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    await reviewAmount(el);
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe(codeMessage("draft.out_of_date"));
+    expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
+    await press(el, "[data-quiet-pay-cash]");
 
     expect(api.previewBillPayment).not.toHaveBeenCalled();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
@@ -5523,7 +5523,8 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
     await flush(el);
-    expect(dialog(el)?.quiet).toBe(false);
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-amount-remainder] strong"))).toBe(money("70.00"));
     return el;
   }
 
@@ -5909,7 +5910,10 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     expect(api.pay).toHaveBeenCalledOnce();
     expect(dialog(el)).not.toBeNull();
-    expect(shownBalance(el)).toEqual(balanceShows("120.00", "50.00", "70.00"));
+    expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
+      "subtitle",
+      expect.stringContaining(money("70.00")),
+    );
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("120.00"));
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("50.00"));
     expect(payRest(el)).not.toBeNull();

@@ -629,6 +629,10 @@ Set `back-disabled` while the editor is saving. The `action` slot holds a named 
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 
+Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
+Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
+payer’s receipt choice. Keep the **Pay** review and Back actions in the caller.
+
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one
 that does not fit unless `--wt-foot-actions-wrap` is `nowrap`. Each button's words are balanced

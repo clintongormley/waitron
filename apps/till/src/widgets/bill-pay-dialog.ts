@@ -581,6 +581,15 @@ export class TillBillPayDialog extends LitElement {
         this.method = offered[0] ?? "card";
     } else if (changed.has("takesCash")) this.method = this.takesCash ? "cash" : "card";
     if (changed.has("amount")) this.typedAmountValue = this.amount;
+    if (
+      changed.has("way") &&
+      this.quiet &&
+      this.counter &&
+      this.way === "contribution" &&
+      this.asked === null &&
+      !this.busy
+    )
+      this.#openAmount(this.amount);
     if (!this.quiet && changed.has("asked") && this.asked === null) this.ownReceipt = null;
     const reviewingItems = this.itemsReview && (this.#opening || this.showsRefundAcknowledgment);
     const billBefore = (changed.get("balance") as BillBalance | null | undefined)?.workingOrderId;
@@ -1019,7 +1028,9 @@ export class TillBillPayDialog extends LitElement {
       !this.scanning &&
       !this.nextOffered &&
       !this.confirmationLocked &&
-      (this.taken === null || (this.#leftTaken && this.#splitsOnScreen)) &&
+      (this.taken === null ||
+        (this.#leftTaken &&
+          (this.#splitsOnScreen || paidContribution(this.balance, this.taken) !== undefined))) &&
       this.preview === null &&
       !this.askingSecondCard
     );
@@ -1497,9 +1508,9 @@ export class TillBillPayDialog extends LitElement {
     else this.#openAmount();
   }
 
-  #openAmount(): void {
+  #openAmount(value = ""): void {
     this.#chooseWay("contribution");
-    this.typedAmountValue = "";
+    this.typedAmountValue = value;
     this.ownReceipt = false;
     this.amountStep = "amount";
     this.quietTip = false;
@@ -1652,10 +1663,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #paidContribution() {
-    return this.#splitsOnScreen &&
-      this.chosenWay === "contribution" &&
-      this.showsTaken &&
-      this.#owing()
+    return this.quiet && this.chosenWay === "contribution" && this.showsTaken && this.#owing()
       ? paidContribution(this.balance, this.taken)
       : undefined;
   }

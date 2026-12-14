@@ -467,7 +467,7 @@ async function takeawaySetMenuOnCounter(
   }
   /** Pays €4 in cash and reports the receipt choice Pay offered for that contribution. */
   async function toTakePart(): Promise<string | null> {
-    await choosePayWay(el, "contribution");
+    if (inDialog(el, "[data-amount-pay]") === null) await choosePayWay(el, "contribution");
     await type(el, "amount", "4");
     const choice = (section: string) =>
       dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
@@ -662,7 +662,8 @@ it.each([undefined, "F1/7"])(
     emit(counter(), "collect-card", {});
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flushCounter(el);
-    expect(dialog(el)!.quiet).toBe(false);
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "9.00");
     expect((await toTakePart()) !== null).toBe(invoiceNumber === undefined);
   },
 );

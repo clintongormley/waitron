@@ -299,12 +299,21 @@ it("persists the first Counter payment before opening the window, then offers th
       balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
     ),
     previewBillPayment: vi.fn().mockResolvedValue(cash("10.00", "10.00")),
-    takeBillPayment: vi.fn(async () =>
-      takenOf(
-        { applied: "10.00", tendered: "20.00", change: "10.00" },
-        { workingOrderId: id, total: "30.00", received: "10.00", outstanding: "20.00" },
-      ),
-    ),
+    takeBillPayment: vi.fn(async () => {
+      const payment = paymentOf({
+        kind: "contribution",
+        applied: "10.00",
+        tendered: "20.00",
+        change: "10.00",
+      });
+      return takenOf(payment, {
+        workingOrderId: id,
+        total: "30.00",
+        received: "10.00",
+        outstanding: "20.00",
+        payments: [payment],
+      });
+    }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
@@ -370,9 +379,10 @@ it("persists the first Counter payment before opening the window, then offers th
     submissionId: expect.any(String),
   });
   expect(dialog(el)!.balance).toMatchObject({ received: "10.00", outstanding: "20.00" });
-  expect(dialog(el)!.shadowRoot!.querySelector("[data-pay-taken]")?.textContent).toContain("10.00");
-  expect(dialog(el)!.shadowRoot!.querySelector('[name="method"][value="cash"]')).not.toBeNull();
-  expect(dialog(el)!.shadowRoot!.querySelector('[name="method"][value="card"]')).not.toBeNull();
+  const paid = inDialog(el, "till-paid-screen");
+  expect(paid).toMatchObject({ heading: "Paid", sentence: `${money("10.00")} in cash` });
+  expect(paid?.next).toBe(`Pay the rest\u00a0· ${money("20.00")}`);
+  expect(paid?.payRest).toBe("Another amount");
   vi.mocked(api.previewBillPayment).mockResolvedValue(cash("20.00", "0.00"));
   vi.mocked(api.takeBillPayment).mockResolvedValue(
     takenOf(
@@ -387,11 +397,13 @@ it("persists the first Counter payment before opening the window, then offers th
       invoiceOf("30.00"),
     ),
   );
+  paid!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+  await flush(el);
+  expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
   await type(el, "amount", "20");
   await type(el, "tendered", "20");
-  await press(el, "[data-pay-continue]");
   expect(inDialog(el, '[name="guests"]')).toBeNull();
-  await press(el, "[data-pay-confirm]");
+  await takeBillPaymentFromDialog(el);
   const finalPayment = vi.mocked(api.takeBillPayment).mock.calls[1]![1];
   expect(finalPayment).toMatchObject({ amount: "20" });
   expect(finalPayment).not.toHaveProperty("guestCount");
@@ -1703,11 +1715,11 @@ it("hands over a Ready order only after cash and card together pay the full amou
   await type(el, "amount", "10");
   await type(el, "tendered", "10");
   await takeBillPaymentFromDialog(el);
-  await expect.poll(() => inDialog(el, "[data-pay-taken]")).not.toBeNull();
+  await expect.poll(() => inDialog(el, "till-paid-screen")).toBeVisible();
   expect(dialog(el)?.balance?.outstanding).toBe("25.00");
   expect(api.markCollected).not.toHaveBeenCalled();
+  await press(el, "[data-pay-rest]");
   await type(el, "amount", "25");
-  inDialog(el, 'input[name="method"][value="card"]')!.click();
   await takeBillPaymentFromDialog(el);
   await press(el, "[data-demo-reader-captured]");
   expect(vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request.method)).toEqual([
@@ -3332,17 +3344,23 @@ it("docked handheld Back from Take the next returns to the remaining Counter bal
 });
 
 it("acknowledgment Back keeps Take the next open at the docked Counter", async () => {
-  const payment = paymentOf({ id: "counter-cash", applied: "2.00", tendered: "2.00" });
+  const payment = paymentOf({
+    id: "counter-cash",
+    kind: "share",
+    shareOf: 5,
+    applied: "7.00",
+    tendered: "7.00",
+  });
   const { el, api, payPath, acknowledgment, open, expectLinkFocused } = await counterPayWithRefund(
     "docked handheld",
     {
-      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("7.00", "0.00")),
       takeBillPayment: vi.fn(async () => {
         const previous = await api.getBillBalance("placed-order");
         const balance = {
           ...previous,
-          received: "2.00",
-          outstanding: "33.00",
+          received: "7.00",
+          outstanding: "28.00",
           payments: [...previous.payments, payment],
         };
         vi.mocked(api.getBillBalance).mockResolvedValue(balance);
@@ -3350,9 +3368,8 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
       }),
     },
   );
-  await choosePayWay(el, "contribution");
-  await type(el, "amount", "2");
-  await type(el, "tendered", "2");
+  await splitAmong(el, 5);
+  await type(el, "tendered", "7");
   await takeBillPaymentFromDialog(el);
   const paidPath = payPath.replace(/pay$/, "paid");
   await expect.poll(() => location.pathname).toBe(paidPath);
@@ -3362,7 +3379,7 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
   await expect.poll(() => location.pathname).toBe(paidPath);
   await expect.poll(acknowledgment).toBeNull();
   expect(inDialog(el, "[data-pay-next]")).toBeVisible();
-  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  expect(dialog(el)?.balance?.outstanding).toBe("28.00");
   await expectLinkFocused();
 
   const replace = vi.spyOn(history, "replaceState");
@@ -3376,7 +3393,7 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
   history.back();
   await expect.poll(() => location.pathname).toBe(payPath);
   await expect.poll(() => inDialog(el, "[data-pay-next]")).toBeNull();
-  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  expect(dialog(el)?.balance?.outstanding).toBe("28.00");
   expect(api.takeBillPayment).toHaveBeenCalledOnce();
 });
 

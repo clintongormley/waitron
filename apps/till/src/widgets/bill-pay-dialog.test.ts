@@ -570,13 +570,14 @@ it.each([
     takesManualCard: true,
   });
   const confirmed = capture(el, "bill-pay-confirm");
-  await showCardQuote(el, "30.00");
-  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
+  const receiptBar = "[data-amount-receipt] wt-segmented-control";
   expect(segmentedButton(root(el), receiptBar, "part")?.getAttribute("aria-checked")).toBe("true");
   if (separate) {
     segmentedButton(root(el), receiptBar, "separate")!.click();
     await el.updateComplete;
   }
+  await click(el, "[data-amount-continue]");
+  await showCardQuote(el, "30.00");
   await click(el, "[data-quiet-pay-manual]");
   expect(button(el, "[data-pay-continue]").disabled).toBe(false);
   await click(el, "[data-pay-continue]");
@@ -598,8 +599,11 @@ it("explains why recording waits when the bill now needs a receipt choice", asyn
     ownReceiptOffered: true,
     takesManualCard: true,
   });
+  await click(el, "[data-amount-continue]");
   await showCardQuote(el, "120.00");
   await click(el, "[data-quiet-pay-manual]");
+  el.ownReceipt = null;
+  await el.updateComplete;
   expect(button(el, "[data-pay-continue]").disabled).toBe(false);
   el.balance = balanceOf({ total: "130.00", outstanding: "130.00" });
   await el.updateComplete;

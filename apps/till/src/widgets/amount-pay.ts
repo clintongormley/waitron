@@ -11,12 +11,14 @@ import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   amountEntry,
   centeredAmountEntryStyles,
+  keypadAmountEntryStyles,
   typedAmountEntryStyles,
 } from "./till-amount-entry.js";
 
 export const amountPayStyles = css`
   ${centeredAmountEntryStyles}
   ${typedAmountEntryStyles}
+  ${keypadAmountEntryStyles(".amount-pay")}
 
   .amount-pay {
     --wt-amount-pay-text: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);

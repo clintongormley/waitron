@@ -150,6 +150,19 @@ async function openAmount(el: TillBillPayDialog) {
   expect(text(find(el, "[data-amount-pay]"))).toContain("How much is this guest paying?");
 }
 
+it("shows the amount field as the typing target without outlining the whole keypad", async () => {
+  const el = await mount();
+  await openAmount(el);
+  const keypad = find(el, "till-numeric-pad")!;
+  const keys = keypad.shadowRoot!.querySelector<HTMLElement>("[part=pad]")!;
+  keypad.focus();
+  await userEvent.keyboard("12");
+  await el.updateComplete;
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
+  expect(keys.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(keys).outlineStyle).toBe("none");
+});
+
 it.each([false, true])(
   "carries the Table amount's receipt choice into cash payment (%s)",
   async (own) => {

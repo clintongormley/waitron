@@ -53,9 +53,9 @@ export interface BillPaying extends PayingOrder {
   busy: boolean;
 }
 
-/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
+/** Pay uses its full-screen view for the Counter's amount step even when opened away from its order. */
 export function quietPayOf(open: BillPaying): boolean {
-  return open.surface === "table" || open.counterPayPanel === true;
+  return open.surface === "table" || open.counterPayPanel === true || open.way === "contribution";
 }
 
 type ZeroTender = Pick<Parameters<TillApi["closeZeroBill"]>[1], "method" | "entry">;
