@@ -1340,9 +1340,13 @@ under its details. The button uses the cell’s bottom padding for its 44 px tap
 `disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
 action and uses the same expand and collapse state. Products Tree and Floor plans use
 `phoneJoinedRowInset` from `wt-data-table-phone-row.ts` to indent details below their parent rows.
-Floor plans uses `isPhoneRowWidth` to choose between its phone table and grid, and caps the phone table
-with `PHONE_ROW_MAX_WIDTH` so it keeps its controls until the grid replaces it. When the whole row toggles or the row has no
-children to show, the count is text.
+When the whole row toggles or the row has no children to show, the count is text.
+
+Use `PhoneRowLayout` when the screen draws a different component at each width, as in Floor plans,
+Bookings and Purchases. Add `phoneRowLayoutProbe` to the screen and include `phoneRowLayoutStyles`.
+Wait for `narrow` to be defined before drawing the list. Add `phone-row-table` to the phone table so it
+keeps its controls during the switch. Give the controller a callback that finds a focusable target
+from the previously focused element. Return a target when the switch removes that element.
 Headings remain accessible and appear when focused. The search field indicates focus with its own border. Filters, search, sort and saved column choices still use the table’s regular columns. The column chooser
 appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
 table while retaining its search, sort, filters and column choices. The fixed phone summary keeps

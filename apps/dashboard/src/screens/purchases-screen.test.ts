@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -63,6 +63,22 @@ async function flush(el: PurchasesScreen): Promise<void> {
 
 const list = (el: PurchasesScreen): PurchaseList | null =>
   el.shadowRoot!.querySelector("dashboard-purchase-list");
+it("returns list focus to Add purchase when the invoice cards become phone rows", async () => {
+  const { el, host } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+    api: stubApi(),
+  });
+  await expect
+    .poll(() => list(el)?.shadowRoot?.querySelector("[data-test=edit-pi-1]"))
+    .toBeTruthy();
+  const button = list(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+  button.focus();
+  expect(list(el)!.shadowRoot!.activeElement).toBe(button);
+
+  host.style.inlineSize = "390px";
+  await expect.poll(() => list(el)?.shadowRoot?.querySelector("wt-data-table")).toBeTruthy();
+  expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-purchase");
+});
+
 const form = (el: PurchasesScreen): PurchaseForm =>
   el.shadowRoot!.querySelector("dashboard-purchase-form")!;
 
@@ -1037,7 +1053,8 @@ it.each(["connection.failed", "server.internal"])(
 );
 
 let previousLocale: string;
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   previousLocale = currentLocale();
   setLocale("es-ES");
 });

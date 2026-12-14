@@ -1,11 +1,18 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { baseStyles, rowActionTail } from "@waitron/ui";
+import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
+import "@waitron/ui/src/components/wt-data-table.js";
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  type PhoneRowSummary,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { phoneRowLayoutStyles } from "@waitron/ui/src/phone-row-layout.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
@@ -14,6 +21,7 @@ import type { PurchaseInvoice } from "../api/reporting-api.js";
 export class PurchaseList extends LitElement {
   static override styles = [
     baseStyles,
+    phoneRowLayoutStyles,
     css`
       :host {
         display: block;
@@ -67,6 +75,62 @@ export class PurchaseList extends LitElement {
   ];
 
   @property({ attribute: false }) invoices: PurchaseInvoice[] = [];
+  @property({ type: Boolean }) narrow = false;
+
+  #regime(inv: PurchaseInvoice) {
+    return html`<wt-lozenge tone="neutral" wrap data-test="regime" data-regime=${inv.regime}
+      >${regimeName(inv.regime)}</wt-lozenge
+    >`;
+  }
+
+  #phoneList() {
+    const columns: DataTableColumn<PurchaseInvoice>[] = [
+      { key: "supplier", label: t("purchase.supplier_name"), cell: (inv) => inv.supplierName },
+      {
+        key: "actions",
+        label: t("purchase.actions"),
+        pinned: "end",
+        cell: (inv) =>
+          html`<wt-row-actions
+            align="end"
+            label=${`${t("purchase.actions")}: ${inv.supplierInvoiceNumber}`}
+          >
+            <wt-button
+              icon="menu-edit"
+              data-test=${`edit-${inv.id}`}
+              @click=${() => this.#emit("edit-purchase", inv.id)}
+              >${t("action.edit_dialog")}</wt-button
+            >
+            ${rowActionTail(true, [
+              html`<wt-button
+                icon="menu-delete"
+                variant="danger"
+                data-test=${`delete-${inv.id}`}
+                @click=${() => this.#emit("delete-purchase", inv.id)}
+                >${t("action.delete_dialog")}</wt-button
+              >`,
+            ])}
+          </wt-row-actions>`,
+      },
+    ];
+    const locale = currentLocale();
+    const phoneRow: PhoneRowSummary<PurchaseInvoice> = (inv) => ({
+      title: inv.supplierName,
+      end: formatMoney(inv.total, locale),
+      detail: phoneRowJoined(
+        [inv.supplierInvoiceNumber, formatAbsoluteDate(inv.receivedOn, locale), this.#regime(inv)],
+        " · ",
+      ),
+    });
+    return html`<wt-data-table
+      class="phone-row-table"
+      aria-label=${t("purchase.title")}
+      .rows=${this.invoices}
+      .columns=${columns}
+      .phoneRow=${phoneRow}
+      .rowKey=${(inv: PurchaseInvoice) => inv.id}
+    ></wt-data-table>`;
+  }
 
   #emit(name: "edit-purchase" | "delete-purchase", id: string): void {
     this.dispatchEvent(
@@ -85,6 +149,7 @@ export class PurchaseList extends LitElement {
   }
 
   override render() {
+    if (this.narrow) return this.#phoneList();
     const editLabel = t("action.edit");
     const deleteLabel = t("purchase.delete");
     return html`
@@ -99,11 +164,11 @@ export class PurchaseList extends LitElement {
                   <span class="supplier">${inv.supplierName}</span>
                   <span class="meta">
                     <span class="number">${inv.supplierInvoiceNumber}</span>
-                    <span class="received">${inv.receivedOn}</span>
-                    <span class="total">${formatMoney(inv.total, currentLocale())}</span>
-                    <wt-lozenge tone="neutral" wrap data-test="regime" data-regime=${inv.regime}
-                      >${regimeName(inv.regime)}</wt-lozenge
+                    <span class="received"
+                      >${formatAbsoluteDate(inv.receivedOn, currentLocale())}</span
                     >
+                    <span class="total">${formatMoney(inv.total, currentLocale())}</span>
+                    ${this.#regime(inv)}
                   </span>
                 </div>
                 <div class="controls">

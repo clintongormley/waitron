@@ -58,7 +58,8 @@ reserva el personal descuenta el pago de la cuenta de la mesa en lugar de volver
 ([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
-En **Reservas**, busca la reserva y elige **Registrar un pago**. Solo admite un pago una reserva que sigue
+En **Reservas**, busca la reserva y elige **Registrar un pago**. En el móvil, abre el menú de la fila
+y elige **Registrar un pago…**. Solo admite un pago una reserva que sigue
 reservada, es decir, que no está sentada, cancelada ni no presentada. Introduce el **Importe** y, en **Recibido el**, el día
 en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Ticket**, o **Factura completa**
 con el nombre, el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
@@ -71,8 +72,9 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva lista cada pago con su número de factura, su importe y su fecha. **Enviar por correo** junto a un
-pago envía su ticket o factura a la dirección que indiques.
+La reserva lista cada pago con su número de factura, su importe y su fecha. Elige **Enviar por
+correo** para enviar el ticket o la factura a la dirección que indiques. En el móvil, elige el
+documento por su número en el menú de la fila.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 

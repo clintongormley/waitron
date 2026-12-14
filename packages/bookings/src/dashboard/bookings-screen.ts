@@ -3,7 +3,7 @@ import { subscribeLocale, QueryController } from "@waitron/dashboard-kit";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
+import { ChangeObserver, baseStyles, pageTitleStyles, rowActionTail } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -16,6 +16,17 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-data-table.js";
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  type PhoneRowSummary,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  PhoneRowLayout,
+  phoneRowLayoutProbe,
+  phoneRowLayoutStyles,
+} from "@waitron/ui/src/phone-row-layout.js";
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
@@ -67,7 +78,9 @@ function paymentLine(payment: BookingPayment): TemplateResult {
   const pieces = t("payment.line").split(/(\{\w+\})/);
   return html`${pieces.map((piece) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-    return name === undefined ? piece : html`<span class="whole">${parts[name]}</span>`;
+    return name === undefined
+      ? piece
+      : html`<span class="whole" part="booking-payment-word">${parts[name]}</span>`;
   })}`;
 }
 
@@ -76,6 +89,7 @@ export class BookingsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    phoneRowLayoutStyles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
     css`
@@ -135,6 +149,16 @@ export class BookingsScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
         flex-wrap: wrap;
+      }
+      wt-data-table::part(booking-payment-line) {
+        display: block;
+      }
+      wt-data-table::part(booking-payment-word) {
+        white-space: nowrap;
+      }
+      .phone-seat-prompt {
+        display: grid;
+        gap: var(--wt-space-2);
       }
       .seat-prompt {
         display: flex;
@@ -200,6 +224,9 @@ export class BookingsScreen extends LitElement {
   @state() private formOpen = false;
   /** Null for a create. */
   @state() private editingBooking: Booking | null = null;
+  readonly #layout = new PhoneRowLayout(this, (focused) =>
+    focused.closest(".list") ? this.renderRoot.querySelector("h1") : null,
+  );
   @state() private seatingId: string | null = null;
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
@@ -423,6 +450,14 @@ export class BookingsScreen extends LitElement {
     this.#showError(null);
     this.seatingId = b.id;
     this.seatTableId = this.tables[0]!.id;
+    if (this.#layout.narrow)
+      void this.updateComplete.then(async () => {
+        const picker = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          "wt-combobox[name=seat-table]",
+        );
+        await picker?.updateComplete;
+        if (this.seatingId === b.id) picker?.focus({ preventScroll: true });
+      });
   }
 
   /** An open picker never confirms a table the list no longer offers. */
@@ -615,56 +650,148 @@ export class BookingsScreen extends LitElement {
     return nothing;
   }
 
-  #renderTable(b: Booking): TemplateResult | typeof nothing {
+  #tableText(b: Booking): string {
     const label = b.tableName;
-    if (label === null || label === "") return nothing;
-    return html`<span class="table" data-test="row-table"
-      >${t("booking.row_table").replace("{label}", () => label)}</span
-    >`;
+    return label ? t("booking.row_table").replace("{label}", () => label) : "";
+  }
+
+  #phoneActions(b: Booking): TemplateResult | typeof nothing {
+    if (b.status !== "booked" && b.status !== "seated" && b.payments.length === 0) return nothing;
+    return html`<wt-row-actions align="end" label=${`${t("booking.actions")}: ${b.contactName}`}>
+      ${
+        b.status === "booked"
+          ? html`<wt-button
+                icon="menu-clock-in"
+                data-test=${`seat-${b.id}`}
+                @click=${() => this.#onSeatClick(b)}
+                >${t("booking.seat")}</wt-button
+              >
+              <wt-button icon="menu-cash" @click=${() => this.#openPayment(b)}
+                >${t("payment.record")}…</wt-button
+              >
+              <wt-button
+                icon="menu-guests"
+                @click=${() => void this.#lifecycle((id) => this.api.markNoShow(id), b.id)}
+                >${t("booking.no_show")}</wt-button
+              >
+              <wt-button icon="menu-edit" @click=${() => this.#onEdit(b.id)}
+                >${t("action.edit")}…</wt-button
+              >`
+          : b.status === "seated"
+            ? html`<wt-button
+                icon="menu-finish"
+                @click=${() => void this.#lifecycle((id) => this.api.completeBooking(id), b.id)}
+                >${t("booking.complete")}</wt-button
+              >`
+            : nothing
+      }
+      ${b.payments.map(
+        (payment) =>
+          html`<wt-button icon="menu-resend" @click=${() => this.#openEmail(b.id, payment)}
+            >${emailHeading(payment)}…</wt-button
+          >`,
+      )}
+      ${
+        b.status === "booked"
+          ? rowActionTail(true, [
+              html`<wt-button
+                icon="menu-remove"
+                variant="danger"
+                @click=${() => void this.#lifecycle((id) => this.api.cancelBooking(id), b.id)}
+                >${t("booking.cancel")}</wt-button
+              >`,
+            ])
+          : nothing
+      }
+    </wt-row-actions>`;
+  }
+
+  #phoneList(bookings: Booking[]): TemplateResult {
+    const columns: DataTableColumn<Booking>[] = [
+      { key: "name", label: t("booking.contact_name"), cell: (b) => b.contactName },
+      {
+        key: "actions",
+        label: t("booking.actions"),
+        pinned: "end",
+        cell: (b) => this.#phoneActions(b),
+      },
+    ];
+    const phoneRow: PhoneRowSummary<Booking> = (b) => ({
+      title: b.contactName,
+      end: bookingStatusName(b.status),
+      detail: html`${phoneRowJoined(
+        [
+          b.bookingTime.slice(0, 5),
+          b.partySize === 1
+            ? t("booking.one_guest")
+            : t("booking.guests").replace("{count}", String(b.partySize)),
+          this.#tableText(b),
+        ],
+        " · ",
+      )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment)}</span>`)}`,
+    });
+    const seating = bookings.find((b) => b.id === this.seatingId);
+    return html`<wt-data-table
+        class="phone-row-table"
+        aria-label=${t("booking.title")}
+        .rows=${bookings}
+        .columns=${columns}
+        .phoneRow=${phoneRow}
+        .rowKey=${(b: Booking) => b.id}
+      ></wt-data-table>
+      ${
+        seating
+          ? html`<wt-card class="phone-seat-prompt">
+              <strong
+                >${t("booking.seat_name").replace("{name}", () => seating.contactName)}</strong
+              >
+              ${this.#seatPrompt(seating.id)}
+            </wt-card>`
+          : nothing
+      }`;
   }
 
   #renderRow(b: Booking): TemplateResult {
-    const arming = this.seatingId === b.id;
+    const table = this.#tableText(b);
     return html`<wt-card data-test="row">
       <div class="row">
         <div class="details">
           <span class="time" data-test="row-time">${b.bookingTime.slice(0, 5)}</span>
           <span class="name" data-test="row-name">${b.contactName}</span>
           <span class="party" data-test="row-party">${b.partySize}</span>
-          ${this.#renderTable(b)}
+          ${table ? html`<span class="table" data-test="row-table">${table}</span>` : nothing}
           <span class="status" data-test="row-status">${bookingStatusName(b.status)}</span>
         </div>
         ${this.#renderControls(b)}
       </div>
-      ${
-        arming
-          ? html`<div class="seat-prompt">
-              <wt-combobox
-                name="seat-table"
-                data-test=${`seat-table-${b.id}`}
-                label=${t("booking.table")}
-                search="auto"
-                searchPlaceholder=${t("booking.combobox_search")}
-                noResultsLabel=${t("booking.combobox_no_results")}
-                .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
-                .value=${this.seatTableId}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                  e.stopPropagation();
-                  this.seatTableId = e.detail.value;
-                }}
-              ></wt-combobox>
-              <wt-button
-                size="sm"
-                variant="primary"
-                data-test=${`confirm-seat-${b.id}`}
-                @click=${() => this.#onSeatConfirm(b.id)}
-                >${t("booking.confirm_seat")}</wt-button
-              >
-            </div>`
-          : nothing
-      }
-      ${this.#renderPayments(b)}
+      ${this.seatingId === b.id ? this.#seatPrompt(b.id) : nothing} ${this.#renderPayments(b)}
     </wt-card>`;
+  }
+
+  #seatPrompt(id: string): TemplateResult {
+    return html`<div class="seat-prompt">
+      <wt-combobox
+        name="seat-table"
+        data-test=${`seat-table-${id}`}
+        label=${t("booking.table")}
+        search="auto"
+        searchPlaceholder=${t("booking.combobox_search")}
+        noResultsLabel=${t("booking.combobox_no_results")}
+        .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
+        .value=${this.seatTableId}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          e.stopPropagation();
+          this.seatTableId = e.detail.value;
+        }}
+      ></wt-combobox>
+      <wt-button
+        size="sm"
+        variant="primary"
+        data-test=${`confirm-seat-${id}`}
+        @click=${() => this.#onSeatConfirm(id)}
+        >${t("booking.confirm_seat")}</wt-button
+      >
+    </div>`;
   }
 
   #renderPayments(b: Booking): TemplateResult | typeof nothing {
@@ -690,8 +817,9 @@ export class BookingsScreen extends LitElement {
     const answered = this.bookingsDate === this.date;
     const ordered = answered ? this.#ordered() : [];
     return html`
+      ${phoneRowLayoutProbe}
       <div class="header">
-        <h1 class="title">${t("booking.title")}</h1>
+        <h1 class="title" tabindex="-1">${t("booking.title")}</h1>
         <wt-button variant="primary" data-test="add-booking" @click=${() => this.#openForm()}
           >${t("booking.add")}</wt-button
         >
@@ -710,7 +838,11 @@ export class BookingsScreen extends LitElement {
         ${
           answered
             ? ordered.length > 0
-              ? ordered.map((b) => this.#renderRow(b))
+              ? this.#layout.narrow === undefined
+                ? nothing
+                : this.#layout.narrow
+                  ? this.#phoneList(ordered)
+                  : ordered.map((b) => this.#renderRow(b))
               : html`<wt-card data-test="no-bookings"
                   >${emptyReadMessage(t("booking.empty"))}</wt-card
                 >`

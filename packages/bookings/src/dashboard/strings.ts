@@ -13,6 +13,10 @@ import {
 const en = {
   "nav.bookings": "Bookings",
   "booking.title": "Bookings",
+  "booking.actions": "Booking actions",
+  "booking.guests": "{count} guests",
+  "booking.one_guest": "1 guest",
+  "booking.seat_name": "Seat {name}",
   "booking.add": "Add booking",
   "booking.empty": "No bookings for this day.",
   "booking.date": "Date",
@@ -105,6 +109,10 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
+  "booking.actions": "Acciones de la reserva",
+  "booking.guests": "{count} comensales",
+  "booking.one_guest": "1 comensal",
+  "booking.seat_name": "Sentar a {name}",
   "booking.add": "Añadir reserva",
   "booking.empty": "No hay reservas para este día.",
   "booking.date": "Fecha",

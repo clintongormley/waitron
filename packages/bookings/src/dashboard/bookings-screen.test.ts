@@ -1,3 +1,4 @@
+import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -106,6 +107,38 @@ describe("bookings-screen", () => {
     expect(rows[0]!.querySelector("[data-test=row-table]")!.textContent!.trim()).toBe(
       t("booking.row_table").replace("{label}", "Table 2"),
     );
+  });
+
+  it("keeps keyboard focus and seats a guest from the chooser below the phone list", async () => {
+    const api = stubApi();
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const wideSeat = root.querySelector<HTMLElement>("[data-test=seat-bk-late]")!;
+    wideSeat.focus();
+    expect(root.activeElement).toBe(wideSeat);
+    host.style.inlineSize = "390px";
+
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.hasAttribute("phone-rows"))
+      .toBe(true);
+    expect(root.activeElement).toBe(root.querySelector("h1"));
+    const table = root.querySelector("wt-data-table")!;
+    const row = table.shadowRoot!.querySelector('[data-row-key="bk-late"]')!;
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("Morgan");
+    await userEvent.click(row.querySelector('[part="phone-row-title"]')!);
+    expect(root.querySelector("[data-test=seat-table-bk-late]")).toBeNull();
+
+    const menu = row.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector("[data-test=seat-bk-late]")!);
+    const picker = root.querySelector("wt-combobox")!;
+    expect(table.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picker.closest("wt-card")?.textContent).toContain("Morgan");
+    await expect.poll(() => root.activeElement).toBe(picker);
+    await chooseOption(picker, "t-2");
+    await click(el, "confirm-seat-bk-late");
+    expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
   });
 
   it("labels the status through the i18n layer (no hardcoded literal) and defaults to English", async () => {
@@ -1142,7 +1175,8 @@ it("closes an open seat picker and asks for a table when a refresh leaves none",
 });
 
 let previousLocale: string;
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   previousLocale = currentLocale();
   setLocale("es-ES");
 });
