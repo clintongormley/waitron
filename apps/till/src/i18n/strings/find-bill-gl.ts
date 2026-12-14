@@ -19,10 +19,8 @@ export const galicianFindBill = {
   "find_bill.owes": "Por cobrar: {amount}",
   "find_bill.left_on": "Marcharon sen pagar o {date}",
   "find_bill.left": "Marcharon sen pagar",
-  "find_bill.cash": "Efectivo",
-  "find_bill.card": "Tarxeta no datáfono",
-  "find_bill.card_reference": "Número de operación do datáfono (opcional)",
-  "find_bill.confirm": "Cobra {amount}",
+  "find_bill.reader_unanswered":
+    "O lector de tarxetas non respondeu. É posible que o pagamento se fixese.",
   "find_bill.back": "Volve aos resultados",
   "find_bill.reopen_counter": "o Mostrador",
   "find_bill.reopen_at": "Reabre en",

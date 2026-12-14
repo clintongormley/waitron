@@ -140,6 +140,8 @@ export class TillNavigation {
     });
   }
 
+  readonly collectionChanged = () => this.#windowSteps.schedule();
+
   #afterRemoval(action: () => void): void {
     this.#windowSteps.afterRemoval(action);
   }
