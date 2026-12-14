@@ -15,7 +15,7 @@ import {
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
 import {
-  otherJobOrder,
+  compareOtherJobs,
   type FloorCollectionJob,
   type FloorOtherJob,
   type floorJobs,
@@ -276,7 +276,7 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
   if (jobs.counterJobs.length > 0)
     other.sort(
       (a, b) =>
-        otherJobOrder(a, b) ||
+        compareOtherJobs(a, b) ||
         (a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0),
     );
   return other.length === 0

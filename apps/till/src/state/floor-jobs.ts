@@ -140,7 +140,7 @@ function jobMarks(
   return [...marks].map(([icon, name]) => ({ icon, name }));
 }
 
-export function otherJobOrder(
+export function compareOtherJobs(
   a: { kind: MapKind; dueBookingRow?: true },
   b: { kind: MapKind; dueBookingRow?: true },
 ): number {
@@ -225,7 +225,7 @@ export function floorJobs(
           dueBookingRow: true,
         });
   }
-  other.sort(otherJobOrder);
+  other.sort(compareOtherJobs);
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
