@@ -1,11 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { billReopenings, invoiceDeliveries, printJobs, sales, workingOrders } from "@waitron/db";
+import { recordCorrection } from "@waitron/core";
+import {
+  billReopenings,
+  invoiceDeliveries,
+  invoiceSeries,
+  printJobs,
+  saleLines,
+  sales,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError } from "@waitron/shared";
+import { loginWithPin } from "@waitron/identity";
+import {
+  AppError,
+  basisPointsToDecimal,
+  centsToDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+} from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
@@ -185,6 +201,50 @@ async function giveAway(billId: string, name: string) {
       note: null,
     }),
   );
+}
+
+/** An administrator's correction charging the one-row receipt `receiptId`'s row twice over: a
+ * correction by differences. */
+async function chargeTwiceAsAdmin(receiptId: string): Promise<string> {
+  return inTx(venue, async (tx) => {
+    const [receipt] = await tx.select().from(sales).where(eq(sales.id, receiptId));
+    const [row] = await tx.select().from(saleLines).where(eq(saleLines.saleId, receiptId));
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+      );
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const { saleId } = await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurant",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      correctsSaleId: brandSaleId(receiptId),
+      total: centsToDecimal(receipt!.total),
+      lines: [
+        {
+          lineNo: 1,
+          name: row!.name,
+          descriptions: { [venue.cfg.locale]: row!.name },
+          quantity: "1",
+          unitPrice: centsToDecimal(row!.unitPrice),
+          vatRate: basisPointsToDecimal(row!.vatRate),
+          lineTotal: centsToDecimal(row!.lineTotal),
+          lineGross: centsToDecimal(receipt!.total),
+          correctsLineId: row!.id,
+        },
+      ],
+      clock: venue.clock,
+      authz: { sessionId: session.id },
+    });
+    return saleId;
+  });
 }
 
 /** Orders one `name` onto the party's bill, sent to the kitchen. */
@@ -536,7 +596,25 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     ]);
   });
 
-  it("sends one email when the same Email close is sent again", async () => {
+  it("emails the correction by differences it files, not the receipt", async () => {
+    const party = await printedBill("Tarta");
+    const receiptId = await ownSale(party.tabId);
+    printedAll();
+    const earlierId = await chargeTwiceAsAdmin(receiptId);
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+
+    ok(await closeByEmail(party.tabId));
+
+    const correction = (await correctivesOf(receiptId)).find(({ id }) => id !== earlierId);
+    expect(correction).toEqual({ id: expect.any(String), restatesSaleId: null });
+    expect(await emailsOf(correction!.id)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
+    expect(await emailsOf(receiptId)).toEqual([]);
+  });
+
+  it("refuses the same Email close sent again, so only one email is queued", async () => {
     const party = await printedBill("Tarta");
     const receiptId = await ownSale(party.tabId);
     printedAll();
