@@ -15,12 +15,10 @@ Claude reviewed the plan. The watcher cleared it at 22:14 on 14 Dec 2026 with th
 
 ## PR 1 · Discounts, cancel and billing
 
-The Real Academia Galega defines *desconto* as «Acción de descontar», *de balde* as «Gratis», and gives *anular* as a synonym for *cancelar*. The till uses *desconto* for a reduction, *de balde* for free dishes, *cancela* for a dish and *anular* for the original receipt. This matches the staged order and correction wording. [Desconto](https://academia.gal/dicionario/-/termo/desconto), [de balde](https://academia.gal/dicionario/-/termo/balde%2C%20de), [cancelar](https://academia.gal/dicionario/-/termo/cancelar)
-
 - Stage 148 keys with `galicianDiscounts` in `i18n/strings/discounts.ts` and `strings.ts`, plus `pay-gl.ts`, `floor.ts` and `find-bill-gl.ts` for free items, cancellation, unpaid departure and reprints. Fill 28 adjustment, billing, fiscal and print refusal rows in `i18n/codes.ts`. The seven `bill.*` rows in `tillTableChangeCodes` go with PR 2. A course of dishes uses «quenda de pratos» in `group.*`, a work shift uses «quenda» and the Counter round uses «rolda».
 - Add Galician cases for `tillDiscounts` and `tillDiscountCodes`. In `i18n/codes.test.ts`, cover the two seating refusals, with both amounts and without, and the unnamed set-menu dish. Check visible wording in `till-app-discounts-check.test.ts` and `widgets/{cancel-below-paid,unpaid-departure-dialog}.test.ts`. Estimate 190–235 product and 35–60 test lines.
 
-The watcher’s 22:50 note adds receipt language names to PR 1. Reuse Spain’s `contentLanguageNames` and the registry’s `languageDisplayName` check for all five choices. The Xunta lists «español ou castelán», «catalán - valenciano», «galego» and «éuscaro». Use Castelán, Catalán, Valenciano, Galego and Éuscaro as the picker labels. [Xunta language codes, p. 46](https://ficheiros-web.xunta.gal/transparencia/normativa-tramitacion/cmatv/CMATV-documento-especificacions-produto.pdf#page=46)
+The watcher’s 22:50 note adds receipt language names to PR 1. Reuse Spain’s `contentLanguageNames` and the registry’s `languageDisplayName` check for all five choices. Use the [sourced Galician receipt and discount words](../specs/2026-11-30-c125-regional-languages.md#galician-receipt-language-names-and-discount-terms-checked-on-14-december-2026).
 
 ## PR 2 · Equipment, service and staff
 

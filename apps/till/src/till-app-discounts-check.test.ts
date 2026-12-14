@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PendingDiscountView } from "@waitron/shared";
+import { formatPercent, type PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
@@ -218,7 +218,9 @@ describe("the pay paths ask Check the discount when the box refuses because one 
 
     await payCash(el);
 
-    expect(sentences(el)[0]).toContain("sobre Set lunch xa non se aplica");
+    expect(sentences(el)[0]).toContain(
+      `O desconto do ${formatPercent(50, "gl-ES")} sobre Set lunch xa non se aplica`,
+    );
   });
 
   it("a hand-keyed card completing the bill: the preview's refusal opens the sheet before staff are sent to the outside machine", async () => {

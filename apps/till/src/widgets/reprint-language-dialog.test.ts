@@ -1,4 +1,5 @@
-import { resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
+import { getCountryPack, resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
+import { capitaliseFirst, contentLanguageCode } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -208,3 +209,17 @@ it("names Valencian in the Spain pack's choices and confirms the exact tag", asy
   button(el, "confirm").click();
   expect(seen.chose).toEqual([{ language: "ca-ES-valencia" }]);
 });
+
+it.each(["receipt", "reprint"] as const)(
+  "shows the pack's Galician names in the %s picker",
+  async (purpose) => {
+    const locale = "gl-ES";
+    const { choices } = resolveInstalledReceiptLanguageRules({ country: "ES", area: "Valencia" });
+    const names = getCountryPack("ES")!.contentLanguageNames!;
+    setLocale(locale);
+    const el = await mountDialog({ languages: [...choices], purpose });
+    expect(optionTexts(el)).toEqual(
+      choices.map((tag) => capitaliseFirst(names[contentLanguageCode(tag)]!.gl!, locale)),
+    );
+  },
+);
