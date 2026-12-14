@@ -53,6 +53,7 @@ import {
   writeMirrorLink,
 } from "@waitron/node-db";
 import type { StartedServer } from "./boot.js";
+import * as atomic from "./fs-atomic.js";
 import { acceptFinalCopy, acceptedCopyPath } from "./handover-acceptance.js";
 import { captureFinalCopy, finalCopyPath, type CaptureDeps } from "./handover-capture.js";
 import { imageMigrationsDigest, readOfferSettings } from "./handover-manifest.js";
@@ -595,6 +596,22 @@ describe("the old box's acceptance route", () => {
       expect(await r.state()).toBe("replaced");
       expect(await r.stored()).toBeNull();
     });
+  });
+
+  it("withholds the reply if the handover folder's entry cannot be synced after capture", async () => {
+    const r = await rig();
+    const sent = r.acceptance(await r.indicatorDigest());
+    const sync = atomic.syncFolderHolding;
+    const flush = vi.spyOn(atomic, "syncFolderHolding").mockImplementation(async (file) => {
+      if (file === join(stateDir, HANDOVER_DIR)) throw new Error("folder sync failed");
+      await sync(file);
+    });
+    try {
+      expect((await r.post(sent)).status).toBe(500);
+      expect(await r.stored()).toBeNull();
+    } finally {
+      flush.mockRestore();
+    }
   });
 
   it("a failed proof write withholds relinquishment and an acceptance retry succeeds", async () => {
