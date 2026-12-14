@@ -45,10 +45,11 @@ describe("the guest's tip choices", () => {
     expect(guestTipOptions("0.03")).toEqual([]);
   });
 
-  it("offers the tip only while a percentage is left: on €0.09 and an unknown total, not €0.03", () => {
-    expect(guestTipLeavable("0.09")).toBe(true);
+  it("offers a tip on a positive or loading total, even if no rate rounds up", () => {
+    expect(guestTipLeavable("0.03")).toBe(true);
     expect(guestTipLeavable(null)).toBe(true);
-    expect(guestTipLeavable("0.03")).toBe(false);
+    expect(guestTipLeavable("0.00")).toBe(false);
+    expect(guestTipLeavable("-0.01")).toBe(false);
   });
 
   it("offers the tip while the total is being read, never on a failed read, a missing bill or a payment that cannot take one", () => {
@@ -56,7 +57,7 @@ describe("the guest's tip choices", () => {
     expect(guestTipShown({ total: "39.15", failed: false }, true)).toBe(true);
     expect(guestTipShown({ total: null, failed: true }, true)).toBe(false);
     expect(guestTipShown({ total: "39.15", failed: true }, true)).toBe(false);
-    expect(guestTipShown({ total: "0.03", failed: false }, true)).toBe(false);
+    expect(guestTipShown({ total: "0.00", failed: false }, true)).toBe(false);
     expect(guestTipShown(null, true)).toBe(false);
     expect(guestTipShown({ total: "39.15", failed: false }, false)).toBe(false);
   });

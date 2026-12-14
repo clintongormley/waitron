@@ -355,7 +355,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
   });
 
-  it("retires the tip's step and goes back to the guest's bill when the bill shrinks to where every percentage comes to €0.00", async () => {
+  it("keeps the tip step while only Other amount is available, and retires it at a zero bill", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
       if (phase === "guest-tip") calls.push(`${call} ${phase}`);
@@ -380,6 +380,12 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await press("[data-guest-leave-tip]");
 
     el.guestBill = { ...guestBill, total: "0.03" };
+    await settle(el);
+    expect(calls).toEqual(["enter guest-tip"]);
+    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+    expect(guest().querySelector("[data-guest-custom]")).not.toBeNull();
+
+    el.guestBill = { ...guestBill, total: "0.00" };
     await settle(el);
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
     expect(name()).toBe("Here is your bill");

@@ -36,21 +36,17 @@ export function guestTipOptions(
     .filter(({ amount }) => amount === null || !isZeroDecimal(decimal(amount)));
 }
 
-export function guestTipLeavable(
-  total: string | null,
-  rates: readonly string[] = DEFAULT_TIP_RATES,
-  agreed: number | null = null,
-): boolean {
-  return guestTipOptions(total, rates, agreed).length > 0;
+/** A guest can type a tip even when no suggested rate rounds to a cent. */
+export function guestTipLeavable(total: string | null): boolean {
+  return total === null || compareDecimal(decimal(total), decimal("0")) > 0;
 }
 
 /** A read still in flight shows unavailable choices; a failed read offers none. */
 export function guestTipShown(
   view: Pick<GuestBillView, "total" | "failed"> | null,
   tipOffered: boolean,
-  rates: readonly string[] = DEFAULT_TIP_RATES,
 ): boolean {
-  return tipOffered && view !== null && !view.failed && guestTipLeavable(view.total, rates);
+  return tipOffered && view !== null && !view.failed && guestTipLeavable(view.total);
 }
 
 /** A rate that rounds to zero leaves no tip. */

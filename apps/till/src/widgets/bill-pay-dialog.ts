@@ -546,18 +546,13 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#askAgain();
     if (this.#guests.asking) {
-      const agreed = this.#guestShare()?.opens;
       if (
         !this.#paysOn(this.#guests.asking) ||
         !this.#tipByCard ||
-        !guestTipLeavable(
-          this.#shareAmount(),
-          this.tipRates,
-          agreed && "percent" in agreed ? agreed.percent : null,
-        )
+        !guestTipLeavable(this.#shareAmount())
       )
         this.#stopAsking();
-    } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard, this.tipRates))
+    } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard))
       this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");

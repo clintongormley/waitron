@@ -562,13 +562,23 @@ describe("till-guest-bill's tip", () => {
     expect(root(el).querySelector('[data-guest-tip="5"]')).toBeNull();
   });
 
-  it("keeps the one Done button when all three percentages come to €0.00 on a €0.03 bill", async () => {
-    const el = await mount(view({ total: "0.03" }), true);
-    expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
-    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
-  });
+  it.each([
+    ["0.03", ["5", "10", "15"]],
+    ["20.00", ["0.01"]],
+  ] as const)(
+    "offers only Other amount when all rates round to zero on a €%s bill",
+    async (total, rates) => {
+      const el = await mount(view({ total }), true);
+      el.tipRates = rates;
+      await el.updateComplete;
+      expect(root(el).querySelector("[data-guest-leave-tip]")).not.toBeNull();
+      await press(el, "[data-guest-leave-tip]");
+      expect(tiles(el)).toEqual([]);
+      expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
+    },
+  );
 
-  it("goes back to the bill, focus on its heading, when the bill shrinks to €0.03 on the tip's step", async () => {
+  it("keeps the tip page and focuses its heading when the bill shrinks to €0.03 on a rate", async () => {
     const el = await mount(view(), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
@@ -576,11 +586,10 @@ describe("till-guest-bill's tip", () => {
     el.view = view({ total: "0.03" });
     await el.updateComplete;
 
-    expect(text(el, "h2")).toBe(english.heading);
-    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
-    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
+    expect(text(el, "h2")).toBe("Your bill");
+    expect(tiles(el)).toEqual([]);
+    expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
-    // Pay closes the step it holds when the bill shrinks so; this host has not.
     el.view = view();
     await el.updateComplete;
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null, null]);
@@ -794,7 +803,7 @@ describe("till-guest-bill's tip", () => {
   });
 
   for (const [change, leaveOut] of [
-    ["the bill shrinks to €0.03", (el: TillGuestBill) => (el.view = view({ total: "0.03" }))],
+    ["the bill shrinks to €0.00", (el: TillGuestBill) => (el.view = view({ total: "0.00" }))],
     ["the tip is withdrawn", (el: TillGuestBill) => (el.tipOffered = false)],
   ] as const) {
     it(`moves focus from Leave a tip? to the bill's heading when ${change}`, async () => {

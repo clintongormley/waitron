@@ -226,7 +226,7 @@ export class TillGuestBill extends LitElement {
   }
 
   get #tipShown(): boolean {
-    return guestTipShown(this.view, this.tipOffered, this.tipRates);
+    return guestTipShown(this.view, this.tipOffered);
   }
 
   get #onTipStep(): boolean {

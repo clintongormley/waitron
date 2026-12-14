@@ -175,9 +175,14 @@ export function guestTipChoices(
       ?disabled=${total === null}
       @click=${() => choose(percent)}
     ></wt-choice-tile>`;
-  return html`<div class="tips" lang=${language}>
-      ${repeat(guestTipOptions(total, rates, agreed), ({ percent }) => percent, tile)}
-    </div>
+  const options = guestTipOptions(total, rates, agreed);
+  return html`${
+      options.length === 0
+        ? nothing
+        : html`<div class="tips" lang=${language}>
+            ${repeat(options, ({ percent }) => percent, tile)}
+          </div>`
+    }
     <div class="tips" lang=${language}>
       <wt-choice-tile
         size="large"

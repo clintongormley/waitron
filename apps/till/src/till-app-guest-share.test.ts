@@ -380,6 +380,18 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     expect(box.sent()[1]).not.toHaveProperty("addedTip");
   });
 
+  it("takes a typed tip on a share when every suggested rate rounds to zero", async () => {
+    const el = await openPay(boxOf(), { tillOver: { tipRates: ["0.01"] } });
+    await tap(el, "[data-guest-skip]");
+    await split(el, 3);
+    await guestAsked(el, 1, 3);
+    expect(inGuest(el, "[data-guest-tip]")).toBeNull();
+    await tap(el, "[data-guest-custom]");
+    await typeOnPad(el, "25");
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("25.00"));
+  });
+
   it("uses newly saved rates on an open till and keeps the table's agreed rate", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const box = boxOf();
