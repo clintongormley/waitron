@@ -13,6 +13,7 @@ import {
 } from "../state/late-send.js";
 import { currentLocale } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import type {
   SendCheck,
@@ -269,7 +270,7 @@ export function renderLateSendPrompts(
   },
 ) {
   return html`
-    ${
+    ${leavingSheet(
       prompt === null
         ? nothing
         : html`<till-late-send-dialog
@@ -284,8 +285,8 @@ export function renderLateSendPrompts(
             @wt-late-send-removed=${() => actions.close(prompt, "remove")}
             @wt-late-send-rest=${() => actions.close(prompt, "rest")}
             @wt-late-send-cancelled=${() => actions.close(prompt, "cancel")}
-          ></till-late-send-dialog>`
-    }
+          ></till-late-send-dialog>`,
+    )}
     ${
       approval === null
         ? nothing
