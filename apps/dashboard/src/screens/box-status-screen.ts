@@ -774,7 +774,6 @@ export class BoxStatusScreen extends LitElement {
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
-      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       ${
         this.freedBytes === null
           ? nothing
@@ -782,6 +781,7 @@ export class BoxStatusScreen extends LitElement {
               ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
             </p>`
       }
+      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
       <ul class="rows">
         ${rows.map((row) => this.#renderRow(row, health))}
       </ul>

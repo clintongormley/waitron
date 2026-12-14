@@ -2779,6 +2779,23 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(opacity(q(el, "ul.rows")!)).toBe(1);
   });
 
+  it("floats the panel from the top of the rows, below the line saying what Free freed", async () => {
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const api = stubApi({ getBoxHealth });
+    const { el } = await mount(api);
+    await userEvent.click(freeButton(el)!);
+    await flush(el);
+    const freed = () => q(el, ".health > p[role=status]");
+    expect(text(freed())).toBe(fill("box_status.freed", { size: size(45_000_000) }));
+    getBoxHealth.mockRejectedValueOnce({ code: "server.internal" });
+    api.liveData.refresh();
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    expectFloatsOverGreyedRows(el);
+    expect(notice(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      freed()!.getBoundingClientRect().bottom,
+    );
+  });
+
   it("keeps a refused press's line beside the one panel when the box cannot be reached, and Try again recovers", async () => {
     const getBoxHealth = vi.fn().mockResolvedValue(health());
     const getBoxNetwork = vi.fn().mockResolvedValue(NETWORK);
