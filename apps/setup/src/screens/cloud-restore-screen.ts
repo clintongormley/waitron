@@ -142,8 +142,9 @@ export class SetupCloudRestoreScreen extends LitElement {
     }
     if (changed.has("busy") && !this.busy && this.#returnChoiceFocus) {
       this.#returnChoiceFocus = false;
-      if (document.activeElement === document.body) {
-        const root = this.shadowRoot!;
+      const root = this.shadowRoot!;
+      // Chromium 160 leaves focus on a just-disabled control for a frame or two before <body>.
+      if (document.activeElement === document.body || root.activeElement?.matches(":disabled")) {
         (
           root.querySelector<HTMLElement>("[name=backup-copy]:enabled:checked") ??
           root.querySelector<HTMLElement>("[name=backup-copy]:enabled") ??
