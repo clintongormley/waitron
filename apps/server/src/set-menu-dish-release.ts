@@ -82,7 +82,13 @@ export async function refuseAdjustedTotal(
   cfg: TradingContext,
   orderId: string,
   before: Decimal | null,
+  /** The bill's total as stored now, where the caller has just read it. */
+  after?: Decimal,
 ): Promise<void> {
-  await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
-  await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
+  await refuseBelowAdvances(
+    tx,
+    orderId,
+    async () => after ?? (await storedOrderTotal(tx, orderId)),
+  );
+  await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before, after);
 }

@@ -27,7 +27,11 @@ import {
   type DishLines,
   type SeveralDishesAnswer,
 } from "./several-dishes.js";
-import { assertTabOpen, storedOrderTotal, totalBeforeEdit } from "./stored-order-lines.js";
+import {
+  assertTabOpen,
+  storedOrderFigures,
+  type StoredOrderFigures,
+} from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
@@ -254,25 +258,32 @@ export async function previewDiscountItems(
   const { billId } = ask.expectedEdit;
   await requireReopenedBillParty(tx, partyId, billId);
   return withWriteUndone(tx, async () => {
-    const totalBefore = await storedOrderTotal(tx, billId);
+    // Each dish hands the next the bill's figures as it read them after holding its discount.
+    let figures: StoredOrderFigures | undefined = await storedOrderFigures(tx, billId);
+    const totalBefore = figures.total;
     let approval: Approval | null = null;
     await eachDish(tx, partyId, ask, async (dish) => {
       const args: AdjustmentArgs = {
         ...(await dishAdjustment(tx, ask, operatorId, dish)),
         submissionId: "",
       };
+      figures ??= await storedOrderFigures(tx, billId);
       // As `applyAdjustment` gives a comp or discount, its approval left unchecked.
-      const before = await totalBeforeEdit(tx, cfg, billId);
-      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, { before, at: undefined });
+      const before = cfg.simplifiedInvoiceLimit === null ? null : figures.total;
+      const plan = await planAdjustment(tx, cfg, args, fallbackLocale, {
+        before,
+        at: undefined,
+        figures,
+      });
       approval ??= plan.approval;
-      await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
+      ({ figures } = await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
         before,
         approvedBy: null,
         given: plan.dish?.given,
         at: undefined,
-      });
+      }));
     });
-    const totalAfter = await storedOrderTotal(tx, billId);
+    const totalAfter = (figures ?? (await storedOrderFigures(tx, billId))).total;
     return {
       reduction: money(subtractDecimal(totalBefore, totalAfter)),
       billTotal: { before: money(totalBefore), after: money(totalAfter) },

@@ -604,6 +604,7 @@ export async function planAdjustment(
           replaces: ask.replacesDiscountId,
           asked,
           heldDish: dish,
+          ...(giving?.figures === undefined ? {} : { figures: giving.figures }),
           ...(hold === undefined
             ? {}
             : {
@@ -810,7 +811,7 @@ export async function applyAdjustment(
       const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       // A comp or discount is always held: the plan refuses one naming no line of the bill.
       if (args.action !== "cancel") {
-        return giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
+        const given = await giveHeldDiscount(tx, cfg, args, plan, plan.held!, {
           before,
           approvedBy: approved,
           attendance,
@@ -818,6 +819,9 @@ export async function applyAdjustment(
           given: plan.dish?.given,
           at,
         });
+        // The recorded answer and the route's never carry the bill's figures.
+        delete given.figures;
+        return given;
       }
       const activity =
         attendance === undefined
