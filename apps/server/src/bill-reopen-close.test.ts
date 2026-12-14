@@ -70,7 +70,7 @@ useVenueDb({
       where name = 'Counter till'`);
     // A receipt can be emailed only from a department with an address to send it from.
     db.run(sql`update departments
-      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'facturas@example.test')`);
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'receipts@example.test')`);
   },
 });
 
@@ -203,12 +203,15 @@ async function giveAway(billId: string, name: string) {
   );
 }
 
-/** An administrator's correction charging the one-row receipt `receiptId`'s row twice over: a
+/** An administrator's correction charging the first row of the receipt `receiptId` twice over: a
  * correction by differences. */
 async function chargeTwiceAsAdmin(receiptId: string): Promise<string> {
   return inTx(venue, async (tx) => {
-    const [receipt] = await tx.select().from(sales).where(eq(sales.id, receiptId));
-    const [row] = await tx.select().from(saleLines).where(eq(saleLines.saleId, receiptId));
+    const [row] = await tx
+      .select()
+      .from(saleLines)
+      .where(eq(saleLines.saleId, receiptId))
+      .orderBy(saleLines.lineNo);
     const [series] = await tx
       .select({ id: invoiceSeries.id })
       .from(invoiceSeries)
@@ -226,7 +229,7 @@ async function chargeTwiceAsAdmin(receiptId: string): Promise<string> {
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(series!.id),
       correctsSaleId: brandSaleId(receiptId),
-      total: centsToDecimal(receipt!.total),
+      total: centsToDecimal(row!.lineGross!),
       lines: [
         {
           lineNo: 1,
@@ -236,7 +239,7 @@ async function chargeTwiceAsAdmin(receiptId: string): Promise<string> {
           unitPrice: centsToDecimal(row!.unitPrice),
           vatRate: basisPointsToDecimal(row!.vatRate),
           lineTotal: centsToDecimal(row!.lineTotal),
-          lineGross: centsToDecimal(receipt!.total),
+          lineGross: centsToDecimal(row!.lineGross!),
           correctsLineId: row!.id,
         },
       ],
@@ -715,6 +718,30 @@ function emailsOf(saleId: string) {
   );
 }
 
+/** Cancels every dish on the reopened bill, as a supervisor. */
+async function cancelEveryDish(billId: string) {
+  for (const dish of await dishesOf(venue, billId))
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      }),
+    );
+}
+
+/** A table's bill of Tarta, charged twice over by an administrator's correction by differences,
+ * then reopened, an Octopus added and closed with Print, which files by differences too. */
+async function chargedTwiceThenOctopusAdded() {
+  const party = await printedBill("Tarta");
+  const receiptId = await ownSale(party.tabId);
+  const chargedId = await chargeTwiceAsAdmin(receiptId);
+  await reopen(party.tabId);
+  await order(party, "Octopus");
+  ok(await close(party.tabId, "print"));
+  const added = (await correctivesOf(receiptId)).find(({ id }) => id !== chargedId);
+  expect(added).toEqual({ id: expect.any(String), restatesSaleId: null });
+  return { ...party, receiptId, chargedId, addedId: added!.id };
+}
+
 /** A table's bill of Tarta and Croquettes, reopened, an Octopus added and closed with Print: the
  * correction that closing filed. */
 async function closedWithOctopusAdded(): Promise<Party & { correctionId: string }> {
@@ -741,37 +768,143 @@ describe("A reopened bill, closed", () => {
     );
   });
 
-  it("reprints as its receipt was filed once a correction by differences took every dish off", async () => {
+  it("reprints its receipt as filed, then the correction by differences that took every dish off", async () => {
     const party = await printedBill("Tarta");
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
-    const [dish] = await dishesOf(venue, party.tabId);
-    ok(
-      await cancelItemHttp(
-        venue.db,
-        venue.app,
-        venue.supervisorTill,
-        party.tabId,
-        dish!.lineNo,
-        "1",
-        {
-          reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
-        },
-      ),
-    );
+    await cancelEveryDish(party.tabId);
     ok(await close(party.tabId, "print"));
+    const [correction, ...others] = await correctivesOf(receiptId);
+    expect([correction, ...others]).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
+    const was = await jobs();
+
+    ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${party.tabId}/reprint`, {}));
+
+    const [receipt, voided, ...more] = await ticketsSince(was);
+    expect(more).toEqual([]);
+    expect(receipt!.saleId).toBe(receiptId);
+    expect(receipt!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Tarta de queso 18,00", "TOTAL 18,00 €"]),
+    );
+    expect(voided!.saleId).toBe(correction!.id);
+    expect(voided!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL -18,00 €"]));
+  });
+
+  it("reprints its latest version, then the correction by differences filed after it, never the receipt", async () => {
+    const party = await closedWithOctopusAdded();
+    const receiptId = await ownSale(party.tabId);
+    const chargedId = await chargeTwiceAsAdmin(receiptId);
     expect(await correctivesOf(receiptId)).toEqual([
-      { id: expect.any(String), restatesSaleId: null },
+      { id: party.correctionId, restatesSaleId: receiptId },
+      { id: chargedId, restatesSaleId: null },
     ]);
     const was = await jobs();
 
     ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${party.tabId}/reprint`, {}));
 
-    const [ticket] = await ticketsSince(was);
-    expect(ticket!.saleId).toBe(receiptId);
-    expect(ticket!.lines).toEqual(
+    const [version, charged, ...more] = await ticketsSince(was);
+    expect(more).toEqual([]);
+    expect(version!.saleId).toBe(party.correctionId);
+    expect(version!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+    );
+    expect(charged!.saleId).toBe(chargedId);
+    expect(charged!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL 18,00 €"]));
+  });
+
+  it("reprints only its latest version once a second close filed another version", async () => {
+    const party = await closedWithOctopusAdded();
+    const receiptId = await ownSale(party.tabId);
+    await reopen(party.tabId);
+    await order(party, "Croquettes");
+    ok(await close(party.tabId, "print"));
+    const latest = (await correctivesOf(receiptId)).find(({ id }) => id !== party.correctionId);
+    expect(latest).toEqual({ id: expect.any(String), restatesSaleId: party.correctionId });
+    const was = await jobs();
+
+    ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${party.tabId}/reprint`, {}));
+
+    const [version, ...more] = await ticketsSince(was);
+    expect(more).toEqual([]);
+    expect(version!.saleId).toBe(latest!.id);
+    expect(version!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Pulpo a la gallega 20,00"]),
+    );
+  });
+
+  it("reprints its receipt, then each correction by differences in the order they were filed", async () => {
+    const bill = await chargedTwiceThenOctopusAdded();
+    const was = await jobs();
+
+    ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${bill.tabId}/reprint`, {}));
+
+    const [receipt, charged, added, ...more] = await ticketsSince(was);
+    expect(more).toEqual([]);
+    expect(receipt!.saleId).toBe(bill.receiptId);
+    expect(receipt!.lines).toEqual(
       expect.arrayContaining(["DUPLICADO", "1 Tarta de queso 18,00", "TOTAL 18,00 €"]),
     );
+    expect(charged!.saleId).toBe(bill.chargedId);
+    expect(charged!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL 18,00 €"]));
+    expect(added!.saleId).toBe(bill.addedId);
+    expect(added!.lines).toEqual(
+      expect.arrayContaining([
+        "DUPLICADO",
+        "-1 Tarta de queso -18,00",
+        "1 Pulpo a la gallega 20,00",
+        "TOTAL 2,00 €",
+      ]),
+    );
+  });
+
+  it("prints its receipt, then each correction by differences, when closed again unchanged", async () => {
+    const bill = await chargedTwiceThenOctopusAdded();
+    await reopen(bill.tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+
+    ok(await close(bill.tabId, "print"));
+
+    expect(filed()).toEqual(was.filed);
+    const tickets = await ticketsSince(was.jobs);
+    expect(tickets.map(({ saleId }) => saleId)).toEqual([
+      bill.receiptId,
+      bill.chargedId,
+      bill.addedId,
+    ]);
+    expect(tickets.every(({ lines }) => lines.includes("DUPLICADO"))).toBe(true);
+  });
+
+  it("emails its receipt and each correction by differences", async () => {
+    const bill = await chargedTwiceThenOctopusAdded();
+    printedAll();
+
+    ok(
+      await send(emailing(), venue.cookie, "POST", `/api/sales/${bill.tabId}/deliveries`, {
+        medium: "email",
+        recipient: "guest@example.test",
+        requestKey: randomUUID(),
+      }),
+    );
+
+    const guest = [{ medium: "email", recipient: "guest@example.test" }];
+    expect(await emailsOf(bill.receiptId)).toEqual(guest);
+    expect(await emailsOf(bill.chargedId)).toEqual(guest);
+    expect(await emailsOf(bill.addedId)).toEqual(guest);
+  });
+
+  it("emails its receipt and each correction by differences when closed again unchanged by Email", async () => {
+    const bill = await chargedTwiceThenOctopusAdded();
+    printedAll();
+    await reopen(bill.tabId);
+    const was = filed();
+
+    ok(await closeByEmail(bill.tabId));
+
+    expect(filed()).toEqual(was);
+    const guest = [{ medium: "email", recipient: "guest@example.test" }];
+    expect(await emailsOf(bill.receiptId)).toEqual(guest);
+    expect(await emailsOf(bill.chargedId)).toEqual(guest);
+    expect(await emailsOf(bill.addedId)).toEqual(guest);
   });
 
   it("emails its latest version", async () => {

@@ -32,7 +32,7 @@ import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
-import { receiptVersionOf } from "./receipt-version.js";
+import { receiptDocumentsOf, receiptVersionOf } from "./receipt-version.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
 import { requireSession, assertRequestDevice, mayDeliverInvoice } from "./till-session.js";
 import { checkZones, gateZones } from "./zone-access.js";
@@ -182,13 +182,22 @@ export function mountTillSaleReceiptRoutes(
     session: Parameters<typeof checkZones>[1],
     id: string,
   ): Promise<string> {
+    return receiptVersionOf(tx, id, await zonedOwnSale(tx, session, id));
+  }
+
+  /** The sale filed for working order `id`, once its zone is checked. */
+  async function zonedOwnSale(
+    tx: Transaction,
+    session: Parameters<typeof checkZones>[1],
+    id: string,
+  ): Promise<string> {
     await checkZones(tx, session, [{ orderId: id }]);
     const [sale] = await tx
       .select({ id: sales.id })
       .from(sales)
       .where(eq(sales.workingOrderId, id));
     if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
-    return receiptVersionOf(tx, id, sale.id);
+    return sale.id;
   }
 
   async function tillInvoicePrinters(
@@ -268,13 +277,22 @@ export function mountTillSaleReceiptRoutes(
         return c.json(attempt);
       }
       const recipient = requireRecipient(body.recipient);
-      const attempt = await withTransaction(deps.db, async (tx) =>
-        requestEmailDelivery(tx, await zonedSale(tx, session, id), {
-          ...request,
-          recipient,
-          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
-        }),
-      );
+      const attempt = await withTransaction(deps.db, async (tx) => {
+        const email = (saleId: string) =>
+          requestEmailDelivery(tx, saleId, {
+            ...request,
+            recipient,
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          });
+        const [version, ...corrections] = await receiptDocumentsOf(
+          tx,
+          id,
+          await zonedOwnSale(tx, session, id),
+        );
+        const attempt = await email(version!);
+        for (const saleId of corrections) await email(saleId);
+        return attempt;
+      });
       return c.json(attempt);
     }),
   );

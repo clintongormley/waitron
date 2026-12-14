@@ -19,7 +19,7 @@ import {
   enqueueReceiptReprint,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
-import { readReceiptVersion, receiptVersionOf } from "./receipt-version.js";
+import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -84,7 +84,7 @@ export async function closeReopenedBill(
 
 /**
  * Prints the bill a close just closed on `cfg`'s receipt printer: the correction it filed, or,
- * when it filed none, a copy of the bill's latest version. Refuses `receipt.no_printer` when no receipt
+ * when it filed none, a copy of each document {@link readReceiptCopies} reads. Refuses `receipt.no_printer` when no receipt
  * printer resolves.
  */
 export async function printClosedBill(
@@ -100,8 +100,14 @@ export async function printClosedBill(
       .select({ id: sales.id })
       .from(sales)
       .where(eq(sales.workingOrderId, billId));
-    const { saleId, ticket } = await readReceiptVersion(deps.backend, tx, cfg, billId, own!.id);
-    await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
+    for (const { saleId, ticket } of await readReceiptCopies(
+      deps.backend,
+      tx,
+      cfg,
+      billId,
+      own!.id,
+    ))
+      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
@@ -117,8 +123,8 @@ export async function printClosedBill(
 
 /**
  * Emails the bill a close just closed to `request.recipient`, as the till's receipt email does
- * ({@link requestEmailDelivery}): the correction it filed, or, when it filed none, the bill's
- * latest version. Refuses `invoice_delivery.email_unavailable` when this box cannot send it now.
+ * ({@link requestEmailDelivery}): the correction it filed, or, when it filed none, each document
+ * {@link receiptDocumentsOf} names. Refuses `invoice_delivery.email_unavailable` when this box cannot send it now.
  */
 export async function emailClosedBill(
   tx: Transaction,
@@ -130,11 +136,9 @@ export async function emailClosedBill(
     .select({ id: sales.id })
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
-  await requestEmailDelivery(
-    tx,
-    correctiveSaleId ?? (await receiptVersionOf(tx, billId, own!.id)),
-    request,
-  );
+  const documents =
+    correctiveSaleId === null ? await receiptDocumentsOf(tx, billId, own!.id) : [correctiveSaleId];
+  for (const saleId of documents) await requestEmailDelivery(tx, saleId, request);
 }
 
 async function openReopeningOf(tx: Transaction, billId: string) {

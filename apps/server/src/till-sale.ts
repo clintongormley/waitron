@@ -64,7 +64,7 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
-import { readReceiptVersion } from "./receipt-version.js";
+import { readReceiptCopies } from "./receipt-version.js";
 
 export type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 export type { ReceiptAdjustment, TillSaleLine } from "./receipt-lines.js";
@@ -373,8 +373,14 @@ export async function printSaleReceipt(
       return;
     }
     if (mode === "duplicate") {
-      const version = await readReceiptVersion(deps.backend, tx, cfg, workingOrderId, existing.id);
-      await enqueueReceiptReprint(tx, cfg, version.ticket, version.saleId, language, personId);
+      for (const copy of await readReceiptCopies(
+        deps.backend,
+        tx,
+        cfg,
+        workingOrderId,
+        existing.id,
+      ))
+        await enqueueReceiptReprint(tx, cfg, copy.ticket, copy.saleId, language, personId);
       return;
     }
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);

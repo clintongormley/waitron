@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
-import { correctionTargetFor, latestVersionOf } from "@waitron/core";
-import { billReopenings, type Transaction } from "@waitron/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
+import { billReopenings, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
@@ -34,21 +34,66 @@ async function reopenedVersionOf(
   return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
 }
 
-/** The receipt a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints: the sale
- * {@link receiptVersionOf} names, and that version's ticket, as filed once the bill was reopened. */
-export async function readReceiptVersion(
+/**
+ * The documents a copy or email of `saleId`, bill `workingOrderId`'s own sale, gives the guest:
+ * once the bill has been reopened, its latest version ({@link receiptVersionOf}) followed by each
+ * correction by differences filed after that version, in the order this box filed them;
+ * otherwise `saleId` alone.
+ */
+export async function receiptDocumentsOf(
+  tx: Transaction,
+  workingOrderId: string,
+  saleId: string,
+): Promise<SaleId[]> {
+  const version = await reopenedVersionOf(tx, workingOrderId, saleId);
+  if (version === undefined) return [brandSaleId(saleId)];
+  return [version, ...(await correctionsByDifferencesAfter(tx, saleId, version))];
+}
+
+async function correctionsByDifferencesAfter(
+  tx: Transaction,
+  saleId: string,
+  version: SaleId,
+): Promise<SaleId[]> {
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const corrections = await earlierCorrectionTotalsOf(tx, target);
+  if (corrections.length === 0) return [];
+  const later = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        inArray(
+          sales.id,
+          corrections.map(({ id }) => id),
+        ),
+        sql`${sales}.rowid > (select v.rowid from ${sales} v where v.id = ${version})`,
+      ),
+    )
+    .orderBy(sql`${sales}.rowid`);
+  return later.map(({ id }) => brandSaleId(id));
+}
+
+/** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints, in order:
+ * each document {@link receiptDocumentsOf} names and its ticket, as filed once the bill was
+ * reopened. */
+export async function readReceiptCopies(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
   ownSaleId: string,
-): Promise<{ saleId: SaleId; ticket: TillSaleResult }> {
-  const version = await reopenedVersionOf(tx, workingOrderId, ownSaleId);
-  // A reopened bill's dishes are no longer those its receipt filed: print what was filed.
-  if (version !== undefined)
-    return { saleId: version, ticket: await readTransactionReceipt(backend, tx, cfg, version) };
-  return {
-    saleId: brandSaleId(ownSaleId),
-    ticket: await readSettledTicket(backend, tx, cfg, workingOrderId),
-  };
+): Promise<{ saleId: SaleId; ticket: TillSaleResult }[]> {
+  if ((await reopenedVersionOf(tx, workingOrderId, ownSaleId)) === undefined)
+    return [
+      {
+        saleId: brandSaleId(ownSaleId),
+        ticket: await readSettledTicket(backend, tx, cfg, workingOrderId),
+      },
+    ];
+  // A reopened bill's dishes are no longer those its receipts filed: print what was filed.
+  const copies = [];
+  for (const saleId of await receiptDocumentsOf(tx, workingOrderId, ownSaleId))
+    copies.push({ saleId, ticket: await readTransactionReceipt(backend, tx, cfg, saleId) });
+  return copies;
 }
