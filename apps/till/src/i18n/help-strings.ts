@@ -205,6 +205,19 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Toca un prato para engadilo. Manteno premido ou preme Shift+F10 sobre el para ver antes os alérxenos e as indicacións de dieta. A busca tamén mostra pratos das outras cartas das que podes pedir.",
     "help.order.send":
       "Con «Envía» envíanse todos os pratos novos que poden saír. Unha quenda en espera queda pendente de preparar. Con «Envía agora» pides que a preparen. Mantén premido un prato para seleccionalo e enviar, mover ou retirar só os pratos que selecciones.",
+    "help.kitchen.card":
+      "Cada tarxeta é un pedido dunha mesa ou do mostrador. Toca un prato para avanzalo un paso ou a cabeceira para pasar a tarxeta enteira á seguinte columna. Toca «Desfai» para devolver un prato a En preparación. Na columna Listo, toca o propio prato. Nun Pedido enteiro, ao tocar un prato avanzan todos xuntos. O bordo descontinuo indica que o pedido está en espera, aínda sen enviar á cociña. Coa espera, o bordo pasa a ámbar e logo a vermello.",
+    "help.kitchen.cards_part": "Tarxetas",
+    "help.kitchen.columns":
+      "Toca a cabeceira para pregar a columna. En «Columnas» podes escoller cales se mostran e en que orde.",
+    "help.kitchen.notices":
+      "Le cada cambio xunto co seu pedido e toca «Entendido». O aviso desaparece de todas as pantallas da estación sen cambiar a tarxeta.",
+    "help.kitchen.merge":
+      "Escolle unha vista por estación ou xúntaas nunha soa, coa estación indicada en cada prato. O dispositivo lembra a escolla.",
+    "help.pass.card":
+      "Cada tarxeta é un pedido dunha mesa ou do mostrador. «Envía agora» manda ás súas estacións os pratos da tarxeta que están á espera do pase. Estas tarxetas teñen un bordo descontinuo. Cando alguén da sala pide que se preparen, a cabeceira indica canto tempo pasou. Coa espera, o bordo pasa a ámbar e logo a vermello.",
+    "help.pass.ready":
+      "Marca como listos os pratos da tarxeta en todas as estacións, mesmo os que non aparecen nesta pantalla. Os pratos aínda sen enviar conservan o seu estado.",
   },
 };
 

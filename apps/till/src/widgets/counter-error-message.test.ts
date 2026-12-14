@@ -3,6 +3,7 @@ import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { errorText } from "./counter-error-message.js";
 import { formatMoney } from "@waitron/shared";
+import { galicianKitchen } from "../i18n/strings/kitchen.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -46,16 +47,28 @@ it("the over-limit refusal names the limit for a simplified invoice", () => {
 });
 
 it.each([
-  ["ca-ES", "Moure aquests plats deixaria el total del compte 5,00 € per sota"],
-  ["ca-ES-valencia", "Moure estos plats deixaria el total del compte 5,00 € per davall"],
-] as const)("shows the movement refusal and Refund amount in %s", async (locale, refusal) => {
-  setLocale(locale);
-  const refund = await drawnButton({ excess: "5.00" }, "[data-refund-excess]");
-  expect(host!.querySelector(".error-part")!.textContent?.trim().replace(/\s/g, " ")).toContain(
-    refusal,
-  );
-  expect(refund.textContent?.trim().replace(/\s/g, " ")).toBe("Retorna 5,00 €");
-});
+  ["ca-ES", "Moure aquests plats deixaria el total del compte 5,00 € per sota", "Retorna 5,00 €"],
+  [
+    "ca-ES-valencia",
+    "Moure estos plats deixaria el total del compte 5,00 € per davall",
+    "Retorna 5,00 €",
+  ],
+  [
+    "gl-ES",
+    galicianKitchen["bill.received_exceeds_total_excess"].replace("{amount}", "5,00 €"),
+    galicianKitchen["bill.refund_excess"].replace("{amount}", "5,00 €"),
+  ],
+] as const)(
+  "shows the movement refusal and Refund amount in %s",
+  async (locale, refusal, action) => {
+    setLocale(locale);
+    const refund = await drawnButton({ excess: "5.00" }, "[data-refund-excess]");
+    expect(host!.querySelector(".error-part")!.textContent?.trim().replace(/\s/g, " ")).toContain(
+      refusal,
+    );
+    expect(refund.textContent?.trim().replace(/\s/g, " ")).toBe(action);
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "shows the simplified invoice limit for a sent order in %s",

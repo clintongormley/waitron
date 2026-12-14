@@ -37,6 +37,7 @@ import {
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
+import { galicianKitchen } from "./i18n/strings/kitchen.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
@@ -2436,8 +2437,9 @@ describe("till-app: comping a stored counter order", () => {
   const regionalLostReply = {
     "ca-ES": "El servidor no ha respost. Pot ser que l’estació ja tingui la comanda.",
     "ca-ES-valencia": "El servidor no ha respost. Pot ser que l’estació ja tinga la comanda.",
+    "gl-ES": galicianKitchen["place.unconfirmed"],
   } as const;
-  for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const)
+  for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)
     for (const theme of ["light", "dark"] as const)
       for (const width of [390, 1280])
         it(`shows the lost-reply retry and placed result in ${language}/${theme}/${width}`, async () => {
