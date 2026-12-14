@@ -164,7 +164,7 @@ describe("formatKitchenTicket", () => {
       expect(paper.indexOf("+ Cheese")).toBeLessThan(paper.indexOf("> with CHIPS from Fryer"));
       expect(paper.indexOf("> with CHIPS from Fryer")).toBeLessThan(paper.indexOf("* well done"));
     });
-    it("prints the station name, table/order/time, each qty x name line, and ends in a cut", () => {
+    it("prints the station name, table/order/time, each qty × name line, and ends in a cut", () => {
       const bytes = formatKitchenTicket(
         {
           locale: "en-GB",
@@ -661,7 +661,7 @@ describe("formatCorrectionSlip", () => {
         tableLabel: "Table 6",
         orderNumber: "A-12",
         at: new Date(2026, 7, 17, 14, 30).toISOString(),
-        item: { qty: 2, name: "Tiramisu", modifiers: ["extra cream x2"] },
+        item: { qty: 2, name: "Tiramisu", modifiers: ["2 × extra cream"] },
       },
       KITCHEN_80,
       TEST_TIME_ZONE,
@@ -674,7 +674,7 @@ describe("formatCorrectionSlip", () => {
     expect(text).toContain("A-12");
     expect(text).toContain("14:30");
     expect(text).toContain("2 × Tiramisu");
-    expect(text).toContain("  + extra cream x2");
+    expect(text).toContain("  + 2 × extra cream");
 
     expect([...bytes.slice(-CUT_BYTES.length)]).toEqual(CUT_BYTES);
   });
@@ -1450,7 +1450,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
   const burger: KitchenTicketItem = {
     qty: "1.000",
     name: "BURG",
-    modifiers: ["Fries", "Salad x2"],
+    modifiers: ["Fries", "2 × Salad"],
     note: "well done",
   };
 
@@ -1478,7 +1478,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
       "14:30",
       "1 × BURG",
       "  + Fries",
-      "  + Salad x2",
+      "  + 2 × Salad",
       "  * well done",
       "  CANCEL: Gherkins",
       "",
@@ -1509,7 +1509,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
       "GROUP 2",
       "1 × BURG",
       "  + Fries",
-      "  + Salad x2",
+      "  + 2 × Salad",
       "  CANCEL: Gherkins",
       "",
     ]);
