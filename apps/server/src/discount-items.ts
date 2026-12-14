@@ -282,7 +282,7 @@ export async function previewDiscountItems(
         at: undefined,
         handOn: true,
       });
-      // Approving nothing and issuing nothing, it always hands its figures back.
+      // Asked to hand them on, and approving and issuing nothing, it always hands its figures back.
       figures = given.figures!;
     });
     const totalAfter = figures.total;

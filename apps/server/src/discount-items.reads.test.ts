@@ -166,14 +166,16 @@ describe.each([
   );
 });
 
-describe("the one-dish route, with no simplified-invoice limit", () => {
+describe("the one-dish route", () => {
   it.each([
-    [4, "a dish"],
-    [3, "the whole bill"],
+    [null, 1, 4, "a dish"],
+    [null, 1, 3, "the whole bill"],
+    [decimal("3000.00"), 3, 6, "a dish"],
+    [decimal("3000.00"), 2, 4, "the whole bill"],
   ] as const)(
-    "prices the bill once and reads its held discounts at most %i times, taking a tenth off %s",
-    async (reads, target) => {
-      venue.cfg.simplifiedInvoiceLimit = null;
+    "with the simplified-invoice limit %s, prices the bill %i times and reads its held discounts at most %i times, taking a tenth off %s",
+    async (limit, pricings, reads, target) => {
+      venue.cfg.simplifiedInvoiceLimit = limit;
       const { billId } = await billWith(venue, [{ name: "Soup" }, { name: "Pizza" }]);
       const [lineId] = await dishIds(billId);
       await inTx(venue, async (tx) => {
@@ -198,7 +200,7 @@ describe("the one-dish route, with no simplified-invoice limit", () => {
         readPendingDiscounts: calls.get("readPendingDiscounts"),
       };
       expect(counts).toEqual({
-        grossLockedLines: 1,
+        grossLockedLines: pricings,
         readPendingDiscounts: Math.min(reads, counts.readPendingDiscounts!),
       });
     },
