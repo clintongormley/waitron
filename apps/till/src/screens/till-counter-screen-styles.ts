@@ -6,6 +6,7 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared, orderColumnStyles } from "./order-column-styles.js";
+import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { receiptStatusStyles } from "../widgets/service-period.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
@@ -26,6 +27,7 @@ export const counterScreenStyles = [
   menuTileStyles,
   customItemTileStyles,
   receiptStatusStyles,
+  refusalRoomStyles,
   orderNumberStyles,
   orderColumnStyles,
   orderColumnShared(
@@ -87,7 +89,7 @@ export const counterScreenStyles = [
       display: contents;
     }
     .sale-grid .basket-cell {
-      padding: 0 0 var(--till-refusal-room, 0px);
+      padding: 0;
       min-height: 0;
       min-width: 0;
     }

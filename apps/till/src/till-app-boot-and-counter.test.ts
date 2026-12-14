@@ -2806,6 +2806,11 @@ describe("till-app simplified-invoice limit", () => {
         return last.getBoundingClientRect().bottom - banner(el)!.getBoundingClientRect().top;
       })
       .toBeLessThanOrEqual(0);
+    const before = last.getBoundingClientRect().top;
+    await userEvent.click(banner(el)!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+    await flush(el);
+    expect(banner(el)).toBeNull();
+    expect(last.getBoundingClientRect().top).toBe(before);
   });
 
   it("words the refusal without the amount when the server names no limit", async () => {

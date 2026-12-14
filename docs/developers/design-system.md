@@ -676,6 +676,9 @@ On the Counter, pass `counter` with `headScrolls` and `round`, and give the head
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
 For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
+Use `refusalRoomStyles` with `RefusalFoot` to leave space under the last action. Its fourth
+argument selects targets inside the third argument’s container. It defaults to primary buttons.
+On the Counter, pass the draft pane and its entry rows so the last dish stays in reach.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.

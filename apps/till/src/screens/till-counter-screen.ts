@@ -100,7 +100,12 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
-    new RefusalFoot(this, ".order-dock, .menu-sheet-footer", "till-basket");
+    new RefusalFoot(
+      this,
+      ".order-dock, .menu-sheet-footer",
+      "[data-draft-pane]",
+      '[part~="entry"]',
+    );
     this.#band = new KeyboardBand(this, () => this.store, {
       grid: ".sale-grid",
       menu: ".menu-cell",
