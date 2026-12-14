@@ -548,8 +548,18 @@ describe("till-equipment-dialog", () => {
     el.error = { code: "reader.payment_in_progress" };
     await el.updateComplete;
 
-    expect(combobox(el, "cardReaderId")!.error).toBe(codeMessage("reader.payment_in_progress"));
+    const reader = combobox(el, "cardReaderId")!;
+    expect(reader.error).toBe(codeMessage("reader.payment_in_progress"));
     expect(combobox(el, "receiptPrinterId")!.error).toBe("");
+    await reader.updateComplete;
+    const field = reader.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!;
+    const scan = row(el, "card_terminal")!.querySelector<HTMLElement>("[data-equipment-scan]")!;
+    const error = reader.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+    const midpoint = (box: DOMRect) => box.top + box.height / 2;
+    expect(midpoint(field.getBoundingClientRect())).toBeCloseTo(
+      midpoint(scan.getBoundingClientRect()),
+    );
+    expect(error.getBoundingClientRect().right).toBeCloseTo(scan.getBoundingClientRect().right);
     expect(bottom(el)).toBe("");
   });
 

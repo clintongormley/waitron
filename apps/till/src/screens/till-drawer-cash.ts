@@ -78,7 +78,6 @@ export class TillDrawerCash extends LitElement {
       .amount-entry {
         display: grid;
         gap: var(--wt-space-2);
-        margin-block-start: auto;
       }
 
       [data-cash-feedback] {

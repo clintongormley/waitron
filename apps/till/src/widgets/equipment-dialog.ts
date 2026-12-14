@@ -166,17 +166,6 @@ export class TillEquipmentDialog extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .choose {
-        display: flex;
-        align-items: flex-end;
-        gap: var(--wt-space-2);
-      }
-
-      .choose wt-combobox {
-        flex: 1;
-        min-width: 0;
-      }
-
       .scanning {
         display: flex;
         flex-direction: column;
@@ -696,30 +685,30 @@ export class TillEquipmentDialog extends LitElement {
           : nothing
       }
       ${context === null ? nothing : html`<span class="context" data-equipment-context>${context}</span>`}
-      <div class="choose">
-        <wt-combobox
-          name=${row.field}
-          search="auto"
-          hide-label
-          label=${label}
-          ?preserve-order=${row.role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
-          inherited-suffix=${t("inherit.suffix")}
-          searchPlaceholder=${t("form.combobox_search")}
-          noResultsLabel=${t("form.combobox_no_results")}
-          .options=${options}
-          .value=${live(value)}
-          ?disabled=${this.saving}
-          .error=${error}
-          .invalid=${error !== ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.#onPick(equipment, event.detail.value);
-          }}
-        ></wt-combobox>
+      <wt-combobox
+        name=${row.field}
+        search="auto"
+        hide-label
+        label=${label}
+        ?preserve-order=${row.role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
+        inherited-suffix=${t("inherit.suffix")}
+        searchPlaceholder=${t("form.combobox_search")}
+        noResultsLabel=${t("form.combobox_no_results")}
+        .options=${options}
+        .value=${live(value)}
+        ?disabled=${this.saving}
+        .error=${error}
+        .invalid=${error !== ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          this.#onPick(equipment, event.detail.value);
+        }}
+      >
         ${
           row.scan !== null &&
           (canFilm() || this.nfcPermission === "granted" || this.nfcPermission === "prompt")
             ? html`<wt-button
+                slot="help"
                 data-equipment-scan
                 variant="secondary"
                 ?disabled=${this.saving}
@@ -729,7 +718,7 @@ export class TillEquipmentDialog extends LitElement {
               >`
             : nothing
         }
-      </div>
+      </wt-combobox>
     </div>`;
   }
 

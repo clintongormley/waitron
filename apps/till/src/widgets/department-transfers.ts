@@ -293,14 +293,16 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #message(error: unknown): string {
-    return codeMessage(
-      error !== null &&
-        typeof error === "object" &&
-        "code" in error &&
-        typeof error.code === "string"
-        ? error.code
-        : "server.internal",
-    );
+    if (
+      error === null ||
+      typeof error !== "object" ||
+      !("code" in error) ||
+      typeof error.code !== "string"
+    )
+      return codeMessage("server.internal");
+    return codeMessage(error.code, undefined, {
+      field: "field" in error ? error.field : undefined,
+    });
   }
 
   #validZone(): boolean {

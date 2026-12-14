@@ -17,7 +17,7 @@ export const catalanCorrections = {
     "Encara no es pot convertir el tiquet en una factura completa.",
   "adjust.no_reasons": "Encara no hi ha cap motiu disponible.",
   "adjust.note": "Nota",
-  "adjust.note_required": "Aquest motiu requereix una nota",
+  "adjust.note_required": "Aquest motiu requereix una nota.",
   "adjust.reason": "Motiu",
   "adjust.reason_required": "Tria un motiu",
   "adjust.reasons_error": "No s’han pogut carregar els motius.",
@@ -534,7 +534,7 @@ export const valencianCorrections = {
     "Este dispositiu no té impressora de tiquets. El tiquet s’imprimirà si en té una en el termini d’un dia.",
   "settlement.closing_not_allowed":
     "Este dispositiu no pot imprimir tiquets ni enviar-los per correu.",
-  "adjust.note_required": "Este motiu requerix una nota",
+  "adjust.note_required": "Este motiu requerix una nota.",
   "deferred_close.final":
     "El client pagarà més avant. El compte es tanca ara i Waitron no registrarà el pagament quan arribe.",
   "deferred_close.payment_unconfirmed":

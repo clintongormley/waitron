@@ -228,6 +228,20 @@ const logout = (el: HTMLElement) =>
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
 
+it("keeps the reason and amount together at phone width", async () => {
+  await page.viewport(390, 844);
+  try {
+    const el = await mountFilled(vi.fn());
+    const root = el.shadowRoot!;
+    const reason = root.querySelector('[name="reason"]')!.getBoundingClientRect();
+    const amount = amountField(el).getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(root.querySelector("form")!).rowGap);
+    expect(amount.top - reason.bottom).toBeCloseTo(gap);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 it("holds drawer Save while an edited cash amount is invalid", async () => {
   const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
     id: "entry",

@@ -430,3 +430,17 @@ it.each([
     expect(clockDateTime(new Date(2026, 9, 31, 17, 45).getTime())).toBe(`${secondDate}\u00a017:45`);
   },
 );
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "ends the short-form field sentences with a full stop in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const key of [
+      "form.name_required",
+      "table.name_too_long",
+      "custom_item.price_invalid",
+      "adjust.note_required",
+    ] as const)
+      expect(t(key), key).toMatch(/\.$/);
+  },
+);
