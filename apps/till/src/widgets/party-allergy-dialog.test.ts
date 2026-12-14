@@ -415,9 +415,12 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.textContent).toContain("Egg sauce");
     expect(el.shadowRoot!.textContent).toContain("Mystery garnish");
     expect(el.shadowRoot!.querySelectorAll("[data-extra] input")).toHaveLength(0);
-    expect(el.shadowRoot!.querySelector('[data-extra="0:0"] wt-icon')!.getAttribute("name")).toBe(
-      "allergen-eggs",
-    );
+    const facts = el
+      .shadowRoot!.querySelector('[data-extra="0:0"]')!
+      .querySelector("wt-dish-facts")!;
+    expect(facts).toBeVisible();
+    await facts.updateComplete;
+    expect(facts.shadowRoot!.querySelector("wt-icon")!.getAttribute("name")).toBe("allergen-eggs");
     expect(el.shadowRoot!.querySelector('[data-extra="0:1"]')!.textContent).toContain(
       "Not reviewed",
     );
@@ -909,7 +912,7 @@ describe("A931 a clash carried by an extra", () => {
     const result = clash(el);
     expect(result.section).toBe(true);
     expect(result.reason).toContain("Seat 3");
-    expect(result.reason).toContain("Cereals containing gluten (Wheat)");
+    expect(result.reason).toContain("cereals containing gluten (Wheat)");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -917,7 +920,7 @@ describe("A931 a clash carried by an extra", () => {
     const el = await mountDish({ milk: {} }, []);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toContain("Milk");
+    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -934,7 +937,7 @@ describe("A931 a clash carried by an extra", () => {
     ]);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toContain("Milk");
+    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
     expect(result.primary).toBe("Send anyway");
   });
 

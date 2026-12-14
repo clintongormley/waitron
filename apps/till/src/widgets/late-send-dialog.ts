@@ -86,6 +86,10 @@ export class TillLateSendDialog extends LitElement {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
+      wt-step-sheet::part(rows) {
+        padding-block-start: var(--wt-space-1);
+        scroll-padding-block-start: var(--wt-space-1);
+      }
       .check {
         gap: var(--wt-space-4);
       }
@@ -247,6 +251,31 @@ export class TillLateSendDialog extends LitElement {
 
   @state() private editingAllergy = false;
 
+  #allergyQuestion(check: SendCheck) {
+    return html`<div>
+      <h3>${t("allergy.ask")}</h3>
+      <div class="answers">
+        <wt-choice-tile
+          data-allergy-none
+          .label=${t("allergy.no")}
+          .selected=${check.patch?.party?.answer === "none"}
+          @click=${() => {
+            check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
+            this.requestUpdate();
+          }}
+        ></wt-choice-tile>
+        <wt-choice-tile
+          data-allergy-add
+          .label=${t("allergy.add")}
+          .selected=${check.patch?.party?.answer === "allergies"}
+          @click=${() => {
+            this.editingAllergy = true;
+          }}
+        ></wt-choice-tile>
+      </div>
+    </div>`;
+  }
+
   #sheet(check: SendCheck) {
     const savedGuests = check.allergy?.snapshot?.answer === "allergies";
     if (check.allergy && (this.editingAllergy || (savedGuests && !check.patch)))
@@ -327,32 +356,7 @@ export class TillLateSendDialog extends LitElement {
               </div>`
             : nothing
         }
-        ${
-          check.allergy && !savedGuests
-            ? html`<div>
-                <h3>${t("allergy.ask")}</h3>
-                <div class="answers">
-                  <wt-choice-tile
-                    data-allergy-none
-                    .label=${t("allergy.no")}
-                    .selected=${check.patch?.party?.answer === "none"}
-                    @click=${() => {
-                      check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
-                      this.requestUpdate();
-                    }}
-                  ></wt-choice-tile>
-                  <wt-choice-tile
-                    data-allergy-add
-                    .label=${t("allergy.add")}
-                    .selected=${check.patch?.party?.answer === "allergies"}
-                    @click=${() => {
-                      this.editingAllergy = true;
-                    }}
-                  ></wt-choice-tile>
-                </div>
-              </div>`
-            : nothing
-        }
+        ${check.allergy && !savedGuests ? this.#allergyQuestion(check) : nothing}
         ${
           this.dishes.length
             ? html`<div>
