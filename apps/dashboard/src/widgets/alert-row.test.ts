@@ -100,6 +100,62 @@ describe("dashboard-alert-row", () => {
     expect(lines(english.el)).toEqual([`Problema · ${es["alerts.area.fiscal"]} · Hoy 12:00`]);
   });
 
+  /** The grey line's characters a person sees, line by line: a character counts when a hit test
+   * at its centre reaches the element that holds it, which a clipped character's does not. */
+  function seenLines(el: AlertRow): string[] {
+    const details = q(el, "[data-test=alert-details]")!;
+    const lines = new Map<number, string>();
+    const walker = document.createTreeWalker(details, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      for (let i = 0; i < node.textContent!.length; i += 1) {
+        const char = node.textContent![i]!;
+        if (/\s/.test(char)) continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const rect = range.getClientRects()[0];
+        if (rect === undefined) continue;
+        const hit = el.shadowRoot!.elementFromPoint(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        );
+        if (hit !== node.parentElement) continue;
+        const top = Math.round(rect.top);
+        lines.set(top, (lines.get(top) ?? "") + char);
+      }
+    }
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
+  }
+
+  it.each([
+    ["en-GB", ["Car", "Bar", "Tod"]],
+    ["es-ES", ["Pag", "Bar", "Hoy"]],
+  ])(
+    "never starts or ends a grey line with a dot, at any width (%s)",
+    async (locale, afterDots) => {
+      vi.setSystemTime(new Date("2026-09-14T15:00:00Z"));
+      const fromBar = { ...event, source: "device", deviceId: "d1", deviceName: "Bar 1" } as const;
+      const { el, host } = await mountRow({ alert: fromBar });
+      setLocale(locale);
+      await el.updateComplete;
+      await document.fonts.ready;
+      const words = lines(el)[0]!.replaceAll(/[\s·]/g, "");
+      const lineStarts = new Set<string>();
+      for (let width = 100; width <= 360; width += 2) {
+        host.style.inlineSize = `${width}px`;
+        const seen = seenLines(el);
+        expect(seen.join("").replaceAll("·", ""), `every word in view at ${width} px`).toBe(words);
+        for (const line of seen) {
+          expect(line.startsWith("·"), `"${line}" at ${width} px`).toBe(false);
+          expect(line.endsWith("·"), `"${line}" at ${width} px`).toBe(false);
+        }
+        for (const line of seen.slice(1)) lineStarts.add(line.replace(/^·/, "").slice(0, 3));
+      }
+      // Some width breaks the line at each of its three dots.
+      expect([...lineStarts]).toEqual(expect.arrayContaining(afterDots));
+    },
+  );
+
   it.each([
     ["en-GB", "Card payments", "Problem · Card payments · Today 12:00"],
     ["es-ES", es["alerts.area.payments"], `Problema · ${es["alerts.area.payments"]} · Hoy 12:00`],

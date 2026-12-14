@@ -3,7 +3,6 @@ import { customElement, property } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, navigationGuardFor } from "@waitron/ui";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
-import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { hasAlertMessage } from "../i18n/alerts.js";
 import type { AlertView } from "../api/servers-api.js";
@@ -62,6 +61,29 @@ export class AlertRow extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      /* Each part after the first carries its dot in the space before its words, and the line
+         starts that space's width before its box, which clips it: a part that wraps takes its dot
+         to the next line's start, out of sight, so no line starts or ends with a dot. */
+      .details {
+        display: block;
+        max-inline-size: 100%;
+        overflow-x: clip;
+      }
+      .parts {
+        display: block;
+        margin-inline-start: calc(-1 * var(--wt-space-2));
+      }
+      .part {
+        display: inline-block;
+        position: relative;
+        max-inline-size: 100%;
+        padding-inline-start: var(--wt-space-2);
+        overflow-wrap: break-word;
+      }
+      .dot {
+        position: absolute;
+        inset-inline-start: 0;
+      }
     `,
   ];
 
@@ -82,16 +104,20 @@ export class AlertRow extends LitElement {
   #details(): TemplateResult {
     const alert = this.alert;
     const when = formatAlertTime(alert.since);
-    return html`<span class="meta" data-test="alert-details"
-      >${phoneRowJoined(
-        [
-          severityLabel(alert.severity),
-          areaLabel(alert.area),
-          sourceBesideArea(alert),
-          when ? html`<span class="time">${when}</span>` : "",
-        ],
-        " · ",
-      )}</span
+    const parts = [
+      severityLabel(alert.severity),
+      areaLabel(alert.area),
+      sourceBesideArea(alert),
+      when ? html`<span class="time">${when}</span>` : "",
+    ].filter((part) => part !== "");
+    return html`<span class="meta details" data-test="alert-details"
+      ><span class="parts"
+        >${parts.map((part, index) =>
+          index === 0
+            ? html`<span class="part">${part}</span>`
+            : html` <span class="part"><span class="dot">· </span>${part}</span>`,
+        )}</span
+      ></span
     >`;
   }
 
