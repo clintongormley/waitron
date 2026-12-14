@@ -137,6 +137,10 @@ export const counterScreenStyles = [
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    [slot="counter-status"] > p {
+      color: var(--wt-color-text-muted);
+    }
+    [slot="counter-status"] > p,
     [data-receipt-status] {
       margin: 0;
       font-size: var(--wt-font-size-sm);

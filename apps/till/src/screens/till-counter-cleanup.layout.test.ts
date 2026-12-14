@@ -237,6 +237,13 @@ for (const kind of ["counter", "table"] as const) {
       expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
     else expect(el.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
     const receiptStatus = () => el.shadowRoot!.querySelector("[data-receipt-status]");
+    if (kind === "counter") {
+      const service = getComputedStyle(status);
+      const receipt = getComputedStyle(receiptStatus()!);
+      expect(service.paddingInlineStart).toBe(receipt.paddingInlineStart);
+      expect(service.fontSize).toBe(receipt.fontSize);
+      expect(service.color).toBe(tokenColour(host, "--wt-color-text-muted"));
+    }
     const warning = tokenColour(host, "--wt-color-warning");
     expect(receiptStatus()?.textContent).toContain("Receipt printer status unknown");
     expect(getComputedStyle(receiptStatus()!).color).toBe(warning);
