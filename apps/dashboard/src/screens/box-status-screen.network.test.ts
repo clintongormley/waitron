@@ -402,6 +402,8 @@ it("leaves focus the person moved when the retried network loads", async () => {
   retry()!.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => read).toHaveBeenCalledTimes(2);
+  el.requestUpdate();
+  await el.updateComplete;
   const guide = card(el)!.querySelector<HTMLElement>("a")!;
   guide.focus();
   answer(observation);

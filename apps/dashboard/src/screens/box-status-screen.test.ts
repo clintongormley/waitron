@@ -2810,20 +2810,26 @@ describe("couldn't-load panels across the page's reads", () => {
         .fn()
         .mockRejectedValueOnce({ code: "server.internal" })
         .mockReturnValueOnce(new Promise<AlertsResponse>((resolve) => (answer = resolve)));
-      const api = stubApi({ listAlerts });
+      const api = stubApi({
+        listAlerts,
+        getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.failed" }),
+      });
       const { el } = await mount(api);
       await expect.poll(() => retryOf(alertsPanel(el))).toBeTruthy();
+      await expect.poll(() => retryOf(q(el, "[data-test=network-load-error]"))).toBeTruthy();
       expect(qa(el, "ul.rows > li")).toHaveLength(7);
       expect(text(alertsPanel(el)!.querySelector("[role=alert]"))).toBe(
         t("box_status.alerts_unavailable"),
       );
-      expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+      expect(qa(el, "[data-first-read-retry]")).toHaveLength(2);
       const [healthReads, networkReads] = [api.getBoxHealth, api.getBoxNetwork].map(
         (read) => vi.mocked(read).mock.calls.length,
       );
       retryOf(alertsPanel(el))!.focus();
       await userEvent.keyboard("{Enter}");
       await expect.poll(() => listAlerts).toHaveBeenCalledTimes(2);
+      el.requestUpdate();
+      await el.updateComplete;
       if (moveTo !== null) q(el, moveTo)!.closest<HTMLElement>("wt-button")!.focus();
       answer({ visible: true, alerts: [PRINTER_ALERT] });
       await expect.poll(() => alertsPanel(el)).toBeNull();
@@ -2869,6 +2875,8 @@ describe("couldn't-load panels across the page's reads", () => {
     retryOf(panel(el))!.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => getBoxHealth).toHaveBeenCalledTimes(2);
+    el.requestUpdate();
+    await el.updateComplete;
     const guide = q(el, "[data-test=box-network] a") as HTMLElement;
     guide.focus();
     answer(health());
@@ -2893,6 +2901,55 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(panel(el)).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
     expect(el.shadowRoot!.activeElement).toBe(networkRetry());
+  });
+
+  it("moves focus from the alerts' Try again to the page's when the box stops answering", async () => {
+    let fail!: (error: unknown) => void;
+    const getBoxHealth = vi.fn().mockResolvedValue(health());
+    const listAlerts = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockRejectedValue(unreachable);
+    const api = stubApi({ getBoxHealth, listAlerts });
+    const { el } = await mount(api);
+    await expect.poll(() => retryOf(alertsPanel(el))).toBeTruthy();
+    retryOf(alertsPanel(el))!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => listAlerts).toHaveBeenCalledTimes(2);
+
+    getBoxHealth.mockRejectedValue(unreachable);
+    api.liveData.refresh();
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    fail(unreachable);
+    await expect.poll(() => alertsPanel(el)).toBeNull();
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(el.shadowRoot!.activeElement).toBe(retryOf(panel(el)));
+  });
+
+  it.each([
+    ["the network's", "network-load-error", "getBoxNetwork"],
+    ["the alerts'", "alerts-unavailable", "listAlerts"],
+  ])("keeps %s own panel when that read alone cannot reach the box", async (_read, own, read) => {
+    const { el } = await mount(stubApi({ [read]: vi.fn().mockRejectedValue(unreachable) }));
+    await expect.poll(() => retryOf(q(el, `[data-test=${own}]`))).toBeTruthy();
+    expect(panel(el)).toBeNull();
+    expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(text(q(el, `[data-test=${own}] [role=alert]`))).toBe(unreachableText());
+  });
+
+  it("words the one panel as the box being out of reach when the box's own read failed otherwise", async () => {
+    const { el } = await mount(
+      stubApi({
+        getBoxHealth: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        listAlerts: vi.fn().mockRejectedValue(unreachable),
+        getBoxNetwork: vi.fn().mockRejectedValue(unreachable),
+      }),
+    );
+    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+    await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
+    expect(text(panel(el)!.querySelector("[role=alert]"))).toBe(unreachableText());
   });
 
   it("keeps focus on the page's Try again when the read fails again", async () => {
