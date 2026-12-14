@@ -2,6 +2,7 @@ import { setBuiltInRoleForTest } from "../test/person-rows.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { openBackupQuery } from "@waitron/store";
 import { sql } from "drizzle-orm";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
@@ -122,4 +123,50 @@ describe("person authority", () => {
       ),
     ).toBe(false);
   });
+});
+
+it.each([
+  ["nothing changed", "select 1", true],
+  [
+    "an unknown built-in role",
+    "update roles set built_in_key = 'owner' where built_in_key = 'manager'",
+    false,
+  ],
+  [
+    "permissions that are not a list",
+    `update roles set permissions = '"node.manage"' where built_in_key = 'manager'`,
+    false,
+  ],
+  [
+    "a permission that is not text",
+    `update roles set permissions = '["node.manage", 1]' where built_in_key = 'manager'`,
+    false,
+  ],
+])("judges authority from a copy whose role holds %s", async (_name, statement, held) => {
+  const manager = await seedPerson(suite.db, "manager");
+  await withTransaction(suite.db, (tx) =>
+    tx.execute(
+      sql`update roles set permissions = '["node.manage"]' where built_in_key = 'manager'`,
+    ),
+  );
+  const directory = await mkdtemp(join(tmpdir(), "authority-copy-"));
+  try {
+    const path = join(directory, "copy.db");
+    await suite.db.archiveTo(path);
+    const edit = new DatabaseSync(path);
+    try {
+      edit.exec("pragma ignore_check_constraints = on");
+      edit.exec(statement);
+    } finally {
+      edit.close();
+    }
+    const copy = await openBackupQuery(path);
+    try {
+      expect(await identity.holdsInCopy(copy.query, manager, "node.manage")).toBe(held);
+    } finally {
+      await copy.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
