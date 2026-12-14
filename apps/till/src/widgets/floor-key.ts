@@ -23,7 +23,7 @@ import {
   type KeyRow,
 } from "../state/floor-key.js";
 
-/** The floor map's Key button and the sheet it opens: what each table colour and border means. */
+/** The floor map's Key button and the sheet it opens: what each table colour, border and list icon means. */
 @customElement("till-floor-key")
 export class TillFloorKey extends LitElement {
   static override styles = [

@@ -208,7 +208,6 @@ it("shows a table's next job in Other jobs while its dishes wait under To collec
   expect(jobs.other.map(({ kind, marks }) => [kind, marks])).toEqual([["held", []]]);
 });
 
-// Question 6 (a due booking on a seated table) is with the owner; until then the booking keeps its row.
 it("keeps a due booking on a busy table as its own row and folds a later booking in silently", () => {
   const due = seated({
     timingBand: "overdue",

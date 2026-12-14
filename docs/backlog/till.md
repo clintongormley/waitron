@@ -612,7 +612,7 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
 same table" and "less is more". The floor list now gives each table one row, with its other jobs as
-small grey icons that the Key names ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
+small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
 PR 3). What is left:
 
 - **The look of a table that needs moving**, next in lane B's queue after PR 3.
@@ -656,8 +656,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
   (`apps/till/src/state/bar-tables.ts`): keep that working.
 - **Floor list:** drop the "JOBS" heading when nothing is above it
-  (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
-  1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
+  (`apps/till/src/screens/floor-job-list.ts`). An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
   21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
