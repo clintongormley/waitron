@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -299,3 +299,50 @@ it("an unfinished payment refusal does not promise an absent recovery link", asy
   await el.updateComplete;
   expect(bottom(el)).toBe("A card payment on this device is still in progress.");
 });
+
+/** Every element matching `selector` under `root`, through every shadow root. */
+function deepAll(root: ParentNode, selector: string): HTMLElement[] {
+  const found = [...root.querySelectorAll<HTMLElement>(selector)];
+  for (const each of root.querySelectorAll("*"))
+    if (each.shadowRoot) found.push(...deepAll(each.shadowRoot, selector));
+  return found;
+}
+
+/** Whether a press at the middle of `node` reaches it, through shadow roots. */
+function pressable(node: Element): boolean {
+  const { left, top, width, height } = node.getBoundingClientRect();
+  let hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  while (hit?.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(left + width / 2, top + height / 2);
+    if (inner === null || inner === hit) break;
+    hit = inner;
+  }
+  for (let at: Node | null = hit; at; at = at.parentNode ?? (at as ShadowRoot).host ?? null)
+    if (at === node) return true;
+  return false;
+}
+
+it.each([
+  [390, 844],
+  [1024, 768],
+] as const)(
+  "at %i×%i keeps the zones field's error visible and pressable, with no red line above the buttons",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const { el } = await mount();
+    el.refusal = { code: "device_zones.invalid", field: "selectedZoneIds" };
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-form-actions")!.updateComplete;
+    for (let at = 0; at < 4; at += 1) await new Promise(requestAnimationFrame);
+    expect(zonesError(el).textContent).toBe(invalid);
+    expect(zonesError(el).checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(pressable(zonesError(el))).toBe(true);
+    expect(bottom(el)).toBe("");
+    expect(
+      deepAll(el.shadowRoot!, ".form-message").filter((line) =>
+        line.checkVisibility({ visibilityProperty: true }),
+      ),
+    ).toEqual([]);
+  },
+);
