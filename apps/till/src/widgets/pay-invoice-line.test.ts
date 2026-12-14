@@ -121,6 +121,19 @@ describe("with a full invoice set up", () => {
     expect(receipt!.textContent!.trim()).toBe(es["invoice.choose_receipt"]);
   });
 
+  it.each([
+    [{ by: "print", printer: "Office" }, "Imprímese en Office"],
+    [{ by: "print", printer: null }, "Imprímese en A4"],
+    [{ by: "email", address: "ana@example.com" }, "Envíase por correo a ana@example.com"],
+  ] as const)(
+    "shows the chosen invoice destination in Galician for %j",
+    async (delivery, words) => {
+      setLocale("gl-ES");
+      const { text } = await mount({ ...office, delivery });
+      expect(text()?.trim()).toBe(`Factura completa · Example Trading SL ${words}`);
+    },
+  );
+
   it("passes focus to Change, and to the link with no invoice", async () => {
     const { el, change } = await mount(office);
     el.focus();

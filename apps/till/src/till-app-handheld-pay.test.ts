@@ -6185,20 +6185,30 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
     });
 
-    it("the earlier card declined after the next guest's card says it is still owed, keeping the taken view", async () => {
-      const getBillBalance = vi.fn(async () => ownIs("pending"));
-      const { el } = await pendingShare(getBillBalance);
-      const after = bothAt("pending", { ...second, state: "received" });
-      await nextGuest(el, { ...takenOf({ ...second, state: "received" }, {}), balance: after });
-      const shown = dialog(el)!.taken;
-      getBillBalance.mockResolvedValue(bothAt("declined", { ...second, state: "received" }));
+    it.each([
+      ["en", "The earlier card of €40.00 was not charged: it is still owed."],
+      [
+        "gl-ES",
+        "O pagamento anterior de 40,00 € con tarxeta non se cobrou. O importe segue por pagar.",
+      ],
+    ])(
+      "the earlier card declined after the next guest's card says it is still owed in %s, keeping the taken view",
+      async (locale, notice) => {
+        const getBillBalance = vi.fn(async () => ownIs("pending"));
+        const { el } = await pendingShare(getBillBalance);
+        const after = bothAt("pending", { ...second, state: "received" });
+        await nextGuest(el, { ...takenOf({ ...second, state: "received" }, {}), balance: after });
+        const shown = dialog(el)!.taken;
+        getBillBalance.mockResolvedValue(bothAt("declined", { ...second, state: "received" }));
 
-      await tick(el);
+        setLocale(locale);
+        await tick(el);
 
-      expect(dialog(el)!.taken).toBe(shown);
-      expect(dialog(el)!.refusal).toBeNull();
-      expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_not_charged"));
-    });
+        expect(dialog(el)!.taken).toBe(shown);
+        expect(dialog(el)!.refusal).toBeNull();
+        expect(text(inDialog(el, "[data-pay-notice]"))).toBe(notice);
+      },
+    );
 
     it("the earlier card received while the next guest's form is being filled keeps the form and drops the warning", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
