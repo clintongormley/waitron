@@ -245,6 +245,7 @@ it("answers the cancel ending when nothing was served, money paid or not", async
   await payCash(bill, "5.00");
   expect(await read(bill, neither)).toMatchObject({
     ...cancel,
+    correctedReceiptPrints: true,
     needs: ["sale.rectify"],
     paid: "5.00",
     unpaid: "-5.00",

@@ -462,9 +462,13 @@ async function workOutOnReceipt(
       : preview;
   const fullInvoice = filing?.fullInvoice === true;
   const delivery = fullInvoice ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId) : null;
+  const cancelRight =
+    ending === "cancel" ? await cancelPermission(tx, billId, { id: saleId }) : null;
+  const filesReceiptCorrective =
+    preview !== null || (refusal === null && cancelRight === "sale.rectify");
   const correctedReceiptPrints = fullInvoice
     ? delivery?.medium === "print"
-    : preview !== null && (await correctiveReceiptPrints(tx, cfg));
+    : filesReceiptCorrective && (await correctiveReceiptPrints(tx, cfg));
   const [receipt] = await tx
     .select({ issuedAt: sales.issuedAt })
     .from(sales)
@@ -495,8 +499,8 @@ async function workOutOnReceipt(
     },
     customer: (await invoicedCustomer(tx, saleId)).recipient,
     rights:
-      ending === "cancel"
-        ? [await cancelPermission(tx, billId, { id: saleId })]
+      cancelRight !== null
+        ? [cancelRight]
         : preview === null
           ? ["sale.void"]
           : ["sale.void", "sale.rectify"],
