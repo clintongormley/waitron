@@ -3511,21 +3511,25 @@ describe("the test shards", () => {
     for (const cron of crons) expect(cron).toMatch(/^\d+ \d+ \* \* \*$/);
     const callers = mutationCallers(workflow);
     expect(callers.map((caller) => caller.package).sort()).toEqual(["db", "ui", "ui-core"]);
-    for (const [pkg, total, browser, minutes] of [
-      ["db", 28, false, 25],
-      ["ui", 58, true, 50],
-      ["ui-core", 6, true, 25],
+    for (const [pkg, total, browser, minutes, cap] of [
+      ["db", 28, false, 25, 2],
+      ["ui", 58, true, 50, 7],
+      ["ui-core", 6, true, 25, 1],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);
       expect(caller.shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));
       expect(caller.browser).toBe(browser);
       expect(caller.minutes).toBe(minutes);
+      expect(caller.maxParallel).toBe(cap);
     }
+    // About half of GitHub's 20 job slots stay free for pull requests while the nightly run works.
+    expect(callers.reduce((sum, caller) => sum + caller.maxParallel, 0)).toBeLessThanOrEqual(10);
     for (const pkg of ["node-db", "handover"])
       expect(workflow).toContain("- run: pnpm --filter @waitron/" + pkg + " mutation");
     const common = readFileSync(join(repoRoot, ".github/workflows/mutation-sharded.yml"), "utf8");
     expect(common).toContain("shard: ${{ fromJSON(inputs.shards) }}");
     expect(common).toContain("fail-fast: false");
+    expect(parse(common).jobs.mutation.strategy["max-parallel"]).toBe("${{ inputs.max_parallel }}");
     expect(common).toContain("PACKAGE: ${{ inputs.package }}");
     expect(common).toContain("SHARDS: ${{ inputs.shards }}");
     expect(common).toContain(
