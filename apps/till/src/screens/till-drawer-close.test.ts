@@ -14,6 +14,7 @@ import {
 } from "../widgets/test-helpers.js";
 import "../till-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
+import { galicianHoursAndDrawer } from "../i18n/strings/hours-and-drawer.js";
 import type { TillDrawerClose } from "./till-drawer-close.js";
 
 const previousLocale = currentLocale();
@@ -92,9 +93,14 @@ async function fill(el: TillDrawerClose, name: string, value: string) {
 const words = (el: TillDrawerClose) => el.shadowRoot?.textContent ?? "";
 
 it.each([
-  ["ca-ES", "Desa el recompte"],
-  ["ca-ES-valencia", "Guarda el recompte"],
-])("shows the drawer close and count action in %s", async (locale, saveCount) => {
+  ["ca-ES", "Tanca el calaix", "Desa el recompte"],
+  ["ca-ES-valencia", "Tanca el calaix", "Guarda el recompte"],
+  [
+    "gl-ES",
+    galicianHoursAndDrawer["drawer_close.heading"],
+    galicianHoursAndDrawer["drawer_close.save_count"],
+  ],
+])("shows the drawer close and count action in %s", async (locale, heading, saveCount) => {
   setLocale(locale);
   const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
     api: api(),
@@ -102,7 +108,7 @@ it.each([
     opensDrawer: false,
   });
   await vi.waitFor(() => {
-    expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Tanca el calaix");
+    expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe(heading);
     expect(action(el, "count")?.textContent?.trim()).toBe(saveCount);
   });
 });

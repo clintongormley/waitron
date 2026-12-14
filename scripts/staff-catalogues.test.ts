@@ -320,7 +320,10 @@ function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings
   );
 }
 
-function tillHoursAndDrawer(strings: Partial<typeof tillEnglish> = {}): Strings {
+function tillHoursAndDrawer(
+  strings: Partial<typeof tillEnglish> = {},
+  hourSlot = "{hourArticle}",
+): Strings {
   return Object.fromEntries(
     Object.entries(strings)
       .filter(([key]) =>
@@ -331,7 +334,7 @@ function tillHoursAndDrawer(strings: Partial<typeof tillEnglish> = {}): Strings 
       .map(([key, text]) => [
         key,
         tillSpanish[key as keyof typeof tillSpanish]?.includes("{plural}")
-          ? text.replace("{hourArticle}", "")
+          ? text.replace(hourSlot, "")
           : text,
       ]),
   );
@@ -1033,6 +1036,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till Hours and drawer",
+    english: tillHoursAndDrawer(tillEnglish),
+    base: tillHoursAndDrawer(tillCatalogues["gl-ES"], "{plural}"),
+  },
+  {
+    name: "Galician till Hours and drawer refusals",
+    english: localizedCodeText(tillHoursAndDrawerCodes, "en"),
+    base: localizedCodeText(tillHoursAndDrawerCodes, "gl-ES"),
   },
   {
     name: "Galician till payment deferrals, corrections and invoice delivery",

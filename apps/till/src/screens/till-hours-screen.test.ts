@@ -3,6 +3,8 @@ import { userEvent } from "vitest/browser";
 import { mountWidget, cleanupWidgets } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { hoursView } from "../../test/hours-fixtures.js";
+import { hoursViewGalician } from "@waitron/workforce/hours-strings";
+import { galicianHoursAndDrawer } from "../i18n/strings/hours-and-drawer.js";
 import type { TillHoursScreen } from "./till-hours-screen.js";
 const modules = import.meta.glob<typeof import("./till-hours-screen.js")>("./till-hours-screen.ts");
 const locale = currentLocale();
@@ -49,20 +51,29 @@ it.each(["ca-ES", "ca-ES-valencia"])("localises the first-read Retry in %s", asy
   );
 });
 it.each([
-  ["ca-ES", "Les meves hores", "Enrere"],
-  ["ca-ES-valencia", "Les meues hores", "Arrere"],
-])("shows the hours heading, Back and period choices in %s", async (locale, heading, back) => {
-  const { el } = await mount();
-  setLocale(locale);
-  await el.updateComplete;
-  const root = el.shadowRoot!;
-  expect(root.querySelector("wt-top-bar")?.heading).toBe(heading);
-  expect(root.querySelector("wt-top-bar")?.backLabel).toBe(back);
-  expect(root.querySelector("wt-segmented-control")?.options.map(({ label }) => label)).toEqual([
-    "Setmana",
-    "Mes",
-  ]);
-});
+  ["ca-ES", "Les meves hores", "Enrere", "Setmana"],
+  ["ca-ES-valencia", "Les meues hores", "Arrere", "Setmana"],
+  [
+    "gl-ES",
+    hoursViewGalician["hours.mine"],
+    galicianHoursAndDrawer["hours.back"],
+    hoursViewGalician["hours.week"],
+  ],
+])(
+  "shows the hours heading, Back and period choices in %s",
+  async (locale, heading, back, week) => {
+    const { el } = await mount();
+    setLocale(locale);
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector("wt-top-bar")?.heading).toBe(heading);
+    expect(root.querySelector("wt-top-bar")?.backLabel).toBe(back);
+    expect(root.querySelector("wt-segmented-control")?.options.map(({ label }) => label)).toEqual([
+      week,
+      "Mes",
+    ]);
+  },
+);
 
 it("disables a day while attendance is blocked and keeps Back available", async () => {
   const { el, host } = await mount({ blocked: true });
