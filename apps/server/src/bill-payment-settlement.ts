@@ -40,7 +40,7 @@ import {
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
-import { CANCELLED, endCancelledBill } from "./cancelled-bill.js";
+import { CANCELLED, endCancelledBill, isCancelled } from "./cancelled-bill.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import {
   ORDER_INVOICE_CHOICE,
@@ -164,6 +164,8 @@ export async function issueAdvanceIfOwed(
   );
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
+  // Not a refusal: money already charged is still stored, and given back later.
+  if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, cfg, payment, printers);
 }
 /**

@@ -34,6 +34,8 @@ import {
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { deferredCloseKit, refusal as refusalOf } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
@@ -320,7 +322,7 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await expectEndedUnsold(bill, before);
   });
 
-  // Task 2 refuses every route that writes a dish onto a cancelled bill, so the dish is inserted.
+  // Every route refuses to put a dish on a cancelled bill (`refuseCancelledBill`), so it is inserted.
   it("issues nothing at a refund that leaves a dish on it exactly paid", async () => {
     const { bill, ids, before } = await unprinted({ amount: "5.00" }, { amount: "1.50" });
     const [{ productId }] = await venue.db
@@ -349,6 +351,100 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
       json: { code: "order.payment_in_flight" },
     });
     expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(false);
+  });
+});
+
+describe("a cancelled bill waiting for its refunds takes nothing new", () => {
+  const cancelled = (bill: Bill) => ({
+    code: "bill.nothing_outstanding",
+    params: { workingOrderId: bill.tabId },
+  });
+  const linesOf = (billId: string) =>
+    venue.db
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId))
+      .orderBy(workingOrderLines.lineNo);
+
+  it("no round sent to it", async () => {
+    const { bill, before } = await unprinted({ amount: "5.00" });
+    const sending = send(venue.app, venue.cookie, "POST", `/api/parties/${bill.partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.tabId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: await partyRevision(bill.partyId),
+      groups: [
+        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "fire" },
+      ],
+    });
+    expect(await sending).toEqual({ status: 409, json: cancelled(bill) });
+    expect(await linesOf(bill.tabId)).toEqual([]);
+    expect(recordCount()).toBe(before);
+  });
+
+  it("no dishes merged or moved onto it, so nothing is filed", async () => {
+    const bill = await nothingServed();
+    const command = async () => ({
+      operatorId: venue.operatorId,
+      expectedPartyRevision: await partyRevision(bill.partyId),
+    });
+    const [, croquettes] = await linesOf(bill.tabId);
+    const split = await command();
+    const { billId: other } = await inTx(venue, (tx) =>
+      moveDishes(tx, venue.cfg, bill.tabId, null, [croquettes!.id], split),
+    );
+    await pay(bill, { amount: "5.00" });
+    const before = recordCount();
+    await cancel(bill);
+
+    const moved = (await linesOf(other)).map(({ id }) => id);
+    const asked = await command();
+    await expect(
+      inTx(venue, (tx) => moveDishes(tx, venue.cfg, other, bill.tabId, moved, asked)),
+    ).rejects.toMatchObject(cancelled(bill));
+    await expect(
+      inTx(venue, (tx) => mergeBills(tx, venue.cfg, bill.tabId, other, asked)),
+    ).rejects.toMatchObject(cancelled(bill));
+    expect(await linesOf(bill.tabId)).toEqual([]);
+    expect(recordCount()).toBe(before);
+  });
+
+  it("no Pay later and no Print the bill once printed", async () => {
+    const { bill } = await waiting({ amount: "5.00" });
+    const before = recordCount();
+    const kit = deferredCloseKit(venue, "");
+    const payLater = kit.close(await kit.requestFor(bill.tabId, "0.00", bill.partyId));
+    expect(await refusalOf(payLater)).toMatchObject(cancelled(bill));
+    const printing = send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${bill.partyId}/end-meal`,
+      {
+        billId: bill.tabId,
+        expectedPartyRevision: await partyRevision(bill.partyId),
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, bill.tabId))],
+        submissionId: randomUUID(),
+        printAnyway: true,
+      },
+    );
+    expect(await printing).toEqual({ status: 409, json: cancelled(bill) });
+    const paying = send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${bill.tabId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "2.00",
+        method: "cash",
+        tendered: "2.00",
+        applied: "2.00",
+        tip: "0.00",
+      },
+    );
+    expect(await paying).toEqual({ status: 409, json: cancelled(bill) });
+    expect(recordCount()).toBe(before);
   });
 });
 

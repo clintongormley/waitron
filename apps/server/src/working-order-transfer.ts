@@ -34,6 +34,7 @@ import {
   type DiscountMove,
 } from "./bill-discounts-moves.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
+import { refuseCancelledBill } from "./cancelled-bill.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
 import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
@@ -125,6 +126,7 @@ export async function moveOrderLines(
   if (to === undefined || to.status !== "open") {
     throw new AppError("tab.not_open", { tabId: toTabId });
   }
+  await refuseCancelledBill(tx, toTabId);
   // A line is rated by its order's way, so a move across ways would change a sent line's rate.
   if (from.dining !== to.dining) {
     throw new AppError("order.dining_differs", { fromOrderId: fromTabId, toOrderId: toTabId });
@@ -389,6 +391,7 @@ export async function carveOffLines(
     discounts?: DiscountMove;
   },
 ): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
+  await refuseCancelledBill(tx, toTabId);
   return carveLines(tx, cfg, fromTabId, toTabId, transfers, opts);
 }
 

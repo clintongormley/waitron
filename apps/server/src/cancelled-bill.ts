@@ -1,5 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { orderAmendments, workingOrders, type Transaction } from "@waitron/db";
+import { AppError } from "@waitron/shared";
+import "./errors.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import type { Logger } from "./logger.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
@@ -18,6 +20,12 @@ export async function isCancelled(tx: Transaction, billId: string): Promise<bool
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   return bill?.cancelled === true;
+}
+
+/** Refuses a dish, payment, Pay later or Print the bill on a cancelled bill. */
+export async function refuseCancelledBill(tx: Transaction, billId: string): Promise<void> {
+  if (await isCancelled(tx, billId))
+    throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
 }
 
 /** Ends a cancelled bill holding no money, leaving its table a bill. */
