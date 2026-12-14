@@ -81,8 +81,12 @@ describe("fireGroupNames", () => {
     expect(names([line("mains", fire), line("starters", fire)])[0]!.name).toBe("Starters + Mains");
   });
 
-  it("names dishes with no course No course", () => {
-    expect(names([line(null, fire, "2"), line("mains", fire)])[0]!.name).toBe("No course + Mains");
+  it.each([
+    ["en-GB", "No course + Mains"],
+    ["gl-ES", "Sen quenda de pratos + Mains"],
+  ])("names dishes with no course in %s", (locale, label) => {
+    setLocale(locale);
+    expect(names([line(null, fire, "2"), line("mains", fire)])[0]!.name).toBe(label);
   });
 
   it("gives a tie between No course and a course to the course", () => {

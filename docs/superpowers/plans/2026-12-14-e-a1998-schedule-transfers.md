@@ -9,6 +9,8 @@ Stage Galician (`gl-ES`) for previews of My schedule and Department transfers un
 
 Claude reviewed the plan, and the watcher cleared it at 19:44 on 14 Dec 2026. The watcher added three help changes. Spell out «Unha quenda de pratos en espera» in `help.order.send`, translate `help.deferred_close` and `help.give_money_back`, and include `gl-ES` in the correction-help check.
 
+At 20:00 the watcher cleared two wording changes raised by the branch review. Use «quenda de pratos» for the no-course option and the Counter refusal shown when the till cannot read the order again after sending its round.
+
 ## Current design
 
 - Both screens follow [Current drawings](../../../DESIGN.md#current-drawings) and its [built-screen rule](../../../DESIGN.md#screens-with-no-approved-drawing) (owner, 7 Dec). Schedule keeps the till top bar (§14.2, owner, 26 Nov, carried into [Round 10](../specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811) on 2 Dec), edge-to-edge layout (owner, 7 Dec, #5432), sticky Back (watcher, 13 Dec, #5912) and [Counter label with a full spoken name](../../../DESIGN.md#top-bar-and-title-row) (watcher, 14 Dec, #6012).

@@ -135,6 +135,12 @@ it("shows the VAT split of an advance in Galician", () => {
   );
 });
 
+it("names the round of dishes in the Galician Counter refresh refusal", () => {
+  expect(t("counter.round_reread_failed", "gl-ES")).toBe(
+    "Enviouse a quenda de pratos, pero non se puido volver cargar o pedido.",
+  );
+});
+
 it("distinguishes this box from the main box the till follows in Galician", () => {
   expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
     "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",
