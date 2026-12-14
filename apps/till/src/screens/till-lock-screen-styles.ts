@@ -88,7 +88,7 @@ export const tillLockScreenStyles = css`
   .pin-screen .pin-heading {
     overflow-wrap: anywhere;
     text-align: center;
-    margin-block-end: 0;
+    margin-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
   }
 
   .pin-screen .pin-line {
@@ -99,6 +99,7 @@ export const tillLockScreenStyles = css`
 
   .pin-screen .pin-dots {
     padding-block: 0;
+    margin-block-start: max(0px, calc(var(--wt-space-2) - var(--pin-space-reduction, 0px)));
     min-block-size: var(--wt-font-size-md);
   }
 

@@ -85,6 +85,11 @@ it.each([
       .shadowRoot!.querySelector("till-numeric-pad")!
       .shadowRoot!.querySelector('[data-key="1"]')!
       .getBoundingClientRect().height;
+  const nameBottom = el.shadowRoot!.querySelector(".pin-heading")!.getBoundingClientRect().bottom;
+  const promptTop = el
+    .shadowRoot!.querySelector('.pin-line [role="status"]')!
+    .getBoundingClientRect().top;
+  expect(promptTop - nameBottom).toBeGreaterThanOrEqual(8);
   const fullNoticeHeight = notices();
   const fullKeyHeight = key();
   expect(bottom()).toBeGreaterThan(620);
