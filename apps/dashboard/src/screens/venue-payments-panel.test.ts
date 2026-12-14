@@ -58,10 +58,13 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
 });
 
 it("saves the decimal rates and fills the boxes from the saved answer", async () => {
-  const { savePaymentSettings } = await mount(undefined, async () => ({
+  const savePaymentSettings = vi.fn().mockResolvedValue({
     ...initial,
     tipsEnabled: true,
-  }));
+    tipRates: ["10", "12.5"],
+    revision: 4,
+  });
+  await mount(savePaymentSettings, async () => ({ ...initial, tipsEnabled: true }));
   const first = page.getByRole("textbox", { name: "Suggested tip 1" });
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
   await first.fill("12,5");
@@ -69,7 +72,7 @@ it("saves the decimal rates and fills the boxes from the saved answer", async ()
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
-    tipRates: ["10", "12.5"],
+    tipRates: ["12.5", "10", ""],
     revision: 3,
   });
   await first.click();
@@ -91,6 +94,25 @@ it("marks the offending box and shows its refusal below the three boxes", async 
     .toBeVisible();
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(savePaymentSettings).not.toHaveBeenCalled();
+});
+
+it("marks the right box when the server refuses a rate after an empty box", async () => {
+  const savePaymentSettings = vi.fn(async ({ tipRates }: { tipRates: string[] }) => {
+    throw {
+      code: "management.request_invalid",
+      params: { field: `tipRates.${tipRates.indexOf("15")}` },
+    };
+  });
+  await mount(savePaymentSettings, async () => ({ ...initial, tipsEnabled: true }));
+  const second = page.getByRole("textbox", { name: "Suggested tip 2" });
+  const third = page.getByRole("textbox", { name: "Suggested tip 3" });
+  await second.fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .element(page.getByText("A suggested tip must be a number with at most two decimal places."))
+    .toBeVisible();
+  expect(third.element().getAttribute("aria-invalid")).toBe("true");
+  expect(second.element().getAttribute("aria-invalid")).not.toBe("true");
 });
 
 it("saves switching tips off even when a hidden rate would be refused", async () => {

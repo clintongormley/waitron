@@ -55,7 +55,7 @@ export class VenuePaymentsPanel extends LitElement {
       }
       .rate-fields {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 5.5rem));
+        grid-template-columns: repeat(3, minmax(0, calc(5.5 * var(--wt-text-control-font-size))));
         gap: var(--wt-space-2);
         margin-block-start: var(--wt-space-1);
       }
@@ -194,17 +194,18 @@ export class VenuePaymentsPanel extends LitElement {
     if (draft === undefined || this.saving || saveActionState(this.#scope).unchanged) return;
     this.#clearErrors();
     const rates = draft.tipsEnabled
-      ? parseSuggestedTipRates(draft.tipRates.map((rate) => parseDecimalInput(rate) ?? rate.trim()))
+      ? draft.tipRates.map((rate) => parseDecimalInput(rate) ?? rate.trim())
       : null;
-    if (rates?.ok === false) {
-      this.#refuseRate(fieldName(rates.index ?? 0), rates.code);
+    const parsed = rates === null ? null : parseSuggestedTipRates(rates);
+    if (parsed?.ok === false) {
+      this.#refuseRate(fieldName(parsed.index ?? 0), parsed.code);
       return;
     }
     this.saving = true;
     const generation = this.#generation;
     try {
       const saved = await this.api.savePaymentSettings({
-        ...(rates === null ? { tipsEnabled: false } : { tipsEnabled: true, tipRates: rates.rates }),
+        ...(rates === null ? { tipsEnabled: false } : { tipsEnabled: true, tipRates: rates }),
         revision: this.#read.revision,
       });
       if (generation !== this.#generation) return;

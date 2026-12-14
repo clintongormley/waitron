@@ -43,6 +43,7 @@ it("saves the tips setting with the explicit provider choice", async () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        tipRates: ["5", "10", "15"],
         otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
       },
       expectedRevision: 0,

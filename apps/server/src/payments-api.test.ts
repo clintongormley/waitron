@@ -3245,6 +3245,7 @@ describe("payments settings", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: false,
+          tipRates: ["5", "10", "15"],
           otherCardMachines: [],
         },
         expectedRevision: 0,
@@ -3283,7 +3284,7 @@ describe("payments settings", () => {
 
   it.each([
     [[], "payment.tip_rates_required", "tipRates.0"],
-    [["5", "5.0"], "payment.tip_rate_duplicate", "tipRates.1"],
+    [["12.5", "", "12.50"], "payment.tip_rate_duplicate", "tipRates.2"],
     [["101"], "payment.tip_rate_out_of_range", "tipRates.0"],
     [["one"], "management.request_invalid", "tipRates.0"],
     [null, "management.request_invalid", "tipRates"],
