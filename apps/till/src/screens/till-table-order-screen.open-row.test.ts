@@ -401,6 +401,24 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   );
 });
 
+it("opens the complete sheet on the first tap after saving Options", async () => {
+  const { el, draft } = await open([{ product: burger, quantity: "1", place: { kind: "fire" } }]);
+  await tapRow(el, 0);
+  await userEvent.click(options(el, 0));
+  const details = picker(el, 0)!;
+  await details.updateComplete;
+  await userEvent.click(
+    details.renderRoot.querySelector<HTMLElement>("#label-list-cooked-label-rare")!,
+  );
+  await userEvent.click(details.renderRoot.querySelector<HTMLElement>(".confirm")!);
+  await settled(el);
+  expect(picker(el, 0)).toBeNull();
+  expect(draft.lines[0]!.options).toEqual([{ listId: "list-cooked", labelId: "label-rare" }]);
+  await tapRow(el, 0);
+  expect(options(el, 0)).toBeVisible();
+  expect(stepper(el, 0)?.value).toBe(1);
+});
+
 it.each(["sending", "locked", "in flight"] as const)(
   "the opened row closes while %s",
   async (state) => {

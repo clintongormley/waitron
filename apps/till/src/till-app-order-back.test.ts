@@ -284,10 +284,25 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await backReachesTheMenu(el, order);
   });
 
-  it("a Back that overtakes Discard's removal of two steps closes the restored dish sheet", async () => {
-    const { el, order, base } = await optionsOnPhone();
-    const address = location.pathname.replace(/\/window\/\d+$/, "");
-    await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
+  it("shows Order one entry back when Back overtakes Discard of a menu dish's Options", async () => {
+    const plain = menu("v1");
+    const offers = {
+      ...plain,
+      offers: plain.offers.map((offer) =>
+        offer.id === "offer-flan" ? { ...offer, offeredModifiers: [doneness] } : offer,
+      ),
+    };
+    const { el, order } = await orderOnPhone({ listZoneOffers: vi.fn().mockResolvedValue(offers) });
+    const address = location.pathname;
+    const parent = guard().position.index;
+    await showView(order, "menu");
+    await flush(el);
+    const base = guard().position.index;
+    expect(base).toBe(parent + 1);
+    await tapDish(el, "Flan");
+    await expectWindowSteps(1, base);
+    const [details] = drawn(document, "till-modifier-picker");
+    await userEvent.fill(lineNoteBox(details!), "No onions");
     await flush(el);
     await pressBack(el);
     await expect.poll(() => unsavedQuestion(el).open).toBe(true);
@@ -303,11 +318,45 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     expect(openDialogs(document)).toEqual([]);
 
     await pressBack(el);
+    await expectWindowSteps(0, base);
     removal!();
 
-    await settledAt(base, address);
+    await settledAt(parent, address);
     await expect.poll(openPopovers).toEqual([]);
+    await expectOnOrder(order);
+    expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak"]);
+  });
+
+  it("keeps the order and menu entries when Back overtakes Discard above a dish sheet", async () => {
+    const { el, order, base } = await optionsOnPhone();
+    await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
+    await flush(el);
+    await pressBack(el);
+    const warning = unsavedQuestion(el);
+    await expect.poll(() => warning.open).toBe(true);
+    await expectWindowSteps(2, base);
+
+    const go = history.go.bind(history);
+    let removal: (() => void) | undefined;
+    const held = vi.spyOn(history, "go").mockImplementationOnce((delta) => {
+      removal = () => go(delta);
+    });
+    onTestFinished(() => held.mockRestore());
+    emit(warning, "wt-unsaved-choice", { decision: "discard" });
+    await expect.poll(() => removal).toBeDefined();
+    expect(openDialogs(document)).toEqual([]);
+    await expect.poll(openPopovers).toHaveLength(1);
+
+    await pressBack(el);
+    await expectWindowSteps(1, base);
+    await pressBack(el, removal!);
+
+    await expectWindowSteps(0, base);
+    await expectOnOrder(order);
+    await expect.poll(openPopovers).toEqual([]);
+    expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
     await backReachesTheMenu(el, order);
+    expect(guard().position.index).toBe(base - 1);
   });
 });
 

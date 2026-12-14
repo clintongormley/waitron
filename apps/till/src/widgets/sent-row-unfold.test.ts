@@ -255,7 +255,9 @@ async function longPress(el: Panel, node: HTMLElement) {
   );
   await new Promise((resolve) => setTimeout(resolve, 750));
   window.dispatchEvent(new PointerEvent("pointerup", point));
-  node.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  node.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+  );
   await el.updateComplete;
 }
 
@@ -288,7 +290,7 @@ it("takes a long press on an unfolded portion as a tap on it, its row staying un
   await tap(el, arrow("bravas"));
   const opens = collect(el, "sent-row-opened");
   await longPress(el, portions(el)[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
-  expect(opened(el)).toEqual([[true, null, ["Serve 1"]]]);
+  await expect.poll(() => opened(el)).toEqual([[true, null, ["Serve 1"]]]);
   expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
   expect(expanded(el, "bravas")).toBe("true");
   expect(portions(el)).toHaveLength(3);

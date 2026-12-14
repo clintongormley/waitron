@@ -488,7 +488,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const top = () =>
       stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
     const rowTop = () =>
-      panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect().top;
+      panelOf(el)
+        .shadowRoot!.querySelector("li[data-open] [data-row-clear]")!
+        .getBoundingClientRect().top;
     await openCancelSheet(el);
     await expect.poll(() => top() - rowTop()).toBeCloseTo(0, 0);
     const first = top();

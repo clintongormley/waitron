@@ -110,6 +110,17 @@ it("opens a fired dish's sheet directly from its row without unfolding its porti
   expect(facts.compareDocumentPosition(serve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+it("a mouse hold and release open the fired dish sheet with its actions", async () => {
+  const { el } = await mount({ currentOrders: current(), groups, now });
+  const panel = panelOf(el);
+  await panel.updateComplete;
+  await userEvent.click(sentRowButton(panel, "l-croq", "fired"), { delay: 600 });
+  await expect.poll(() => sheetOf(el)?.querySelector("[data-sent-line-void]")).not.toBeNull();
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetOf(el).querySelector("wt-dish-facts")).toBeVisible();
+  expect(sheetOf(el).querySelector("[data-sent-serve=one]")).toBeVisible();
+});
+
 it("shows the clock time of a fired dish in its sheet", async () => {
   const orders = current();
   const firedAt = new Date(2026, 8, 28, 15, 21).toISOString();
@@ -241,9 +252,31 @@ it("sent plus adds a new unsent portion from the current menu offer", async () =
   expect(el.lines[0]!.quantity).toBe("2.000");
 });
 
+it("disables sent plus when the current menu says the dish is unavailable", async () => {
+  const draft = new DraftStore();
+  const unavailable = { ...flan, available: false };
+  const el = await openLine("held", {
+    draftStore: draft,
+    lines: [heldLine({ productId: flan.id, menuItemId: flan.menuItemId ?? null })],
+    products: [unavailable],
+    menus: menuOf([unavailable]),
+    bills: [bill("open")],
+  });
+  const stepper = sheetOf(el).querySelector<WtStepper>("[data-sent-quantity]")!;
+  await stepper.updateComplete;
+  expect(stepper.renderRoot.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled).toBe(
+    true,
+  );
+  expect(stepper.renderRoot.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled).toBe(
+    false,
+  );
+  expect(draft.lines).toEqual([]);
+});
+
 it("prefills Move to another bill with the tapped saved dish", async () => {
   const orders = current();
-  orders.groups[2]!.rows[0]!.quantity = "1.000";
+  const held = orders.groups[2]!;
+  held.rows = [{ ...held.rows[0]!, quantity: "1.000" }];
   const el = await openLine("held", {
     currentOrders: orders,
     party: switcherParty,

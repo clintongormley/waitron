@@ -485,7 +485,10 @@ export class TableOrderDraftDishes {
                     store.lines.indexOf(last),
                     String(Number(last.quantity) - 1),
                   );
-                else void this.removeDraftLines(store, [last], false);
+                else {
+                  void this.removeDraftLines(store, [last], false);
+                  if (next === 1 && !store.lines.includes(last)) row.open(store, first, () => true);
+                }
               },
             },
           ),

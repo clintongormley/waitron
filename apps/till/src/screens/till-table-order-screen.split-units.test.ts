@@ -1,3 +1,4 @@
+import type { WtStepper } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
@@ -423,6 +424,29 @@ it("saves Options once for both portions in a folded group from separate splits"
     undefined,
   ]);
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
+});
+
+it("keeps the quantity sheet with the remaining dish when a folded group drops to one", async () => {
+  const { el } = await mount();
+  const draft = store(el);
+  draft.loadFrom(draft.id, [{ product: beer, quantity: "2" }]);
+  draft.splitLine(0);
+  await el.updateComplete;
+  await showView(el, "order");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-family]")!);
+  const stepper = () => basket.querySelector<WtStepper>("[data-draft-open] wt-stepper");
+  await userEvent.click(stepper()!.renderRoot.querySelector<HTMLElement>('[data-step="-1"]')!);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1"]);
+  await expect.poll(() => stepper()?.value).toBe(1);
+  await expect
+    .poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]"))
+    .not.toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]")).toBeNull();
+  await userEvent.click(basket.renderRoot.querySelector<HTMLElement>("[data-draft-row]")!);
+  expect(basket.querySelector("[data-draft-open-options]")).toBeVisible();
 });
 
 it("highlights a matching addition on its folded group", async () => {

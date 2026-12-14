@@ -90,7 +90,7 @@ export class OpenDraftRow implements ReactiveController {
 
   readonly #tap = (event: Event): void => {
     const { store, line } = (event as CustomEvent<DraftRowTap>).detail;
-    if (this.line(store) === line) this.close();
+    if (!this.sheet && this.line(store) === line) this.close();
     else this.open(store, line);
   };
 
