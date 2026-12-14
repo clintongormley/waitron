@@ -233,7 +233,11 @@ export class DiagnosticsScreen extends LitElement {
       >
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
       ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
-      ${this.descriptions?.length === 0 ? emptyReadMessage(t("problem_report.review_empty")) : nothing}
+      ${
+        this.descriptions?.length === 0
+          ? html`<div class="log-frame">${emptyReadMessage(t("problem_report.review_empty"))}</div>`
+          : nothing
+      }
       ${this.descriptions?.map(
         ({ reportId, description, time }) => html`
           <div data-problem-description>

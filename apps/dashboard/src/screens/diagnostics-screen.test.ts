@@ -686,6 +686,21 @@ it("says when no description waits for review", async () => {
     .toBe(t("problem_report.review_empty"));
 });
 
+it("draws the empty descriptions sentence in the frame the empty log draws", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  const sentence = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>(".empty-read-message")].find(
+      (node) => node.textContent?.trim() === t("problem_report.review_empty"),
+    );
+  await expect.poll(() => sentence()).toBeDefined();
+  const frame = sentence()!.closest<HTMLElement>(".log-frame");
+  expect(frame).not.toBeNull();
+  expect(getComputedStyle(frame!).borderTopStyle).toBe("solid");
+});
+
 it.each(["send", "discard"] as const)(
   "shows a draft for the administrator to %s",
   async (decision) => {
