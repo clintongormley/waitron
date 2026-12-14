@@ -43,6 +43,10 @@ import { dashboardPath, leftToBrowser } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
 import type { DashboardTable, FloorPlan, FloorPlanSave, FloorPlanSaved } from "../api/venue-api.js";
 import {
@@ -59,6 +63,7 @@ import {
   saveFromDraft,
   tableName,
   withLiveTables,
+  trimLabels,
   withSentShortNames,
   type DraftTable,
   type FloorPlanChange,
@@ -227,27 +232,6 @@ interface RefusedTable {
   reason: () => string;
 }
 
-/** The server stores labels and short names trimmed; a table sent with either padded takes the
- *  trimmed one, while it still holds what was sent. */
-function trimLabels(draft: FloorPlanDraft, sent: FloorPlanDraft = draft): FloorPlanDraft {
-  const padded = new Map(
-    sent.tables.flatMap((t) =>
-      t.label === t.label.trim() && t.shortName === t.shortName.trim() ? [] : [[t.key, t] as const],
-    ),
-  );
-  if (padded.size === 0) return draft;
-  return {
-    ...draft,
-    tables: draft.tables.map((t) => {
-      const was = padded.get(t.key);
-      if (was === undefined) return t;
-      const label = was.label === t.label ? t.label.trim() : t.label;
-      const shortName = was.shortName === t.shortName ? t.shortName.trim() : t.shortName;
-      return label === t.label && shortName === t.shortName ? t : { ...t, label, shortName };
-    }),
-  };
-}
-
 /** A set deleted, or no longer holding the zone, reads as the zone gone: the editor has nothing to
  *  open either way. */
 const SET_GONE = new Set(["zone.not_found", "floor_plan_set.not_found", "floor_plan_set.invalid"]);
@@ -264,6 +248,7 @@ function closeHref(back: string | null): string {
 export class FloorPlanEditor extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -332,6 +317,9 @@ export class FloorPlanEditor extends LitElement {
       .load-error {
         margin: var(--wt-space-4) 0;
         color: var(--wt-color-danger);
+      }
+      .read-error {
+        margin: var(--wt-space-4) 0;
       }
       /* Fills the modal's body; only the canvas, the side column and the sheet's body scroll. */
       .frame {
@@ -436,6 +424,7 @@ export class FloorPlanEditor extends LitElement {
   @state() private draft: FloorPlanDraft | null = null;
   @state() private selected: string | null = null;
   @state() private loadError: string | null = null;
+  @state() private readError: unknown;
   @state() private back: string | null = null;
   @state() private revision = 0;
   @state() private message: EditorMessage | null = null;
@@ -596,6 +585,11 @@ export class FloorPlanEditor extends LitElement {
   }
 
   override willUpdate(): void {
+    if (
+      this.readError === undefined &&
+      this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
+    )
+      this.renderRoot.querySelector("h1")?.focus();
     if (!this.isConnected || this.draft === null || this.#scope) return;
     this.#scope = draftScopeFor<StagedPlan>(this, {
       id: this.#scopeId,
@@ -705,6 +699,7 @@ export class FloorPlanEditor extends LitElement {
     this.deleteAsk = null;
     this.#places = new Map();
     this.#clearFeedback();
+    this.readError = undefined;
     this.loadError = "zone.not_found";
   }
 
@@ -729,6 +724,7 @@ export class FloorPlanEditor extends LitElement {
     this.deleteAsk = null;
     this.#places = new Map();
     this.loadError = null;
+    this.readError = undefined;
     this.#clearFeedback();
     if (setId !== null && zoneId !== null) void this.#load(setId, zoneId, request);
   }
@@ -751,10 +747,12 @@ export class FloorPlanEditor extends LitElement {
       this.#history = new UndoHistory(draft);
       this.draft = draft;
       this.#showPlan = true;
+      this.readError = undefined;
     } catch (error) {
       if (request !== this.#request) return;
-      const code = codeOf(error);
-      this.loadError = SET_GONE.has(code) ? "zone.not_found" : code;
+      if (SET_GONE.has(codeOf(error)))
+        [this.loadError, this.readError] = ["zone.not_found", undefined];
+      else this.readError = error;
     }
   }
 
@@ -1379,7 +1377,7 @@ export class FloorPlanEditor extends LitElement {
           <div class="width-probe"></div>
           <header class=${this.narrow ? "narrow" : ""}>
             <div>
-              <h1>${title}</h1>
+              <h1 tabindex="-1">${title}</h1>
               ${
                 this.draft === null
                   ? nothing
@@ -1466,9 +1464,13 @@ export class FloorPlanEditor extends LitElement {
               ? html`<p class="load-error" role="alert" data-load-error>
                   ${codeMessage(this.loadError)}
                 </p>`
-              : this.draft === null
-                ? nothing
-                : this.#body(this.draft)
+              : this.readError !== undefined
+                ? html`<div class="read-error" data-load-error>
+                    ${dashboardReadNotice(this.readError, () => this.#load(this.#setId!, this.#zoneId!, this.#request))}
+                  </div>`
+                : this.draft === null
+                  ? nothing
+                  : this.#body(this.draft)
           }
         </div>
       </wt-modal>

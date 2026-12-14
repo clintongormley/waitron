@@ -8,6 +8,7 @@ import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { addTables, draftFromPlan, patchTable, type FloorPlanDraft } from "./floor-plan-draft.js";
 
@@ -500,6 +501,31 @@ it("a load failure shows its sentence and no canvas", async () => {
   );
   expect(el.shadowRoot!.querySelector("wt-floor-plan-canvas")).toBeNull();
   expect(el.shadowRoot!.querySelector("a[data-action=close]")).not.toBeNull();
+});
+
+it("a failed read shows the couldn't-load panel, and Try again opens the layout with focus on the heading", async () => {
+  const getFloorPlan = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(terrace());
+  const el = await open(stubApi({ getFloorPlan }));
+  const root = el.shadowRoot!;
+  const panel = () => root.querySelector("[data-load-error]");
+  const retry = () =>
+    panel()?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  await expect.poll(() => retry()).toBeTruthy();
+  expect(panel()!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    codeMessage("server.internal"),
+  );
+  expect(root.querySelector("wt-floor-plan-canvas")).toBeNull();
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
+  expect(getFloorPlan).toHaveBeenLastCalledWith("s1", "z1");
+  expect(panel()).toBeNull();
+  expect(heading(el)).toBe("Terrace · Standard");
+  expect(document.activeElement).not.toBe(document.body);
+  expect(root.activeElement).toBe(root.querySelector("h1"));
 });
 
 it("Cancel links to the way back, or to / when it is not a dashboard path", async () => {
