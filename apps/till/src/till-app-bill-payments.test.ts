@@ -11,6 +11,7 @@ import {
   type InvoiceScreen,
 } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtShareList } from "@waitron/ui";
 import { TillApi as RealTillApi } from "./api/client.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
@@ -92,6 +93,7 @@ import {
   cancellationStubs,
   cleanupWidgets,
   expectNoA11yViolations,
+  expectSlidesAway,
   mountWidget,
   pageAt,
   panelBackButton,
@@ -8707,6 +8709,39 @@ describe("till-app: giving back a bill payment", () => {
     expect(
       replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
     ).not.toContain(orderPath + "/payment/pay");
+  });
+
+  it("Escape on the overpaid Table bill's Refund closes it at once, and it slides away", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ hasPayments: true, outstanding: "-30.00", overpaid: "30.00" }),
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          received: "150.00",
+          outstanding: "-30.00",
+          overpaid: "30.00",
+          payments: [cashPaid],
+        }),
+      ),
+      ...refundReasons(),
+    });
+    el.style.setProperty("--wt-duration-move", "9s");
+    const order = await openTable(el);
+    const orderPath = location.pathname;
+    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+    await expect.poll(button).not.toBeNull();
+    button()!.click();
+    await flush(el);
+    const refund = refundDialog(el)!;
+    expect(refund.overpaid).toBeTruthy();
+    await endSlideOf(refund);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe(orderPath);
+    await vi.waitFor(() => expect(refund.inert || !refund.isConnected).toBe(true));
+    await expectSlidesAway(refund);
   });
 
   it.each([

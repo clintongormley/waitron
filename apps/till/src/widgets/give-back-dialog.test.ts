@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { deferred } from "../../test/clock-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
-import { endSlide, inputContentBox } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
+import { endSlideOf, inputContentBox } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, measured, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
@@ -2558,20 +2558,12 @@ describe("sending", () => {
     await pin.updateComplete;
     const dialog = pin.shadowRoot!.querySelector("wt-dialog")!;
     await dialog.updateComplete;
-    const native = dialog.shadowRoot!.querySelector("dialog")!;
-    const panel = dialog.querySelector<HTMLElement>("wt-full-screen-panel[rising]")!;
-    await endSlide(native, panel);
+    expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+    await endSlideOf(pin);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(dialog.open).toBe(false));
     await el.updateComplete;
-    expect(native.matches(":modal")).toBe(false);
-    expect([pin.isConnected, pin.inert, native.matches(":popover-open")]).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    await endSlide(native, panel);
-    await vi.waitFor(() => expect(pin.isConnected).toBe(false));
+    await expectSlidesAway(pin);
     expect(root(el).querySelector("wt-dialog")!.open).toBe(true);
     expect(api.giveBack).not.toHaveBeenCalled();
   });

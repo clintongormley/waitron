@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 declare module "vitest/browser" {
@@ -339,13 +339,7 @@ describe("askIfPaid", () => {
       expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
       return;
     }
-    expect([sheet.isConnected, sheet.inert, native.matches(":popover-open")]).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    await endSlide(native, native);
-    await vi.waitFor(() => expect(sheet.isConnected).toBe(false));
+    await expectSlidesAway(sheet);
   });
 
   it("speaks Spanish", async () => {

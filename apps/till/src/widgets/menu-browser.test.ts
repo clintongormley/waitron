@@ -1,5 +1,5 @@
 import { bill as setMenuBill, daily, special, splitSquid } from "../../test/set-menu-widgets.js";
-import { endSlide, mediaTestReference } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -17,6 +17,7 @@ import {
   blurAll,
   clearOf,
   cleanupWidgets,
+  expectSlidesAway,
   extraStepButton,
   loadPhoneFont,
   measured,
@@ -730,21 +731,12 @@ describe("set-menu folders", () => {
       await picker.updateComplete;
       const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
       await dialog.updateComplete;
-      const native = dialog.shadowRoot!.querySelector("dialog")!;
-      const panel = dialog.querySelector<HTMLElement>("wt-full-screen-panel[rising]")!;
-      expect(panel).not.toBeNull();
-      await endSlide(native, panel);
+      expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+      await endSlideOf(picker);
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(dialog.open).toBe(false));
       await el.updateComplete;
-      expect(native.matches(":modal")).toBe(false);
-      expect([picker.isConnected, picker.inert, native.matches(":popover-open")]).toEqual([
-        true,
-        true,
-        true,
-      ]);
-      await endSlide(native, panel);
-      await vi.waitFor(() => expect(picker.isConnected).toBe(false));
+      await expectSlidesAway(picker);
     });
 
     it("adds nothing for a set-menu dish the filter rules out", async () => {

@@ -70,7 +70,8 @@ class LeavingSheet extends HeldAsItGoes {
     const sheet = (host?.matches(own) ? host : host?.shadowRoot?.querySelector(own)) as
       WtStepSheet | WtRowActions | null | undefined;
     const layer = menuLayerOf(sheet ?? null);
-    // A modal sheet, or what draws a window, has no layer of its own: its window slides.
+    // A modal sheet, or what draws a window, has no layer of its own: its window slides, and only
+    // when Escape closed it.
     const window =
       layer === null
         ? ([host, host?.shadowRoot, sheet?.shadowRoot]

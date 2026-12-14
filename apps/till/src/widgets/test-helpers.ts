@@ -9,6 +9,7 @@ import {
   actionSheetPart,
   endSlideOf,
   framesRun,
+  slideOf,
   slidIn,
   textRects,
 } from "@waitron/ui/src/test-helpers.js";
@@ -96,18 +97,18 @@ export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone"
   return menu;
 }
 
-/** Checks that the sheet `host` is, or draws, has closed and is sliding away, ends its slide, and
- * checks that `host` has then left the page. Its slide needs a `--wt-duration-move` long enough to
- * still be running. */
+/** Checks that the sheet or window `host` is, or draws (as `slideOf` finds it), has closed and is
+ * sliding away, ends its slide, and checks that `host` has then left the page. A window must also
+ * have stopped being modal, and `host` be inert. Its slide needs a `--wt-duration-move` long enough
+ * to still be running. */
 export async function expectSlidesAway(host: HTMLElement): Promise<void> {
-  const own = "wt-step-sheet, wt-row-actions";
-  const root = (host.matches(own) ? host : host.shadowRoot!.querySelector(own)!).shadowRoot!;
-  const layer = root.querySelector<HTMLElement>("[popover]")!;
+  const { layer, window } = slideOf(host);
   expect([host.isConnected, layer.matches(":popover-open"), layer.inert]).toEqual([
     true,
     true,
     true,
   ]);
+  if (window) expect([host.inert, layer.matches(":modal")]).toEqual([true, false]);
   await endSlideOf(host);
   expect(host.isConnected).toBe(false);
 }

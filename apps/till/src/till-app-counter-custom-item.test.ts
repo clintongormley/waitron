@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { endSlide, frames } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -12,6 +12,7 @@ import { menuOfferToTillProduct, type TillMenuOffer, type ZoneOffers } from "./a
 import type { Station } from "./api/kitchen-api.js";
 import {
   cleanupWidgets,
+  expectSlidesAway,
   mountWidget,
   servedMenus,
   startCounterBasket,
@@ -965,9 +966,8 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       const pin = (await askPin(el, counter()))!;
       const dialog = pin.shadowRoot!.querySelector("wt-dialog")!;
       const native = dialog.shadowRoot!.querySelector("dialog")!;
-      const panel = dialog.querySelector("wt-full-screen-panel")!;
-      for (const run of [...native.getAnimations({ subtree: true }), ...panel.getAnimations()])
-        run.finish();
+      expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+      await endSlideOf(pin);
       const heard: string[] = [];
       for (const type of ["override-cancel", "wt-close"])
         pin.addEventListener(type, () => heard.push(type));
@@ -983,12 +983,8 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       // Long after its page has heard the window closed and stopped drawing it.
       await frames(3);
       await flush(el);
-      expect([approval(counter()), pin.inert, native.matches(":popover-open")]).toEqual([
-        pin,
-        true,
-        true,
-      ]);
-      await endSlide(native, panel);
+      expect(approval(counter())).toBe(pin);
+      await expectSlidesAway(pin);
       expect(approval(counter())).toBeNull();
     },
   );

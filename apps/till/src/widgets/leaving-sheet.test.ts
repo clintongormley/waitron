@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { leavingSheet } from "./leaving-sheet.js";
+import { expectSlidesAway } from "./test-helpers.js";
 
 let owner: HTMLElement;
 
@@ -204,8 +205,7 @@ async function shownWindow(kind: "modal sheet" | "panel window") {
   await dialog.updateComplete;
   const native = dialog.shadowRoot!.querySelector("dialog")!;
   const sheet = (dialog.querySelector("wt-full-screen-panel") ?? native) as HTMLElement;
-  for (const run of [...native.getAnimations({ subtree: true }), ...sheet.getAnimations()])
-    run.finish();
+  await endSlideOf(host);
   return { host, dialog, native, sheet };
 }
 
@@ -216,15 +216,8 @@ it.each(["modal sheet", "panel window"] as const)(
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(native.matches(":modal")).toBe(false));
     expect(dialog.open).toBe(false);
-    expect([host.isConnected, host.inert, native.matches(":popover-open")]).toEqual([
-      true,
-      true,
-      true,
-    ]);
     expect(sheet.getAnimations().length).toBeGreaterThan(0);
-    for (const run of [...native.getAnimations({ subtree: true }), ...sheet.getAnimations()])
-      run.finish();
-    await vi.waitFor(() => expect(host.isConnected).toBe(false));
+    await expectSlidesAway(host);
   },
 );
 
@@ -250,8 +243,7 @@ it("a plain window, which has no slide in, its owner takes out on Escape goes at
   );
   const host = owner.querySelector<WtDialog>("wt-dialog")!;
   await host.updateComplete;
-  const native = host.shadowRoot!.querySelector("dialog")!;
-  for (const run of native.getAnimations({ subtree: true })) run.finish();
+  await endSlideOf(host);
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(closed).toHaveBeenCalled());
   expect(host.isConnected).toBe(false);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "lit";
 import { commands, page, userEvent } from "vitest/browser";
-import { endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   changedDishWords,
@@ -11,7 +11,13 @@ import {
 } from "../state/changed-dish-question.js";
 import "./changed-dish-dialog.js";
 import { changedDishQuestion, type TillChangedDishDialog } from "./changed-dish-dialog.js";
-import { cleanupWidgets, mountWidget, segmentedButton, segmentedButtons } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  mountWidget,
+  segmentedButton,
+  segmentedButtons,
+} from "./test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -606,8 +612,6 @@ describe("changedDishQuestion", () => {
       expect(el.isConnected).toBe(false);
       return;
     }
-    expect([el.isConnected, el.inert, native.matches(":popover-open")]).toEqual([true, true, true]);
-    await endSlide(native, native);
-    await vi.waitFor(() => expect(el.isConnected).toBe(false));
+    await expectSlidesAway(el);
   });
 });

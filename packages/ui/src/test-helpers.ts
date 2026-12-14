@@ -550,13 +550,32 @@ export async function endSlide(layer: Element, sheet: Element): Promise<void> {
   await frames(2);
 }
 
-/** Ends the slide of the sheet `host` is or draws: a `wt-step-sheet`, a `wt-row-actions` that shows
- * its rows as a sheet, or an element whose shadow root holds one of those. */
-export async function endSlideOf(host: Element): Promise<void> {
+/** What slides when the sheet `host` is or draws goes: `host` is a `wt-step-sheet`, a
+ * `wt-row-actions` that shows its rows as a sheet, a `wt-dialog`, or an element whose shadow root
+ * holds one of those. A window, a modal step sheet's or a `wt-dialog`, slides as its native dialog
+ * and the rising panel in it, if any. */
+export function slideOf(host: Element): { layer: HTMLElement; sheet: Element; window: boolean } {
   const own = "wt-step-sheet, wt-row-actions";
-  const root = (host.matches(own) ? host : host.shadowRoot!.querySelector(own)!).shadowRoot!;
+  const drawn = host.matches(`${own}, wt-dialog`)
+    ? host
+    : (host.shadowRoot!.querySelector(own) ?? host.shadowRoot!.querySelector("wt-dialog")!);
+  const window = drawn.matches("wt-dialog")
+    ? drawn
+    : drawn.shadowRoot!.querySelector<WtDialog>("wt-dialog");
+  if (window) {
+    const layer = window.shadowRoot!.querySelector("dialog")!;
+    const sheet = window.querySelector("wt-full-screen-panel[rising]") ?? layer;
+    return { layer, sheet, window: true };
+  }
+  const root = drawn.shadowRoot!;
   const layer = root.querySelector<HTMLElement>("[popover]")!;
-  await endSlide(layer, layer.querySelector(".sheet") ?? actionSheetPart(root));
+  return { layer, sheet: layer.querySelector(".sheet") ?? actionSheetPart(root), window: false };
+}
+
+/** Ends the slide of the sheet `host` is or draws, as `slideOf` finds it. */
+export async function endSlideOf(host: Element): Promise<void> {
+  const { layer, sheet } = slideOf(host);
+  await endSlide(layer, sheet);
 }
 
 /** Style declarations that make a sheet's moves last 9 s, long enough to read while they run, and a
