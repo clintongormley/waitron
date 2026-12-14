@@ -701,6 +701,28 @@ it("draws the empty descriptions sentence in the frame the empty log draws", asy
   expect(getComputedStyle(frame!).borderTopStyle).toBe("solid");
 });
 
+it("spaces the empty descriptions frame from the log filters below it", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  const sentence = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>(".empty-read-message")].find(
+      (node) => node.textContent?.trim() === t("problem_report.review_empty"),
+    );
+  await expect.poll(() => sentence()).toBeDefined();
+  await expect.poll(() => q(el, ".filters")).not.toBeNull();
+  const frame = sentence()!.closest<HTMLElement>(".log-frame")!;
+  const probe = document.createElement("div");
+  probe.style.height = "var(--wt-space-4)";
+  el.shadowRoot!.append(probe);
+  const space4 = probe.getBoundingClientRect().height;
+  probe.remove();
+  expect(space4).toBeGreaterThan(0);
+  const gap = q(el, ".filters")!.getBoundingClientRect().top - frame.getBoundingClientRect().bottom;
+  expect(gap).toBeGreaterThanOrEqual(space4);
+});
+
 it.each(["send", "discard"] as const)(
   "shows a draft for the administrator to %s",
   async (decision) => {

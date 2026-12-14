@@ -85,6 +85,9 @@ export class DiagnosticsScreen extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
       }
+      .review-empty {
+        margin-block-end: var(--wt-space-4);
+      }
       .log {
         list-style: none;
         max-height: 60vh;
@@ -235,7 +238,9 @@ export class DiagnosticsScreen extends LitElement {
       ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
       ${
         this.descriptions?.length === 0
-          ? html`<div class="log-frame">${emptyReadMessage(t("problem_report.review_empty"))}</div>`
+          ? html`<div class="log-frame review-empty">
+              ${emptyReadMessage(t("problem_report.review_empty"))}
+            </div>`
           : nothing
       }
       ${this.descriptions?.map(
