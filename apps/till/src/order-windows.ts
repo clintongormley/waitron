@@ -40,7 +40,6 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** Pay's own step already accounts for the phase window, except when Cash replaces collection. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",
@@ -58,8 +57,8 @@ function phaseHostOf(each: Element): Element | undefined {
   return refundApproval || payPhaseHosts.has(host.localName) ? host : undefined;
 }
 
-/** The last host to open its first window sets the boundary for all hosts. Cash and delivery
- * replace their parent dialogs, so the first window itself is a child step. */
+/** The last host to open its first window sets the boundary for all hosts. A screen that
+ * replaces the parent dialog's content takes the first window step itself. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
@@ -70,6 +69,7 @@ function openOverPay(): Element[] {
       hosts.add(host);
       cut =
         (host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")) ||
+        each.hasAttribute("data-presented-pay-step") ||
         each.hasAttribute("data-paid-delivery-screen")
           ? at
           : at + 1;
@@ -91,6 +91,12 @@ export function latestWindow(overPay = false): OrderWindow | undefined {
   const latest = open.filter((each) => !underModal(each)).at(-1);
   const closer = latest && closerOf(latest);
   return closer && isOrderWindow(closer) ? closer : undefined;
+}
+
+/** Why Back closes `each`. The presented Pay's window closes as Escape does, so Back leaves Cash,
+ * Other card machine or the demo reader for Pay's choices before it closes Pay. */
+export function backReason(each: WtDialog | WtStepSheet): "escape" | "navigation" {
+  return hostOf(each)?.localName === "till-presented-pay-dialog" ? "escape" : "navigation";
 }
 
 /** Whether a Forward being decided reaches a window's step over the page shown: no window opens

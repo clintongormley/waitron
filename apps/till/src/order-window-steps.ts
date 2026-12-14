@@ -6,6 +6,7 @@ import {
 } from "@waitron/ui";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
+  backReason,
   forwardOntoOwnWindowStep,
   latestWindow,
   orderWindows,
@@ -209,7 +210,7 @@ export class OrderWindowSteps implements ReactiveController {
           if (!asked) return await leave.request(...move);
           if (asked instanceof WtRowActions) asked.hide({ restoreFocus: true });
           // Not awaited: the window may ask about unsaved changes, and Back then closes that question.
-          else void asked.requestClose("navigation");
+          else void asked.requestClose(backReason(asked));
           return "kept";
         } finally {
           this.schedule();
