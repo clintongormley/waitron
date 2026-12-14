@@ -283,6 +283,29 @@ describe("bookings-screen", () => {
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
+  it("clears a missing-booking refusal when a wide row action opens", async () => {
+    startAt("/bookings/date/2026-08-20/booking/missing");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector(".list wt-banner")).not.toBeNull();
+    await click(el, "record-payment-bk-late");
+    expect(root.querySelector("dashboard-booking-payment-dialog")?.open).toBe(true);
+    expect(root.querySelector(".list wt-banner")).toBeNull();
+  });
+
+  it("translates the open link refusal when the dashboard language changes", async () => {
+    startAt("/bookings/date/2026-08-20/booking/missing");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const notice = () => el.shadowRoot!.querySelector(".list")?.querySelector("wt-banner");
+    await expect.poll(() => notice()?.message).toBe(codeMessage("booking.not_found", "es-ES"));
+    setLocale("en-GB");
+    await expect.poll(() => notice()?.message).toBe(codeMessage("booking.not_found", "en-GB"));
+  });
+
   it("opens the linked booking once the failed day read recovers", async () => {
     const address = "/bookings/date/2026-08-20/booking/bk-late";
     startAt(address);

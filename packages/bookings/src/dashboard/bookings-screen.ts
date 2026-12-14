@@ -99,6 +99,8 @@ function paymentLine(payment: BookingPayment): TemplateResult {
   })}`;
 }
 
+type BookingLinkRefusal = "missing" | "unavailable";
+
 @customElement("dashboard-bookings-screen")
 export class BookingsScreen extends LitElement {
   static override styles = [
@@ -137,7 +139,7 @@ export class BookingsScreen extends LitElement {
   @state() private tables: DashboardTable[] = [];
   @state() private date = today();
   @state() private formOpen = false;
-  @state() private linkRefusal: string | null = null;
+  @state() private linkRefusal: BookingLinkRefusal | null = null;
   #formOpener: HTMLElement | null = null;
   #editAddress: { id: string; date: string | null; pending: boolean } | null = null;
   #requestedEdit?: { id: string; date: string; opener: HTMLElement };
@@ -319,7 +321,7 @@ export class BookingsScreen extends LitElement {
     if (this.#editAddress?.id === id && this.#editAddress.date === date) return;
     this.#editAddress = { id, date, pending: true };
     if (date === null || !isCalendarDate(date)) {
-      this.#refuseAddress(codeMessage("booking.not_found"));
+      this.#refuseAddress("missing");
       return;
     }
     if (date !== this.date) {
@@ -346,14 +348,14 @@ export class BookingsScreen extends LitElement {
         requested?.id === address.id && requested.date === address.date ? requested.opener : null,
       );
     } else {
-      this.#refuseAddress(found ? t("booking.edit_unavailable") : codeMessage("booking.not_found"));
+      this.#refuseAddress(found ? "unavailable" : "missing");
     }
   }
 
-  #refuseAddress(message: string): void {
+  #refuseAddress(reason: BookingLinkRefusal): void {
     this.#editAddress = null;
     this.formOpen = false;
-    this.linkRefusal = message;
+    this.linkRefusal = reason;
     void this.#url.write({ date: null, booking: null }, true);
     this.#focusHeading();
   }
@@ -449,6 +451,7 @@ export class BookingsScreen extends LitElement {
   /** With no table assigned and none to offer, seating could only fail with
    * `booking.table_required`, so that is shown at once rather than after a round trip. */
   #onSeatClick(b: Booking): void {
+    this.#listRefusal.clear();
     if (b.tableId !== null) {
       void this.#seat(b.id);
       return;
@@ -502,6 +505,7 @@ export class BookingsScreen extends LitElement {
   }
 
   async #lifecycle(op: (id: string) => Promise<void>, id: string): Promise<void> {
+    this.#listRefusal.clear();
     if (this.busy) return;
     this.busy = true;
     this.#showError(null);
@@ -522,6 +526,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #openPayment(b: Booking): void {
+    this.#listRefusal.clear();
     this.#showError(null);
     this.paymentRefusal = null;
     this.paymentBooking = b;
@@ -555,6 +560,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #openEmail(bookingId: string, payment: BookingPayment): void {
+    this.#listRefusal.clear();
     if (this.emailing !== null) return;
     this.#emailOpening += 1;
     this.emailRefusal = undefined;
@@ -861,6 +867,12 @@ export class BookingsScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const linkRefusal =
+      this.linkRefusal === "missing"
+        ? codeMessage("booking.not_found")
+        : this.linkRefusal === "unavailable"
+          ? t("booking.edit_unavailable")
+          : null;
     const answered = this.bookingsDate === this.date;
     const ordered = answered ? this.#ordered() : [];
     const phoneSeating = this.#layout.narrow
@@ -885,7 +897,7 @@ export class BookingsScreen extends LitElement {
       ></wt-input>
 
       <div class="list">
-        ${this.#listRefusal.render(this.linkRefusal, t("action.close"))}
+        ${this.#listRefusal.render(linkRefusal, t("action.close"))}
         ${
           answered
             ? ordered.length > 0
