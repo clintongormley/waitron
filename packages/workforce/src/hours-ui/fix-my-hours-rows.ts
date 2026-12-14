@@ -65,8 +65,15 @@ export function fixMyHoursRows(
  * start belongs to the morning after the work date, any other time to the work date. */
 export function clockInDateByDayStart(
   workDate: string,
-  { dayStarts }: { dayStarts: string },
+  asked: TillUse | AskedRotaShift,
 ): (time: string) => string {
+  const { dayStarts } = asked;
+  // A night rota already opened the following calendar date.
+  if (
+    "startsAt" in asked &&
+    storedAttendanceTime(asked.startsAt, asked.startsOffsetMinutes).slice(11, 16) < dayStarts
+  )
+    return () => workDate;
   return (time) => (validTime(time) && time < dayStarts ? nextDate(workDate) : workDate);
 }
 
@@ -80,6 +87,7 @@ export function withShiftDates(
 ): FixRow[] {
   let start: FixRow | undefined;
   return rows.map((row) => {
+    if (row.shift !== start?.shift) start = undefined;
     const wall = wallTime(row.original);
     const recorded = wall.slice(0, 10);
     const fromStart =
@@ -95,7 +103,7 @@ export function withShiftDates(
           ? row.time < start!.time
             ? nextDate(start!.date)
             : start!.date
-          : recorded || start?.date || workDate;
+          : recorded || start?.date || row.date || workDate;
     const dated = { ...row, date };
     if (row.kind === "in") start = dated;
     return dated;
@@ -193,28 +201,14 @@ function questionDayStarts({ startAt }: { startAt: string }, timeZone: string) {
   return storedAttendanceTime(startAt, offset).slice(11, 16);
 }
 
-/** The rota shift a question missing both of its times asks about, for the whole-day window. A
- * shift starting before the business day's start keeps the single-time window, whose date fields
- * can hold its next-date times: the whole-day window refuses a new shift starting after midnight. */
-function wholeDayRotaShift(prompt: AskedPrompt): AskedRotaShift | undefined {
-  const { subject, day, missingKinds } = prompt;
-  if (subject?.kind !== "rota-shift" || !day) return undefined;
-  if (!missingKinds.includes("in") || !missingKinds.includes("out")) return undefined;
-  const dayStarts = questionDayStarts(day, prompt.timeZone);
-  const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = subject;
-  const starts = storedAttendanceTime(startsAt, startsOffsetMinutes).slice(11, 16);
-  if (clockInDateByDayStart(day.businessDay, { dayStarts })(starts) !== day.businessDay)
-    return undefined;
-  return { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes, dayStarts };
-}
-
-/** The day a question's Fix my hours reads to open the whole-day window, or null when the question
- * opens a single time: a question missing a clock-in keeps the single-time window, unless it asks
- * about a till use or a rota shift the whole day can hold. */
+/** Recorded shifts and their worked totals belong to the calendar date of the clock-in.
+ * A rota card can belong to the previous business day. */
 export function fixMyHoursDayToRead(prompt: AskedPrompt): string | null {
+  const { subject } = prompt;
+  if (subject?.kind === "rota-shift" && prompt.day)
+    return storedAttendanceTime(subject.startsAt, subject.startsOffsetMinutes).slice(0, 10);
   const wholeDay =
     prompt.subject?.kind === "till-use" ||
-    wholeDayRotaShift(prompt) !== undefined ||
     prompt.kind === "automatic-out" ||
     (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
   return wholeDay ? prompt.businessDay : null;
@@ -252,9 +246,13 @@ export function fixMyHoursOpening(
 ): FixMyHoursOpening | null {
   const date = fixMyHoursDayToRead(prompt);
   const { subject } = prompt;
-  const rotaShift = wholeDayRotaShift(prompt);
-  if (day && day.date === date && rotaShift)
-    return { day, missingKinds: [], initialChanges: [], rotaShift };
+  if (day && day.date === date && subject?.kind === "rota-shift" && prompt.day) {
+    const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = subject;
+    const dayStarts = questionDayStarts(prompt.day, prompt.timeZone);
+    const rotaShift = { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes, dayStarts };
+    const missingKinds = prompt.missingKinds.length === 1 ? prompt.missingKinds : [];
+    return { day, missingKinds, initialChanges: [], rotaShift };
+  }
   if (day && subject?.kind === "till-use" && prompt.day && day.date === date) {
     const dayStarts = questionDayStarts(prompt.day, prompt.timeZone);
     const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes, dayStarts };

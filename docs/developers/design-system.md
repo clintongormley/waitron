@@ -2148,7 +2148,9 @@ across screens. Its stated exceptions:
   has a time (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
   frame h2a of `2026-12-09-check-your-times`. Opened from a till use, it shows only on the time step
   and also waits until every time shown is typed (`tillUseFilled`). Opened on the whole day from a
-  rota-shift card, it also waits until both of that shift's times are typed (`rotaShiftFilled`);
+  rota-shift card, it waits for both times, or just the remaining time when the other is already
+  requested (`rotaShiftFilled`). The Rota pill fills the same fields. Read the calendar date the
+  shift starts on with `fixMyHoursDayToRead` before calling `fixMyHoursOpening`;
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use

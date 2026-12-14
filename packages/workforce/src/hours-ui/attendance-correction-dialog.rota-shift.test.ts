@@ -119,6 +119,62 @@ describe("Fix my hours from a rota shift never clocked", () => {
     expect(await pressed(pills(el)[0]!)).toBe("false");
   });
 
+  it("fills a night shift on its own date and counts it before the later recorded shift", async () => {
+    const night = rotaShift("2026-11-26T00:30", "2026-11-26T03:00");
+    const el = await mount({ workerDay: clockedLunch(), rotaShift: asked(night) });
+    expect(values(el).map(([, value]) => value)).toEqual(["", "", "12:05", "15:30"]);
+    await tap(el);
+    expect(await pressed(pills(el)[0]!)).toBe("true");
+    expect(el.shadowRoot!.querySelector(".preview")?.textContent).toBe(
+      "Worked would be 5 hours and 55 minutes.",
+    );
+    await fill(el, "attendanceTime0", "00:35");
+    await fill(el, "attendanceReason", "Opened late.");
+    const sent = watch(el);
+    await userEvent.click(send(el));
+    expect(sent[0]!.detail.changes).toEqual([
+      { target: { missingKind: "in" }, at: "2026-11-25T23:35:00.000Z", offsetMinutes: 60 },
+      { target: { missingKind: "out" }, at: "2026-11-26T02:00:00.000Z", offsetMinutes: 60 },
+    ]);
+  });
+
+  it.each([
+    ["out", "Clocked out", "03:00", "2026-11-27T02:00:00.000Z"],
+    ["in", "Clocked in", "19:00", "2026-11-26T18:00:00.000Z"],
+  ] as const)(
+    "fills and sends just the outstanding %s alongside the recorded day",
+    async (kind, label, value, at) => {
+      const shift = rotaShift("2026-11-26T19:00", "2026-11-27T03:00");
+      const el = await mount({
+        workerDay: clockedLunch(),
+        rotaShift: asked(shift),
+        missingKinds: [kind],
+      });
+      expect(values(el)).toEqual([
+        ["Clocked in", "12:05"],
+        ["Clocked out", "15:30"],
+        [label, ""],
+      ]);
+      await fill(el, "attendanceReason", "Worked late.");
+      expect(send(el).disabled).toBe(true);
+      await tap(el);
+      expect(time(el, 2).value).toBe(value);
+      expect(await pressed(pills(el)[0]!)).toBe("true");
+      await tap(el);
+      expect(time(el, 2).value).toBe("");
+      await tap(el);
+      const sent = watch(el);
+      await userEvent.click(send(el));
+      expect(sent.map(({ detail }) => detail)).toEqual([
+        {
+          date: "2026-11-26",
+          reason: "Worked late.",
+          changes: [{ target: { missingKind: kind }, at, offsetMinutes: 60 }],
+        },
+      ]);
+    },
+  );
+
   it("refuses beside the field a clock-in typed after midnight for the shift, dated the next day", async () => {
     const el = await mount({ workerDay: clockedLunch(), rotaShift: asked(dinner) });
     const sent = watch(el);

@@ -533,6 +533,49 @@ it("opens a till-use question's Fix my hours on its day with the till use, and s
       reason: "Opened up early",
     });
 });
+it("reads the rota's local start day for a night card with a clock-in already waiting", async () => {
+  const rota = attendancePrompt({
+    id: "rota",
+    questionId: "rota",
+    personId: "p1",
+    businessDay: "2026-01-05",
+    day: {
+      businessDay: "2026-01-05",
+      startAt: "2026-01-05T04:00:00.000Z",
+      endAt: "2026-01-06T04:00:00.000Z",
+    },
+    kind: "missing-times",
+    automaticEntryId: null,
+    timeZone: "Europe/Madrid",
+    missingKinds: ["out"],
+    history: [],
+    subject: {
+      kind: "rota-shift",
+      startsAt: "2026-01-05T23:30:00.000Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-06T02:00:00.000Z",
+      endsOffsetMinutes: 60,
+    },
+  });
+  const { el, paths } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [rota] };
+      if (url.includes("/day?"))
+        return { ...day(), date: url.slice(-10), record: { ...day().record, entries: [] } };
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-06");
+  await page.elementLocator(editor).getByRole("button", { name: "Rota 00:30–03:00" }).click();
+  expect(
+    [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => [field.label, field.value]),
+  ).toEqual([["Clocked out", "03:00"]]);
+});
+
 it("opens a rota-shift question's Fix my hours on its day with that shift's Rota pill, and sends both times with the question", async () => {
   const shift = {
     startsAt: "2026-01-05T18:00:00.000Z",

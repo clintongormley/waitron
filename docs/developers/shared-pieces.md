@@ -314,6 +314,9 @@ reads the receipt. The till supplies its dialog tracking. Pass `tillUse` for a t
 the window shows the till use, held at the top while its body scrolls, then the choices that fit it,
 and a chosen choice shows only its time or times under a back arrow. [`tillUsedRow`](../../packages/workforce/src/hours-ui/till-used-row.ts)
 draws the **Till used** row in the My hours day and in that window.
+For a rota question, read the date from `fixMyHoursDayToRead`. A shift starting before the
+business day starts opens on its local calendar date. Pass `rotaShift` and `missingKinds` from
+`fixMyHoursOpening` so the Rota pill fills only times still needed.
 
 Both apps draw **To approve** with
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):

@@ -191,7 +191,7 @@ export class AttendanceCorrectionDialog extends LitElement {
               ? this.tillUse
                 ? tillUseRows(day, this.tillUse)
                 : this.rotaShift
-                  ? rotaShiftRows(day, this.rotaShift)
+                  ? rotaShiftRows(day, this.rotaShift, this.missingKinds)
                   : fixMyHoursRows(day, this.missingKinds)
               : this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
@@ -524,6 +524,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       [button.in, button.starts],
       [button.out, button.ends],
     ] as const) {
+      if (index === undefined) continue;
       const { time, offset } = opened?.[index] ?? rota;
       const row = this.draft.rows.indexOf(openedRows(this.draft.rows)[index]!);
       const fill = (key: "time" | "offset", value: string) =>

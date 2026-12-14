@@ -39,7 +39,8 @@ import {
   closeNotWorking,
   mayAnswerNotWorking,
 } from "./attendance-not-working.js";
-import { isTillUseQuestion } from "./attendance-keys.js";
+import { readRotaSubjects } from "./attendance-subjects.js";
+import { isTillUseQuestion, notWorkingTarget } from "./attendance-keys.js";
 import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
@@ -248,7 +249,17 @@ export async function executeAttendanceCommand(
     invalid("not_till_use_or_rota");
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
-  if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
+  const target = question && notWorkingTarget(question);
+  if (asked && date !== undefined && date !== asked.businessDay) {
+    const shift =
+      target?.kind === "rota-shift" &&
+      (await readRotaSubjects(tx, [asked.question])).get(target.shiftId);
+    if (
+      !shift ||
+      date !== entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes })
+    )
+      invalid("target_scope");
+  }
   let reviewedEntries: string[] | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
@@ -348,6 +359,10 @@ export async function executeAttendanceCommand(
       )
     )
       invalid("question_kind");
+    // A single missing time can depend on its still-pending counterpart. The single-time
+    // validator includes that counterpart when checking the sequence.
+    const remainingRotaTime =
+      target?.kind === "rota-shift" && missingKinds?.length === 1 && payload.changes.length === 1;
     entryIds = await requestCorrectionGroup(
       tx,
       payload.changes.map((change) => ({
@@ -362,7 +377,7 @@ export async function executeAttendanceCommand(
         reason: payload.reason,
       })),
       payload.action,
-      date !== undefined,
+      date !== undefined && !remainingRotaTime,
     );
   } else {
     const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";
