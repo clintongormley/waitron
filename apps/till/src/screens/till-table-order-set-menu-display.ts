@@ -9,8 +9,10 @@ import {
   type Held,
 } from "../state/table-draft-preview.js";
 import {
+  billMenusByKind,
+  namedBillMenus,
   setMenuOrder,
-  type BillMenu,
+  type NamedBillMenu,
   tableSetMenuBill,
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
@@ -118,7 +120,11 @@ export class TableOrderSetMenuDisplay {
       : nothing;
   }
 
-  discountsAvailable(store: WorkingOrderStore | null): readonly BillMenu[] {
+  get namedMenus(): readonly NamedBillMenu[] {
+    return [...billMenusByKind(this.#bill?.menus ?? []).values()].flatMap(namedBillMenus);
+  }
+
+  discountsAvailable(store: WorkingOrderStore | null): readonly NamedBillMenu[] {
     const { host, shownBill } = this.options;
     if (
       !this.options.adjustable() ||
@@ -130,7 +136,7 @@ export class TableOrderSetMenuDisplay {
       host.groupCommandBusy
     )
       return [];
-    return this.#bill?.menus ?? [];
+    return this.namedMenus.filter(({ menu }) => menu.saved);
   }
 
   reset(): void {

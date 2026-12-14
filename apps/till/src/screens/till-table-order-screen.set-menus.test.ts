@@ -182,7 +182,7 @@ it("disables the set-menu order’s Send while the New order is sending or holds
   await expect.poll(() => send().disabled).toBe(true);
 });
 
-it("waits for the bill's current rows before offering a set-menu discount", async () => {
+it("dismisses the discount picker to its bill menu trigger while waiting for current rows", async () => {
   const lines = [dailyLine("daily-1", 1), dailyLine("daily-2", 2)];
   const { el } = await mount({
     party: switcherParty,
@@ -190,12 +190,18 @@ it("waits for the bill's current rows before offering a set-menu discount", asyn
     lines,
   });
   await showView(el, "order", { ifShown: true });
-  const picker = () => el.shadowRoot!.querySelector("[data-set-menu-discount]");
+  const picker = () => el.shadowRoot!.querySelector("[data-set-menu-discount-picker]");
   expect(picker()).not.toBeNull();
+  const order = page.elementLocator(el);
+  const billMenu = el.shadowRoot!.querySelector("wt-row-actions[data-table-menu]");
+  await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
+  await userEvent.click(order.getByRole("button", { name: "Discount a set menu…", exact: true }));
+  await expect.element(order.getByRole("button", { name: /Daily menu 2/ })).toBeVisible();
 
   el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
   await el.updateComplete;
   expect(picker()).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(billMenu);
 
   el.lines = [...lines, savedDish("burger", 4, "Burger", { unitPriceGross: "20.00" })];
   el.revision = 1;
@@ -274,7 +280,7 @@ it("hides set-menu discounts when the bill can no longer be adjusted", async () 
     lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
   });
   await showView(el, "order", { ifShown: true });
-  expect(el.shadowRoot!.querySelector("[data-set-menu-discount]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-set-menu-discount-picker]")).toBeNull();
 });
 
 const menuDiscount = (
@@ -323,7 +329,7 @@ it("draws a set menu's discount once and marks the one that no longer applies", 
 
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu", "d-gone"]);
   expect(rows.every((row) => row.closest("[data-bill-discounts]") !== null)).toBe(true);
-  expect(labelOf(rows[0]!)).toBe("10% · Daily menu");
+  expect(labelOf(rows[0]!)).toBe("10% · Daily menu 2");
   expect(labelOf(rows[1]!)).toBe("10% · Set menu");
   expect(rows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
     "No longer applies",

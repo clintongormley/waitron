@@ -142,6 +142,7 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       "set_menu.none_maybe_cheaper",
       "set_menu.not_cheapest",
       "set_menu.one",
+      "table.discount_set_menu",
     ]);
   });
 

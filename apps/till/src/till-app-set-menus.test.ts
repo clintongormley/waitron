@@ -788,7 +788,7 @@ it("shows the box's price for an unsent set menu on the menu's Order button", as
   const order = page.elementLocator(screen);
   await expect.element(order.getByText("+€2.00", { exact: true }), { timeout: 2000 }).toBeVisible();
   await vi.waitFor(() => expect(screen.unsentAdds()).toBe("16.00"));
-  expect(screen.shadowRoot!.querySelector("[data-set-menu-discount]")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("[data-set-menu-discount-picker]")).toBeNull();
 
   const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
   screen.draftStore!.addProduct(beer, "1");
@@ -1588,6 +1588,27 @@ async function openSetMenuDiscount(
   await expect.poll(sheet).not.toBeNull();
   return { el, screen, opener, sheet };
 }
+
+it("goes back to the bill menu from the set-menu discount picker", async () => {
+  const { screen } = await tableWithSetMenus({
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" })],
+      revision: 1,
+    }),
+  });
+  const order = page.elementLocator(screen);
+  await userEvent.click(order.getByRole("button", { name: "Bill actions", exact: true }));
+  const action = order.getByRole("button", { name: "Discount a set menu…", exact: true });
+  await userEvent.click(action);
+  const back = order.getByRole("button", { name: "Back", exact: true });
+  await expect.element(back, { timeout: 2000 }).toBeVisible();
+  await userEvent.click(back);
+  const opener = screen.shadowRoot!.querySelector("[data-set-menu-discount-picker] [slot=opener]");
+  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(opener);
+  expect(
+    order.getByRole("dialog", { name: "Discount a set menu…", exact: true }).elements(),
+  ).toHaveLength(0);
+});
 
 it("opens the Discount sheet from the bill menu for the selected set menu and restores focus on Escape", async () => {
   const { screen, opener, sheet } = await openSetMenuDiscount();

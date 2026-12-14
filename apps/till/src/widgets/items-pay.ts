@@ -251,7 +251,6 @@ export function itemsField(field: ItemsField): TemplateResult {
               ${dishes.map((dish) => lineRow(dish, field))}`;
           })
         : html`<till-set-menu-bill-view
-            review
             .courseNames=${field.courseNames ?? {}}
             .bill=${tableSetMenuBill(
               { total: quote.total, setMenus: bill.setMenus },

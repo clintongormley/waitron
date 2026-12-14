@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import type { WtRowActions } from "@waitron/ui";
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -20,7 +21,7 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import type { BillMenu } from "../state/table-set-menu-bill.js";
+import type { NamedBillMenu } from "../state/table-set-menu-bill.js";
 import { setMenuDiscountPicker } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billActions, discountBillRow } from "./table-bill-controls.js";
@@ -45,7 +46,7 @@ interface BillDocumentOptions {
   adjustable(): boolean;
   openBillNaming(): void;
   discount(target: AdjustTarget): void;
-  setMenusToDiscount(): readonly BillMenu[];
+  setMenusToDiscount(): readonly NamedBillMenu[];
   discountSetMenu(lineId: string, name: string): void;
   serveRefused(): boolean;
   dispatch(type: string, detail: unknown): void;
@@ -61,6 +62,12 @@ export class TableOrderBillDocuments {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.options.actionWindow.chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.items(shown);
+    const choices = this.options.setMenusToDiscount();
+    if (choices.length === 0)
+      (host.renderRoot as ShadowRoot).activeElement
+        ?.closest("[data-set-menu-discount-picker]")
+        ?.closest<WtRowActions>("[data-table-menu]")
+        ?.hide({ restoreFocus: true });
     const empty = emptyOpenBill(
       shown,
       host.lines.length,
@@ -100,11 +107,7 @@ export class TableOrderBillDocuments {
             (event, target) => this.options.fromMenu(event, () => this.options.discount(target)),
           )
         : nothing,
-      setMenuDiscountPicker(
-        this.options.setMenusToDiscount(),
-        this.options.fromMenu,
-        this.options.discountSetMenu,
-      ),
+      setMenuDiscountPicker(choices, this.options.fromMenu, this.options.discountSetMenu),
       owing(shown) &&
       !shown.leftUnpaid &&
       compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0

@@ -975,9 +975,7 @@ export class TillTableOrderScreen extends LitElement {
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
     if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
-      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true }, () =>
-        this.#focusMenuOpener("[data-table-menu]"),
-      );
+      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true });
   };
 
   get #draftStore(): WorkingOrderStore | null {
@@ -1280,7 +1278,16 @@ export class TillTableOrderScreen extends LitElement {
       money: (amount) => screen.#money(amount),
       finishRefusal: () => screen.#billDocuments.finishRefusal(),
       mealEndOutcome: () => screen.#billDocuments.outcome(),
-      discountFoot: () => discountFoot(screen.#discounts()),
+      discountFoot: () => {
+        const discounts = screen.#discounts();
+        const menuNames = new Map(
+          screen.#setMenu.namedMenus.map(({ menu, name }) => [menu.key, name]),
+        );
+        return discountFoot({
+          ...discounts,
+          nameOf: (id) => menuNames.get(id) ?? discounts.nameOf(id),
+        });
+      },
       retryQuote: () => screen.#setMenu.retryQuote(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });

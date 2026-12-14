@@ -2,36 +2,31 @@ import { html, nothing } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
-import { namedBillMenus, type BillMenu } from "../state/table-set-menu-bill.js";
+import type { NamedBillMenu } from "../state/table-set-menu-bill.js";
+import { tableMenuSubheading } from "./table-party-menu.js";
 import { tableActionIcon } from "../widgets/table-party-actions.js";
 
 export function setMenuDiscountPicker(
-  menus: readonly BillMenu[],
+  choices: readonly NamedBillMenu[],
   fromMenu: (event: Event, choose: () => void) => void,
   discount: (lineId: string, name: string) => void,
 ) {
-  const groups = new Map<string, BillMenu[]>();
-  for (const menu of menus) {
-    const group = groups.get(menu.kind) ?? [];
-    group.push(menu);
-    groups.set(menu.kind, group);
-  }
-  const choices = [...groups.values()].flatMap(namedBillMenus).filter(({ menu }) => menu.saved);
   if (choices.length === 0) return nothing;
   const key = "table.discount_set_menu";
   const label = t(key);
   return html`<wt-row-actions
     class="table-action-sheet"
-    data-set-menu-discount
+    data-set-menu-discount-picker
     data-keep-open
     bottom-sheet
     panel
     label=${label}
-    sheet-heading=${label}
+    sheet-label=${label}
   >
     <button slot="opener" type="button" data-row-choice>
       <wt-menu-row label=${label} chevron>${tableActionIcon(key)}</wt-menu-row>
     </button>
+    ${tableMenuSubheading(label)}
     ${choices.map(
       ({ menu, name }) =>
         html`<button

@@ -21,7 +21,8 @@ const saved = (revision: number) =>
   partyBill("wo-4", 1, "52.00", { revision, setMenus: bill, outstanding: "52.00" });
 
 const root = (el: TillTableOrderScreen) => el.shadowRoot!;
-const picker = (el: TillTableOrderScreen) => root(el).querySelector("[data-set-menu-discount]");
+const picker = (el: TillTableOrderScreen) =>
+  root(el).querySelector("[data-set-menu-discount-picker]");
 
 it("withdraws set-menu discounts when a failed read leaves the till without the bill's lines", async () => {
   const { el } = await mount({

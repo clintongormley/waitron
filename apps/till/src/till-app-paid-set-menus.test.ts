@@ -194,7 +194,7 @@ const COURSES = ["in menu", "in menu", "€10.00"];
 const OFFERS = [
   "[data-pay-sheet]",
   "[data-discount-bill]",
-  "[data-set-menu-discount]",
+  "[data-set-menu-discount-picker]",
   '[data-action="print-bill"]',
   '[data-action="move-dishes"]',
   '[data-action="move-bill"]',
@@ -286,7 +286,7 @@ it("preserves prices on a paid bill when only the current orders cannot be read"
 it("offers set-menu discounts only once the open bill's lines are read", async () => {
   const { el } = await open();
   await openTable(el);
-  expect(find(el, "[data-set-menu-discount]")).not.toBeNull();
+  expect(find(el, "[data-set-menu-discount-picker]")).not.toBeNull();
 
   api.getTabLines!.mockRejectedValue(new TypeError("Failed to fetch"));
   await reopenTable(el);
@@ -294,10 +294,10 @@ it("offers set-menu discounts only once the open bill's lines are read", async (
   expect(tableOrder(el)!.bills[0]!.setMenus).toBeDefined();
   expect(tableOrder(el)!.lines).toEqual([]);
   expect(find(el, "[data-sent-orders]")!.checkVisibility()).toBe(true);
-  expect(find(el, "[data-set-menu-discount]")).toBeNull();
+  expect(find(el, "[data-set-menu-discount-picker]")).toBeNull();
 
   api.getTabLines!.mockResolvedValue({ lines, revision: 2, receiptTradingName: null });
   await reopenTable(el);
-  expect(find(el, "[data-set-menu-discount]")).not.toBeNull();
+  expect(find(el, "[data-set-menu-discount-picker]")).not.toBeNull();
   expect(await coursePrices(el)).toEqual(COURSES);
 });
