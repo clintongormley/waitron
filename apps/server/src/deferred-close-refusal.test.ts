@@ -59,6 +59,7 @@ import {
   seedFullInvoiceCorrection,
 } from "./testing/invoice-correction.js";
 import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // Every refusal of a deferred close leaves the ledger as it was; beside each, where
@@ -384,6 +385,18 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     const error = await refusedWithNothingWritten(() => t.close(request));
 
     expect(error).toMatchObject(ineligible(billId, "final_without_deferral"));
+  });
+
+  it("a bill reopened in place", async () => {
+    const billId = await t.counterOrder("placed", true);
+    const reopened = await reopenInPlace(t.venue, billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await counterRequest(billId)),
+    );
+
+    expect(error).toMatchObject({ code: "bill.reopened", params: { workingOrderId: billId } });
   });
 
   it("an abandoned bill", async () => {
