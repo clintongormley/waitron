@@ -198,7 +198,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_title": "Guía",
     "help.guide_close": "Pecha",
     "help.deferred_close":
-      "Para clientes que pagan máis tarde, fóra de Waitron. Ao confirmar, a conta queda pechada definitivamente coa súa factura e non se rexistrará ningún outro pagamento. Os pagamentos xa feitos mantéñense. No panel, en «Sales & takings», «Download for accountant (XLSX)» inclúe unha folla coas contas con pagamento aprazado.",
+      "Para clientes que pagan máis tarde, fóra de Waitron. Ao confirmar, a conta queda pechada definitivamente coa súa factura e non se rexistrará ningún outro pagamento. Os pagamentos xa feitos mantéñense. A folla destas contas está no panel, en «Sales & takings» → «Download for accountant (XLSX)» ou en «Ventas y recaudación» → «Descargar para tu gestor (XLSX)», segundo o idioma do panel.",
     "help.payment":
       "Escolle un importe, unha parte igual, uns pratos ou todo o que queda por pagar. Nunha mesa, «Divide en partes iguais» axusta o número de comensais con − e +. No Mostrador, pregunta cantas persoas quedan por pagar. Despois dun pagamento parcial, pasa ao seguinte comensal.",
     "help.give_money_back":

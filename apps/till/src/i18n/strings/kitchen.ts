@@ -246,8 +246,7 @@ export const galicianKitchen = {
   "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict": "Outra persoa ten pratos sen enviar neste pedido aparcado.",
   "counter.moved_to_table": "Movido a {table}",
-  "counter.round_reread_failed":
-    "Enviouse a quenda de pratos, pero non se puido volver cargar o pedido.",
+  "counter.round_reread_failed": "Enviouse a rolda, pero non se puido volver cargar o pedido.",
   "counter.round_sent_ago": "Enviado\u00a0{ago}",
   "expo.back": "Volve ao Mostrador",
   "expo.covers_stations": "Estacións: {names}",

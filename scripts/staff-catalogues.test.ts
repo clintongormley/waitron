@@ -37,6 +37,7 @@ import {
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
 import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
+import { resolveActiveLocale } from "../packages/shared/src/locales.js";
 import {
   catalanSignInAndShell,
   valencianSignInAndShell,
@@ -672,8 +673,14 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "uses the action names in %s correction help",
   (locale) => {
     const deferred = tillHelpText("help.deferred_close", locale);
-    expect(deferred).toContain(`«${dashboardText("nav.sales", locale)}»`);
-    expect(deferred).toContain(`«${dashboardText("sales.export_accountant", locale)}»`);
+    const dashboardLocales =
+      locale === "gl-ES"
+        ? [resolveActiveLocale(locale, "en-GB"), resolveActiveLocale(locale, "es-ES")]
+        : [locale];
+    for (const dashboardLocale of dashboardLocales) {
+      expect(deferred).toContain(`«${dashboardText("nav.sales", dashboardLocale)}»`);
+      expect(deferred).toContain(`«${dashboardText("sales.export_accountant", dashboardLocale)}»`);
+    }
     if (locale === "gl-ES") expect(deferred).toContain("a conta queda pechada definitivamente");
     const refund = tillHelpText("help.give_money_back", locale);
     checkWords(tillHelpEnglish, {

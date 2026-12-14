@@ -9,7 +9,7 @@ Stage Galician (`gl-ES`) for previews of My schedule and Department transfers un
 
 Claude reviewed the plan, and the watcher cleared it at 19:44 on 14 Dec 2026. The watcher added three help changes. Spell out «Unha quenda de pratos en espera» in `help.order.send`, translate `help.deferred_close` and `help.give_money_back`, and include `gl-ES` in the correction-help check.
 
-At 20:00 the watcher cleared two wording changes raised by the branch review. Use «quenda de pratos» for the no-course option and the Counter refusal shown when the till cannot read the order again after sending its round.
+The watcher cleared two wording changes at 20:00 on 14 Dec and refined them at 20:24. Use «quenda de pratos» for the no-course option and «rolda» for the Counter refusal shown when the till cannot read the order again after sending its round.
 
 ## Current design
 
@@ -46,4 +46,4 @@ The Lane E audit (`receipts/a1998/schedule-transfers/release-coverage.json`) on 
 
 The other 70 keys are missing in both languages. Main groups are problem reports (19), departure (11), Counter check (9), manager PIN (7), profile (6), account visit (5) and seven smaller groups (13).
 
-The updated audit found 64 refusal rows without Galician. Bill (15), adjustments (10), groups (6), fiscal (4), line recall (4) and menu periods (3) account for 42. The missing help lines are `help.more.equipment` and `help.more.profile`. Deferred payment help uses the visible English Dashboard page and export action names until the Dashboard has Galician labels for those controls. Release work includes three shared read labels, four built-in role names and the guide-anchor and same-name role checks. The role check waits for Lane K’s Galician names.
+The updated audit found 64 refusal rows without Galician. Bill (15), adjustments (10), groups (6), fiscal (4), line recall (4) and menu periods (3) account for 42. The missing help lines are `help.more.equipment` and `help.more.profile`. Deferred payment help names the Dashboard page and export action in both current session-default languages. Update both labels when the Dashboard has Galician for those controls. Release work includes three shared read labels, four built-in role names and the guide-anchor and same-name role checks. The role check waits for Lane K’s Galician names.
