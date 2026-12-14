@@ -469,17 +469,18 @@ async function takeawaySetMenuOnCounter(
   async function toTakePart(): Promise<string | null> {
     await choosePayWay(el, "contribution");
     await type(el, "amount", "4");
-    const choice = () =>
+    const choice = (section: string) =>
       dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-        "[data-amount-receipt] wt-segmented-control, [data-pay-own-receipt] wt-segmented-control",
+        `${section} wt-segmented-control`,
       )?.value ?? null;
     if (!dialog(el)!.quiet) {
       await type(el, "tendered", "4");
       await press(el, "[data-pay-continue]");
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      return choice();
+      return choice("[data-pay-own-receipt]");
     }
-    const selected = choice();
+    expect(inDialog(el, "[data-amount-pay]")).not.toBeNull();
+    const selected = choice("[data-amount-receipt]");
     await reviewAmount(el);
     await expect
       .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
