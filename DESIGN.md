@@ -701,8 +701,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `papel de ticket` where only that is known) and, when it cannot print now, `switched off` /
   `desactivada` or `busy` / `ocupada`, joined by a spaced middle dot: `80 mm · switched off`
   (`printerDetail`, `packages/ui/src/printer-detail.ts`). A device's lists leave out printers
-  that are not on its profile. The machine is "box" in English and "servidor" in Spanish.
-- **Owner decision:** the printer line, and printers off the profile left out, 8 Dec 2026; the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded ([receipts](docs/developers/design-decisions.md#device-box-and-printer-names)).
+  that are not on its profile. The machine is "box" in English and "servidor" in Spanish. The
+  device app is "Waitron" wherever it names itself: its installed name, its browser tab and the
+  sentence on its offline page (`apps/till/src/manifest.ts`, `apps/till/index.html`); setup and
+  the guides keep "Point of Sale" for the link to it.
+- **Owner decision:** the printer line, and printers off the profile left out, 8 Dec 2026; the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the app's name Waitron, 12 Dec 2026 (A2024, root `CLAUDE.md` §3, #5979); the name as saved, none recorded ([receipts](docs/developers/design-decisions.md#device-box-and-printer-names)).
 
 ### Invoice and document numbers
 
