@@ -660,7 +660,7 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       if (!this.taken.settled)
-        this.#takenWay = asked?.choice.kind === "items" ? "items" : this.chosenWay;
+        this.#takenWay = this.chosenWay === "items" ? asked?.choice.kind : this.chosenWay;
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       const sent = this.#sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
@@ -919,8 +919,6 @@ export class TillBillPayDialog extends LitElement {
     return this.handheld ? heldForEquipment(onReader, this) : this.equipmentBusy;
   }
 
-  /** A till's Pay with the sheet asked for a card on the reader while the sheet shows none ready:
-   * nothing is sent, and the app shows why in the sheet, as it does for `reader.not_held`. */
   #lacksShownReader(onReader: boolean): boolean {
     if (!this.quiet || this.handheld || this.confirmationLocked) return false;
     if (!heldForEquipment(onReader, this)) return false;
@@ -1007,7 +1005,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #send(): void {
+    const secondReader = this.askingSecondCard && this.#splitsOnScreen && this.method === "card";
     this.#retireSecondCard();
+    if (secondReader && this.#lacksShownReader(true)) return;
     this.#cashPressed = this.#opening && this.#cashTakes();
     if (this.#opening && (!this.quietEntry || this.#cashPressed || this.#beforeManual)) {
       const quote = this.#openingQuote();

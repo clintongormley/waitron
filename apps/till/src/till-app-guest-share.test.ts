@@ -1544,13 +1544,19 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       expect(box.tips()).toEqual(["2.24", "2.23", "2.23"]);
     });
 
-    it("leaves a share's tip out of Whole bill chosen at the second card's question", async () => {
+    it("leaves a share's tip out of Whole bill after backing out of the second card's question", async () => {
       const box = boxOf(["pending"]);
       const el = await guestOnePending(box);
       await acceptAgreedTip(el);
       await charge(el);
       const take = () => inDialog(el, "[data-pay-card-ask-take]");
       await expect.poll(take).not.toBeNull();
+      await press(el, "[data-pay-card-ask-back]");
+      await expect.poll(take).toBeNull();
+      history.back();
+      await expect.poll(() => splitShown(el)).not.toBeNull();
+      history.back();
+      await expect.poll(() => splitShown(el)).toBeNull();
       await choosePayWay(el, "whole");
       await expect.poll(() => amount(el)).toBe(money("48.86"));
       await charge(el);

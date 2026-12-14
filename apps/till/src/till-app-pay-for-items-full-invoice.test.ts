@@ -439,6 +439,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     "a reader card answered %s, which moves the window to the reopened bill, leaves no choice behind",
     async (outcome) => {
       const { el, api } = await readerCardOnPrinted(outcome);
+      if (outcome === "timeout") await choosePayWay(el, "items");
       await pressPayDish(el, 3);
       await takeBillPaymentFromDialog(el);
       await flush(el, 6);

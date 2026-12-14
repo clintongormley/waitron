@@ -1913,7 +1913,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await flush(el, 6);
 
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
-      t("bill_pay.card_pending").replace("{amount}", money("30.00")),
+      t("bill_pay.card_pending_items").replace("{amount}", money("30.00")),
     );
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
@@ -2205,7 +2205,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await flush(el);
 
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
-      t("bill_pay.card_pending").replace("{amount}", money("30.00")),
+      t("bill_pay.card_pending_items").replace("{amount}", money("30.00")),
     );
     expect(dialog(el)!.balance).toEqual(table);
     expect(tableOrder(el).billBalance).toEqual(table);
