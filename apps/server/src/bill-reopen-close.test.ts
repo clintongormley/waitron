@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { billReopenings, printJobs, sales, workingOrders } from "@waitron/db";
+import {
+  billReopenings,
+  invoiceDeliveries,
+  printJobs,
+  sales,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
@@ -51,6 +57,9 @@ useVenueDb({
     // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
+    // A receipt can be emailed only from a department with an address to send it from.
+    db.run(sql`update departments
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'facturas@example.test')`);
   },
 });
 
@@ -461,6 +470,65 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
         params: { field: "how" },
       });
     expect(await statusOf(venue, party.tabId)).toBe("open");
+  });
+});
+
+/** The email attempts made for the sale `saleId`. */
+function emailsOf(saleId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, saleId)),
+  );
+}
+
+/** A table's bill of Tarta and Croquettes, reopened, an Octopus added and closed with Print: the
+ * correction that closing filed. */
+async function closedWithOctopusAdded(): Promise<Party & { correctionId: string }> {
+  const party = await printedBill("Tarta", "Croquettes");
+  await reopen(party.tabId);
+  await order(party, "Octopus");
+  ok(await close(party.tabId, "print"));
+  const [correction] = await correctivesOf(await ownSale(party.tabId));
+  return { ...party, correctionId: correction!.id };
+}
+
+describe("A reopened bill, closed", () => {
+  it("reprints as its latest version", async () => {
+    const party = await closedWithOctopusAdded();
+    const was = await jobs();
+
+    ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${party.tabId}/reprint`, {}));
+
+    const [ticket, ...more] = await ticketsSince(was);
+    expect(more).toEqual([]);
+    expect(ticket!.saleId).toBe(party.correctionId);
+    expect(ticket!.lines).toEqual(
+      expect.arrayContaining(["DUPLICADO", "1 Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+    );
+  });
+
+  it("emails its latest version", async () => {
+    const party = await closedWithOctopusAdded();
+    const receiptId = await ownSale(party.tabId);
+    // Both printed, so an email of either may follow.
+    venue.db.run(sql`update print_jobs set status = 'done'
+      where sale_id in (${receiptId}, ${party.correctionId})`);
+    const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+    ok(
+      await send(app, venue.cookie, "POST", `/api/sales/${party.tabId}/deliveries`, {
+        medium: "email",
+        recipient: "guest@example.test",
+        requestKey: randomUUID(),
+      }),
+    );
+
+    expect(await emailsOf(party.correctionId)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
+    expect(await emailsOf(receiptId)).toEqual([]);
   });
 });
 

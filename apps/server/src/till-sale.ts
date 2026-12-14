@@ -64,6 +64,7 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
+import { readReceiptVersion } from "./receipt-version.js";
 
 export type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 export type { ReceiptAdjustment, TillSaleLine } from "./receipt-lines.js";
@@ -371,11 +372,12 @@ export async function printSaleReceipt(
       await queueOwedOriginal(tx, deps.backend, cfg, workingOrderId, personId ?? null);
       return;
     }
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
     if (mode === "duplicate") {
-      await enqueueReceiptReprint(tx, cfg, ticket, existing.id, language, personId);
+      const version = await readReceiptVersion(deps.backend, tx, cfg, workingOrderId, existing.id);
+      await enqueueReceiptReprint(tx, cfg, version.ticket, version.saleId, language, personId);
       return;
     }
+    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
     const printers = await saleReceiptLookup(tx, cfg, existing.id, printerLookup(tx, cfg.origin));
     const made = await enqueueOriginalReceipt(tx, cfg, ticket, existing.id, { personId, printers });
     // "not_queued" also covers a receipt that could not be built; only a missing printer is refused.

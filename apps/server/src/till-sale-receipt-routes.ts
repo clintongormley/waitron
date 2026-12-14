@@ -32,6 +32,7 @@ import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
+import { receiptVersionOf } from "./receipt-version.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
 import { requireSession, assertRequestDevice, mayDeliverInvoice } from "./till-session.js";
 import { checkZones, gateZones } from "./zone-access.js";
@@ -174,7 +175,8 @@ export function mountTillSaleReceiptRoutes(
     return { receipt: state.receipt, withdrawn: state.receiptPrinterWithdrawn };
   }
 
-  /** The sale filed for working order `id`, once its zone is checked. */
+  /** The sale filed for working order `id`, its latest version once the bill was reopened
+   * ({@link receiptVersionOf}), once its zone is checked. */
   async function zonedSale(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
@@ -186,7 +188,7 @@ export function mountTillSaleReceiptRoutes(
       .from(sales)
       .where(eq(sales.workingOrderId, id));
     if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
-    return sale.id;
+    return receiptVersionOf(tx, id, sale.id);
   }
 
   async function tillInvoicePrinters(
