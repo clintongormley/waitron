@@ -4,7 +4,8 @@
 
 - `rg -n 'formatQuantityName|dishLine|kitchenExtraLabel|countedExtraText' apps/till/src packages/shared/src`
   found the shared join and the till’s unit and decimal formatting. `order-preview.ts` already
-  works out the label for a saved extra from its own quantity, its dish’s quantity and the saved unit.
+  works out the amount for a saved extra from its own quantity, its dish’s quantity and its saved unit.
+  The shared calculation will call the existing `extraLine` from `dish-format.ts` to draw the label.
 - `rg -n 'readStaffUnitNames|perDishOptionQuantity' apps/server/src` found the unit lookup and the
   per-dish calculation in `order-group-reads.ts`. The fallback and Items use the bill read in
   `stored-order-lines.ts`, and `pay-for-items.ts` returns that read for the priced review too.
@@ -26,8 +27,8 @@
 ## Build and check
 
 Staff see `2 × Cheese` for two counted extras and `0.25 kg Cheese` when the bill supplies a saved
-measure. A single counted extra reads `Cheese`. Picked dish summaries use `2 × Beer` or
-`250 ml Juice`. Where a quantity has no unit word it uses the counted form. Paper, Last added’s
+measure. A single counted extra reads `Cheese`. The fallback shows `1 × Steak`, `2 × Burger`
+and `250 ml Juice`. Picked dish summaries use `2 × Beer` or `250 ml Juice`. Where a quantity has no unit word it uses the counted form. Paper, Last added’s
 remaining suffix, and the other callers listed by the existing quantity guard stay in A1913.
 
 1. In `apps/server/src/staff-unit-names.test.ts`, check the bill read for the measured Water extra
@@ -41,18 +42,24 @@ remaining suffix, and the other callers listed by the existing quantity guard st
    check a saved measured extra through the actual read-only panel. In `widgets/items-pay.test.ts`,
    check `250 ml` in the priced review with a normal bill. Update fallback label checks in
    `screens/till-table-order-screen.{sent-fallback,current-orders,adjustments,current-list-retirement,allergy}.test.ts`.
-   Include a measured extra and a single counted extra. Preserve prices, picks, icons and Spanish decimals.
+   Include the three fallback dish labels, a measured extra and a single counted extra. Check both
+   the extra label and measured dish unit in `items-paid.test.ts`. Put the shared helper’s cases in
+   `dish-format.test.ts`, with one label check per screen where possible. Preserve prices, picks,
+   icons and Spanish decimals.
 3. Run those checks red and then move `order-preview.ts`’s existing calculation into `dish-format.ts`.
    Share it with the fallback, `payLines` and the priced review against the saved extra’s parent line.
    Remove `countedExtraText`. Pass an optional display label from `basket.ts` into `modifier-picker.ts`
-   and `dish-options-recorded.ts` for saved extras. For local recorded picks use `kitchenExtraLabel`.
-   Keep selection inputs as they are. In `items-pay.ts`, pass raw amounts to `dishLine` for picked
-   summaries and keep a single counted dish’s bare name. In `state/table-set-menu-bill.ts` carry the
-   saved dish’s unit to the review quantity column in `widgets/set-menu-bill-view.ts`.
+   and `dish-options-recorded.ts`. Use `#nutritionExtraByPick` for all saved dish extras, including on
+   dishes still to be sent. For local recorded picks use `kitchenExtraLabel`. Keep selection inputs.
+   In `items-pay.ts`, pass raw amounts to `dishLine` for picked summaries and keep a single counted
+   dish’s bare name. Put each saved or unsent dish’s unit on `BillDish` for the shared set-menu view.
+   The Paid quantity column also shows the dish’s unit through `quantityText`. All existing
+   `payLines` consumers, including refund rows, receive the shared extra labels.
 4. Rerun the affected tests, `widgets/order-preview.look.test.ts` and `scripts/shared-quantity-names.test.ts`.
    Remove the migrated joins from the guard’s exceptions. Restore one removed suffix in a disposable
    checkout and watch the guard fail. Check the three views at 390 and 1280 px in English and Spanish,
    light and dark, for Lane P. Update both till guides, the shared pieces docs and the A1913 backlog
    line. Include a `Design rule change:` line for Lane P’s Quantities and weights update.
 
-Estimate +85–125/−35–55 product lines and +65–100/−15–30 test lines, plus the guides and backlog.
+The watcher cleared this plan with these changes at 06:26 on 14 Dec. Estimate 150–225 product lines
+changed and +65–110/−15–30 test lines, plus the guides and backlog.
