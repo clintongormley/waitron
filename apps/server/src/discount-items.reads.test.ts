@@ -14,8 +14,8 @@ import { send } from "./testing/bill-venue.js";
 import { discountItemsRequest, previewOf } from "./testing/discount-items.js";
 import "./errors.js";
 
-// How often one several-dish request works out the bill's held discounts and reads them, both
-// through `@waitron/adjustments`, so a mock of that package counts every one.
+// How often one several-dish request calls `@waitron/adjustments`'s `workOutBillDiscounts` and
+// `readPendingDiscounts` from outside that package; calls made inside it are not counted.
 const calls = vi.hoisted(() => new Map<string, number>());
 vi.mock("@waitron/adjustments", async (original) => {
   const real = await original<typeof import("@waitron/adjustments")>();

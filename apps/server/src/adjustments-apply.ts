@@ -779,7 +779,7 @@ export async function approvedBy(
 }
 
 /**
- * Holds a comp or discount on one dish of an open bill, its trading check and replay record left to
+ * Holds a comp or discount on an open bill, its trading check and replay record left to
  * the caller. With `figures` (the bill's, read since anything last wrote its lines or held
  * discounts) it reads the bill no earlier, and it answers the figures the next dish may take.
  */

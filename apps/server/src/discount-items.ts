@@ -269,7 +269,7 @@ export async function previewDiscountItems(
         ...(await dishAdjustment(tx, ask, operatorId, dish)),
         submissionId: "",
       };
-      // As `applyAdjustment` gives a comp or discount, its approval left unchecked.
+      // As {@link giveDiscount} gives one, its approval left unchecked.
       const before = cfg.simplifiedInvoiceLimit === null ? null : figures.total;
       const plan = await planAdjustment(tx, cfg, args, fallbackLocale, {
         before,
