@@ -2773,6 +2773,26 @@ describe("sending", () => {
     expect(sent(api).override).toBeUndefined();
   });
 
+  it("asks for only what the separate terminal's card gives back when its correction leaves money under way", async () => {
+    const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+    answering(api, {
+      parts: [{ kind: "correction", amount: "45.00", way: "card-1", lineIds: [] }],
+      leftUnderWay: "15.00",
+      manual: true,
+      needs: [],
+    });
+    const el = await press(api, "card-1", "45");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    const step = root(el).querySelector("[data-terminal]")!;
+    expect(text(step.querySelector(".total"))).toBe("€30.00");
+    expect(text(step)).toContain("Refund €30.00 on that terminal now, then confirm it here.");
+    expect(text(step)).not.toContain("€45.00");
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=terminal-done]")!
+        .label,
+    ).toBe("I have refunded €30.00 on the separate card terminal");
+  });
+
   it("shows a saved card refund and its Check again when the receipt cannot be read", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({

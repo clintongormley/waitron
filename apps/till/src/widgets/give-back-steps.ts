@@ -198,9 +198,17 @@ export const recoveryText = (refused: Refused): string | null => {
 };
 export const recoveryLinkOf = (refused: Refused) => recoveryLink(recoveryOf(refused));
 
+type SentNow = Pick<GiveBackAsk, "expected" | "leftUnderWay">;
+/** What a press sends now: its parts, less what the preview left under way. */
+const sentNow = (ask: SentNow) =>
+  subtractDecimal(
+    decimal(sumOf(ask.expected.map((part) => part.amount))),
+    decimal(ask.leftUnderWay ?? "0.00"),
+  );
+
 /** The separate terminal's step (picture g): staff give the money back there, then confirm. */
 export function terminalStep(
-  ask: Pick<GiveBackAsk, "expected">,
+  ask: SentNow,
   state: {
     confirmed: boolean;
     attempted: boolean;
@@ -209,7 +217,7 @@ export function terminalStep(
   },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
 ): { body: TemplateResult; footer: RefundFoot } {
-  const total = money(sumOf(ask.expected.map((part) => part.amount)));
+  const total = money(sentNow(ask));
   const missing = state.attempted && !state.confirmed;
   const body = html`<div class="body-step" data-terminal>
     <p class="heading">${t("give_back.terminal_heading")}</p>
@@ -744,10 +752,7 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   needs: sent.needs,
   refusal: sent.refusal,
   ids: sent.submissionIds,
-  amount: subtractDecimal(
-    decimal(sumOf(sent.expected.map((part) => part.amount))),
-    decimal(sent.leftUnderWay ?? "0.00"),
-  ),
+  amount: sentNow(sent),
 });
 
 /** `saved`, unless it is another press than the one `ids` name. */

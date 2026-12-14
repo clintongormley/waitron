@@ -1740,6 +1740,29 @@ describe("planGiveBack: more than one payment (D10)", () => {
       invalidField("amount"),
     );
   });
+
+  it("by a hand-keyed card holding less than the goodwill, leaves the rest under way and records only the card's money left as given back on the terminal", async () => {
+    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const request = ask("goodwill", "45.00", { way: card });
+    expect(await preview(saleId, request)).toEqual(
+      planned([{ kind: "correction", amount: "45.00", way: card, lineIds: [] }], {
+        leftUnderWay: "28.00",
+        manual: true,
+      }),
+    );
+    const body = await giveBody(saleId, request);
+    const answer = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      underWay: { state: "open", gross: "45.00", moneyBack: "17.00", left: "28.00" },
+    });
+    const legs = await refundRowsOf(saleId);
+    expect(legs.map((leg) => [leg.tenderId, leg.manual, leg.appliedAmount, leg.state])).toEqual([
+      [card, true, 1700, "completed"],
+    ]);
+  });
 });
 
 describe("readGiveBack and planGiveBack: payments this device's profile does not take", () => {
