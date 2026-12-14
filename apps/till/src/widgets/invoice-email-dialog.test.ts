@@ -121,9 +121,7 @@ describe("the till invoice email dialog", () => {
     expect
       .soft(el.form.shadowRoot!.querySelector("wt-dialog")!.heading)
       .toBe("Envía unha copia por correo electrónico");
-    expect(bottom(el)).toBe(
-      "Non se pode enviar esta factura por correo electrónico desde este servidor.",
-    );
+    expect(bottom(el)).toBe("Non se pode enviar por correo.");
   });
 
   it("holds Send while the request is out, still drawn primary", async () => {

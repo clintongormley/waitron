@@ -765,7 +765,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta factura no se puede enviar por correo desde este servidor.",
     "ca-ES": "No es pot enviar la factura per correu electrònic des d’aquest servidor.",
     "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des d’este servidor.",
-    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde este servidor.",
+    "gl-ES": "Non se pode enviar por correo.",
   },
   "invoice.choice_locked": {
     en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
@@ -863,7 +863,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The VAT split has changed since it was shown.",
     es: "El desglose del IVA ha cambiado desde que se mostró.",
     "ca-ES": "El desglossament de l’IVA ha canviat des que s’ha mostrat.",
-    "gl-ES": "Cambiou a desagregación do IVE desde que se amosou.",
+    "gl-ES": "Cambiou a desagregación do IVE desde que se mostrou.",
   },
   "customer_change.give_back_open": {
     en: "A refund on this invoice is still under way.",

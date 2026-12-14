@@ -131,7 +131,7 @@ export const galicianCorrections = {
   "customer_change.invoice_emailed_customer": "Factura nova: envíase por correo ao cliente",
   "customer_change.invoice_heading": "Factura nova",
   "customer_change.invoice_not_sent": "Factura nova sen enviar, dispoñible en «Busca unha conta»",
-  "customer_change.invoice_printed_a4": "Factura nova: imprímese en A4 · {printer}",
+  "customer_change.invoice_printed_a4": "Factura nova: imprímese en A4\u00a0·\u00a0{printer}",
   "customer_change.invoice_printed_receipt": "Factura nova: imprímese na impresora de tíckets",
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: imprímese na impresora de tíckets · {printer}",
@@ -205,7 +205,8 @@ export const galicianCorrections = {
   "give_back.cancellation_not_sent":
     "Factura de anulación: sen enviar, dispoñible en «Busca unha conta»",
   "give_back.cancellation_number": "Factura de anulación {number}",
-  "give_back.cancellation_printed_a4": "Factura de anulación: imprímese en A4 · {printer}",
+  "give_back.cancellation_printed_a4":
+    "Factura de anulación: imprímese en A4\u00a0·\u00a0{printer}",
   "give_back.cancellation_printed_on_receipt_not_a4":
     "A factura de anulación imprimiuse en papel de tícket en lugar de papel A4.",
   "give_back.cancellation_printed_receipt":
@@ -240,7 +241,7 @@ export const galicianCorrections = {
   "give_back.corrective_not_sent":
     "Corrección de factura: sen enviar, dispoñible en «Busca unha conta»",
   "give_back.corrective_number": "Corrección de factura {number}",
-  "give_back.corrective_printed_a4": "Corrección de factura: imprímese en A4 · {printer}",
+  "give_back.corrective_printed_a4": "Corrección de factura: imprímese en A4\u00a0·\u00a0{printer}",
   "give_back.corrective_printed_receipt":
     "Corrección de factura: imprímese na impresora de tíckets",
   "give_back.corrective_printed_receipt_on":
