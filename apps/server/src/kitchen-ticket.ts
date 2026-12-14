@@ -205,7 +205,12 @@ export function arrangeTicketItems(
 }
 
 export function kitchenQuantityText(qty: number | string, locale: string): string {
-  return formatDecimalInput(String(qty).replace(/\.0+$/, ""), locale);
+  return formatDecimalInput(
+    String(qty)
+      .replace(/(\.\d*?)0+$/, "$1")
+      .replace(/\.$/, ""),
+    locale,
+  );
 }
 
 /** What comes before a dish's name: `2 × ` for a counted dish, `0,5 kg ` for a measured one. */

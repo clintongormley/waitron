@@ -233,8 +233,8 @@ describe("formatKitchenTicket", () => {
     });
 
     it.each([
-      ["es-ES", "Pescado", "0,350 kg Pescado", "0,250 kg Pulpo"],
-      ["en-GB", "Fish", "0.350 kg Fish", "0.250 kg Pulpo"],
+      ["es-ES", "Pescado", "0,35 kg Pescado", "0,25 kg Pulpo"],
+      ["en-GB", "Fish", "0.35 kg Fish", "0.25 kg Pulpo"],
     ])(
       "writes a weighed dish and the other-station list with the %s decimal mark",
       (locale, dish, dishLine, otherLine) => {
@@ -571,7 +571,7 @@ describe("the rest of the order on a station's ticket", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines).toContain("0.350 kg Steak — Grill");
+    expect(lines).toContain("0.35 kg Steak — Grill");
   });
 
   it("omits the heading when there are no other items", () => {
@@ -622,9 +622,9 @@ describe("the rest of the order on a station's ticket", () => {
         TEST_TIME_ZONE,
       ),
     );
-    const itemLine = lines.findIndex((line) => line.startsWith("0.350 kg Extra "));
+    const itemLine = lines.findIndex((line) => line.startsWith("0.35 kg Extra "));
     expect(itemLine).toBeGreaterThanOrEqual(0);
-    expect(lines[itemLine + 1]).toMatch(/^ {9}\S/);
+    expect(lines[itemLine + 1]).toMatch(/^ {8}\S/);
     expect(lines.slice(itemLine, -1).join(" ")).toContain("Grill");
   });
 });

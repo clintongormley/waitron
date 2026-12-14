@@ -174,11 +174,11 @@ describe("whole quantities on kitchen paper", () => {
     );
     expect(lines.slice(4)).toEqual([
       "2 × Steak",
-      "0.350 kg Fish",
+      "0.35 kg Fish",
       "350 g Chips",
       "-- Also on this order --",
       "3 × Water — Bar",
-      "1.250 l Juice — Bar (on hold)",
+      "1.25 l Juice — Bar (on hold)",
       "",
     ]);
   });

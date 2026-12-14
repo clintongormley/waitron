@@ -15,7 +15,6 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { EACH_UNIT, createProduct, readContentLanguages, units, updateUnit } from "@waitron/menu";
-import { thousandthsToDecimal } from "@waitron/shared";
 import { createCourse, createStation, setProductCourse, updateCourse } from "./kitchen.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { fireLines } from "./working-order-kitchen-fire.js";
@@ -172,7 +171,7 @@ describe("a dish sold by the piece prints no unit", () => {
     const lines = printedLines(jobs[0]!.payload);
     expect(lines).toContain(`2 × Croquette`);
     expect(lines).toContain(`3 × Meatball`);
-    expect(lines).toContain(`${thousandthsToDecimal(500)} kg Octopus`);
+    expect(lines).toContain(`0.5 kg Octopus`);
     expect(lines).toContain(`200 g Almonds`);
     // Spelled like Each, but a unit of the venue's own: its abbreviation still prints, in the
     // default content language the line stored it in.
@@ -215,7 +214,7 @@ describe("a dish sold by the piece prints no unit", () => {
     expect(slips).toHaveLength(2);
     const printed = slips.flatMap((slip) => printedLines(slip.payload));
     expect(printed).toContain(`2 × Croquette`);
-    expect(printed).toContain(`${thousandthsToDecimal(500)} kg Octopus`);
+    expect(printed).toContain(`0.5 kg Octopus`);
   });
 
   // Fails if merging and splitting go by the unit's spelling while the unit's printing goes by its
