@@ -908,8 +908,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.
   The till’s Find a bill, payment deferral, refund, invoice delivery, Hours, attendance, drawer,
-  My schedule and Department transfers wording is staged in Galician. Finish Discounts and the
-  other till wording, then complete the C125 release checks before offering Galician.
+  My schedule, Department transfers, discounts, cancellation, unpaid departure and receipt reprints
+  have staged Galician wording. Finish equipment, service and staff wording, then complete the
+  C125 release checks before offering Galician.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

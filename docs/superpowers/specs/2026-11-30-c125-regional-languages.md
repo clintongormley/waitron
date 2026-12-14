@@ -353,6 +353,13 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | «Traspaso», «conta», «mostrador» | The till already shows «Traspaso entrante dunha conta» and names the Counter «Mostrador». | Use the same words in the form, help and refusal for a department without a receiving desk. |
 | «Rolda» | For «ronda», the [RAG dictionary](https://academia.gal/dicionario/-/termo/ronda) gives «Forma máis recomendable: rolda». | Use «rolda» for the Counter round that was sent before a read failed, as the watcher specified at 20:24. Include the term in the Galician wording review. |
 
+### Galician receipt language names and discount terms checked on 14 December 2026
+
+| Till wording | Source wording | Use in Waitron |
+| --- | --- | --- |
+| Castelán, Catalán, Valenciano, Galego, Éuscaro | The [Xunta language-code table, p. 46](https://ficheiros-web.xunta.gal/transparencia/normativa-tramitacion/cmatv/CMATV-documento-especificacions-produto.pdf#page=46) lists «español ou castelán», «catalán - valenciano», «galego» and «éuscaro». | Choose Castelán for Spanish. Label Catalan and its Valencian variant separately, using Valenciano from the combined entry. Name all five choices in the receipt and reprint pickers. |
+| «Desconto», «de balde», «cancela», «anular» | The Real Academia Galega defines [desconto](https://academia.gal/dicionario/-/termo/desconto) as «Acción de descontar», [de balde](https://academia.gal/dicionario/-/termo/balde%2C%20de) as «Gratis», and gives «anular» as a synonym for [cancelar](https://academia.gal/dicionario/-/termo/cancelar). | Use «desconto» for a reduction, «de balde» for free dishes, «cancela» for a dish and «anular» for the original receipt. |
+
 ### Galician staff allergen wording checked on 12 December 2026
 
 | Staff label | Source wording | Use in Waitron |

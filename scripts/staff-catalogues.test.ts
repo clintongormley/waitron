@@ -1077,6 +1077,16 @@ const topics: {
     ),
   },
   {
+    name: "Galician till discounts",
+    english: tillDiscounts(tillEnglish),
+    base: tillDiscounts(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till discount refusals",
+    english: localizedCodeText(tillDiscountCodes, "en"),
+    base: localizedCodeText(tillDiscountCodes, "gl-ES"),
+  },
+  {
     name: "Galician till schedule and department transfers",
     english: tillScheduleAndTransfers(tillEnglish),
     base: tillScheduleAndTransfers(tillCatalogues["gl-ES"]),

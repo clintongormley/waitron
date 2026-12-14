@@ -77,6 +77,15 @@ describe("till-unpaid-departure-dialog: what it will do", () => {
     );
   });
 
+  it("shows the unpaid amount and reason field in Galician", async () => {
+    setLocale("gl-ES");
+    const el = await mount();
+    expect(text(confirm(el))).toBe(`Rexistra ${money("14.00")} sen pagar`);
+    expect(text(root(el).querySelector("[data-departure-next]"))).toContain("no seguinte paso");
+    await press(el);
+    expect(reason(el).error).toBe("Indica o motivo");
+  });
+
   it("speaks Spanish", async () => {
     setLocale("es");
     const el = await mount();

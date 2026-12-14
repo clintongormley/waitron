@@ -8,6 +8,7 @@ import {
 } from "@waitron/shared";
 import { catalanTableAllergies, galicianTableAllergies } from "./strings/table-allergies.js";
 import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
+import { galicianCorrections } from "./strings/corrections-gl.js";
 import { catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
@@ -64,12 +65,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Ha fallat una comprovació i no s’ha desat el nou registre de facturació. És un error de Waitron.",
     "ca-ES-valencia":
       "Ha fallat una comprovació i no s’ha guardat el nou registre de facturació. És un error de Waitron.",
+    "gl-ES":
+      "Fallou unha comprobación e non se gardou o novo rexistro de facturación. É un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
     en: "This box is no longer the main box, so it cannot record this.",
     es: "Este servidor ya no es el servidor principal, así que no puede registrar esto.",
     "ca-ES": "Aquest servidor ja no és el principal i no pot fer el registre.",
     "ca-ES-valencia": "Este servidor ja no és el principal i no pot fer el registre.",
+    "gl-ES": "Este servidor xa non é o principal e non pode facer o rexistro.",
   },
   "allergy.unanswered": {
     en: en["allergy.unanswered"],
@@ -334,10 +338,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "unpaid_departure.unfired_dishes": {
     en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
     es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo.",
+    "gl-ES":
+      "Esta conta ten artigos que a estación non está preparando: sen enviar, en espera ou pendentes do pase e sen servir de todo.",
   },
   "unpaid_departure.nothing_outstanding": {
     en: "There is nothing to record as unpaid for this bill.",
     es: "No hay nada que registrar sin pagar en esta cuenta.",
+    "gl-ES": "Nesta conta non queda nada que rexistrar como non pagado.",
   },
   "tab.already_open": {
     en: "Another party is already seated at this table",
@@ -686,6 +693,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The original has not finished printing.",
     es: "El original aún no ha terminado de imprimirse.",
     "ca-ES": "El tiquet original encara no s’ha acabat d’imprimir.",
+    "gl-ES": "O tícket orixinal aínda non se acabou de imprimir.",
   },
   "receipt.no_printer": {
     en: "This device has no receipt printer assigned and switched on to print a copy.",
@@ -1069,6 +1077,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Una part del compte ja s’ha pagat amb el seu propi tiquet o factura ({advances}). El total no pot quedar per sota d’aquest import.",
     "ca-ES-valencia":
       "Una part del compte ja s’ha pagat amb el seu propi tiquet o factura ({advances}). El total no pot quedar per davall d’este import.",
+    "gl-ES":
+      "Parte desta conta pagouse co seu propio tícket ou factura ({advances}). O total non pode quedar por debaixo dese importe.",
   },
   "bill.all_items_chosen": {
     en: "These are all the items on this bill.",
@@ -1125,6 +1135,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta se registró como no pagada: los clientes se han ido",
     "ca-ES": "El compte s’ha registrat com a impagat perquè els clients han marxat.",
     "ca-ES-valencia": "El compte s’ha registrat com a impagat perquè els clients se n’han anat.",
+    "gl-ES": "A conta rexistrouse como non pagada porque a clientela marchou.",
   },
   "bill.not_closed": {
     en: "This bill is not closed",
@@ -1161,6 +1172,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "En esta zona, este pedido no se puede enviar antes del cobro.",
     "ca-ES": "En aquesta zona no es pot enviar la comanda abans de cobrar-la.",
     "ca-ES-valencia": "En esta zona no es pot enviar la comanda abans de cobrar-la.",
+    "gl-ES": "Nesta zona non se pode enviar o pedido antes de cobralo.",
   },
   "bill.pay_or_remove_before_move": {
     en: "This bill cannot be moved while it has dishes waiting for payment.",
@@ -1172,22 +1184,26 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill is not at a table",
     es: "Esta cuenta no es de una mesa",
     "ca-ES": "El compte no correspon a cap taula.",
+    "gl-ES": "Esta conta non é dunha mesa.",
   },
   "bill.not_issued": {
     en: "This bill has no receipt yet",
     es: "Esta cuenta aún no tiene ticket",
     "ca-ES": "El compte encara no té tiquet.",
+    "gl-ES": "Esta conta aínda non ten tícket.",
   },
   "bill.unserved_dishes": {
     en: "Some dishes on this bill are not marked served.",
     es: "Algunos platos de esta cuenta no están marcados como servidos.",
     "ca-ES": "Hi ha plats del compte que no consten com a servits.",
+    "gl-ES": "Hai pratos da conta sen marcar como servidos.",
   },
   "bill.served_dishes": {
     en: en["cancel_credit.served"],
     es: es["cancel_credit.served"],
     "ca-ES": catalanCorrections["cancel_credit.served"],
     "ca-ES-valencia": valencianCorrections["cancel_credit.served"],
+    "gl-ES": galicianCorrections["cancel_credit.served"],
   },
   "fiscal.original_unanswered": {
     en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
@@ -1196,11 +1212,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària o té l’enviament aturat.",
     "ca-ES-valencia":
       "Encara no es pot anul·lar el tiquet. Està pendent de resposta de l’Agència Tributària o té l’enviament parat.",
+    "gl-ES":
+      "O tícket aínda non se pode anular. Está pendente da resposta da Axencia Tributaria ou o envío está en pausa.",
   },
   "fiscal.original_refused": {
     en: "AEAT refused this receipt, so it cannot be cancelled.",
     es: "La AEAT rechazó este ticket, así que no se puede anular.",
     "ca-ES": "L’Agència Tributària ha rebutjat el tiquet i no es pot anul·lar.",
+    "gl-ES": "A Axencia Tributaria rexeitou este tícket e non se pode anular.",
   },
   "meal_end.unserved_dishes": {
     en: "Some dishes are not marked as served, so the bill was not printed.",
@@ -1253,6 +1272,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Ese pago ya no está en esta cuenta.",
     "ca-ES": "El pagament ja no consta al compte.",
     "ca-ES-valencia": "El pagament ja no consta en el compte.",
+    "gl-ES": "Ese pagamento xa non figura nesta conta.",
   },
   "waiter_float.changed": {
     en: "Your float changed.",
@@ -1568,35 +1588,41 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Ese motivo no sirve para esto.",
     "ca-ES": "Aquest motiu no serveix per a això.",
     "ca-ES-valencia": "Este motiu no servix per a això.",
+    "gl-ES": "Este motivo non se pode usar para isto.",
   },
   "adjustment.note_required": {
     en: "This reason needs a note.",
     es: "Este motivo necesita una nota.",
     "ca-ES": "Aquest motiu requereix una nota.",
     "ca-ES-valencia": "Este motiu requerix una nota.",
+    "gl-ES": "Este motivo require unha nota.",
   },
   "adjustment.exceeds_amount": {
     en: "That discount is more than the amount it applies to.",
     es: "Ese descuento es mayor que el importe al que se aplica.",
     "ca-ES": "El descompte supera l’import al qual s’aplica.",
+    "gl-ES": "O desconto supera o importe ao que se aplica.",
   },
   "adjustment.approval_required": {
     en: "This needs the PIN of someone who can approve it.",
     es: "Esto necesita el PIN de alguien que pueda autorizarlo.",
     "ca-ES": "Cal el PIN d’algú que ho pugui autoritzar.",
     "ca-ES-valencia": "Cal el PIN d’algú que ho puga autoritzar.",
+    "gl-ES": "Fai falta o PIN de quen o poida autorizar.",
   },
   "adjustment.free_not_allowed": {
     en: "This reason can't take everything off.",
     es: "Este motivo no puede quitarlo todo.",
     "ca-ES": "Aquest motiu no permet descomptar tot l’import.",
     "ca-ES-valencia": "Este motiu no permet descomptar tot l’import.",
+    "gl-ES": "Este motivo non permite descontar todo o importe.",
   },
   "adjustment.weighed_partial": {
     en: "Part of an item sold by weight or measure can't be discounted.",
     es: "Parte de un artículo que se vende al peso o por medida no se puede descontar.",
     "ca-ES":
       "No es pot aplicar un descompte a una part d’un article que es ven a pes o per mesura.",
+    "gl-ES": "Non se pode descontar unha parte dun artigo que se vende ao peso ou por medida.",
   },
   "adjustment.quantity_invalid": {
     en: "That quantity cannot be used on this line. Extras can only be adjusted whole.",
@@ -1605,29 +1631,35 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Aquesta quantitat no es pot aplicar a la línia. Els extres només es poden descomptar sencers.",
     "ca-ES-valencia":
       "Esta quantitat no es pot aplicar a la línia. Els extres només es poden descomptar sencers.",
+    "gl-ES":
+      "Non se pode aplicar esa cantidade nesta liña. Os extras só se poden descontar enteiros.",
   },
   "adjustment.no_reduction": {
     en: "That takes nothing off.",
     es: "Así no se descuenta nada.",
     "ca-ES": "El descompte no redueix l’import.",
     "ca-ES-valencia": "El descompte no reduïx l’import.",
+    "gl-ES": "O desconto non reduce o importe.",
   },
   "adjustment.amount_on_changed_dish": {
     en: "This change would alter the price of a dish with a fixed-amount discount.",
     es: "Este cambio modificaría el precio de un plato con un descuento de importe fijo.",
     "ca-ES": "El canvi modificaria el preu d’un plat amb un descompte d’import fix.",
+    "gl-ES": "Este cambio modificaría o prezo dun prato que ten un desconto de importe fixo.",
   },
   "adjustment.no_longer_applies": {
     en: "A discount on this bill no longer applies.",
     es: "Un descuento de esta cuenta ya no se aplica.",
     "ca-ES": "Un descompte d’aquest compte ja no s’aplica.",
     "ca-ES-valencia": "Un descompte d’este compte ja no s’aplica.",
+    "gl-ES": "Un desconto desta conta xa non se aplica.",
   },
   "adjustment_reason.not_found": {
     en: "That reason no longer exists.",
     es: "Ese motivo ya no existe.",
     "ca-ES": "Aquest motiu ja no existeix.",
     "ca-ES-valencia": "Este motiu ja no existix.",
+    "gl-ES": "Ese motivo xa non existe.",
   },
   "product.deleted": {
     en: "This dish or size has been deleted.",
@@ -1795,10 +1827,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esa impresora ya no existe.",
     "ca-ES": "Aquesta impressora ja no existeix.",
     "ca-ES-valencia": "Esta impressora ja no existix.",
+    "gl-ES": "Esa impresora xa non existe.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
+    "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
   },
   "device.equipment_held": {
     en: "Another device has that hardware now.",
@@ -2296,10 +2330,14 @@ const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffTex
 const SEATED_BELOW_ADVANCES = {
   en: "The set menus at the table would make this order cost {excess} less than the {advances} already paid with its own receipt or invoice.",
   es: "Los menús de la mesa dejarían el total de este pedido {excess} por debajo de los {advances} ya pagados con su propio ticket o factura.",
+  "gl-ES":
+    "Cos menús da mesa, o pedido custaría {excess} menos que os {advances} xa pagados co seu propio tícket ou factura.",
 };
 const SEATED_BELOW_ADVANCES_UNPRICED = {
   en: "Part of this order was paid with its own receipt or invoice. The set menus at the table would bring the total below that amount.",
   es: "Parte de este pedido se pagó con su propio ticket o factura. Los menús de la mesa dejarían el total por debajo de ese importe.",
+  "gl-ES":
+    "Parte deste pedido pagouse co seu propio tícket ou factura. Cos menús da mesa, o total quedaría por debaixo dese importe.",
 };
 
 const NAMED_STATION_MESSAGES = {
@@ -2483,7 +2521,7 @@ export function codeMessage(
   const dishName =
     typeof params?.dishName === "string"
       ? params.dishName
-      : pickLocale({ en: "this dish", es: "este plato" }, locale);
+      : pickLocale({ en: "this dish", es: "este plato", "gl-ES": "Este prato" }, locale);
   return message.replaceAll("{dishName}", () => dishName);
 }
 

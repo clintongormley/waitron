@@ -1,6 +1,8 @@
+import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
-import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
+import { cancelBelowPaidView, type CancelBelowPaidView } from "../state/cancel-below-paid.js";
+import { heldMenu, menuGone } from "../till-app-discounts.test-helpers.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 import "./cancel-sheet.js";
@@ -94,6 +96,16 @@ describe("the Cancel sheet's part-paid statement (dt-e 1)", () => {
           button.compareDocumentPosition(answers.at(-1)!) & Node.DOCUMENT_POSITION_PRECEDING,
       ),
     ).toBe(true);
+  });
+
+  it("shows the paid amount and the discount removal in Galician", async () => {
+    setLocale("gl-ES");
+    const belowPaid = cancelBelowPaidView([menuGone], [heldMenu], "5.00", null);
+    const { el } = await mount({ belowPaid });
+    expect(el.shadowRoot!.querySelector("[data-cancel-below-paid]")?.textContent).toContain(
+      `xa pagado (${formatMoney("5.00", "gl-ES")})`,
+    );
+    expect(removals(el)[0]?.textContent?.trim()).toMatch(/^Retira o desconto \(50\s%\)$/);
   });
 
   it("paints the button full width and at least the action height", async () => {

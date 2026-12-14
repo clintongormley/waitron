@@ -2,6 +2,7 @@ import {
   capitaliseFirst,
   compareDecimal,
   decimal,
+  disjunctionList,
   formatPercent,
   multiplyDecimal,
   negateDecimal,
@@ -242,8 +243,9 @@ const KIND_WORDS: Record<DiscountKind, StringKey> = {
 export function reasonWords(reason: AdjustmentReason, target: AdjustTarget): string {
   const locale = currentLocale();
   const kinds = reasonKinds(reason, target);
-  const listed = new Intl.ListFormat(locale, { type: "disjunction" }).format(
+  const listed = disjunctionList(
     kinds.map((kind) => t(KIND_WORDS[kind])),
+    locale,
   );
   const parts = [capitaliseFirst(listed, locale)];
   if (kinds.includes("percent") && reason.maxPercentBp !== null && reason.maxPercentBp < 10000)

@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianFindBill = {
+  "reprint_language.title": "Imprime de novo o tícket",
+  "reprint_language.legend": "Idioma do tícket",
   "find_bill.kind": "Busca",
   "find_bill.unpaid": "Contas sen pagar",
   "find_bill.invoices": "Facturas completas",
