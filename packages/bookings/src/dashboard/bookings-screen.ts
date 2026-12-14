@@ -16,6 +16,8 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import {
@@ -155,10 +157,6 @@ export class BookingsScreen extends LitElement {
       }
       wt-data-table::part(booking-payment-word) {
         white-space: nowrap;
-      }
-      .phone-seat-prompt {
-        display: grid;
-        gap: var(--wt-space-2);
       }
       .seat-prompt {
         display: flex;
@@ -450,14 +448,6 @@ export class BookingsScreen extends LitElement {
     this.#showError(null);
     this.seatingId = b.id;
     this.seatTableId = this.tables[0]!.id;
-    if (this.#layout.narrow)
-      void this.updateComplete.then(async () => {
-        const picker = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-          "wt-combobox[name=seat-table]",
-        );
-        await picker?.updateComplete;
-        if (this.seatingId === b.id) picker?.focus();
-      });
   }
 
   /** An open picker never confirms a table the list no longer offers. */
@@ -664,13 +654,13 @@ export class BookingsScreen extends LitElement {
                 icon="menu-clock-in"
                 data-test=${`seat-${b.id}`}
                 @click=${() => this.#onSeatClick(b)}
-                >${t("booking.seat")}</wt-button
+                >${t("booking.seat")}${b.tableId === null && this.tables.length > 0 ? "…" : ""}</wt-button
               >
               <wt-button icon="menu-cash" @click=${() => this.#openPayment(b)}
                 >${t("payment.record")}…</wt-button
               >
               <wt-button
-                icon="menu-guests"
+                icon="menu-no-show"
                 @click=${() => void this.#lifecycle((id) => this.api.markNoShow(id), b.id)}
                 >${t("booking.no_show")}</wt-button
               >
@@ -695,7 +685,7 @@ export class BookingsScreen extends LitElement {
         b.status === "booked"
           ? rowActionTail(true, [
               html`<wt-button
-                icon="menu-remove"
+                icon="menu-cancel"
                 variant="danger"
                 @click=${() => void this.#lifecycle((id) => this.api.cancelBooking(id), b.id)}
                 >${t("booking.cancel")}</wt-button
@@ -730,25 +720,17 @@ export class BookingsScreen extends LitElement {
         " · ",
       )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment)}</span>`)}`,
     });
-    const seating = bookings.find((b) => b.id === this.seatingId);
     return html`<wt-data-table
-        class="phone-row-table"
-        aria-label=${t("booking.title")}
-        .rows=${bookings}
-        .columns=${columns}
-        .phoneRow=${phoneRow}
-        .rowKey=${(b: Booking) => b.id}
-      ></wt-data-table>
-      ${
-        seating
-          ? html`<wt-card class="phone-seat-prompt">
-              <strong
-                >${t("booking.seat_name").replace("{name}", () => seating.contactName)}</strong
-              >
-              ${this.#seatPrompt(seating.id)}
-            </wt-card>`
-          : nothing
-      }`;
+      class="phone-row-table"
+      aria-label=${t("booking.title")}
+      .rows=${bookings}
+      .columns=${columns}
+      .phoneRow=${phoneRow}
+      .rowKey=${(b: Booking) => b.id}
+      .rowClick=${(b: Booking) => this.#onEdit(b.id)}
+      .rowClickLabel=${(b: Booking) => `${t("action.edit")}: ${b.contactName}`}
+      .rowActivation=${(b: Booking) => (b.status === "booked" ? "click" : "none")}
+    ></wt-data-table>`;
   }
 
   #renderRow(b: Booking): TemplateResult {
@@ -764,34 +746,71 @@ export class BookingsScreen extends LitElement {
         </div>
         ${this.#renderControls(b)}
       </div>
-      ${this.seatingId === b.id ? this.#seatPrompt(b.id) : nothing} ${this.#renderPayments(b)}
+      ${
+        this.seatingId === b.id
+          ? html`<div class="seat-prompt">
+              ${this.#seatPicker(b.id)}${this.#seatButton(b.id, false)}
+            </div>`
+          : nothing
+      }
+      ${this.#renderPayments(b)}
     </wt-card>`;
   }
 
-  #seatPrompt(id: string): TemplateResult {
-    return html`<div class="seat-prompt">
-      <wt-combobox
-        name="seat-table"
-        data-test=${`seat-table-${id}`}
-        label=${t("booking.table")}
-        search="auto"
-        searchPlaceholder=${t("booking.combobox_search")}
-        noResultsLabel=${t("booking.combobox_no_results")}
-        .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
-        .value=${this.seatTableId}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          e.stopPropagation();
-          this.seatTableId = e.detail.value;
-        }}
-      ></wt-combobox>
-      <wt-button
-        size="sm"
-        variant="primary"
-        data-test=${`confirm-seat-${id}`}
-        @click=${() => this.#onSeatConfirm(id)}
-        >${t("booking.confirm_seat")}</wt-button
-      >
-    </div>`;
+  #seatPicker(id: string): TemplateResult {
+    return html`<wt-combobox
+      name="seat-table"
+      data-test=${`seat-table-${id}`}
+      label=${t("booking.table")}
+      search="auto"
+      searchPlaceholder=${t("booking.combobox_search")}
+      noResultsLabel=${t("booking.combobox_no_results")}
+      .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
+      .value=${this.seatTableId}
+      @wt-change=${(e: CustomEvent<{ value: string }>) => {
+        e.stopPropagation();
+        this.seatTableId = e.detail.value;
+      }}
+    ></wt-combobox>`;
+  }
+
+  #seatButton(id: string, phone: boolean): TemplateResult {
+    return html`<wt-button
+      size=${phone ? nothing : "sm"}
+      variant="primary"
+      ?disabled=${this.busy}
+      data-test=${`confirm-seat-${id}`}
+      @click=${() => this.#onSeatConfirm(id)}
+      >${t(phone ? "booking.seat" : "booking.confirm_seat")}</wt-button
+    >`;
+  }
+
+  #phoneSeatDialog(booking: Booking): TemplateResult {
+    return html`<wt-modal
+      size="compact"
+      heading=${t("booking.seat_name").replace("{name}", () => booking.contactName)}
+      open
+      .dismissible=${!this.busy}
+      @wt-close=${() => {
+        this.seatingId = null;
+        this.#showError(null);
+      }}
+    >
+      ${this.#seatPicker(booking.id)}
+      <wt-form-actions slot="footer" .error=${this.errorKey ? codeMessage(this.errorKey) : ""}>
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          ?disabled=${this.busy}
+          @click=${(event: Event) => {
+            const button = event.currentTarget as HTMLElement;
+            void button.closest("wt-modal")!.requestClose("cancel");
+          }}
+          >${t("action.cancel")}</wt-button
+        >
+        ${this.#seatButton(booking.id, true)}
+      </wt-form-actions>
+    </wt-modal>`;
   }
 
   #renderPayments(b: Booking): TemplateResult | typeof nothing {
@@ -816,6 +835,9 @@ export class BookingsScreen extends LitElement {
   override render(): TemplateResult {
     const answered = this.bookingsDate === this.date;
     const ordered = answered ? this.#ordered() : [];
+    const phoneSeating = this.#layout.narrow
+      ? ordered.find((b) => b.id === this.seatingId)
+      : undefined;
     return html`
       ${phoneRowLayoutProbe}
       <div class="header">
@@ -854,7 +876,13 @@ export class BookingsScreen extends LitElement {
               : nothing
         }
       </div>
-      ${this.errorKey ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>` : nothing}
+      ${
+        phoneSeating
+          ? this.#phoneSeatDialog(phoneSeating)
+          : this.errorKey
+            ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
+            : nothing
+      }
 
       <dashboard-booking-form
         .open=${this.formOpen}

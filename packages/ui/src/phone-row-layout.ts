@@ -1,5 +1,5 @@
-import { css, html, unsafeCSS, type LitElement, type ReactiveController } from "lit";
-import { isPhoneRowWidth, PHONE_ROW_MAX_WIDTH } from "./components/wt-data-table-phone-row.js";
+import { css, html, type LitElement, type ReactiveController } from "lit";
+import { isPhoneRowWidth } from "./components/wt-data-table-phone-row.js";
 
 export const phoneRowLayoutProbe = html`<div class="layout-probe" aria-hidden="true"></div>`;
 
@@ -9,7 +9,7 @@ export const phoneRowLayoutStyles = css`
   }
   /* Keep the phone controls mounted until the screen replaces the table. */
   .phone-row-table {
-    max-inline-size: ${unsafeCSS(PHONE_ROW_MAX_WIDTH)};
+    max-inline-size: var(--wt-table-phone-row-max-width);
   }
 `;
 

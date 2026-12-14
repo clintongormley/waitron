@@ -29,6 +29,8 @@ const ICONS = [
   "menu-fire",
   "menu-bill",
   "menu-remove",
+  "menu-no-show",
+  "menu-cancel",
   "menu-disable",
   "menu-delete",
   "menu-print",

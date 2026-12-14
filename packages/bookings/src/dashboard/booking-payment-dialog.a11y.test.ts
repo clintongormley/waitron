@@ -72,7 +72,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       listTables: vi.fn().mockResolvedValue([]),
       listBookings: vi.fn().mockResolvedValue([ACME]),
     } as unknown as BookingApi;
-    const box = await mountThemed("<div></div>", theme);
+    const box = await mountThemed('<div style="inline-size: 1280px"></div>', theme);
     const el = document.createElement("dashboard-bookings-screen") as BookingsScreen;
     el.api = api;
     box.append(el);

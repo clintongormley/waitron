@@ -188,8 +188,10 @@ describe("purchase-list", () => {
     const actions = vi.fn();
     el.addEventListener("edit-purchase", actions);
     el.addEventListener("delete-purchase", actions);
-    await userEvent.click(row.querySelector('[part="phone-row-title"]')!);
-    expect(actions).not.toHaveBeenCalled();
+    await userEvent.click(row.querySelector("button.row-activate")!);
+    expect(actions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "edit-purchase", detail: { id: "b" } }),
+    );
     for (const event of ["edit", "delete"]) {
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       await userEvent.click(menu.querySelector(`[data-test=${event}-b]`)!);
@@ -197,7 +199,7 @@ describe("purchase-list", () => {
         expect.objectContaining({ type: `${event}-purchase`, detail: { id: "b" } }),
       );
     }
-    expect(actions).toHaveBeenCalledTimes(2);
+    expect(actions).toHaveBeenCalledTimes(3);
 
     host.style.inlineSize = "320px";
     const words = regime.shadowRoot!.querySelector("span")!;

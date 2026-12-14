@@ -109,7 +109,7 @@ describe("bookings-screen", () => {
     );
   });
 
-  it("keeps keyboard focus and seats a guest from the chooser below the phone list", async () => {
+  it("keeps keyboard focus and seats a guest from the phone dialog", async () => {
     const bookings = [
       ...BOOKINGS,
       ...Array.from({ length: 18 }, (_, i) =>
@@ -132,23 +132,57 @@ describe("bookings-screen", () => {
     const table = root.querySelector("wt-data-table")!;
     const row = table.shadowRoot!.querySelector('[data-row-key="bk-late"]')!;
     expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("Morgan");
-    await userEvent.click(row.querySelector('[part="phone-row-title"]')!);
-    expect(root.querySelector("[data-test=seat-table-bk-late]")).toBeNull();
-
     const menu = row.querySelector("wt-row-actions")!;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(menu.querySelector("[data-test=seat-bk-late]")!);
-    const picker = root.querySelector("wt-combobox")!;
-    expect(table.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(picker.closest("wt-card")?.textContent).toContain("Morgan");
-    await expect.poll(() => root.activeElement).toBe(picker);
-    await expect
-      .poll(() => picker.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(window.innerHeight);
+    const openSeat = async () => {
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(menu.querySelector("[data-test=seat-bk-late]")!);
+      const dialog = root.querySelector("wt-modal")!;
+      expect(dialog).not.toBeNull();
+      await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")?.open).toBe(true);
+      expect(dialog.heading).toBe(t("booking.seat_name").replace("{name}", "Morgan"));
+      return dialog;
+    };
+    const dialog = await openSeat();
+    const footer = dialog.querySelector("wt-form-actions[slot=footer]")!;
+    const cancel = footer.querySelector("wt-button[slot=cancel]")!;
+    expect(cancel.textContent?.trim()).toBe(t("action.cancel"));
+    expect(footer.querySelector("[data-test=confirm-seat-bk-late]")?.textContent?.trim()).toBe(
+      t("booking.seat"),
+    );
+    await userEvent.click(cancel);
+    await expect.poll(() => root.querySelector("wt-modal")?.open ?? false).toBe(false);
+    expect(api.seatBooking).not.toHaveBeenCalled();
+    const picker = (await openSeat()).querySelector("wt-combobox")!;
+    expect(picker.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
     expect(picker.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     await chooseOption(picker, "t-2");
     await click(el, "confirm-seat-bk-late");
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
+  });
+
+  it("opens the booked guest's editor from its phone row", async () => {
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockResolvedValue([
+          BOOKINGS[0],
+          booking({ id: "bk-seated", status: "seated", contactName: "Already seated" }),
+        ]),
+    });
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    host.style.inlineSize = "390px";
+    const root = el.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.hasAttribute("phone-rows"))
+      .toBe(true);
+    const rows = root.querySelector("wt-data-table")!.shadowRoot!;
+    const title = (id: string) =>
+      rows.querySelector(`[data-row-key="${id}"] [part="phone-row-title"]`)!;
+    await userEvent.click(title("bk-seated"));
+    expect(form(el).open).toBe(false);
+    await userEvent.click(rows.querySelector('[data-row-key="bk-late"] button.row-activate')!);
+    await expect.poll(() => form(el).booking?.id).toBe("bk-late");
+    expect(form(el).open).toBe(true);
   });
 
   it("labels the status through the i18n layer (no hardcoded literal) and defaults to English", async () => {

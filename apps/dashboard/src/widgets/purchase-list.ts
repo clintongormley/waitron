@@ -129,6 +129,8 @@ export class PurchaseList extends LitElement {
       .columns=${columns}
       .phoneRow=${phoneRow}
       .rowKey=${(inv: PurchaseInvoice) => inv.id}
+      .rowClick=${(inv: PurchaseInvoice) => this.#emit("edit-purchase", inv.id)}
+      .rowClickLabel=${(inv: PurchaseInvoice) => `${t("action.edit_dialog")}: ${inv.supplierInvoiceNumber}`}
     ></wt-data-table>`;
   }
 
