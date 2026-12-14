@@ -21,7 +21,7 @@ import type { RecoveryBackupPreview } from "../api/client.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
-import { invalidFieldsMessage, t } from "../i18n/t.js";
+import { currentLocale, invalidFieldsMessage, t } from "../i18n/t.js";
 import {
   OldBoxPrompt,
   oldBoxQuestion,
@@ -110,6 +110,9 @@ export class SetupRestoreCheck extends LitElement {
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
   #scope?: DraftScope<Draft>;
+  /** Read once per backup: it reads every invoice this browser kept, and keeps its own state. */
+  #evidence: HTMLElement | null = null;
+  #baseline = empty();
 
   constructor() {
     super();
@@ -140,15 +143,21 @@ export class SetupRestoreCheck extends LitElement {
         this.feedback.reset();
       },
     }).scope;
-    this.#scope.commit(empty());
+    this.#scope.commit(this.#baseline);
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal") || changed.has("errorMessage")) this.feedback.newRefusal("refusal");
+    if (changed.has("preview"))
+      this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
+    // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {
       this.draft = { ...this.draft, ticks: new Set(TICKS) };
-      this.#scope?.changed();
+      this.#baseline = this.draft;
+      this.#scope?.commit(this.#baseline);
     }
+    if (this.#evidence && "locale" in this.#evidence)
+      Object.assign(this.#evidence, { locale: currentLocale() });
     this.#oldBoxPrompt.sync(
       this.#askingOldBox,
       (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
@@ -288,8 +297,8 @@ export class SetupRestoreCheck extends LitElement {
     );
     return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
       <p>${t("restore.review.replaces")}</p>
-      ${restoreFacts(preview, { lossLine: true })}
-      ${restoreMore(preview, recoveryEvidence(preview))} ${this.#otherKeyField()} ${this.#ticks()}
+      ${restoreFacts(preview, { lossLine: true })} ${restoreMore(preview, this.#evidence)}
+      ${this.#otherKeyField()} ${this.#ticks()}
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,

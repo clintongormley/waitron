@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
+import type { LeaveController } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -29,6 +31,7 @@ const preview = (overrides: Partial<RecoveryBackupPreview> = {}): RecoveryBackup
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanupWidgets();
   setLocale("en-GB");
 });
@@ -36,7 +39,7 @@ afterEach(() => {
 async function mount(props: Partial<SetupRestoreCheck> = {}) {
   const checkSource = vi.fn(async () => {});
   const prepare = vi.fn(async () => ({}));
-  const { el } = await mountWithLeave<SetupRestoreCheck>("setup-restore-check", {
+  const { el, host, discard } = await mountWithLeave<SetupRestoreCheck>("setup-restore-check", {
     preview: preview(),
     source: "file",
     masterKey: "the page's master key",
@@ -44,7 +47,9 @@ async function mount(props: Partial<SetupRestoreCheck> = {}) {
     checkSource,
     ...props,
   });
-  return { el, checkSource, prepare };
+  const shell = host.firstElementChild as HTMLElement & { leave: LeaveController };
+  const unsaved = () => shell.leave.coordinator.isDirty([el]);
+  return { el, checkSource, prepare, unsaved, discard };
 }
 
 const q = <T extends Element = HTMLElement>(el: SetupRestoreCheck, selector: string) =>
@@ -65,6 +70,13 @@ async function bottomOf(el: SetupRestoreCheck): Promise<string> {
 async function press(el: SetupRestoreCheck, test: string): Promise<void> {
   q(el, `[data-test=${test}]`)!.click();
   await el.updateComplete;
+}
+
+/** Whether closing the browser tab would first ask about unsaved changes. */
+function closingAsks(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 function errorUnder(input: HTMLInputElement): string | undefined {
@@ -196,14 +208,15 @@ it("starts ticked when a refused request came back", async () => {
 });
 
 it("makes the module's entry only for a backup it can use, under a new event each time", () => {
-  const binding = recoveryBinding(preview());
+  expect(recoveryBinding(preview({ fiscalSelection: undefined }))).toBeUndefined();
+  const binding = recoveryBinding(preview())!;
   expect(binding).toMatchObject({
     module: "fiscal-verifactu",
     action: "restore",
     sourceId: SOURCE_ID,
     targetNodeId: preview().nodeId,
   });
-  expect(recoveryBinding(preview()).eventId).not.toBe(binding.eventId);
+  expect(recoveryBinding(preview())!.eventId).not.toBe(binding.eventId);
   const options = {
     binding,
     prepare: async () => ({}),
@@ -226,4 +239,46 @@ it("is in the page's language", async () => {
   const { el } = await mount();
   expect(text(q(el, "h1"))).toBe(t("restore.review.heading"));
   expect(text(q(el, "h1"))).toBe("¿Restaurar esta copia de seguridad?");
+});
+
+it("ticking marks the page unsaved, and discarding clears the ticks", async () => {
+  const { el, unsaved, discard } = await mount();
+  expect(unsaved()).toBe(false);
+  expect(closingAsks()).toBe(false);
+  tick(el, "off").click();
+  await el.updateComplete;
+  expect(unsaved()).toBe(true);
+  expect(closingAsks()).toBe(true);
+  await discard();
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false, false]);
+  expect(unsaved()).toBe(false);
+  expect(closingAsks()).toBe(false);
+});
+
+it("a page that came back ticked has nothing unsaved until the person changes it", async () => {
+  const { el, unsaved, discard } = await mount({ kept: true });
+  expect(unsaved()).toBe(false);
+  expect(closingAsks()).toBe(false);
+  tick(el, "newer").click();
+  await el.updateComplete;
+  expect(unsaved()).toBe(true);
+  await discard();
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+});
+
+it("reads this browser's invoices once per backup, not at every change", async () => {
+  const fiscal = SETUP_MODULES.find((module) => module.module === "fiscal-verifactu")!;
+  const read = vi
+    .spyOn(fiscal, "createRecoveryEvidence")
+    .mockImplementation(() => Object.assign(document.createElement("div"), { id: "evidence" }));
+  const { el } = await mount();
+  const evidence = q(el, "#evidence");
+  expect(evidence).not.toBeNull();
+  tick(el, "off").click();
+  await el.updateComplete;
+  expect(q(el, "#evidence")).toBe(evidence);
+  expect(read).toHaveBeenCalledOnce();
+  el.preview = preview({ venueName: "Casa Nueva" });
+  await el.updateComplete;
+  expect(read).toHaveBeenCalledTimes(2);
 });

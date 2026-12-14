@@ -1,4 +1,4 @@
-import { afterEach, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -40,12 +40,17 @@ const states: [string, Partial<SetupRestoreCheck>, boolean][] = [
 
 for (const theme of ["light", "dark"] as const)
   it.each(states)(`the %s page is accessible in ${theme}`, async (_, props, pressed) => {
-    const { el, host } = await mountWidget<SetupRestoreCheck>("setup-restore-check", {
-      preview: preview(),
-      source: "file",
-      masterKey: "key",
-      ...props,
-    });
+    const { el, host } = await mountWidget<SetupRestoreCheck>(
+      "setup-restore-check",
+      {
+        preview: preview(),
+        source: "file",
+        masterKey: "key",
+        ...props,
+      },
+      theme,
+    );
+    expect(host.getAttribute("data-theme")).toBe(theme);
     if (pressed) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await el.updateComplete;

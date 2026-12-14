@@ -68,10 +68,16 @@ function contributionFor(preview: RecoveryBackupPreview) {
   return module === undefined ? undefined : SETUP_MODULES.find((entry) => entry.module === module);
 }
 
-/** A restore of this backup under a new event: the box treats a repeated event as the same restore. */
-export function recoveryBinding(preview: RecoveryBackupPreview): RecoveryOperationBinding {
+/**
+ * A restore of this backup under a new event: the box treats a repeated event as the same restore.
+ * Undefined for a backup with no invoicing settings, which no module can restore.
+ */
+export function recoveryBinding(
+  preview: RecoveryBackupPreview,
+): RecoveryOperationBinding | undefined {
+  if (!preview.fiscalSelection) return undefined;
   return {
-    module: preview.fiscalSelection?.module ?? "",
+    module: preview.fiscalSelection.module,
     action: "restore",
     eventId: crypto.randomUUID(),
     sourceId: preview.activationSourceId ?? preview.sourceId,
@@ -179,10 +185,11 @@ export class SetupRecoveryAllocation extends LitElement {
     ) {
       this.#clear();
       const preview = this.preview;
+      const binding = this.binding ?? (preview && recoveryBinding(preview));
       this.#recoveryEntry =
-        preview && this.prepare
+        preview && binding && this.prepare
           ? createRecoveryEntry(preview, {
-              binding: this.binding ?? recoveryBinding(preview),
+              binding,
               prepare: this.prepare,
               boxAddress: this.boxAddress,
               masterKey: this.masterKey,
