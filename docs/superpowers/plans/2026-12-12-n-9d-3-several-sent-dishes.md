@@ -59,6 +59,7 @@ Paid bills; the Counter; whole set menus (their dishes can still be ticked); an 
 | **3. Cancel** (till) | Cancel in the foot, its sheet and the PIN step | +200 / −30 | +350 |
 | **3b. Discount calculator** (box) | Reprices only the dish groups a discount touches; its own PR before 4 (watcher, 2026-12-13 12:27) | +28 / −6 | +900 |
 | **3c. Discount calculator, one line** (box) | Re-costs only the invoice rows a discount moves inside a dish group, so one order line of many dishes is helped too (watcher, 2026-12-13 14:07, cleared 16:45) | +226 / −44 | +270 |
+| **3d. Discount, one reading per dish** (box) | A several-dish discount reads and works out the bill once per dish, not about seven times, with one trading check and one replay record; 100 dishes save in 0.78–0.81 s in the box's image, against 1.90–2.10 s before and 0.60–0.62 s to cancel them (watcher, 2026-12-14 02:33) | +184 / −71 | +942 |
 | **4. Discount** (box) | One request and one preview for several dishes, all or none; nothing on screen yet | +180 / −30 | +350 |
 | **5. Discount** (till) | Discount in the foot, its sheet and the PIN step | +200 / −30 | +300 |
 
