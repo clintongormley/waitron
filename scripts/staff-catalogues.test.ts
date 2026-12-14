@@ -564,8 +564,12 @@ it("uses the Galician order-entry labels in help", () => {
 it.each([
   ["ca-ES", "Divideix a parts iguals"],
   ["ca-ES-valencia", "Dividix a parts iguals"],
+  ["gl-ES", "Divide en partes iguais"],
 ])("uses the named ways to pay in %s help", (locale, share) => {
-  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  const till =
+    locale === "gl-ES"
+      ? tillCatalogues[locale]
+      : { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
   expect(till["bill_pay.way_share"]).toBe(share);
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
 });
@@ -904,6 +908,26 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till Pay",
+    english: tillPay(tillEnglish),
+    base: tillPay(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till Pay refusals",
+    english: localizedCodeText(tillPayCodes, "en"),
+    base: localizedCodeText(tillPayCodes, "gl-ES"),
+  },
+  {
+    name: "Galician till Charge-only refusals",
+    english: localizedCodeText(tillCodeTables.CASH_TAKES, "en"),
+    base: localizedCodeText(tillCodeTables.CASH_TAKES, "gl-ES"),
+  },
+  {
+    name: "Galician till bill print refusals",
+    english: localizedCodeText(tillBillPrintCodes, "en"),
+    base: localizedCodeText(tillBillPrintCodes, "gl-ES"),
   },
   {
     name: "Galician till Counter and kitchen",

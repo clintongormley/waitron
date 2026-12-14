@@ -16,6 +16,7 @@ import { catalanKitchen, galicianKitchen, valencianKitchen } from "./strings/kit
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
+import { galicianPay } from "./strings/pay-gl.js";
 import { catalanRecovery, galicianRecovery, valencianRecovery } from "./strings/recovery.js";
 import {
   catalanTableAllergies,
@@ -6222,6 +6223,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...galicianFloor,
     ...galicianOrderEntry,
     ...galicianKitchen,
+    ...galicianPay,
     ...galicianTableAllergies,
   },
 };
