@@ -4871,6 +4871,7 @@ it("Enter guards a pending details save and allows retry after rejection", async
 
 describe("printer settings table layout", () => {
   it("draws a printer's name as ordinary table text and the queue link in the brand colour", async () => {
+    await showWideTables();
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue(printers) });
     const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
@@ -4880,8 +4881,8 @@ describe("printer settings table layout", () => {
     host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
     expect(getComputedStyle(q(el, "[data-test=printer-row-p1]")!).color).toBe("rgb(7, 8, 9)");
     await selectTab(el, "queue");
-    const button = q(el, "[data-test=job-printer-j1]")!.shadowRoot!.querySelector("button")!;
-    expect(getComputedStyle(button).color).toBe("rgb(4, 5, 6)");
+    const link = q(el, "[data-test=job-printer-j1]")!.shadowRoot!.querySelector("a")!;
+    expect(getComputedStyle(link).color).toBe("rgb(4, 5, 6)");
   });
 
   it("shows agents, printers and recent jobs in three named tables", async () => {
@@ -5543,6 +5544,7 @@ it("keeps a disabled printer available when adding it again fails", async () => 
 it.each(["printers", "queue"] as const)(
   "opens printer details then the details form from %s",
   async (view) => {
+    await showWideTables();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi(),
     });
@@ -5624,15 +5626,35 @@ it("returns focus to the row link when browser Back closes the printer details",
 });
 
 it("opens the details from the print queue and closes back to the queue", async () => {
+  await showWideTables();
   history.replaceState(null, "", "/printers/view/queue");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi(),
   });
   await flush(el);
-  q(el, "[data-test=job-printer-j1]")!.click();
+  const control = q(el, "[data-test=job-printer-j1]")!;
+  const link = control.shadowRoot!.querySelector("a");
+  expect(link?.pathname).toBe("/printers/view/queue/printer/p1");
+
+  const browserDefault = vi.fn((event: Event) => {
+    const available = !event.defaultPrevented;
+    event.preventDefault();
+    return available;
+  });
+  el.addEventListener("click", browserDefault, { once: true });
+  link!.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+  );
+  await flush(el);
+  expect(browserDefault).toHaveReturnedWith(true);
+  expect(detailsOpen(el)).toBe(false);
+  expect(location.pathname).toBe("/printers/view/queue");
+
+  await userEvent.click(link!);
   await flush(el);
   expect(detailsOpen(el)).toBe(true);
   expect(selectedTab(el)).toBe("queue");
+  expect(location.pathname).toBe(link!.pathname);
   expect(q(el, "[data-test=job-printer-j1]")).not.toBeNull();
   await closeDetails(el);
   expect(selectedTab(el)).toBe("queue");
@@ -5640,15 +5662,15 @@ it("opens the details from the print queue and closes back to the queue", async 
   expect(q(el, "[data-test=job-printer-j1]")!.matches(":focus-within")).toBe(true);
 });
 
-it("opens the details from an address naming the printer", async () => {
-  history.replaceState(null, "", "/printers/view/printers/printer/p1");
+it.each(["printers", "queue"])("opens the details from a printer address on %s", async (view) => {
+  history.replaceState(null, "", `/printers/view/${view}/printer/p1`);
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi(),
   });
   await flush(el);
   expect(detailsOpen(el)).toBe(true);
   expect(q(el, "[data-test=printer-details-modal]")!.getAttribute("heading")).toBe("Kitchen");
-  expect(q(el, "wt-tabs")).not.toBeNull();
+  expect(selectedTab(el)).toBe(view);
 });
 
 it("says a printer named in the address does not exist, once both lists are read", async () => {
@@ -15676,6 +15698,7 @@ describe("one table for every printer", () => {
   });
 
   it("opens an existing office printer from its Print Queue row", async () => {
+    await showWideTables();
     const officeJob = {
       ...jobs[0]!,
       id: "office-job",
@@ -15693,7 +15716,9 @@ describe("one table for every printer", () => {
     expect(textOf(el, "[data-test=job-printer-office-job]")).toBe("Back office");
     expect(textOf(el, "[data-test=job-printer-removed-job]")).toBe("Old name");
     expect(q(el, "[data-test=job-printer-removed-job]")!.localName).toBe("span");
-    await userEvent.click(q(el, "[data-test=job-printer-office-job]")!);
+    const link = q(el, "[data-test=job-printer-office-job]")!.shadowRoot!.querySelector("a");
+    expect(link?.pathname).toBe("/printers/view/queue/printer/pp2");
+    await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));
   });
 

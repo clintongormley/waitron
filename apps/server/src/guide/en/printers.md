@@ -58,7 +58,8 @@ If a calibration test fails, its reason appears above the buttons at the bottom 
 
 ## Printer details {#printer-details}
 
-Choose a printer’s row in **Printers** to open its details. In the wide **Print queue** table, you can also choose its name. To open another printer in a new tab, Ctrl-click its row in **Printers** (Cmd-click on a Mac).
+Choose a printer’s row in **Printers** or its name in the wide **Print queue** table to open its
+details. Ctrl-click either link (Cmd-click on a Mac) to open the details in another tab.
 
 The status at the top tells you when it last printed and names a reported failure. If jobs are
 waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,

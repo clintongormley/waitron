@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { encodePathSegment, leftToBrowser } from "@waitron/ui";
 import type { Printer } from "../api/printing-api.js";
 import { t } from "../i18n/t.js";
+import { leftToBrowser, printerAddress } from "../navigation.js";
 
 export type ReceiptPrinterSettings = Pick<
   Printer,
@@ -166,7 +166,7 @@ export function printerEditForm(options: {
       <a
         data-test="edit-printer-calibrate"
         data-own-click
-        href="/printers/view/printers/printer/${encodePathSegment(id)}/editor/calibrate/step/1"
+        href=${`${printerAddress("printers", id)}/editor/calibrate/step/1`}
         aria-disabled=${saving ? "true" : nothing}
         tabindex=${saving ? -1 : nothing}
         @click=${(event: MouseEvent) => {

@@ -1,7 +1,7 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
-import { encodePathSegment } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { StringKey } from "./i18n/strings.js";
+import { printerAddress } from "./navigation.js";
 
 export const printerSettingFields = [
   {
@@ -109,7 +109,7 @@ export function printerSettingSearchDestinations(
       ].map((row) => ({
         id: row.id,
         label: row.name,
-        path: `/printers/view/printers/printer/${encodePathSegment(row.id)}/editor/${field.editor}${"step" in field ? "/step/measure" : ""}`,
+        path: `${printerAddress("printers", row.id)}/editor/${field.editor}${"step" in field ? "/step/measure" : ""}`,
       }));
     },
   }));
