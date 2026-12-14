@@ -2344,6 +2344,25 @@ test("an Escape inside a plain native dialog opened over a guarded one is not it
   expect(decide).not.toHaveBeenCalled();
 });
 
+test("an Escape inside a window nested in a guarded one closes the nested window without asking the outer guard", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Outer"><wt-dialog heading="Nested"><button>Inside</button></wt-dialog></wt-dialog>',
+  )) as WtDialog;
+  const decide = vi.fn(async () => false);
+  el.beforeClose = decide;
+  el.open = true;
+  await el.updateComplete;
+  const nested = el.querySelector<Openable>("wt-dialog")!;
+  nested.open = true;
+  await nested.updateComplete;
+  nested.querySelector("button")!.focus();
+
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(nested.open).toBe(false));
+  expect(decide).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+});
+
 test.each(["wt-dialog", "wt-modal"] as const)(
   "%s, unguarded, still closes on Escape once its focused field is disabled, and the page sees it",
   async (tag) => {

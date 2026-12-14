@@ -938,7 +938,7 @@ export class WtDialog extends LitElement {
         })}
         @close=${this.onClose}
         @cancel=${(event: Event) => answerCancel(this, this.dialog, event)}
-        @keydown=${(event: KeyboardEvent) => answerKeydown(this, this.dialog, event)}
+        @keydown=${(event: KeyboardEvent) => answerKeydown(this, () => this.dialog, event)}
         @pointerdown=${this.dismissOnBackdrop ? this.onBackdropPress : nothing}
         @pointercancel=${this.dismissOnBackdrop ? () => (this.backdropPress = false) : nothing}
         @click=${this.dismissOnBackdrop ? this.onBackdropClick : nothing}

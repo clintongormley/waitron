@@ -31,7 +31,7 @@ export function answerCancel(host: WtDialog, dialog: HTMLDialogElement, event: E
 
 export function answerKeydown(
   host: WtDialog,
-  dialog: HTMLDialogElement,
+  dialog: () => HTMLDialogElement,
   event: KeyboardEvent,
 ): void {
   if (
@@ -41,7 +41,7 @@ export function answerKeydown(
     belongsToComposition(event)
   )
     return;
-  if (event.composedPath().find((node) => node instanceof HTMLDialogElement) !== dialog) return;
+  if (event.composedPath().find((node) => node instanceof HTMLDialogElement) !== dialog()) return;
   event.preventDefault();
   event.stopPropagation();
   void host.requestClose("escape");
