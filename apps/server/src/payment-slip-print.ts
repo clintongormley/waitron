@@ -17,6 +17,7 @@ import { enqueuePrintJob } from "@waitron/printing";
 import { readReceiptLanguage } from "@waitron/menu";
 import { cashChange } from "./bill-allocation.js";
 import { cardDetailsOf } from "./card-details.js";
+import type { PrintJobDocument } from "./print-job-document.js";
 import { formatPaymentSlip } from "./payment-slip.js";
 import { movesMoney } from "./bill-payment-method.js";
 import { readReceiptOrder } from "./receipt-order.js";
@@ -136,7 +137,7 @@ async function enqueueSlips(
   for (const payment of cards) {
     const charged = centsToDecimal(payment.charged);
     const tip = centsToDecimal(payment.tip);
-    const payload = formatPaymentSlip({
+    const input = {
       issuer: header.issuer,
       ...order,
       paidAt: payment.paidAt,
@@ -156,8 +157,9 @@ async function enqueueSlips(
       machine: payment.machine ?? null,
       card: cardDetailsOf(payment),
       invoiceLocale: locale,
-      printer: { paperWidth: printer.paperWidth, resolution: printer.resolution },
-    });
-    await enqueuePrintJob(tx, printer.id, payload, "payment_slip", { id: jobId });
+    };
+    const reprintDocument: PrintJobDocument = { version: 1, builder: "payment_slip", input };
+    const payload = formatPaymentSlip({ ...input, printer });
+    await enqueuePrintJob(tx, printer.id, payload, "payment_slip", { id: jobId, reprintDocument });
   }
 }

@@ -30,7 +30,7 @@ import {
 import { expireInvoiceDeliveryClaims, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readA4QueueInvoice } from "./print-job-a4.js";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
-import { renderSavedKitchenPrintDocument } from "./kitchen-ticket-document.js";
+import { renderSavedPrintJobDocument } from "./print-job-document.js";
 import { enqueueInvoiceReceipt, type LayOutSaleReceipt } from "./receipt-print.js";
 
 /** Whether an agent can reach `printer` now. */
@@ -135,7 +135,7 @@ export async function reprintJobOn(
   const completedOriginal = isCompletedReceiptOriginal(job);
   const targetId = printerId ?? job.printerId;
   if (!completedOriginal && targetId === job.printerId) {
-    const payload = renderSavedKitchenPrintDocument(job.reprintDocument, found.printer);
+    const payload = renderSavedPrintJobDocument(job.reprintDocument, found.printer);
     return resendInvoicePrintJob(
       tx,
       layOut,
@@ -169,7 +169,7 @@ export async function reprintJobOn(
     );
   const payload =
     job.saleId === null
-      ? (renderSavedKitchenPrintDocument(job.reprintDocument, target) ??
+      ? (renderSavedPrintJobDocument(job.reprintDocument, target) ??
         (await centreStoredPrintout(tx, job, target)))
       : await layOut(tx, job.saleId, job.receiptCopy === true, target, job.pageLanguage);
   if (stuck) {

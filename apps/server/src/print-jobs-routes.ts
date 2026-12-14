@@ -50,7 +50,7 @@ import {
   RECENT_JOBS_LIMIT,
   seenForMove,
 } from "./print-job-move.js";
-import { supportsKitchenPrintDocument } from "./kitchen-ticket-document.js";
+import { supportsPrintJobDocument } from "./print-job-document.js";
 import { RECEIPT_OUT_OF_DATE } from "./receipt-print.js";
 
 export { RECENT_JOBS_LIMIT };
@@ -308,7 +308,7 @@ export function mountPrintJobsRoutes(
                 saleId,
                 head,
                 linked,
-                laysOutAgain: supportsKitchenPrintDocument(documentVersion, documentBuilder),
+                laysOutAgain: supportsPrintJobDocument(documentVersion, documentBuilder),
               },
               move,
             );

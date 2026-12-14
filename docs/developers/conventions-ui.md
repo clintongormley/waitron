@@ -2335,8 +2335,13 @@ before their item and printer loops; whole-portion corrections share the languag
 for notice folding. The collection path reads after its policy and printer gates.
 They need no browser refresh or server restart. A language save enqueues nothing.
 
-New reprints use current frame words, the published allergens of each dish and extra and the matching frozen allergy translation while keeping
-recorded names and instructions. Outbox resends to the job's own printer reuse the saved payload; on another printer a kitchen ticket keeps its words and is only centred. Unit-map selection keeps
+A fresh kitchen ticket from the till uses current frame words, the published allergens of each
+dish and extra and the matching frozen allergy translation while keeping recorded names and
+instructions. Print queue lays out a saved document for the chosen roll, even when the roll
+changed on the original printer. It keeps the language and details saved with the job.
+See `apps/server/src/print-job-reprint.ts` and `print-job-document.ts`.
+
+Unit-map selection keeps
 `cfg.locale`, the venue's display language (`readVenueLocale`); payment-slip words, dates and amounts use the sale's receipt language, or, before there is a sale, the order's, else the venue's receipt language. Boundary
 checks live in `kitchen-print.language.test.ts` and `kitchen-language.boundaries.test.ts`.
 
