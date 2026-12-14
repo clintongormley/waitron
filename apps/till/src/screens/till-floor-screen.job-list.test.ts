@@ -807,6 +807,65 @@ it("leaves the guest count and bill amount off a Spanish row with Snooze at phon
   }
 });
 
+it("keeps every row's words at their width and height beside a long party name at 390 px", async () => {
+  const phoneFont = await loadPhoneFont();
+  try {
+    await pageAt(390, 844);
+    const since = new Date(now - 14 * 60_000).toISOString();
+    const late = new Date(now - 12 * 60_000).toISOString();
+    const floor = (name: string | null) => [
+      seated({ timingBand: "overdue", waitingSince: late }, { tableIds: ["t4", "t5"], name }),
+      seated(
+        { id: "t5", label: "5", signals: [{ kind: "held", count: 1 }] },
+        { tableIds: ["t4", "t5"], name },
+      ),
+      seated(
+        { id: "t7", label: "7", signals: [quietWarning(since)] },
+        { id: "v7", tableIds: ["t7"] },
+      ),
+    ];
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: floor(null),
+      zones: [zone],
+      handheld: true,
+      useFloorFooter: true,
+      canAnswerWarnings: true,
+      now,
+    });
+    host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    await expect.element(page.getByRole("button", { name: /Snooze 5 min/ })).toBeVisible();
+    const measure = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > .floor-job")].map(
+        (row) => {
+          const words = row.querySelector<HTMLElement>(".floor-job-words")!;
+          const lines = document.createRange();
+          lines.selectNodeContents(words);
+          const tops = new Set([...lines.getClientRects()].map(({ top }) => Math.round(top)));
+          return {
+            name: row.querySelector(".floor-job-name")!.textContent,
+            words: Math.round(words.getBoundingClientRect().width),
+            lines: tops.size,
+            height: Math.round(row.getBoundingClientRect().height),
+          };
+        },
+      );
+    const plain = measure();
+    expect(plain.map(({ name, lines }) => [name, lines])).toEqual([
+      ["4 and 5", 1],
+      ["7", 1],
+    ]);
+
+    el.tables = floor("Grandma Josephine's 90th birthday");
+    await el.updateComplete;
+    expect(measure()).toEqual(plain);
+  } finally {
+    cleanupWidgets();
+    document.fonts.delete(phoneFont);
+    await resetPage();
+  }
+});
+
 it("keeps the job's words whole above Snooze at 320 px in Spanish", async () => {
   const priorLocale = currentLocale();
   const phoneFont = await loadPhoneFont();

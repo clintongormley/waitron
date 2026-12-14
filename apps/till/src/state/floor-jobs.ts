@@ -194,7 +194,7 @@ export function floorJobs(
     );
     const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
     const marks = jobMarks(rest, has, now);
-    const shown = table.party === null ? shownName(table) : (table.party.name ?? name);
+    const shown = group.length === 1 && table.today?.joinId == null ? shownName(table) : name;
     const row = otherJob(group, listed, top!, shown, now, marks);
     other.push(row);
     for (const member of group)

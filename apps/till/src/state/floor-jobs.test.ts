@@ -175,6 +175,25 @@ it("gives a joined party one entry, led by the job of the member that has waited
   expect(entry?.table.id).toBe("t5");
 });
 
+it("names a party's entry by its tables, as the map does, never by the party's own name", () => {
+  const party = { tableIds: ["t4", "t5"], name: "Grandma Josephine's 90th birthday" };
+  const first = seated({ timingBand: "overdue", waitingSince: at(12) }, party);
+  const second = seated({ id: "t5", label: "5", signals: [noOrderWarning(at(2))] }, party);
+  const alone = seated(
+    { id: "t7", label: "7", timingBand: "overdue", waitingSince: at(5) },
+    {
+      id: "v7",
+      tableIds: ["t7"],
+      name: "Ana",
+    },
+  );
+
+  expect(floorJobs([first, second, alone], now).other.map(({ name }) => name)).toEqual([
+    "4 and 5",
+    "7",
+  ]);
+});
+
 it("leaves the course out of a late entry whose dish has none", () => {
   const late = seated({ timingBand: "overdue", waitingSince: at(12) });
 
