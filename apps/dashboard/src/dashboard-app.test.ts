@@ -13155,7 +13155,10 @@ describe("Access roles item addresses", () => {
       .mockRejectedValueOnce({ code: "management.failed" })
       .mockResolvedValue(roles);
     const { root, editor } = await mountRoles({ listAccessRoles }, rolePath);
-    await expect.poll(() => root.querySelector('[data-test="load-error"]')).toBeTruthy();
+    const tablePanel = () =>
+      root.querySelector("wt-data-table")?.shadowRoot?.querySelector("[data-first-read-failed]") ??
+      null;
+    await expect.poll(tablePanel).toBeTruthy();
     expect(location.pathname).toBe(rolePath);
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
@@ -13164,7 +13167,7 @@ describe("Access roles item addresses", () => {
     ).toBeNull();
     await userEvent.click(root.querySelector<HTMLElement>(".actions wt-button")!);
     await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
-    expect(root.querySelector('[data-test="load-error"]')).toBeNull();
+    expect(tablePanel()).toBeNull();
     const opened = navigationGuardFor(window)!.position.index;
     await userEvent.click(root.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!);
     await expect.poll(() => location.pathname).toBe(listPath);
