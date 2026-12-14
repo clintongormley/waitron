@@ -98,6 +98,23 @@ function dockOf(el: TillTableOrderScreen): HTMLElement {
   return el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
 }
 
+it("keeps room for the current bar as the basket reveals an added dish", async () => {
+  const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
+  const dock = dockOf(el);
+  const height = Math.ceil(dock.getBoundingClientRect().height) + 32;
+  const basket = el.shadowRoot!.querySelector("[data-draft-pane] till-basket")!;
+  const grow = () => {
+    dock.style.minHeight = `${height}px`;
+  };
+  basket.addEventListener("reveal-added", grow, { capture: true, once: true });
+  const room = new Promise<string>((resolve) => {
+    const read = () => resolve(dock.parentElement!.style.getPropertyValue("--order-dock-size"));
+    basket.addEventListener("reveal-added", read, { once: true });
+  });
+  el.draftStore!.addProduct(dishes[0]!, "1");
+  expect(await room).toBe(`${height}px`);
+});
+
 async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
   let captured: CustomEvent | undefined;
   el.addEventListener("submit-draft", (event) => (captured = event as CustomEvent), { once: true });
