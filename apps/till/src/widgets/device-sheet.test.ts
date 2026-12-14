@@ -99,20 +99,25 @@ async function open(el: TillDeviceSheet): Promise<void> {
 
 describe("till-device-sheet", () => {
   it.each([
-    ["en", "Hardware: a printer needs attention"],
-    ["es", es["device_sheet.label_problem"]],
-  ] as const)("names the Pay sheet and its printer warning in %s", async (locale, warning) => {
-    setLocale(locale);
-    const { el } = await mountSheet();
-    const trigger = sheet(el).shadowRoot!.querySelector("button[part=trigger]")!;
-    expect(trigger.getAttribute("aria-label")).toBe("Hardware");
-    el.badge = true;
-    await el.updateComplete;
-    await sheet(el).updateComplete;
-    expect(trigger.getAttribute("aria-label")).toBe(warning);
-    expect(trigger.getAttribute("aria-label")).toMatch(/^Hardware:/);
-    expect(sheet(el).sheetLabel).toBe("Hardware");
-  });
+    ["en", "Hardware", "Hardware: a printer needs attention"],
+    ["es", "Hardware", es["device_sheet.label_problem"]],
+    ["ca-ES", "Equipament", "Equipament: cal revisar una impressora"],
+    ["ca-ES-valencia", "Equipament", "Equipament: cal revisar una impressora"],
+  ] as const)(
+    "names the Pay sheet and its printer warning in %s",
+    async (locale, label, warning) => {
+      setLocale(locale);
+      const { el } = await mountSheet();
+      const trigger = sheet(el).shadowRoot!.querySelector("button[part=trigger]")!;
+      expect(trigger.getAttribute("aria-label")).toBe(label);
+      el.badge = true;
+      await el.updateComplete;
+      await sheet(el).updateComplete;
+      expect(trigger.getAttribute("aria-label")).toBe(warning);
+      expect(trigger.getAttribute("aria-label")).toMatch(new RegExp(`^${label}:`));
+      expect(sheet(el).sheetLabel).toBe(label);
+    },
+  );
 
   it("keeps its focus ring for a keyboard opener and leaves it off after a pointer click", async () => {
     const { el } = await mountSheet();

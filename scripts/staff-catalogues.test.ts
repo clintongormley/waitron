@@ -256,6 +256,22 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+function tillHardware(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(equipment\.(?!option_a4$)|device_sheet\.)/.test(key),
+    ),
+  );
+}
+
+const tillHardwareCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(device\.(binding_invalid|equipment_held)|printer\.not_found|reader\.(not_found|payment_in_progress))$/.test(
+      code,
+    ),
+  ),
+);
+
 function tillDiscounts(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
@@ -635,6 +651,13 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"])("translates Hardware help in %s", (locale) => {
+  const key = "help.more.equipment";
+  const text = tillHelpText(key, locale);
+  expect(text).not.toBe(tillHelpEnglish[key]);
+  checkWords(tillHelpEnglish, { [key]: text });
+});
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
@@ -899,6 +922,18 @@ const topics: {
     english: localizedCodeText(tillCounterChangeCodes, "en"),
     base: localizedCodeText(tillCounterChangeCodes, "ca-ES"),
     overrides: localizedCodeText(tillCounterChangeCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till Hardware",
+    english: tillHardware(tillEnglish),
+    base: tillHardware(tillCatalogues["ca-ES"]),
+    overrides: tillHardware(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till Hardware refusals",
+    english: localizedCodeText(tillHardwareCodes, "en"),
+    base: localizedCodeText(tillHardwareCodes, "ca-ES"),
+    overrides: localizedCodeText(tillHardwareCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till Counter and kitchen",

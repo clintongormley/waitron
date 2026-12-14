@@ -780,11 +780,14 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(line(el)).toBe("Picked up Portable reader");
   });
-  it.each(["en", "es"] as const)("names an armed row's printer (%s)", async (locale) => {
+  it.each([
+    ["en", "Picked up Portable printer"],
+    ["es", es["equipment.picked_up"].replace("{item}", "Portable printer")],
+    ["ca-ES", "Ara fas servir Portable printer"],
+    ["ca-ES-valencia", "Ara fas servir Portable printer"],
+  ] as const)("names an armed row's printer (%s)", async (locale, words) => {
     installNfc();
     setLocale(locale);
-    const words = t("equipment.picked_up").replace("{item}", "Portable printer");
-    expect(words === "Picked up Portable printer").toBe(locale === "en");
     const el = await mount();
     const seen = changes(el);
     const nfc = await reader();

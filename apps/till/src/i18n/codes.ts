@@ -1674,10 +1674,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.binding_invalid": {
     en: "That printer or card reader is not available to this device.",
     es: "Esa impresora o lector de tarjetas no está disponible para este dispositivo.",
+    "ca-ES": "La impressora o el lector de targetes triat no està disponible en aquest dispositiu.",
+    "ca-ES-valencia":
+      "La impressora o el lector de targetes triat no està disponible en este dispositiu.",
   },
   "printer.not_found": {
     en: "That printer no longer exists.",
     es: "Esa impresora ya no existe.",
+    "ca-ES": "Aquesta impressora ja no existeix.",
+    "ca-ES-valencia": "Esta impressora ja no existix.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",
