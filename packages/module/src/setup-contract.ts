@@ -29,6 +29,12 @@ export interface InitialSetupActions {
 export interface SetupContribution {
   readonly module: string;
   createRecovery?(context: ModuleRecoveryContext): ModuleRecoveryEntry;
+  /** `null` when this browser kept no invoices for that taxpayer and environment. */
+  createRecoveryEvidence?(context: {
+    locale: string;
+    taxId: string;
+    environment: "production" | "preproduction";
+  }): HTMLElement | null;
   createPromotion?(context: ModulePromotionContext): ModulePromotionEntry;
   create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }

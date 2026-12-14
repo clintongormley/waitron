@@ -8,7 +8,7 @@ import {
   type MasterKeyChangeDetail,
   type MasterKeyInputCopy,
 } from "@waitron/ui";
-import { readInvoiceEvidenceReport } from "@waitron/fiscal/src/invoice-evidence.js";
+import "./device-invoices.js";
 import { countryNameFor } from "@waitron/country-packs";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
@@ -574,12 +574,6 @@ export class RecoveryHourEntry extends LitElement {
           ] as const,
           ...(isAutomaticRestore(context) ? restoreWaitWords[locale] : {}),
         };
-    const observations = promote
-      ? []
-      : readInvoiceEvidenceReport({
-          taxpayerId: context.selection.taxId,
-          environment: context.selection.environment,
-        });
     const zone = classifySavedTimeZone(promote ? context.timeZone : context.selection.timeZone);
     const displayZone = zone.kind === "valid" ? zone.timeZone : "UTC";
     const clock = this.comparison?.clock;
@@ -628,19 +622,13 @@ export class RecoveryHourEntry extends LitElement {
     return html`${quiet ? nothing : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
         ${
-          observations.length === 0
+          promote || isAutomaticRestore(context)
             ? nothing
-            : html`<section data-test="device-invoices" aria-label=${words.deviceInvoices}>
-                <h4>${words.deviceInvoices}</h4>
-                <p>${words.deviceInvoicesHint}</p>
-                <dl>
-                  ${observations.map(
-                    (observation) =>
-                      html`<dt>${observation.invoiceNumber}</dt>
-                        <dd>${observation.issuedDate}<br />${observation.recordEvidence}</dd>`,
-                  )}
-                </dl>
-              </section>`
+            : html`<vf-device-invoices
+                .locale=${locale}
+                .taxId=${context.selection.taxId}
+                .environment=${context.selection.environment}
+              ></vf-device-invoices>`
         }
         ${
           promote || quiet

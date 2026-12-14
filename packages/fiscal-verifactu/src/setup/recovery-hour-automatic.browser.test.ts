@@ -157,6 +157,31 @@ describe("automatic restore", () => {
       expect(root.querySelector(`[data-test=${name}]`), name).toBeNull();
   });
 
+  it("draws no invoices seen on this device, which the page shows itself", async () => {
+    const key = `waitron.invoiceEvidence.v1:${JSON.stringify([selection.taxId, selection.environment, "A-0CNNY"])}`;
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        taxpayerId: selection.taxId,
+        environment: selection.environment,
+        series: "A-0CNNY",
+        invoiceNumber: "A-0CNNY/9007199254740993",
+        issuedDate: "2026-10-16",
+        recordEvidence: "A".repeat(64),
+      }),
+    );
+    try {
+      fakeClock();
+      const el = await mount(box());
+      await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
+      expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=device-invoices]")).toBeNull();
+      expect(text(el)).not.toContain("9007199254740993");
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
   it("shows the clock question unchanged when the box cannot check its time", async () => {
     const prepare = box([selected], noInternet);
     const el = await mount(prepare);
