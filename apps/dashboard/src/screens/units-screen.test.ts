@@ -907,7 +907,16 @@ describe("units-screen", () => {
     await userEvent.click(picker.querySelector<HTMLElement>("[data-test=change-unit]")!);
     await flush(el);
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
-    expect(dialog.querySelector("wt-data-table")).toBeNull();
+    const emptied = dialog.querySelector<
+      HTMLElement & { rows: unknown[]; emptyMessage: string; selectable: boolean }
+    >("wt-data-table")!;
+    expect(emptied.rows).toEqual([]);
+    expect(emptied.selectable).toBe(false);
+    expect(emptied.emptyMessage).toBe(t("units.in_use_empty"));
+    await vi.waitFor(() =>
+      expect(emptied.shadowRoot!.textContent).toContain(t("units.in_use_empty")),
+    );
+    expect(dialog.querySelector("[data-test=select-products]")).toBeNull();
 
     const table = unitsTable(el);
     await vi.waitFor(() =>
@@ -1735,11 +1744,20 @@ describe("units-screen", () => {
     const el = await mount(stubApi({ listUnitProducts: vi.fn().mockResolvedValue([]) }));
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
-    expect(dialog.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
-      t("units.in_use_empty"),
+    const table = dialog.querySelector<
+      HTMLElement & { rows: unknown[]; emptyMessage: string; loading: boolean }
+    >("wt-data-table");
+    expect(table).not.toBeNull();
+    expect(table!.rows).toEqual([]);
+    expect(table!.loading).toBe(false);
+    expect(table!.emptyMessage).toBe(t("units.in_use_empty"));
+    await vi.waitFor(() =>
+      expect(table!.shadowRoot!.textContent).toContain(t("units.in_use_empty")),
     );
+    expect(dialog.querySelector(".empty-read-message")).toBeNull();
     expect(dialog.querySelector(".in-use-summary")).toBeNull();
-    expect(dialog.querySelector("wt-data-table")).toBeNull();
+    expect(dialog.querySelector("[data-test=in-use-search]")).not.toBeNull();
+    expect(dialog.querySelector("[data-test=select-products]")).toBeNull();
   });
 
   it("retries a failed preview without sending a delete", async () => {

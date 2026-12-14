@@ -1,5 +1,4 @@
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
   ListRefusalActions,
   rowActionTail,
@@ -78,7 +77,6 @@ export class UnitsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
-    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -852,68 +850,62 @@ export class UnitsScreen extends LitElement {
       >
         ${
           this.inUseProducts.length === 0
-            ? emptyReadMessage(t("units.in_use_empty"))
+            ? nothing
             : html`<p class="in-use-summary">
                 ${t(this.inUseProducts.length === 1 ? "units.products_one" : "units.products_many").replace("{count}", String(this.inUseProducts.length))}
               </p>`
         }
-        ${
-          this.inUseProducts.length > 0
-            ? html`
-                <div class="in-use-toolbar">
-                  ${
-                    this.selectingProducts
-                      ? nothing
-                      : html`<wt-button
-                          data-test="select-products"
-                          variant="secondary"
-                          ?disabled=${this.busy}
-                          @click=${this.#enterProductSelection}
-                          >${t("units.select")}</wt-button
-                        >`
-                  }
-                  <wt-input
-                    class="in-use-search"
-                    data-test="in-use-search"
-                    name="in-use-search"
-                    type="search"
-                    label=${t("units.in_use_search")}
-                    placeholder=${t("units.in_use_search")}
-                    variant="outlined"
-                    clear-label=${t("search.clear")}
-                    @keydown=${(event: KeyboardEvent) => {
-                      if (this.selectingProducts)
-                        selectionEscape(event, () => void this.#leaveProductSelection());
-                    }}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                      event.stopPropagation();
-                      this.inUseSearch = event.detail.value;
-                    }}
-                  ></wt-input>
-                </div>
-                <wt-data-table
-                  noMatchesMessage=${tableNoMatches()}
-                  aria-label=${t("units.in_use_title")}
-                  .rows=${this.inUseProducts}
-                  .searchTerm=${this.inUseSearch}
-                  .columns=${this.#productColumns()}
-                  .phoneRow=${productPhoneRow}
-                  .rowKey=${productKey}
-                  .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
-                  .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
-                  .rowClickLabel=${(product: ProductUsingUnit) =>
-                    `${t("action.edit")}: ${product.name}`}
-                  .selectable=${this.selectingProducts && !this.busy}
-                  .selected=${this.selectedProducts}
-                  .selectionLabel=${(product: ProductUsingUnit) =>
-                    `${t("units.select_product")}: ${product.name}`}
-                  selectAllLabel=${t("units.select_all")}
-                  @wt-selection-change=${this.#onSelectionChange}
-                  >${this.#renderSelectionBar()}</wt-data-table
-                >
-              `
-            : nothing
-        }
+        <div class="in-use-toolbar">
+          ${
+            this.selectingProducts || this.inUseProducts.length === 0
+              ? nothing
+              : html`<wt-button
+                  data-test="select-products"
+                  variant="secondary"
+                  ?disabled=${this.busy}
+                  @click=${this.#enterProductSelection}
+                  >${t("units.select")}</wt-button
+                >`
+          }
+          <wt-input
+            class="in-use-search"
+            data-test="in-use-search"
+            name="in-use-search"
+            type="search"
+            label=${t("units.in_use_search")}
+            placeholder=${t("units.in_use_search")}
+            variant="outlined"
+            clear-label=${t("search.clear")}
+            @keydown=${(event: KeyboardEvent) => {
+              if (this.selectingProducts)
+                selectionEscape(event, () => void this.#leaveProductSelection());
+            }}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+              event.stopPropagation();
+              this.inUseSearch = event.detail.value;
+            }}
+          ></wt-input>
+        </div>
+        <wt-data-table
+          noMatchesMessage=${tableNoMatches()}
+          aria-label=${t("units.in_use_title")}
+          .rows=${this.inUseProducts}
+          .searchTerm=${this.inUseSearch}
+          .columns=${this.#productColumns()}
+          .phoneRow=${productPhoneRow}
+          .rowKey=${productKey}
+          .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
+          .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
+          .rowClickLabel=${(product: ProductUsingUnit) => `${t("action.edit")}: ${product.name}`}
+          .selectable=${this.selectingProducts && !this.busy}
+          .selected=${this.selectedProducts}
+          .selectionLabel=${(product: ProductUsingUnit) =>
+            `${t("units.select_product")}: ${product.name}`}
+          selectAllLabel=${t("units.select_all")}
+          @wt-selection-change=${this.#onSelectionChange}
+          emptyMessage=${t("units.in_use_empty")}
+          >${this.#renderSelectionBar()}</wt-data-table
+        >
         <wt-form-actions slot="footer">
           <wt-button data-test="cancel-in-use" variant="secondary" @click=${this.#requestInUseClose}
             >${t("action.close")}</wt-button
