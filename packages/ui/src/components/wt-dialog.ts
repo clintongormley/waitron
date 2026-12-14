@@ -21,8 +21,8 @@ import {
   takesFocus,
 } from "../tabbable.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
-import { EscapeMark } from "./escape-mark.js";
-import { dialogSheet, endDialogSlide, slideDialogAway, slideStyles } from "./dialog-slide-away.js";
+import { answerCancel, answerKeydown, EscapeMark } from "./escape-mark.js";
+import { endDialogSlide, slideDialogAway, slideStyles } from "./dialog-slide-away.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
@@ -843,27 +843,6 @@ export class WtDialog extends LitElement {
     if (startedOutside && this.isBackdropPoint(event)) void this.requestClose("backdrop");
   }
 
-  private onCancel(event: Event): void {
-    const slides = dialogSheet(this, this.dialog) !== this.dialog;
-    if (!this.dismissible || this.beforeClose || slides) event.preventDefault();
-    if (this.dismissible && (this.beforeClose || slides)) void this.requestClose("escape");
-  }
-
-  private onKeydown(event: KeyboardEvent): void {
-    if (
-      !this.beforeClose ||
-      event.key !== "Escape" ||
-      event.defaultPrevented ||
-      belongsToComposition(event)
-    )
-      return;
-    if (event.composedPath().find((node) => node instanceof HTMLDialogElement) !== this.dialog)
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    void this.requestClose("escape");
-  }
-
   private updateHasFooter(): void {
     const assigned = this.footerSlot.assignedNodes({ flatten: true });
     // Toggled imperatively rather than through a reactive property, so a `slotchange` does not
@@ -958,8 +937,8 @@ export class WtDialog extends LitElement {
             this.panelInset === undefined ? undefined : `${this.panelInset}px`,
         })}
         @close=${this.onClose}
-        @cancel=${this.onCancel}
-        @keydown=${this.onKeydown}
+        @cancel=${(event: Event) => answerCancel(this, this.dialog, event)}
+        @keydown=${(event: KeyboardEvent) => answerKeydown(this, this.dialog, event)}
         @pointerdown=${this.dismissOnBackdrop ? this.onBackdropPress : nothing}
         @pointercancel=${this.dismissOnBackdrop ? () => (this.backdropPress = false) : nothing}
         @click=${this.dismissOnBackdrop ? this.onBackdropClick : nothing}
