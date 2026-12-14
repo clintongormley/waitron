@@ -3,6 +3,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import {
+  DialogEntryHistory,
   encodePathSegment,
   ListRefusalActions,
   navigationGuardFor,
@@ -51,9 +52,16 @@ import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import {
   dayAddressRefusal,
   dayAddressRequest,
+  dayEditRefusal,
   dayReadRefusal,
 } from "../state/manager-day-address.js";
-import { clearedDayAddress, dashboardPath, hoursDayAddress, leftToBrowser } from "../navigation.js";
+import {
+  clearedDayAddress,
+  dashboardPath,
+  hoursDayAddress,
+  hoursTimesEditor,
+  leftToBrowser,
+} from "../navigation.js";
 import { wallClock } from "../date-utils.js";
 import {
   hoursDate,
@@ -68,6 +76,7 @@ import {
 } from "../widgets/attendance-history.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
+  canEdit,
   canSettle,
   firstName,
   personName,
@@ -81,6 +90,13 @@ import "@waitron/ui/src/components/wt-button.js";
 const validCloseGrace = (value: string) => /^(?:[0-9]|10)$/.test(value);
 
 type Entry = AttendanceDayView["record"]["entries"][number]["entry"];
+type HoursDay = {
+  personId: string;
+  date: string;
+  linked: boolean;
+  requestId: string | null;
+  editing: boolean;
+};
 
 @customElement("dashboard-attendance-corrections-screen")
 export class AttendanceCorrectionsScreen extends LitElement {
@@ -124,9 +140,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private readError: { error: unknown } | null = null;
   @state() private dayError: { error: unknown } | null = null;
   @state() private addressRefusal = "";
-  #openedDay?: { personId: string; date: string; linked: boolean; requestId: string | null };
+  #openedDay?: HoursDay;
   #scrollToDay = false;
   readonly #url = new UrlStateController(this, () => this.#restoreDay(), dashboardPath);
+  readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
   readonly #listRefusals = new ListRefusalActions(
     this,
     ".screen",
@@ -151,6 +168,21 @@ export class AttendanceCorrectionsScreen extends LitElement {
     view: () => this.view,
     loaded: () => !!this.lookups,
     restart: () => this.#start(),
+    closed: () => {
+      const day = this.#openedDay;
+      if (
+        !this.isConnected ||
+        !day?.editing ||
+        this.#url.read("dashboard") !== "hours" ||
+        this.#url.read("dayPerson") !== day.personId ||
+        this.#url.read("day") !== day.date ||
+        this.#url.read("request") !== day.requestId ||
+        this.#url.read("hoursEdit") !== hoursTimesEditor
+      )
+        return;
+      if (this.#editEntry.owns(hoursTimesEditor)) void this.#editEntry.close(hoursTimesEditor);
+      else this.#clearEditAddress(day);
+    },
     reread: async () => {
       await Promise.allSettled([this.#watchLookups(), this.#refresh()]);
       if (this.exportError) await this.#loadExportOptions();
@@ -573,22 +605,29 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const personId = this.#url.read("dayPerson");
     const date = this.#url.read("day");
     const requestId = this.#url.read("request");
+    const editing = this.#url.read("hoursEdit") === hoursTimesEditor;
     if (this.#openedDay?.linked) {
       const day = this.#openedDay;
       if (day.personId === personId && day.date === date) {
-        if (day.requestId !== requestId) {
+        if (day.requestId !== requestId || day.editing !== editing) {
           this.#editor.close();
           this.#listRefusals.clear();
           day.requestId = requestId;
+          day.editing = editing;
           this.selectedItemId = null;
           this.#restoreRequest();
+          this.#restoreEdit();
         }
         return;
       }
       this.#editor.close();
       this.#forgetDay();
     }
-    if ((personId === null && date === null && requestId === null) || !this.lookups || !this.hours)
+    if (
+      (personId === null && date === null && requestId === null && !editing) ||
+      !this.lookups ||
+      !this.hours
+    )
       return;
     const refusal = dayAddressRefusal(personId, date, this.hours.people);
     if (refusal) {
@@ -596,7 +635,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.#clearAddress();
     } else if (personId && date) {
       this.#editor.close();
-      this.#showDay(personId, date, true, requestId);
+      this.#showDay(personId, date, true, requestId, editing);
     }
   }
   async #openDay(date: string): Promise<void> {
@@ -611,16 +650,27 @@ export class AttendanceCorrectionsScreen extends LitElement {
     ) {
       await this.#day();
     } else {
-      await this.#url.write({ dayPerson: this.personId, day: date, request: null });
+      await this.#url.write({
+        dayPerson: this.personId,
+        day: date,
+        request: null,
+        hoursEdit: null,
+      });
       this.#restoreDay();
     }
   }
-  #showDay(personId: string, date: string, linked: boolean, requestId: string | null = null): void {
+  #showDay(
+    personId: string,
+    date: string,
+    linked: boolean,
+    requestId: string | null = null,
+    editing = false,
+  ): void {
     this.#forgetDay();
     this.#listRefusals.clear();
     this.personId = personId;
     this.date = date;
-    this.#openedDay = { personId, date, linked, requestId };
+    this.#openedDay = { personId, date, linked, requestId, editing };
     void this.#day();
   }
   async #day(): Promise<void> {
@@ -628,6 +678,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!day) return;
     const generation = this.#generation;
     const { personId, date } = day;
+    const firstView = this.view === null;
     const read = ++this.#dayReadId;
     this.reading = true;
     try {
@@ -642,6 +693,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       if (generation === this.#generation && read === this.#dayReadId && this.#openedDay === day) {
         this.reading = false;
         this.#restoreRequest();
+        if (firstView) this.#restoreEdit();
         if (this.#scrollToDay && this.view) {
           this.#scrollToDay = false;
           await this.updateComplete;
@@ -662,12 +714,31 @@ export class AttendanceCorrectionsScreen extends LitElement {
     }
     day.requestId = null;
     this.addressRefusal = codeMessage(result.refusal);
+    this.#clearEditAddress(day);
+  }
+  #clearEditAddress(day: HoursDay): void {
+    day.editing = false;
     const guard = navigationGuardFor(window);
     if (guard) {
       const url = new URL(guard.href);
-      url.pathname = hoursDayAddress("hours", day.personId, day.date);
+      url.pathname = hoursDayAddress("hours", day.personId, day.date, day.requestId);
       guard.rewrite(url);
-    } else void this.#url.write({ request: null }, true);
+    } else void this.#url.write({ request: day.requestId, hoursEdit: null }, true);
+  }
+  #restoreEdit(): void {
+    const day = this.#openedDay;
+    if (!day?.editing || !this.view || !this.lookups) return;
+    const viewerId = this.lookups.viewer.personId;
+    const ownDay = dayEditRefusal(day.personId, viewerId);
+    const request = day.requestId
+      ? dayAddressRequest(this.view.items, day.requestId, viewerId)
+      : undefined;
+    if (ownDay || (request && "refusal" in request)) {
+      this.addressRefusal = ownDay ?? codeMessage("correction.not_pending");
+      this.#clearEditAddress(day);
+      return;
+    }
+    this.#edit(request && "item" in request ? request.item : undefined);
   }
   #details(event: MouseEvent, item: CorrectionItem, date: string): void {
     if (leftToBrowser(event)) return;
@@ -675,12 +746,29 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (this.#blocked || this.#editor.open || !this.isConnected) return;
     if (this.#url.read("dashboard") === "hours") {
       this.#listRefusals.clear();
-      void this.#url.write({ dayPerson: item.personId, day: date, request: item.id });
+      void this.#url.write({
+        dayPerson: item.personId,
+        day: date,
+        request: item.id,
+        hoursEdit: null,
+      });
     } else {
       this.#dropDay();
       this.#showDay(item.personId, date, false);
       this.selectedItemId = item.id;
     }
+  }
+  #editClick(event: MouseEvent, item?: CorrectionItem): void {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    if (!this.#editor.idle) return;
+    if (this.#openedDay?.linked)
+      void this.#editEntry.writeStep(
+        hoursTimesEditor,
+        { request: item?.id ?? null },
+        { start: true },
+      );
+    else this.#edit(item);
   }
   #edit(item?: CorrectionItem): void {
     if (
@@ -696,7 +784,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         ...(item && { item: structuredClone(item) }),
         name: firstName(this.#person(this.view.personId)),
       },
-      this.shadowRoot?.activeElement as HTMLElement | undefined,
+      this.renderRoot.querySelector<HTMLElement>("[data-edit-day]") ?? undefined,
     );
     this.#commands.actionError = this.#commands.reasonRefusal = "";
   }
@@ -756,6 +844,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const readError = this.readError ?? this.dayError;
     const disabled = this.#blocked || editor.open || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
+    const editItem =
+      selected && canEdit(this.lookups?.viewer.personId ?? "", selected) ? selected : undefined;
+    const linkedDay = this.#openedDay?.linked ? this.#openedDay : undefined;
+    const editHref =
+      linkedDay &&
+      hoursDayAddress("hours", linkedDay.personId, linkedDay.date, editItem?.id, hoursTimesEditor);
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("hours.tab")}</h1>
       ${this.#periodControls(disabled)}
@@ -831,7 +925,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   </article>`,
               )}
               ${selected?.status === "waiting-manager" && !selected.readyToApply ? html`<p>${t("attendance.sequence_blocked")}</p>` : nothing}
-              ${selected || !ownDay ? html`<div class="actions">${selected && this.#canSettle(selected, "approve") ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${ownDay ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${disabled} @click=${() => this.#edit(selected?.status === "waiting-manager" || selected?.status === "disputed" ? selected : undefined)}>${t("action.edit")}</wt-button>`}${selected && this.#canSettle(selected, "decline") ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
+              ${selected || !ownDay ? html`<div class="actions">${selected && this.#canSettle(selected, "approve") ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${ownDay ? nothing : html`<wt-button data-edit-day ?data-own-click=${!!editHref} variant="secondary" .disabled=${disabled} .href=${editHref} @click=${(event: MouseEvent) => this.#editClick(event, editItem)}>${t("action.edit")}</wt-button>`}${selected && this.#canSettle(selected, "decline") ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
               ${ownDay ? html`<p><a data-own-hours href="/my-hours">${t("attendance.self_change")}</a></p>` : nothing}
             </section>`
           : nothing

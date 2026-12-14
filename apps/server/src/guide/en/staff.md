@@ -388,6 +388,7 @@ shift, look in the month when the shift started.
 Choose a worker and date, or find the day in the worked-hours list. Use Ctrl-click, Cmd-click
 or middle-click on **Open day to propose a change** to see that day on **Hours** in another tab.
 Use the same shortcut on a request’s **Details** to open its day with the request selected.
+Use it on **Edit** inside the day to open the editor on **Hours** in another tab.
 
 If your account has an email address and your venue uses its own mail server, you receive a reminder
 the day before close when the month has missing times to check or requests waiting for review.

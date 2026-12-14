@@ -1,8 +1,14 @@
 import { expect, it } from "vitest";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { attendanceItem } from "../../test/attendance-fixtures.js";
-import { dayAddressRefusal, dayAddressRequest, dayReadRefusal } from "./manager-day-address.js";
+import {
+  dayAddressRefusal,
+  dayAddressRequest,
+  dayEditRefusal,
+  dayReadRefusal,
+} from "./manager-day-address.js";
 
 it("distinguishes an impossible day from a worker missing from the list", () => {
   const people = [{ personId: "worker" }];
@@ -31,4 +37,11 @@ it("selects a saved request by ID and checks edit eligibility when needed", () =
     refusal: "correction.not_pending",
   });
   expect(dayAddressRequest(items, "missing")).toEqual({ refusal: "correction.not_pending" });
+});
+
+it("refuses a saved edit for the viewer's own day", () => {
+  expect(dayEditRefusal("worker", "worker")).toBe(
+    hoursText(currentLocale(), "hours.cannot_approve_own"),
+  );
+  expect(dayEditRefusal("worker", "manager")).toBeUndefined();
 });

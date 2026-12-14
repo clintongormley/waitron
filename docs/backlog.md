@@ -832,7 +832,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Finished days rows and the worker and date picker link to the worker’s day over To approve.
   The Hours picker and worked-days list link to the inline day on Hours.
   Details on Hours and Edit on To approve open correction requests from their cards.
-  Edit inside the inline Hours day still needs an address. Lane H.
+  Edit inside the inline Hours day opens its editor in another tab. Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

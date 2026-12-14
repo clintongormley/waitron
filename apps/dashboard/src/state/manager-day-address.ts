@@ -1,8 +1,8 @@
 import type { CorrectionItem } from "@waitron/dashboard-modules";
-import { canEdit } from "@waitron/dashboard-modules/hours-ui";
+import { canEdit, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { isCalendarDate } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 
 export function dayAddressRefusal(
   personId: string | null,
@@ -24,6 +24,11 @@ export function dayAddressRequest(
   return item && (editorId === undefined || canEdit(editorId, item))
     ? { item }
     : { refusal: "correction.not_pending" };
+}
+
+export function dayEditRefusal(personId: string | null, viewerId: string): string | undefined {
+  if (personId === viewerId) return hoursText(currentLocale(), "hours.cannot_approve_own");
+  return undefined;
 }
 
 export function dayReadRefusal(code: string, { keepForRetry = false } = {}): string | undefined {
