@@ -31,7 +31,7 @@ const basketLine = (over: Partial<OrderLine> = {}): OrderLine => ({
   quantity: "1",
   ...over,
 });
-const named = () => vi.fn(() => "Croquettes");
+const named = () => vi.fn(() => "Croquettes, large");
 
 describe("stationMove", () => {
   it("moves a sent, movable dish of one portion to another station, without lineIds", () => {
@@ -40,7 +40,7 @@ describe("stationMove", () => {
     expect(move).toStrictEqual({
       workingOrderId: "order-1",
       lineId: "d-1",
-      name: "Croquettes",
+      name: "Croquettes, large",
       stationId: "grill",
       counter: true,
     });
@@ -50,14 +50,17 @@ describe("stationMove", () => {
   it("moves every portion of a grouped row together, naming each in lineIds", () => {
     const move = stationMove(
       basketLine({ quantity: "2", portionLineIds: ["d-1", "d-2"] }),
-      listing(sentDish({ id: "d-1", lineNo: 1 }), sentDish({ id: "d-2", lineNo: 2 })),
+      listing(
+        sentDish({ id: "d-1", lineNo: 1 }),
+        sentDish({ id: "d-2", lineNo: 2, stationId: "fryer" }),
+      ),
       named(),
     );
     expect(move).toStrictEqual({
       workingOrderId: "order-1",
       lineId: "d-1",
       lineIds: ["d-1", "d-2"],
-      name: "Croquettes",
+      name: "Croquettes, large",
       stationId: "grill",
       counter: true,
     });
