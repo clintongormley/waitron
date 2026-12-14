@@ -1300,7 +1300,7 @@ describe("an account action issued before a backward clock step", () => {
     ]);
   });
 
-  it("deletes a link stamped beyond its lifetime when the next one is issued, as it deletes an expired one", async () => {
+  it("deletes a proof stamped beyond its lifetime on the next issue", async () => {
     const { personId, issued } = await issueReset("step-history@x.com", later(400 * DAY_MS));
     const next = await run((tx) =>
       issueAccountAction(tx, { personId, purpose: "password_reset", now: NOW }),
