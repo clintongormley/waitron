@@ -1348,7 +1348,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
   library picker and filtered results, the Rota without active areas, Hours approvals and filing
   case history use the shared empty sentence. Convert the remaining first reads and empty lists by area.
-  Card readers, the Venue tab, Translations, the Menus editor and the till's Department transfers each use one retry for reads
+  Card readers, the Venue tab, Translations, the Menus editor, Box status and the till's Department transfers each use one retry for reads
   that lose the box connection together. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
   menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the

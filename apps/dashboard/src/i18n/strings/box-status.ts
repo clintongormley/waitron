@@ -311,9 +311,9 @@ export const catalanBoxStatus = {
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostri tots els problemes.",
   "box_status.other_alerts": "{count} avisos més",
   "box_status.other_alerts_one": "1 avís més",
-  "box_status.read_error": "No s’ha pogut llegir l’estat del servidor.",
+  "box_status.read_error": "No s’ha pogut carregar l’estat del servidor.",
   "box_status.alerts_unavailable":
-    "No s’han pogut llegir els avisos. Pot ser que una part sembli correcta encara que hi hagi un problema.",
+    "No s’han pogut carregar els avisos. Pot ser que una part sembli correcta encara que hi hagi un problema.",
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
@@ -483,5 +483,5 @@ export const valencianBoxStatus = {
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
   "box_status.alerts_unavailable":
-    "No s’han pogut llegir els avisos. Pot ser que una part parega correcta encara que hi haja un problema.",
+    "No s’han pogut carregar els avisos. Pot ser que una part parega correcta encara que hi haja un problema.",
 } satisfies Partial<Record<BoxStatusKey, string>>;

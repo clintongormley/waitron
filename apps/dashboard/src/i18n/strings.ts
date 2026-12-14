@@ -5416,9 +5416,9 @@ export const en = {
     "Some checks could not be made, so this page may not show every problem.",
   "box_status.other_alerts": "{count} other alerts",
   "box_status.other_alerts_one": "1 other alert",
-  "box_status.read_error": "The box's status could not be read.",
+  "box_status.read_error": "The box's status could not be loaded.",
   "box_status.alerts_unavailable":
-    "The alerts could not be read, so a part may look fine when it is not.",
+    "The alerts could not be loaded, so a part may look fine when it is not.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -10949,9 +10949,9 @@ export const es: Record<StringKey, string> = {
     "Algunas comprobaciones no se han podido hacer, así que esta página puede no mostrar todos los problemas.",
   "box_status.other_alerts": "{count} avisos más",
   "box_status.other_alerts_one": "1 aviso más",
-  "box_status.read_error": "No se ha podido leer el estado del servidor.",
+  "box_status.read_error": "No se ha podido cargar el estado del servidor.",
   "box_status.alerts_unavailable":
-    "No se han podido leer los avisos, así que puede parecer que una parte está bien cuando no lo está.",
+    "No se han podido cargar los avisos, así que puede parecer que una parte está bien cuando no lo está.",
 };
 
 export const regionalDashboardCatalogues = {
