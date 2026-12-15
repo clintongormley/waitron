@@ -3,7 +3,7 @@ import { compareLabels } from "@waitron/shared";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
@@ -27,6 +27,16 @@ import {
   renderProfilePurpose,
 } from "../widgets/device-profile-purpose.js";
 import { DeviceProfilesAddress } from "./device-profiles-address.js";
+import {
+  FIELDS,
+  FIELD_TARGET,
+  FIELD_BY_PARAM,
+  FIELD_SENTENCE,
+  FIELD_BY_REASON,
+  type EditorField,
+  type FieldErrors,
+} from "./device-profile-field-feedback.js";
+import { deviceProfilesScreenStyles } from "./device-profiles-screen.styles.js";
 import {
   profileEditorSectionStyles,
   renderProfileEditorSections,
@@ -349,32 +359,6 @@ function liveZones(
   };
 }
 
-/** The editor's fields a check or a refusal can mark, in the order the form draws them. */
-const FIELDS = [
-  "name",
-  "inactivity",
-  "department",
-  "zones",
-  "startingZone",
-  "roles",
-  "startingScreen",
-  "actions",
-  "kitchenScreens",
-  "stationScreenStations",
-  "passScreenStations",
-  "passScreenZones",
-  "passMonitorStations",
-  "passMonitorZones",
-  "receiptDefault",
-  "slipDefault",
-  "drawerList",
-  "drawerDefault",
-  "invoiceDefault",
-  "readerDefault",
-] as const;
-type EditorField = (typeof FIELDS)[number];
-type FieldErrors = Partial<Record<EditorField, string>>;
-
 const FIELD_TAB: Record<EditorField, EditorTab> = {
   name: "general",
   inactivity: "general",
@@ -561,76 +545,6 @@ export const profileSettingFields: readonly ProfileSetting[] = [
   ].map((f) => ({ ...f, equipment: true })),
 ];
 
-/** Where each field is drawn; a group of switches takes focus on its first switch. */
-const FIELD_TARGET: Record<EditorField, string> = {
-  name: "[data-test=profile-name]",
-  inactivity: "[data-test=profile-inactivity]",
-  department: "[data-test=profile-department]",
-  zones: "[data-test=profile-zones] wt-switch",
-  startingZone: "[data-test=profile-starting-zone]",
-  roles: "[data-test=profile-roles] wt-switch",
-  actions: "[data-test=profile-actions] wt-switch",
-  startingScreen: "[data-test=profile-starting-screen]",
-  kitchenScreens: "wt-segmented-control[data-test=profile-kitchen-choice]",
-  stationScreenStations: "[data-test=profile-station-screen-stations] wt-switch",
-  passScreenStations: "[data-test=profile-pass-screen-stations] wt-switch",
-  passScreenZones: "[data-test=profile-pass-screen-zones] wt-switch",
-  passMonitorStations: "[data-test=profile-pass-monitor-stations] wt-switch",
-  passMonitorZones: "[data-test=profile-pass-monitor-zones] wt-switch",
-  receiptDefault: "[data-test=receipt-printers-error]",
-  slipDefault: "[data-test=payment-slip-printers-error]",
-  drawerList: "[data-test=cash-drawer-printers-error]",
-  drawerDefault: "[data-test=cash-drawer-printers-error]",
-  invoiceDefault: "[data-test=invoice-printers-error]",
-  readerDefault: "[data-test=profile-readers-default]",
-};
-
-/** The request field a refusal names, as the editor field that shows it. */
-const FIELD_BY_PARAM: Record<string, EditorField> = {
-  name: "name",
-  inactivityTimeoutSeconds: "inactivity",
-  capabilities: "actions",
-  departmentId: "department",
-  allowedZoneIds: "zones",
-  startingZoneId: "startingZone",
-  admittedStaffRoleIds: "roles",
-  kitchenScreens: "kitchenScreens",
-  stationScreenStations: "stationScreenStations",
-  passScreenStations: "passScreenStations",
-  passScreenZones: "passScreenZones",
-  passMonitorStations: "passMonitorStations",
-  passMonitorZones: "passMonitorZones",
-  receiptPrinterDefaultId: "receiptDefault",
-  paymentSlipPrinterDefaultId: "slipDefault",
-  cashDrawerPrinterIds: "drawerList",
-  cashDrawerPrinterDefaultId: "drawerDefault",
-  invoicePrinterDefaultId: "invoiceDefault",
-  defaultReaderId: "readerDefault",
-};
-
-/** What a refusal says under each field, when it is not the refusal's own sentence. */
-const FIELD_SENTENCE: Partial<Record<EditorField, StringKey>> = {
-  department: "device_profiles.err_department",
-  zones: "device_profiles.err_zones",
-  startingZone: "device_profiles.err_starting_zone",
-  roles: "device_profiles.err_roles",
-  startingScreen: "device_profiles.err_starting_screen",
-  receiptDefault: "device_profiles.err_printer_default_not_listed",
-  slipDefault: "device_profiles.err_printer_default_not_listed",
-  drawerDefault: "device_profiles.err_printer_default_not_listed",
-  invoiceDefault: "device_profiles.err_printer_default_not_listed",
-  readerDefault: "device_profiles.err_default_not_listed",
-  drawerList: "device_profiles.err_no_cash_drawer",
-};
-
-/** `device_profile.invalid`'s reasons that are about one field. */
-const FIELD_BY_REASON: Record<string, EditorField> = {
-  bad_inactivity_timeout: "inactivity",
-  bad_capabilities: "actions",
-  shared_display_action: "actions",
-  bad_starting_screen: "startingScreen",
-};
-
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
@@ -643,119 +557,7 @@ export class DeviceProfilesScreen extends LitElement {
     deviceProfilesListStyles,
     ListRefusalActions.styles,
     pageTitleStyles,
-    css`
-      :host {
-        display: block;
-        container-type: inline-size;
-      }
-      .title {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text);
-        overflow-wrap: anywhere;
-      }
-      .parent-link {
-        margin-bottom: var(--wt-space-2);
-      }
-      .parent-link > a {
-        min-inline-size: var(--wt-tap-min);
-      }
-      .list-heading {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
-      }
-      .list-heading .title {
-        margin: 0;
-      }
-      .capability-columns {
-        display: grid;
-        grid-template-columns: repeat(
-          auto-fit,
-          minmax(min(100%, calc(var(--wt-form-max-width) / 2)), 1fr)
-        );
-        gap: var(--wt-space-5);
-        align-items: start;
-      }
-      .till-capability-columns {
-        display: flex;
-        flex-wrap: wrap;
-        column-gap: calc(2 * var(--wt-space-5));
-      }
-      .till-capability-columns > div {
-        flex: 1 1 280px;
-        min-inline-size: 0;
-        max-inline-size: 420px;
-      }
-      .till-capability-columns > div > [role="group"] > .panel-subtitle,
-      .profile-section.kitchen > [role="group"] > .panel-subtitle {
-        color: var(--wt-color-text-muted);
-        text-transform: uppercase;
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-combobox[name="startingScreen"] {
-        max-inline-size: min(var(--wt-form-max-width), 420px);
-      }
-      .field {
-        display: block;
-        margin-bottom: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .panel-subtitle {
-        display: block;
-        font-weight: var(--wt-font-weight-bold);
-        color: var(--wt-color-text);
-        margin-bottom: var(--wt-space-2);
-      }
-      .hint {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .toggles {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        align-items: flex-start;
-      }
-      wt-form-actions {
-        margin-top: var(--wt-space-4);
-      }
-      .error[data-local-error] {
-        contain: none;
-        overflow-wrap: inherit;
-        font-size: inherit;
-        margin: revert;
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
-      .kitchen-screen-settings {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        align-self: stretch;
-      }
-      .kitchen-screen-settings .field {
-        margin-bottom: 0;
-      }
-      .status {
-        margin: var(--wt-space-3) 0 0;
-        color: var(--wt-color-text);
-      }
-      .profile-usage-refusal {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      @container (width <= 48rem) {
-        wt-delete-dialog[data-profile-in-use]:lang(es) {
-          --wt-button-padding-inline: var(--wt-space-2);
-          --wt-delete-dialog-inline-margin: var(--wt-space-4);
-        }
-      }
-    `,
+    deviceProfilesScreenStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
