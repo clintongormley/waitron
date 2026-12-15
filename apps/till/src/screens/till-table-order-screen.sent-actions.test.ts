@@ -406,6 +406,7 @@ it.each(["served", "unserved"] as const)(
     expect(picker.rows.map((row) => row.members.map(({ id, quantity }) => [id, quantity]))).toEqual(
       [[[lineId, "1"]]],
     );
+    if (served) expect(picker.shadowRoot!.querySelector("[data-pick-mark]")).toBeNull();
     const step = picker.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
     expect(step).toMatchObject({ value: 1, min: 1, max: 1 });
     await userEvent.click(q(el, '[data-move-dishes-to="bill-2"]'));

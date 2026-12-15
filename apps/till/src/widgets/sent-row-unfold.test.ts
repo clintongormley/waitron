@@ -292,6 +292,11 @@ it("takes a long press on an unfolded portion as a tap on it, its row staying un
   await longPress(el, portions(el)[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
   await expect.poll(() => opened(el)).toEqual([[true, null, ["Serve 1"]]]);
   expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
+  const appearance = (row: HTMLElement) => ({
+    background: getComputedStyle(row).backgroundColor,
+    start: row.querySelector("[data-sent-row]")!.getBoundingClientRect().left,
+  });
+  expect(appearance(portions(el)[1]!)).toEqual(appearance(portions(el)[0]!));
   expect(expanded(el, "bravas")).toBe("true");
   expect(portions(el)).toHaveLength(3);
   expect(opens).toHaveLength(1);

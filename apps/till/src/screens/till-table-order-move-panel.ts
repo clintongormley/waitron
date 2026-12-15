@@ -525,8 +525,7 @@ export class TableOrderMoveDishes {
       heading,
       busy: options.host.busy,
       nameOf: (line) => options.nameForLine(line),
-      markOf: (line) =>
-        this.#portion?.part.state === "served" ? t("table.row_served") : options.waitingMark(line),
+      markOf: (line) => options.waitingMark(line),
       contentsOf: (line) =>
         options.pickContents(line, sources.setMenus?.dishes ?? [], sources.lines),
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, options.nameForLine),
