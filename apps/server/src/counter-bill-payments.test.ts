@@ -30,22 +30,59 @@ const suite = useVenueDb({
 });
 
 describe("Counter payments through the bill window", () => {
+  async function numberedOrder(quantity: string) {
+    const venue = await provisionBillVenue(suite.db);
+    await suite.db
+      .update(floorZones)
+      .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
+      .where(eq(floorZones.id, venue.zoneId));
+    const id = randomUUID();
+    await parkOrder({ db: suite.db }, venue.cfg, {
+      id,
+      lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity }],
+      zoneId: venue.zoneId,
+      operatorId: venue.operatorId,
+    });
+    return { venue, id };
+  }
+
+  it("releases the number for chosen items when the till cannot print", async () => {
+    const { venue, id } = await numberedOrder("2");
+    const [line] = await suite.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const body = {
+      submissionId: randomUUID(),
+      picks: [{ lineId: line!.id, quantity: "1" }],
+      method: "cash",
+      expectedEdits: [await withTransaction(venue.db, (tx) => readBillEditState(tx, id))],
+      tendered: "30.00",
+      applied: "30.00",
+      tip: "0.00",
+    };
+    for (const noReceiptRequest of [true, false]) {
+      const paid = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/item-payments`,
+        { ...body, noReceiptRequest },
+      );
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    }
+    const slips = await suite.db
+      .select({ due: printJobs.nextAttemptAt })
+      .from(printJobs)
+      .where(eq(printJobs.printoutKind, "collection_ticket"));
+    expect(slips).toEqual([{ due: null }]);
+  });
+
   it.each(["print", "no paper", "captured replay"])(
     "finishes a partly paid numbered order at the reader (%s)",
     async (scenario) => {
       const noReceiptRequest = scenario === "no paper";
-      const venue = await provisionBillVenue(suite.db);
-      await suite.db
-        .update(floorZones)
-        .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
-        .where(eq(floorZones.id, venue.zoneId));
-      const id = randomUUID();
-      await parkOrder({ db: suite.db }, venue.cfg, {
-        id,
-        lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity: "1" }],
-        zoneId: venue.zoneId,
-        operatorId: venue.operatorId,
-      });
+      const { venue, id } = await numberedOrder("1");
       const url = `/api/working-orders/${id}/payments`;
       const part = async (amount: string, reader: boolean) => ({
         submissionId: randomUUID(),

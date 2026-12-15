@@ -1,3 +1,4 @@
+import { enqueuePrintJob, PRINT_RETRY_MAX_WAIT_MS } from "@waitron/printing";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -446,6 +447,21 @@ describe("POST /api/transactions/:saleId/full-invoice/preview", () => {
 });
 
 describe("POST /api/transactions/:saleId/full-invoice", () => {
+  it("releases a waiting collection number when the receipt becomes a full invoice", async () => {
+    const { saleId } = await receipt();
+    await inTx(venue, (tx) =>
+      enqueuePrintJob(tx, receiptPrinterId(), Uint8Array.of(1), "collection_ticket", {
+        id: saleId,
+        nextAttemptAt: new Date(Date.now() + PRINT_RETRY_MAX_WAIT_MS).toISOString(),
+      }),
+    );
+    const made = await write(saleId, request({ medium: "receipt" }));
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(
+      venue.db.all(sql`select printout_kind, next_attempt_at from print_jobs where id = ${saleId}`),
+    ).toEqual([{ printout_kind: "collection_ticket", next_attempt_at: null }]);
+  });
+
   it.each(REFUSALS)(
     "refuses a receipt the swap does not admit as %s, in the preview and the write, writing nothing",
     async (reason, make) => {

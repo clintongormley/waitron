@@ -711,7 +711,7 @@ export class PaymentsApi extends KitchenApi {
     return this.#request(
       `/api/working-orders/${billId}/item-payments`,
       "POST",
-      request,
+      this.paymentBody(request),
       options.signal,
     );
   }

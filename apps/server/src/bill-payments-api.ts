@@ -158,10 +158,17 @@ export function submissionIdOf(body: Record<string, unknown>): string {
   return body.submissionId;
 }
 
+function receiptChoice(body: Record<string, unknown>) {
+  if (body.noReceiptRequest === undefined) return {};
+  if (typeof body.noReceiptRequest !== "boolean") throw invalid("noReceiptRequest");
+  return { noReceiptRequest: body.noReceiptRequest };
+}
+
 function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   const counter = body.basket !== undefined;
   const request: BillPaymentRequest = {
     ...parseAsk(body),
+    ...receiptChoice(body),
     submissionId: submissionIdOf(body),
     applied: counter ? ZERO : moneyField(body.applied, "applied"),
     tip: counter ? ZERO : moneyField(body.tip, "tip"),
@@ -169,10 +176,6 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   if (counter && (request.kind !== "share" || request.shareOf !== 1)) throw invalid("kind");
   if (body.receiptLanguage !== undefined)
     request.receiptLanguage = requireString(body.receiptLanguage, "receiptLanguage");
-  if (body.noReceiptRequest !== undefined) {
-    if (typeof body.noReceiptRequest !== "boolean") throw invalid("noReceiptRequest");
-    request.noReceiptRequest = body.noReceiptRequest;
-  }
   if (body.ownReceipt !== undefined) {
     if (typeof body.ownReceipt !== "boolean") throw invalid("ownReceipt");
     request.ownReceipt = body.ownReceipt;
@@ -278,6 +281,7 @@ function parseItemsAsk(body: Record<string, unknown>): PayForItemsAsk {
 function parseItemsPayment(body: Record<string, unknown>): PayForItemsRequest {
   const request: PayForItemsRequest = {
     ...parseItemsAsk(body),
+    ...receiptChoice(body),
     submissionId: submissionIdOf(body),
     expectedEdits: parseBillEditExpecteds(body.expectedEdits),
     applied: moneyField(body.applied, "applied"),

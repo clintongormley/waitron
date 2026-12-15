@@ -6952,7 +6952,18 @@ describe("TillApi: a bill's payments", () => {
       shownInvoice: null,
       submissionId: "sub-1",
     });
+    await api.payForItems("wo3", {
+      picks: [{ lineId: "l1" }],
+      method: "cash",
+      tendered: "2.00",
+      applied: "2.00",
+      tip: "0.00",
+      expectedEdits: [],
+      shownInvoice: null,
+      submissionId: "sub-2",
+    });
     expect(postedBodies(fetchStub)).toMatchObject([
+      { noReceiptRequest: true },
       { noReceiptRequest: true },
       { noReceiptRequest: true },
     ]);

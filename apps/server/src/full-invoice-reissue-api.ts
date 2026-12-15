@@ -1,3 +1,4 @@
+import { releaseCollectionNumber } from "./joined-receipt.js";
 import type { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
 import { previewReissue, recordReissue } from "@waitron/core";
@@ -145,6 +146,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           invoiceLocales: receipt!.invoiceLocales,
           operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, id),
         });
+        await optionalDocument(tx, "deliverReissue", id, () => releaseCollectionNumber(tx, id));
         const sent = await deliver(tx, deps, cfg, session.personId, {
           creditSaleId,
           invoiceSaleId,
