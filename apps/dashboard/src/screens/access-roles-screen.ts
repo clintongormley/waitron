@@ -527,9 +527,9 @@ export class AccessRolesScreen extends LitElement {
       {
         key: "name",
         label: t("access_roles.name"),
-        cell: (role) => accessRoleName(role),
-        searchValue: (role) => accessRoleName(role),
-        sortValue: (role) => accessRoleName(role),
+        cell: (role) => accessRoleName(role, this.roles),
+        searchValue: (role) => accessRoleName(role, this.roles),
+        sortValue: (role) => accessRoleName(role, this.roles),
       },
       {
         key: "people",
@@ -544,7 +544,9 @@ export class AccessRolesScreen extends LitElement {
         label: t("access_roles.actions"),
         pinned: "end",
         cell: (role) =>
-          html` <wt-row-actions label=${`${t("access_roles.actions")}: ${accessRoleName(role)}`}>
+          html` <wt-row-actions
+            label=${`${t("access_roles.actions")}: ${accessRoleName(role, this.roles)}`}
+          >
             ${itemEditLink({
               test: `edit-${role.id}`,
               href: accessRoleHref(role.id),
@@ -616,7 +618,7 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      <h1 tabindex="-1">${role ? accessRoleName(role) : t("access_roles.add")}</h1>
+      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
       ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
@@ -689,7 +691,7 @@ export class AccessRolesScreen extends LitElement {
   }
   #renderDeleteConfirmation() {
     const role = this.confirmation === "delete" ? this.deleteAsked : null;
-    const name = role ? accessRoleName(role) : "";
+    const name = role ? accessRoleName(role, this.roles) : "";
     const count = role?.holderCount ?? 0;
     return html`<wt-delete-dialog
       .open=${role !== null}
@@ -818,13 +820,13 @@ export class AccessRolesScreen extends LitElement {
               .rows=${this.roles}
               .columns=${this.#columns()}
               .phoneRow=${(role: AccessRole) => ({
-                title: accessRoleName(role),
+                title: accessRoleName(role, this.roles),
                 detail: phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
               })}
               .rowKey=${(role: AccessRole) => role.id}
               .rowHref=${(role: AccessRole) => accessRoleHref(role.id)}
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}
-              .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
+              .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role, this.roles)}`}
               .loading=${!this.loaded && !this.loadError}
               .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}

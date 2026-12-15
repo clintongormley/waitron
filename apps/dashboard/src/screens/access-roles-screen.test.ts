@@ -16,6 +16,7 @@ import {
 } from "../i18n/strings/users-and-access-roles.js";
 import { PERMISSION_TEXT } from "../i18n/permissions.js";
 import { accessRoleName } from "../i18n/domain.js";
+import { customPersonalRole } from "../testing/access-role-fixture.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { AccessRolesScreen } from "./access-roles-screen.js";
 import "./access-roles-screen.js";
@@ -85,6 +86,20 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
     false,
   );
 });
+it("distinguishes the built-in access role in its row and detail heading", async () => {
+  const { el } = await mount(
+    { listAccessRoles: vi.fn().mockResolvedValue([roles[0], roles[1], customPersonalRole]) },
+    grants,
+    "ca-ES",
+  );
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const row = table.shadowRoot!.querySelector('[data-row-key="staff"]')!;
+  expect(row.textContent).toContain("Personal (Integrat)");
+  await edit(el, "staff");
+  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Personal (Integrat)");
+});
+
 it.each([
   ["en-GB", "Reports and tax", "See invoices for the tax office"],
   ["es-ES", es["access_roles.reports"], es["permission.invoice.inspect"]],
@@ -920,7 +935,7 @@ it.each(["en-GB", "es-ES"])(
     expect(table.shadowRoot!.querySelector("tbody td[data-numeric]")?.textContent?.trim()).toBe(
       "2",
     );
-    await search(accessRoleName(roles[1]!));
+    await search(accessRoleName(roles[1]!, roles));
     expect(rowKeys()).toEqual(["admin"]);
   },
 );

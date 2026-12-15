@@ -8,6 +8,7 @@ import { type AccessRole, type PersonSummary } from "../api/staff-api.js";
 import { PersonEdit } from "./person-edit.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { setLocale, t } from "../i18n/t.js";
+import { customPersonalRole } from "../testing/access-role-fixture.js";
 useLocale("en-GB");
 
 const roles: AccessRole[] = [
@@ -36,11 +37,11 @@ const person: PersonSummary = {
   hasTotp: false,
 };
 afterEach(cleanupWidgets);
-async function mount(held = ["manager"], viewerAdmin = true, stale = false) {
+async function mount(held = ["manager"], viewerAdmin = true, stale = false, accessRoles = roles) {
   let current = held;
   const calls: unknown[][] = [];
   const api = Object.assign(new DashboardApi(""), {
-    listAccessRoles: async () => roles,
+    listAccessRoles: async () => accessRoles,
     listStaff: async () => [{ ...person, roleIds: current }],
     setPersonAccessRoles: async (...args: unknown[]) => {
       calls.push(args);
@@ -130,6 +131,22 @@ it("keeps locked and unknown roles picked when a changeable role is removed", as
   await expect
     .poll(() => calls)
     .toEqual([["p1", ["admin", "cash", "legacy"], ["admin", "cash", "legacy", "manager"]]]);
+});
+it("labels the built-in role separately when editing a user and saves its ID", async () => {
+  setLocale("ca-ES");
+  const { el, field, calls } = await mount(["custom-personal"], true, false, [
+    ...roles,
+    customPersonalRole,
+  ]);
+  expect(field().options).toContainEqual({ value: "waiter", label: "Personal (Integrat)" });
+  await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
+  await page.getByRole("option", { name: "Personal (Integrat)", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
+  await expect
+    .poll(() => calls)
+    .toEqual([["p1", ["custom-personal", "waiter"], ["custom-personal"]]]);
 });
 it("uses the Dashboard language in Access roles search", async () => {
   setLocale("es-ES");

@@ -19,6 +19,7 @@ import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { builtInLabel } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "../widgets/count-text.js";
@@ -61,7 +62,7 @@ function themeName(row: Row) {
 function builtInTag(row: Row) {
   return row.builtIn
     ? html`<wt-lozenge part="row-badge" tone="neutral" data-test="tag-built-in"
-        >${t("appearance.built_in")}</wt-lozenge
+        >${builtInLabel()}</wt-lozenge
       >`
     : nothing;
 }

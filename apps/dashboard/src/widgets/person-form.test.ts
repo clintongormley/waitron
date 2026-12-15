@@ -4,7 +4,7 @@ import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { roleName } from "../i18n/domain.js";
 import { t, currentLocale, setLocale } from "../i18n/t.js";
-import { accessRoleChoices } from "../testing/access-role-fixture.js";
+import { accessRoleChoices, customPersonalRole } from "../testing/access-role-fixture.js";
 import { PersonForm } from "./person-form.js";
 
 afterEach(cleanupWidgets);
@@ -114,6 +114,32 @@ describe("person-form", () => {
     );
     confirmOf(el).click();
     expect((await created).detail.roleIds).toEqual(["staff", "supervisor"]);
+  });
+
+  it("labels the built-in role separately when adding a user and submits the custom role ID", async () => {
+    setLocale("ca-ES");
+    try {
+      const { el } = await mountForm({
+        open: true,
+        accessRoles: [...accessRoleChoices, customPersonalRole],
+      });
+      const box = roleBox(el);
+      expect(box.options.filter(({ label }) => label.startsWith("Personal"))).toEqual([
+        { value: "custom-personal", label: "Personal" },
+        { value: "staff", label: "Personal (Integrat)" },
+      ]);
+      await fillRequired(el);
+      await chooseOptions(box, ["custom-personal"]);
+      const created = new Promise<CustomEvent>((resolve) =>
+        el.addEventListener("create-person", (event) => resolve(event as CustomEvent), {
+          once: true,
+        }),
+      );
+      confirmOf(el).click();
+      expect((await created).detail.roleIds).toEqual(["custom-personal"]);
+    } finally {
+      setLocale("es-ES");
+    }
   });
 
   it("offers only roles the viewer can grant, and submits an empty selection", async () => {

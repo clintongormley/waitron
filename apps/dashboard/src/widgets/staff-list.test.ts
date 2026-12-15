@@ -1,4 +1,4 @@
-import { accessRoleChoices } from "../testing/access-role-fixture.js";
+import { accessRoleChoices, customPersonalRole } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
@@ -156,6 +156,25 @@ describe("staff-list", () => {
     expect(
       [...rows].map((row) => row.querySelector("dashboard-status-dot")?.getAttribute("tone")),
     ).toEqual(["success", "muted"]);
+  });
+
+  it("distinguishes the access roles in both user rows and the role filter", async () => {
+    setLocale("ca-ES");
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: [...accessRoleChoices, customPersonalRole],
+      people: [{ ...people[0]!, roleIds: ["custom-personal"] }, people[1]!],
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('[data-row-key="p2"]')?.textContent).toContain(
+      "Personal (Integrat)",
+    );
+    expect(table.columns.find(({ key }) => key === "role")?.filter?.options).toEqual(
+      expect.arrayContaining([
+        { value: "staff", label: "Personal (Integrat)" },
+        { value: "custom-personal", label: "Personal" },
+      ]),
+    );
   });
 
   it("shows the person's email, and an em-dash when there is none", async () => {

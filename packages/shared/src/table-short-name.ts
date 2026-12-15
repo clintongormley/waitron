@@ -1,3 +1,5 @@
+import { foldForUniqueness } from "./fold-for-uniqueness.js";
+
 export const SHORT_NAME_MAX = 5;
 
 const KEPT_WHOLE_MAX = 4;
@@ -27,9 +29,8 @@ export function refusesShortNamePlus(shortName: string, storedShortName?: string
   return shortName.includes("+") && shortName !== storedShortName;
 }
 
-/** The steps are `@waitron/identity`'s `foldForUniqueness`. */
 export function shortNameKey(shortName: string): string {
-  return shortName.trim().normalize("NFC").toLowerCase().normalize("NFC");
+  return foldForUniqueness(shortName);
 }
 
 function firstCharacters(value: string, count: number): string {

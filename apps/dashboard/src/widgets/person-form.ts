@@ -303,7 +303,7 @@ export class PersonForm extends LitElement {
           searchPlaceholder=${t("categories.combobox_search")}
           noResultsLabel=${t("categories.combobox_no_results")}
           .options=${this.#grantableRoles()
-            .map((role) => ({ value: role.id, label: accessRoleName(role) }))
+            .map((role) => ({ value: role.id, label: accessRoleName(role, this.accessRoles) }))
             .sort((a, b) => a.label.localeCompare(b.label, currentLocale()))}
           .values=${this.selectedRoleIds}
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {

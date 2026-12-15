@@ -137,6 +137,7 @@ export {
   shortNameKey,
   shortNameLength,
 } from "./table-short-name.js";
+export { foldForUniqueness } from "./fold-for-uniqueness.js";
 export {
   basisPointsToDecimal,
   decimalToBasisPoints,

@@ -69,7 +69,9 @@ export class StaffList extends LitElement {
     ];
     if (this.#tableViewMemo?.inputs.every((input, index) => input === inputs[index]))
       return this.#tableViewMemo;
-    const rolesById = new Map(this.accessRoles.map((role) => [role.id, accessRoleName(role)]));
+    const rolesById = new Map(
+      this.accessRoles.map((role) => [role.id, accessRoleName(role, this.accessRoles)]),
+    );
     const roleNames = (person: PersonSummary) =>
       person.roleIds
         .map((id) => rolesById.get(id))
