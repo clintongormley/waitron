@@ -789,6 +789,9 @@ it.each([...locales, "ca-ES"] as const)(
     expect(words.bottom).toBeLessThan(panel.bottom);
     const shape = boxOf(loadingShape(el)!);
     expect([panel.top, panel.bottom]).toEqual([shape.top, shape.bottom]);
+    expect(getComputedStyle(loadingShape(el)!).borderRadius).toBe(
+      getComputedStyle(notice()!).borderRadius,
+    );
     expect(panel.left).toBeGreaterThan(windowBox(el).left);
     expect(panel.right).toBeLessThan(windowBox(el).right);
     expect(windowBox(el).height).toBeCloseTo(before.height, 1);

@@ -44,6 +44,7 @@ export class OrderReprintDialog extends LitElement {
       }
       wt-placeholder {
         block-size: var(--wt-field-height);
+        border-radius: var(--wt-radius-lg);
       }
     `,
   ];
