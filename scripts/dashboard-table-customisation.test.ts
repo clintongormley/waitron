@@ -78,6 +78,10 @@ const allowed = new Map<string, Reason>([
   ],
   ["apps/dashboard/src/widgets/device-profile-equipment.ts | ${title}", "picker"],
   [
+    'apps/dashboard/src/widgets/device-profile-equipment.ts | ${t("device_profiles.card_readers")}',
+    "nothing to offer",
+  ],
+  [
     'apps/dashboard/src/screens/dashboard-sales-screen.ts | ${t("sales.vat_title")}',
     "nothing to offer",
   ],
