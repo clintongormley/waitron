@@ -15,12 +15,11 @@ describe("menu tuples", () => {
   it("offers POS and kitchen display form factors", () => {
     expect(FORM_FACTORS).toEqual(["pos", "kds"]);
   });
-  it("capability flags are unique and include payment/drawer/kds/printing and the three screens", () => {
+  it("capability flags are unique and include payment/drawer/printing and the three screens", () => {
     expect(noDupes(CAPABILITY_FLAGS)).toBe(true);
     for (const c of [
       "integrated-card-payment",
       "open-cash-drawer",
-      "act-as-kds",
       "print-receipt",
       "show-station",
       "show-expo",
@@ -55,16 +54,15 @@ describe("profile actions and screens", () => {
 
   it("keeps the show-* switches and the kitchen board as screens, and only the show-* ones are navigation screens", () => {
     expect([...PROFILE_SCREENS].sort()).toEqual(
-      ["act-as-kds", "show-station", "show-expo", "show-schedule", "run-the-pass"].sort(),
+      ["show-station", "show-expo", "show-schedule", "run-the-pass"].sort(),
     );
     expect([...NAVIGATION_SCREENS]).toEqual(["show-station", "show-expo", "show-schedule"]);
   });
 
-  it("keeps every existing flag at its position, adding the new ones after them", () => {
-    expect(CAPABILITY_FLAGS.slice(0, 8)).toEqual([
+  it("keeps the original flags in order before later additions", () => {
+    expect(CAPABILITY_FLAGS.slice(0, 7)).toEqual([
       "integrated-card-payment",
       "open-cash-drawer",
-      "act-as-kds",
       "print-receipt",
       "show-station",
       "show-expo",

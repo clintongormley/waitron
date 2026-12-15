@@ -6,7 +6,6 @@ import {
 export const CAPABILITY_FLAGS = [
   "integrated-card-payment",
   "open-cash-drawer",
-  "act-as-kds",
   "print-receipt",
   "show-station",
   "show-expo",
@@ -36,7 +35,6 @@ export const PROFILE_ACTIONS = [
 ] as const satisfies readonly CapabilityFlag[];
 
 export const PROFILE_SCREENS = [
-  "act-as-kds",
   "show-station",
   "show-expo",
   "show-schedule",

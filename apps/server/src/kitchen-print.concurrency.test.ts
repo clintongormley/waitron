@@ -166,7 +166,7 @@ describe("A773 pass release: a printer two pass screens share", () => {
         seedDeviceProfiles(tx, {
           name: `${name} profile`,
           formFactor: "kds",
-          capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"],
+          capabilities: ["prepare-orders", "run-the-pass"],
         }),
       );
       const joined = await enrolDeviceForTest(suite.db, venue.cfg, {

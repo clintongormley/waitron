@@ -120,7 +120,7 @@ const waiterCapabilities: CapabilityFlag[] = [
 
 export const DEFAULT_PROFILE_CAPABILITIES: Record<FormFactor, CapabilityFlag[]> = {
   pos: counterCapabilities,
-  kds: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
+  kds: ["prepare-orders", "take-orders", "hand-over-orders"],
 };
 
 export const STARTER_PROFILES = ["counter", "waiter"] as const;

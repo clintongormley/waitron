@@ -134,7 +134,7 @@ async function device(
     seedDeviceProfiles(tx, {
       name: `${name} profile`,
       formFactor: "kds",
-      capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"],
+      capabilities: ["prepare-orders", "run-the-pass"],
     }),
   );
   const joined = await enrolDeviceForTest(db, venue.cfg, {
@@ -546,7 +546,7 @@ describe("A773 pass release: set and stamps", () => {
   });
 });
 
-const ALL_PASS: CapabilityFlag[] = ["act-as-kds", "prepare-orders", "run-the-pass"];
+const ALL_PASS: CapabilityFlag[] = ["prepare-orders", "run-the-pass"];
 const EVERY_PASS: DeviceKitchenScreen = { kind: "pass", stationIds: null, zoneIds: null };
 
 /** A pass device on a profile of `formFactor` with exactly `capabilities`. */
@@ -604,11 +604,8 @@ describe("A773 pass release: authority", () => {
     const [hotCard] = await toFire(f.hot);
     const ask = askOf(hotCard!);
     const watched = [f.burger, f.salad];
-    const noPrepare = await profiledPass(f.venue, "No prepare", "kds", [
-      "act-as-kds",
-      "run-the-pass",
-    ]);
-    const noFlag = await profiledPass(f.venue, "No flag", "kds", ["act-as-kds", "prepare-orders"]);
+    const noPrepare = await profiledPass(f.venue, "No prepare", "kds", ["run-the-pass"]);
+    const noFlag = await profiledPass(f.venue, "No flag", "kds", ["prepare-orders"]);
     const nobody = await profiledPass(f.venue, "Nobody", "pos", ALL_PASS);
     const elsewhere = await signedInTillPass(f.venue, "Elsewhere");
     await serveElsewhere(elsewhere.profileId);
@@ -657,11 +654,8 @@ describe("A773 pass release: authority", () => {
   it("answers the authority before the ask's shape", async () => {
     const venue = await setupSplitExtrasVenue();
     const body = { submissionId: randomUUID(), expectedPartyRevision: 0 };
-    const noPrepare = await profiledPass(venue, "No prepare", "kds", [
-      "act-as-kds",
-      "run-the-pass",
-    ]);
-    const noFlag = await profiledPass(venue, "No flag", "kds", ["act-as-kds", "prepare-orders"]);
+    const noPrepare = await profiledPass(venue, "No prepare", "kds", ["run-the-pass"]);
+    const noFlag = await profiledPass(venue, "No flag", "kds", ["prepare-orders"]);
     const both = await profiledPass(venue, "Both", "kds", ALL_PASS);
     await expect(
       release(venue, { deviceId: noPrepare.deviceId, personId: null }, body),

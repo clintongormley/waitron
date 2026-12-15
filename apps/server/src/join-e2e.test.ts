@@ -1028,7 +1028,7 @@ describe("a deleted device comes back as the same device", () => {
         body: {
           name: `Edited ${randomUUID()}`,
           formFactor,
-          capabilities: formFactor === "kds" ? ["act-as-kds"] : [],
+          capabilities: [],
         },
       });
     }

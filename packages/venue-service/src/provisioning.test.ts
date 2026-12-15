@@ -464,7 +464,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
         till: await profile("pos", ["take-orders", "take-cash"]),
         phone: await profile("pos", ["take-orders"]),
         waiter: await profile("pos", ["take-orders"]),
-        kitchen: await profile("kds", ["act-as-kds", "prepare-orders"]),
+        kitchen: await profile("kds", ["prepare-orders"]),
         pass: await profile("pos", ["show-expo", "hand-over-orders"]),
       };
       await db

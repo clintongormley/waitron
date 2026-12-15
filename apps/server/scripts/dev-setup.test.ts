@@ -384,33 +384,15 @@ describe("devSetup against a real venue directory", () => {
       },
       {
         name: "Demo pass",
-        capabilities: [
-          "act-as-kds",
-          "prepare-orders",
-          "take-orders",
-          "hand-over-orders",
-          "run-the-pass",
-        ],
+        capabilities: ["prepare-orders", "take-orders", "hand-over-orders", "run-the-pass"],
       },
       {
         name: "Demo pass display",
-        capabilities: [
-          "act-as-kds",
-          "prepare-orders",
-          "take-orders",
-          "hand-over-orders",
-          "run-the-pass",
-        ],
+        capabilities: ["prepare-orders", "take-orders", "hand-over-orders", "run-the-pass"],
       },
       {
         name: "Kitchen",
-        capabilities: [
-          "act-as-kds",
-          "prepare-orders",
-          "take-orders",
-          "hand-over-orders",
-          "run-the-pass",
-        ],
+        capabilities: ["prepare-orders", "take-orders", "hand-over-orders", "run-the-pass"],
       },
       {
         name: "Waiter",

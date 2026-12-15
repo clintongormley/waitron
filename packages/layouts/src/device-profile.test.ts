@@ -36,9 +36,9 @@ describe("validateCapabilities", () => {
   it("rejects a non-array", () => {
     expect(() => validateCapabilities("integrated-card-payment")).toThrow(AppError);
   });
-  it("rejects an unknown flag (fail-closed) with device_profile.invalid", () => {
+  it.each(["not-a-flag", "act-as-kds"])("rejects %s with device_profile.invalid", (flag) => {
     try {
-      validateCapabilities(["not-a-flag"]);
+      validateCapabilities([flag]);
       throw new Error("should have thrown");
     } catch (e) {
       expect(e).toBeInstanceOf(AppError);
@@ -57,7 +57,7 @@ describe("validateCapabilities on a shared display", () => {
       "open-cash-drawer",
     ]) {
       try {
-        validateCapabilities(["act-as-kds", flag], "kds");
+        validateCapabilities([flag], "kds");
         throw new Error(`accepted ${flag}`);
       } catch (e) {
         expect(e).toBeInstanceOf(AppError);
@@ -74,8 +74,7 @@ describe("validateCapabilities on a shared display", () => {
   });
 
   it("accepts a kitchen display's prepare action and screens", () => {
-    expect(validateCapabilities(["act-as-kds", "prepare-orders", "show-expo"], "kds")).toEqual([
-      "act-as-kds",
+    expect(validateCapabilities(["prepare-orders", "show-expo"], "kds")).toEqual([
       "prepare-orders",
       "show-expo",
     ]);
@@ -140,10 +139,10 @@ describe("validateStartingScreen", () => {
     expect(validateStartingScreen("show-expo", caps)).toBe("show-expo");
   });
 
-  for (const bad of ["show-station", "take-orders", "act-as-kds", "counter", 3, ""]) {
+  for (const bad of ["show-station", "take-orders", "run-the-pass", "counter", 3, ""]) {
     it(`refuses ${JSON.stringify(bad)}`, () => {
       try {
-        validateStartingScreen(bad, [...caps, "act-as-kds"]);
+        validateStartingScreen(bad, [...caps, "run-the-pass"]);
         throw new Error("should have thrown");
       } catch (e) {
         expect(e).toBeInstanceOf(AppError);
@@ -213,7 +212,7 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       for (const c of caps) expect(CAPABILITY_FLAGS).toContain(c);
     }
   });
-  it("gives POS the reader + drawer + receipt + screen + cash defaults and the kds act-as-kds", () => {
+  it("gives POS the reader + drawer + receipt + screen + cash defaults and the kitchen display its order actions", () => {
     expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual([
       "integrated-card-payment",
       "open-cash-drawer",
@@ -231,7 +230,6 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "close-deferred",
     ]);
     expect(DEFAULT_PROFILE_CAPABILITIES.kds).toEqual([
-      "act-as-kds",
       "prepare-orders",
       "take-orders",
       "hand-over-orders",
@@ -285,7 +283,6 @@ describe("DEFAULT_PROFILE_CAPABILITIES and running the pass", () => {
   it("lets the default till run the pass, and gives the default kitchen display the levers but not the pass", () => {
     expect(DEFAULT_PROFILE_CAPABILITIES.pos).toContain("run-the-pass");
     expect(DEFAULT_PROFILE_CAPABILITIES.kds).toEqual([
-      "act-as-kds",
       "prepare-orders",
       "take-orders",
       "hand-over-orders",

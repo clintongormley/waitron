@@ -1963,15 +1963,18 @@ describe("the person's permission and the profile's action are both needed", () 
     expect({ status: open.status, error: open.body.error }).toEqual(forbidden("drawer_open"));
   });
 
-  it("serves an action with no person permission to any signed-in staff member on a profile that permits it", async () => {
-    const { cookie } = await signIn(["take-orders"], "staff");
-    const park = await send(cookie, "POST", "/api/working-orders", {
-      dining: "eat_in",
-      id: randomUUID(),
-      lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
-    });
-    expect(park.status).toBe(200);
-  });
+  it.each([[["take-orders"]], [["take-orders", "act-as-kds"]]])(
+    "lets staff sign in and take an order with stored flags %j",
+    async (capabilities) => {
+      const { cookie } = await signIn(capabilities, "staff");
+      const park = await send(cookie, "POST", "/api/working-orders", {
+        dining: "eat_in",
+        id: randomUUID(),
+        lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
+      });
+      expect(park.status).toBe(200);
+    },
+  );
 
   it("refuses the same staff member the same order on a profile that does not take orders", async () => {
     const { cookie } = await signIn(allBut("take-orders"), "staff");
@@ -2024,7 +2027,7 @@ describe("a shared kitchen display", () => {
   });
 
   it("refuses preparing from a display whose profile does not prepare, on both display routes", async () => {
-    const cookie = await display(["act-as-kds"]);
+    const cookie = await display(["take-orders", "hand-over-orders"]);
     for (const path of [
       `/api/device/ticket-items/${id}/advance`,
       `/api/device/kitchen-notices/${id}/acknowledge`,
@@ -2067,7 +2070,7 @@ describe("a shared kitchen display", () => {
   });
 
   it("lets a display that prepares reach the station's own refusal for an unknown item", async () => {
-    const cookie = await display(["act-as-kds", "prepare-orders"]);
+    const cookie = await display(["prepare-orders"]);
     const answer = await send(cookie, "POST", `/api/device/ticket-items/${id}/advance`, {
       to: "ready",
     });

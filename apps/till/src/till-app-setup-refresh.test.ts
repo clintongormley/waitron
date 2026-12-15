@@ -1294,7 +1294,7 @@ describe("A841 the till follows the theme in use", () => {
     expect(themeFetch).toHaveBeenCalledTimes(2);
   });
 
-  const kds = { ...first, formFactor: "kds" as WireFormFactor, capabilities: ["act-as-kds"] };
+  const kds = { ...first, formFactor: "kds" as WireFormFactor, capabilities: [] };
 
   async function openKitchen(): Promise<TillApp> {
     const device = {

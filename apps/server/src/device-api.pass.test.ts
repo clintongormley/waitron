@@ -797,7 +797,7 @@ describe("A773 pass display policy", () => {
     await inTx(f.v, (tx) =>
       tx
         .update(deviceProfiles)
-        .set({ capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"] })
+        .set({ capabilities: ["prepare-orders", "run-the-pass"] })
         .where(eq(deviceProfiles.id, f.kds)),
     );
     const [toFire] = requestedPair.before.board.toFire;
@@ -894,7 +894,7 @@ describe("A773 the old pass reads are gone", () => {
 
 describe("A773 pass release: route", () => {
   type CardBoard = { board: PassBoard };
-  const FULL = ["act-as-kds", "prepare-orders", "run-the-pass"];
+  const FULL = ["prepare-orders", "run-the-pass"];
 
   /** Grill waits and prints to its own printer; a manager's session on the management API. */
   async function releaseFixture(deps: { attendance?: boolean } = {}) {
@@ -1033,8 +1033,8 @@ describe("A773 pass release: route", () => {
     const full = await kdsOn(f, await f.savedProfile(FULL), "Full pass");
     const ask = askOf((await card(f.app, full.cookie))[0]!);
     for (const [capabilities, action] of [
-      [["act-as-kds", "run-the-pass"], "prepare-orders"],
-      [["act-as-kds", "prepare-orders"], "run-the-pass"],
+      [["run-the-pass"], "prepare-orders"],
+      [["prepare-orders"], "run-the-pass"],
     ] as const) {
       const display = await kdsOn(f, await f.savedProfile([...capabilities]), `No ${action}`);
       await refused(f, () => release(f.app, display.cookie, ask), 403, {

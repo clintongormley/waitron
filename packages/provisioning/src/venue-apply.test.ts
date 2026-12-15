@@ -778,7 +778,7 @@ describe("applyVenue", () => {
         name: STARTER_PROFILE_NAMES.Kitchen.es,
         starter: null,
         formFactor: "kds",
-        capabilities: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
+        capabilities: ["prepare-orders", "take-orders", "hand-over-orders"],
         kitchenViews: { station: { stationIds: [defaultStation!.id], zoneIds: null } },
         inactivity_timeout_seconds: null,
       },

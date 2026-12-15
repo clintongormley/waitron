@@ -2097,14 +2097,14 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
       id: "p1",
       name: "Kitchen",
 
-      capabilities: ["act-as-kds"],
+      capabilities: ["prepare-orders"],
       formFactor: "kds",
       inactivityTimeoutSeconds: null,
     };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(stored));
     const api = new DashboardApi("", fetchImpl);
     expect(
-      await api.updateDeviceProfile("p1", "Kitchen", ["act-as-kds"], "kds", null, {
+      await api.updateDeviceProfile("p1", "Kitchen", ["prepare-orders"], "kds", null, {
         receiptPrinterIds: [],
         paymentSlipPrinterIds: ["pr1"],
       }),
@@ -2116,7 +2116,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
       body: JSON.stringify({
         name: "Kitchen",
 
-        capabilities: ["act-as-kds"],
+        capabilities: ["prepare-orders"],
         formFactor: "kds",
         inactivityTimeoutSeconds: null,
         receiptPrinterIds: [],

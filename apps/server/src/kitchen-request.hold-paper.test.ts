@@ -1509,7 +1509,7 @@ async function passOn(db: Database, venue: Venue): Promise<PassActor> {
     seedDeviceProfiles(tx, {
       name: "Every pass profile",
       formFactor: "kds",
-      capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"],
+      capabilities: ["prepare-orders", "run-the-pass"],
     }),
   );
   const joined = await enrolDeviceForTest(db, venue.cfg, {

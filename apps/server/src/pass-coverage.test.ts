@@ -52,7 +52,7 @@ beforeAll(() => {
 
 type Venue = Awaited<ReturnType<typeof setupSplitExtrasVenue>>;
 
-const ALL_PASS: CapabilityFlag[] = ["act-as-kds", "prepare-orders", "run-the-pass"];
+const ALL_PASS: CapabilityFlag[] = ["prepare-orders", "run-the-pass"];
 const TILL_PASS: CapabilityFlag[] = [...ALL_PASS, "show-expo"];
 const STATION_NAMES = { grill: "Grill", fryer: "Fryer", kitchen: "Kitchen", bar: "Bar" } as const;
 
@@ -206,8 +206,8 @@ describe("A773 station policy: pass coverage", () => {
   });
 
   it.each([
-    ["run-the-pass", ["act-as-kds", "prepare-orders"]],
-    ["prepare-orders", ["act-as-kds", "run-the-pass"]],
+    ["run-the-pass", ["prepare-orders"]],
+    ["prepare-orders", ["run-the-pass"]],
   ] as const)("case 7: a profile without %s covers nothing", async (_missing, capabilities) => {
     const venue = await setupSplitExtrasVenue();
     await waiting(venue, "grill");

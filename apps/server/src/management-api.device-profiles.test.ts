@@ -455,7 +455,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     const kitchenBody = (inactivityTimeoutSeconds: number | null) => ({
       name: uniqueName("Kitchen"),
       formFactor: "kds",
-      capabilities: ["act-as-kds"],
+      capabilities: ["prepare-orders"],
       inactivityTimeoutSeconds,
     });
     const refused = await app.request("/management-api/device-profiles", {
@@ -797,7 +797,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         body: JSON.stringify({
           name: uniqueName("Nope"),
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: ["prepare-orders"],
         }),
       }),
       app.request(`/management-api/device-profiles/${id}/copy`, {
@@ -806,7 +806,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         body: JSON.stringify({
           name: uniqueName("Nope"),
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: ["prepare-orders"],
         }),
       }),
       app.request(`/management-api/device-profiles/${id}`, {
@@ -1497,7 +1497,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       name,
       formFactor: "kds",
 
-      capabilities: ["act-as-kds", "prepare-orders"],
+      capabilities: ["prepare-orders"],
       ...extra,
     });
 
@@ -2530,7 +2530,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
           name: uniqueName("Kitchen"),
           formFactor: "kds",
 
-          capabilities: ["act-as-kds", action],
+          capabilities: [action],
         })),
       }).toEqual({
         action,
@@ -2544,16 +2544,16 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       name: uniqueName("Kitchen pass"),
       formFactor: "kds",
 
-      capabilities: ["act-as-kds", "take-orders", "hand-over-orders"],
+      capabilities: ["take-orders", "hand-over-orders"],
     });
     expect(taking.status).toBe(201);
     expect(taking.body).toMatchObject({
-      capabilities: ["act-as-kds", "take-orders", "hand-over-orders"],
+      capabilities: ["take-orders", "hand-over-orders"],
     });
     const kitchen = {
       formFactor: "kds",
 
-      capabilities: ["act-as-kds", "prepare-orders"],
+      capabilities: ["prepare-orders"],
     };
     expect(await send("POST", { ...kitchen, name: uniqueName("Kitchen"), ...ordering })).toEqual({
       status: 400,
@@ -2578,7 +2578,11 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     const created = await send("POST", handheld(name, ordering));
     const id = (created.body as Detail).id;
     const before = await read(id);
-    const res = await send("PUT", { name, formFactor: "kds", capabilities: ["act-as-kds"] }, id);
+    const res = await send(
+      "PUT",
+      { name, formFactor: "kds", capabilities: ["prepare-orders"] },
+      id,
+    );
     expect(res).toEqual({
       status: 400,
       body: { error: { code: "management.request_invalid", params: { field: "formFactor" } } },
@@ -2590,7 +2594,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
   });
 
   it("refuses job roles on kitchen creation and copy", async () => {
-    const kitchen = { formFactor: "kds", capabilities: ["act-as-kds"] };
+    const kitchen = { formFactor: "kds", capabilities: ["prepare-orders"] };
     const refusedName = uniqueName("Kitchen jobs");
     expect(
       await send("POST", { ...kitchen, name: refusedName, admittedStaffRoleIds: [waiter] }),
@@ -2645,7 +2649,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     const [stored] = await seedDeviceProfiles(suite.db, {
       name: uniqueName("Stored kitchen"),
       formFactor: "kds",
-      capabilities: ["act-as-kds"],
+      capabilities: ["prepare-orders"],
       admitted: [waiter],
     });
     expect((await read(stored!.id)).admittedStaffRoleIds).toEqual([]);
@@ -2656,7 +2660,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     "refuses to copy a %s profile into a different kind",
     async (kind) => {
       const name = uniqueName("Different kind copy");
-      const kitchen = { name, formFactor: "kds" as const, capabilities: ["act-as-kds"] };
+      const kitchen = { name, formFactor: "kds" as const, capabilities: ["prepare-orders"] };
       const till = handheld(name, ordering);
       const source = await send("POST", {
         ...(kind === "kds" ? kitchen : till),

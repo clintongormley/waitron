@@ -962,13 +962,7 @@ describe("device-profiles-screen editor form", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
-    expect(flags).toEqual([
-      "act-as-kds",
-      "take-orders",
-      "prepare-orders",
-      "hand-over-orders",
-      "run-the-pass",
-    ]);
+    expect(flags).toEqual(["take-orders", "prepare-orders", "hand-over-orders", "run-the-pass"]);
     expect([kind, timeout]).toEqual(["kds", null]);
     expect(extras?.kitchenScreens).toEqual({ pass: { stationIds: null, zoneIds: null } });
   });
@@ -1793,6 +1787,54 @@ describe("device-profiles-screen kitchen screens", () => {
     pass_monitor: { stationIds: null, zoneIds: ["z2", "z4"] },
   };
 
+  const storedTill = {
+    ...till,
+    capabilities: ["close-deferred", "act-as-kds", "take-orders", "run-the-pass"],
+  };
+
+  it("finds a stored till by a current action but not the retired display label", async () => {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const el = await mount(stubApi({ listDeviceProfiles: async () => [storedTill] }));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const search = table
+      .querySelector('wt-input[slot="toolbar-search"]')!
+      .shadowRoot!.querySelector("input")!;
+    const row = () => table.shadowRoot!.querySelector('[data-row-key="p1"]');
+    await userEvent.fill(search, "Takes orders");
+    await flush(el);
+    expect(row()).not.toBeNull();
+    await userEvent.fill(search, "Act as prep station display");
+    await flush(el);
+    expect(row()).toBeNull();
+  });
+
+  it("saves a stored till without the retired display flag", async () => {
+    const { api, el } = await edit(storedTill, {});
+    rename(el);
+    await save(el);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
+      "take-orders",
+      "run-the-pass",
+      "close-deferred",
+    ]);
+  });
+
+  it("duplicates a stored till in source order without the retired display flag", async () => {
+    const source = structuredClone(storedTill);
+    const api = stubApi({ listDeviceProfiles: async () => [source] });
+    const el = await mount(api);
+    await profileAction(el, "duplicate-p1");
+    await flush(el);
+    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![2]).toEqual([
+      "close-deferred",
+      "take-orders",
+      "run-the-pass",
+    ]);
+    expect(source).toEqual(storedTill);
+  });
+
   async function edit(
     profile: DeviceProfile,
     screens: ProfileKitchenScreens,
@@ -1908,7 +1950,7 @@ describe("device-profiles-screen kitchen screens", () => {
       const { api, el } = await edit(
         {
           ...till,
-          capabilities: ["show-station", "show-expo", "run-the-pass", "act-as-kds"],
+          capabilities: ["show-station", "show-expo", "run-the-pass", "take-orders"],
           startingScreen: "show-expo",
         },
         {},
@@ -1925,7 +1967,9 @@ describe("device-profiles-screen kitchen screens", () => {
       await save(el);
       const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
       expect(call[2]).toEqual(
-        activateNone ? ["act-as-kds"] : ["act-as-kds", "show-station", "show-expo", "run-the-pass"],
+        activateNone
+          ? ["take-orders"]
+          : ["show-station", "show-expo", "take-orders", "run-the-pass"],
       );
       if (activateNone) expect(call[6]).toEqual({ startingScreen: null });
       else expect(call).toHaveLength(6);
@@ -1992,7 +2036,7 @@ describe("device-profiles-screen kitchen screens", () => {
     const { api, el } = await edit(
       {
         ...kitchen,
-        capabilities: ["act-as-kds", "open-cash-drawer", "take-orders", "prepare-orders"],
+        capabilities: ["open-cash-drawer", "take-orders", "prepare-orders"],
       },
       {},
     );
@@ -2006,7 +2050,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await save(el);
     const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
     expect(call).toHaveLength(6);
-    expect(call[2]).toEqual(["act-as-kds", "take-orders", "prepare-orders"]);
+    expect(call[2]).toEqual(["take-orders", "prepare-orders"]);
   });
 
   it("shows the chosen screen's live stations without deleted choices", async () => {
@@ -2261,7 +2305,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await save(el);
     const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
-    expect(flags).toEqual(["act-as-kds", "take-orders", "prepare-orders", "hand-over-orders"]);
+    expect(flags).toEqual(["take-orders", "prepare-orders", "hand-over-orders"]);
     expect([kind, timeout]).toEqual(["kds", null]);
     expect(extras).toEqual({
       kitchenScreens: { station: { stationIds: ["s1"], zoneIds: null } },
@@ -2877,7 +2921,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
   it("draws till order actions and actions on every screen as separate groups", async () => {
     const { el } = await openEdit({
       ...profiles[0]!,
-      capabilities: ["take-orders", "open-cash-drawer", "act-as-kds", "prepare-orders"],
+      capabilities: ["take-orders", "open-cash-drawer", "prepare-orders"],
     });
     const flags = (screen: DeviceProfilesScreen, group: string) =>
       [...q(screen, group)!.querySelectorAll<Field>("wt-switch")].map((s) => s.dataset.test);

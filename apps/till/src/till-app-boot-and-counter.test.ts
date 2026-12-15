@@ -522,9 +522,7 @@ describe("till-app session activity", () => {
     });
     const getDevicePassBoard = vi.fn().mockRejectedValue({ code: "device.unauthorized" });
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "station-device",
         name: "Grill",
@@ -542,9 +540,7 @@ describe("till-app session activity", () => {
 
   it("a kitchen display's station screen gets its columns scope: this box and this device", async () => {
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "station-device",
         name: "Grill",
@@ -572,9 +568,7 @@ describe("till-app session activity", () => {
     try {
       const getDeviceStationScreen = vi.fn().mockRejectedValue({ code: "server.internal" });
       const { el } = await mountApp({
-        getTill: vi
-          .fn()
-          .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "station-device",
           name: "Grill",
@@ -625,9 +619,7 @@ describe("till-app session activity", () => {
       : undefined;
     const { el } = await mountApp(
       {
-        getTill: vi
-          .fn()
-          .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "station-device",
           name: "Grill",
@@ -688,8 +680,8 @@ describe("till-app session activity", () => {
   });
 
   it.each([
-    [["act-as-kds", "take-orders"], true],
-    [["act-as-kds"], false],
+    [["take-orders"], true],
+    [[], false],
   ] as const)(
     "lets an enrolled station screen offer Move to station only with Take orders (%j)",
     async (capabilities, canMoveStation) => {
@@ -713,9 +705,7 @@ describe("till-app session activity", () => {
 
   it("hands an enrolled station screen its device id, which keys its remembered view", async () => {
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "station-device",
         name: "Grill",
@@ -765,9 +755,7 @@ describe("till-app session activity", () => {
         kitchenScreens: [kitchenScreen("station")],
       });
     const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
       getDeviceIdentity,
       getDevicePassBoard: vi
         .fn()
@@ -933,7 +921,7 @@ describe("till-app session activity", () => {
           ...till,
           locale: "en-GB",
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity,
         getDevicePassBoard: vi.fn().mockResolvedValue(board),
@@ -968,7 +956,7 @@ describe("till-app session activity", () => {
         ...till,
         locale: "en-GB",
         formFactor: "kds",
-        capabilities: ["act-as-kds"],
+        capabilities: [],
       }),
       getDeviceIdentity,
       getDevicePassBoard: vi.fn().mockResolvedValue(board),
@@ -986,7 +974,7 @@ describe("till-app session activity", () => {
     "a re-boot overtaken by a newer one, whose till read %s last, changes nothing",
     async (outcome) => {
       const board = { board: passBoard(), stations: [], zones: null };
-      const kds = { ...till, locale: "en-GB", formFactor: "kds", capabilities: ["act-as-kds"] };
+      const kds = { ...till, locale: "en-GB", formFactor: "kds", capabilities: [] };
       const passIdentity = (available: boolean) => ({
         deviceId: "kd-1",
         name: "Pantalla Pase",
@@ -1060,7 +1048,7 @@ describe("till-app session activity", () => {
           ...till,
           locale: "en-GB",
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity,
         getDevicePassBoard,
@@ -1096,7 +1084,7 @@ describe("till-app session activity", () => {
           ...till,
           locale: "en-GB",
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         ...overrides,
       });
@@ -1204,7 +1192,7 @@ describe("till-app session activity", () => {
         getTill: vi.fn().mockResolvedValue({
           ...till,
           formFactor: "kds",
-          capabilities: ["act-as-kds", "run-the-pass"],
+          capabilities: ["run-the-pass"],
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "kd-1",
@@ -1313,7 +1301,7 @@ describe("till-app session activity", () => {
           ...till,
           locale,
           formFactor: "kds",
-          capabilities: ["act-as-kds"],
+          capabilities: [],
         }),
         getDeviceIdentity: vi
           .fn()
@@ -2118,9 +2106,7 @@ describe("till-app boot interrupted by removal from the page", () => {
     let resolveStation!: (station: unknown) => void;
     const { el, host } = await mountApp(
       {
-        getTill: vi
-          .fn()
-          .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "kds1",
           name: "Pass",
@@ -7474,7 +7460,7 @@ it("a kitchen station screen offers no Log in even when staff are listed", async
     getTill: vi.fn().mockResolvedValue({
       ...till,
       formFactor: "kds",
-      capabilities: ["act-as-kds"],
+      capabilities: [],
     }),
     getDeviceIdentity,
     getDeviceStationScreen,
@@ -7509,7 +7495,7 @@ it("keeps a kitchen pass as a device board when its profile admits staff", async
     getTill: vi.fn().mockResolvedValue({
       ...till,
       formFactor: "kds",
-      capabilities: ["act-as-kds"],
+      capabilities: [],
     }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "staff-pass",
@@ -7745,7 +7731,6 @@ for (const locale of ["en-GB", "es-ES"] as const)
                 formFactor: view.formFactor,
                 capabilities: [
                   ...till.capabilities,
-                  "act-as-kds",
                   "take-cash",
                   "take-orders",
                   "hand-over-orders",

@@ -2251,7 +2251,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         seedDeviceProfiles(tx, {
           name: "A1327 pass profile",
           formFactor: "kds",
-          capabilities: ["act-as-kds", "prepare-orders", "run-the-pass"],
+          capabilities: ["prepare-orders", "run-the-pass"],
         }),
       );
       const joined = await enrolDeviceForTest(v.db, v.cfg, {

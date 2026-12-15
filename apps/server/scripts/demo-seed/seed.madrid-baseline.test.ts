@@ -3311,6 +3311,8 @@ for (const locale of ["en", "es"] as const) {
         expected[phase] = madridWithNameChanges(expected[phase], renamedProfiles);
       // The Counter starter, and the demo's live Waiter profiles, may close a bill as paid later.
       for (const row of Object.values(expected[phase].tables.device_profiles!.rows)) {
+        if (row.form_factor === "kds")
+          row.capabilities = (row.capabilities as string[]).filter((flag) => flag !== "act-as-kds");
         const waiter = phase === "seeded" && row.starter === "waiter" && row.retired_at == null;
         if (row.starter === "counter" || waiter)
           row.capabilities = [...(row.capabilities as string[]), "close-deferred"];

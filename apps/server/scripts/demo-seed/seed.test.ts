@@ -240,8 +240,14 @@ describe("seedDemoRestaurant", () => {
     ]);
   });
 
-  it("gives the kitchen display profile the pass levers", async () => {
+  it("gives a saved kitchen display the pass levers and drops the retired flag", async () => {
     const venue = await provisionVenue();
+    await suite.db
+      .update(deviceProfiles)
+      .set({
+        capabilities: sql`json_insert(${deviceProfiles.capabilities}, '$[#]', 'act-as-kds')`,
+      })
+      .where(eq(deviceProfiles.formFactor, "kds"));
     await seedDemoRestaurant(suite.db, {
       venue,
       locale: LOCALE,
@@ -256,19 +262,19 @@ describe("seedDemoRestaurant", () => {
     expect(profiles).toEqual([
       {
         formFactor: "kds",
-        capabilities: [
-          "act-as-kds",
-          "prepare-orders",
-          "take-orders",
-          "hand-over-orders",
-          "run-the-pass",
-        ],
+        capabilities: ["prepare-orders", "take-orders", "hand-over-orders", "run-the-pass"],
       },
     ]);
   });
 
   it("lets the demo's Waiter till leave a bill to be paid later", async () => {
     const venue = await provisionVenue();
+    await suite.db
+      .update(deviceProfiles)
+      .set({
+        capabilities: sql`json_insert(${deviceProfiles.capabilities}, '$[#]', 'act-as-kds')`,
+      })
+      .where(eq(deviceProfiles.starter, "waiter"));
     await seedDemoRestaurant(suite.db, {
       venue,
       locale: LOCALE,
