@@ -224,7 +224,7 @@ export class SetupRestoreCheck extends LitElement {
     if (changed.has("preview")) {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
       const opensOnSuccessor = this.successorRefused && this.preview?.successorNodeId !== undefined;
-      this.#oldBoxPrompt.review(this.preview, { focus: opensOnSuccessor ? "tick" : "none" });
+      this.#oldBoxPrompt.review(this.preview, { focusQuestion: opensOnSuccessor });
       if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
       // The old-box question takes the focus only when no message came with it.
       else if (!opensOnSuccessor && (!this.#askingOldBox || this.errorMessage !== undefined))

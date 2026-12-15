@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -659,6 +659,9 @@ it.each([
 ])(
   "a send refused because a replacement %s was not confirmed off returns to the check page with the question, unanswered at every review",
   async (_, successorNodeId) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...previous));
+    await page.viewport(390, 844);
     const { app, form, api } = await mountFileRestore();
     const refusal = { code: "restore.successor_unconfirmed", params: { successorNodeId } };
     api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
@@ -680,7 +683,17 @@ it.each([
     expect(await checkBottom(first)).toBe(
       "The replacement box is not confirmed as switched off for good.",
     );
-    await expect.poll(() => first.shadowRoot!.activeElement).toBe(tickOf());
+    await expect
+      .poll(() => first.shadowRoot!.activeElement)
+      .toBe(first.shadowRoot!.querySelector("[data-test=successor-heading]"));
+    await expect
+      .poll(() => {
+        const question = tickOf()!.closest(".old-box-question")!.getBoundingClientRect();
+        const row = first.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
+        return question.top >= 0 && question.bottom <= row.top;
+      })
+      .toBe(true);
+    expect(window.scrollY).toBeGreaterThan(0);
     expect(first.shadowRoot!.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(false);
     press();
     await first.updateComplete;

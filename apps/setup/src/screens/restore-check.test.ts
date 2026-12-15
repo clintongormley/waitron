@@ -1162,7 +1162,7 @@ it("the replacement's question does not take the focus, on its own or beside the
   );
 });
 
-it("a replacement the box found unconfirmed at the send takes the cursor to its tick, unmarked, with Restore still usable", async () => {
+it("a replacement the box found unconfirmed at the send takes the cursor to its heading, its tick unmarked, with Restore still usable", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...previous));
   await page.viewport(390, 600);
@@ -1172,9 +1172,10 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
     errorMessage: "The replacement box is not confirmed as switched off for good.",
     preview: preview({ successorNodeId: SUCCESSOR }),
   });
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(successorTick(el)));
+  const heading = q(el, "[data-test=successor-heading]");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(el.shadowRoot!.activeElement).toBe(successorTick(el));
+  expect(el.shadowRoot!.activeElement).toBe(heading);
   expect(successorTick(el).checked).toBe(false);
   expect(errorUnder(successorTick(el))).toBeUndefined();
   expect(restoreDisabled(el)).toBe(false);
