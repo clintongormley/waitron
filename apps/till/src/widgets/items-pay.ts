@@ -20,7 +20,7 @@ import { billDiscountsViews } from "./bill-discount-row.js";
 import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
-import { dishPickQuantityStyles } from "./row-text.js";
+import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
@@ -314,12 +314,6 @@ export function itemsField(field: ItemsField): TemplateResult {
     ${error === undefined ? nothing : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`}
   </div>`;
 }
-
-/**
- * On the Items list (not Paying for), a set menu and its dishes leave a count of one blank, as
- * frame sm-ab 3 draws them; any other count stays.
- */
-const setMenuCount = (quantity: string): string => (quantity === "1" ? "" : quantity);
 
 function shownGroupQuantity(group: PayLine[], units: number): string {
   return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);

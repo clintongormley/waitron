@@ -432,7 +432,7 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("A1913: draws a set menu's heading with no count of one and its name bold, in the dishes' name column", async () => {
+it("A1913: draws a set menu's heading with no count of one and its name and price bold, in the dishes' name column", async () => {
   const { el } = await mountBill(2);
   el.bill = {
     ...display(2),
@@ -459,9 +459,15 @@ it("A1913: draws a set menu's heading with no count of one and its name bold, in
     expect(getComputedStyle(name).fontWeight).toBe(
       getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
     );
+    expect(getComputedStyle(heading.querySelector(".amount")!).fontWeight).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
+    );
     expect(name.getBoundingClientRect().left).toBe(
       root.querySelector("[data-bill-dish]:not(.plate) .name")!.getBoundingClientRect().left,
     );
   }
   expect(root.querySelector("[data-bill-dish]:not(.plate) .quantity")!.textContent).toBe("12");
+  expect(
+    getComputedStyle(root.querySelector("[data-bill-dish]:not(.plate) .amount")!).fontWeight,
+  ).toBe("400");
 });

@@ -1122,8 +1122,8 @@ For a till list with measured quantities, include `dishPickQuantityStyles` from
 `apps/till/src/widgets/row-text.ts` and set `--row-quantities` on the list from `rowQuantitiesText`
 with each displayed quantity. The styles size each row's `quantity` part to the longest text, up to 40%.
 A row with a blank `quantity` drops its quantity column; set `keep-quantity-column` to keep it empty.
-Set `--wt-dish-pick-row-surface` on the row to change an unticked or partly ticked row's background;
-a ticked or `highlighted` row keeps its lifted colour.
+Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
+`display-only` row marked `highlighted`, which keep their lifted colour.
 `wt-change` — `{ checked }`.
 
 `wt-combobox` sorts a copy of its options by the open-list label in the page's language

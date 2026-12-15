@@ -13,7 +13,7 @@ import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settl
 import { counterHandOverButton } from "./counter-waiting.js";
 import { dishSummaryLabel, quantityText } from "./dish-format.js";
 import { rowQuantitiesText } from "./row-quantities.js";
-import { dishPickQuantityStyles } from "./row-text.js";
+import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -137,7 +137,7 @@ function remainingDishes(
       const shown = quantityText(group.length > 1 ? String(group.length) : quantity, unitName);
       return {
         group,
-        quantity: menuIds.has(lineId) && shown === "1" ? "" : shown,
+        quantity: menuIds.has(lineId) ? setMenuCount(shown) : shown,
         unitName,
       };
     },

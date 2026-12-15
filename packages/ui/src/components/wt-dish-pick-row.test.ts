@@ -142,11 +142,13 @@ test("a display-only row shows the dish with nothing to choose", async () => {
   row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");
   row.style.setProperty("--wt-color-surface-lifted", "rgb(15, 25, 35)");
   expect(getComputedStyle(shown).backgroundColor).toBe("rgb(95, 105, 115)");
+  row.style.setProperty("--wt-dish-pick-row-surface", "rgb(5, 6, 7)");
+  expect(getComputedStyle(shown).backgroundColor).toBe("rgb(5, 6, 7)");
   row.setAttribute("highlighted", "");
   expect(getComputedStyle(shown).backgroundColor).toBe("rgb(15, 25, 35)");
 });
 
-test("--wt-dish-pick-row-surface paints an unticked row and leaves a ticked row lifted", async () => {
+test("--wt-dish-pick-row-surface paints an unticked and a partly ticked row and leaves a fully ticked row lifted", async () => {
   const row = (await mount(rowHtml)) as HTMLElementTagNameMap["wt-dish-pick-row"];
   row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");
   row.style.setProperty("--wt-color-surface-lifted", "rgb(15, 25, 35)");

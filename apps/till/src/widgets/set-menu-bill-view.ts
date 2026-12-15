@@ -84,7 +84,8 @@ export class TillSetMenuBillView extends LitElement {
       .row:not(.free) .name {
         font-weight: var(--wt-font-weight-medium);
       }
-      .row.heading .name {
+      .row.heading .name,
+      .row.heading .amount {
         font-weight: var(--wt-font-weight-bold);
       }
       .more,

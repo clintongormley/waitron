@@ -185,3 +185,41 @@ it("A1913: draws a set menu still owed with no count of one, its name in the oth
     row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
   expect(left(daily!)).toBeCloseTo(left(beer!), 1);
 });
+
+it("A1913: hides the count column when a set menu of one is all that is still owed", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => {
+    render(nothing, host);
+    host.remove();
+  });
+  const setMenus = {
+    copies: [],
+    recorded: {},
+    setMenus: [{ lineId: "menu-1", copyId: "daily", lineNo: 1 }],
+    dishes: [],
+    exact: true,
+  };
+  const result = itemsPaid(
+    {
+      amount: "5.00",
+      dishes: [{ name: "Water", quantity: "1", lineNo: 9 }],
+      tip: "0.00",
+      source: billOf({ setMenus }),
+      remaining: {
+        due: "20.00",
+        lines: [line({ lineNo: 1, id: "menu-1", name: "Daily menu", unitPriceGross: "20.00" })],
+      },
+    },
+    "Bill 2",
+  );
+  render(html`${result.content}`, host);
+  const daily = host.querySelector(".items-paid-remaining")!.querySelector("wt-dish-pick-row")!;
+  await daily.updateComplete;
+  expect([daily.label, daily.quantity, daily.keepQuantityColumn]).toEqual([
+    "Daily menu",
+    "",
+    false,
+  ]);
+  expect(daily.shadowRoot!.querySelector("#dish-quantity")!.hasAttribute("hidden")).toBe(true);
+});
