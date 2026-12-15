@@ -1,4 +1,6 @@
 import { makeT, registerCatalogue, registerCodeMessages } from "@waitron/dashboard-kit";
+import type { RegionalStaffText } from "@waitron/shared";
+import { galicianStaffing } from "./strings-gl.js";
 
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
@@ -550,25 +552,33 @@ const es: Record<keyof typeof en, string> = {
   "staffing.painter.no_dates": "Este día especial aún no tiene fechas.",
 };
 
-export const STAFFING_STRINGS = { en, es };
+const gl: Record<keyof typeof en, string> = galicianStaffing;
+export const STAFFING_STRINGS = { en, es, "gl-ES": gl };
 
 /** Only the codes the staff roles page can meet; the rest are the app's. */
-export const STAFFING_CODE_MESSAGES: Record<string, { en: string; es: string }> = {
+export const STAFFING_CODE_MESSAGES: Record<
+  string,
+  { en: string; es: string } & RegionalStaffText
+> = {
   "staff_role.places_required": {
     en: "Choose at least one place",
     es: "Elige al menos un sitio",
+    "gl-ES": "Escolle polo menos un lugar",
   },
   "staff_role.name_taken": {
     en: "Another staff role has this name",
     es: "Ya hay otro rol de personal con este nombre",
+    "gl-ES": "Xa hai outro rol do persoal con este nome.",
   },
   "staff_role.not_found": {
     en: "That staff role could not be found. It may have been deleted",
     es: "No se ha encontrado ese rol de personal. Puede que se haya eliminado",
+    "gl-ES": "Non se atopou ese rol do persoal.",
   },
   "staffing.invalid": {
     en: "Some of the details are not valid",
     es: "Algunos de los datos no son válidos",
+    "gl-ES": "Algúns datos non son válidos.",
   },
 };
 

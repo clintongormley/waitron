@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
@@ -21,8 +21,8 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(path: string, permissions = managers, weekRead = rotaWeek) {
-  setLocale("en");
+async function mount(path: string, permissions = managers, weekRead = rotaWeek, locale = "en") {
+  setLocale(locale);
   history.replaceState(null, "", path);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(now));
@@ -62,6 +62,16 @@ async function choose(screen: RotaScreen, view: "Week" | "Month") {
   await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
 }
 
+it("shows Galician week and month choices on the rota", async () => {
+  const { screen } = await mount("/rota", managers, rotaWeek, "gl-ES");
+  await expect
+    .element(page.elementLocator(control(screen)).getByRole("radio", { name: "Semana" }))
+    .toBeVisible();
+  await expect
+    .element(page.elementLocator(control(screen)).getByRole("radio", { name: "Mes" }))
+    .toBeVisible();
+});
+
 it.each([
   ["an equal snapshot", [...managers]],
   ["a reordered snapshot", [...managers].reverse()],
@@ -81,8 +91,10 @@ it.each([
 it.each([1280, 390])(
   "centres dates between stable arrows at %i px in Week and Month",
   async (width) => {
+    const originalViewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...originalViewport));
+    await page.viewport(width, originalViewport[1]);
     const { screen } = await mount("/rota/view/week/week/2026-12-21");
-    host.style.width = `${width}px`;
     const positions = (root: ParentNode, view: "week" | "month") => {
       const bounds = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
       const previous = bounds("[data-step=previous]");

@@ -12,6 +12,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { DailyCloseDto, SalesOverview, SalesPeriodDto } from "../api/reporting-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { galicianSales } from "../i18n/strings/sales-gl.js";
 import { catalanSales } from "../i18n/strings/sales.js";
 import { codeMessage } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
@@ -150,6 +151,19 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
+  it("shows the Galician report and accountant download names", async () => {
+    setLocale("gl-ES");
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi(),
+      canExport: true,
+    });
+    await flush(el);
+    await expect.element(page.getByRole("heading", { name: "Vendas e cobramentos" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: galicianSales["sales.export_accountant"] }))
+      .toBeVisible();
+  });
+
   it("shows Catalan headings for one trading day and a custom period", async () => {
     setLocale("ca-ES");
     const api = stubApi();

@@ -15,8 +15,8 @@ their full text.
   sources and the remaining work for setup, dashboard and till.
 
 - **Galician for Dashboard and Setup (A2064).** The [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md)
-  puts Sales & takings early so the till can use the Galician labels in its help. Galician Setup
-  comes in the final batch before release checks.
+  stages Sales & takings, Users, access roles, Hours and Staffing in Galician. Till help names the
+  Dashboard export in Galician. Galician Setup comes in the final batch before release checks.
   Dashboard sign-in, navigation, Account settings, Overview, Orders and Adjustments have staged
   Galician wording. Continue with Sales & takings, Users, access roles, Hours and Staffing.
 
@@ -24,8 +24,7 @@ their full text.
   with Dashboard Devices once Dashboard has Galician device labels.
   In the release build, check Counter wording for invoice limits, email-to-print fallback, payments
   and refunds, and run the [pairing, sign-in, reload and sale checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
-  Replace both fallback page and export action names in deferred-payment help when Dashboard
-  Sales & takings gains Galician. The till’s catalogue check requires Galician for new wording.
+  The till’s catalogue check requires Galician for new wording.
 
 - **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
   displayed role names (`packages/identity/src/staff.ts`). Check role names in mail and exports.

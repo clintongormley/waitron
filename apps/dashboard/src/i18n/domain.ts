@@ -72,40 +72,57 @@ const BREACH_KIND_NAMES: NameTable = {
   rest_too_short: {
     en: "Too little rest between shifts",
     es: "Descanso insuficiente entre turnos",
+    "gl-ES": "Descanso insuficiente entre quendas",
   },
-  exceeds_daily_max: { en: "Over the daily maximum", es: "Supera el máximo diario" },
-  exceeds_weekly_max: { en: "Over the weekly maximum", es: "Supera el máximo semanal" },
-  overtime_cap_exceeded: { en: "Over the overtime cap", es: "Supera el límite de horas extra" },
-  weekly_rest_insufficient: { en: "Insufficient weekly rest", es: "Descanso semanal insuficiente" },
-  break_owed: { en: "A break is owed", es: "Se debe un descanso" },
-  night_work: { en: "Night work", es: "Trabajo nocturno" },
+  exceeds_daily_max: {
+    en: "Over the daily maximum",
+    es: "Supera el máximo diario",
+    "gl-ES": "Supera o máximo diario",
+  },
+  exceeds_weekly_max: {
+    en: "Over the weekly maximum",
+    es: "Supera el máximo semanal",
+    "gl-ES": "Supera o máximo semanal",
+  },
+  overtime_cap_exceeded: {
+    en: "Over the overtime cap",
+    es: "Supera el límite de horas extra",
+    "gl-ES": "Supera o límite de horas extra",
+  },
+  weekly_rest_insufficient: {
+    en: "Insufficient weekly rest",
+    es: "Descanso semanal insuficiente",
+    "gl-ES": "Descanso semanal insuficiente",
+  },
+  break_owed: { en: "A break is owed", es: "Se debe un descanso", "gl-ES": "Falta un descanso" },
+  night_work: { en: "Night work", es: "Trabajo nocturno", "gl-ES": "Traballo nocturno" },
 };
 
 const ABSENCE_KIND_NAMES: NameTable = {
-  holiday: { en: "Holiday", es: "Vacaciones" },
-  sick_leave: { en: "Sick leave", es: "Baja" },
-  leave: { en: "Leave", es: "Permiso" },
-  unpaid: { en: "Unpaid leave", es: "Permiso sin sueldo" },
+  holiday: { en: "Holiday", es: "Vacaciones", "gl-ES": "Vacacións" },
+  sick_leave: { en: "Sick leave", es: "Baja", "gl-ES": "Baixa médica" },
+  leave: { en: "Leave", es: "Permiso", "gl-ES": "Permiso" },
+  unpaid: { en: "Unpaid leave", es: "Permiso sin sueldo", "gl-ES": "Permiso sen soldo" },
 };
 
 // Feminine agreement: "ausencia" is feminine.
 const ABSENCE_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitada" },
-  approved: { en: "Approved", es: "Aprobada" },
-  rejected: { en: "Rejected", es: "Rechazada" },
+  requested: { en: "Requested", es: "Solicitada", "gl-ES": "Solicitada" },
+  approved: { en: "Approved", es: "Aprobada", "gl-ES": "Aprobada" },
+  rejected: { en: "Rejected", es: "Rechazada", "gl-ES": "Rexeitada" },
 };
 
 // Masculine agreement: "cambio" is masculine.
 const SWAP_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitado" },
-  accepted: { en: "Accepted", es: "Aceptado" },
-  approved: { en: "Approved", es: "Aprobado" },
-  rejected: { en: "Rejected", es: "Rechazado" },
+  requested: { en: "Requested", es: "Solicitado", "gl-ES": "Solicitado" },
+  accepted: { en: "Accepted", es: "Aceptado", "gl-ES": "Aceptado" },
+  approved: { en: "Approved", es: "Aprobado", "gl-ES": "Aprobado" },
+  rejected: { en: "Rejected", es: "Rechazado", "gl-ES": "Rexeitado" },
 };
 
 const SWAP_DIRECTION_NAMES: NameTable = {
-  offered_to_me: { en: "Offered to me", es: "Me lo ofrecen" },
-  requested_by_me: { en: "Requested by me", es: "Lo pido yo" },
+  offered_to_me: { en: "Offered to me", es: "Me lo ofrecen", "gl-ES": "Ofrécenmo" },
+  requested_by_me: { en: "Requested by me", es: "Lo pido yo", "gl-ES": "Soliciteino eu" },
 };
 
 const PURCHASE_REGIME_NAMES: NameTable = {
@@ -159,9 +176,9 @@ export function builtInLabel(locale = currentLocale()): string {
 }
 
 const DASHBOARD_PERSON_STATUS_NAMES = {
-  pending: { ...PERSON_STATUS_NAMES.pending, "ca-ES": "Pendent" },
-  active: { ...PERSON_STATUS_NAMES.active, "ca-ES": "Actiu" },
-  suspended: { ...PERSON_STATUS_NAMES.suspended, "ca-ES": "Desactivat" },
+  pending: { ...PERSON_STATUS_NAMES.pending, "ca-ES": "Pendent", "gl-ES": "Pendente" },
+  active: { ...PERSON_STATUS_NAMES.active, "ca-ES": "Actiu", "gl-ES": "Activo" },
+  suspended: { ...PERSON_STATUS_NAMES.suspended, "ca-ES": "Desactivat", "gl-ES": "Desactivado" },
 } satisfies Record<keyof typeof PERSON_STATUS_NAMES, NameTable[string]>;
 
 export function roleName(value: string, locale: string = currentLocale()): string {

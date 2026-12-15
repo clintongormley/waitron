@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helper
 import { MyScheduleScreen, scheduleWindow } from "./my-schedule-screen.js";
 import type { DashboardApi } from "../api/client.js";
 import type { MyAbsence, MyShift, MySwap, RosterEntry } from "../api/staff-api.js";
-import { t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { absenceKindName } from "../i18n/domain.js";
 import { codeMessage } from "../i18n/codes.js";
 
@@ -116,6 +116,15 @@ describe("scheduleWindow", () => {
 });
 
 describe("my-schedule-screen", () => {
+  it("shows the Galician schedule and holiday status", async () => {
+    setLocale("gl-ES");
+    const { el } = await mount(stubApi());
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("O meu horario");
+    expect(el.shadowRoot!.textContent).toContain("Vacacións");
+    expect(el.shadowRoot!.textContent).toContain("Solicitada");
+  });
+
   it("shows both shifts, and updates a withheld offer when a new rota is published", async () => {
     const withheld = { ...offeredToMe, toShift: null, paused: true };
     const api = Object.assign(
