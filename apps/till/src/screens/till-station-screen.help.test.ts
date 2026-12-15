@@ -204,8 +204,7 @@ describe("the station screen's Stations layout badge", () => {
     expect(anchor?.isConnected).toBe(true);
     expect(sheet.anchor).toBe(anchor);
     await userEvent.click(sheet.shadowRoot!.querySelector("[part=back]")!);
-    await settle(el);
-    expect(shadow(el).querySelector("wt-step-sheet")).toBeNull();
+    await expect.poll(() => shadow(el).querySelector("wt-step-sheet")).toBeNull();
   });
 
   it("the layout control is the same size and place with help off and on", async () => {
