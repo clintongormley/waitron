@@ -178,7 +178,7 @@ export class TillDrawerClose extends LitElement {
 
         /* The centred figure is larger than the typed field the shared column was sized for. */
         .count {
-          --wt-amount-entry-field-column: calc(5 * var(--wt-tap-min));
+          --wt-amount-entry-field-column: calc(7 * var(--wt-tap-min));
         }
 
         .count .note {

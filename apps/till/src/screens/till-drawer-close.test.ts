@@ -946,6 +946,68 @@ it("on a phone on its side keeps the count's label, its whole amount and all twe
   }
 });
 
+// CI's Linux font and Verdana both have wide digits, so a Mac measures close to what CI does.
+it.each(
+  [
+    [844, 390],
+    [740, 360],
+    [667, 375],
+    [640, 360],
+  ].flatMap(([width, height]) =>
+    [
+      ["en-GB", "12345.67"],
+      ["es-ES", "12345,67"],
+    ].map(([locale, shown]) => [width!, height!, locale!, shown!] as const),
+  ),
+)(
+  "at %i × %i in %s, fits the whole of %s in a wide font beside twelve full-size keys",
+  async (width, height, locale, shown) => {
+    setLocale(locale);
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, height);
+    try {
+      const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+        api: api(),
+        printerId: "bar",
+        printerName: "Bar",
+      });
+      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+      await userEvent.keyboard("12345.67");
+      const root = el.shadowRoot!;
+      const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="counted"]',
+      )!;
+      await field.updateComplete;
+      const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
+      expect(typed.value).toBe(shown);
+      // Shows the wide font was really used.
+      expect(typed.scrollWidth).toBeGreaterThan(200);
+      expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
+      const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
+      const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
+      const keys = [
+        ...root.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+      ].map((key) => key.getBoundingClientRect());
+      expect(keys).toHaveLength(12);
+      expect(Math.min(...keys.map((key) => key.width))).toBeGreaterThanOrEqual(44);
+      for (const box of [
+        root.querySelector("[data-amount-entry-label]")!.getBoundingClientRect(),
+        field.getBoundingClientRect(),
+        root.querySelector(".amount-entry .blind-note")!.getBoundingClientRect(),
+        ...keys,
+      ]) {
+        expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+        expect(box.bottom).toBeLessThanOrEqual(footTop + 0.5);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width + 0.5);
+      }
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
 it("draws the closed tick as the shared success mark, at the drawer close's own size", async () => {
   setLocale("en-GB");
   const requests = api();
