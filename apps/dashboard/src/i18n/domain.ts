@@ -170,19 +170,28 @@ export function roleName(value: string, locale: string = currentLocale()): strin
 
 type AccessRoleName = Pick<AccessRole, "builtInKey" | "name">;
 
-export function accessRoleName(
+export function accessRoleNameParts(
   role: AccessRoleName,
   venueRoles: readonly AccessRoleName[],
   locale = currentLocale(),
-): string {
-  if (role.builtInKey === null) return role.name!;
+): { name: string; qualifier?: string } {
+  if (role.builtInKey === null) return { name: role.name! };
   const name = roleName(role.builtInKey, locale);
   const key = foldForUniqueness(name);
   const sameName = venueRoles.some(
     (other) =>
       other.builtInKey === null && other.name !== null && foldForUniqueness(other.name) === key,
   );
-  return sameName ? `${name} (${builtInLabel(locale)})` : name;
+  return sameName ? { name, qualifier: builtInLabel(locale) } : { name };
+}
+
+export function accessRoleName(
+  role: AccessRoleName,
+  venueRoles: readonly AccessRoleName[],
+  locale = currentLocale(),
+): string {
+  const { name, qualifier } = accessRoleNameParts(role, venueRoles, locale);
+  return qualifier ? `${name} (${qualifier})` : name;
 }
 
 export const ROLES: readonly PersonRole[] = ["staff", "supervisor", "manager", "admin"];

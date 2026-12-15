@@ -86,16 +86,38 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
     false,
   );
 });
-it("distinguishes the built-in access role in its row and detail heading", async () => {
+it.each([390, 1440])("marks the clashing built-in role with a badge at %i px", async (width) => {
+  await atWidth(width);
   const { el } = await mount(
     { listAccessRoles: vi.fn().mockResolvedValue([roles[0], roles[1], customPersonalRole]) },
     grants,
     "ca-ES",
   );
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
-  await table.updateComplete;
-  const row = table.shadowRoot!.querySelector('[data-row-key="staff"]')!;
-  expect(row.textContent).toContain("Personal (Integrat)");
+  const phone = width === 390;
+  await expect.poll(() => table.hasAttribute("phone-rows")).toBe(phone);
+  const root = table.shadowRoot!;
+  const row = root.querySelector('[data-row-key="staff"]')!;
+  const title = row.querySelector(phone ? '[part="phone-row-title"]' : '[part="role-name"]');
+  const badge = row.querySelector("wt-lozenge");
+  expect(badge?.textContent?.trim()).toBe("Integrat");
+  expect(badge?.getAttribute("tone")).toBe("neutral");
+  expect(title?.textContent?.trim()).toBe("Personal");
+  const badgeBox = badge!.getBoundingClientRect();
+  const titleBox = title!.getBoundingClientRect();
+  if (phone) {
+    expect(badgeBox.top).toBeGreaterThan(titleBox.top);
+    expect(badgeBox.left).toBe(titleBox.left);
+    expect(badge?.parentElement?.textContent).toMatch(/Integrat.*Persones:\s*3/s);
+  } else {
+    expect(badgeBox.left).toBeGreaterThan(titleBox.right);
+    expect(badgeBox.top).toBeLessThan(titleBox.bottom);
+  }
+  expect(root.querySelector('[data-row-key="custom-personal"] wt-lozenge')).toBeNull();
+  expect(root.querySelector('[data-row-key="admin"] wt-lozenge')).toBeNull();
+  expect(row.querySelector(".row-activate")?.getAttribute("aria-label")).toContain(
+    "Personal (Integrat)",
+  );
   await edit(el, "staff");
   expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Personal (Integrat)");
 });

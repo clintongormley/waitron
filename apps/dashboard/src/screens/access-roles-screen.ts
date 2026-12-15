@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -40,7 +41,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage } from "../i18n/codes.js";
-import { accessRoleName } from "../i18n/domain.js";
+import { accessRoleName, accessRoleNameParts } from "../i18n/domain.js";
 import { PERMISSION_TEXT, type PermissionArea } from "../i18n/permissions.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -48,6 +49,12 @@ type Draft = { name: string; permissions: string[] };
 const same = (a: Draft, b: Draft) =>
   a.name === b.name && a.permissions.join("\n") === b.permissions.join("\n");
 const areas: PermissionArea[] = ["sales", "reports", "people", "venue"];
+
+function roleBadge(qualifier?: string) {
+  return qualifier
+    ? html`<wt-lozenge part="role-badge" tone="neutral">${qualifier}</wt-lozenge>`
+    : nothing;
+}
 
 @customElement("dashboard-access-roles-screen")
 export class AccessRolesScreen extends LitElement {
@@ -74,6 +81,18 @@ export class AccessRolesScreen extends LitElement {
       }
       .staff-roles {
         margin: 0 0 var(--wt-space-4);
+      }
+      wt-data-table::part(role-name-cell) {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--wt-space-2);
+      }
+      wt-data-table::part(role-name) {
+        overflow-wrap: anywhere;
+      }
+      wt-data-table::part(role-badge) {
+        margin-block: calc(-1 * var(--wt-space-1));
       }
       a {
         color: var(--wt-color-primary-text);
@@ -527,7 +546,12 @@ export class AccessRolesScreen extends LitElement {
       {
         key: "name",
         label: t("access_roles.name"),
-        cell: (role) => accessRoleName(role, this.roles),
+        cell: (role) => {
+          const { name, qualifier } = accessRoleNameParts(role, this.roles);
+          return html`<span part="role-name-cell"
+            ><span part="role-name">${name}</span>${roleBadge(qualifier)}</span
+          >`;
+        },
         searchValue: (role) => accessRoleName(role, this.roles),
         sortValue: (role) => accessRoleName(role, this.roles),
       },
@@ -819,10 +843,14 @@ export class AccessRolesScreen extends LitElement {
               aria-label=${t("access_roles.title")}
               .rows=${this.roles}
               .columns=${this.#columns()}
-              .phoneRow=${(role: AccessRole) => ({
-                title: accessRoleName(role, this.roles),
-                detail: phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
-              })}
+              .phoneRow=${(role: AccessRole) => {
+                const { name, qualifier } = accessRoleNameParts(role, this.roles);
+                return {
+                  title: name,
+                  detail: html`${roleBadge(qualifier)}
+                  ${phoneRowLabelled(t("access_roles.people"), String(role.holderCount))}`,
+                };
+              }}
               .rowKey=${(role: AccessRole) => role.id}
               .rowHref=${(role: AccessRole) => accessRoleHref(role.id)}
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}

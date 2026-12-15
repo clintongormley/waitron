@@ -8,7 +8,7 @@
 
 ## Current design and pieces used
 
-- Users follows `staff-` (7 December) and Access roles follows the current list-row rule and [A1002 §3](../specs/2026-11-11-a1002-roles-redesign-design.md#3-access-roles-and-permissions) (11 November). Reuse `staff-list.ts` and `access-roles-screen.ts` with `wt-data-table`, and `wt-combobox` in `person-form.ts` and `person-edit.ts`. Rows and pickers carry the qualifier in their display label so the same words distinguish the roles when searched, filtered or read aloud. Themes keeps its lozenge. The words are Built in (English), Integrado (Spanish and Galician) and Integrat (Catalan and Valencian).
+- Users follows `staff-` (7 December) and Access roles follows the current list-row rule and [A1002 §3](../specs/2026-11-11-a1002-roles-redesign-design.md#3-access-roles-and-permissions) (11 November). Reuse `staff-list.ts` and `access-roles-screen.ts` with `wt-data-table`, and `wt-combobox` in `person-form.ts` and `person-edit.ts`. Access roles draws the shared grey `wt-lozenge` from the Themes pattern beside a clashing built-in name in the table and below the name on a phone. Search, filters, spoken labels, headings, Users rows and pickers use the qualifier in the text. The words are Built in (English), Integrado (Spanish and Galician) and Integrat (Catalan and Valencian).
 - Devices and pairing follow `d1`–`d5` and `m1`–`m7` (A1851, 4 December, decision 12 on 6 December). Reuse `pairing-request-card.ts`, `devices-screen.ts` and `till-enrol-screen.ts`. Deferred payment follows `R1`/`R2` and `R2-counter-390-light` (A1914 §§4 and 6, 7 December) via `deferred-close-dialog.ts` and `help-badge.ts`. [Current drawings](../../../DESIGN.md#current-drawings)
 
 ## Checks
