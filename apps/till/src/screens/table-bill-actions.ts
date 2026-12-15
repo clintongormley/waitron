@@ -698,6 +698,7 @@ export class TableBillActions {
     if (asked === null || !this.host.billCompositionUnchanged(asked)) return;
     if (
       confirmed === undefined &&
+      detail.part === undefined &&
       this.#movesEveryDish(lineIds) &&
       this.#askMoveInvoice(event, asked, this.host.partyBills)
     )

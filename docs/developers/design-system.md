@@ -3093,7 +3093,9 @@ The row button carries the line IDs in `data-comp-dish` to position the Discount
 
 Move dishes draws the bill's dishes through `till-portion-picker`
 (`apps/till/src/widgets/portion-picker.ts`), and Split a table through `till-split-picker`
-(`apps/till/src/widgets/split-picker.ts`). Guards for the first: `portion-selection.test.ts`,
+(`apps/till/src/widgets/split-picker.ts`). In quantity mode, set `locked` for one fixed portion
+with its price and quantity. The holder checks whether the selected portion can move.
+Guards for the first: `portion-selection.test.ts`,
 `portion-picker.test.ts` and `portion-picker.a11y.test.ts` (one widget, both themes), and
 `till-table-order-screen.move-dishes.test.ts`. For the second: `split-selection.test.ts` (the model
 alone); `split-picker.test.ts` and `split-picker.a11y.test.ts` (one widget, both themes, its listed

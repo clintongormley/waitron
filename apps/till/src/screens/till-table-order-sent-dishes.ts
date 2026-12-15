@@ -120,7 +120,7 @@ interface SentDishesOptions {
   sentChangeOvertaken: SentLinePending | null;
   draftStore(): WorkingOrderStore | null;
   addToDraft(product: TillProduct): void;
-  offerBillMove(members: readonly SentSlice[]): (() => void) | undefined;
+  offerBillMove(members: readonly SentSlice[]): ((event: Event) => void) | undefined;
   shownBill(): PartyBill | undefined;
   linesIndex(): LinesIndex;
   liveProduct(line: TabLine): TillProduct | undefined;
@@ -740,8 +740,8 @@ export class TableOrderSentDishes {
         : [
             {
               action: "bill",
-              act: () => {
-                if (this.#sentLineInfo() === pending.info) move();
+              act: (event) => {
+                if (this.#sentLineInfo() === pending.info) move(event);
               },
             },
           ];

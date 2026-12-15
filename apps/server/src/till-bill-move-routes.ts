@@ -1,30 +1,34 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { withTransaction, type Transaction } from "@waitron/db";
+import { withTransaction, workingOrderLines, type Transaction } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
 import { readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
-import { guardPathParty, moveDishes, mergeBills } from "./bill-actions.js";
-import { invalid } from "./bill-allocation.js";
+import { guardPathParty, moveDishes, mergeBills, refuseClosedBill } from "./bill-actions.js";
+import { invalid, money } from "./bill-allocation.js";
 import { closeEmptyBill } from "./bill-close.js";
 import {
   parseBillEditExpecteds,
   parseBillEditExpected,
   readBillEditState,
+  requireBillEditors,
 } from "./bill-editing.js";
 import { billNameZoneSubject, setBillName } from "./bill-identities.js";
 import { asObject } from "./bill-payments-api.js";
+import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { sendingCfg } from "./made-here.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
-import { partyRevision } from "./parties.js";
+import { partyRevision, requireBillOfParty } from "./parties.js";
 import {
   previewBillMoveAllergy,
   moveBill,
   type MoveTarget,
   type OtherPartyRead,
 } from "./move-bill.js";
+import { guardReopenedBillParty } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
@@ -43,6 +47,8 @@ import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
+import type { PortionServiceState } from "./line-service-state.js";
+import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import type { OrderAttendance, TillSaleDeps } from "./working-order-context.js";
 import { checkZones, type ZoneSubject } from "./zone-access.js";
 import type { Logger } from "./logger.js";
@@ -63,6 +69,7 @@ export function mountTillBillMoveRoutes(
       const fromBillId = requireTabParam(c.req.param("id"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const lineIds = requireLineIds(body.lineIds);
+      const part = readDishPart(body.part, lineIds);
       const target = dishMoveTarget(body);
       const command = billCommand(personId, body);
       const attendance =
@@ -87,6 +94,10 @@ export function mountTillBillMoveRoutes(
             expectedEdits: parseBillEditExpecteds(body.expectedEdits),
             invoiceChoice: body.invoiceChoice,
           };
+          const moving =
+            part === undefined
+              ? lineIds
+              : [await splitDishPart(tx, cfg, fromBillId, target, split, part)];
           const moved =
             "tableId" in target
               ? await moveDishesToTable(
@@ -94,7 +105,7 @@ export function mountTillBillMoveRoutes(
                   saleCfg,
                   fromBillId,
                   target.tableId,
-                  lineIds,
+                  moving,
                   split,
                   {
                     ...otherPartyRead(body),
@@ -109,7 +120,16 @@ export function mountTillBillMoveRoutes(
                   },
                   attendance,
                 )
-              : await moveDishes(tx, cfg, fromBillId, target.billId, lineIds, split);
+              : await moveDishes(tx, cfg, fromBillId, target.billId, moving, split);
+          // The portion picker’s payment floor also applies if the bill changed after it was read.
+          if (part !== undefined) {
+            const { excess } = await readBillExcess(tx, fromBillId);
+            if (excess !== undefined)
+              throw new AppError("bill.received_exceeds_total", {
+                workingOrderId: fromBillId,
+                excess: money(excess),
+              });
+          }
           const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId);
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
           return { ...moved, ...(invoice === null ? {} : { invoice }) };
@@ -271,6 +291,78 @@ export async function refuseBillDestination(
     ),
   ]);
   if ("tableId" in to) await refuseTakenOff(tx, [to.tableId]);
+}
+
+function readDishPart(
+  raw: unknown,
+  lineIds: readonly string[],
+): { lineId: string; quantity: "1"; state: PortionServiceState } | undefined {
+  if (raw === undefined) return;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw invalid("part");
+  const { lineId, quantity, state } = asObject(raw);
+  if (
+    typeof lineId !== "string" ||
+    lineIds.length !== 1 ||
+    lineId.toLowerCase() !== lineIds[0] ||
+    quantity !== "1" ||
+    (state !== "served" && state !== "unserved")
+  )
+    throw invalid("part");
+  return { lineId: lineIds[0], quantity, state };
+}
+
+async function splitDishPart(
+  tx: Transaction,
+  cfg: Parameters<typeof moveDishes>[1],
+  billId: string,
+  target: ReturnType<typeof dishMoveTarget>,
+  command: Parameters<typeof moveDishes>[5],
+  part: NonNullable<ReturnType<typeof readDishPart>>,
+): Promise<string> {
+  const { partyId, status } = await guardPathParty(tx, billId, command, {
+    bump: false,
+    guard: (inner, id, read, options) =>
+      guardReopenedBillParty(inner, id, read, { billId, ...options }),
+  });
+  refuseClosedBill(billId, status);
+  if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
+  const otherBill = "billId" in target ? target.billId : null;
+  if (otherBill === billId) throw new AppError("tab.transfer_self", { tabId: billId });
+  if (otherBill !== null) await requireBillOfParty(tx, partyId, otherBill);
+  if ("tableId" in target) await refuseTakenOff(tx, [target.tableId]);
+  const editing = otherBill === null ? [billId] : [billId, otherBill];
+  await requireBillEditors(
+    tx,
+    editing,
+    command.operatorId,
+    "tableId" in target
+      ? command.expectedEdits.filter((edit) => edit.billId === billId)
+      : command.expectedEdits,
+  );
+  const [line] = await tx
+    .select()
+    .from(workingOrderLines)
+    .where(
+      and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.id, part.lineId)),
+    );
+  if (line === undefined || (line.sentAt === null && line.groupId === null))
+    throw new AppError("tab.line_not_found", { tabId: billId, lineId: part.lineId });
+  if (line.setMenuRole !== null)
+    throw new AppError("set_menu.moves_with_set_menu", { dishName: line.name });
+  if (line.unitPrecision !== 0 || !line.countAsPortions || line.quantity < 2000)
+    throw new AppError("tab.transfer_quantity_invalid", {
+      tabId: billId,
+      lineNo: line.lineNo,
+      quantity: part.quantity,
+    });
+  const split = await splitLinesWithinOrder(
+    tx,
+    cfg,
+    billId,
+    [{ lineNo: line.lineNo, quantity: part.quantity }],
+    { splitExtras: true, portionState: part.state },
+  );
+  return split.get(line.id)!.id;
 }
 
 async function moveDishesToTable(

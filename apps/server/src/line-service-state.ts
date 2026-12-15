@@ -1,6 +1,12 @@
 import { eq, inArray } from "drizzle-orm";
 import { lineServiceCancellations, nowIso, workingOrderLines, type Transaction } from "@waitron/db";
-import { decimal, divideDecimal, multiplyDecimal } from "@waitron/shared";
+import {
+  AppError,
+  decimal,
+  divideDecimal,
+  multiplyDecimal,
+  thousandthsToDecimal,
+} from "@waitron/shared";
 
 function componentCancellation(
   quantity: number,
@@ -95,16 +101,21 @@ export async function readLineCancellations(
   return result;
 }
 
+export type PortionServiceState = "served" | "unserved";
+
 // The target row exists; the source still holds its pre-split quantity, in whole thousandths.
 export async function splitLineServiceState(
   tx: Transaction,
   sourceLineId: string,
   targetLineId: string,
   moved: number,
+  portionState?: PortionServiceState,
 ): Promise<void> {
   const [source] = await tx
     .select({
       quantity: workingOrderLines.quantity,
+      billId: workingOrderLines.workingOrderId,
+      lineNo: workingOrderLines.lineNo,
       served: workingOrderLines.servedQuantity,
       servedAt: workingOrderLines.servedAt,
       parentId: workingOrderLines.parentLineId,
@@ -137,14 +148,27 @@ export async function splitLineServiceState(
       componentCancellation(source!.quantity - moved, left.quantity, left.cancelled ?? 0) +
       componentCancellation(moved, right.quantity, right.cancelled ?? 0);
   }
-  const movedCancelled = Math.min(moved, cancelled);
+  const movedCancelled = portionState === undefined ? Math.min(moved, cancelled) : 0;
   const leftCancelled = cancelled - movedCancelled;
   const actual = serviceQuantities(source!.quantity, source!.served, cancelled);
+  if (
+    portionState !== undefined &&
+    source!.parentId === null &&
+    moved > (portionState === "served" ? actual.served : actual.remaining)
+  ) {
+    throw new AppError("tab.transfer_quantity_invalid", {
+      tabId: source!.billId,
+      lineNo: source!.lineNo,
+      quantity: thousandthsToDecimal(moved),
+    });
+  }
   const leftActive = source!.quantity - moved - leftCancelled;
   const movedActive = moved - movedCancelled;
-  // Serving stays with the source while it has active food; only the overflow moves.
-  const leftServed = Math.min(actual.served, leftActive);
-  const movedServed = actual.served - leftServed;
+  const movedServed =
+    portionState === "served"
+      ? Math.min(actual.served, movedActive)
+      : actual.served - Math.min(actual.served, leftActive);
+  const leftServed = actual.served - movedServed;
   const servedAt = source!.servedAt ?? nowIso();
   await tx
     .update(workingOrderLines)
@@ -160,7 +184,7 @@ export async function splitLineServiceState(
       servedAt: movedServed > 0 && movedServed === movedActive ? servedAt : null,
     })
     .where(eq(workingOrderLines.id, targetLineId));
-  if (cancellation !== undefined) {
+  if (cancellation !== undefined && portionState === undefined) {
     if (leftCancelled > 0) {
       await tx
         .update(lineServiceCancellations)

@@ -4,7 +4,7 @@ import { t } from "../i18n/t.js";
 import { unfolds } from "../state/sent-portions.js";
 import type { SentRow } from "../state/sent-sections.js";
 import { draftSplitChevron } from "./draft-row.js";
-import { OPEN_BORDER, OPEN_MARGIN, openPortionRowStyles, portionRowStyles } from "./row-text.js";
+import { OPEN_BORDER, OPEN_MARGIN, portionRowStyles } from "./row-text.js";
 
 /** The arrow changes which portions the list shows. The dish's row opens its sheet. */
 export function unfoldArrow(
@@ -84,8 +84,5 @@ export const sentUnfoldStyles = css`
   }
   .sent-portion {
     ${portionRowStyles}
-  }
-  .sent-portion[data-open] {
-    ${openPortionRowStyles}
   }
 `;

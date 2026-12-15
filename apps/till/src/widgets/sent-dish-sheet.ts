@@ -72,7 +72,7 @@ export type SentSheetAction =
 
 export interface SentSheetChoice {
   action: SentSheetAction;
-  act: () => void;
+  act: (event: Event) => void;
   /** The tap leads to another step of the same sheet rather than closing it. */
   keepOpen?: boolean;
 }

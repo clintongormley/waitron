@@ -256,6 +256,12 @@ export interface SplitSelection {
   wholeBillIds: string[];
   loose: { billId: string; lineIds: string[] }[];
 }
+export interface MoveDishPart {
+  lineId: string;
+  quantity: "1";
+  state: "served" | "unserved";
+}
+
 /** What a bill action sends of the party the till read the bill under: its revision and its id. Both
  * are left out for a bill of no party. */
 export interface BillRevisions {
@@ -895,6 +901,7 @@ export class FloorApi extends InvoiceDeliveryApi {
       otherPartyId?: string | null;
       expectedOtherPartyRevision?: number;
       closedZoneId?: string;
+      part?: MoveDishPart;
     },
     invoiceChoice?: MergeInvoiceChoice,
   ): Promise<{ billId: string; invoice?: TillSaleResult }> {

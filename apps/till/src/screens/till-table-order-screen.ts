@@ -30,7 +30,7 @@ import { type RetainedDraftCandidate } from "../state/draft-sync.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
-import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
+import type { EndedMeal, MealEndUnservedDish, MoveDishPart } from "../api/floor-api.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
@@ -174,6 +174,7 @@ export type SwitchBillDetail = {
 
 export type MoveDishesDetail = {
   lineIds: string[];
+  part?: MoveDishPart;
   toBillId: string | null;
   review?: () => void;
 } & ({ toTableId?: never } | { toTableId: string; prompt: object });
@@ -573,23 +574,10 @@ export class TillTableOrderScreen extends LitElement {
         if (needsModifierPicker(product)) screen.#viewScroll.requestPane("menu");
         screen.renderRoot.querySelector("till-menu-browser")?.pick(product);
       },
-      offerBillMove: (members) => {
-        if (
-          screen.party === null ||
-          screen.#shownBill?.status !== "open" ||
-          members.some(({ kind }) => kind === "cancelled_charged")
-        )
-          return;
-        const seen = new Map<string, string>();
-        for (const { row, quantity } of members) {
-          if (seen.has(row.lineId)) return;
-          seen.set(row.lineId, quantity);
-        }
-        const initial = () => screen.#moveDishes.exactPicks(seen);
-        return initial() === undefined
-          ? undefined
-          : () => screen.#actionWindow.chooseVerb("move-dishes", initial);
-      },
+      offerBillMove: (members) =>
+        screen.#moveDishes.offerBillMove(members, (initial) =>
+          screen.#actionWindow.chooseVerb("move-dishes", initial),
+        ),
       shownBill: () => screen.#shownBill,
       linesIndex: () => screen.#lookups.linesIndex(),
       liveProduct: (line) => screen.#lookups.liveProduct(line),

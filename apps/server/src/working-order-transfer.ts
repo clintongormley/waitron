@@ -37,7 +37,11 @@ import { refuseBelowAdvances } from "./bill-advances.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
-import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
+import {
+  splitLineServiceState,
+  readLineCancellations,
+  type PortionServiceState,
+} from "./line-service-state.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { grossLineTotal, extraQuantityFor } from "./order-line-quantities.js";
@@ -403,6 +407,7 @@ async function carveLines(
   opts: {
     splitExtras?: boolean;
     splitIntoUnits?: boolean;
+    portionState?: PortionServiceState;
     actorId?: string;
     deferTarget?: boolean;
     discounts?: DiscountMove;
@@ -592,7 +597,7 @@ async function carveLines(
         creditedTo: row.creditedTo,
         listUnitPriceGross: row.listUnitPriceGross,
       });
-      await splitLineServiceState(tx, row.id, splitRowId, movedThousandths);
+      await splitLineServiceState(tx, row.id, splitRowId, movedThousandths, opts.portionState);
       await tx
         .update(workingOrderLines)
         .set({
@@ -706,7 +711,7 @@ export async function splitLinesWithinOrder(
   cfg: TradingContext,
   orderId: string,
   splits: { lineNo: number; quantity: string }[],
-  opts: { splitExtras?: boolean } = {},
+  opts: { splitExtras?: boolean; portionState?: PortionServiceState } = {},
 ): Promise<Map<string, SplitRow>> {
   const { splitLines } = await carveOffLines(tx, cfg, orderId, orderId, splits, {
     ...opts,

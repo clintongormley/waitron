@@ -129,6 +129,38 @@ async function projection(billId: string) {
   });
 }
 
+it.each([
+  { state: "served", leftServed: 0, movedServed: 1000 },
+  { state: "unserved", leftServed: 1000, movedServed: 0 },
+] as const)(
+  "splits a $state portion with its extras and leaves cancellations in place",
+  async ({ state, leftServed, movedServed }) => {
+    const order = await fixture(4, 1, 1);
+    await inTx(venue, (tx) =>
+      splitLinesWithinOrder(
+        tx,
+        venue.cfg,
+        order.billId,
+        [{ lineNo: order.parent.lineNo, quantity: "1" }],
+        { splitExtras: true, portionState: state },
+      ),
+    );
+    expect(
+      (await projection(order.billId)).map(({ quantity, cancelled, served, ticket }) => ({
+        quantity,
+        cancelled,
+        served,
+        ticket,
+      })),
+    ).toEqual([
+      { quantity: 3000, cancelled: 1000, served: leftServed, ticket: 2000 },
+      { quantity: 6000, cancelled: 2000, served: 2 * leftServed, ticket: 4000 },
+      { quantity: 1000, cancelled: 0, served: movedServed, ticket: 1000 },
+      { quantity: 2000, cancelled: 0, served: 2 * movedServed, ticket: 2000 },
+    ]);
+  },
+);
+
 describe("financial splits with charged service cancellations", () => {
   it.each([
     { stage: "hold", state: "queued", fired: false },
