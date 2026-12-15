@@ -23,7 +23,7 @@ Expose refreshTableLines, loadTabLines, showGroups, retakePartyFromFloor, reread
 - Hold count at 1598. Latest bill read counter, amount invalidation and settled state at 1770, 2601–2607, 2837, 6275, 7120, 7879 and 8676. Keep the chosen read in the app. Reset at 8628–8639.
 
 
-**As built, 15 December 2026.** The reader reuses the app’s navigation host for the API, connection, order screen and current table. The app supplies its other private state and update calls through `ReadHost`. The app still updates shared read counters.
+**As built, 15 December 2026.** The reader reuses the app’s navigation host for the API, connection, tables, bills, draft sync, menu offers, visit and screen state. It also reads and sets the party and sets errors through that host. `ReadHost` supplies the remaining connections. The app still updates shared read counters.
 
 ## Prove each move
 

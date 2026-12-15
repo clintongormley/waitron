@@ -409,8 +409,9 @@ export class TillTableReads {
     ]);
   }
 
-  /** Only the latest read replaces the list. A caller choosing the bill itself passes
-   * `follow = false` so the app does not choose another bill during that read. */
+  /** An older reply can still return bills without replacing the list. Compare its
+   * `read` with {@link partyBillsRead} before relying on them. A caller choosing the
+   * bill itself passes `follow = false` to skip the app’s `followBillsRead`. */
   async loadPartyBills(
     balance?: BillBalance,
     follow = true,
