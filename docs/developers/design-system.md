@@ -1141,6 +1141,13 @@ with each displayed quantity. The styles size each row's `quantity` part to the 
 A row with a blank `quantity` drops its quantity column; set `keep-quantity-column` to keep it empty.
 Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
 `display-only` row marked `highlighted`, which keep their lifted colour.
+Set `--wt-dish-pick-row-indent` on the row to move its content in from the start by that length.
+A till list that groups set-menu dishes under their menu uses `apps/till/src/widgets/set-menu-pay-rows.ts`:
+`underSetMenus` gathers each menu's dish rows under one entry, `setMenuHeadingRow` draws the menu's
+bold row with its price and no count of one, and `setMenuDishAmount` gives a dish no amount when the
+menu covers it, else its supplement with a leading +. Include `setMenuPayRowStyles` and mark each dish
+row `data-set-menu-dish`: a dish's name moves one step in, past the tick mark's margin, or, in a list
+marked `data-set-menu-unmarked` that hides the mark, through `--wt-dish-pick-row-indent`.
 `wt-change` — `{ checked }`.
 
 `wt-combobox` sorts a copy of its options by the open-list label in the page's language

@@ -22,7 +22,13 @@ import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";
-import { coursePriceText } from "./set-menu-presentation.js";
+import {
+  setMenuDishAmount,
+  setMenuHeadingCount,
+  setMenuHeadingRow,
+  setMenuPayRowStyles,
+  underSetMenus,
+} from "./set-menu-pay-rows.js";
 
 export interface PayLine {
   lineNo: number;
@@ -47,6 +53,7 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 export const itemsPayStyles = css`
   ${dotPartStyles}
   ${dishPickQuantityStyles}
+  ${setMenuPayRowStyles}
 
   .items-question {
     margin: 0;
@@ -72,18 +79,6 @@ export const itemsPayStyles = css`
     padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + 1px);
     overflow-wrap: anywhere;
     text-wrap: balance;
-  }
-
-  wt-dish-pick-row[data-items-menu]::part(row) {
-    font-weight: var(--wt-font-weight-bold);
-  }
-
-  wt-dish-pick-row[data-items-menu-dish] {
-    --wt-dish-pick-row-surface: var(--wt-color-bg);
-  }
-
-  wt-dish-pick-row[data-items-menu-dish]::part(mark) {
-    margin-inline-end: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
   }
 
   [data-items-review] wt-dish-pick-row::part(row) {
@@ -225,16 +220,6 @@ export function itemsField(field: ItemsField): TemplateResult {
   const bill = review ? quote?.itemsBill : undefined;
   const rows = review ? { ...field, picks: reviewedPicks(lines, field.picks) } : field;
   const groups = payPortionGroups(lines);
-  const menuDishes = new Map<string, PayLine[][]>();
-  if (!review) {
-    for (const group of groups) {
-      const menu = group[0]!.setMenu;
-      if (menu === undefined) continue;
-      const dishes = menuDishes.get(menu.lineId) ?? [];
-      dishes.push(group);
-      menuDishes.set(menu.lineId, dishes);
-    }
-  }
   const counts = groups.flatMap((group) => {
     const line = group[0]!;
     if (!review) {
@@ -243,9 +228,7 @@ export function itemsField(field: ItemsField): TemplateResult {
         group.length > 1 ? group.length : pickableUnits(line),
       );
       const menu = line.setMenu;
-      return menu === undefined
-        ? [quantity]
-        : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
+      return menu === undefined ? [quantity] : [setMenuCount(quantity), setMenuHeadingCount(menu)];
     }
     const units =
       group.length > 1
@@ -274,22 +257,14 @@ export function itemsField(field: ItemsField): TemplateResult {
     </legend>
     ${
       bill === undefined || quote?.total === undefined
-        ? groups.map((group) => {
-            const menu = group[0]!.setMenu;
-            if (review || menu === undefined) return lineRow(group, rows);
-            const dishes = menuDishes.get(menu.lineId);
-            if (dishes === undefined) return nothing;
-            menuDishes.delete(menu.lineId);
-            return html`<wt-dish-pick-row
-                data-items-menu
-                .displayOnly=${true}
-                .keepQuantityColumn=${keepCounts}
-                .label=${menu.name}
-                .quantity=${setMenuCount(quantityText(menu.quantity))}
-                .amount=${money(menu.total)}
-              ></wt-dish-pick-row>
-              ${dishes.map((dish) => lineRow(dish, field, keepCounts))}`;
-          })
+        ? review
+          ? groups.map((group) => lineRow(group, rows))
+          : underSetMenus(groups).map((entry) =>
+              entry.kind === "line"
+                ? lineRow(entry.group, rows)
+                : html`${setMenuHeadingRow(entry.menu, { keepQuantityColumn: keepCounts })}
+                  ${entry.dishes.map((dish) => lineRow(dish, field, keepCounts))}`,
+            )
         : html`<till-set-menu-bill-view
             .courseNames=${field.courseNames ?? {}}
             .bill=${tableSetMenuBill(
@@ -375,7 +350,7 @@ function lineRow(
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
-    ?data-items-menu-dish=${!review && line.setMenu !== undefined}
+    ?data-set-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
     .keepQuantityColumn=${keepCount}
     .label=${line.name}
@@ -386,7 +361,7 @@ function lineRow(
         : free
           ? t("comp.free")
           : !review && line.setMenu !== undefined
-            ? coursePriceText({ amount: total, covered: true })
+            ? setMenuDishAmount(total)
             : money(total)
     }
     .checked=${units > 0}

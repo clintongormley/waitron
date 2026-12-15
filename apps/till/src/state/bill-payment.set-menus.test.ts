@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { BillSetMenuState } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
-import { itemsPayLines, payLines, payWindowRows } from "./bill-payment.js";
+import { itemsPayLines, payLines, payWindowRows, setMenuPayLines } from "./bill-payment.js";
 import { payPortionGroups } from "./items-paid.js";
 
 const row = (over: Partial<TabLine> & Pick<TabLine, "lineNo">): TabLine => ({
@@ -60,7 +60,7 @@ const menus = [
   }),
 ];
 
-it("Paid shows set menus and leaves out covered dishes at 0.00", () => {
+it("payLines given set menus keeps the menus' rows and leaves out covered dishes at 0.00", () => {
   const lines = [
     ...menus,
     row({ lineNo: 3, id: "soup", name: "Soup" }),
@@ -103,6 +103,31 @@ it("Paid shows set menus and leaves out covered dishes at 0.00", () => {
       total: "5.00",
       unitTotal: null,
     },
+  ]);
+});
+
+it("tags a covered dish and a supplement with their own set menu and keeps the menus' own rows", () => {
+  const lines = [
+    ...menus,
+    row({ lineNo: 3, id: "soup", name: "Soup" }),
+    row({ lineNo: 4, id: "sirloin", name: "Sirloin", unitPriceGross: "5.00" }),
+    row({ lineNo: 5, id: "beer", name: "Beer", unitPriceGross: "3.00" }),
+  ];
+  const tagged = setMenuPayLines(
+    lines,
+    (line) => line.name!,
+    state(placed("soup", "daily-1", 0), placed("sirloin", "special-1", 500)),
+  );
+  expect(tagged.map(({ name, total, setMenu }) => [name, total, setMenu])).toEqual([
+    ["Daily menu", "14.00", undefined],
+    ["Special menu", "20.00", undefined],
+    ["Soup", "0.00", { lineId: "daily-1", name: "Daily menu", total: "14.00", quantity: "1" }],
+    [
+      "Sirloin",
+      "5.00",
+      { lineId: "special-1", name: "Special menu", total: "20.00", quantity: "1" },
+    ],
+    ["Beer", "3.00", undefined],
   ]);
 });
 

@@ -148,6 +148,18 @@ test("a display-only row shows the dish with nothing to choose", async () => {
   expect(getComputedStyle(shown).backgroundColor).toBe("rgb(15, 25, 35)");
 });
 
+test("--wt-dish-pick-row-indent steps the row's start in by its length and leaves the end where it was", async () => {
+  const row = await mount(rowHtml);
+  const shown = row.shadowRoot!.querySelector(".row")!;
+  const before = getComputedStyle(shown);
+  const [start, end] = [parseFloat(before.paddingInlineStart), parseFloat(before.paddingInlineEnd)];
+  expect(start).toBeGreaterThan(0);
+  row.style.setProperty("--wt-dish-pick-row-indent", "17px");
+  const after = getComputedStyle(shown);
+  expect(parseFloat(after.paddingInlineStart)).toBeCloseTo(start + 17, 1);
+  expect(parseFloat(after.paddingInlineEnd)).toBeCloseTo(end, 1);
+});
+
 test("--wt-dish-pick-row-surface paints an unticked and a partly ticked row and leaves a fully ticked row lifted", async () => {
   const row = (await mount(rowHtml)) as HTMLElementTagNameMap["wt-dish-pick-row"];
   row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");

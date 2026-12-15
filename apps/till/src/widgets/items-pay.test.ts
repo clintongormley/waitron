@@ -231,7 +231,7 @@ it("A1913: draws a set menu and its dishes without a count of one, and a supplem
     { ...ham, lineNo: 1, lineId: "line-1", name: "Croquettes", quantity: "1", total: "40.00" },
   ]);
   const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-    "wt-dish-pick-row[data-items-menu]",
+    "wt-dish-pick-row[data-set-menu]",
   )!;
   expect([menuRow.quantity, menuRow.amount]).toEqual(["", money("20.00")]);
   expect([row(6).quantity, row(6).amount]).toEqual(["", ""]);
@@ -261,7 +261,7 @@ it("A1913: groups a set menu's dishes under its bold name, a step in on the page
     ]),
   );
   const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-    "wt-dish-pick-row[data-items-menu]",
+    "wt-dish-pick-row[data-set-menu]",
   )!;
   const field = menuRow.closest("fieldset")!;
   applyTokens(field);
@@ -272,7 +272,7 @@ it("A1913: groups a set menu's dishes under its bold name, a step in on the page
   field.append(probe);
   const rows = [menuRow, row(6), row(7), row(8), row(1)];
   await Promise.all(rows.map((row) => row.updateComplete));
-  expect(rows.map((shown) => shown.hasAttribute("data-items-menu-dish"))).toEqual([
+  expect(rows.map((shown) => shown.hasAttribute("data-set-menu-dish"))).toEqual([
     false,
     true,
     true,
@@ -315,7 +315,7 @@ it("A1913: a list of only set menus with no count draws no empty count column", 
     { ...ham, lineNo: 6, lineId: "line-6", name: "Soup", quantity: "1", setMenu: menu },
   ]);
   const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-    "wt-dish-pick-row[data-items-menu]",
+    "wt-dish-pick-row[data-set-menu]",
   )!;
   await Promise.all([menuRow.updateComplete, row(6).updateComplete]);
   for (const shown of [menuRow, row(6)]) {
@@ -338,7 +338,7 @@ it("A1913: keeps the count on a set menu folded above one", async () => {
     },
   ]);
   const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-    "wt-dish-pick-row[data-items-menu]",
+    "wt-dish-pick-row[data-set-menu]",
   )!;
   expect(menuRow.quantity).toBe("2");
 });

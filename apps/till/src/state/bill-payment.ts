@@ -432,7 +432,8 @@ export function refundOffered(payment: BillPaymentView, status: BillBalance["sta
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;
 }
 
-/** The remaining bill shows its set menus and the dishes that added a charge. */
+/** The bill's dishes, each total including its extras. Given `setMenus`, leaves out a set-menu dish
+ * that adds nothing. */
 export function payLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -483,6 +484,34 @@ export function payWindowRows(
     : itemsPayLines(lines, name, setMenus, discounts);
 }
 
+/** Every row of the bill, covered set-menu dishes too, each set-menu dish tagged with its menu's
+ * row and kept apart from its look-alikes. */
+export function setMenuPayLines(
+  lines: readonly TabLine[],
+  name: (line: TabLine) => string,
+  setMenus: BillSetMenuState | undefined,
+  keyOf = (line: TabLine) => tabLinePortionKey(line, lines),
+): PayLine[] {
+  const rows = payLines(lines, name, undefined, apartInSetMenus(setMenus, keyOf));
+  const rowOf = new Map(rows.map((row) => [row.lineId, row]));
+  const menuOf = new Map<string, NonNullable<PayLine["setMenu"]>>();
+  for (const { lineId, setMenuLineId } of setMenus?.dishes ?? []) {
+    const menu = rowOf.get(setMenuLineId);
+    if (menu !== undefined) menuOf.set(lineId, setMenuOfRow(menu));
+  }
+  return rows.map((row) => {
+    const setMenu = menuOf.get(row.lineId);
+    return setMenu === undefined ? row : { ...row, setMenu };
+  });
+}
+
+export const setMenuOfRow = ({
+  lineId,
+  name,
+  total,
+  quantity,
+}: PayLine): NonNullable<PayLine["setMenu"]> => ({ lineId, name, total, quantity });
+
 export function itemsPayLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -500,25 +529,9 @@ export function itemsPayLines(
       tabLineHeldDiscountIds(line, lines, discounts),
       compareDecimal(owedOn.get(line.id)!, decimal("0")) === 0,
     ]);
-  if (setMenus === undefined) return withOwed(payLines(lines, name, undefined, heldKey));
-  const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
-  const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
-  const keyOf = apartInSetMenus(setMenus, heldKey);
-  const rows = payLines(lines, name, undefined, keyOf);
-  for (const { lineId, name, total, quantity } of rows) {
-    if (!menus.has(lineId)) continue;
-    const menu = { lineId, name, total, quantity };
-    for (const dish of setMenus.dishes) {
-      if (dish.setMenuLineId === lineId) menuByDish.set(dish.lineId, menu);
-    }
-  }
+  const menus = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
   return withOwed(
-    rows
-      .filter(({ lineId }) => !menus.has(lineId))
-      .map((row) => {
-        const setMenu = menuByDish.get(row.lineId);
-        return setMenu === undefined ? row : { ...row, setMenu };
-      }),
+    setMenuPayLines(lines, name, setMenus, heldKey).filter(({ lineId }) => !menus.has(lineId)),
   );
 
   function withOwed(rows: PayLine[]): PayLine[] {

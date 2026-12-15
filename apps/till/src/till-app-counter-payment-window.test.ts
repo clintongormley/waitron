@@ -2325,9 +2325,14 @@ it.each(counterItemsPaidScenarios)(
       expect(paidScreen()?.extraLine).toBeNull();
     }
     const remaining = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")];
-    expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
-      method === "set menu" ? ["Daily menu", "", money("5.00")] : ["Beer", "1", money("5.00")],
-    ]);
+    expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual(
+      method === "set menu"
+        ? [
+            ["Daily menu", "", money("5.00")],
+            ["Beer", "", ""],
+          ]
+        : [["Beer", "1", money("5.00")]],
+    );
     if (method === "another till sends") {
       roundSent = true;
       await vi.advanceTimersByTimeAsync(15_000);
@@ -2583,7 +2588,8 @@ it.each(counterItemsPaidScenarios)(
       return;
     }
     if (method === "set menu") {
-      expect(remaining[0]?.querySelector('[slot="details"]')?.textContent).toBe("Beer");
+      expect(remaining[0]?.querySelector('[slot="details"]')).toBeNull();
+      expect(remaining[1]?.hasAttribute("data-set-menu-dish")).toBe(true);
     }
     if (noTicket) {
       expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);

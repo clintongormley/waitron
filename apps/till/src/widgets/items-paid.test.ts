@@ -1,9 +1,9 @@
 import { html, nothing, render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { billOf, line, money } from "../../test/bill-pay-app.js";
+import { billOf, line, money, tarta, vino } from "../../test/bill-pay-app.js";
 import { paidDishes } from "../state/items-paid.js";
-import { counterItemsPaid, itemsPaid } from "./items-paid.js";
+import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 
 it("groups matching paid and remaining portions, with the combined price of those left", () => {
   const host = document.createElement("div");
@@ -222,4 +222,91 @@ it("A1913: hides the count column when a set menu of one is all that is still ow
     false,
   ]);
   expect(daily.shadowRoot!.querySelector("#dish-quantity")!.hasAttribute("hidden")).toBe(true);
+});
+
+it("A2065: draws a set menu still owed as Items does, its dishes under it, covered with no amount and a supplement with +", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => {
+    render(nothing, host);
+    host.remove();
+  });
+  const setMenus = {
+    copies: [],
+    recorded: {},
+    exact: true,
+    setMenus: [{ lineId: "daily", copyId: "daily-copy", lineNo: 6 }],
+    dishes: [
+      { lineId: tarta.id, productId: "cake", place: 1 },
+      { lineId: vino.id, productId: "wine", place: 2 },
+    ].map((dish) => ({
+      ...dish,
+      setMenuLineId: "daily",
+      variantId: null,
+      priceCents: 0,
+      countsAsCourseId: "dessert",
+      movable: true,
+    })),
+  };
+  const result = itemsPaid(
+    {
+      amount: "40.00",
+      dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
+      tip: "0.00",
+      source: billOf({ setMenus }),
+      remaining: {
+        due: "66.00",
+        lines: [
+          { ...tarta, name: "Cake", unitPriceGross: "0.00" },
+          { ...vino, name: "Wine", unitPriceGross: "1.50" },
+          line({
+            id: "daily",
+            lineNo: 6,
+            productId: null,
+            name: "Daily menu",
+            unitPriceGross: "28.50",
+          }),
+          line({ id: "beer", lineNo: 7, name: "Beer", quantity: "12.000", unitPriceGross: "3.00" }),
+        ],
+      },
+    },
+    "Bill 2",
+  );
+  applyTokens(host);
+  host.style.inlineSize = "390px";
+  render(
+    html`<style>
+        ${itemsPaidStyles}</style
+      >${result.content}`,
+    host,
+  );
+  const rows = [...host.querySelectorAll("wt-dish-pick-row")];
+  expect(rows.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
+    ["Daily menu", "", money("28.50")],
+    ["Cake", "", ""],
+    ["Wine", "", `+${money("1.50")}`],
+    ["Beer", "12", money("36.00")],
+  ]);
+  await Promise.all(rows.map((row) => row.updateComplete));
+  const [menu, cake, wine, beer] = rows;
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2); font-weight: var(--wt-font-weight-bold); background: var(--wt-color-bg);";
+  host.append(probe);
+  const token = getComputedStyle(probe);
+  const step = probe.getBoundingClientRect().width;
+  expect(step).toBeGreaterThan(0);
+  const inner = (row: Element) => row.shadowRoot!.querySelector(".row")!;
+  const left = (row: Element) =>
+    row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
+  expect(getComputedStyle(inner(menu!)).fontWeight).toBe(token.fontWeight);
+  expect(getComputedStyle(inner(beer!)).fontWeight).not.toBe(token.fontWeight);
+  for (const dish of [cake!, wine!]) {
+    expect(dish.hasAttribute("data-set-menu-dish")).toBe(true);
+    expect(getComputedStyle(inner(dish)).backgroundColor).toBe(token.backgroundColor);
+    expect(left(dish)).toBeCloseTo(left(menu!) + step, 1);
+  }
+  expect(left(menu!)).toBeCloseTo(left(beer!), 1);
+  expect(menu!.hasAttribute("data-set-menu")).toBe(true);
+  expect(getComputedStyle(inner(beer!)).backgroundColor).not.toBe(token.backgroundColor);
 });
