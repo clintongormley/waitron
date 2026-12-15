@@ -256,8 +256,7 @@ export class SetupRecoveryCopy extends LitElement {
     ) {
       // With its stick pulled out, a file refused on the check page is dropped by the list the page
       // before draws; the refusal still says why.
-      const refused =
-        this.checkStep && changed.has("file") && this.file === undefined ? this.error : undefined;
+      const refused = changed.has("file") && this.file === undefined ? this.error : undefined;
       this.#invalidate();
       if (refused === "file" || refused === "unreadable") {
         this.error = refused;
