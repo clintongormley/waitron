@@ -145,7 +145,7 @@ export const tickListStyles = css`
     align-content: center;
   }
   .tick-list-full-size .tick-list-rows li:has(> small) + li {
-    margin-block-start: var(--wt-space-5);
+    margin-block-start: var(--wt-space-4);
   }
   .tick-list-full-size .tick-list-rows label {
     padding-block: 0;

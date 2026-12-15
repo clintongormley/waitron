@@ -407,7 +407,7 @@ function mountFullSizeRows(rows: Parameters<typeof tickListRows>[0]["rows"]) {
       </fieldset>`,
     host,
   );
-  const gap = Number.parseFloat(getComputedStyle(host).getPropertyValue("--wt-space-5"));
+  const gap = Number.parseFloat(getComputedStyle(host).getPropertyValue("--wt-space-4"));
   const items = [...host.querySelectorAll("li")].map((li) => li.getBoundingClientRect());
   return { gap, items };
 }
@@ -418,7 +418,7 @@ it("sets a full-size row with a reason or an error apart from the next row", () 
     { id: "off", label: "The old box is off.", required: true, error: "Confirm it is off." },
     { id: "alone", label: "Nobody else is restoring.", description: "Two invoices could clash." },
   ]);
-  expect(gap).toBe(24);
+  expect(gap).toBe(16);
   expect(items[1]!.top - items[0]!.bottom).toBeCloseTo(gap, 0);
   expect(items[2]!.top - items[1]!.bottom).toBeCloseTo(gap, 0);
 });

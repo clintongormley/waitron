@@ -1691,7 +1691,7 @@ listed** changes only visible choices that can be ticked. Keep the selection in 
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
 fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
 that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
-A full-size row with a reason or an error under it stands 24 px (`--wt-space-5`) above the next
+A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
 row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.
 A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
