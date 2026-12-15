@@ -731,6 +731,28 @@ test("shows the read failure in place of a no-matches message", async () => {
   expect(root.textContent).not.toContain("Nothing matches your search or filters.");
 });
 
+test.each([1, 12])(
+  "an unpaged table's failed-read panel over %i kept rows starts under the headings inside the frame",
+  async (count) => {
+    const kept = Array.from({ length: count }, (_, i) => ({
+      id: `r${i}`,
+      name: `Row ${i}`,
+      count: i,
+    }));
+    const el = await table({ rows: kept });
+    el.style.width = "390px";
+    const root = el.shadowRoot!;
+    const message = "Users from the last three business days could not be loaded from the box.";
+    el.readError = { message, retry: vi.fn() };
+    await el.updateComplete;
+    const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    const frame = root.querySelector(".scroll")!.getBoundingClientRect();
+    const headings = root.querySelector("thead")!.getBoundingClientRect();
+    expect(panel.top).toBeCloseTo(headings.bottom, 0);
+    expect(panel.bottom).toBeLessThanOrEqual(frame.bottom);
+  },
+);
+
 test("a table given no rows at all shows the default empty message", async () => {
   const el = (await mount("<wt-data-table></wt-data-table>")) as WtDataTable<Row>;
   el.columns = columns;
