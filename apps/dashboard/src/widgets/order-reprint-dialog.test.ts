@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -8,6 +8,7 @@ import { readDocumentPrinter, rememberDocumentPrinter } from "../document-printe
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
+import { dashboardQuery } from "../api/live-queries.js";
 import type {
   OfferedPrinter,
   OrderDeliveryAttempt,
@@ -57,6 +58,7 @@ afterEach(() => {
   localStorage.removeItem("waitron-dashboard-document-printer:receipt");
   localStorage.removeItem("waitron-dashboard-document-printer:invoice");
   setLocale("es-ES");
+  vi.useRealTimers();
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s", async (locale) => {
@@ -767,6 +769,7 @@ it.each([...locales, "ca-ES"] as const)(
   "shows the whole waiting sentence over the printer field's shape, inside the window (%s)",
   async (locale) => {
     setLocale(locale);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const api = {
       getOrderPrinters: vi.fn().mockReturnValue(new Promise(() => undefined)),
       liveData: new LiveData(),
@@ -775,10 +778,12 @@ it.each([...locales, "ca-ES"] as const)(
       api,
       row,
     });
-    await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
+    await vi.advanceTimersByTimeAsync(400);
+    expect(loadingShape(el)).toBeTruthy();
     const before = windowBox(el);
     const notice = () => loadingLine(el)!.querySelector("[data-stage=waiting]");
-    await vi.waitFor(() => expect(notice()).toBeTruthy(), { timeout: 9_000 });
+    await vi.advanceTimersByTimeAsync(4_700);
+    expect(notice()).toBeTruthy();
     expect(notice()!.textContent).toContain(readStateCopy(locale).waiting);
     const sentence = document.createRange();
     sentence.selectNodeContents(notice()!.querySelector("[role=status]")!);
@@ -796,7 +801,6 @@ it.each([...locales, "ca-ES"] as const)(
     expect(panel.right).toBeLessThan(windowBox(el).right);
     expect(windowBox(el).height).toBeCloseTo(before.height, 1);
   },
-  15_000,
 );
 
 it("frames the sentence that no printer is available, clear of Refresh printers", async () => {
@@ -1403,6 +1407,61 @@ describe("printing a full invoice", () => {
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("printer-1"));
     expect(api.getOrderPrinters).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["the bill", "getOrder", "succeeds"],
+    ["the bill", "getOrder", "fails"],
+    ["the receipt printers", "getOrderPrinters", "succeeds"],
+    ["the receipt printers", "getOrderPrinters", "fails"],
+  ] as const)(
+    "keeps Try again working until its one read of %s (%s) %s, while another window watches it too",
+    async (_, query, outcome) => {
+      const refused = { code: "server.internal" };
+      const detail = invoiceDetail([BAR_PRINTER], null);
+      const api = invoiceApi(detail);
+      const read = api[query].mockRejectedValue(refused);
+      const invoice = query === "getOrder";
+      const other = invoice
+        ? api.liveData.observe(dashboardQuery(api, query, [fullRow.id]), () => undefined)
+        : api.liveData.observe(dashboardQuery(api, query, []), () => undefined);
+      onTestFinished(() => other.unsubscribe());
+      const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+        api,
+        row: invoice ? fullRow : row,
+        mode: invoice ? "invoice" : "receipt",
+      });
+      await vi.waitFor(() => expect(retryButton(el)).not.toBeNull());
+      expect(read).toHaveBeenCalledTimes(1);
+      let settle!: () => void;
+      read.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          settle = () =>
+            outcome === "succeeds" ? resolve(invoice ? detail : [BAR_PRINTER]) : reject(refused);
+        }),
+      );
+      const retry = retryButton(el) as HTMLElementTagNameMap["wt-button"];
+      retry.focus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      expect(retry.isConnected).toBe(true);
+      expect(retry.loading).toBe(true);
+      expect(el.shadowRoot!.activeElement).toBe(retry);
+
+      settle();
+      await vi.waitFor(() => expect(retry.loading).toBe(false));
+      if (outcome === "succeeds") {
+        const heading = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("h2")!;
+        await vi.waitFor(() => expect(heading.matches(":focus")).toBe(true));
+        expect(chooser(el)?.value).toBe("printer-1");
+      } else {
+        await el.updateComplete;
+        expect(el.shadowRoot!.activeElement).toBe(retryButton(el));
+      }
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("keeps receipt mode on the receipt printers when the same dialog later prints an invoice and back", async () => {
     const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id));

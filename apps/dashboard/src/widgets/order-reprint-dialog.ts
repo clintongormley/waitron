@@ -132,8 +132,8 @@ export class OrderReprintDialog extends LitElement {
     if (this.row !== null && this.mode !== "choose") void this.#watchPrinters();
   }
 
-  /** An empty list is dropped so a fresh read draws its shapes rather than that there is no
-   * printer; a non-empty one stays usable until the read answers. */
+  /** An empty list is dropped so a fresh read draws its grey shape, not the no-printer sentence; a
+   * non-empty one stays usable until the read answers. */
   #watchPrinters(): Promise<void> {
     if (this.printers?.length === 0) this.printers = null;
     this.readFailure = null;
@@ -143,9 +143,11 @@ export class OrderReprintDialog extends LitElement {
       .catch(() => undefined);
   }
 
-  #rereadPrinters(): Promise<void> {
+  async #rereadPrinters(): Promise<void> {
     this.api.liveData.invalidate([{ type: "printers" }]);
-    return this.#watchPrinters();
+    await this.#watchPrinters();
+    // Another window's watch of the same query ends the one above at once, with the old failure.
+    await this.#queries.settled(this.row?.invoiceType === "F1" ? "getOrder" : "getOrderPrinters");
   }
 
   #watchInvoice(id: string): Promise<void> {
