@@ -3,7 +3,6 @@ import { repeat } from "lit/directives/repeat.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { type PrinterPaper, printerDetail } from "@waitron/ui";
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -135,7 +134,6 @@ interface PrinterListsProps<L extends PrinterList> {
 }
 
 export const profileEquipmentStyles = css`
-  ${emptyReadMessageStyles}
   @media (width > 768px) {
     wt-data-table[data-test="printer-assignments"]::part(printer-name-line) {
       display: flex;
@@ -194,10 +192,6 @@ export const profileEquipmentStyles = css`
   }
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
-  }
-  [data-test="no-profile-readers"] {
-    display: grid;
-    justify-items: center;
   }
   [data-test="printer-assignments"],
   [data-test="no-profile-readers"] {
@@ -387,10 +381,20 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
 
 export function renderEmptyProfileReaders(canOpen: boolean): TemplateResult {
   return html`<h2 class="equipment-heading">${t("device_profiles.card_readers")}</h2>
-    <div data-test="no-profile-readers">
-      ${emptyReadMessage(t("device_profiles.readers_empty"))}
-      ${canOpen ? html`<a href="/payments">${t("device_profiles.readers_empty_link")}</a>` : nothing}
-    </div>`;
+    <wt-data-table
+      data-test="no-profile-readers"
+      aria-label=${t("device_profiles.card_readers")}
+      .rows=${[]}
+      .columns=${[]}
+      .emptyMessage=${t("device_profiles.readers_empty")}
+      >${
+        canOpen
+          ? html`<a slot="empty-action" href="/payments"
+              >${t("device_profiles.readers_empty_link")}</a
+            >`
+          : nothing
+      }</wt-data-table
+    >`;
 }
 
 export function renderDeviceProfileReaders({

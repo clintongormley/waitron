@@ -4203,7 +4203,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     });
     await selectProfileTab(el, "equipment");
     expect(
-      el.shadowRoot!.querySelector("[data-test=no-profile-readers]")?.textContent?.trim(),
+      el
+        .shadowRoot!.querySelector("[data-test=no-profile-readers]")
+        ?.shadowRoot?.querySelector(".empty-read-message")
+        ?.textContent?.trim(),
     ).toBe(t("device_profiles.readers_empty"));
     expect(field(el, "profile-readers-default")).toBeNull();
   });
@@ -5469,7 +5472,9 @@ describe("the Printers and card readers tab draws each list the same way in ever
       onTestFinished(() => page.viewport(1280, 900));
       const el = await toEquipment(stubApi());
       const readers = () => el.shadowRoot!.querySelector("[data-test=no-profile-readers]");
-      await vi.waitFor(() => expect(readers()?.querySelector(".empty-read-message")).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(readers()?.shadowRoot?.querySelector(".empty-read-message")).toBeTruthy(),
+      );
       await vi.waitFor(() => expect(profileNoPrinters(el)).toBeInstanceOf(HTMLElement));
       const box = readers()!.getBoundingClientRect();
       const frame = profilePrinterTable(el)!.getBoundingClientRect();
@@ -5477,14 +5482,43 @@ describe("the Printers and card readers tab draws each list the same way in ever
       expect(box.width).toBeCloseTo(frame.width);
     });
 
-  it("says there are no card readers as the shared empty sentence, unframed like the switches", async () => {
-    const el = await toEquipment(stubApi());
-    const sentence = () =>
-      el.shadowRoot!.querySelector("[data-test=no-profile-readers] .empty-read-message");
-    await vi.waitFor(() => expect(sentence()).not.toBeNull());
-    expect(sentence()!.textContent!.trim()).toBe(t("device_profiles.readers_empty"));
-    const form = el.shadowRoot!.querySelector("[data-test=editor-form]")!;
-    for (let node = sentence(); node && node !== form; node = node.parentElement)
-      expect(getComputedStyle(node).borderTopWidth).toBe("0px");
-  });
+  for (const width of [1280, 390])
+    it(`frames no card readers like no printers, the Card readers link centred under the sentence (${width} px)`, async () => {
+      await page.viewport(width, 900);
+      onTestFinished(() => page.viewport(1280, 900));
+      const el = await toEquipment(stubApi());
+      el.canOpenReaders = true;
+      const readers = () => el.shadowRoot!.querySelector("[data-test=no-profile-readers]");
+      const sentence = () =>
+        readers()?.shadowRoot?.querySelector<HTMLElement>(".empty-read-message") ??
+        readers()?.querySelector<HTMLElement>(".empty-read-message") ??
+        null;
+      const link = () => readers()?.querySelector<HTMLElement>("a[href='/payments']") ?? null;
+      await vi.waitFor(() => expect(sentence()).toBeInstanceOf(HTMLElement));
+      await vi.waitFor(() => expect(link()).toBeInstanceOf(HTMLElement));
+      await vi.waitFor(() => expect(profileNoPrinters(el)).toBeInstanceOf(HTMLElement));
+      expect(sentence()!.textContent!.trim()).toBe(t("device_profiles.readers_empty"));
+      const frame = frameOf(sentence()!);
+      expect(frame).not.toBeNull();
+      const printers = frameOf(profileNoPrinters(el)!)!;
+      const look = (node: Element) => {
+        const style = getComputedStyle(node);
+        const { left, width } = node.getBoundingClientRect();
+        return {
+          border: style.borderTopWidth,
+          colour: style.borderTopColor,
+          radius: style.borderTopLeftRadius,
+          background: style.backgroundColor,
+          left: Math.round(left),
+          width: Math.round(width),
+        };
+      };
+      expect(look(frame!)).toEqual(look(printers));
+      within(sentence()!, frame!);
+      within(link()!, frame!);
+      const said = sentence()!.getBoundingClientRect();
+      const linked = link()!.getBoundingClientRect();
+      expect(linked.top).toBeGreaterThanOrEqual(said.bottom - 0.5);
+      expect(linked.left + linked.width / 2).toBeCloseTo(said.left + said.width / 2, 0);
+    });
 });
