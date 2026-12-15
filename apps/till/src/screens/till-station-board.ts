@@ -25,7 +25,7 @@ import {
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
-import { kitchenCards, thousandthsToMake } from "../state/kitchen-cards.js";
+import { kitchenCards, lateCards, thousandthsToMake } from "../state/kitchen-cards.js";
 import { stationWorkLabel } from "../widgets/dish-format.js";
 import { stationTabs, type StationTab, type TabStation } from "../widgets/station-tabs.js";
 
@@ -247,9 +247,10 @@ function renderDeviceStationBoards(
   const merged = stations.length > 1 && view.layout === "merged";
   const externalHeader = boardHeader !== undefined;
   const headingForColumns = merged ? mergedName(drawn) : selected.name;
-  const count = merged
-    ? drawn.reduce((total, station) => total + thousandthsToMake(kitchenCards(station.queue)), 0)
-    : 0;
+  const counted = merged || drawn.length === 1 ? drawn : [];
+  const cards = counted.flatMap(({ queue }) => kitchenCards(queue));
+  const count = thousandthsToMake(cards);
+  const late = merged ? 0 : lateCards(cards, now);
   return html`${
     boardHeader
       ? html`<div
@@ -257,7 +258,7 @@ function renderDeviceStationBoards(
         >
           ${kitchenDeviceHeader(
             boardHeader,
-            count > 0 ? stationWorkLabel(count) : "",
+            count > 0 || late > 0 ? stationWorkLabel(count, late) : "",
             merged ? nothing : stationToday(host, selected, "station-action", true),
           )}
         </div>`

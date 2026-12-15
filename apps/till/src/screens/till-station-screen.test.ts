@@ -1905,6 +1905,24 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   });
 
   describe("a station switched off on its own page (owner 2026-10-09)", () => {
+    it("keeps the work and late counts visible with only one drawable station", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-08-17T10:20:00.000Z"));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { el } = await mountDevice({
+        stations: [switchedOff("st-deli", "Deli", deliQueue)],
+      });
+      el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
+      await flush(el);
+
+      const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!;
+      expect(header.shadowRoot!.querySelector(".info")?.textContent?.trim()).toBe(
+        "2 dishes to make · 1 late",
+      );
+    });
+
     it("the Columns window: a station drawn while unavailable has only today's control in its header row", async () => {
       const { el } = await mountDevice({
         stations: [
