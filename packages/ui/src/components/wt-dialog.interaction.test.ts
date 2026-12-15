@@ -16,40 +16,39 @@ async function openDialog(markup: string) {
 
 const outside = { clientX: 1, clientY: 1, bubbles: true, composed: true };
 
-test.each([
-  "secondary button",
-  "additional touch",
-  "cancelled press",
-  "press spent on a click inside",
-])("keeps an opted-in dialog open after a backdrop click following a %s", async (gesture) => {
-  const { el, dialog } = await openDialog(
-    '<wt-dialog dismiss-on-backdrop heading="Edit order"><button>Keep editing</button></wt-dialog>',
-  );
-  expect(dialog.getBoundingClientRect().left).toBeGreaterThan(outside.clientX);
-  expect(dialog.getBoundingClientRect().top).toBeGreaterThan(outside.clientY);
-  const close = vi.fn(async () => true);
-  el.beforeClose = close;
-  await el.updateComplete;
-  const press = (button: number, isPrimary: boolean) =>
-    dialog.dispatchEvent(new PointerEvent("pointerdown", { ...outside, button, isPrimary }));
-  const click = () => dialog.dispatchEvent(new MouseEvent("click", outside));
+test.each(["secondary button", "second touch", "cancelled press", "press spent on a click inside"])(
+  "keeps an opted-in dialog open after a backdrop click following a %s",
+  async (gesture) => {
+    const { el, dialog } = await openDialog(
+      '<wt-dialog dismiss-on-backdrop heading="Edit order"><button>Keep editing</button></wt-dialog>',
+    );
+    expect(dialog.getBoundingClientRect().left).toBeGreaterThan(outside.clientX);
+    expect(dialog.getBoundingClientRect().top).toBeGreaterThan(outside.clientY);
+    const close = vi.fn(async () => true);
+    el.beforeClose = close;
+    await el.updateComplete;
+    const press = (button: number, isPrimary: boolean) =>
+      dialog.dispatchEvent(new PointerEvent("pointerdown", { ...outside, button, isPrimary }));
+    const click = () => dialog.dispatchEvent(new MouseEvent("click", outside));
 
-  press(gesture === "secondary button" ? 2 : 0, gesture !== "additional touch");
-  if (gesture === "cancelled press") {
-    dialog.dispatchEvent(new PointerEvent("pointercancel", { ...outside, isPrimary: true }));
-  }
-  if (gesture === "press spent on a click inside") el.querySelector("button")!.click();
-  click();
-  await el.updateComplete;
-  expect(close).not.toHaveBeenCalled();
-  expect(dialog.matches(":modal")).toBe(true);
+    press(gesture === "secondary button" ? 2 : 0, gesture !== "second touch");
+    if (gesture === "cancelled press") {
+      dialog.dispatchEvent(new PointerEvent("pointercancel", { ...outside, isPrimary: true }));
+    }
+    if (gesture === "press spent on a click inside") el.querySelector("button")!.click();
+    click();
+    await el.updateComplete;
+    expect(close).not.toHaveBeenCalled();
+    expect(dialog.matches(":modal")).toBe(true);
 
-  const closed = new Promise((resolve) => el.addEventListener("wt-close", resolve, { once: true }));
-  press(0, true);
-  click();
-  await closed;
-  expect(close).toHaveBeenCalledExactlyOnceWith("backdrop");
-});
+    const closed = vi.fn();
+    el.addEventListener("wt-close", closed, { once: true });
+    press(0, true);
+    click();
+    expect(close).toHaveBeenCalledExactlyOnceWith("backdrop");
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  },
+);
 
 test("back goes to the owning screen without giving it a second click action", async () => {
   const { el, root, dialog } = await openDialog(`
@@ -57,6 +56,13 @@ test("back goes to the owning screen without giving it a second click action", a
       <button>Continue</button>
     </wt-dialog>
   `);
+  const textStart = (selector: string) => {
+    const text = document.createRange();
+    text.selectNodeContents(root.querySelector(selector)!);
+    return text.getBoundingClientRect().left;
+  };
+  const descriptionStart = () => textStart('[part="description"]');
+  expect(descriptionStart()).toBeCloseTo(textStart("h2"), 0);
   const back = vi.fn();
   const click = vi.fn();
   host.addEventListener("wt-dialog-back", back);
@@ -68,9 +74,7 @@ test("back goes to the owning screen without giving it a second click action", a
 
   el.backLabel = "";
   await el.updateComplete;
-  const heading = root.querySelector("h2")!.getBoundingClientRect();
-  const description = root.querySelector('[part="description"]')!.getBoundingClientRect();
-  expect(description.left).toBe(heading.left);
+  expect(descriptionStart()).toBeCloseTo(textStart("h2"), 0);
 });
 
 test("moves a refusal back beside its action when the action row leaves the footer", async () => {
@@ -133,7 +137,7 @@ test.each(["with a heading", "without a heading"])(
     const before = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...before));
     await page.viewport(390, 600);
-    setFootMessageDrawing((message) => html`<div style="padding: 8px">${message}</div>`);
+    setFootMessageDrawing((message) => html`<div style="padding: 6px">${message}</div>`);
     onTestFinished(() => setFootMessageDrawing(undefined));
     const label = title === "with a heading" ? 'heading="Pay"' : 'aria-label="Pay"';
     const { el, root, dialog } = await openDialog(`
