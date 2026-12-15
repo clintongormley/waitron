@@ -634,21 +634,23 @@ export class WtInvoiceRecipientFields extends LitElement {
   #errors() {
     const identity = this.#identifierResult();
     const address = recipientAddressErrors(this.#value());
+    const taxNumber = this.identifierType === "tax-number";
     return {
       taxId:
         !identity.valid && identity.field === "taxId"
-          ? this.taxId.trim() === ""
-            ? this.labels.identifierRequired
-            : this.identifierType === "tax-number"
-              ? this.labels.taxIdInvalid
-              : this.labels.documentNumberInvalid
+          ? !taxNumber
+            ? this.labels.documentNumberInvalid
+            : this.taxId.trim() === ""
+              ? this.labels.identifierRequired
+              : this.labels.taxIdInvalid
           : "",
       identifierType:
         !identity.valid && identity.field === "identifierType"
           ? this.labels.documentTypeInvalid
           : "",
       identifierCountryCode:
-        !identity.valid && identity.field === "identifierCountryCode"
+        (!identity.valid && identity.field === "identifierCountryCode") ||
+        (!taxNumber && this.identifierCountryCode.trim() === "")
           ? this.labels.documentCountryRequired
           : "",
       countryCode: address.countryCode ? this.labels.countryRequired : "",

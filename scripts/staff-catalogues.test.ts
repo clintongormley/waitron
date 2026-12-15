@@ -106,7 +106,7 @@ const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
   /^device\.(join_|chooser\.|type\.|switch$)/,
   /^action\.(login|logout|back|cancel)$/,
-  /^form\.(name_required|fix_fields)$/,
+  /^form\.name_required$/,
   /^(equipment|profile|schedule|find_bill|department_transfer)\.open$/,
   /^(problem_report\.title|tab\.(floor|counter))$/,
   /^floor\.(menu_(bills_cash|device(_subtitle)?|time|you)|(cash|drawer|schedule|transfer)_subtitle|(all_)?zones)$/,

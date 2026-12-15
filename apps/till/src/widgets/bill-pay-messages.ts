@@ -1,4 +1,5 @@
-import { t } from "../i18n/t.js";
+import { bottomMessage } from "@waitron/ui";
+import { invalidFieldsMessage, t } from "../i18n/t.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
@@ -15,6 +16,12 @@ export interface PayMessageFacts {
   splitsOnScreen: boolean;
   checkTime: boolean;
 }
+
+const wayFields: Partial<Record<PayWay, Field>> = {
+  contribution: "amount",
+  items: "lines",
+  share: "people",
+};
 
 /** Where the Pay window puts a refusal: beside the field it names, or at the foot. */
 export class PayMessages {
@@ -38,20 +45,43 @@ export class PayMessages {
     return errors;
   }
 
-  bottom(): string {
+  bottom(refusalHasVisibleField = this.field() !== null): string {
     const { refusal } = this.#facts();
-    return refusal === null || this.field() !== null ? "" : this.#text(refusal);
+    if (refusal === null || refusalHasVisibleField) return "";
+    const field = this.field();
+    return field === null ? this.#text(refusal) : this.#message(field);
+  }
+
+  entryFeedback(entryFields: boolean, tipsEnabled: boolean): string {
+    const field = this.field();
+    if (field === "tendered") return this.bottom(entryFields);
+    if (field === "cardTip") return this.bottom(entryFields && tipsEnabled);
+    return this.bottom();
+  }
+
+  fullScreenFeedback(
+    errors: ReadonlyMap<Field, string>,
+    lateRefusal: string,
+    shown: { way: boolean; tip: boolean },
+  ) {
+    const { way, splitsOnScreen } = this.#facts();
+    const wayField = wayFields[way];
+    const fields: Field[] = [];
+    if (shown.way && wayField !== undefined && (wayField !== "people" || !splitsOnScreen))
+      fields.push(wayField);
+    if (shown.tip) fields.push("cardTip");
+
+    const summary = invalidFieldsMessage(fields.filter((field) => errors.has(field)).length);
+    const refused = this.field();
+    const message = this.bottom(refused !== null && fields.includes(refused)) || lateRefusal;
+    return { error: bottomMessage(summary, message), line: summary !== "" };
   }
 
   /** The confirmation's foot line, with the owner's words for a manager once Check again has left
    * the card payment unsettled. */
   confirmation(): string {
     const pressed = this.#facts().refusal?.checkedAgain === true;
-    const field = this.field();
-    return orManagerFinalises(
-      field === null ? this.bottom() : this.#message(field),
-      pressed ? "pressed" : null,
-    );
+    return orManagerFinalises(this.bottom(false), pressed ? "pressed" : null);
   }
 
   /** Cash shows only its own field, so any other refusal stays above the foot, in Cash's words for

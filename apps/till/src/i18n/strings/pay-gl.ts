@@ -151,7 +151,7 @@ export const galicianPay = {
   "bill_pay.items_question": "Toca os pratos que paga este comensal",
   "bill_pay.items_recipient_invalid":
     "Os datos do cliente para esta factura completa non son válidos.",
-  "bill_pay.items_required": "Escolle polo menos un prato",
+  "bill_pay.items_required": "Escolle polo menos un prato.",
   "bill_pay.items_review": "Pratos que se pagan",
   "bill_pay.items_select": "Escolle os pratos",
   "bill_pay.items_set_menu_dish":
@@ -250,11 +250,11 @@ export const galicianPay = {
   "bill_pay.taken_off_on": "Descontado en {number}",
   "bill_pay.taken_on_reader": "{amount} con tarxeta en {reader}",
   "bill_pay.tendered": "Efectivo recibido",
-  "bill_pay.tendered_invalid": "Introduce o efectivo recibido, como 50 ou 50,00",
+  "bill_pay.tendered_invalid": "Introduce o efectivo recibido, como 50 ou 50,00.",
   "bill_pay.tendered_short": "O importe é inferior ao total do pagamento.",
   "bill_pay.ticket_unread": "Rexistrouse o pagamento. Non se puido cargar o tícket.",
   "bill_pay.tip": "Propina",
-  "bill_pay.tip_invalid": "Introduce unha propina, como 2 ou 2,50, ou deixa o campo baleiro",
+  "bill_pay.tip_invalid": "Introduce unha propina, como 2 ou 2,50, ou deixa o campo baleiro.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
   "bill_pay.total": "Total",
