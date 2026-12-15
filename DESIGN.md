@@ -658,7 +658,9 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
     **Extras** heading (`Extras` / `Extras`);
   - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed, where a set menu
-    shows no count of one and keeps the empty count column;
+    is drawn as on Items Pay's list: the menu's name in bold with its price and no count of one,
+    keeping the empty count column, then each of its dishes one step in on the page's grey, a
+    covered dish with no amount and a supplement as `+€1.50`;
   - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
     its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
     Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
@@ -671,14 +673,14 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
   Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the extras on an
   ordinary set menu's bill, which show the name alone; the plain rows Items Pay's review shows
-  while its prices load, which put `1` before each set menu dish; Paid's supplement on a set menu
-  dish, listed as a dish of its own (`1 Vino €1.50`); receipts and invoices (`0,350 kg Pescado`,
-  an extra as `x2`); and the printed bill (A1913, #5993, #6011, #6069, #6079, #6091).
+  while its prices load, which put `1` before each set menu dish; receipts and invoices
+  (`0,350 kg Pescado`, an extra as `x2`); and the printed bill (A1913, #5993, #6011, #6069, #6079,
+  #6091, #6132).
 
   **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
   Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
-  #6091). Each screen's amounts keep the weight its own approved frame draws, or today's weight
-  where no frame shows it (watcher, 15 Dec 2026).
+  #6091; Paid's list A2065, #6132). Each screen's amounts keep the weight its own approved frame
+  draws, or today's weight where no frame shows it (watcher, 15 Dec 2026).
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
@@ -1105,7 +1107,7 @@ file alone is in `docs/superpowers/specs/`.
 ### The floor map's Key (till)
 
 - **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width, and once on All zones, in its own row above the cards. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While a notice sits over a room's map ("Can't reach the box", a refused booking move) the Key is not shown, an open one closes, and no table moves.
-- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours and every border under Borders. Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»).
+- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours, every border under Borders and, side by side under Icons, the jobs list's small grey icons: Held and Not sent («En espera», «Sin enviar») (owner, 9 Dec 2026, "Bare icon + key line"; frame `a2d`; #6029). Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»).
 - **Rows:** 44 px tall, words 14 px; a line runs the full width under each row, with none under a group's last row.
 - **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words.
 - **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The rings, rows and words, drawing `a2d`, approved 12 Dec 2026, built in #5888. The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built, none recorded from the owner ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
@@ -1209,11 +1211,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   counter's list, not halfway up the map (owner, 10 Dec; the counter's list, 13 Dec 2026, A2043). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
   "+€x" for a paid addition (owner, 11 Dec).
-- **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; not yet: one row per table in the jobs list):**
+- **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; one row per table in the jobs list, #6029):**
   `mockups/2026-12-09-one-alert-per-table/`
   `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone
   list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way, and the last drawings, 12 Dec, "Yes, the line goes": a room's page shows only that
-  room, with no "ready to hand over" line either. Set aside: `a2c`.
+  room, with no "ready to hand over" line either. `q6b`: a due booking on a table with another job
+  keeps its own row (owner, 14 Dec 2026, "Own row, Move button (Recommended)"). The list's heading is
+  Jobs, not `a2b`'s "Other jobs" (owner, 13 Dec 2026, A2043, #5974); `a1`'s room page without a
+  heading is still to be built (A1975). Rules: "Floor jobs list", below. Set aside: `a2c`, and
+  `till/aa`'s "Rows are jobs, not tables".
 - **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
   line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window
   and sheet). Spec: `2026-12-13-a2037-one-look-per-error-design.md`. Approved 13 Dec (Patterns,
@@ -1256,13 +1262,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
   its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`
   draw it, with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay
-  opens the bill"). Each set menu is read in Pay's Items list and Items review as `sm-ab` 3's
-  lines without the course word under each dish: the menu's name in bold with no count of one, its
-  dishes one step in on the page's grey under it, and a supplement as `+€1.50`. The list draws them
-  with `wt-dish-pick-row`. The review draws them with `till-set-menu-bill-view`, which adds `sm-ac`
+  opens the bill"). Each set menu is read in Pay's Items list, Items review and Paid's list of
+  dishes still owed as `sm-ab` 3's lines without the course word under each dish: the menu's name in
+  bold with no count of one, its dishes one step in on the page's grey under it, and a supplement as
+  `+€1.50`. The Items list and Paid draw them with `wt-dish-pick-row` through
+  `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them with
+  `till-set-menu-bill-view`, which adds `sm-ac`
   1's grey "still to order" row and draws the menu's price bold and a dish's price regular, as
-  `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913, #6091). Order shows no count of them (watcher,
-  14 Dec 2026, A1984, #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a.
+  `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913, #6091; Paid, A2065, #6132). Order
+  shows no count of them (watcher, 14 Dec 2026, A1984, #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a.
   Approved 27 Nov. Set aside: `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3
   and `sm-ac`; `sm-ad`.
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
@@ -1551,7 +1559,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The time step** (`h2g`, `h2h`): a choice opens it with the back arrow before the title (Pop-ups, sheets and dialogs, "A window's further step"). It shows the shift's label and the one time it changes, or both times under "Separate shift" / «Turno aparte» for a new shift; then "Worked would be …" and Why, as in the whole-day window. Send for approval also waits until every time shown is typed.
   - **Refusals:** a refusal about a time the step hides shows under the time it asks for: a new shift's clock-in after midnight, "A new shift can't start after midnight." / «Un turno nuevo no puede empezar después de medianoche.»; a time past the day after the work date, "A time can't be later than the day after the work date." / «Una hora no puede ser posterior al día siguiente a la jornada.»
   - **After sending:** Send for approval answers the till-use question. Its card leaves Check your times, its row and question leave My hours, the count on the person's row and on My hours drops by one, and the change shows on My hours as today's waiting card (`h4g`). A manager's refusal brings the question back with its card, row and count; approval keeps it answered, even when the approved times do not cover the till use (lane P read 8).
-- **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
+- **Floor jobs list (a frame only where one is named):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then, under the heading Jobs, the other jobs (taking an order,
   clearing a table); with All zones, the most urgent items by station across every zone, then Jobs;
   with one station
@@ -1566,6 +1574,26 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   one order, the most urgent kind first and the oldest first among late ones. On a till up to
   1,152 px wide, when a room shares its row with two or more counter cards, the jobs column
   narrows from 352 to about 304 px and a long title wraps. Owner, 12 Dec.
+  - **One row per table** (owner, 9 Dec 2026, "don't show multiple alerts for the same table"; frames
+    `a1`, `a1b`, `a2b`; #6029). Under Jobs a table, or a joined party once, has one row: its name,
+    then its most urgent job in the map's order. When several tables of a party share that job, the
+    one that has waited longest gives the minutes. Its other jobs that have an icon, Held and Not sent,
+    are small grey icons at the row's end, and the row is the same height with or without them. The row
+    names no guests, total, bill number, person or zone, with one zone chosen or All zones. A late or
+    forgotten row names its dish's course first ("Mains · Late 12 min"). A row's buttons sit under its
+    words. To collect stays its own section, by station; a table with dishes to collect also has a row
+    under Jobs when it has another job.
+  - **One exception:** a due booking on a table with another job keeps a row of its own, "Booking due
+    at 21:00" («Reserva a las 21:00») with Move the booking under it, below every other job, naming no
+    guest (owner, 14 Dec 2026; frame `q6b`).
+  - A long table name wraps inside a name column no wider than a third of the list; while it is
+    listed, every row's words start further right (no frame; kept as built by the watcher, 14 Dec 2026,
+    #6029).
+  - A table's row, its To collect row, its map table and its tray entry, tapped or held then **Open the
+    order**, open the signed-in person's unsent dishes whenever the table's row shows Not sent, as its
+    job or as its icon, at every width. A To collect row carries no Not sent mark. Kiosks and kitchen
+    displays open the table as usual (watcher, 14 Dec 2026, from the owner's 9 Dec "it shouldn't be
+    like using two different UIs"; not an owner decision; #6029).
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
