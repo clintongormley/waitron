@@ -2,11 +2,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
+import { encodeMasterKeyCode } from "@waitron/shared";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
 import type { SetupRestoreCheck } from "./screens/restore-check.js";
 import type { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { setLocale, t as say } from "./i18n/t.js";
+import { masterKeyFieldWords } from "./i18n/master-key-words.js";
 import { shellEn } from "./i18n/strings/shell.js";
 import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
 import { initial, venue } from "../test/first-setup-browser.js";
@@ -844,6 +846,133 @@ it("a send refused for a reason the page does not know says only that the reques
   await expect.poll(() => checkPage(app)).not.toBeNull();
   const check = checkPage(app)!;
   await expect.poll(() => checkBottom(check)).toBe("Request unsuccessful, please try again.");
+});
+
+const NAMED_KEY = "2026-11-02 · QZJV";
+const otherKeyField = (app: SetupApp) =>
+  checkPage(app)?.shadowRoot!.querySelector<LitElement & { value: string; error: string }>(
+    "[data-test=other-key]",
+  ) ?? null;
+
+it.each([
+  [
+    "names another master key",
+    { code: "promotion.break_glass_invalid", params: { keyName: NAMED_KEY } },
+    () => masterKeyFieldWords().wrongKey(NAMED_KEY),
+  ],
+  [
+    "names the key without saying which",
+    { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" } },
+    () => say("restore.check.master_key"),
+  ],
+])(
+  "a send whose refusal %s returns to the check page asking for that key at once, its words under the empty field",
+  async (_, refusal, line) => {
+    const { app, form, api } = await mountFileRestore();
+    api.restore.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+    await expect.poll(() => otherKeyField(app)).not.toBeNull();
+    const check = checkPage(app)!;
+    const root = check.shadowRoot!;
+    const field = otherKeyField(app)!;
+    await field.updateComplete;
+    expect(field.value).toBe("");
+    expect(field.error).toBe(line());
+    expect(await checkBottom(check)).toBe("1 field is not valid.");
+    expect(checkTicks(check)).toEqual([true, true, true]);
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    expect((app as unknown as { leave: LeaveController }).leave.coordinator.isDirty([check])).toBe(
+      false,
+    );
+    root.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await check.updateComplete;
+    await expect.poll(() => root.activeElement).toBe(field);
+    expect(root.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(true);
+    expect(api.restore).toHaveBeenCalledOnce();
+  },
+);
+
+it("the other master key asked for after a refused send is kept through a language change, and is not asked for again once entered and sent", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore
+    .mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { keyName: NAMED_KEY },
+    })
+    .mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+  await confirmCheckPage(form);
+  await expect.poll(() => otherKeyField(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  const key = encodeMasterKeyCode(new Uint8Array(16).fill(9));
+  await typeMasterKey(check, key);
+  await check.updateComplete;
+  const typed = otherKeyField(app)!.value;
+  expect(typed).not.toBe("");
+  setLocale("es-ES");
+  await app.updateComplete;
+  await check.updateComplete;
+  expect(checkPage(app)).toBe(check);
+  expect(otherKeyField(app)!.value).toBe(typed);
+  expect(otherKeyField(app)!.error).toBe("");
+  setLocale("en-GB");
+  await check.updateComplete;
+
+  // The box names yet another key at the clock steps: the first refusal's name does not return.
+  api.prepareRecovery.mockRejectedValueOnce({
+    code: "promotion.break_glass_invalid",
+    params: { keyName: "2026-12-02 · ZX4P" },
+  });
+  const restore = () => check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!;
+  restore().click();
+  const later = masterKeyFieldWords().wrongKey("2026-12-02 · ZX4P");
+  await expect.poll(() => otherKeyField(app)?.error).toBe(later);
+  restoreScreen(app)!.requestUpdate();
+  app.requestUpdate();
+  await app.updateComplete;
+  await check.updateComplete;
+  expect(otherKeyField(app)!.error).toBe(later);
+
+  await typeMasterKey(check, key);
+  await check.updateComplete;
+  restore().click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  expect(api.restore.mock.calls[1]![4]).toMatchObject({ nodeRecoverySecret: key });
+  await expect.poll(() => checkPage(app) !== null && checkPage(app) !== check).toBe(true);
+  const returned = checkPage(app)!;
+  await expect
+    .poll(() => checkBottom(returned))
+    .toBe("The box could not make the new invoice numbers.");
+  expect(otherKeyField(app)).toBeNull();
+});
+
+it("a send refused naming another master key asks for it only on the same backup's check page, and not after Back", async () => {
+  const { app, form, api } = await mountFileRestore();
+  const refusal = { code: "promotion.break_glass_invalid", params: { keyName: NAMED_KEY } };
+  api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+  await confirmCheckPage(form);
+  await expect.poll(() => otherKeyField(app)).not.toBeNull();
+  checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+  const reviewButton = () =>
+    restoreScreen(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=review]");
+  await expect.poll(reviewButton).not.toBeNull();
+  await restoreScreen(app)!.updateComplete;
+  expect(
+    restoreScreen(app)!.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!
+      .error,
+  ).toBe("");
+  await confirmCheckPage(restoreScreen(app)!);
+  expect(otherKeyField(app)).toBeNull();
+  api.previewRestore.mockImplementation(async () =>
+    structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "swapped-copy" }),
+  );
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  await expect.poll(() => checkPage(app)?.preview?.sourceId).toBe("swapped-copy");
+  const swapped = checkPage(app)!;
+  await swapped.updateComplete;
+  expect(otherKeyField(app)).toBeNull();
+  expect(checkTicks(swapped)).toEqual([false, false, false]);
+  expect(await checkBottom(swapped)).toBe(masterKeyFieldWords().wrongKey(NAMED_KEY));
 });
 
 it("a wrong master key returns to the page before with the field marked", async () => {

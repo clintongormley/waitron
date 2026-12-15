@@ -258,13 +258,15 @@ export class SetupRestoreCheck extends LitElement {
     return this.#askingKey && this.draft.otherKey === "";
   }
 
+  /** The other key's field opens with the refusal under it, so it counts before any press here. */
   #invalidCount(): number {
-    if (!this.feedback.attempted) return 0;
+    const key = Number(this.#keyMissing);
+    if (!this.feedback.attempted) return key;
     return (
+      key +
       this.#missingTicks.length +
       Number(this.#oldBoxMarked) +
-      Number(this.#oldBoxPrompt.successorInvalid) +
-      Number(this.#keyMissing)
+      Number(this.#oldBoxPrompt.successorInvalid)
     );
   }
 
@@ -289,19 +291,21 @@ export class SetupRestoreCheck extends LitElement {
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
     const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
-    const { ticks } = this.draft;
     if (!oldBoxGone) {
+      // The page stays editable while the box answers: any answer changed meanwhile, even back
+      // again, needs a new press.
+      const { draft } = this;
+      const unchanged = () => current() && this.draft === draft;
       this.checking = true;
       try {
-        await this.checkSource?.(binding.eventId, current);
+        await this.checkSource?.(binding.eventId, unchanged);
       } catch (cause) {
-        if (current()) this.#checkRefused(cause);
+        if (unchanged()) this.#checkRefused(cause);
         return;
       } finally {
         if (press === this.#press) this.checking = false;
       }
-      // The page stays editable while the box answers: a tick changed meanwhile needs a new press.
-      if (!current() || this.draft.ticks !== ticks || this.#keyMissing) return;
+      if (!unchanged()) return;
     }
     const otherKey = this.#askingKey ? this.draft.otherKey : "";
     const entry = createRecoveryEntry(preview, {
@@ -449,13 +453,14 @@ export class SetupRestoreCheck extends LitElement {
     if (preview === undefined) return nothing;
     if (!canRestore(preview)) return this.#cannotRestore(preview);
     if (this.entry) return this.#waiting(preview, this.entry);
+    const invalid = this.#invalidCount();
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()
         : this.feedback.shows("refusal")
           ? (this.errorMessage ?? null)
           : null,
-      invalidFieldsMessage(this.#invalidCount()),
+      invalidFieldsMessage(invalid),
     );
     return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
       <p>${t("restore.review.replaces")}</p>
@@ -468,10 +473,7 @@ export class SetupRestoreCheck extends LitElement {
         invalid: this.#oldBoxMarked,
         onChange: (checked) => this.#edit({ oldBoxGone: checked }),
       })}
-      ${this.#oldBoxPrompt.successorQuestion(() =>
-        // A new set stops a press whose old-box check is pending, as changing any other tick does.
-        this.#edit({ ticks: new Set(this.draft.ticks) }),
-      )}
+      ${this.#oldBoxPrompt.successorQuestion(() => this.#edit({}))}
       <wt-form-actions .error=${bottom}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button
@@ -479,6 +481,7 @@ export class SetupRestoreCheck extends LitElement {
         <wt-button
           variant="primary"
           data-test="restore"
+          ?disabled=${this.feedback.attempted && invalid > 0}
           ?loading=${this.checking}
           @click=${() => this.#pressRestore(preview)}
           >${t("restore.submit")}</wt-button

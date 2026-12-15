@@ -90,6 +90,7 @@ import { VENUE_SERVER_FIELDS } from "./server-fields.js";
 import { LocaleChangeController } from "./i18n/locale-controller.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
 import type { StringKey } from "./i18n/strings.js";
+import { refusedKeyName } from "./i18n/master-key-words.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
   diskFullKey,
@@ -1242,6 +1243,8 @@ export class SetupApp extends LitElement {
   /** Set from `restore.stream_source_live`/`restore.stream_source_unchecked` on the archive path. */
   @state() private restoreLiveSince?: string;
   @state() private restoreLiveUnknown = false;
+  /** Set when a refused send asked for another master key, naming it if it could. */
+  @state() private restoreOtherKey?: { keyName?: string };
   /** Handed back to the archive screen with a refusal, so the owner's entries are kept. */
   @state() private restoreRequest?: KeptRestoreRequest;
   #archiveRestoreAttempt = 0;
@@ -1614,6 +1617,7 @@ export class SetupApp extends LitElement {
     // An answer belongs to the copy it was given for; leaving the screen may mean another source.
     this.restoreLiveSince = undefined;
     this.restoreLiveUnknown = false;
+    this.restoreOtherKey = undefined;
     this.restoreRequest = undefined;
     this.bucketRestoreError = undefined;
     this.bucketInvalidField = undefined;
@@ -2425,6 +2429,7 @@ export class SetupApp extends LitElement {
       this.screen === "provisioning";
     this.restoreError = undefined;
     this.restoreInvalidField = undefined;
+    this.restoreOtherKey = undefined;
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
@@ -2463,6 +2468,8 @@ export class SetupApp extends LitElement {
         this.restoreLiveUnknown = live.liveUnknown;
       } else {
         this.restoreInvalidField = restoreRefusedField(code, params, request);
+        if (this.restoreInvalidField === "nodeRecoverySecret")
+          this.restoreOtherKey = { keyName: refusedKeyName({ code, params }) };
         this.restoreError =
           restoreRefusalWords(
             error,
@@ -3241,6 +3248,7 @@ export class SetupApp extends LitElement {
           .invalidField=${this.restoreInvalidField}
           .liveSince=${this.restoreLiveSince}
           .liveUnknown=${this.restoreLiveUnknown}
+          .otherKey=${this.restoreOtherKey}
           .request=${this.restoreRequest}
         ></setup-restore-screen>`;
       case "restore-bucket":

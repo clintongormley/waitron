@@ -165,7 +165,7 @@ describe("SetupRestoreScreen", () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
     await fill(el, { file: true, masterKey: true });
     q(el, "[data-test=review]")!.click();
-    await expect.poll(() => bottomOf(el)).toBe("Couldn't review this backup.");
+    await expect.poll(() => bottomOf(el)).toBe("Request unsuccessful, please try again.");
     expect(checkOf(el)).toBeNull();
     expect(fieldMessages(el)).toEqual([]);
   });
@@ -182,7 +182,7 @@ describe("SetupRestoreScreen", () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
       await fill(el, { file: true, masterKey: true });
       q(el, "[data-test=review]")!.click();
-      await expect.poll(() => bottomOf(el)).toBe("Couldn't review this backup.");
+      await expect.poll(() => bottomOf(el)).toBe("Request unsuccessful, please try again.");
       expect(q(el, "[data-test=old-box-heading]")).toBeNull();
       expect(checkOf(el)).toBeNull();
     },
@@ -1098,6 +1098,83 @@ describe("the backup file's check page", () => {
       await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("late-copy"));
       await settle();
       expect(checkRecoverySource).not.toHaveBeenCalled();
+    },
+  );
+
+  const FILE_REFUSALS = [
+    [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
+    [{ code: "restore.drive_file_unreadable", params: {} }, "The backup file could not be read. "],
+  ] as const;
+  it.each([
+    ...FILE_REFUSALS.map((refusal) => ["when the box copies it", ...refusal] as const),
+    ...FILE_REFUSALS.map((refusal) => ["by the clock steps", ...refusal] as const),
+  ])(
+    "a drive file refused %s for the countdown, the old box confirmed off, goes back to the list and says so under it (%o)",
+    async (when, refusal, line) => {
+      const { el, requests, stageRecovery, checkRecoverySource, prepareRecovery } =
+        await mountFile();
+      checkRecoverySource.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+      await review(el);
+      await tickAll(el);
+      inCheck(el, "[data-test=restore]")!.click();
+      await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
+      const copies = when === "when the box copies it";
+      if (copies) stageRecovery.mockRejectedValueOnce(refusal);
+      else prepareRecovery.mockRejectedValueOnce(refusal);
+      const refusals: unknown[] = [];
+      copyOf(el).addEventListener("preview-refusal", (event) =>
+        refusals.push((event as CustomEvent<{ field?: string }>).detail.field),
+      );
+      inCheck(el, "[data-test=old-box-gone]")!.click();
+      await checkOf(el)!.updateComplete;
+      inCheck(el, "[data-test=restore]")!.click();
+      await vi.waitFor(() => expect(checkOf(el)).toBeNull());
+      await settle();
+      expect(words(q(el, "h1"))).toBe("Restore from backup");
+      expect(filePicker(el).file).toEqual(BACKUP);
+      expect(filePicker(el).error).toBe("The backup file was not accepted.");
+      expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+      expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
+      expect(refusals.at(-1)).toBe("file");
+      expect(checkRecoverySource).toHaveBeenCalledOnce();
+      expect(stageRecovery).toHaveBeenCalledTimes(2);
+      expect(prepareRecovery).toHaveBeenCalledTimes(copies ? 0 : 1);
+      expect(requests).toEqual([]);
+    },
+  );
+
+  it.each(["a tick", "the replacement's tick"])(
+    "%s taken off while the file uploads sends no old-box check for it, and Restore works again once it is back",
+    async (which) => {
+      const { el, requests, previewRestore, stageRecovery, checkRecoverySource } =
+        await mountFile();
+      const successorNodeId = "b1111111-0000-4000-8000-000000000002";
+      previewRestore.mockResolvedValueOnce({ ...RESTORABLE_PREVIEW, successorNodeId });
+      const upload = held<{ stagedId: string }>();
+      stageRecovery.mockImplementationOnce(() => upload.promise);
+      await review(el);
+      await tickAll(el);
+      inCheck(el, "[data-test=successor-gone]")!.click();
+      await checkOf(el)!.updateComplete;
+      const restore = () => inCheck<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")!;
+      restore().click();
+      await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledOnce());
+      const changed = which === "a tick" ? "#restore-before-newer" : "[data-test=successor-gone]";
+      inCheck(el, changed)!.click();
+      await checkOf(el)!.updateComplete;
+      upload.resolve({ stagedId: "late-copy" });
+      await vi.waitFor(() => expect(restore().loading).toBe(false));
+      await settle();
+      expect(checkRecoverySource).not.toHaveBeenCalled();
+      expect(words(inCheck(el, "h1"))).toBe("Restore this backup?");
+      const actions = inCheck<HTMLElement & { error: string }>(el, "wt-form-actions")!;
+      expect(actions.error).toBe("1 field is not valid.");
+      inCheck(el, changed)!.click();
+      await checkOf(el)!.updateComplete;
+      expect(actions.error).toBe("");
+      restore().click();
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      expect(checkRecoverySource).toHaveBeenCalledOnce();
     },
   );
 

@@ -138,9 +138,19 @@ The box first checks whether the old box still writes to its backup location (th
 tell, the page says "The old box may still be working": tick "The old box is switched off for good."
 once that is true, and choose **Restore backup** again (the same file's "the top-level answer is true
 only after the box asked and the old-box tick was ticked" and "a check the box could not make asks
-the old-box question too"). A tick taken off while the box is checking stops that press, even if it is
-put back: choose **Restore backup** again (the same file's "a tick withdrawn and put back while the
-old box is checked needs a new press").
+the old-box question too"). A tick taken off, or the other master key changed, while the box copies the file or is
+checking stops that press, even if it is put back: choose **Restore backup** again (the same file's
+"a tick withdrawn and put back while the old box is checked needs a new press" and "the other master
+key changed while the old box is checked needs a new press, which sends the new key"). After a press
+that marks something, **Restore backup** stays grey until each marked tick and key is given (the same
+file's "Restore works before the first press, is greyed after a press that fails, and works again
+once every answer is given").
+
+When the box cannot use or read the file after **Restore backup** is pressed, the page goes back to
+choosing the file, with "The backup file was not accepted." under the list, and restores nothing
+(`restore-screen.test.ts`, "a drive file %o refused while the box copies it at Restore goes back to
+the list and says so under it" and "a drive file refused %s for the countdown, the old box confirmed
+off, goes back to the list and says so under it (%o)").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts
 the restore when the box has chosen the new series. It has no **Proceed**, **Clear** or **Edit these
@@ -159,7 +169,10 @@ still the same backup (`apps/setup/src/setup-app-recover.test.ts`, "a send refus
 returns to the check page with its words" and "a send refused because the file changed opens the
 swapped backup's check page with no ticks"). The replacement box's tick is asked for again at every
 review (the same file's "a send refused because a replacement %s was not confirmed off
-returns to the check page with the question, unanswered at every review").
+returns to the check page with the question, unanswered at every review"). When the refusal is about
+another master key, the same backup's page opens with that key's empty field and the refusal under
+it (the same file's "a send whose refusal %s returns to the check page asking for that key at once,
+its words under the empty field").
 
 ### From your backup location or Waitron Cloud
 

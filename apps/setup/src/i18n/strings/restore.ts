@@ -56,7 +56,6 @@ export const restoreEn = {
   "restore.wait.cancel": "Cancel",
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_file_error": "The backup file was not accepted.",
-  "restore.preview_failed": "Couldn't review this backup.",
   "restore.heading": "Restore from backup",
   "restore.replace_warning": "Restoring replaces the database already on this box.",
   "restore.cloud_restore": "Restore from Waitron Cloud",
@@ -256,7 +255,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_no_master_key":
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   "restore.preview_file_error": "No se ha aceptado el archivo de copia de seguridad.",
-  "restore.preview_failed": "No se ha podido revisar esta copia.",
   "restore.heading": "Restaurar desde una copia de seguridad",
   "restore.replace_warning":
     "La restauración sustituye la base de datos que ya está en este servidor.",
@@ -460,7 +458,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.wait.cancel": "Cancel·la",
   "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
   "restore.preview_file_error": "No s’ha acceptat el fitxer de còpia de seguretat.",
-  "restore.preview_failed": "No s’ha pogut revisar aquesta còpia.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
   "restore.replace_warning":
     "La restauració substitueix la base de dades que ja hi ha al servidor.",
@@ -621,7 +618,6 @@ export const restoreValencia = {
   "restore.allocation_download": "Guarda la sol·licitud",
   "restore.preview_no_master_key": "Esta còpia no té clau mestra i no es pot restaurar.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
-  "restore.preview_failed": "No s’ha pogut revisar esta còpia.",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",
   "restore.drive.none_found":

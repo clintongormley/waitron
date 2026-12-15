@@ -156,6 +156,52 @@ it("pressing Restore with nothing ticked marks each tick and counts them", async
   expect(await bottomOf(el)).toBe("2 fields are not valid.");
 });
 
+const restoreDisabled = (el: SetupRestoreCheck) =>
+  q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!.disabled;
+
+it("Restore works before the first press, is greyed after a press that fails, and works again once every answer is given", async () => {
+  const prepare = fakeBox();
+  const checkSource = vi
+    .fn<(eventId: string) => Promise<void>>()
+    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked" })
+    .mockResolvedValue(undefined);
+  const { el } = await mount({
+    prepare,
+    checkSource,
+    otherKey: {},
+    preview: preview({ successorNodeId: null }),
+  });
+  const confirmed = confirmations(el);
+  expect(restoreDisabled(el)).toBe(false);
+  await press(el, "restore");
+  expect(await bottomOf(el)).toBe("5 fields are not valid.");
+  expect(restoreDisabled(el)).toBe(true);
+  for (const id of TICKS) {
+    tick(el, id).click();
+    await el.updateComplete;
+    expect(restoreDisabled(el)).toBe(true);
+  }
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  expect(restoreDisabled(el)).toBe(true);
+  q(el, "[data-test=successor-gone]")!.click();
+  await el.updateComplete;
+  expect(restoreDisabled(el)).toBe(false);
+
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=old-box-gone]")).not.toBeNull());
+  expect(restoreDisabled(el)).toBe(false);
+  await press(el, "restore");
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
+  expect(restoreDisabled(el)).toBe(true);
+  expect(checkSource).toHaveBeenCalledOnce();
+  q(el, "[data-test=old-box-gone]")!.click();
+  await el.updateComplete;
+  expect(restoreDisabled(el)).toBe(false);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+});
+
 it("a backup the box cannot use offers only another backup", async () => {
   const { el } = await mount({ preview: preview({ fiscalSelection: undefined }) });
   expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
@@ -203,8 +249,11 @@ it("shows the other master key the box asked for, and counts it while empty", as
   expect(heading).toEqual(["This backup needs another master key", "Before you restore"]);
   const field = q<HTMLElement & { error: string }>(el, "wt-master-key-input")!;
   expect(field.error).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
+  expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
   expect(await bottomOf(el)).toBe("1 field is not valid.");
+  expect(restoreDisabled(el)).toBe(true);
 });
 
 it("a Cloud check page never asks for another master key", async () => {
@@ -571,7 +620,7 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]")));
   const sent = prepare.mock.calls.length;
-  await press(el, "restore");
+  expect(restoreDisabled(el)).toBe(true);
   expect(await bottomOf(el)).toBe("1 field is not valid.");
   expect(prepare).toHaveBeenCalledTimes(sent);
   expect(confirmed).toEqual([]);
@@ -582,6 +631,7 @@ it("asks for the other master key after the box refused this one", async () => {
   await typeMasterKey(el, OTHER_KEY);
   await el.updateComplete;
   expect(await bottomOf(el)).toBe("");
+  expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
   await vi.waitFor(() =>
     expect(q<HTMLElement & { error: string }>(el, "wt-master-key-input")?.error).toBe(
@@ -723,6 +773,77 @@ it("the other master key cleared while the old box is checked stops the press", 
   expect(await bottomOf(el)).toBe("1 field is not valid.");
 });
 
+it("the other master key changed while the old box is checked needs a new press, which sends the new key", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el } = await mount({ prepare, checkSource, otherKey: {}, kept: true });
+  const confirmed = confirmations(el);
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  await press(el, "restore");
+  const newKey = encodeMasterKeyCode(new Uint8Array(16).fill(11));
+  await typeMasterKey(el, newKey);
+  await el.updateComplete;
+  answer();
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+  expect(await bottomOf(el)).toBe("");
+
+  checkSource.mockResolvedValue(undefined);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(new Set(prepare.mock.calls.map(([request]) => request.nodeRecoverySecret))).toEqual(
+    new Set([newKey]),
+  );
+});
+
+it.each(["a tick", "the replacement's tick", "the other master key"])(
+  "tells the old-box check its press has ended once %s changes, and shows no refusal for it",
+  async (which) => {
+    let refuse!: (cause: unknown) => void;
+    let pressCurrent!: () => boolean;
+    const checkSource = (_: string, current: () => boolean) => {
+      pressCurrent = current;
+      return new Promise<void>((_, reject) => (refuse = reject));
+    };
+    const { el, prepare } = await mount({
+      checkSource,
+      otherKey: {},
+      kept: true,
+      preview: preview({ successorNodeId: null }),
+    });
+    await typeMasterKey(el, OTHER_KEY);
+    q(el, "[data-test=successor-gone]")!.click();
+    await press(el, "restore");
+    expect(pressCurrent()).toBe(true);
+    const change = async () => {
+      if (which === "the other master key")
+        await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(11)));
+      else
+        q(el, which === "a tick" ? "#restore-before-alone" : "[data-test=successor-gone]")!.click();
+      await el.updateComplete;
+    };
+    await change();
+    expect(pressCurrent()).toBe(false);
+    if (which !== "the other master key") await change();
+    expect(pressCurrent()).toBe(false);
+    refuse(new Error("the press ended"));
+    await vi.waitFor(() =>
+      expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+    );
+    expect(await bottomOf(el)).toBe("");
+    expect(entryOf(el)).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);
+
 it("a draft discarded while the old box is checked stops the press, and nothing is sent", async () => {
   let answer!: () => void;
   const checkSource = vi.fn<(eventId: string) => Promise<void>>(
@@ -766,6 +887,8 @@ it("Cancel keeps the other master key, so Restore again uses it", async () => {
   )!;
   await field.updateComplete;
   expect(field.value).not.toBe("");
+  expect(restoreDisabled(el)).toBe(false);
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=restore]")));
   const sent = prepare.mock.calls.length;
   await press(el, "restore");
   await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
@@ -837,10 +960,9 @@ it.each([
     await press(el, "restore");
     expect(await bottomOf(el)).toBe("4 fields are not valid.");
     await tickAll(el);
-    await press(el, "restore");
     expect(await bottomOf(el)).toBe("1 field is not valid.");
     expect(successorTick(el).getAttribute("aria-invalid")).toBe("true");
-    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(successorTick(el)));
+    await press(el, "restore");
     expect(checkSource).not.toHaveBeenCalled();
     expect(prepare).not.toHaveBeenCalled();
     expect(confirmed).toEqual([]);
@@ -919,6 +1041,7 @@ it("another review forgets the replacement's answer and its mark, and keeps the 
   await tickAll(el);
   await press(el, "restore");
   expect(errorUnder(successorTick(el))).toBe(t("successor.problem"));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(successorTick(el)));
   successorTick(el).click();
   await el.updateComplete;
   el.preview = preview({ successorNodeId: SUCCESSOR });

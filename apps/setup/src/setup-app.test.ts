@@ -5231,7 +5231,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     expect(messageUnder(screen, "master-key")).toBe("");
   });
 
-  it("a backup file whose send is refused naming the copy's current master key returns to the check page with those words, and the next Restore asks for that key and sends it as nodeRecoverySecret beside the file's key", async () => {
+  it("a backup file whose send is refused naming the copy's current master key returns to the check page asking for that key at once, and sends it as nodeRecoverySecret beside the file's key", async () => {
     const fileKey = MASTER_KEY;
     const copyKey = REVIEWED_CREDENTIALS.nodeRecoverySecret;
     const named = "Wrong master key. The expected key is dated 2026-11-02 · QZJV.";
@@ -5244,22 +5244,18 @@ describe("restoring a backup file whose old server may still be running", () => 
       .fn()
       .mockRejectedValueOnce(namedRefusal)
       .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
-    const { el, form, prepareRecovery } = await fileRestoreApp(restore, fileKey);
+    const { el, form } = await fileRestoreApp(restore, fileKey);
     await confirmCheckPage(form);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
     expect(restore.mock.calls[0]![4].nodeRecoverySecret).toBe(fileKey);
     const check = await returnedCheckPage(el, form);
     const root = check.shadowRoot!;
-    expect(await bottomOf(check)).toBe(named);
-    expect(root.querySelector("[data-test=other-key]")).toBeNull();
+    expect(await bottomOf(check)).toBe("1 field is not valid.");
     expect(
       el
         .shadowRoot!.querySelector("[data-test=screen-restore]")!
         .shadowRoot!.querySelector("[data-test=master-key]"),
     ).toBeNull();
-    prepareRecovery.mockRejectedValueOnce(namedRefusal);
-    root.querySelector<HTMLElement>("[data-test=restore]")!.click();
-    await vi.waitFor(() => expect(root.querySelector("[data-test=other-key]")).not.toBeNull());
     const secondKey = root.querySelector<LitElement>("[data-test=other-key]")!;
     await secondKey.updateComplete;
     const secondField = secondKey.shadowRoot!.querySelector<LitElement & { error: string }>(
@@ -7421,8 +7417,8 @@ describe("a recovery request refused because another setup holds the server", ()
     expect(screenField.error).toBe("");
   });
   it.each([
-    ["archive", "preview", "Couldn't review this backup."],
-    ["cloud", "preview", "Couldn't review this backup."],
+    ["archive", "preview", "Request unsuccessful, please try again."],
+    ["cloud", "preview", "Request unsuccessful, please try again."],
     ["archive", "stage", "Request unsuccessful, please try again."],
     ["bucket", "preparation", "Could not complete this step."],
   ] as const)(

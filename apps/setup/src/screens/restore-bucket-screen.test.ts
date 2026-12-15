@@ -409,7 +409,7 @@ describe("SetupRestoreBucketScreen", () => {
     await copy.updateComplete;
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await vi.waitFor(async () =>
-      expect(await reviewLineOf(el)).toBe("Couldn't review this backup."),
+      expect(await reviewLineOf(el)).toBe("Request unsuccessful, please try again."),
     );
     expect(q(el, "[data-test=old-box-heading]")).toBeNull();
   });

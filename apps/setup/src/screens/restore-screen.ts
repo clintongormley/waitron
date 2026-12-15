@@ -74,6 +74,8 @@ export class SetupRestoreScreen extends LitElement {
   @property() liveSince?: string;
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
+  /** Set by the shell when the refused send asked for another master key, naming it if it could. */
+  @property({ attribute: false }) otherKey?: { keyName?: string };
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
@@ -151,7 +153,12 @@ export class SetupRestoreScreen extends LitElement {
       key.fill(this.masterKey);
     if (backFromCheck) void this.#focusReview();
     if (changed.has("request") && this.returned) void this.#reviewAgain();
-    if (changed.has("invalidField") && this.#refusalUnder(this.#shownRefusal) !== undefined) {
+    // On the way back to the check page its heading takes the focus, not a field it marks.
+    if (
+      changed.has("invalidField") &&
+      !this.returned &&
+      this.#refusalUnder(this.#shownRefusal) !== undefined
+    ) {
       void focusFirstInvalid(this.shadowRoot!);
     }
   }
@@ -357,6 +364,7 @@ export class SetupRestoreScreen extends LitElement {
         .refusal=${this.refusal}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
+        .otherKey=${this.otherKey}
         .refusedSourceId=${this.request?.selectedSourceId}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
