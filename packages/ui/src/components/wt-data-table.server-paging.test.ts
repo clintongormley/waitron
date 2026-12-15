@@ -226,6 +226,28 @@ test("a failed first read names the unreachable box in the empty list slot", asy
   expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
 });
 
+test("a failed read with no rows hides the old page range until the retry returns rows", async () => {
+  const { el } = await table({
+    rows: [],
+    serverPaging: { page: 1, pageSize: 50, total: 51 },
+  });
+  const root = el.shadowRoot!;
+  el.readError = {
+    message: "Bills could not be loaded.",
+    retry: () => {
+      el.rows = [rows[0]!];
+      el.readError = undefined;
+    },
+  };
+  await el.updateComplete;
+  expect(root.querySelector(".pagination")).toBeNull();
+
+  await userEvent.click(page.getByRole("button", { name: "Try again" }));
+  await el.updateComplete;
+  expect(shown(el)).toEqual(["z"]);
+  expect(root.querySelector(".pagination [role=status]")!.textContent).toContain("51–51 of 51");
+});
+
 test.each([390, 1000])("a failed local read leaves Filters open at %i px", async (width) => {
   const { el } = await table({ serverPaging: undefined });
   el.style.width = `${width}px`;
@@ -524,6 +546,57 @@ test("phone Filters focuses slotted date fields and keeps their Tab sequence ins
   expect(activeElement()).toBe(trigger);
 });
 
+test.each(["server paging", "a slotted filter"])(
+  "with %s alone, Filters holds focus on the phone and releases it beside the rows",
+  async (mode) => {
+    const slotted = mode === "a slotted filter";
+    const { el } = await table(slotted ? { columns: [columns[0]!], serverPaging: undefined } : {});
+    el.style.width = "390px";
+    const root = el.shadowRoot!;
+    const outside = document.createElement("button");
+    outside.textContent = "Outside Filters";
+    document.body.append(outside);
+    onTestFinished(() => outside.remove());
+
+    if (slotted) {
+      const amount = document.createElement("button");
+      amount.slot = "filters-start";
+      amount.textContent = "Find by amount";
+      el.append(amount);
+      el.requestUpdate();
+      await el.updateComplete;
+    }
+
+    const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+    await userEvent.click(page.elementLocator(trigger));
+    const panel = root.querySelector<HTMLElement>(".filters-panel")!;
+    const filter = slotted
+      ? el.querySelector<HTMLButtonElement>('[slot="filters-start"]')!
+      : panel.querySelector("wt-combobox")!.shadowRoot!.querySelector<HTMLElement>(".trigger")!;
+    const clear = panel.querySelector<HTMLButtonElement>(".filters-clear-all")!;
+    const search = tableSearchInput(root);
+    await vi.waitFor(() => expect(activeElement()).toBe(filter));
+    expect(panel.matches(":popover-open")).toBe(true);
+
+    search.focus();
+    expect(activeElement()).toBe(clear);
+    filter.focus();
+    outside.focus();
+    expect(activeElement()).toBe(clear);
+
+    el.style.width = "1000px";
+    await vi.waitFor(() => expect(panel.hasAttribute("data-side")).toBe(true));
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.checkVisibility()).toBe(true);
+    filter.focus();
+    search.focus();
+    expect(activeElement()).toBe(search);
+    filter.focus();
+    outside.focus();
+    expect(activeElement()).toBe(outside);
+  },
+);
+
 test("an empty server list has no page range or paging controls", async () => {
   const { el } = await table({ rows: [], serverPaging: { page: 0, pageSize: 50, total: 0 } });
   expect(el.shadowRoot!.querySelector(".pagination")).toBeNull();
@@ -531,6 +604,7 @@ test("an empty server list has no page range or paging controls", async () => {
 
 test.each([
   { page: 0, total: 1, label: "1–1 of 1", previous: true, next: true },
+  { page: 0, total: 50, label: "1–50 of 50", previous: true, next: true },
   { page: 0, total: 51, label: "1–50 of 51", previous: true, next: false },
   { page: 1, total: 51, label: "51–51 of 51", previous: false, next: true },
 ])("page boundaries $page/$total", async ({ page: current, total, label, previous, next }) => {
@@ -542,6 +616,29 @@ test.each([
   expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!.disabled).toBe(next);
 });
 
+test("a shrinking total lets staff return from a page past the end", async () => {
+  const { el } = await table({
+    rows: [rows[0]!],
+    serverPaging: { page: 1, pageSize: 50, total: 51 },
+  });
+  const root = el.shadowRoot!;
+  const pages: number[] = [];
+  el.addEventListener("wt-page-change", (event) =>
+    pages.push((event as CustomEvent<{ page: number }>).detail.page),
+  );
+  expect(root.querySelector(".pagination [role=status]")!.textContent).toContain("51–51 of 51");
+
+  el.rows = [];
+  el.serverPaging = { page: 1, pageSize: 50, total: 50 };
+  await el.updateComplete;
+  expect(root.querySelector(".pagination [role=status]")!.textContent).toContain("0–0 of 50");
+  expect(root.querySelector<HTMLButtonElement>("[data-next-page]")!.disabled).toBe(true);
+  const previous = root.querySelector<HTMLButtonElement>("[data-previous-page]")!;
+  expect(previous.disabled).toBe(false);
+  await userEvent.click(page.elementLocator(previous));
+  expect(pages).toEqual([0]);
+});
+
 test("a full incoming page is neither sliced nor reordered, including its public shown keys", async () => {
   const supplied = Array.from({ length: 50 }, (_, index) => ({
     id: String(index),
@@ -551,6 +648,60 @@ test("a full incoming page is neither sliced nor reordered, including its public
   const { el } = await table({ rows: supplied });
   expect(shown(el)).toEqual(supplied.map((row) => row.id));
   expect(el.shownKeys()).toEqual(supplied.map((row) => row.id));
+});
+
+test("the first server query waits for columns and sends both saved roles and the initial status", async () => {
+  sessionStorage.setItem("staff", JSON.stringify({ filters: { role: ["manager", "server"] } }));
+  const { el, queries } = await table({
+    viewKey: "staff",
+    rows: [],
+    columns: [],
+    serverPaging: { page: 0, pageSize: 50, total: 0 },
+  });
+  expect(queries).toHaveLength(0);
+
+  el.columns = [
+    columns[0]!,
+    {
+      key: "role",
+      label: "Role",
+      cell: (row) => row.id,
+      filter: {
+        label: "Role",
+        allLabel: "All roles",
+        multiple: true,
+        value: (row) => row.id,
+        options: [
+          { value: "manager", label: "Manager" },
+          { value: "server", label: "Server" },
+        ],
+      },
+    },
+    {
+      key: "status",
+      label: "Status",
+      cell: (row) => row.state,
+      filter: {
+        label: "Status",
+        allLabel: "All statuses",
+        initial: "current",
+        value: (row) => row.state,
+        options: [
+          { value: "current", label: "Current" },
+          { value: "suspended", label: "Suspended" },
+        ],
+      },
+    },
+  ];
+  await el.updateComplete;
+  expect(queries).toStrictEqual([
+    {
+      search: "",
+      sortKey: "name",
+      sortDirection: "ascending",
+      filters: { role: ["manager", "server"], status: "current" },
+    },
+  ]);
 });
 
 test("query restoration reports initial and remembered filters before any page is loaded", async () => {
