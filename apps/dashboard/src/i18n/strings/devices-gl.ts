@@ -213,7 +213,7 @@ export const galicianDevices = {
   "device_profiles.err_printer_default_not_listed":
     "A impresora predeterminada non está asignada a esta tarefa.",
   "device_profiles.readers_empty": "Aínda non hai lectores de tarxetas configurados.",
-  "device_profiles.readers_empty_link": "Engade un en «Lectores de tarxeta».",
+  "device_profiles.readers_empty_link": `Engade un en «${galicianSignInAndShell["nav.payments"]}».`,
   "device_profiles.inactivity_timeout_label": "Peche automático da sesión tras (minutos)",
   "device_profiles.err_inactivity": "O valor en minutos non ten un formato numérico válido.",
   "device_profiles.where_heading": "Onde atende",

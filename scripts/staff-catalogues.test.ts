@@ -203,9 +203,10 @@ it("names the Galician setting for showing all stations", () => {
 });
 
 it("names Card readers the same way in Galician Device profiles and navigation", () => {
-  expect(dashboardText("device_profiles.card_readers", "gl-ES")).toBe(
-    dashboardText("nav.payments", "gl-ES"),
-  );
+  const label = dashboardText("nav.payments", "gl-ES");
+  expect(label).toBe("Lectores de tarxetas");
+  expect(dashboardText("device_profiles.card_readers", "gl-ES")).toBe(label);
+  expect(dashboardText("device_profiles.readers_empty_link", "gl-ES")).toContain(`«${label}»`);
 });
 
 it("describes a moved Galician print job as queued on the other printer", () => {
