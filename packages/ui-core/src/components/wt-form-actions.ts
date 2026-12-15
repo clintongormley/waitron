@@ -268,10 +268,12 @@ export class WtFormActions extends LitElement {
   readonly #resize = new ResizeObserver(() => {
     const { layout, scroller } = this.#holders(true);
     this.#fitBelow(scroller);
+    cancelAnimationFrame(this.#fitFrame);
+    this.#fitFrame = 0;
+    if (scroller === this.#measured && !this.#line) return;
     // A frame later: observing the scroller, which sits above the row, or moving the line, from
     // this observer's own callback leaves a report undelivered, and the browser reports that as
     // an error.
-    cancelAnimationFrame(this.#fitFrame);
     this.#fitFrame = requestAnimationFrame(() => {
       this.#fitFrame = 0;
       this.#measure(scroller);
@@ -407,15 +409,15 @@ export class WtFormActions extends LitElement {
     this.toggleAttribute("data-actions-empty", !filled);
   }
 
+  get #line(): Element | null {
+    return this.renderRoot.querySelector(".bar > .form-message");
+  }
+
   /** In a flex or grid container the gap above the row and its own top margin do not meet the
    * line's, so the line is told how much of its space they already give. */
   #fitSpaceAbove(layout?: CSSStyleDeclaration | null): void {
     const bar = this.renderRoot.querySelector<HTMLElement>(".bar")!;
-    const style = bar.querySelector(":scope > .form-message")
-      ? layout === undefined
-        ? this.#holders(false).layout
-        : layout
-      : null;
+    const style = this.#line ? (layout === undefined ? this.#holders(false).layout : layout) : null;
     if (!style || !/flex|grid/.test(style.display)) {
       bar.style.removeProperty("--space-above");
       return;
@@ -426,7 +428,7 @@ export class WtFormActions extends LitElement {
 
   override updated(changed: Map<string, unknown>): void {
     this.syncEmpty();
-    this.#fitSpaceAbove();
+    if (changed.has("error") || changed.has("showError")) this.#fitSpaceAbove();
     if (!changed.has("error")) return;
     this.dispatchEvent(
       new CustomEvent("wt-form-error", {

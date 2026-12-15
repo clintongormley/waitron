@@ -1267,3 +1267,56 @@ test("sizes its buttons, a link apart, only where an ancestor asks", async () =>
   const asked = [60, "17px"];
   expect(looks()).toEqual([asked, asked, inherited, asked]);
 });
+
+test("resized with no message and the same scroller, schedules no frame, and with a message schedules one", async () => {
+  const form = await mount(
+    `<div style="width: 400px"><wt-form-actions><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+  );
+  const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+  for (let at = 0; at < 3; at += 1) await nextFrame();
+  let reported = 0;
+  const watch = new ResizeObserver(() => (reported += 1));
+  watch.observe(row);
+  onTestFinished(() => watch.disconnect());
+  await vi.waitFor(() => expect(reported).toBe(1));
+  const frames = vi.spyOn(window, "requestAnimationFrame");
+  onTestFinished(() => frames.mockRestore());
+
+  form.style.width = "360px";
+  await vi.waitFor(() => expect(reported).toBe(2));
+  expect(frames).not.toHaveBeenCalled();
+
+  row.error = "Refused.";
+  await row.updateComplete;
+  await vi.waitFor(() => expect(frames).toHaveBeenCalled());
+});
+
+test("measures the space above its line again when its message changes, and not when only its layout does", async () => {
+  const form = await mount(
+    `<div style="display: flex; flex-direction: column; gap: 12px"><wt-form-actions error="Refused."><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+  );
+  const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+  const above = () =>
+    row.shadowRoot!.querySelector<HTMLElement>(".bar")!.style.getPropertyValue("--space-above");
+  for (let at = 0; at < 3; at += 1) await nextFrame();
+  expect(above()).toBe("12px");
+  const styles = vi.spyOn(window, "getComputedStyle");
+  onTestFinished(() => styles.mockRestore());
+
+  row.stacked = true;
+  await row.updateComplete;
+  expect(styles).not.toHaveBeenCalled();
+
+  row.error = "";
+  await row.updateComplete;
+  expect(above()).toBe("");
+  row.error = "Refused again.";
+  await row.updateComplete;
+  expect(above()).toBe("12px");
+  row.showError = false;
+  await row.updateComplete;
+  expect(above()).toBe("");
+  row.showError = true;
+  await row.updateComplete;
+  expect(above()).toBe("12px");
+});
