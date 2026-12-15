@@ -402,11 +402,19 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
 });
 
 it("puts a refused tip above Charge when the full-screen tip editor is closed", async () => {
-  const el = await mount({ quiet: true, way: "whole", cardReader: "simulator" });
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    cardReader: "stripe_terminal",
+    equipment: equipmentWith(SECOND_READER),
+  });
   await click(el, "[data-quiet-pay-tip]");
   await type(el, "cardTip", "2");
   await click(el, "[data-quiet-pay-tip]");
-  el.method = "card";
+  await showCardQuote(el, "122.00");
+  const requests = capture(el, "bill-pay-confirm");
+  await click(el, "[data-quiet-pay-card]");
+  expect(requests).toHaveLength(1);
   el.refusal = { code: "management.request_invalid", field: "addedTip" };
   await el.updateComplete;
 
