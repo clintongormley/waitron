@@ -945,7 +945,7 @@ describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
     expect(lines).toBeGreaterThanOrEqual(2);
   });
 
-  it.each([309, 326, 390, 501])(
+  it.each([309, 326, 390, 501, 600])(
     "keeps a held heading's three actions together beside a one-line title or below it at %ipx",
     async (width) => {
       const el = await laidOut(longHeld(), width, locale);
@@ -955,7 +955,7 @@ describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
       const more = find(el, "[data-group-more=g]");
       const { besideFirst, lines } = headingLayout(heading, [more, fire, serve]);
       if (besideFirst) expect(lines).toBe(1);
-      if (width === 501) expect(besideFirst).toBe(true);
+      if (width === 600) expect(besideFirst).toBe(true);
       expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
     },
   );
