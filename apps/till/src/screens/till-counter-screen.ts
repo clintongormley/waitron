@@ -372,7 +372,6 @@ export class TillCounterScreen extends LitElement {
     return orderSheetInsets(this.#orderPane());
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
-  readonly #paymentCell = () => this.renderRoot.querySelector(".payment-cell");
   #placeOrderPanels(): void {
     placeOrderPanels(this.renderRoot, this.#readOrderSheetInsets);
   }
@@ -842,7 +841,6 @@ export class TillCounterScreen extends LitElement {
             }
             .store=${this.store}
             .readOrderSheetInsets=${this.#readOrderSheetInsets}
-            .readSheetFloor=${this.#paymentCell}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}

@@ -3075,18 +3075,10 @@ The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
 ### A dish not yet sent (till)
 
-`unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.
-It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line (`line`), each
-extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
-sheet stays above on a wide till (the Counter's Pay), and `place`, called as the sheet opens or
-closes, which keeps the sheet and the frost behind it to the order column. It draws nothing when
-`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself.
-
 On the Counter, tap an unsent dish to open `draftDishSheet`. For a saved dish, `savedDishView`
 supplies the facts and any Discount action. Use the menu's allergen and diet information for
 the dish and its extras. The bill listing can omit an unreviewed dish's declarations.
-The row button carries the line IDs in `data-comp-dish` so the Discount sheet can find the row
-again when another dish disappears.
+The row button carries the line IDs in `data-comp-dish` to position the Discount sheet beside the dish.
 
 ### The dish picker
 

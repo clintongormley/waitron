@@ -13,7 +13,7 @@ import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines, TillBasket } from "./basket.js";
-import { type UnsentRowChoice, type UnsentRowMoreView } from "./unsent-row-more.js";
+import { CHOICES, type DishFactsView } from "./sent-dish-sheet.js";
 
 /** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
  * its extras that still costs something and its discounts do not already take whole. */
@@ -118,19 +118,20 @@ export function savedDishView(
   if (!listed || !dishes) return undefined;
   const name = lineProductName(line.product);
   const discounts = basket.discounts?.discounts ?? [];
-  const choices: UnsentRowChoice[] = [];
-  if (!heldLinesFree(dishes, listing.lines, discounts))
-    choices.push({
-      action: "comp",
-      place: String(basket.store.lines.indexOf(line)),
-      name,
-      act: () =>
-        emitBasketAdjustment(
-          basket,
-          "comp",
-          dishDiscountTarget(dishes, listing, name, line, discounts),
-        ),
-    });
+  const { icon, words } = CHOICES.comp;
+  const discount = heldLinesFree(dishes, listing.lines, discounts)
+    ? nothing
+    : html`<button
+        type="button"
+        data-row-choice
+        data-sent-action
+        data-comp-line=${basket.store.lines.indexOf(line)}
+        aria-label=${`${t(words)} · ${name}`}
+        @click=${() => emitBasketAdjustment(basket, "comp", dishDiscountTarget(dishes, listing, name, line, discounts))}
+      >
+        <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
+        <wt-menu-row label=${t(words)} chevron></wt-menu-row>
+      </button>`;
   return {
     row: {
       name,
@@ -160,9 +161,10 @@ export function savedDishView(
     },
     quantity: line.quantity,
     price: formatMoney(price, currentLocale()),
-    choices,
-    lineIds: dishes.map((dish) => dish.id),
-  } satisfies UnsentRowMoreView<{ name: string; perDish: number; extra: SelectedExtra }>;
+    discount,
+  } satisfies DishFactsView<{ name: string; perDish: number; extra: SelectedExtra }> & {
+    discount: typeof discount;
+  };
 }
 
 function adjustActions(

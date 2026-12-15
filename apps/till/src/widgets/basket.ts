@@ -16,7 +16,6 @@ import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
-import { unsentRowMore } from "./unsent-row-more.js";
 import { reopenDraftDishSheet } from "./draft-dish-sheet.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
@@ -52,7 +51,6 @@ import {
   basketBillAdjust,
   basketExtraActions,
   basketLineActions,
-  savedDishView,
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
@@ -170,8 +168,7 @@ export class TillBasket extends LitElement {
     );
   }
 
-  /** The Discount… drawn for the dish or the row of portions holding any of `lineIds`, or the ⋮
-   * whose sheet holds it. */
+  /** The discount button or dish row used to position the Discount sheet. */
   compControl(lineIds: readonly string[]): HTMLElement | null {
     const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
     return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
@@ -451,14 +448,6 @@ export class TillBasket extends LitElement {
   /** An addition made while `revealAdded` is off counts as seen, so turning it on later (a phone
    * switching to Order) leaves the list at its top rather than scrolling to that dish. */
   override updated(): void {
-    // Drawn with its row, an opened dish's ⋮ can find that row only once both are on the page.
-    if (this.openedLine !== undefined) {
-      const more =
-        this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          "[data-unsent-more]",
-        );
-      if (more) more.clear = more.closest(".entry");
-    }
     const store = this.store;
     const sheet = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
       "wt-row-actions[data-draft-dish-sheet][data-open]",
@@ -500,7 +489,6 @@ export class TillBasket extends LitElement {
 
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
-  @property({ attribute: false }) readSheetFloor?: () => Element | null;
 
   readonly placeOrderPanels = () => {
     const insets = this.readOrderSheetInsets?.();
@@ -536,16 +524,6 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
-  }
-
-  #savedRowMore(line: OrderLine, listing: StoredLines) {
-    const view = savedDishView(this, line, listing, draftLinePrice(line, this.placedPrice));
-    if (!view) return nothing;
-    return unsentRowMore({
-      ...view,
-      floor: this.readSheetFloor?.() ?? null,
-      place: this.placeOrderPanels,
-    });
   }
 
   override render() {
@@ -673,13 +651,6 @@ export class TillBasket extends LitElement {
                       compactSent,
                       [...discountIds.unclaimed, ...discountIds.extras.flat()],
                     ),
-              openedEnd:
-                !this.draftDishSheets &&
-                adjustable !== null &&
-                listed !== undefined &&
-                this.openedLine === line
-                  ? this.#savedRowMore(line, adjustable)
-                  : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
                 if (this.#rowBlocked()) return;

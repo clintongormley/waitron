@@ -217,26 +217,6 @@ export const rowLineBleed = (
     ${right} ${width} ${left} / 0 ${right} 0 ${left};
 `;
 
-/** An opened row's ⋮ drawn in its narrowed end column, so its dots stay inside the box: the
- * declarations for its `::part(trigger)`, then for that part's `::after`, its tap area reaching on
- * over the border and margin to a closed row's full end column. */
-export const endColumnMore = css`
-  min-width: 0;
-  width: calc(var(--wt-tap-min) - ${OPEN_INSET});
-`;
-export const endColumnMoreReach = css`
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inset-inline-end: calc(-1 * ${OPEN_INSET});
-`;
-/** For a ⋮ ending on the box's border: its ring drawn inside, a gap clear of the border so the two
- * do not read as one band. */
-export const moreRingInside = css`
-  outline-offset: calc(-1 * (var(--wt-focus-offset) + var(--wt-space-1)));
-`;
-
 /** An opened order row's box, new or sent: the declarations for the rule that opens it. */
 export const openRowBox = css`
   margin: var(--wt-space-1) ${OPEN_MARGIN};

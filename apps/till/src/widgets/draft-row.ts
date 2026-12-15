@@ -27,10 +27,7 @@ import {
   OPEN_LEAD,
   OPEN_MARGIN,
   discountQuantity,
-  endColumnMore,
-  endColumnMoreReach,
   kitchenNoteText,
-  moreRingInside,
   openPortionRowStyles,
   openRowBox,
   portionRowStyles,
@@ -166,7 +163,6 @@ export interface DraftRowView {
   /** The row's discount lines, inside the row under the dish. */
   discounts?: TemplateResult | typeof nothing;
   discountIds?: readonly string[];
-  openedEnd?: TemplateResult | typeof nothing;
   open: () => void;
 }
 
@@ -299,12 +295,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ${
         view.sheet !== undefined
           ? nothing
-          : view.openedEnd === undefined || view.openedEnd === nothing
-            ? html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
-            : html`<div class="draft-row-opened-line">
-                <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
-                <div class="draft-row-opened-end">${view.openedEnd}</div>
-              </div>`
+          : html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
       }
       ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
@@ -566,35 +557,6 @@ export const draftRowStyles = css`
   }
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
-  }
-  /* The controls' info and line join the row's columns, so what is drawn at the end sits in the
-     end column on the controls' line. Its tap area
-     keeps the room around its dots, so the controls run up to it. */
-  :host .draft-row > .draft-row-opened-line {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    --draft-open-acts-end: 0px;
-  }
-  :host .draft-row-opened-line > .draft-row-opened,
-  :host .draft-row-opened-line > .draft-row-opened::slotted(*) {
-    display: contents;
-  }
-  /* Padded as the controls' own line, so the row is no taller for it. */
-  :host .draft-row-opened-end {
-    grid-column: -2;
-    display: flex;
-    align-items: center;
-    padding: var(--wt-space-1) 0 var(--wt-space-2);
-  }
-  :host .draft-row-opened-end > wt-row-actions::part(trigger) {
-    ${endColumnMore}
-  }
-  :host .draft-row-opened-end > wt-row-actions::part(trigger)::after {
-    ${endColumnMoreReach}
-  }
-  :host .draft-row-opened-end > wt-row-actions::part(trigger):focus-visible {
-    ${moreRingInside}
   }
   /* The quantity starts --till-row-start in (basket-styles.ts); opened, it keeps that place inside
      the box's margin and border. */

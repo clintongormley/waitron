@@ -996,6 +996,19 @@ describe("till-counter-screen", () => {
     expect(store.lines[6]!.workingOrderLineId).toBeUndefined();
   });
 
+  it.each(["busy", "orderInFlight"] as const)("refuses a drag while %s", async (flag) => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mount({ store, [flag]: true });
+    const grip = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')!;
+    const start = point(grip);
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", { ...start, y: start.y + 20 });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-draft-bin]")).toBeNull();
+    pointer(window, "pointerup", start);
+  });
+
   it("drags just the gripped dish to the bin and restores it with Undo", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");

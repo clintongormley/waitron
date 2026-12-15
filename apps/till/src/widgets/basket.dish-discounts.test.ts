@@ -4,7 +4,7 @@ import { type OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { cleanupWidgets, mountWidget, openUnsentMore } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openCounterDish } from "./test-helpers.js";
 import { burgerLine } from "../../test/sent-row-fixtures.js";
 import "./basket.js";
 import type { StoredLines, TillBasket } from "./basket.js";
@@ -66,7 +66,7 @@ const baconPick = {
   quantity: 1,
 };
 
-async function basketWith(
+function basketProps(
   discounts: PendingDiscountView[],
   picks: Pick<OrderLine, "extras" | "notOfferedExtras"> = { extras: [baconPick] },
   shape: { props?: Partial<TillBasket>; lines?: StoredLines } = {},
@@ -87,12 +87,16 @@ async function basketWith(
     4,
   );
   const names = new Map(listed.map((line) => [line.id, line.name!]));
-  const { el } = await mountWidget<TillBasket>("till-basket", {
+  return {
     store,
     storedLines: shape.lines ?? stored,
-    discounts: { discounts, nameOf: (id) => names.get(id), removing: null, counter: true },
+    discounts: { discounts, nameOf: (id: string) => names.get(id), removing: null, counter: true },
     ...shape.props,
-  });
+  } satisfies Partial<TillBasket>;
+}
+
+async function basketWith(...args: Parameters<typeof basketProps>) {
+  const { el } = await mountWidget<TillBasket>("till-basket", basketProps(...args));
   const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
   return { el, rows };
@@ -312,25 +316,15 @@ it.each([
   },
 );
 
-/** A parked Counter row offers its Discount… only once opened, in its ⋮, which this opens where
- * it is drawn. */
-async function openOnlyRow(el: TillBasket) {
-  el.openedLine = el.store.lines[0];
-  await el.updateComplete;
-  const row = el.shadowRoot!.querySelector(".order-lines > .draft-row[data-open]");
-  expect(row).not.toBeNull();
-  if (row!.querySelector("[data-unsent-more]") !== null) await openUnsentMore(row!);
-}
-
 it("offers no Discount… on a Counter row its own discounts make free, and still offers it on a row only part free", async () => {
-  const props = { counterTicket: true, compactRows: true };
   const comp = (id: string, lineId: string, takes: string) =>
     onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes }], takes });
   const offered = async (discounts: PendingDiscountView[]) => {
-    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
-    await openOnlyRow(el);
-    expect(el.shadowRoot!.querySelectorAll(".order-lines > .draft-row")).toHaveLength(1);
-    return el.shadowRoot!.querySelectorAll("[data-comp-line]").length;
+    cleanupWidgets();
+    const dish = basketProps(discounts, { extras: [baconPick] }, { lines: unsent });
+    const { basket, controls } = await openCounterDish(dish);
+    expect(basket.shadowRoot!.querySelectorAll(".order-lines > .draft-row")).toHaveLength(1);
+    return controls.querySelectorAll("[data-comp-line]").length;
   };
 
   const whole = [
@@ -344,7 +338,6 @@ it("offers no Discount… on a Counter row its own discounts make free, and stil
 });
 
 it("offers no Counter row's extra its own discounts make free on every portion in the row's Discount…", async () => {
-  const props = { counterTicket: true, compactRows: true };
   const comp = (id: string, lineId: string) =>
     onLine(id, lineId, {
       action: "comp",
@@ -353,16 +346,17 @@ it("offers no Counter row's extra its own discounts make free on every portion i
       takes: "1.50",
     });
   const offered = async (discounts: PendingDiscountView[]) => {
-    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
-    await openOnlyRow(el);
-    const root = el.shadowRoot!;
+    cleanupWidgets();
+    const dish = basketProps(discounts, { extras: [baconPick] }, { lines: unsent });
+    const { screen, basket, controls } = await openCounterDish(dish);
+    const root = basket.shadowRoot!;
     const heard: AdjustDetail[] = [];
-    el.addEventListener("adjust", (event) =>
+    screen.addEventListener("adjust", (event) =>
       heard.push((event as CustomEvent<AdjustDetail>).detail),
     );
-    root.querySelector<HTMLElement>("[data-comp-line]")!.click();
+    controls.querySelector<HTMLElement>("[data-comp-line]")!.click();
     return [
-      root.querySelectorAll("[data-comp-line]").length,
+      controls.querySelectorAll("[data-comp-line]").length,
       root.querySelectorAll('[data-comp-dish~="bacon-1"]').length,
       heard.map(({ target }) => target.extras!.map((extra) => extra.lineIds)),
     ];

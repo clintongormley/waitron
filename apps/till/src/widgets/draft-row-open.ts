@@ -18,7 +18,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { menuSheetMessageStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import type { savedDishView } from "./basket-adjustment-actions.js";
-import { choice } from "./unsent-row-more.js";
 import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
@@ -318,7 +317,7 @@ export class OpenDraftRow implements ReactiveController {
               </div>`
       }
       ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
-      ${saved?.choices.map(choice)}
+      ${saved?.discount}
       ${
         this.sheet && remove?.allowed
           ? html`<button
@@ -405,7 +404,7 @@ const openedRowStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     padding: var(--wt-space-1) var(--wt-space-2) var(--wt-space-2);
-    padding-inline-end: var(--draft-open-acts-end, var(--wt-space-2));
+    padding-inline-end: var(--wt-space-2);
   }
   .draft-open-act {
     box-sizing: border-box;
