@@ -122,6 +122,7 @@ function sibling(f, fields, after = 0) {
 describe("server health recovery", () => {
   it.each([
     ["finished sibling", true],
+    ["scheduled", true],
     ["expired share observation", true],
     ["share exhausted", false],
     ["hosted sibling started on reread", false],
@@ -136,7 +137,12 @@ describe("server health recovery", () => {
     async (scenario, retry) => {
       const f = fixture();
       Object.assign(f.run, {
-        event: scenario === "push" ? "push" : "workflow_dispatch",
+        event:
+          scenario === "scheduled"
+            ? "schedule"
+            : scenario === "push"
+              ? "push"
+              : "workflow_dispatch",
         workflow_id: 322140533,
         path:
           scenario === "ordinary workflow"
