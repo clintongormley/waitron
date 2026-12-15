@@ -135,7 +135,7 @@ function regime(hook: NonNullable<WaitronModule["backup"]>["restore"]): WaitronM
 
 const successor = "b1111111-0000-4000-8000-000000000002";
 
-it.each(["mark", "restriction"] as const)(
+it.each(["mark", "restriction", "journal"] as const)(
   "stops before replacing a former main with a silent successor (%s)",
   async (evidence) => {
     const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
@@ -152,6 +152,7 @@ it.each(["mark", "restriction"] as const)(
       );
       await mkdir(deps.venueDir);
       await suite.node.archiveTo(join(deps.venueDir, "node.db"));
+      if (evidence === "journal") await writeFile(join(deps.venueDir, "node.db-journal"), "");
     }
     const identity = join(deps.stateDir, "trading.env");
     await writeFile(identity, "original identity");

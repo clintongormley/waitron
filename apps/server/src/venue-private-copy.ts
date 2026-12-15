@@ -1,19 +1,19 @@
-import { VENUE_FILE, WAL_SUFFIX, JOURNAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
+import { NODE_FILE, VENUE_FILE, WAL_SUFFIX, JOURNAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 /**
- * Copies `venue.db` and whichever of its side files exist from `venueDir` into the empty `scratch`
+ * Copies the database and whichever of its side files exist from `venueDir` into the empty `scratch`
  * folder, so a reader can open the copy and SQLite never rebuilds a journal in the original.
- * Answers whether `venue.db` was there; `refuse` is called for an entry that is not a plain file,
- * and for side files without their database. The caller holds the venue folder.
+ * The caller needs the venue lock for a consistent copy.
  */
 export async function copyVenueFiles(
   venueDir: string,
   scratch: string,
   refuse: () => never,
+  file: typeof VENUE_FILE | typeof NODE_FILE = VENUE_FILE,
 ): Promise<boolean> {
   async function copy(name: string): Promise<boolean> {
     let input;
@@ -42,10 +42,10 @@ export async function copyVenueFiles(
       await input.close();
     }
   }
-  const present = await copy(VENUE_FILE);
+  const present = await copy(file);
   let sidecar = false;
   for (const suffix of [WAL_SUFFIX, JOURNAL_SUFFIX, SHM_SUFFIX])
-    sidecar = (await copy(`${VENUE_FILE}${suffix}`)) || sidecar;
+    sidecar = (await copy(`${file}${suffix}`)) || sidecar;
   if (!present && sidecar) refuse();
   return present;
 }

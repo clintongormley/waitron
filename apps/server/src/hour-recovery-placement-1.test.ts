@@ -47,7 +47,7 @@ import { writeStreamRestore } from "./restore-stream.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
-import { runStagedRestore } from "./restore-request.js";
+import { runStagedRestore, validateArchiveForStaging } from "./restore-request.js";
 import { deferFirstStart } from "./rebuild-first-start.js";
 import { eq, sql } from "drizzle-orm";
 import { execFile } from "node:child_process";
@@ -470,6 +470,15 @@ describe("selected-hour admission before archive placement", () => {
     agreeInternet();
     const output: string[] = [];
     const out = (line: string) => output.push(line);
+    expect(
+      await runRestore({
+        out,
+        argv: ["restore", command.artifactPath, "--confirm-successor-gone"],
+        env: { ...command.env, WAITRON_RECOVERY_OPERATION_FILE: "" },
+      }),
+    ).toBe(1);
+    expect(output.join("\n")).toContain("recovery operation");
+    output.length = 0;
     expect(await runRestore({ ...command, out })).toBe(1);
     expect(output.join("\n")).toContain("--confirm-successor-gone");
     expect(
@@ -721,6 +730,13 @@ describe("selected-hour admission before archive placement", () => {
     const f = await archiveHost("archive", "master-key");
     await writeRelinquishmentMark(f.roots.stateDir, node.nodeId);
     expect(await previewRecoveryArchive(f.restore)).toHaveProperty("successorNodeId", null);
+    await expect(
+      validateArchiveForStaging(
+        f.restore,
+        { ...f.restore, oldBoxGone: true, now: () => new Date() },
+        undefined,
+      ),
+    ).rejects.toMatchObject({ code: "restore.successor_unconfirmed" });
     const app = restoreApp({
       stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
     });

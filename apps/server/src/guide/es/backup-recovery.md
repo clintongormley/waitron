@@ -26,7 +26,7 @@ Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de inici
 
 Antes de añadir `--confirm-old-box-gone`, comprueba que el servidor de sustitución está apagado. Un servidor de sustitución activo que no haya subido datos a tu ubicación de la copia de seguridad recientemente puede superar la comprobación.
 
-Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Si este servidor conserva constancia del traspaso, la configuración te pide que confirmes que el servidor de sustitución está apagado para siempre. En la línea de comandos, `--confirm-successor-gone` sirve para dar esa confirmación por separado. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
+Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Si este servidor aún puede leer el registro del traspaso, la configuración te pide que confirmes que el servidor de sustitución está apagado para siempre. La marca del traspaso puede quedar tras la restauración, así que es posible que se te vuelva a pedir la confirmación. En la línea de comandos necesitas tanto una operación de recuperación autorizada con la clave maestra como `--confirm-successor-gone`. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 

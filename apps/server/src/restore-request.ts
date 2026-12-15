@@ -420,8 +420,8 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
 export async function stageStreamRestore(
   deps: PrepareStreamDeps &
     CopyTargeted<Omit<EntryValidationDeps, "skipSecrets">> & {
-      /** The tax id the owner confirmed; null until they have seen one. */
       venueDir?: string;
+      /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
       selectedSourceId?: string;
       recoveryOperation?: RecoveryOperationInput;

@@ -933,7 +933,8 @@ command against it treat that entrypoint differently:
   minutes, or that cannot be checked, it stops and says so; add `--confirm-old-box-gone` only when
   the old box is switched off for good. A backup file whose box was copying to a bucket gets the
   same check. If this disk still records a handover from the box that made the backup,
-  either command requires separate confirmation with `--confirm-successor-gone`. Give it
+  either command requires a recovery operation authenticated with the master key
+  and separate confirmation with `--confirm-successor-gone`. Give that confirmation
   only when the replacement is switched off for good. You lose all work since the backup.
 
   Each form takes only its own flags, each once: `--confirm-venue` belongs to the
