@@ -4349,7 +4349,11 @@ describe("a handheld's zones", () => {
       const cards = () => [
         ...root.querySelectorAll<HTMLButtonElement>("[data-floor-overview-zone]"),
       ];
+      const viewToggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
       expect(window.innerWidth).toBe(799);
+      expect(cards().map((card) => card.dataset.floorOverviewZone)).toEqual(["room", "garden"]);
+      expect(viewToggle()?.textContent?.trim()).toBe("List");
+      await switchView(el);
       expect(cards()).toHaveLength(0);
       expect(readyRows(el)).toHaveLength(2);
 
@@ -4396,8 +4400,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(cards()).toHaveLength(0));
       expect(readyRows(el)).toHaveLength(2);
       expect(floor(el).hasAttribute("data-floor-job-list")).toBe(true);
-      const viewToggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
-      expect(viewToggle()).toBeNull();
+      expect(viewToggle()?.textContent?.trim()).toBe("Map");
       expect(zoneChooser(el)?.label).toBe("All zones");
       await page.viewport(1280, 760);
       await vi.waitFor(() => expect(cards()).toHaveLength(2));

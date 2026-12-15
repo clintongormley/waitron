@@ -99,7 +99,8 @@ const ALL = "All zones";
 /** What the screen shows: All zones, or the zone the map is showing. */
 const shown = (el: TillFloorScreen) =>
   el.allZones ? ALL : el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")?.fitKey;
-const mapOf = (el: TillFloorScreen) => el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
+const mapOf = (el: TillFloorScreen) =>
+  el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map[data-floor-map]")!;
 const screenOf = (el: TillFloorScreen) => el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
 /** The shell's, where the arrows stand at the ends of the dots line. */
 const controlsOf = (el: TillFloorScreen) => el.closest("till-shell")!.shadowRoot!;

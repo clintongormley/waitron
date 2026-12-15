@@ -1,7 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
-import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
+import { styleMap } from "lit/directives/style-map.js";
+import { cardFrameStyles, fitSmallMap, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { mapTables } from "../state/floor-map.js";
 import type { ZoneJob } from "../widgets/floor-bar.js";
@@ -50,27 +51,7 @@ export function floorOverview(
         ${repeat(
           rooms,
           ({ key }) => key,
-          ({ key, name, tables }) => {
-            const mark = marks.get(key);
-            return html`<article class="overview-room">
-              <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
-                <span>${name}</span
-                >${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.words)}
-              </button>
-              ${
-                tables.length === 0
-                  ? nothing
-                  : html`<wt-floor-map
-                      inert
-                      aria-hidden="true"
-                      fit-round-captions
-                      .tables=${tables}
-                      .fitKey=${key}
-                      .reducedMotion=${true}
-                    ></wt-floor-map>`
-              }
-            </article>`;
-          },
+          (room) => overviewCard(room, marks, select, room.tables.length > 0),
         )}
         ${cards}
       </div>
@@ -78,6 +59,68 @@ export function floorOverview(
     jobs,
     null,
   );
+}
+
+/** All zones' Map on a phone: one card under another, each area too cramped for a map at
+ * `cardWidth` a block. Until that width is known, a card shows its name alone. */
+export function floorOverviewMap(
+  rooms: readonly OverviewRoom[],
+  marks: ReadonlyMap<string, ZoneJob>,
+  select: (key: string) => void,
+  transfers: TemplateResult | typeof nothing,
+  counters: readonly CounterZoneSummary[],
+  selectCounter: (id: string) => void,
+  now: number,
+  cardWidth: number | undefined,
+): TemplateResult {
+  return html`<div class="overview-stack">
+    ${transfers}
+    <till-floor-key></till-floor-key>
+    ${repeat(
+      rooms,
+      ({ key }) => key,
+      (room) => {
+        const fit =
+          cardWidth === undefined
+            ? null
+            : fitSmallMap(
+                room.tables.map(({ placement }) => placement),
+                cardWidth,
+              );
+        return overviewCard(room, marks, select, fit?.isMap === true, fit ?? undefined);
+      },
+    )}
+    ${floorCounterCards(counters, selectCounter, now)}
+  </div>`;
+}
+
+function overviewCard(
+  { key, name, tables }: OverviewRoom,
+  marks: ReadonlyMap<string, ZoneJob>,
+  select: (key: string) => void,
+  showMap: boolean,
+  fit?: { height: number; isMap: boolean },
+): TemplateResult {
+  const mark = marks.get(key);
+  return html`<article class="overview-room" ?data-overview-block=${fit?.isMap === false}>
+    <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
+      <span>${name}</span
+      >${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.words)}
+    </button>
+    ${
+      showMap
+        ? html`<wt-floor-map
+            inert
+            aria-hidden="true"
+            fit-round-captions
+            style=${fit === undefined ? nothing : styleMap({ "block-size": `${fit.height}px` })}
+            .tables=${tables}
+            .fitKey=${key}
+            .reducedMotion=${true}
+          ></wt-floor-map>`
+        : nothing
+    }
+  </article>`;
 }
 
 export function floorColumns(
@@ -217,6 +260,34 @@ export const floorOverviewStyles = css`
   }
   .overview-maps > .floor-counter-cards:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+  /* The screen's own side padding makes up the rest of the cards' 16 px from its edge. */
+  .overview-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-4);
+    margin-inline: calc(var(--wt-space-4) - var(--wt-space-3));
+    padding-block: var(--wt-space-3);
+  }
+  .overview-stack > till-floor-key {
+    justify-self: end;
+    margin-block-end: calc(var(--wt-space-2) - var(--wt-space-4));
+  }
+  .overview-stack > till-floor-key::part(tap) {
+    padding-inline-end: 0;
+  }
+  .overview-stack wt-floor-map {
+    min-block-size: 0;
+    max-block-size: none;
+    aspect-ratio: auto;
+  }
+  .overview-room[data-overview-block] {
+    display: flex;
+    align-items: center;
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+  }
+  :host(:not([data-wide-floor])) .overview-stack > .floor-counter-cards {
+    margin: 0;
   }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {

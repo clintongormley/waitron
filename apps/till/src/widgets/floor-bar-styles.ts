@@ -85,7 +85,7 @@ export const floorScreenLayoutStyles = css`
     --floor-map-radius: var(--wt-radius-md);
   }
   wt-floor-map,
-  .map [data-transfer-job] {
+  :is(.map, .overview-stack) [data-transfer-job] {
     border-radius: var(--floor-map-radius);
     outline: 1px solid var(--wt-color-border);
     outline-offset: -1px;
@@ -115,7 +115,7 @@ export const floorScreenLayoutStyles = css`
     inset-inline-end: var(--wt-space-2);
     z-index: 1;
   }
-  .map > .transfer-jobs {
+  :is(.map, .overview-stack) > .transfer-jobs {
     display: grid;
     gap: var(--wt-space-3);
   }
