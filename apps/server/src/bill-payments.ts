@@ -42,7 +42,6 @@ import {
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import {
   captureWholePayment,
-  readSettledTicket,
   refuseUnavailableInvoiceRequest,
   storeSentReceiptLanguage,
 } from "./till-sale.js";
@@ -53,6 +52,7 @@ import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
+import { readBillTicket } from "./receipt-version.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { captureOrderEdit } from "./working-order-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -252,7 +252,7 @@ export async function resultOf(
   const ticket =
     invoice ??
     (balance.status === "settled"
-      ? await readSettledTicket(deps.backend, tx, cfg, payment.workingOrderId)
+      ? await readBillTicket(deps.backend, tx, cfg, payment.workingOrderId)
       : null);
   return {
     outcome: payment.state,
@@ -370,7 +370,7 @@ async function closedBySettling(
 ): Promise<SettledBill> {
   return settledBill(
     await readBillBalance(tx, workingOrderId, { now }),
-    await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
+    await readBillTicket(deps.backend, tx, cfg, workingOrderId),
   );
 }
 
@@ -385,7 +385,7 @@ async function closeZeroBillIn(
   diskFull: boolean,
 ): Promise<SettledBill> {
   if (balance.status === "settled") {
-    return settledBill(balance, await readSettledTicket(deps.backend, tx, cfg, workingOrderId));
+    return settledBill(balance, await readBillTicket(deps.backend, tx, cfg, workingOrderId));
   }
 
   const payable = await requirePayableBill(tx, workingOrderId);
@@ -625,7 +625,7 @@ export async function beginBillPayment(
       return {
         settled: settledBill(
           await readBillBalance(tx, workingOrderId, { now: null }),
-          await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
+          await readBillTicket(deps.backend, tx, cfg, workingOrderId),
         ),
       };
     }

@@ -37,6 +37,8 @@ import {
 } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { resumeTenderRefund } from "./tender-refund-sends.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import type { TillSaleResult } from "./till-sale.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   billRevisionOf,
@@ -123,6 +125,14 @@ const loopDeps = (more: Partial<BillPaymentsLoopDeps> = {}): BillPaymentsLoopDep
   ...more,
 });
 
+/** The ticket of sale `saleId` as its transaction reads it, as JSON carries it. */
+const ticketOf = async (saleId: string): Promise<TillSaleResult> =>
+  JSON.parse(
+    JSON.stringify(
+      await inTx(venue(), (tx) => readTransactionReceipt(venue().backend, tx, venue().cfg, saleId)),
+    ),
+  ) as TillSaleResult;
+
 /** Completes the pending card payment `id` from its provider's row, as the loop does. */
 const completeCard = (id: string, deps = loopDeps()) =>
   withTransaction(venue().db, (tx) => settleFromProviderRow(tx, deps, id, new Date()));
@@ -180,6 +190,48 @@ describe("a reopened bill closes by itself once it is settled", () => {
     ]);
     expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer1 }]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("answers the payment that closes it with the correction's ticket, and the same press again alike", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    const first = await ticketOf(saleId);
+    await sendDish(partyId, tabId);
+    const body = {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "6.50",
+      method: "cash",
+      tendered: "10.00",
+      applied: "6.50",
+      tip: "0.00",
+      ownReceipt: false,
+    };
+    const press = () =>
+      send(venue().app, venue().cookie, "POST", `/api/working-orders/${tabId}/payments`, body);
+
+    const answer = await press();
+
+    ok(answer);
+    const [corrective] = correctivesOf(saleId);
+    expect(answer.json).toMatchObject({
+      payment: { change: "3.50" },
+      balance: { status: "settled", total: "36.50" },
+      invoice: {
+        total: "36.50",
+        invoiceType: "R5",
+        orderNumber: first.orderNumber,
+        orderLabel: first.orderLabel,
+        payments: [
+          { method: "card", amount: "30.00" },
+          { method: "cash", amount: "6.50" },
+        ],
+      },
+    });
+    expect(answer.json.invoice).toEqual(await ticketOf(corrective!.id));
+    const filed = fiscalRecordCount(venue());
+    const again = await press();
+    expect(again.json.invoice).toEqual(answer.json.invoice);
+    expect(fiscalRecordCount(venue())).toBe(filed);
   });
 
   it("closes a placed bill reopened with a dish added once paid in full, then settles it with its tenders", async () => {

@@ -14,6 +14,7 @@ import {
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { replayPrepayMadeHere } from "./made-here.js";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
 import type { TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -30,6 +31,25 @@ export async function receiptVersionOf(
 ): Promise<SaleId> {
   if (!(await wasReopened(tx, workingOrderId))) return brandSaleId(saleId);
   return latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(saleId)));
+}
+
+/** The ticket settled bill `workingOrderId` is answered with: its own sale's, or once the bill has
+ * been reopened, that of the version {@link receiptVersionOf} names. */
+export async function readBillTicket(
+  backend: FiscalBackend,
+  tx: Transaction,
+  cfg: TradingContext,
+  workingOrderId: string,
+): Promise<TillSaleResult> {
+  if (!(await wasReopened(tx, workingOrderId)))
+    return readSettledTicket(backend, tx, cfg, workingOrderId);
+  await replayPrepayMadeHere(tx, cfg, workingOrderId);
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, workingOrderId));
+  const target = await correctionTargetFor(tx, brandSaleId(own!.id));
+  return readTransactionReceipt(backend, tx, cfg, await latestVersionOf(tx, target));
 }
 
 /** Whether bill `workingOrderId` has ever been reopened, after which its lines no longer describe

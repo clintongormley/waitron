@@ -743,7 +743,10 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
 
     const answer = await payBasket(id, "Small beer");
 
-    expect(answer).toMatchObject({ status: 200, json: { outcome: "settled" } });
+    expect(answer).toMatchObject({
+      status: 200,
+      json: { outcome: "settled", invoice: { total: "21.00", invoiceType: "R5" } },
+    });
     expect(await statusOf(venue, id)).toBe("settled");
     const [corrective, ...more] = await correctivesOf(receiptId);
     expect(more).toEqual([]);
