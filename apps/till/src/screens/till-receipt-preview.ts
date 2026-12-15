@@ -16,24 +16,24 @@ function receiptTable<Row>(
   rows: readonly Row[],
   indent: (row: Row) => number = () => 0,
 ) {
-  return html`<table class="receipt-table">
+  return html`<table class="receipt-table" role="table">
     ${
       header
-        ? html`<thead>
-            <tr>
-              ${keys.map((key) => html`<th scope="col" ?data-label=${key === rowHeading}>${header[key]}</th>`)}
+        ? html`<thead role="rowgroup">
+            <tr role="row">
+              ${keys.map((key) => html`<th role="columnheader" scope="col" ?data-label=${key === rowHeading}>${header[key]}</th>`)}
             </tr>
           </thead>`
         : nothing
     }
-    <tbody>
+    <tbody role="rowgroup">
       ${rows.map(
         (row) =>
-          html`<tr>
+          html`<tr role="row" style=${styleMap(indentation(indent(row)))}>
             ${keys.map((key) =>
               key === rowHeading
-                ? html`<th scope="row" style=${styleMap(indentation(indent(row)))}>${row[key]}</th>`
-                : html`<td>${row[key]}</td>`,
+                ? html`<th role="rowheader" scope="row">${row[key]}</th>`
+                : html`<td role="cell">${row[key]}</td>`,
             )}
           </tr>`,
       )}
@@ -44,7 +44,7 @@ function receiptTable<Row>(
 function indentation(indent: ReceiptIndent) {
   const width = typeof indent === "number" ? indent : indent.after.length;
   return {
-    "--receipt-indent": `min(${width}ch, 25%)`,
+    "--receipt-indent": `min(${width}ch, 25cqi)`,
     textIndent: typeof indent === "number" ? null : "calc(-1 * var(--receipt-indent))",
   };
 }
@@ -112,7 +112,7 @@ export function renderReceipt(result: TillSaleResult, language: string) {
           element.table.withRate ? [...itemColumns, "rate"] : itemColumns,
           "item",
           itemHeader,
-          element.table.rows,
+          element.table.rows.map((row) => ({ ...row, units: row.units.replace(" ", "\u00a0") })),
           (row) => row.itemIndent ?? 0,
         );
       case "taxTable":

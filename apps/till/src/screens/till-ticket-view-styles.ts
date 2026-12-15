@@ -1,6 +1,38 @@
 import { css } from "lit";
 import { formMessageStyles } from "@waitron/ui";
 
+const headingOnItsOwnLine = css`
+  .receipt-table {
+    display: grid;
+    grid-template-columns: 1fr repeat(2, auto);
+    white-space: normal;
+  }
+
+  .receipt-table:has(td:nth-child(5)) {
+    grid-template-columns: 1fr repeat(3, auto);
+  }
+
+  .receipt-table :is(thead, tbody) {
+    display: contents;
+  }
+
+  .receipt-table tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .receipt-table :is([data-label], [scope="row"]) {
+    grid-area: 1 / 1 / auto / -1;
+    padding-block-end: 0;
+  }
+
+  .receipt-table :is(td, th):is(:first-child, [data-label], [scope="row"]) {
+    padding-inline-start: var(--receipt-indent, 0);
+    text-align: start;
+  }
+`;
+
 export const tillTicketViewStyles = css`
   ${formMessageStyles}
 
@@ -14,6 +46,7 @@ export const tillTicketViewStyles = css`
   }
 
   .ticket {
+    container-type: inline-size;
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-4);
     padding: var(--wt-space-4);
@@ -24,6 +57,10 @@ export const tillTicketViewStyles = css`
     box-shadow: var(--wt-shadow-1);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+
+  :host([historical]) .ticket {
+    container-name: found-receipt;
   }
 
   .receipt-line {
@@ -79,6 +116,7 @@ export const tillTicketViewStyles = css`
     inline-size: 100%;
     border-collapse: collapse;
     font-size: var(--wt-font-size-sm);
+    white-space: nowrap;
   }
 
   .receipt-table :is(td, th) {
@@ -100,8 +138,28 @@ export const tillTicketViewStyles = css`
     font-weight: inherit;
   }
 
+  .receipt-table td:first-child {
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+
+  .receipt-table :is(td + th, [data-label]:not(:first-child)) {
+    white-space: normal;
+  }
+
   .receipt-table td + th {
     padding-inline-start: calc(var(--wt-space-1) + var(--receipt-indent, 0));
+  }
+
+  /* In the card's own text size, so larger text gives each row's heading its own line sooner. A
+     found receipt is set in smaller text but draws its table the same size, so its limit is
+     higher. */
+  @container (width < 21em) {
+    ${headingOnItsOwnLine}
+  }
+
+  @container found-receipt (width < 23em) {
+    ${headingOnItsOwnLine}
   }
 
   .ticket hr {
