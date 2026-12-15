@@ -28,7 +28,7 @@ export class WtCourseHeading extends LitElement {
         border-radius: calc(var(--wt-radius-sm) * 1.5);
       }
 
-      /* The mark and the action stay on the title's first line, and the title wraps left of them,
+      /* By default the mark and action stay on the title's first line, and the title wraps left of them,
          while that leaves the title ten of its letter sizes; with less, they wrap as one group
          onto their own line. The row gap matches the top padding, so an action whose tap area
          spills into that padding spills into the gap, not the title. */
@@ -40,7 +40,7 @@ export class WtCourseHeading extends LitElement {
       }
 
       [role="heading"] {
-        flex: 1 1 calc(var(--wt-font-size-sm) * 10);
+        flex: 1 1 var(--wt-course-heading-title-basis, calc(var(--wt-font-size-sm) * 10));
         min-width: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);

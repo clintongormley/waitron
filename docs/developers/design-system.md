@@ -1679,6 +1679,8 @@ uses the lozenge’s colour and font-size tokens.
 
 Set `.expanded` on `wt-course-heading` to draw the title as a toggle with the same fold triangle as
 `wt-disclosure` with `leading-marker`, beside its first line. Separate actions sit outside the toggle.
+Set `--wt-course-heading-title-basis: max-content` where an action group moves below the title
+whenever it would make the title wrap, as on Till Order’s held courses with Fire and Serve all.
 Handle `wt-toggle` with `{ open }` to update the value and show or hide your rows. The `end` slot
 holds separate actions or a count. Calling `focus()` on a heading with `.expanded` set focuses its
 toggle.
