@@ -17,8 +17,8 @@ interface FailedRead {
   error: unknown;
 }
 
-/** The number of the last read sent. Not kept per list, because two pages open at once share each
- * live read. */
+/** The number of the last read sent. One count for every `CheckListRead`, so reads shared through
+ * one `LiveData` compare. */
 let lastSent = 0;
 
 /** One list on Check card payments: its rows, why its last read failed, a live watch and reads on
@@ -86,8 +86,8 @@ export class CheckListRead<
     this.host.requestUpdate();
   }
 
-  /** `load(false)`, settling only once `loading` is false: a pressed Try again stops looking busy
-   * when this settles. */
+  /** `load(false)`, settling only once `loading` is false: the shared Try again stops looking busy
+   * when the promise it was given settles, even while `retrying` is true. */
   async retry(): Promise<void> {
     await this.load(false);
     while (this.loading) await Promise.allSettled(this.#requested);
