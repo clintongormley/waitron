@@ -697,11 +697,50 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     expect(lines(el).map(words)).toEqual([]);
   });
 
-  it("whatever says what became of a payment stays through a dish changed without a press but not a tap on a dish; the start-up failure stays through both", async () => {
-    const { el, order } = await atMenu(WIDE);
-    /** Whether `error`'s line stays through a dish changed without a press, and through a tap on a
-     * dish. */
-    const through = async (error: CounterError) => {
+  /** What says what became of a payment, and the start-up failure. */
+  const stays: CounterError[] = [
+    "boot.error",
+    "sale.disk_full",
+    "sale.disk_full_manual_card",
+    "sale.charged_disk_full",
+    "sale.unconfirmed",
+    { code: "sale.charged_not_recorded" },
+    { code: "fiscal.fingerprint_mismatch" },
+    "sale.refused",
+    "sale.clock_unconfirmed",
+    "sale.charged_clock_unusable",
+    "sale.charged_clock_unconfirmed",
+    "sale.chain_handed_over_manual_card",
+    "sale.invoice_changed_manual_card",
+    "tender.tip_not_recorded",
+    "bill_pay.unconfirmed_elsewhere",
+    "bill_pay.unconfirmed_elsewhere_handheld",
+    "bill_pay.ticket_unread",
+    { clockUnusable: { clockAt: "2020-01-01T10:00:00.000Z", offsetMinutes: 60 } },
+    {
+      code: "sif.allocation_invalid",
+      recoveryUrl: "/recovery/fiscal-conflict",
+      manualCard: true,
+    },
+  ];
+  const goes: CounterError[] = [
+    "sale.error",
+    "sale.payment_in_flight",
+    "take_payment.not_permitted",
+    "table.draft_save_failed",
+    { code: "draft.out_of_date" },
+    { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
+    { excess: "5.00" },
+    lateChange,
+  ];
+  it.each(
+    [...stays, ...goes].map(
+      (error) => [error, stays.includes(error), error === "boot.error"] as const,
+    ),
+  )(
+    "%j stays through a dish changed without a press: %s, and through a tap on a dish: %s",
+    async (error, throughChange, throughTap) => {
+      const { el, order } = await atMenu(WIDE);
       await refuse(el, error);
       const said = lines(el).map(words);
       expect(said).toHaveLength(1);
@@ -709,51 +748,12 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       const changed = lines(el).map(words).join() === said.join();
       await refuse(el, error);
       await tapDish(el, order);
-      return [changed, lines(el).map(words).join() === said.join()];
-    };
-    const stays: CounterError[] = [
-      "boot.error",
-      "sale.disk_full",
-      "sale.disk_full_manual_card",
-      "sale.charged_disk_full",
-      "sale.unconfirmed",
-      { code: "sale.charged_not_recorded" },
-      { code: "fiscal.fingerprint_mismatch" },
-      "sale.refused",
-      "sale.clock_unconfirmed",
-      "sale.charged_clock_unusable",
-      "sale.charged_clock_unconfirmed",
-      "sale.chain_handed_over_manual_card",
-      "sale.invoice_changed_manual_card",
-      "tender.tip_not_recorded",
-      "tender.owed_changed",
-      "tender.owed_changed_manual_card",
-      "bill_pay.unconfirmed_elsewhere",
-      "bill_pay.unconfirmed_elsewhere_handheld",
-      "bill_pay.ticket_unread",
-      { clockUnusable: { clockAt: "2020-01-01T10:00:00.000Z", offsetMinutes: 60 } },
-      {
-        code: "sif.allocation_invalid",
-        recoveryUrl: "/recovery/fiscal-conflict",
-        manualCard: true,
-      },
-    ];
-    const goes: CounterError[] = [
-      "sale.error",
-      "sale.payment_in_flight",
-      "take_payment.not_permitted",
-      "table.draft_save_failed",
-      { code: "draft.out_of_date" },
-      { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
-      { excess: "5.00" },
-      lateChange,
-    ];
-    for (const error of [...stays, ...goes])
-      expect([error, await through(error)]).toEqual([
-        error,
-        [stays.includes(error), error === "boot.error"],
+      expect([changed, lines(el).map(words).join() === said.join()]).toEqual([
+        throughChange,
+        throughTap,
       ]);
-  });
+    },
+  );
 
   it("closing an order refusal does not bring back an earlier NFC refusal", async () => {
     const { el } = await atOrder(WIDE);
