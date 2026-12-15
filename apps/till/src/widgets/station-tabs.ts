@@ -51,26 +51,36 @@ export const stationTabsStyles = css`
   }
   .tab-edge {
     position: absolute;
-    top: calc(50% - var(--wt-space-1));
-    transform: translateY(-50%);
+    display: none;
+    box-sizing: content-box;
+    inset-block: 0;
+    block-size: auto;
+    padding-bottom: var(--wt-space-2);
+    background: var(--wt-color-bg);
     margin: 0;
     pointer-events: none;
   }
   .tab-edge.left {
-    left: var(--wt-space-1);
+    left: 0;
+    padding-left: var(--wt-space-1);
+    padding-right: var(--wt-space-2);
+    border-right: 1px solid var(--wt-color-border);
   }
   .tab-edge.right {
-    right: var(--wt-space-1);
+    right: 0;
+    padding-right: var(--wt-space-1);
+    padding-left: var(--wt-space-2);
+    border-left: 1px solid var(--wt-color-border);
   }
   .tab-dot-slot[data-edge] :is(.age-overdue, .age-forgotten) {
     visibility: hidden;
   }
   .station-tabs:has([data-edge="left"] :is(.age-overdue, .age-forgotten)) .tab-edge.left,
   .station-tabs:has([data-edge="right"] :is(.age-overdue, .age-forgotten)) .tab-edge.right {
-    background: var(--wt-color-bg);
-    box-shadow: 0 0 0 var(--wt-space-1) var(--wt-color-bg);
+    display: grid;
   }
   .tab-edge .station-dot {
+    position: static;
     display: none;
   }
   .station-tabs:has([data-edge="left"] .age-forgotten) .tab-edge.left .age-forgotten,

@@ -2281,18 +2281,28 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       };
       expect(centre(warning)).toBeCloseTo(centre(visible));
       expect(getComputedStyle(visible).visibility).toBe("visible");
+      expect.soft(getComputedStyle(warning.parentElement!).borderLeftWidth).toBe("1px");
       expect(getComputedStyle(warning.parentElement!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
       strip.scrollLeft = strip.scrollWidth;
       await expect.poll(widths).toEqual([22]);
       expect(getComputedStyle(visible).visibility).toBe("hidden");
       const grill = tabs.querySelector('[slot="leading-grill"] .station-dot')!;
       expect(getComputedStyle(grill).visibility).toBe("hidden");
+      const left = tabs.querySelector(".tab-edge.left")!;
+      expect.soft(getComputedStyle(left).borderRightWidth).toBe("1px");
+      expect
+        .soft(
+          left.getBoundingClientRect().right -
+            left.querySelector(".age-forgotten")!.getBoundingClientRect().right,
+        )
+        .toBe(9);
       expect(
         tabs.querySelector(".tab-edge.left .age-forgotten")!.getBoundingClientRect().left,
       ).toBeCloseTo(strip.getBoundingClientRect().left + 4);
       expect(queueWidget(el)?.stationId).toBe("st-1");
       await page.viewport(1200, 844);
       await expect.poll(widths).toEqual([]);
+      expect(left.getBoundingClientRect().width).toBe(0);
     });
 
     it("updates the dot and spoken warning as an inactive station’s card becomes forgotten", async () => {
