@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
@@ -120,7 +121,7 @@ describe("Change customer's refusals", () => {
     expect(way()).toBe("");
   });
 
-  it("shows a refused detail under its field, and the bottom asks to fix it", async () => {
+  it("shows a refused detail under its field and counts it at the bottom", async () => {
     const { screen, api } = await mount();
     api.changeCustomer.mockRejectedValue(
       refused("invoice.recipient_invalid", { field: "legalName" }),
@@ -128,7 +129,20 @@ describe("Change customer's refusals", () => {
     await fill(screen, "legalName", "Acme Catering SL");
     await press(screen, api);
     expect(field(screen, "legalName").error).not.toBe("");
-    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
+  });
+
+  it("keeps the box's refusal in the footer when its document country field is hidden", async () => {
+    const { screen, api } = await mount();
+    api.changeCustomer.mockRejectedValue(
+      refused("invoice.recipient_invalid", { field: "identifierCountryCode" }),
+    );
+    await fill(screen, "legalName", "Acme Catering SL");
+    await press(screen, api);
+
+    expect(screen.shadowRoot!.querySelector("[name=identifierCountryCode]")).toBeNull();
+    expect(invoiceMessage(screen)).toBe(codeMessage("invoice.recipient_invalid"));
+    expect(confirmButton(screen).disabled).toBe(false);
   });
 
   it("clears a refused detail's error and the bottom line once that field is edited", async () => {
@@ -138,7 +152,7 @@ describe("Change customer's refusals", () => {
     );
     await fill(screen, "legalName", "Acme Catering SL");
     await press(screen, api);
-    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
 
     await fill(screen, "legalName", "Acme Events SL");
 

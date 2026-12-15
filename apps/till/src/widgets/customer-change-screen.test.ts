@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import { page } from "vitest/browser";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
   ACME,
@@ -129,7 +129,7 @@ describe("Change customer screen", () => {
     confirmButton(screen).click();
     await screen.updateComplete;
     expect(field(screen, "legalName").error).not.toBe("");
-    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
     expect(api.changeCustomer).not.toHaveBeenCalled();
   });
 

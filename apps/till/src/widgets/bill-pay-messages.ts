@@ -1,4 +1,3 @@
-import { bottomMessage, type FormFeedback } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
@@ -19,11 +18,9 @@ export interface PayMessageFacts {
 
 /** Where the Pay window puts a refusal: beside the field it names, or at the foot. */
 export class PayMessages {
-  readonly #feedback: FormFeedback;
   readonly #facts: () => PayMessageFacts;
 
-  constructor(feedback: FormFeedback, facts: () => PayMessageFacts) {
-    this.#feedback = feedback;
+  constructor(facts: () => PayMessageFacts) {
     this.#facts = facts;
   }
 
@@ -41,25 +38,20 @@ export class PayMessages {
     return errors;
   }
 
-  bottom(fieldErrors: ReadonlyMap<Field, string>): string {
+  bottom(): string {
     const { refusal } = this.#facts();
-    return bottomMessage(
-      this.#feedback.message({}, new Set(fieldErrors.keys()), t("form.fix_fields")),
-      this.#feedback.message(
-        {
-          refusal: refusal === null || this.field() !== null ? undefined : this.#text(refusal),
-        },
-        new Set(),
-        t("form.fix_fields"),
-      ),
-    );
+    return refusal === null || this.field() !== null ? "" : this.#text(refusal);
   }
 
   /** The confirmation's foot line, with the owner's words for a manager once Check again has left
    * the card payment unsettled. */
   confirmation(): string {
     const pressed = this.#facts().refusal?.checkedAgain === true;
-    return orManagerFinalises(this.bottom(this.fieldErrors(new Map())), pressed ? "pressed" : null);
+    const field = this.field();
+    return orManagerFinalises(
+      field === null ? this.bottom() : this.#message(field),
+      pressed ? "pressed" : null,
+    );
   }
 
   /** Cash shows only its own field, so any other refusal stays above the foot, in Cash's words for

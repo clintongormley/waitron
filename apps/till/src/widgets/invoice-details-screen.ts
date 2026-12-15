@@ -389,7 +389,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
         <div class="invoice-body">${this.#fieldsTemplate()}</div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(invoiceFormMessage(this.#fields(), failed, this.refusal, this.refusalField))}
+            ${formMessage(invoiceFormMessage(this.#fields(), this.refusal, this.refusalField))}
             <wt-button
               data-invoice-save
               variant=${saveAction.variant}

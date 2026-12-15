@@ -994,7 +994,6 @@ describe("editing a row through the dish options panel", () => {
       expect(quantity.error).toBe(t("line.quantity_invalid"));
       expect(save(picker)!.disabled).toBe(true);
       expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();
-      expect(picker.shadowRoot!.textContent).not.toContain(t("form.fix_fields"));
       save(picker)!.click();
       await basket.updateComplete;
       expect(store.lines[0]!.quantity).toBe("1.250");

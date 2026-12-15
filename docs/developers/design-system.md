@@ -1012,6 +1012,9 @@ What each element sends, and what its code does not show at a glance:
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`
   takes them as the starting point. `identifier` reads the identifier as typed, unchecked.
+  `invalidFieldCount(refusal, refusalField)` counts the marked recipient controls for a long
+  form's footer. Pass the refusal you are handing to the fields so that the footer and inline
+  errors update together.
   `focusTaxId()` focuses the tax number field with the cursor after its text.
   `wt-invoice-recipient-change` — `{}`;
   `wt-invoice-recipient-edit` — `{ field }`, only for the refused field.

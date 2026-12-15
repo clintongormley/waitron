@@ -59,7 +59,6 @@ import {
 } from "../apps/setup/src/screens/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
 import { t as tillText } from "../apps/till/src/i18n/t.js";
-import { catalanSignInAndShell as tillCatalanSignIn } from "../apps/till/src/i18n/strings/sign-in.js";
 import {
   helpEn as tillHelpEnglish,
   helpText as tillHelpText,
@@ -484,12 +483,6 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(dashboard["courses.hold_group"]).toContain(till["table.group_held"]);
   },
 );
-
-it.each(["ca-ES", "ca-ES-valencia"])("keeps the existing invalid-field wording in %s", (locale) => {
-  const priorWording = tillCatalanSignIn["form.fix_fields"];
-  expect(tillText("form.fix_fields", locale)).toBe(priorWording);
-  expect(hoursText(locale, "form.fix_fields")).toBe(priorWording);
-});
 
 it.each([
   ["ca-ES", "Vas confirmar la sortida a {hourArticle}"],
@@ -2383,7 +2376,6 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "form.confirm_password_required",
     "form.email_required",
     "form.factor_required",
-    "form.fix_fields",
     "form.password_required",
     "form.pin_required",
     "help.account.settings",

@@ -25,7 +25,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { setLocale, t } from "./i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
@@ -263,7 +263,7 @@ it.each(["identifierType", "identifierCountryCode"])(
       `[name=${field}]`,
     )!;
     expect(control.error).toBe(codeMessage("invoice.recipient_invalid"));
-    expect(invoiceMessage(form)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(form)).toBe(invalidFieldsMessage(1));
     emit(control, "wt-change", {
       value: field === "identifierType" ? "residence-country-id" : "GB",
     });

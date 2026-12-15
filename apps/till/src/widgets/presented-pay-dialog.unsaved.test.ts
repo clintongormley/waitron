@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./presented-pay-dialog.js";
@@ -238,7 +239,7 @@ it("after a refusal on Cash, Back leaves a sheet whose Take payment works", asyn
   expect(take.disabled).toBe(false);
   expect(
     form.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-  ).not.toContain(t("form.fix_fields"));
+  ).toBe(codeMessage("management.request_invalid"));
 });
 
 it("closing from outside and reopening starts a clean sheet", async () => {

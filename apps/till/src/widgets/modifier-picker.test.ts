@@ -1535,7 +1535,6 @@ describe("till-modifier-picker", () => {
       await userEvent.click(addButton(el));
       await expect.poll(() => field.error).toBe(t("line.quantity_invalid"));
       await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
-      expect(page.getByText(t("form.fix_fields"), { exact: true }).query()).toBeNull();
       expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
     },
   );

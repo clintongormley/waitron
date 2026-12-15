@@ -108,6 +108,27 @@ it("neither checks nor returns an email once the send choice is no longer shown"
   expect(el.failed).toBe(false);
 });
 
+it("counts a street marked by both the form and the box only once", async () => {
+  const el = await mount();
+  await fill(el);
+  await edit(el, "address", "");
+  expect(el.check()).toBeUndefined();
+  el.refusal = "Check the street address.";
+  el.refusalField = "address";
+  await el.updateComplete;
+  expect(shownErrors(el)).toEqual([labels.streetAddressRequired]);
+  expect(el.invalidFieldCount(el.refusal, el.refusalField)).toBe(1);
+});
+
+it("counts a delivery refusal only while its field is drawn", async () => {
+  const el = await mount({ refusal: "Check the email address.", refusalField: "email" });
+  expect(el.querySelector("[name=email]")).toBeNull();
+  expect(el.invalidFieldCount(el.refusal, el.refusalField)).toBe(0);
+  await edit(el, "delivery", "email");
+  expect(shownErrors(el)).toEqual([el.refusal]);
+  expect(el.invalidFieldCount(el.refusal, el.refusalField)).toBe(1);
+});
+
 it("sends nothing when checked", async () => {
   const el = await mount();
   await fill(el);

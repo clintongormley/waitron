@@ -1718,7 +1718,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(field(el, "cardTip")!.required).toBe(false);
   });
 
-  it("explains an empty submission beside each field and once above the action, which waits until they are fixed", async () => {
+  it("explains an empty submission beside each field and keeps the action disabled until they are fixed", async () => {
     const el = await mount({ way: "items" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await click(el, "[data-pay-continue]");
@@ -1733,7 +1733,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
 
@@ -1913,7 +1913,7 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       refusal: { code: "management.request_invalid", field: "tendered" },
     });
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
 
     await type(el, "tendered", "60");
@@ -2057,10 +2057,28 @@ describe("till-bill-pay-dialog: a venue that takes no tips", () => {
     expect(field(el, "amount")!.error).toBe(
       t("bill_pay.chargeable").replace("{amount}", money("30.00")),
     );
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
     await type(el, "amount", "30");
     expect(field(el, "amount")!.error).toBe("");
+  });
+
+  it("shows a contribution refusal above the confirmation buttons while its amount field is absent", async () => {
+    const el = await mount({ way: "contribution", tipsEnabled: false });
+    await type(el, "amount", "40");
+    await pick(el, "method", "card");
+    await previewed(el, {
+      kind: "allocated",
+      applied: "40.00",
+      tip: "0.00",
+      change: null,
+      charged: "40.00",
+    });
+    el.refusal = { code: "bill.tip_not_allowed", chargeable: "30.00" };
+    await el.updateComplete;
+
+    expect(field(el, "amount")).toBeNull();
+    expect(actions(el).error).toBe(t("bill_pay.chargeable").replace("{amount}", money("30.00")));
   });
 
   it("says the most a card can be charged above the action when no amount was typed", async () => {

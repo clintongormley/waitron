@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
@@ -57,7 +57,7 @@ describe.each(["light", "dark"] as const)("Change customer screen a11y (%s theme
         await fill(el, "legalName", "");
         confirmButton(el).click();
         await el.updateComplete;
-        expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+        expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
       }
       if (state === "refused" || state === "way-refused" || state === "pin") {
         await fill(el, "legalName", "Acme Catering SL");

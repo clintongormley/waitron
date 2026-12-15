@@ -329,6 +329,15 @@ export class WtInvoiceRecipientFields extends LitElement {
     return true;
   }
 
+  invalidFieldCount(refusal: string, refusalField: string): number {
+    const marked = this.#feedback.attempted
+      ? Object.entries(this.#errors()).filter(([, error]) => error !== "")
+      : [];
+    const additionalRefusal =
+      this.showsRefusal(refusal, refusalField) && !marked.some(([field]) => field === refusalField);
+    return marked.length + Number(additionalRefusal);
+  }
+
   get changed(): boolean {
     return this.#scope?.isDirty() === true;
   }
@@ -644,7 +653,7 @@ export class WtInvoiceRecipientFields extends LitElement {
           : "",
       countryCode: address.countryCode ? this.labels.countryRequired : "",
       legalName: this.legalName.trim() === "" ? this.labels.nameRequired : "",
-      streetAddress: address.streetAddress ? this.labels.streetAddressRequired : "",
+      address: address.streetAddress ? this.labels.streetAddressRequired : "",
       postalCode: address.postalCode ? this.labels.postalCodeInvalid : "",
       locality:
         address.locality === "invalid"
@@ -877,7 +886,7 @@ export class WtInvoiceRecipientFields extends LitElement {
         autocomplete="off"
         .label=${this.labels.streetAddress}
         .value=${live(this.streetAddress)}
-        .error=${this.#fieldError("address", errors.streetAddress)}
+        .error=${this.#fieldError("address", errors.address)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       ></wt-address-lookup>
