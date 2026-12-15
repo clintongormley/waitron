@@ -180,6 +180,37 @@ describe("opening and closing", () => {
     }
   });
 
+  it("names a sheet with a custom title even after replacing a standard heading", async () => {
+    const el = await openSheet('name-detail="Table 4"');
+    await expect.poll(accessibleDialogs).toEqual(["WHY? Table 4"]);
+
+    el.heading = "";
+    el.ariaLabel = "Move dishes from Table 4";
+    const title = document.createElement("h2");
+    title.slot = "heading";
+    title.textContent = "Move dishes";
+    el.append(title);
+    await el.updateComplete;
+    await expect.poll(accessibleDialogs).toEqual(["Move dishes from Table 4"]);
+    expect(sheet(el).hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it("drops a removed sheet from navigation and puts it last when shown again", async () => {
+    const first = await openSheet();
+    const second = await openSheet("", "<button>Confirm</button>");
+    expect(openWindows().slice(-2)).toEqual([first, second]);
+
+    first.remove();
+    expect(openWindows()).not.toContain(first);
+    expect(openWindows().at(-1)).toBe(second);
+
+    host.append(first);
+    await first.updateComplete;
+    await expect.poll(() => openWindows().slice(-2)).toEqual([second, first]);
+    expect(openWindows().filter((entry) => entry === first)).toHaveLength(1);
+    expect(deepActive()?.textContent).toBe("Entry error");
+  });
+
   it("reopens and focuses the first choice when an open sheet is put back on the page", async () => {
     const el = await openSheet();
     el.remove();
@@ -492,6 +523,23 @@ describe("modal sheets", () => {
     const el = await openSheet("modal form-layout");
     await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
     expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
+  });
+
+  it("holds the heading Back while saving and releases it after a refusal", async () => {
+    const el = await openSheet(
+      'modal heading-back back-label="Previous step" busy',
+      "<button>Save</button>",
+    );
+    const previous = page.getByRole("button", { name: "Previous step" });
+    await expect.element(previous).toBeDisabled();
+    const events: Event[] = [];
+    el.addEventListener("wt-step-sheet-back", (event) => events.push(event));
+    el.message = "Changes could not be saved.";
+    el.busy = false;
+    await el.updateComplete;
+    await expect.element(previous).toBeEnabled();
+    await previous.click();
+    expect(events).toHaveLength(1);
   });
 
   it("keeps the footer usable when the heading Back is disabled", async () => {
@@ -1861,6 +1909,24 @@ describe("on a phone, keeping clear of the row it acts on", () => {
 
   afterEach(() => page.viewport(1280, 900));
 
+  it("keeps the last dish visible when a second step needs more space", async () => {
+    const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    const firstEnd = order.scrollHeight;
+    expect(firstEnd).toBeGreaterThan(2000);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+
+    step.innerHTML = reasons(6);
+    await expect.poll(() => order.scrollHeight).toBeGreaterThan(firstEnd);
+    await frames(2);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollTop + order.clientHeight).toBe(order.scrollHeight);
+
+    step.open = false;
+    await step.updateComplete;
+    expect(order.scrollHeight).toBe(2000);
+    expect(order.scrollTop).toBe(1156);
+  });
+
   it("scrolls a row the sheet would cover to 8 px above it, the sheet keeping its height", async () => {
     const { step, row, order } = await phoneStep(700, 3);
     const height = box(sheet(step)).height;
@@ -2585,6 +2651,24 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
   });
 
+  it("allows Tab to enter the first field from the sheet without wrapping", async () => {
+    const el = await openBetweenButtons(
+      "focus-sheet",
+      '<input aria-label="Quantity"><button>Save</button>',
+    );
+    expect(deepActive()).toBe(sheet(el));
+    const key = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    expect(sheet(el).dispatchEvent(key)).toBe(true);
+    expect(deepActive()).toBe(sheet(el));
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(el.querySelector("input"));
+  });
+
   it("keeps Shift+Tab inside when the sheet itself has focus", async () => {
     const el = await openBetweenButtons("", "<p>Nothing to choose</p>");
     expect(deepActive()).toBe(sheet(el));
@@ -2631,6 +2715,51 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
     await userEvent.keyboard("{Escape}");
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
+  });
+
+  it("remembers a pointer choice even when the row handles the press itself", async () => {
+    const el = await openSheet("", "<button>Discount</button>");
+    const row = el.querySelector("button")!;
+    row.addEventListener("pointerdown", (event) => event.stopPropagation());
+    row.addEventListener("click", () => {
+      el.innerHTML = "<button>Percent</button>";
+    });
+    await userEvent.click(row);
+    await el.updateComplete;
+    const percent = el.querySelector("button")!;
+    expect(percent.textContent).toBe("Percent");
+    expect(deepActive()).toBe(percent);
+    expect(percent.matches(":focus-visible")).toBe(false);
+
+    percent.addEventListener("keydown", (event) => event.stopPropagation());
+    percent.addEventListener("click", () => {
+      el.innerHTML = "<button>Apply</button>";
+    });
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    const apply = el.querySelector("button")!;
+    expect(apply.textContent).toBe("Apply");
+    expect(deepActive()).toBe(apply);
+    expect(apply.matches(":focus-visible")).toBe(true);
+  });
+
+  it("leaves Shift+Tab to the row when it removes itself during the key press", async () => {
+    const el = await openSheet("", "<button>Edit</button><button>Keep</button>");
+    const edit = el.querySelector("button")!;
+    const keep = el.lastElementChild as HTMLButtonElement;
+    const key = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    edit.addEventListener("keydown", () => {
+      edit.remove();
+      keep.focus();
+    });
+    expect(edit.dispatchEvent(key)).toBe(true);
+    expect(deepActive()).toBe(keep);
   });
 
   it("draws the next step's focus ring when someone switches from pointer to keyboard", async () => {
@@ -2738,6 +2867,28 @@ describe("keeping focus in the sheet", () => {
     } finally {
       opener.remove();
     }
+  });
+
+  it("waits for a control inside a row's shadow root before skipping to the next row", async () => {
+    const el = (await mount(
+      '<wt-step-sheet heading="Quantity"><test-slow-row></test-slow-row><button>Remove</button></wt-step-sheet>',
+    )) as WtStepSheet;
+    const outer = el.querySelector<SlowRow>("test-slow-row")!;
+    const root = outer.attachShadow({ mode: "open" });
+    const inner = document.createElement("test-slow-row") as SlowRow;
+    root.append(inner);
+    outer.release();
+    el.open = true;
+    await nextTask();
+    expect(layer(el).matches(":popover-open")).toBe(true);
+    expect(deepActive()).not.toBe(el.querySelector("button"));
+
+    const increase = document.createElement("button");
+    increase.textContent = "Increase";
+    inner.append(increase);
+    inner.release();
+    await el.updateComplete;
+    expect(deepActive()).toBe(increase);
   });
 
   it("waits for a row still drawing inside a plain box before focusing the first control", async () => {
