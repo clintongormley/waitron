@@ -564,7 +564,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
   their own file. Tables reads and the open table’s draft now have separate files. The Table Order’s
   Not served and Fire confirmations share a file, and Take over draft has its own.
-  New order’s draft dishes, routing warnings, Send and Undo share a file.
+  New order’s draft dishes, routing warnings, Send and Undo share a file. A separate file
+  handles draft changes, selection, dragging and Move to.
   Table Order’s action window holds the draft and draws the table and bill action steps.
   Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
   have their own file. The Sent list has its own file. Bill documents include the bill menu
