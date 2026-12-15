@@ -1403,14 +1403,18 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   /** What the red line says, as a person reads it. */
   const line = (el: TillPresentedPayDialog) =>
     text(actions(el).shadowRoot!.querySelector('[role="alert"]'));
-  /** Whether the red line shows whole, as the shared form message, above Check again. */
+  /** Whether the red line shows whole, as the shared form message, above the foot's buttons. */
   const drawnAsLine = async (el: TillPresentedPayDialog) => {
     const drawn = await formMessageOf(actions(el) as unknown as WtFormActions);
+    const buttons = [...root(el).querySelectorAll("wt-foot-button-bar wt-button")];
     return (
       drawn !== null &&
       drawn.querySelector("[data-danger-icon]") !== null &&
       text(drawn) === line(el) &&
-      drawn.getBoundingClientRect().bottom <= charge(el).getBoundingClientRect().top
+      buttons.length > 0 &&
+      buttons.every(
+        (button) => drawn.getBoundingClientRect().bottom <= button.getBoundingClientRect().top,
+      )
     );
   };
 
