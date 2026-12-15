@@ -1253,7 +1253,7 @@ Money given back as goodwill takes a corrective: the owner's "yes" to question 6
 November, and "take this as confirmed" (lane L `questions.md`, "WATCHER 2026-11-21 18:17"). So
 **Refund a payment** refuses the payment money **Correct invoice** would give back now, and Correct
 invoice gives it back with a corrective (`refuseBeyondPlainRoom`, `apps/server/src/tender-refund-reservation.ts`).
-(2026-12-14, A1950 PR 4a-i: a refund of a settled bill's payment through the bill
+(2026-12-14, A1950 PR 4a-i: a refund of a settled or reopened bill's payment through the bill
 (`refundPayment`, `apps/server/src/bill-refunds.ts`) skips this check and may leave the bill owing,
 the owner's O14 of 8 December in [the one refund window spec](../superpowers/specs/2026-12-08-one-refund-window-design.md);
 the receipt's Refund a payment keeps it.)

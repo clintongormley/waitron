@@ -550,7 +550,7 @@ describe("where a settle close sends the corrected receipt", () => {
     expect(await statusOf(venue(), tabId)).toBe("settled");
     expect(logged).toContainEqual([
       "bill.reopened_close_not_sent",
-      { workingOrderId: tabId, saleId: corrective!.id },
+      { billId: tabId, saleId: corrective!.id },
     ]);
   });
 });

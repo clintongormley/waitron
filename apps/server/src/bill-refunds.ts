@@ -252,7 +252,8 @@ async function readRefundSubject(
 /**
  * Give back money from a payment of an open, placed or settled bill, under {@link refundNeedsOf}'s
  * answer; it may leave the bill owing (O14). A payment a tender names is refunded through that
- * tender. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt.
+ * tender. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
+ * close it if it was reopened.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
  * first and writes nothing, except that a card refund still pending is resumed; the id with another

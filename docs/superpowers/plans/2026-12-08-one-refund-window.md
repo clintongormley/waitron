@@ -176,7 +176,8 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
   Two points left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added files no
-  correction (`docs/backlog.md`, A1950), to fix first; and Pay on a reopened bill answers with the
+  correction (`docs/backlog.md`, A1950), to fix in a pull
+  request of its own landed before this one (watcher, 16 Dec 00:29); and Pay on a reopened bill answers with the
   bill's first receipt, so check what the Paid screen's receipt line shows.
 - **3-i-b:** Task 3.7's reopened Counter order shows the same money. +~30 lines.
 - **4b-i:** the refund window opened from a reopened bill's Overpaid is frame 4 from Overpaid. No
@@ -498,7 +499,8 @@ in the task named.
 
 ## 5. Order and dependencies
 
-Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, 3-i-a,
+Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, the give-back
+after a reopening (§0, the 3-i-a line; watcher, 16 Dec), 3-i-a,
 3-i-b, 3-ii, 4b-i, 4b-ii, 4b-iii, 4c-i, 4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
 **Point 14's fallback is with the owner** (watcher, 8 December 17:46): a full invoice an earlier

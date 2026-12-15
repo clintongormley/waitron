@@ -135,8 +135,8 @@ export interface MergeInvoiceChoice {
   from: InvoiceIdentity;
 }
 
-/** One bill of a seated party from `GET /api/parties/:id/bills`. `outstanding` is zero on a settled or
- * abandoned bill; `receiptAvailable` says a sale was filed for it, so its receipt can be printed again. */
+/** One bill of a seated party from `GET /api/parties/:id/bills`. `outstanding` is zero on an
+ * abandoned bill or one left unpaid, and on a settled one is what it still owes; `receiptAvailable` says a sale was filed for it, so its receipt can be printed again. */
 export interface PartyBill {
   setMenus?: BillSetMenuState;
   setMenuCopies?: ServedSetMenuCopy[];

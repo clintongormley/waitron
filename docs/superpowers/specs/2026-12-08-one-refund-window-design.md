@@ -129,7 +129,9 @@ built from anything but the drawings below.
 
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
-total as it stands now. Then:
+total as it stands now. Money given back with its own correction before the bill was reopened stays
+given: it is not owed again, and a change that would charge a dish less than was given back on it is
+refused (watcher-cleared, 14 and 15 Dec). Then:
 
 - **It closes by itself as soon as it is settled after anything is done to it:** a payment, a
   refund, Keep as tip, a payment moved onto or off it, or an edit (an equal-price swap leaves it

@@ -128,7 +128,7 @@ export async function closeSettledReopenedBill(
     await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
   else
     warnOfClose(deps, "bill.reopened_close_not_sent", {
-      workingOrderId: billId,
+      billId,
       saleId: correctiveSaleId,
     });
 }

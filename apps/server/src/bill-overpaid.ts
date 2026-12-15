@@ -68,8 +68,8 @@ export async function excessOnIssuedSale(
 }
 
 /**
- * Keep what an open or placed bill was paid over its total as a tip, then issue the bill if that
- * leaves it paid: the excess moves from `applied` to `tip` on its received card payments, the
+ * Keep what an open or placed bill was paid over its total as a tip, then issue the bill, or close
+ * it if it was reopened, if that leaves it paid: the excess moves from `applied` to `tip` on its received card payments, the
  * newest first, each giving up no more than its refunds have left of its applied money. A tip is
  * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
  * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.

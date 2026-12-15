@@ -2159,6 +2159,11 @@ it("words the refusals of Reopen bill and of closing a reopened bill in both lan
       "This bill has changed since it was closed",
       "Esta cuenta ha cambiado desde que se cerró",
     ],
+    [
+      "bill.dish_holds_goodwill",
+      "A dish on this bill holds part of a refund already made, so its price cannot go below that part.",
+      "Un plato de esta cuenta incluye parte de una devolución ya hecha, así que su precio no puede bajar de esa parte.",
+    ],
     ["bill.not_reopened", "This bill has not been reopened", "Esta cuenta no se ha reabierto"],
   ] as const) {
     expect(codeMessage(code, "en")).toBe(en);

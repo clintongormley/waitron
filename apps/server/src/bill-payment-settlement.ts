@@ -257,7 +257,8 @@ interface ReadyBill {
 
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
- * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
+ * what it read of it: `outcome` when it would do neither, with `reopened` when the bill is reopened, which
+ * {@link settleReopenedBill} closes if it is settled. Refuses `advance.correction_open` as
  * issuing refuses it.
  */
 async function readyToIssue(
@@ -374,8 +375,8 @@ export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
     }));
 }
 
-/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
- * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
+/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
+ * `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the meal ended by the moment the last of those still holding
  * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(

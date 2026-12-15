@@ -21,8 +21,8 @@ const UNDER_WAY: ReadonlySet<string> = new Set([
 
 /**
  * Whether the reopened bill `billId` is settled (spec §2.3): no payment or refund on it under way,
- * as {@link refusePaymentInFlight} reads it, no dish waiting to be sent, and the money its sale has
- * kept equal to its live total less its advances.
+ * as {@link refusePaymentInFlight} reads it, no dish waiting to be sent, and
+ * {@link reopenedBillMoney} reads it owing nothing.
  */
 async function isSettled(tx: Transaction, billId: string): Promise<boolean> {
   try {
@@ -106,5 +106,5 @@ async function reportRefusedClose(
       error: refused,
       severity: "error",
     });
-  warnOfClose(deps, "bill.reopened_close_refused", { workingOrderId: billId, code: refused.code });
+  warnOfClose(deps, "bill.reopened_close_refused", { billId, errorCode: refused.code });
 }

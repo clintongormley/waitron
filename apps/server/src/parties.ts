@@ -140,7 +140,8 @@ export interface PartyBill {
   paidOnOldBox?: true;
   total: string;
   /** What is still to pay: the total of an open or placed bill less the money received against it,
-   * and nothing on a settled or abandoned one, or on one received more than its total. */
+   * and nothing on a settled or abandoned one, or on one received more than its total.
+   * `readTillPartyBills` puts what a settled bill still owes here. */
   outstanding: string;
   /** What an open or placed bill has received over its total; absent when nothing is over. */
   overpaid?: string;

@@ -6,7 +6,8 @@ import { readBillFigures } from "./bill-payment-rows.js";
 import { givenBackCentsSql, keptCentsSql } from "./closed-bill-money.js";
 
 /** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
- * took off ({@link givenBackCentsSql}), which its close leaves given; what its sale has kept; and what it owes (negative when overpaid). */
+ * took off ({@link givenBackCentsSql}), which its close leaves given; what its sale has kept; and
+ * what it owes (negative when overpaid). */
 export interface ReopenedBillMoney {
   due: number;
   kept: number;
@@ -69,7 +70,7 @@ function moneyAt(
   return { due, kept, owed: due - kept };
 }
 
-/** What the reopened bill is paid over its live total, or undefined when it is not. */
+/** What the reopened bill is overpaid ({@link ReopenedBillMoney}), or undefined when it is not. */
 export async function reopenedOverpaid(
   tx: Transaction,
   billId: string,

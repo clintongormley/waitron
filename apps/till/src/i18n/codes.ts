@@ -1192,14 +1192,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta conta cambiou desde que se pechou.",
   },
   "bill.dish_holds_goodwill": {
-    en: "This dish holds part of a refund already made, so its price on this bill cannot go below that part.",
-    es: "Este plato incluye parte de una devolución ya hecha, así que su precio en esta cuenta no puede bajar de esa parte.",
+    en: "A dish on this bill holds part of a refund already made, so its price cannot go below that part.",
+    es: "Un plato de esta cuenta incluye parte de una devolución ya hecha, así que su precio no puede bajar de esa parte.",
     "ca-ES":
-      "Aquest plat inclou part d’una devolució ja feta. El seu preu en aquest compte no pot baixar d’aquesta part.",
+      "Un plat d’aquest compte inclou part d’una devolució ja feta. El seu preu no pot baixar d’aquesta part.",
     "ca-ES-valencia":
-      "Este plat inclou part d’una devolució ja feta. El seu preu en este compte no pot baixar d’esta part.",
+      "Un plat d’este compte inclou part d’una devolució ja feta. El seu preu no pot baixar d’esta part.",
     "gl-ES":
-      "Este prato inclúe parte dunha devolución xa feita. O seu prezo nesta conta non pode baixar desa parte.",
+      "Un prato desta conta inclúe parte dunha devolución xa feita. O seu prezo non pode baixar desa parte.",
   },
   "bill.not_reopened": {
     en: "This bill has not been reopened",
