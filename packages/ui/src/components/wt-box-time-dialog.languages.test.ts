@@ -43,11 +43,10 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
   }
 
   function choices(dialog: WtBoxTimeDialog) {
-    const labels = [...dialog.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
-      button.textContent!.trim(),
-    );
-    expect(new Set(labels).size).toBe(labels.length);
-    return labels;
+    const buttons = [...dialog.shadowRoot!.querySelectorAll("wt-button")];
+    const labels = buttons.map((button) => button.textContent!.trim());
+    expect(labels).toEqual([...new Set(labels)]);
+    return { buttons, labels };
   }
 
   it("shows the selected language’s title and loading text", async () => {
@@ -55,7 +54,7 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
     const root = dialog.shadowRoot!;
     expect(root.querySelector("wt-dialog")!.heading).toBe(label("box_time.title"));
     expect(root.querySelector(".words p")!.textContent).toBe(label("box_time.loading"));
-    expect(choices(dialog)).toEqual([label("box_time.close")]);
+    expect(choices(dialog).labels).toEqual([label("box_time.close")]);
   });
 
   it("distinguishes the two readings and labels each choice when they differ", async () => {
@@ -70,8 +69,7 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
     expect(root.querySelector(".question")!.textContent!.trim()).toBe(
       label("box_time.which_correct"),
     );
-    const buttons = [...root.querySelectorAll("wt-button")];
-    const labels = choices(dialog);
+    const { buttons, labels } = choices(dialog);
     expect(
       Object.fromEntries(buttons.map((button, index) => [button.dataset.boxTime, labels[index]])),
     ).toEqual({
@@ -89,7 +87,7 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
     expect(dialog.shadowRoot!.querySelector(".question")!.textContent!.trim()).toBe(
       label("box_time.is_correct"),
     );
-    expect(choices(dialog)).toEqual([
+    expect(choices(dialog).labels).toEqual([
       label("box_time.close"),
       label("box_time.no"),
       label("box_time.yes"),
@@ -103,14 +101,17 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
     expect(dialog.shadowRoot!.querySelector(".question")!.textContent!.trim()).toBe(
       label("box_time.correct_device"),
     );
-    expect(choices(dialog)).toEqual([label("box_time.close"), label("box_time.check_again")]);
+    expect(choices(dialog).labels).toEqual([
+      label("box_time.close"),
+      label("box_time.check_again"),
+    ]);
   });
 
   it("distinguishes checking again from signing in after a refusal", async () => {
     const dialog = await openDialog();
     dialog.view = { kind: "refused", text: "Clock unavailable", checkAgain: true, admin: true };
     await dialog.updateComplete;
-    expect(choices(dialog)).toEqual([
+    expect(choices(dialog).labels).toEqual([
       label("box_time.close"),
       label("box_time.check_again"),
       label("box_time.admin"),
