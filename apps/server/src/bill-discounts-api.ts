@@ -48,7 +48,7 @@ import {
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { captureOrderEdit, readOrderRevision } from "./working-order-context.js";
+import { captureOrderEdit, readOrderRevision, saleDepsOf } from "./working-order-context.js";
 import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -91,14 +91,7 @@ export function mountBillDiscountsApi(
         parsedApprover,
       );
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
-      const fiscal = {
-        db: deps.db,
-        backend: deps.backend,
-        clock: deps.clock,
-        admission: deps.admission,
-        log,
-        invoiceEmailAvailable: deps.invoiceEmailAvailable,
-      };
+      const fiscal = saleDepsOf(deps, log);
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withIssuanceTransaction(
           deps.db,

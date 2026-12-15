@@ -41,6 +41,7 @@ import { requestLocale } from "./login-locale.js";
 import { requireSession } from "./till-session.js";
 import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 const NOTE_LIMIT = 500;
@@ -165,14 +166,7 @@ export function mountAdjustmentsApi(
   pinThrottle: PinThrottle,
 ): void {
   const runAsk = runBodyIds("tab.line_not_found");
-  const fiscal = {
-    db: deps.db,
-    backend: deps.backend,
-    clock: deps.clock,
-    admission: deps.admission,
-    log,
-    invoiceEmailAvailable: deps.invoiceEmailAvailable,
-  };
+  const fiscal = saleDepsOf(deps, log);
 
   app.post("/api/parties/:id/drafts/:did/discard", (c) =>
     run(c, log, async () => {

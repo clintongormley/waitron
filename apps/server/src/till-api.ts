@@ -37,6 +37,7 @@ import { mountDeferredCloseApi } from "./deferred-close-api.js";
 import { mountBillReopenApi } from "./bill-reopen-api.js";
 import { mountCopiedBillAnswerApi } from "./copied-bill-answer-api.js";
 // Side-effect only: loads this host's errors.ts augmentation.
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 import { mountGatedWhileDiskFull } from "./disk-full-gate.js";
 import { mountTillAccountRoutes } from "./till-account-routes.js";
@@ -134,14 +135,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
       log,
     );
   // What a write that leaves a bill fully paid issues its invoice with (bill payments design §7).
-  const fiscal = {
-    db: deps.db,
-    backend: deps.backend,
-    admission: deps.admission,
-    clock: deps.clock,
-    log,
-    invoiceEmailAvailable: deps.invoiceEmailAvailable,
-  };
+  const fiscal = saleDepsOf(deps, log);
   mountBillPaymentsApi(app, deps, log, run, pinThrottle);
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);
   mountBillDiscountsApi(app, deps, log, run, pinThrottle);

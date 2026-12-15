@@ -23,6 +23,7 @@ import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { assertStillSignedIn, requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
@@ -89,14 +90,7 @@ export function mountCopiedBillAnswerApi(
       if (!isUuid(rawId)) throw new AppError("working_order.not_found", { workingOrderId: rawId });
       const id = rawId.toLowerCase();
       const request = parseAnswer(asObject(await readRawJsonBody<unknown>(c)));
-      const fiscal = {
-        db: deps.db,
-        backend: deps.backend,
-        clock: deps.clock,
-        admission: deps.admission,
-        log,
-        invoiceEmailAvailable: deps.invoiceEmailAvailable,
-      };
+      const fiscal = saleDepsOf(deps, log);
       const result = await withIssuanceTransaction(
         deps.db,
         async (tx) => {
