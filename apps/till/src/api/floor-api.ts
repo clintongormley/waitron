@@ -256,14 +256,14 @@ export interface SplitSelection {
   wholeBillIds: string[];
   loose: { billId: string; lineIds: string[] }[];
 }
-/** What a bill action sends of the party the till read the bill under: its revision and its id. Both
- * are left out for a bill of no party. */
 export interface MoveDishPart {
   lineId: string;
   quantity: "1";
   state: "served" | "unserved";
 }
 
+/** What a bill action sends of the party the till read the bill under: its revision and its id. Both
+ * are left out for a bill of no party. */
 export interface BillRevisions {
   expectedPartyRevision?: number;
   partyId?: string;

@@ -248,38 +248,40 @@ it("moves one held portion to a new bill and refuses the stale repeat", async ()
   expect(quantities(answer.json.billId as string)).toEqual([1000]);
 });
 
-it.each(["missing state", "another line", "weighed dish", "overpaid bill"] as const)(
+it.each([
+  ["missing state", "management.request_invalid", undefined],
+  ["another line", "management.request_invalid", "unserved"],
+  ["weighed dish", "tab.transfer_quantity_invalid", "unserved"],
+  ["overpaid bill", "bill.received_exceeds_total", "unserved"],
+  ["none served", "tab.transfer_quantity_invalid", "served"],
+  ["all served", "tab.transfer_quantity_invalid", "unserved"],
+] as const)(
   "refuses to split a saved portion with %s and leaves the dishes in place",
-  async (reason) => {
+  async (reason, code, state) => {
     const { partyId, tabId, part } = await groupedBeers();
     if (reason === "another line")
       await inTx(venue, (tx) =>
         addTabRound(tx, venue.cfg, tabId, [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }]),
       );
     if (reason === "overpaid bill") await contribute(tabId, "7.00");
-    if (reason === "weighed dish") {
+    if (reason === "weighed dish" || reason === "all served") {
       await inTx(venue, async (tx) => {
-        tx.run(sql`
-          update working_order_lines set unit_precision = 3 where id = ${part.lineId}
-        `);
+        tx.run(
+          reason === "weighed dish"
+            ? sql`update working_order_lines set unit_precision = 3 where id = ${part.lineId}`
+            : sql`update working_order_lines set served_quantity = quantity, served_at = sent_at
+                where id = ${part.lineId}`,
+        );
       });
     }
     const before = quantities(tabId);
     const picks = reason === "another line" ? lineIdsOf(tabId) : [part.lineId];
-    const requestPart = reason === "missing state" ? { ...part, state: undefined } : part;
-
     const answer = await post(tabId, {
       ...(await wellFormed(partyId, tabId, picks, null)),
-      part: requestPart,
+      part: { ...part, state },
     });
 
-    expect(answer.json.code).toBe(
-      reason === "overpaid bill"
-        ? "bill.received_exceeds_total"
-        : reason === "weighed dish"
-          ? "tab.transfer_quantity_invalid"
-          : "management.request_invalid",
-    );
+    expect(answer.json.code).toBe(code);
     expect(quantities(tabId)).toEqual(before);
   },
 );

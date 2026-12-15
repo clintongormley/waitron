@@ -121,6 +121,7 @@ export function mountTillBillMoveRoutes(
                   attendance,
                 )
               : await moveDishes(tx, cfg, fromBillId, target.billId, moving, split);
+          // The portion picker’s payment floor also applies if the bill changed after it was read.
           if (part !== undefined) {
             const { excess } = await readBillExcess(tx, fromBillId);
             if (excess !== undefined)

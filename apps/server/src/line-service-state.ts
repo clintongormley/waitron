@@ -167,7 +167,7 @@ export async function splitLineServiceState(
   const movedServed =
     portionState === "served"
       ? Math.min(actual.served, movedActive)
-      : Math.max(0, actual.served - leftActive);
+      : actual.served - Math.min(actual.served, leftActive);
   const leftServed = actual.served - movedServed;
   const servedAt = source!.servedAt ?? nowIso();
   await tx
@@ -184,7 +184,7 @@ export async function splitLineServiceState(
       servedAt: movedServed > 0 && movedServed === movedActive ? servedAt : null,
     })
     .where(eq(workingOrderLines.id, targetLineId));
-  if (cancellation !== undefined && movedCancelled > 0) {
+  if (cancellation !== undefined && portionState === undefined) {
     if (leftCancelled > 0) {
       await tx
         .update(lineServiceCancellations)

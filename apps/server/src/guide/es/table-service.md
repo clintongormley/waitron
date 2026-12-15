@@ -804,7 +804,7 @@ Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
 elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opciones**
 en su hoja para ver las opciones registradas.
 
-**Mover a otra cuenta…**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
+**Mover a otra cuenta**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
 con el plato o el grupo seleccionado. Para mover una porción, despliega la fila con la flecha,
 toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar…** te dejan elegir
 cuántos platos cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
