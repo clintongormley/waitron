@@ -26,10 +26,15 @@ export const stationTabsStyles = css`
     font-size: calc(var(--wt-font-size-md) * 19 / 14);
   }
   .tab-dot-slot {
-    display: inline-grid;
+    display: grid;
+    position: relative;
     inline-size: calc(var(--wt-space-4) + var(--wt-space-3) / 2);
+    block-size: calc(var(--wt-space-4) + var(--wt-space-3) / 2);
     place-items: center;
     margin-inline-end: var(--wt-space-2);
+  }
+  .tab-dot-slot .station-dot {
+    position: absolute;
   }
   .tab-dot-slot .station-dot:is(.age-overdue, .age-forgotten) {
     inline-size: var(--wt-space-3);
@@ -38,12 +43,11 @@ export const stationTabsStyles = css`
   }
   .tab-dot-slot .station-dot.age-forgotten {
     box-sizing: content-box;
-    border: var(--wt-field-line-width) solid var(--wt-color-danger-pulse-dim);
-    outline: var(--wt-field-line-width) solid var(--wt-color-danger);
-    background-clip: padding-box;
-  }
-  .tab-dot-slot .station-dot.age-forgotten.flash {
-    border-color: var(--wt-color-danger);
+    border: var(--wt-field-line-width-active) solid var(--wt-color-danger);
+    padding: calc(var(--wt-space-3) / 4);
+    background:
+      linear-gradient(var(--wt-color-danger), var(--wt-color-danger)) content-box,
+      color-mix(in srgb, var(--wt-color-bg) 85%, var(--wt-color-danger)) padding-box;
   }
   ${forgottenFlashStyles}
 `;

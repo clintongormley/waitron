@@ -2241,13 +2241,20 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*late/i);
       expect(dotStyle().width).toBe("12px");
       expect(dotStyle().animationName).toBe("none");
+      const label = () => stationTab(el, "st-2")!.querySelector(".label")!.getBoundingClientRect();
+      const lateLabel = label();
       await vi.advanceTimersByTimeAsync(20_000);
       await flush(el);
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*forgotten/i);
       expect(dotStyle().animationName).not.toBe("none");
+      expect.soft(label().top).toBeCloseTo(lateLabel.top);
+      expect.soft(label().left).toBeCloseTo(lateLabel.left);
       await commands.emulateReducedMotion(true);
       expect(dotStyle().animationName).toBe("none");
-      expect(dotStyle().outlineStyle).toBe("solid");
+      const forgottenDot = el.shadowRoot!.querySelector('[slot="leading-st-2"] .station-dot')!;
+      expect.soft(forgottenDot.getBoundingClientRect().width).toBe(22);
+      expect.soft(dotStyle().borderTopWidth).toBe("2px");
+      expect.soft(dotStyle().paddingTop).toBe("3px");
     });
 
     async function mountMerged(screen = twoStations) {
