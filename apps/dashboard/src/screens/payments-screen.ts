@@ -1457,8 +1457,8 @@ export class PaymentsScreen extends LitElement {
     </li>`;
   }
 
-  /** A list that could not reach the box is spoken for by the page's panel, so without rows it is
-   * not drawn here at all. */
+  /** A list that could not reach the box is spoken for by the page's panel: it shows its heading,
+   * over any rows it already has. */
   #renderCheckList<R>(
     list: Pick<CheckListRead, "name" | "failure" | "unreachable" | "loading" | "retry"> & {
       readonly rows: readonly R[] | null;
@@ -1481,7 +1481,7 @@ export class PaymentsScreen extends LitElement {
         ? (drawn.empty ?? nothing)
         : nothing;
     const ownFailure = list.unreachable ? null : list.failure;
-    if (content === nothing && !ownFailure) return nothing;
+    if (content === nothing && !list.failure) return nothing;
     return html`${drawn.heading}
     ${
       ownFailure

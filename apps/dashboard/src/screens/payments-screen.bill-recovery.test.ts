@@ -83,12 +83,13 @@ async function flush(el: PaymentsScreen): Promise<void> {
   await el.updateComplete;
 }
 
-async function mount(api = stubApi()): Promise<PaymentsScreen> {
+async function mount(api = stubApi(), canManageHardware = true): Promise<PaymentsScreen> {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     request: vi.fn() as unknown as PaymentsScreen["request"],
     panels: [],
     surface: "checks",
+    canManageHardware,
   });
   await flush(el);
   return el;
@@ -1221,6 +1222,18 @@ describe("a failed read of one of the lists on Check card payments", () => {
   const headed = (el: PaymentsScreen, heading: string) =>
     [...el.shadowRoot!.querySelectorAll("h2, h3")].some((h) => h.textContent === heading);
 
+  /** What follows `heading` in its own list, up to the next heading or the section's end. */
+  const under = (el: PaymentsScreen, heading: string) => {
+    const found = [...el.shadowRoot!.querySelectorAll("h2, h3")].filter(
+      (h) => h.textContent === heading,
+    );
+    expect(found, heading).toHaveLength(1);
+    const next = found[0]!.nextElementSibling;
+    return next === null || next.localName === "h3" || next.matches("[data-test=held-payments]")
+      ? null
+      : next;
+  };
+
   /** The reads sent so far, by list. */
   const counts = (api: DashboardApi) =>
     Object.fromEntries(LISTS.map(({ read }) => [read, vi.mocked(api[read]).mock.calls.length]));
@@ -1311,8 +1324,10 @@ describe("a failed read of one of the lists on Check card payments", () => {
     ]);
     expect(page.contains(panels(el)[0]!)).toBe(true);
     expect(ownPanel(el, "listStuckBillRefunds")!.contains(panels(el)[1]!)).toBe(true);
-    expect(headed(el, "Bill payments")).toBe(false);
-    expect(headed(el, "Abandoned-order refunds")).toBe(false);
+    for (const heading of ["Bill payments", "Abandoned-order refunds"]) {
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
+    }
     expect(q(el, ".empty-read-message")).toBeNull();
 
     retryIn(page).click();
@@ -1323,14 +1338,51 @@ describe("a failed read of one of the lists on Check card payments", () => {
     expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
   });
 
-  it("shows exactly one panel when no list can be reached, and its Try again reads every list", async () => {
+  it.each(LISTS)(
+    "keeps only $read's heading when the page's panel speaks for it and it has no rows",
+    async ({ read, heading, shown }) => {
+      const el = await mount(listsApi({ [read]: [UNREACHABLE] }));
+      expect(panels(el).map(wordsOf)).toEqual(["Can't reach the box."]);
+      expect(under(el, heading)).toBeNull();
+      expect(q(el, shown)).toBeNull();
+      expect(q(el, ".empty-read-message")).toBeNull();
+    },
+  );
+
+  it("keeps the heading of a list last read as empty when a later read cannot reach the box", async () => {
+    const api = listsApi({});
+    vi.mocked(api.listHeldPayments)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(UNREACHABLE);
+    const el = await mount(api);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-load-error]")).not.toBeNull());
+    expect(under(el, "Held: paid out at a different amount")).toBeNull();
+  });
+
+  it("does not draw the heading of an unreachable list this person may not see", async () => {
+    const el = await mount(
+      listsApi(Object.fromEntries(LISTS.map(({ read }) => [read, [UNREACHABLE]] as const))),
+      false,
+    );
+    expect(headed(el, "Refunds")).toBe(true);
+    expect(headed(el, "Bill payments")).toBe(false);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+  });
+
+  it("shows exactly one panel, over every list's heading, when no list can be reached, and its Try again reads every list", async () => {
     const api = listsApi(
       Object.fromEntries(LISTS.map(({ read }) => [read, [UNREACHABLE]] as const)),
     );
     const el = await mount(api);
     expect(panels(el).map(wordsOf)).toEqual(["Can't reach the box."]);
     expect(q(el, "[data-test=bill-load-error] [data-first-read-failed]")).not.toBeNull();
-    for (const { heading } of LISTS) expect(headed(el, heading)).toBe(false);
+    for (const { heading } of LISTS) {
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
+    }
     retryIn(q(el, "[data-test=bill-load-error]")).click();
     await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
     expect(counts(api)).toEqual(countsWith(LISTS.map(({ read }) => read)));
@@ -1417,7 +1469,7 @@ describe("a failed read of one of the lists on Check card payments", () => {
     ["listStuckBillPayments", "Bill payments", "no-bill-payments"],
     ["listStuckBillRefunds", "Refunds", "no-bill-refunds"],
   ] as const)(
-    "stops saying %s is empty once the box cannot be reached",
+    "stops saying %s is empty once the box cannot be reached, and keeps only its heading",
     async (read, heading, empty) => {
       const api = listsApi({});
       vi.mocked(api[read]).mockReset().mockResolvedValueOnce([]).mockRejectedValue(UNREACHABLE);
@@ -1426,7 +1478,8 @@ describe("a failed read of one of the lists on Check card payments", () => {
       api.liveData.refresh();
       await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
       expect(q(el, `[data-test=${empty}]`)).toBeNull();
-      expect(headed(el, heading)).toBe(false);
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
     },
   );
 
