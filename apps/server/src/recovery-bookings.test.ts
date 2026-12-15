@@ -111,6 +111,7 @@ it("offers effective-On recovery alongside the environment form, in both languag
   ]) {
     const body = await (await f.request(undefined, true, locale)).text();
     expect(body).toContain(action);
+    expect.soft(body).toContain('class="danger" type="submit" name="choice" value="move"');
     expect(body).toContain('action="/recovery-api/bookings/off"');
     expect(body.indexOf('action="/recovery-api/bookings/off"')).toBeLessThan(
       body.indexOf('action="/recovery-api/retry"'),
@@ -129,6 +130,7 @@ it("offers effective-On recovery alongside the environment form, in both languag
   const refusedPage = await refused.text();
   expect(refusedPage).toContain('action="/recovery-api/environment/start-again"');
   expect(refusedPage).toContain('id="bookings-password-error"');
+  expect(refusedPage).toMatch(/id="bookings-password"[^>]*autofocus/);
   expect(refusedPage).toContain('value="keep" formnovalidate');
   expect(refusedPage).not.toContain("Some fields are not valid.");
   const environmentRefused = await f.request(
@@ -141,6 +143,15 @@ it("offers effective-On recovery alongside the environment form, in both languag
   expect(await environmentRefused.text()).toContain('action="/recovery-api/bookings/off"');
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
+it("leaves out the administrator sign-in instruction over HTTP", async () => {
+  const f = await fixture();
+  const body = await (await f.request(undefined, false)).text();
+  expect(body).toContain("Saved bookings stay on this box.");
+  expect(body).not.toContain("Use an active administrator");
+  expect(await (await f.request(undefined, true)).text()).toContain("Use an active administrator");
+  expect(body).not.toContain('id="bookings-password"');
+});
+
 it.each([false, true])(
   "does not offer or run recovery with Bookings off=%s or a stopped server",
   async (off) => {

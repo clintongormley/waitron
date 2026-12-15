@@ -21,6 +21,7 @@ import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
   mountStartAgainChoice,
@@ -195,7 +196,7 @@ describe("renderStartAgainSection", () => {
   it("marks both fields required, and posts the password, the choice and the list", () => {
     const html = render();
     expect(html).toContain(
-      '<form method="post" action="/recovery-api/start-again" class="box-form">',
+      '<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>',
     );
     const password = html.match(/<input type="password"[^>]*>/)![0];
     expect(password).toContain('name="password"');
@@ -320,7 +321,9 @@ describe("renderStartAgainSection", () => {
       }
 
       const missing = render({ locale, message: { kind: "passwordMissing" } });
-      expect(fieldOf(missing, "start-again-password-error")).toBe(escapeHtml(text.passwordMissing));
+      expect(fieldOf(missing, "start-again-password-error")).toBe(
+        escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.passwordMissing),
+      );
       expect(missing.indexOf('id="start-again-password-error"')).toBeGreaterThan(
         missing.indexOf('type="password"'),
       );
@@ -331,6 +334,8 @@ describe("renderStartAgainSection", () => {
       expect(bottomOf(missing)).toBeUndefined();
 
       const noChoice = render({ locale, message: { kind: "choiceMissing" } });
+      if (locale === "en-GB") expect.soft(text.choiceMissing).toBe("No option is chosen.");
+      expect(noChoice).toMatch(/value="keep"[^>]*autofocus/);
       expect(fieldOf(noChoice, "start-again-choice-error")).toBe(escapeHtml(text.choiceMissing));
       expect(noChoice.indexOf('id="start-again-choice-error"')).toBeGreaterThan(
         noChoice.indexOf('value="move"'),

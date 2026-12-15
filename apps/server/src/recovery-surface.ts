@@ -249,6 +249,7 @@ function renderPage(
   state: RecoveryState = deps.state,
   section = "",
   answer?: string,
+  secondaryRetry = false,
 ): BoxMessage {
   const page = RECOVERY_PAGE_WORDS[locale];
   const text = operatorText(state)[locale];
@@ -285,7 +286,7 @@ function renderPage(
     `<p>${escapeHtml(text.title)}</p>
 <p>${escapeHtml(text.action)}</p>
 ${section}${RETRY_FORM}
-<button type="submit">${escapeHtml(page.retry)}</button>
+<button${secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
 </form>
 `;
   return {
@@ -339,7 +340,16 @@ export function startAgainDraw(
     });
     if (view.message?.kind === "moved")
       return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
-    return renderPage(deps, log, view.locale, freeBytes, deps.state, section);
+    return renderPage(
+      deps,
+      log,
+      view.locale,
+      freeBytes,
+      deps.state,
+      section,
+      undefined,
+      view.secure,
+    );
   };
 }
 

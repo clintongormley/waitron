@@ -51,6 +51,7 @@ export type OldBoxDownloadRefusal =
   | "insecure"
   | "otherPage"
   | "wipeUnderWay"
+  | "bothMissing"
   | "fieldsMissing"
   | "busy"
   | "throttled"
@@ -273,6 +274,8 @@ function refusalMessages(
     case "insecure":
     case "wipeUnderWay":
       return {};
+    case "bothMissing":
+      return { email: words.emailMissing, password: words.passwordMissing };
     case "fieldsMissing":
       // The route keeps the email it read; with one kept, the password was the missing field.
       return {
@@ -398,6 +401,7 @@ export function downloadForm(
   download?: OldBoxDownloadState,
   returnTo?: string,
   withPasskey = false,
+  action: "primary" | "secondary" = "primary",
 ): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
   const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
@@ -412,10 +416,11 @@ export function downloadForm(
     shown[field] === undefined
       ? ""
       : `<p id="old-box-data-${field}-error">${escapeHtml(shown[field])}</p>\n`;
+  const firstError = shown.email ? "email" : shown.password ? "password" : "totp";
   const invalid = (field: "email" | "password" | "totp") =>
     shown[field] === undefined
       ? ""
-      : ` aria-invalid="true" aria-describedby="old-box-data-${field}-error"`;
+      : `${field === firstError ? " autofocus" : ""} aria-invalid="true" aria-describedby="old-box-data-${field}-error"`;
   const code = shown.askCode
     ? `<p><label for="old-box-data-totp">${escapeHtml(words.totp)} <span class="required">*</span></label></p>
 <p>${codeInput("old-box-data-totp", invalid("totp"), true)}</p>\n${error("totp")}`
@@ -436,12 +441,12 @@ ${passkeyLine === undefined ? "" : `<p id="old-box-data-passkey-message" role="a
 <script>${PASSKEY_SCRIPT}</script>
 `
     : "";
-  return `${heading}${intro}<form method="post" action="/old-box-data" class="box-form">
+  return `${heading}${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 ${error("email")}<p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(invalid("password"), "old-box-data-password")}</p>
-${error("password")}${code}${bottom}<p><button type="submit">${escapeHtml(words.action)}</button></p>
+${error("password")}${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
 }

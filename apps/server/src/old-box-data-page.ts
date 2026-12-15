@@ -212,6 +212,7 @@ export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
       if (passkey === null) {
         askCode = form.has("totp");
         email = (form.get("email") ?? "").trim();
+        if (email === "" && password === "") return refuse(400, "bothMissing");
         if (email === "" || password === "") return refuse(400, "fieldsMissing");
       }
       let personId: string;

@@ -176,8 +176,8 @@ ${error("totp")}`
 ${error("switchedOff")}<p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" required${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
 ${error("noOtherRecovery")}`;
   const actions = shutdown
-    ? `<button type="submit" name="decision" value="keep" disabled>${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry" disabled>${escapeHtml(shutdown.carry)}</button>`
-    : `<button type="submit" disabled>${escapeHtml(words.action)}</button>`;
+    ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
+    : `<button type="submit">${escapeHtml(words.action)}</button>`;
   return `${intro}
 <form method="post" action="/carry-on" id="carry-on" class="box-form">
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
@@ -185,21 +185,27 @@ ${error("noOtherRecovery")}`;
 <p>${emailInput("carry-on-email", view.email, invalid("email"))}</p>
 ${error("email")}<p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" required${invalid("password")}></p>
-${error("password")}${code}${choices}${bottom}<p>${actions}</p>
+${error("password")}${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
 (() => {
   const form = document.getElementById("carry-on");
-  const required = [...form.querySelectorAll("[required]")];
-  const codes = [form.elements.totp, form.elements.recoveryCode].filter(Boolean);
+  const email = form.elements.email;
+  const required = [...form.querySelectorAll('[required][aria-invalid="true"]')];
+  const codes = [form.elements.totp, form.elements.recoveryCode].filter((field) => field?.ariaInvalid === "true");
   const filled = (field) => (field.type === "checkbox" ? field.checked : field.value.trim() !== "");
+  const invalid = form.querySelector('[aria-invalid="true"]');
   const update = () => {
-    const ready = required.every(filled) && (codes.length === 0 || codes.some(filled));
+    // Missing values are explained by the server's field messages. The browser still checks email syntax.
+    form.noValidate = !email.validity.typeMismatch;
+    if (!invalid) return;
+    const ready = !email.validity.typeMismatch && required.every(filled) && (codes.length === 0 || codes.some(filled));
     for (const button of form.querySelectorAll("button")) button.disabled = !ready;
   };
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   update();
+  invalid?.focus();
 })();
 </script>
 `;

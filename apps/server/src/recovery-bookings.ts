@@ -76,6 +76,8 @@ export async function renderBookingsRecovery(
     path: "/recovery-api/bookings/off",
     passwordId: "bookings-password",
     text,
+    secureDetail: text.secureDetail,
+    variant: "secondary",
     completed: text.done,
   });
 }

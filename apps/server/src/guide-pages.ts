@@ -92,7 +92,7 @@ border-block-end: 1px solid var(--wt-color-border);
 .box-page-header:has(.box-languages) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wt-space-2); }
 .box-languages { display: flex; gap: var(--wt-space-2); font-size: var(--wt-font-size-sm); }
 .box-languages button { font: inherit; color: var(--wt-color-primary-text); background: transparent; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
-.box-languages button[aria-pressed="true"] { color: inherit; text-decoration: none; }
+.box-languages a[aria-current="page"], .box-languages button[aria-pressed="true"] { color: inherit; text-decoration: none; }
 .box-languages button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 h1 { font-size: var(--wt-font-size-xl); margin: var(--wt-space-2) 0 var(--wt-space-4); }
 h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
@@ -127,9 +127,60 @@ body { padding: var(--wt-space-2); }
 main { padding: var(--wt-space-4); border-radius: var(--wt-radius-md); }
 }`;
 
+export const BOX_BUTTON_STYLE = `
+:where(.box-form button, .box-button) {
+box-sizing: border-box;
+min-width: var(--wt-tap-min);
+min-height: var(--wt-tap-min);
+max-width: 100%;
+padding: var(--wt-space-2) var(--wt-space-4);
+border: var(--wt-field-line-width) solid transparent;
+border-radius: var(--wt-radius-md);
+background: var(--box-button-fill, var(--wt-color-primary));
+color: var(--box-button-ink, var(--wt-color-on-primary));
+font: inherit;
+font-weight: var(--wt-font-weight-bold);
+text-decoration: none;
+cursor: pointer;
+}
+a.box-button { display: inline-flex; align-items: center; color: var(--box-button-ink, var(--wt-color-on-primary)); }
+:where(.box-form button, .box-button):hover:not(:disabled) {
+background: var(--box-button-hover, var(--wt-color-primary-hover));
+}
+:where(.box-form button, .box-button):focus-visible {
+outline: var(--wt-focus-ring);
+outline-offset: var(--wt-focus-offset);
+}
+:where(.box-form button, .box-button):disabled {
+background: var(--box-button-disabled, var(--wt-color-primary-disabled));
+color: var(--box-button-disabled-ink, var(--wt-color-on-primary-disabled));
+cursor: not-allowed;
+}
+:where(.box-form button, .box-button).secondary {
+--box-button-fill: var(--wt-color-surface);
+--box-button-ink: var(--wt-color-text);
+--box-button-hover: var(--wt-color-surface);
+--box-button-disabled: var(--wt-color-surface);
+--box-button-disabled-ink: var(--wt-color-text);
+border-color: var(--wt-color-border);
+&:hover:not(:disabled) { border-color: var(--wt-color-primary); }
+&:disabled { opacity: 0.5; }
+}
+:where(.box-form button, .box-button).danger {
+--box-button-fill: var(--wt-color-danger);
+--box-button-ink: var(--wt-color-on-danger);
+--box-button-hover: var(--wt-color-danger-hover);
+--box-button-disabled: var(--wt-color-danger-disabled);
+--box-button-disabled-ink: var(--wt-color-on-danger-disabled);
+}
+@media (forced-colors: active) {
+:where(.box-form button, .box-button) { border-color: ButtonText; }
+:where(.box-form button, .box-button):disabled { color: GrayText; border-color: GrayText; }
+}`;
+
 /** The dashboard's field and button look (design-system.md → Forms) for a box page's server-drawn
  * `<form class="box-form">`, with its label above the field rather than inside it. */
-export const BOX_FORM_STYLE = `
+export const BOX_FORM_STYLE = `${BOX_BUTTON_STYLE}
 .box-form {
 max-width: var(--wt-form-max-width);
 font-size: var(--wt-font-size-md);
@@ -190,8 +241,41 @@ block-size: var(--wt-space-5);
 margin: 0;
 accent-color: var(--wt-color-primary);
 }
-.box-form input[type="checkbox"]:focus-visible,
-.box-form button:focus-visible {
+.box-form fieldset { margin: var(--wt-space-4) 0 0; padding: 0; border: 0; min-width: 0; }
+.box-form legend { padding: 0; font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted); }
+.box-form fieldset label {
+display: flex;
+align-items: flex-start;
+gap: var(--wt-space-3);
+margin-top: var(--wt-space-3);
+padding: var(--wt-space-3) var(--wt-space-4);
+border: var(--wt-field-line-width) solid var(--wt-color-border);
+border-radius: var(--wt-radius-md);
+overflow-wrap: anywhere;
+cursor: pointer;
+}
+.box-form fieldset label:has(:checked) { border-color: var(--wt-color-primary); }
+.box-form fieldset small { display: block; font-size: var(--wt-font-size-sm); }
+.box-form input[type="radio"] {
+flex: none;
+inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+margin: 0;
+accent-color: var(--wt-color-primary);
+}
+@media (forced-colors: none) {
+.box-form input[type="radio"] {
+appearance: none;
+box-sizing: border-box;
+border: var(--wt-field-line-width-active) solid var(--wt-color-field-line);
+border-radius: 50%;
+}
+.box-form input[type="radio"]:checked {
+border: calc(var(--wt-space-2) - var(--wt-field-line-width-active)) solid var(--wt-color-primary);
+background-color: var(--wt-color-paper);
+}
+}
+.box-form input:is([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
@@ -204,41 +288,14 @@ overflow-wrap: anywhere;
 }
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
 .box-form [role="alert"] { margin-top: var(--wt-space-4); }
-.box-form button {
-min-width: var(--wt-tap-min);
-min-height: var(--wt-tap-min);
-margin-top: var(--wt-space-4);
-padding: var(--wt-space-2) var(--wt-space-4);
-border: 0;
-border-radius: var(--wt-radius-md);
-background: var(--wt-color-primary);
-color: var(--wt-color-on-primary);
-font: inherit;
-font-weight: var(--wt-font-weight-bold);
-cursor: pointer;
-}
-.box-form button:not(.secondary):hover:enabled { background: var(--wt-color-primary-hover); }
-.box-form button:disabled {
-background: var(--wt-color-primary-disabled);
-color: var(--wt-color-on-primary-disabled);
-cursor: not-allowed;
-}
-.box-form button.secondary {
-border: var(--wt-field-line-width) solid var(--wt-color-border);
-background: var(--wt-color-surface);
-color: var(--wt-color-text);
-}
-.box-form button.secondary:hover:enabled { border-color: var(--wt-color-primary); }
-.box-form button.secondary:disabled { color: var(--wt-color-text-muted); }
-.box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
-.box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
+.box-form button { margin-top: var(--wt-space-4); }
+.box-form.recovery-actions, .box-form .recovery-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); margin-block-start: var(--wt-space-4); }
+.recovery-actions button { margin-top: 0; }
 @media (forced-colors: active) {
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
-.box-form button { border: var(--wt-field-line-width) solid ButtonText; }
-.box-form button:disabled { color: GrayText; border-color: GrayText; }
 }`;
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */

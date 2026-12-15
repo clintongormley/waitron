@@ -1186,7 +1186,9 @@ describe("the restricted page's download section", () => {
         `<button type="submit">${escapeHtml(DOWNLOAD[locale].action)}</button>`,
       );
       expect(drawn).not.toContain('role="alert"');
-      expect(drawn).toContain('<form method="post" action="/old-box-data" class="box-form">');
+      expect(drawn).toContain(
+        '<form method="post" action="/old-box-data" class="box-form" novalidate>',
+      );
       expect(html).toContain(BOX_FORM_STYLE);
       const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, body]) =>
         createHash("sha256").update(body!).digest("base64"),
@@ -1209,7 +1211,7 @@ describe("the restricted page's download section", () => {
       const { html } = await answer(header);
       const drawn = section(html);
       inOrder(drawn, [
-        '<form method="post" action="/old-box-data" class="box-form">',
+        '<form method="post" action="/old-box-data" class="box-form" novalidate>',
         'name="password"',
         '<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">',
         '<input type="hidden" name="passkey">',
@@ -1345,7 +1347,7 @@ describe("the restricted page's download section", () => {
         "<button",
       ]);
       expect(drawn).toMatch(
-        /<input type="text" id="old-box-data-totp" name="totp"[^>]* required aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
+        /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
       );
       expect(drawn).toContain('value="owner@example.test"');
       expect(drawn).not.toContain('id="old-box-data-message"');

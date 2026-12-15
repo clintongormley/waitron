@@ -21,6 +21,19 @@ const base: TrustPageInput = {
   httpsUrl: "https://waitron.local",
   device: "linux",
 };
+it("underlines only the other language on the connection page", () =>
+  withPage(
+    {},
+    { ...base, connection: { state: "repair-required", trust: "retained", caAvailable: true } },
+    async (page) => {
+      expect(
+        await page
+          .locator(".box-languages a")
+          .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine)),
+      ).toEqual(["none", "underline"]);
+    },
+  ));
+
 const TOUCH: BrowserContextOptions = { hasTouch: true, isMobile: true };
 const DESKTOP: BrowserContextOptions = { hasTouch: false, isMobile: false };
 
@@ -211,3 +224,16 @@ it("leaves a touch device guessed as Firefox on Linux those steps", () =>
   withPage(TOUCH, { ...base, device: "firefox-linux" }, (page) =>
     expectStepsFor(page, "firefox-linux", "android"),
   ));
+
+it("uses the box button look for a certificate download and a secondary Continue", () =>
+  withPage(DESKTOP, { ...base, device: "windows" }, async (page) => {
+    const download = page.locator("a[download]");
+    const proceed = page.locator(".continue a");
+    expect
+      .soft(await download.evaluate((link) => getComputedStyle(link).backgroundColor))
+      .toBe("rgb(0, 115, 146)");
+    expect
+      .soft(await proceed.evaluate((link) => getComputedStyle(link).backgroundColor))
+      .toBe("rgb(255, 255, 255)");
+    expect(await proceed.evaluate((link) => getComputedStyle(link).borderRadius)).toBe("8px");
+  }));

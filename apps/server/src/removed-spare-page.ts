@@ -12,11 +12,6 @@ import { formBody } from "./recovery-start-again.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 
 const START_AGAIN = "/join-ended/start-again";
-const CHOICE_STYLE = `
-.recovery-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); margin-block-start: var(--wt-space-4); }
-.recovery-actions button { margin-top: 0; }
-`;
-
 export function mountRemovedSparePage(
   app: Hono,
   deps: {
@@ -74,7 +69,7 @@ export function mountRemovedSparePage(
       locale,
       heading,
       `<h1>${escapeHtml(heading)}</h1>\n${detail}`,
-      step === "confirm" ? `${BOX_FORM_STYLE}${CHOICE_STYLE}` : "",
+      step === "confirm" ? BOX_FORM_STYLE : "",
     );
     return boxPageAnswer(c, page, status, "no-store", {
       inline: [],

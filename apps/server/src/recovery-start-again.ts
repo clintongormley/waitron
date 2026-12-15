@@ -1,5 +1,6 @@
 import { GENERIC_WORDS, OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
 import {
@@ -112,15 +113,19 @@ export function renderStartAgainSection(input: {
 
   const passwordError =
     message?.kind === "passwordMissing"
-      ? text.passwordMissing
+      ? WAITING_PAGE_WORDS[locale].carryOn.passwordMissing
       : message?.kind === "wrongPassword"
         ? text.wrongPassword
         : null;
-  const choiceError = message?.kind === "choiceMissing" ? text.choiceMissing : null;
+  const choiceError =
+    message?.kind === "choiceMissing" ||
+    (message?.kind === "passwordMissing" && chosen === undefined)
+      ? text.choiceMissing
+      : null;
   const passwordInvalid =
     passwordError === null
       ? ""
-      : ' aria-invalid="true" aria-describedby="start-again-password-error"';
+      : ' autofocus aria-invalid="true" aria-describedby="start-again-password-error"';
   const choiceInvalid = choiceError === null ? "" : ' aria-describedby="start-again-choice-error"';
   // A Move this box cannot do is not offered back as the person's choice.
   const preselected = message?.kind === "moveUnavailable" ? undefined : chosen;
@@ -128,16 +133,13 @@ export function renderStartAgainSection(input: {
   const fieldError = (id: string, value: string | null) =>
     value === null ? "" : `<p id="${id}">${escapeHtml(value)}</p>\n`;
 
-  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form">
+  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>
 <p><label for="start-again-password">${escapeHtml(text.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordInvalid)}</p>
 ${fieldError("start-again-password-error", passwordError)}<fieldset${choiceInvalid}>
 <legend>${escapeHtml(text.choiceLegend)} <span class="required">*</span></legend>
-<p><label><input type="radio" name="choice" value="keep" required${checked("keep")}> <strong>${escapeHtml(text.keepTitle)}</strong></label></p>
-<p>${escapeHtml(text.keepDetail)}</p>
-<p><label><input type="radio" name="choice" value="move" required${checked("move")}> <strong>${escapeHtml(text.moveTitle)}</strong></label></p>
-<p>${escapeHtml(text.moveDetail)}</p>
-<p>${escapeHtml(text.moveUnsent)}</p>
+<label><input type="radio" name="choice" value="keep" required${checked("keep")}${choiceError && !passwordError ? " autofocus" : ""}><span><strong>${escapeHtml(text.keepTitle)}</strong><small>${escapeHtml(text.keepDetail)}</small></span></label>
+<label><input type="radio" name="choice" value="move" required${checked("move")}><span><strong>${escapeHtml(text.moveTitle)}</strong><small>${escapeHtml(text.moveDetail)}</small><small>${escapeHtml(text.moveUnsent)}</small></span></label>
 </fieldset>
 ${fieldError("start-again-choice-error", choiceError)}<input type="hidden" name="listed" value="${escapeHtml(survey.digest)}">
 ${bottom}<p><button type="submit">${escapeHtml(text.continue)}</button></p>

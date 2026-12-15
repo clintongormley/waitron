@@ -164,6 +164,8 @@ input[aria-invalid="true"] { box-shadow: inset 0 calc(-1 * var(--wt-field-line-w
 input:focus-visible, button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); margin-block-start: var(--wt-space-4); padding: var(--wt-space-2) var(--wt-space-4); border: 0; border-radius: var(--wt-radius-md); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: var(--wt-font-weight-bold); cursor: pointer; }
 button:hover { background: var(--wt-color-primary-hover); }
+button.secondary { background: var(--wt-color-surface); color: var(--wt-color-text); border: var(--wt-field-line-width) solid var(--wt-color-border); }
+button.secondary:hover { border-color: var(--wt-color-primary); }
 @media (forced-colors: active) {
 input { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 input[aria-invalid="true"] { border-bottom-width: var(--wt-field-line-width-active); }
@@ -270,7 +272,7 @@ function resetCard(snapshot: AgentSetupSnapshot, now: number, words: SetupPageWo
   }
   return `<h2>${words.resetPending}</h2>
 <p>${words.resetting(countdown(snapshot.resetAt, now))}</p>
-<form method="post" action="/network/reset/cancel"><button type="submit">${words.cancelReset}</button></form>`;
+<form method="post" action="/network/reset/cancel"><button class="secondary" type="submit">${words.cancelReset}</button></form>`;
 }
 
 function bluetoothCard(

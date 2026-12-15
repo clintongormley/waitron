@@ -245,15 +245,15 @@ describe("a trading box and another box answering the venue's name", () => {
     const page = async (path: string) =>
       (await fetch(`http://127.0.0.1:${httpPort()}${path}`)).text();
     const trust = await page("/setup/trust");
-    expect(trust.match(/<p class="continue"><a class="button" href="([^"]*)"/)?.[1]).toBe(
+    expect(trust.match(/<p class="continue"><a class="box-button" href="([^"]*)"/)?.[1]).toBe(
       `http://192.168.77.10:${port}`,
     );
     // The lead for a person adding a spare is for a box in setup mode only.
     expect(trust).not.toContain("Adding a spare");
     const connection = await page("/setup/connection");
-    expect(connection.match(/id="connection-continue" class="button" href="([^"]*)"/)?.[1]).toBe(
-      `http://192.168.77.10:${port}`,
-    );
+    expect(
+      connection.match(/id="connection-continue" class="box-button" href="([^"]*)"/)?.[1],
+    ).toBe(`http://192.168.77.10:${port}`);
   }, 60_000);
 
   it("a pre-production box that gave way sends a person on its plain-web landing pages to its own address", async () => {
@@ -274,14 +274,14 @@ describe("a trading box and another box answering the venue's name", () => {
         timeout: 10_000,
       });
     const trust = await page("/setup/trust");
-    expect(trust.match(/<p class="continue"><a class="button" href="([^"]*)"/)?.[1]).toBe(
-      `https://192.168.77.10:${port}`,
-    );
+    expect(
+      trust.match(/<p class="continue"><a class="box-button secondary" href="([^"]*)"/)?.[1],
+    ).toBe(`https://192.168.77.10:${port}`);
     expect(trust).not.toContain("Adding a spare");
     const connection = await page("/setup/connection");
-    expect(connection.match(/id="connection-continue" class="button" href="([^"]*)"/)?.[1]).toBe(
-      `https://192.168.77.10:${port}`,
-    );
+    expect(
+      connection.match(/id="connection-continue" class="box-button secondary" href="([^"]*)"/)?.[1],
+    ).toBe(`https://192.168.77.10:${port}`);
   }, 60_000);
 
   it("a pre-production box's ask timer stops when the server closes", async () => {

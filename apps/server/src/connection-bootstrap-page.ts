@@ -1,5 +1,5 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
-import { renderBoxPage } from "./guide-pages.js";
+import { BOX_BUTTON_STYLE, renderBoxPage } from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
@@ -22,19 +22,16 @@ export function connectionLocale(language: string | undefined): "en" | "es" {
   return resolveLoginLocale(language, "en-GB").startsWith("es") ? "es" : "en";
 }
 
-const STYLE = `
+const STYLE = `${BOX_BUTTON_STYLE}
 section { margin-block: var(--wt-space-6); }
-button, .button { display: inline-block; box-sizing: border-box; max-width: 100%; border: 0; border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: var(--wt-font-weight-bold); text-decoration: none; cursor: pointer; }
-button:disabled { cursor: wait; }
 ${BOX_PAGE_DISCLOSURE_STYLE}
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
 #connection-choices { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); }
-.secondary { background: var(--wt-color-border); color: var(--wt-color-text); }
 #connection-error { color: var(--wt-color-danger); }
 .warning-words { color: var(--wt-color-danger); font-weight: var(--wt-font-weight-bold); }
 #connection-fingerprint, [data-previous-fingerprint], [data-previous-thumbprint] { overflow-wrap: anywhere; }
-button:focus-visible, summary:focus-visible, #connection-status:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+summary:focus-visible, #connection-status:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 [hidden] { display: none !important; }
 `;
 
@@ -128,6 +125,7 @@ button?.addEventListener("click", async () => {
     const result = await response.json();
     if (continuing) {
       if (result.restarting !== true) throw new Error();
+      document.getElementById("connection-continue").classList.remove("secondary");
       document.getElementById("connection-continue").hidden = false;
       button.hidden = true;
       status.textContent = words.open;
@@ -153,7 +151,9 @@ button?.addEventListener("click", async () => {
     });
     document.getElementById("connection-download").hidden = false;
     document.getElementById("connection-help").hidden = false;
+    document.getElementById("connection-continue").classList.add("secondary");
     document.getElementById("connection-continue").hidden = continuationRequired;
+    document.getElementById("connection-certificate").classList.toggle("secondary", continuationRequired);
     document.getElementById("connection-certificate-name").textContent = typeof result.certificateName === "string" ? result.certificateName : "";
     document.getElementById("connection-fingerprint").textContent = typeof result.fingerprint === "string" ? result.fingerprint : "";
     status.textContent = continuationRequired ? words.certificateReady : words.ready;
@@ -178,16 +178,16 @@ button?.addEventListener("click", async () => {
 <p id="connection-error" role="alert"></p>
 <noscript><p>${words.javascript}</p></noscript>
 <div id="connection-work">
-${repairOffered ? `<button id="connection-repair" type="button" hidden>${words.repair}</button>` : ""}
+${repairOffered ? `<button id="connection-repair" class="box-button" type="button" hidden>${words.repair}</button>` : ""}
 <section${hidden(!operator)}><div id="trust-retained"${hidden(status.trust === "retained")}><h2>${words.retained}</h2><p>${words.retainedHelp}</p></div>
 <div id="trust-new"${hidden(status.trust === "new-required")}><h2>${words.newTrust}</h2><p>${words.newTrustHelp}</p></div>
-<div id="connection-download"${hidden(status.caAvailable)}>${input.notSetUp ? `<p class="warning-words">${escape(NOT_SET_UP_WORDS[locale])}</p>` : ""}<p id="connection-identity-unavailable"${hidden(status.trust === "new-required" && !previous)}>${labels.unavailable}</p><p><a id="connection-certificate" class="button" href="${escape(input.caDownloadPath)}" download="waitron-ca.crt">${words.download}</a></p><p class="note">${words.downloadHelp}</p><p>${labels.current}<br /><span id="connection-certificate-name">${escape(status.certificateName ?? "")}</span> <code id="connection-fingerprint">${escape(status.fingerprint ?? "")}</code></p></div>
+<div id="connection-download"${hidden(status.caAvailable)}>${input.notSetUp ? `<p class="warning-words">${escape(NOT_SET_UP_WORDS[locale])}</p>` : ""}<p id="connection-identity-unavailable"${hidden(status.trust === "new-required" && !previous)}>${labels.unavailable}</p><p><a id="connection-certificate" class="box-button${operator || (ready && !retry) ? "" : " secondary"}" href="${escape(input.caDownloadPath)}" download="waitron-ca.crt">${words.download}</a></p><p class="note">${words.downloadHelp}</p><p>${labels.current}<br /><span id="connection-certificate-name">${escape(status.certificateName ?? "")}</span> <code id="connection-fingerprint">${escape(status.fingerprint ?? "")}</code></p></div>
 <div id="connection-help"${hidden(status.caAvailable)}><h2>${words.install}</h2><p class="note">${words.managed}</p><div class="device-guides">${details}</div></div></section>
-<section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="button" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
+<section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" class="box-button" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="box-button${status.caAvailable && !operator ? " secondary" : ""}" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
 </div>
 <p id="connection-choice-help" class="note">${words.choiceHelp}</p>
-<div id="connection-choices"><button id="connection-check" class="secondary" type="button" hidden>${words.check}</button>
-<button id="connection-stop" class="secondary" type="button" hidden>${words.stop}</button></div>
+<div id="connection-choices"><button id="connection-check" class="box-button secondary" type="button" hidden>${words.check}</button>
+<button id="connection-stop" class="box-button secondary" type="button" hidden>${words.stop}</button></div>
 <p class="note"><a href="/legal/declaration" lang="es">${escape(DECLARATION_LINK_WORDS.title)}</a></p>`,
     STYLE,
     {

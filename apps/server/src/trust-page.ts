@@ -1,5 +1,5 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
-import { renderBoxPage } from "./guide-pages.js";
+import { BOX_BUTTON_STYLE, renderBoxPage } from "./guide-pages.js";
 import type {
   BoxTlsInspection,
   CertificateDetails,
@@ -13,14 +13,12 @@ import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/tr
 import { DEVICE_HELP, DEVICE_ORDER, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
 import type { VenueNameState } from "./mdns.js";
 
-const STYLE = `${BOX_PAGE_DISCLOSURE_STYLE}
+const STYLE = `${BOX_BUTTON_STYLE}${BOX_PAGE_DISCLOSURE_STYLE}
 section { margin-block: var(--wt-space-6); }
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
 .accent, .warning-words { color: var(--wt-color-danger); }
 .warning-words { font-weight: var(--wt-font-weight-bold); }
-.button { display: inline-block; padding: var(--wt-space-3) var(--wt-space-4); border-radius: var(--wt-radius-md); font-weight: var(--wt-font-weight-bold);
-  text-decoration: none; background: var(--wt-color-primary); color: var(--wt-color-on-primary); }
 .qr svg { max-inline-size: min(100%, 224px); block-size: auto; }
 summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 `;
@@ -142,7 +140,7 @@ function certificateSteps(
   return `${removal}<section><h2>${previous ? 2 : 1}. ${words.get}</h2>
        ${previous ? "" : `<p>${labels.unavailable}</p>`}
        ${input.certificateName && input.fingerprint ? `<p>${labels.current}<br />${escapeHtml(input.certificateName)} <code>${escapeHtml(input.fingerprint)}</code></p>` : ""}
-       <p><a class="button" href="${escapeHtml(input.caDownloadPath)}" download="${CA_FILENAME}">${words.download}</a></p>
+       <p><a class="box-button" href="${escapeHtml(input.caDownloadPath)}" download="${CA_FILENAME}">${words.download}</a></p>
        <p class="note">${words.downloadHelp(CA_FILENAME)}</p></section>
        ${installSection(device, devices, locale, previous)}`;
 }
@@ -201,7 +199,7 @@ ${lead}<p>${words.intro(spareLead)}</p>
 ${steps}
 <section class="go"><h2>${caAvailable ? (input.previousCertificate ? 4 : 3) : 2}. ${words.open}</h2>
 <p>${words.openHelp}</p>
-<p class="continue"><a class="button" href="${escapeHtml(httpsUrl)}">${CONNECTION_TEXT[locale].continue}</a></p>
+<p class="continue"><a class="box-button${caAvailable ? " secondary" : ""}" href="${escapeHtml(httpsUrl)}">${CONNECTION_TEXT[locale].continue}</a></p>
 <ul>${urlItems}</ul></section>
 ${qrSvg ? `<section class="qr"><h2>${words.qr}</h2><figure>${qrSvg}</figure></section>` : ""}
 <p class="note"><a href="/legal/declaration" lang="es">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,

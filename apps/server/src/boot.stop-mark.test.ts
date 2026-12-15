@@ -1,3 +1,4 @@
+import { chromium } from "playwright";
 import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
   enqueueMail,
@@ -760,8 +761,20 @@ it.each([false, true])("keeps the shutdown hold across starts (paired: %s)", asy
       const refusedPage = await missing.text();
       expect(refusedPage).toContain('id="carry-on-password-error"');
       expect(refusedPage).not.toContain('id="carry-on-message"');
-      expect(refusedPage).toContain('name="decision" value="keep" disabled');
-      expect(refusedPage).toContain('name="decision" value="carry" disabled');
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const tab = await browser.newPage();
+        await tab.setContent(refusedPage);
+        const keepButton = tab.locator('button[name="decision"][value="keep"]');
+        const carryButton = tab.locator('button[name="decision"][value="carry"]');
+        expect(await keepButton.isDisabled()).toBe(true);
+        expect(await carryButton.isDisabled()).toBe(true);
+        await tab.locator("#carry-on-password").fill("dashPass123");
+        expect(await keepButton.isEnabled()).toBe(true);
+        expect(await carryButton.isEnabled()).toBe(true);
+      } finally {
+        await browser.close();
+      }
       const keep = await submit("keep");
       expect(keep.status).toBe(200);
       const keptPage = await keep.text();

@@ -450,6 +450,15 @@ primitive that reflects `disabled` in a narrower-than-44px host to guard this fl
 
 ## Primitives
 
+### Buttons on the box’s standalone pages
+
+Use `BOX_FORM_STYLE` from `apps/server/src/guide-pages.ts` for fields and native buttons inside a
+`box-form`. For a standalone button or an anchor styled as a button, include `BOX_BUTTON_STYLE`
+and add `box-button`. Leave the main action filled. Use `secondary` for an outlined action and
+`danger` for a destructive one. For example, outline Retry when Continue is the main action.
+Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
+first so Enter in a password field selects it.
+
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.

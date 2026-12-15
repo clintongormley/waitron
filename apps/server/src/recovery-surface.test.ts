@@ -25,6 +25,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 
 const state = afterFailure(
@@ -1673,6 +1674,7 @@ describe("a start refused before it began", () => {
     const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
     for (const lang of ["en-GB", "es-ES"] as const) {
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
+      entries.push(["passwordMissing", WAITING_PAGE_WORDS[lang].carryOn.passwordMissing]);
       expect(entries.length, lang).toBe(26);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
@@ -1821,6 +1823,18 @@ describe("recoveryApp's Start again choice", () => {
     await page.goto("https://box.example/");
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
     const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
+    await page.getByRole("button", { name: spanish.continue }).click();
+    expect
+      .soft(
+        await page
+          .getByText(WAITING_PAGE_WORDS["es-ES"].carryOn.passwordMissing, { exact: true })
+          .isVisible(),
+      )
+      .toBe(true);
+    expect
+      .soft(await page.getByText(spanish.choiceMissing, { exact: true }).isVisible())
+      .toBe(true);
+    expect.soft(await page.evaluate(() => document.activeElement?.id)).toBe("start-again-password");
     await page.getByLabel(spanish.password).fill("pw");
     await page.getByRole("radio", { name: spanish.moveTitle }).check();
     await page.getByRole("button", { name: spanish.continue }).click();
@@ -2116,7 +2130,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
-  it("wraps found-file names and keeps the Keep and Move radios beside their labels", async () => {
+  it("fits the file list and choice labels on a phone, with one filled button", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
     await using browser = await chromium.launch();
@@ -2128,6 +2142,25 @@ describe("recoveryApp's Start again choice", () => {
       .getByRole("radio")
       .evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().width));
     expect(widths).toHaveLength(2);
-    expect(Math.max(...widths)).toBeLessThan(44);
+    expect.soft(widths).toEqual([20, 20]);
+    const radio = page.getByRole("radio").first();
+    const choice = await radio.evaluate((node) => ({
+      accent: getComputedStyle(node).accentColor,
+      height: node.closest("label")!.getBoundingClientRect().height,
+    }));
+    expect(choice.accent).toBe("rgb(0, 115, 146)");
+    expect(choice.height).toBeGreaterThanOrEqual(44);
+    await page.getByText(WORDS.keepDetail, { exact: true }).click();
+    expect.soft(await radio.isChecked()).toBe(true);
+    expect
+      .soft(await radio.evaluate((node) => getComputedStyle(node.closest("label")!).borderColor))
+      .toBe("rgb(0, 115, 146)");
+    expect(
+      await page
+        .locator(".box-form button")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => getComputedStyle(button).backgroundColor),
+        ),
+    ).toEqual(["rgb(0, 115, 146)", "rgb(255, 255, 255)"]);
   });
 });
