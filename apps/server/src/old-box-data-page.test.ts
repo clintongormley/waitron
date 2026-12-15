@@ -560,7 +560,7 @@ describe("signing in with a passkey on the old box", () => {
     // Its script names the ids and marks it clears, and its inert template holds the line the
     // script copies.
     const section = page.slice(page.indexOf("<section"));
-    const html = section.replace(/<(script|template)\b[\s\S]*?<\/\1>/g, "");
+    const html = section.replace(/<script\b[\s\S]*?<\/script>/g, "");
     expect(html.match(/role="alert"/g)).toHaveLength(1);
     expect(html).toContain(
       `${formLine(line, "old-box-data-passkey-message")}\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,

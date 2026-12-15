@@ -296,6 +296,10 @@ function refusalMessages(
 
 // The restricted start serves no app assets, and the download page allows this script by its
 // inline hash. Keep the passkey call here so it also works on a restricted box.
+const PASSKEY_LINE = JSON.stringify(formLine("", "old-box-data-passkey-message")).replaceAll(
+  "<",
+  "\\u003c",
+);
 const PASSKEY_SCRIPT = `(() => {
   const button = document.getElementById("old-box-data-passkey");
   const form = document.getElementById("old-box-data-passkey-form");
@@ -318,8 +322,9 @@ const PASSKEY_SCRIPT = `(() => {
   };
   const say = (line) => {
     clear();
-    const template = document.getElementById("old-box-data-passkey-line");
-    const alert = template.content.firstElementChild.cloneNode(true);
+    const template = document.createElement("template");
+    template.innerHTML = ${PASSKEY_LINE};
+    const alert = template.content.firstElementChild;
     alert.querySelector("span").textContent = line;
     button.parentElement.before(alert);
   };
@@ -433,7 +438,6 @@ export function downloadForm(
   const passkeyForm = withPasskey
     ? `<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">
 ${returnField}<input type="hidden" name="passkey">
-<template id="old-box-data-passkey-line">${formLine("", "old-box-data-passkey-message")}</template>
 ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passkey-message")}\n`}<p><button type="button" class="secondary" id="old-box-data-passkey" data-failed="${escapeHtml(words.passkeyCancelled)}" hidden>${escapeHtml(words.passkeyAction)}</button></p>
 </form>
 <script>${PASSKEY_SCRIPT}</script>

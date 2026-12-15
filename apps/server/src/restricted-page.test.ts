@@ -1089,9 +1089,9 @@ describe("the restricted page's download section", () => {
   }
 
   /** The section's markup alone: its script's text names the ids and marks the script clears, and
-   * its inert template holds the line the script copies. */
+   * holds the line it draws. */
   function markup(drawn: string): string {
-    return drawn.replace(/<(script|template)\b[\s\S]*?<\/\1>/g, "");
+    return drawn.replace(/<script\b[\s\S]*?<\/script>/g, "");
   }
 
   it("words every line in English and in Spanish", () => {
