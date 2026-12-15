@@ -364,10 +364,9 @@ export const kitchenBoardStyles = css`
   .column-heading {
     display: flex;
     margin: 0 0 var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    color: var(--wt-color-text-muted);
-    text-transform: uppercase;
+    font-size: var(--wt-font-size-kitchen-detail);
+    font-weight: var(--wt-font-weight-kitchen-dish);
+    color: var(--wt-color-text);
   }
 
   .collapsed .column-heading {
@@ -379,33 +378,58 @@ export const kitchenBoardStyles = css`
     display: flex;
     flex: 1;
     align-items: center;
-    gap: var(--wt-space-1);
+    gap: var(--wt-space-2);
     min-width: 0;
-    min-height: var(--wt-tap-min);
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
     margin: 0;
-    padding: 0 var(--wt-space-2);
+    padding: 0 var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
     color: inherit;
     font: inherit;
     text-align: start;
-    text-transform: inherit;
     cursor: pointer;
   }
 
-  .collapsed .column-toggle {
-    justify-content: flex-start;
+  .column-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .column-count {
+    flex-shrink: 0;
+    --wt-font-size-sm: var(--wt-font-size-lg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .column-chevron {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    color: var(--wt-color-text-muted);
+  }
+
+  .column-separator {
+    display: none;
+  }
+
+  .kanban .collapsed .column-toggle {
+    gap: var(--wt-space-1);
     padding: var(--wt-space-2) 0;
     writing-mode: vertical-rl;
   }
 
-  .collapsed .column-toggle[data-late] {
-    box-shadow: inset 0 var(--wt-space-1) 0 var(--wt-color-danger);
+  .kanban .collapsed .column-chevron {
+    order: -1;
+    margin-inline-start: 0;
   }
 
-  .column:not(.collapsed) .column-count {
-    margin-inline-start: auto;
+  .kanban .collapsed .column-separator {
+    display: inline;
+  }
+
+  .collapsed .column-toggle[data-late] {
+    box-shadow: inset 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 
   .held-part {
@@ -480,16 +504,17 @@ export function columnHeading(
       aria-expanded=${collapsed ? "false" : "true"}
       @click=${onToggle}
     >
-      ${collapsed ? html`<wt-icon name="column-closed" aria-hidden="true"></wt-icon>` : nothing}<span
-        class="column-title"
-        >${title}</span
-      >
-      ${collapsed ? html`<span aria-hidden="true">·</span> ` : nothing}<span
+      <span class="column-title">${title}</span>
+      ${collapsed ? html`<span class="column-separator" aria-hidden="true">·</span> ` : nothing}<wt-lozenge
         class="column-count"
         data-column-count
         aria-hidden=${late > 0 ? "true" : nothing}
-        >${count}</span
-      >${lateWords(count, late)}${collapsed ? nothing : html`<wt-icon name="column-open" aria-hidden="true"></wt-icon>`}
+        >${count}</wt-lozenge
+      >${lateWords(count, late)}<wt-icon
+        class="column-chevron"
+        name=${collapsed ? "column-closed" : "column-open"}
+        aria-hidden="true"
+      ></wt-icon>
     </button>
   </h2>`;
 }

@@ -928,6 +928,35 @@ describe("A773 pass board widget", () => {
     expect(toggle.getBoundingClientRect().width).toBe(section.getBoundingClientRect().width);
   });
 
+  it.each([1280, 390])("draws the kitchen heading bar at %i px", async (width) => {
+    await page.viewport(width, 844);
+    const el = await mountBoard({
+      board: passBoard({ toFire: [toFireCard] }),
+      columns: { ...allShown, collapsed: width === 390 ? ["toFire"] : [] },
+    });
+    const toggle = sectionOf(el, "toFire").querySelector<HTMLButtonElement>("button")!;
+    const title = toggle.querySelector<HTMLElement>(".column-title")!;
+    const count = toggle.querySelector<HTMLElement>("[data-column-count]")!;
+    const chevron = toggle.querySelector<HTMLElement>("wt-icon")!;
+
+    expect(toggle.getBoundingClientRect().height).toBe(52);
+    expect(getComputedStyle(title).fontSize).toBe("19px");
+    expect(getComputedStyle(title).fontWeight).toBe("700");
+    expect(getComputedStyle(title).textTransform).toBe("none");
+    expect(getComputedStyle(title).color).toBe(tokenColour(root(el), "--wt-color-text"));
+    expect(count.textContent?.trim()).toBe("1");
+    expect(getComputedStyle(count.shadowRoot!.querySelector("span")!).backgroundColor).toBe(
+      tokenColour(root(el), "--wt-color-badge-neutral-tint"),
+    );
+    expect(chevron.getBoundingClientRect().left).toBeGreaterThan(
+      count.getBoundingClientRect().right,
+    );
+    expect(getComputedStyle(chevron).color).toBe(tokenColour(root(el), "--wt-color-text-muted"));
+    await expect
+      .element(page.elementLocator(toggle))
+      .toHaveAccessibleName(`${t("pass.column.to_fire")} 1`);
+  });
+
   it("keeps the narrow list's Overview as narrow as a card column on a till, and full width on a phone", async () => {
     await page.viewport(900, 900);
     const till = await mountBoard({ board: everyColumnBoard, columns: allShown });

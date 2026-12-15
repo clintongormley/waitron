@@ -2039,6 +2039,13 @@ Give it the card’s bills, band and age timestamp, its content and any actions.
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
 its whole border and duration label, and adds a divider when an action is present.
 
+Use `columnHeading` with `kitchenBoardStyles` for Station, Pass and Pass display column buttons.
+Pass the column key, translated name, count, collapsed state and toggle callback. Station can also
+pass the number of late cards for the collapsed strip. The horizontal bar is at least 52 px at the
+default tap size, with a 19 px name in sentence case, the neutral `wt-lozenge` for the count and a
+muted chevron at the trailing edge. A collapsed column stays a horizontal bar in the Pass list
+and folds to a vertical strip where columns sit side by side.
+
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for
 option answers, extras, dish notes and guest allergy warnings. The warning uses
