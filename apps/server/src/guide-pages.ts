@@ -48,8 +48,13 @@ const policy = ({ inline, connectSelf, formSelf }: BoxPageScripts): string =>
   `default-src 'none'; style-src 'unsafe-inline'; script-src ${[THEME_SCRIPT, ...inline].map(scriptSource).join(" ")}; ${connectSelf ? "connect-src 'self'; " : ""}base-uri 'none'; form-action ${formSelf === true ? "'self'" : "'none'"}; frame-ancestors 'self'`;
 
 const CSP = policy({ inline: [], connectSelf: false });
-const POINTER_FOCUS = `(${trackPointerFocus.toString()})();`;
-const POINTER_FOCUS_TAG = `<script>${POINTER_FOCUS}</script>`;
+/** Every form page's script: focus rings for the keyboard alone, and a refusal's line ends at the
+ * person's next change. */
+const FORM_SCRIPT = `(${trackPointerFocus.toString()})();
+document.addEventListener("input", () => {
+  for (const line of document.querySelectorAll(".form-message")) line.remove();
+});`;
+const FORM_SCRIPT_TAG = `<script>${FORM_SCRIPT}</script>`;
 
 function tokenDeclarations(): string {
   return Object.entries(GUIDE_PAGE_TOKENS)
@@ -332,7 +337,7 @@ export function renderBoxPage(
 <meta name="color-scheme" content="light dark">
 ${head}<title>${escapeHtml(documentTitle)}</title>
 <style>${BOX_PAGE_STYLE}${extraStyle}</style>
-${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}${extraStyle.includes(BOX_FORM_STYLE) ? POINTER_FOCUS_TAG : ""}</head>
+${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}${extraStyle.includes(BOX_FORM_STYLE) ? FORM_SCRIPT_TAG : ""}</head>
 <body${bodyAttributes}>
 <main>
 <header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
@@ -440,11 +445,11 @@ export function boxPageAnswer(
   cache: "no-cache" | "no-store" = "no-cache",
   scripts?: BoxPageScripts,
 ): Response {
-  const pageScripts = html.includes(POINTER_FOCUS_TAG)
+  const pageScripts = html.includes(FORM_SCRIPT_TAG)
     ? {
         ...scripts,
         connectSelf: scripts?.connectSelf ?? false,
-        inline: [...(scripts?.inline ?? []), POINTER_FOCUS],
+        inline: [...(scripts?.inline ?? []), FORM_SCRIPT],
       }
     : scripts;
   return c.html(html, status, {

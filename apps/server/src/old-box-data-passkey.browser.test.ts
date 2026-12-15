@@ -196,6 +196,13 @@ it("draws the sign-in's refusal line 16 px under the password field and 12 px ov
   expect(gaps).toEqual({ above: 16, below: 12 });
 });
 
+it("ends the sign-in's refusal line once the person edits the password", async () => {
+  await drawRefusal();
+  await page.locator("#old-box-data-password").pressSequentially("c");
+  expect(await page.locator("[role=alert]").count()).toBe(0);
+  expect(await page.inputValue("#old-box-data-password")).toBe("c");
+});
+
 it("downloads the workbook from the passkey button, at this box's own name", async () => {
   await page.goto(ownPage());
   const button = page.getByRole("button", { name: words.passkeyAction });

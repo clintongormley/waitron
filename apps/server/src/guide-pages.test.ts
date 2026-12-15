@@ -706,6 +706,36 @@ describe("the box pages' form style", () => {
     }
   });
 
+  it("a box form's red line ends at the person's next change, and its field's error stays", async () => {
+    const form = `<form class="box-form" method="post" action="/x">
+<p><input type="password" id="f-password" name="password" aria-describedby="f-password-error"></p>
+<p id="f-password-error">Enter your password.</p>
+<p><label><input type="radio" id="f-keep" name="choice" value="keep"> Keep</label></p>
+${formLine("Request unsuccessful, please try again.")}
+<p><button type="submit">Go</button></p>
+</form>`;
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const html of [
+        renderBoxPage("en", "Form", form, BOX_FORM_STYLE),
+        renderWaitingPage("the other box", "en-GB", form),
+      ])
+        for (const change of [
+          () => page.locator("#f-password").pressSequentially("a"),
+          () => page.locator("#f-keep").check(),
+        ]) {
+          await page.setContent(html);
+          expect(await page.locator("[role=alert]").count()).toBe(1);
+          await change();
+          expect(await page.locator("[role=alert]").count()).toBe(0);
+          expect(await page.locator("#f-password-error").count()).toBe(1);
+        }
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("paints a form's fields, errors and action from the tokens, light and dark", async () => {
     const form = `<form class="box-form" method="post" action="/x">
 <p><label for="f-email">Email <span class="required">*</span></label></p>
