@@ -174,6 +174,7 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) rows: readonly PickRow[] = [];
   @property({ attribute: false }) picks: Picks = new Set();
   @property() mode: "check" | "quantity" = "check";
+  @property({ type: Boolean }) locked = false;
   /** The whole bill is chosen: every row draws ticked with no stepper, whatever `picks` holds, and
    * unticking a row emits the other rows' members. */
   @property({ type: Boolean }) whole = false;
@@ -342,7 +343,9 @@ export class TillPortionPicker extends LitElement {
       ...row.extras.map((extra) => this.#what(extra)),
       line.sentAt === null ? "" : t("table.sent_title"),
       this.freeOf(row) ? t("comp.free") : "",
-      fill(t("table.pick_on_bill"), { n: String(row.members.length) }),
+      this.locked
+        ? this.money(row.each)
+        : fill(t("table.pick_on_bill"), { n: String(row.members.length) }),
     ].filter(Boolean);
     return html`<div
       class="quantity-row row ${count > 0 ? "selected" : ""}"
@@ -356,13 +359,14 @@ export class TillPortionPicker extends LitElement {
         data-pick=${line.id}
         .label=${[mark === "" ? name : `${name}, ${mark}`, ...details].join(", ")}
         .value=${live(count)}
-        .max=${row.limit}
+        .min=${this.locked ? count : 0}
+        .max=${this.locked ? count : row.limit}
         .decreaseLabel=${(dish: string) => `${t("basket.decrease")} ${dish}`}
         .increaseLabel=${(dish: string) => `${t("basket.increase")} ${dish}`}
         .description=${reason}
         @wt-change=${(event: CustomEvent<{ value: number }>) => {
           event.stopPropagation();
-          this.#emit(setCount(row, event.detail.value, this.picks));
+          if (!this.locked) this.#emit(setCount(row, event.detail.value, this.picks));
         }}
       ></wt-stepper>
       ${reason === "" ? nothing : html`<p class="reason">${reason}</p>`}

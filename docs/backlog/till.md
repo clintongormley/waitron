@@ -682,9 +682,7 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker icon sizes
   against b2 frame 6. Use the same leading
   icon size for Full invoice on the Counter's bill menu.
-- **Move one displayed portion** when its saved line holds several portions. The dish sheet offers
-  **Move to another bill…** where the picker can select the exact dish or group. Give an individual
-  portion that shares a saved line the same action. Add draft moves in PR 6b.
+- **Move draft dishes** to another bill in PR 6b.
 - **A2057. Match the Options editor to b3 frame 10.** Put the stepper at the top and Remove and
   Done at the foot, and remove × (watcher, 14 Dec 21:05, after the design review of #6061).
 - **One check at Send** in place of two dialogs.

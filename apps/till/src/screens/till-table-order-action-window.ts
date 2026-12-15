@@ -122,6 +122,7 @@ export class TableOrderActionWindow {
     options.actionVerb = null;
     options.splitTableId = null;
     options.splitPanel.reset();
+    options.moveDishes.resetPortion();
     options.moveDishesPicks = new Set();
     options.moveDishesTo = undefined;
   }
@@ -131,6 +132,7 @@ export class TableOrderActionWindow {
     this.clearRelocation();
     options.actionVerb = verb;
     if (verb === "move-dishes") {
+      options.moveDishes.resetPortion();
       options.moveDishesPicks = new Set();
       options.moveDishesTo = undefined;
       const opening = ++this.#actionOpening;
@@ -472,8 +474,9 @@ export class TableOrderActionWindow {
       (event) => {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
+        const returned = options.moveDishes.returnToPortion();
         this.closeActions();
-        this.#stepFocus = "menu";
+        if (!returned) this.#stepFocus = "menu";
       },
       this.#actionSection(),
       label,

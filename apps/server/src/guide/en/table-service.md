@@ -764,8 +764,9 @@ If you mark a dish served by mistake on an open bill, tap its row and choose
 on its sheet to see the recorded choices.
 
 **Move to another bill…**, where offered, opens [**Move dishes**](table-service.md#move-dishes)
-with the dish or group selected. **Discount…** and **Cancel…** let you choose how many dishes to
-change. **Options** takes a held or not-started dish back to **New order** to change and send again.
+with the dish or group selected. To move one portion, unfold the row with the arrow, tap the
+portion and choose **Move to another bill**. **Discount…** and **Cancel…** let you choose how many
+dishes to change. **Options** takes a held or not-started dish back to **New order** to change and send again.
 If the station has started the dish or you answer **Started**, check with the kitchen. Then choose
 **The kitchen can change it** to open **Change dish**. The **+** in a sent dish's sheet adds a
 portion to **New order** when the dish is still available. Use **Fire** on the held group's heading

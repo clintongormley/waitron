@@ -26,10 +26,11 @@ import { splitBill } from "./testing/bill-action-fixture.js";
 import { createStation } from "./kitchen.js";
 import { applyPartyAllergyPatch } from "./party-allergy.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
-import { placeGroups } from "./testing/group-submit-fixture.js";
+import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import { makeSharedPrinter } from "./testing/kitchen-print.test-support.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
 import { setStationPrinting } from "./testing/station-printing.js";
+import { seedBillSetMenu, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { readPartyKitchenNote } from "./order-kitchen-note.js";
@@ -208,6 +209,110 @@ async function toTable(
     ),
   };
 }
+
+async function groupedBeers(release: "hold" | "fire" = "fire") {
+  const seat = await seated();
+  await inTx(venue, (tx) =>
+    placeGroupedRound(
+      tx,
+      venue.cfg,
+      seat,
+      { lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "3" }], release },
+      venue.operatorId,
+    ),
+  );
+  const [lineId] = lineIdsOf(seat.tabId);
+  return { ...seat, part: { lineId: lineId!, quantity: "1", state: "unserved" } };
+}
+
+function quantities(billId: string): number[] {
+  return venue.db
+    .all<{ quantity: number }>(
+      sql`select quantity from working_order_lines where working_order_id = ${billId} order by line_no`,
+    )
+    .map(({ quantity }) => quantity);
+}
+
+it("moves one held portion to a new bill and refuses the stale repeat", async () => {
+  const { partyId, tabId, part } = await groupedBeers("hold");
+  const body = { ...(await wellFormed(partyId, tabId, [part.lineId], null)), part };
+
+  const answer = await post(tabId, body);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(quantities(tabId)).toEqual([2000]);
+  expect(quantities(answer.json.billId as string)).toEqual([1000]);
+
+  const repeated = await post(tabId, body);
+  expect(repeated).toMatchObject({ status: 409, json: { code: "party.out_of_date" } });
+  expect(quantities(tabId)).toEqual([2000]);
+  expect(quantities(answer.json.billId as string)).toEqual([1000]);
+});
+
+it.each(["missing state", "another line", "weighed dish", "overpaid bill"] as const)(
+  "refuses to split a saved portion with %s and leaves the dishes in place",
+  async (reason) => {
+    const { partyId, tabId, part } = await groupedBeers();
+    if (reason === "another line")
+      await inTx(venue, (tx) =>
+        addTabRound(tx, venue.cfg, tabId, [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }]),
+      );
+    if (reason === "overpaid bill") await contribute(tabId, "7.00");
+    if (reason === "weighed dish") {
+      await inTx(venue, async (tx) => {
+        tx.run(sql`
+          update working_order_lines set unit_precision = 3 where id = ${part.lineId}
+        `);
+      });
+    }
+    const before = quantities(tabId);
+    const picks = reason === "another line" ? lineIdsOf(tabId) : [part.lineId];
+    const requestPart = reason === "missing state" ? { ...part, state: undefined } : part;
+
+    const answer = await post(tabId, {
+      ...(await wellFormed(partyId, tabId, picks, null)),
+      part: requestPart,
+    });
+
+    expect(answer.json.code).toBe(
+      reason === "overpaid bill"
+        ? "bill.received_exceeds_total"
+        : reason === "weighed dish"
+          ? "tab.transfer_quantity_invalid"
+          : "management.request_invalid",
+    );
+    expect(quantities(tabId)).toEqual(before);
+  },
+);
+
+it("sends a MOVED slip for just one saved portion sent to another table", async () => {
+  const printerId = await inTx(venue, async (tx) => {
+    const station = await createStation(tx, { name: "Portion moves" });
+    const [beer] = tx.all<{ id: string }>(sql`select id from products where name = 'Small beer'`);
+    await routeProductTo(tx, beer!.id, station.id);
+    await setStationPrinting(tx, { printMovedSlips: true }, [station.id]);
+    return makeSharedPrinter(tx, "Portion move slips", [station.id]);
+  });
+  const source = await groupedBeers();
+  const target = await seated();
+  const words = kitchenTicketWords("es");
+
+  const answer = await post(source.tabId, {
+    ...(await toTable(source, [source.part.lineId], target)),
+    part: source.part,
+  });
+
+  expect(answer.status).toBe(200);
+  expect(quantities(source.tabId)).toEqual([2000]);
+  expect(quantities(answer.json.billId as string)).toEqual([1000]);
+  const slips = venue.db
+    .all<{ payload: Uint8Array }>(
+      sql`select payload from print_jobs where printer_id = ${printerId} order by rowid`,
+    )
+    .map(({ payload }) => decodeTicket(payload))
+    .filter((paper) => paper.includes(words.moved));
+  expect(slips).toEqual([expect.stringContaining(`${words.toPlace}${target.label}`)]);
+  expect(slips[0]).toContain("1 × BEER SMALL");
+});
 
 describe("moving dishes to another table", () => {
   it("gives an occupied table a new bill and sends one slip from the original bill", async () => {
@@ -722,4 +827,29 @@ describe("A803 move dishes route:", () => {
       outstanding: "27.00",
     });
   });
+});
+
+it("refuses a saved portion moved independently of its set menu", async () => {
+  const { partyId, tabId, part } = await groupedBeers();
+  await inTx(venue, async (tx) => {
+    const [dish] = tx.all<{ product_id: string; menu_id: string }>(sql`
+      select l.product_id, i.menu_id from working_order_lines l
+      join menu_items i on i.id = l.menu_item_id where l.id = ${part.lineId}
+    `);
+    const copy = await setMenuOnFullMenu(tx, dish!.menu_id, dish!.product_id);
+    const menuLine = await seedBillSetMenu(tx, tabId, copy, 2);
+    await tx.run(sql`
+      update working_order_lines set set_menu_role = 'dish', set_menu_id = ${copy.menuId},
+        set_menu_line_id = ${menuLine}, set_menu_place = 0, counts_as_course_id = ${copy.courseId}
+      where id = ${part.lineId}
+    `);
+  });
+
+  const answer = await post(tabId, {
+    ...(await wellFormed(partyId, tabId, [part.lineId], null)),
+    part,
+  });
+
+  expect(answer).toMatchObject({ status: 409, json: { code: "set_menu.moves_with_set_menu" } });
+  expect(quantities(tabId)).toEqual([3000, 1000]);
 });

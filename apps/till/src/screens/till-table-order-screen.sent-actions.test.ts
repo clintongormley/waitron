@@ -7,7 +7,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, menuOpen, resizeTestWindow } from "../widgets/test-helpers.js";
+import { cleanupWidgets, menuOpen, panelBackButton, resizeTestWindow } from "../widgets/test-helpers.js";
 import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -366,11 +366,12 @@ it("prefills Move to another bill with the tapped saved dish", async () => {
   expect([...picker.picks]).toEqual(["l-flan"]);
 });
 
-it("unfolds with the keyboard and leaves Move off a portion that shares a saved line", async () => {
+it("unfolds with the keyboard and moves only the tapped saved portion", async () => {
+  const orders = structuredClone(current({ reminder: null }));
   const el = await openLine("held", {
-    currentOrders: current({ reminder: null }),
+    currentOrders: orders,
     party: switcherParty,
-    bills: [bill("open")],
+    bills: [bill("open"), { ...bill("open"), workingOrderId: "bill-2", billNumber: 2 }],
     lines: [heldLine()],
   });
   await expect.poll(() => s(el, "[data-sent-line-bill]")).not.toBeNull();
@@ -382,8 +383,64 @@ it("unfolds with the keyboard and leaves Move off a portion that shares a saved 
   const portion = s(el, '[data-sent-portion] [data-sent-row="l-flan"]');
   expect(portion).toBeVisible();
   await userEvent.click(portion);
-  expect(s(el, "[data-sent-line-bill]")).toBeNull();
   expect(sheetIsOpen(el)).toBe(true);
+  const move = () => s(el, "[data-sent-line-bill]");
+  expect(move()).not.toBeNull();
+  await userEvent.click(move());
+  await userEvent.click(panelBackButton(q(el, "[data-action-back]")));
+  await expect.poll(() => sheetIsOpen(el)).toBe(true);
+  const events = capture(el, "move-dishes");
+  await userEvent.click(move());
+  await el.updateComplete;
+  const picker = q(el, "[data-move-dishes]").querySelector("till-portion-picker")!;
+  await picker.updateComplete;
+  expect(picker.rows.map((row) => row.members.map(({ id, quantity }) => [id, quantity]))).toEqual([
+    [["l-flan", "1"]],
+  ]);
+  const step = picker.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
+  expect(step).toMatchObject({ value: 1, min: 1, max: 1 });
+  await userEvent.click(q(el, '[data-move-dishes-to="bill-2"]'));
+  await userEvent.click(q(el, "[data-move-dishes-confirm]"));
+  expect(events.map(({ detail }) => detail)).toEqual([
+    {
+      lineIds: ["l-flan"],
+      part: { lineId: "l-flan", quantity: "1", state: "unserved" },
+      toBillId: "bill-2",
+      review: expect.any(Function),
+    },
+  ]);
+
+  events[0]!.detail.review();
+  await el.updateComplete;
+  expect(q(el, '[data-move-dishes-to="bill-2"]')).toMatchObject({ selected: true });
+  el.currentOrders = {
+    ...orders,
+    groups: orders.groups.map((group) =>
+      group.id !== "g3"
+        ? group
+        : { ...group, rows: [{ ...group.rows[0]!, servedQuantity: "2.000" }] },
+    ),
+  };
+  await el.updateComplete;
+  expect(q(el, "[data-move-dishes-confirm]")).toHaveAttribute("disabled");
+  expect(q(el, "[data-move-dishes]").querySelector("till-portion-picker")?.picks.size).toBe(0);
+});
+
+it("leaves Move off the charged cancellation of a saved portion", async () => {
+  const orders = current();
+  const row = orders.groups[2]!.rows[0]!;
+  row.cancelledQuantity = "1.000";
+  const { el } = await mount({
+    currentOrders: orders,
+    groups,
+    now,
+    party: switcherParty,
+    bills: [bill("open")],
+    lines: [heldLine({ cancelledQuantity: "1.000" })],
+  });
+  await openSentDetails(panelOf(el), "l-flan", "cancelled");
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(s(el, "[data-sent-line-bill]")).toBeNull();
 });
 
 it("offers no Recall for a sent dish", async () => {

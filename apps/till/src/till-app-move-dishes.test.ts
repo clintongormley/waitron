@@ -211,6 +211,35 @@ async function openSetMenuMove(overrides: Record<string, unknown> = {}) {
   };
 }
 
+it("moves a saved portion while the original bill keeps its invoice choice", async () => {
+  const move = vi.fn().mockResolvedValue({ billId: "bill-1" });
+  const { el, order } = await open({
+    getPartyBills: vi.fn().mockResolvedValue([
+      bill("wo-4", 1, {
+        invoiceType: "F1",
+        recipient: {
+          taxId: "12345678Z",
+          legalName: "Table Guest",
+          address: "1 Oak Street",
+          countryCode: "ES",
+        },
+      }),
+      bill("bill-1", 2),
+    ]),
+    moveDishes: move,
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [{ ...DISH, quantity: "3.000", portion: false }],
+      revision: 0,
+    }),
+  });
+  const part = { lineId: DISH.id, quantity: "1", state: "served" };
+  emit(order, "move-dishes", { lineIds: [DISH.id], toBillId: "bill-1", part });
+
+  await vi.waitFor(() => expect(move).toHaveBeenCalledOnce());
+  expect(move).toHaveBeenCalledWith("wo-4", [DISH.id], "bill-1", expect.objectContaining({ part }));
+  expect(el.renderRoot.querySelector("[data-merge-invoice]")).toBeNull();
+});
+
 it("moves the selected dish to the shown table once and stays on the source bill", async () => {
   const move = vi.fn().mockResolvedValue({ billId: "new-at-seven" });
   const targetEdit = { ...sourceEdit, billId: "wo-7", editorVersion: 4 };

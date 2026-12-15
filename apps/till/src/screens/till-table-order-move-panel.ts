@@ -1,11 +1,17 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { html, nothing, type TemplateResult } from "lit";
-import { formMessage } from "@waitron/ui";
-import type { PartyBill, TableState } from "../api/floor-api.js";
+import { formMessage, type WtRowActions } from "@waitron/ui";
+import type { MoveDishPart, PartyBill, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel, billLabelInText, billNumberLabel } from "../state/bill-state.js";
-import { compareDecimal, decimal, type PlacedDish } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  divideDecimal,
+  QUANTITY_SCALE,
+  type PlacedDish,
+} from "@waitron/shared";
 import { shownName as shownTableName } from "../state/floor-today.js";
 import {
   freePickRows,
@@ -18,6 +24,7 @@ import {
   type PickRow,
   type Picks,
 } from "../state/portion-selection.js";
+import type { SentSlice } from "../state/sent-panel.js";
 import { setMenuNameOf } from "../state/set-menus.js";
 import { sameSources, type DishSources } from "./table-order-sources.js";
 import type {
@@ -148,6 +155,7 @@ interface MoveDishesStep {
   picks: Picks;
   chosen: string | null | { toTableId: string } | undefined;
   canMove: boolean;
+  locked: boolean;
   bills: readonly PartyBill[];
   count: string;
   to: string;
@@ -172,6 +180,7 @@ export function moveDishesStep({
   picks,
   chosen,
   canMove,
+  locked,
   bills,
   count,
   to,
@@ -201,6 +210,7 @@ export function moveDishesStep({
     ></wt-choice-tile>`;
   const body = html`<till-portion-picker
       mode="quantity"
+      .locked=${locked}
       .rows=${rows}
       .picks=${picks}
       .nameOf=${nameOf}
@@ -275,10 +285,113 @@ export interface TableOrderMoveOptions {
   dispatch: (type: string, detail: unknown) => void;
 }
 
+interface SelectedPortion {
+  part: MoveDishPart;
+  seen: SentSlice;
+  sheet: WtRowActions | null;
+}
+
 export class TableOrderMoveDishes {
   constructor(private readonly options: TableOrderMoveOptions) {}
 
   #freePickRows = freePickRows();
+  #portion: SelectedPortion | undefined;
+
+  resetPortion(): void {
+    this.#portion = undefined;
+  }
+
+  returnToPortion(): boolean {
+    const sheet = this.#portion?.sheet;
+    if (sheet == null || !sheet.checkVisibility()) return false;
+    sheet.show();
+    return true;
+  }
+
+  offerBillMove(
+    members: readonly SentSlice[],
+    open: (initial: () => Picks | undefined) => void,
+  ): ((event: Event) => void) | undefined {
+    const host = this.options.host;
+    if (
+      host.party === null ||
+      !host.bills.some((bill) => bill.workingOrderId === host.orderId && bill.status === "open") ||
+      members.some(({ kind }) => kind === "cancelled_charged")
+    )
+      return;
+    const [slice] = members;
+    if (
+      members.length === 1 &&
+      slice!.quantity === "1" &&
+      slice!.row.unitPrecision === 0 &&
+      slice!.row.countsWholePortions !== false &&
+      Number(slice!.row.quantity) > 1
+    ) {
+      const part: MoveDishPart = {
+        lineId: slice!.row.lineId,
+        quantity: "1",
+        state: slice!.kind === "served" ? "served" : "unserved",
+      };
+      const selection = { part, seen: slice!, sheet: null };
+      if (this.#portionRows(selection, this.options.dishSources()).length === 0) return;
+      return (event) => {
+        const sheet = (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions");
+        open(() => {
+          if (this.#portionRows(selection, this.options.dishSources()).length === 0) return;
+          this.#portion = { ...selection, sheet };
+          return new Set([part.lineId]);
+        });
+      };
+    }
+    const seen = new Map(members.map(({ row, quantity }) => [row.lineId, quantity]));
+    if (seen.size !== members.length || this.exactPicks(seen) === undefined) return;
+    return () => open(() => this.exactPicks(seen));
+  }
+
+  #portionRows(selection: SelectedPortion, sources: DishSources): PickRow[] {
+    const { seen, part } = selection;
+    const host = this.options.host;
+    const current = host.currentOrders;
+    const row =
+      current === null
+        ? undefined
+        : [...current.ungrouped, ...current.groups.flatMap(({ rows }) => rows)].find(
+            ({ lineId, workingOrderId }) =>
+              lineId === part.lineId && workingOrderId === host.orderId,
+          );
+    const line = sources.lines.find(({ id }) => id === part.lineId);
+    if (
+      row === undefined ||
+      line === undefined ||
+      row.workingOrderId !== seen.row.workingOrderId ||
+      Number(line.quantity) !== Number(row.quantity) ||
+      row.quantity !== seen.row.quantity ||
+      row.netAmount !== seen.row.netAmount ||
+      row.servedQuantity !== seen.row.servedQuantity ||
+      row.cancelledQuantity !== seen.row.cancelledQuantity ||
+      sources.setMenus?.dishes.some(({ lineId }) => lineId === part.lineId)
+    )
+      return [];
+    const extras = sources.lines
+      .filter((extra) => extra.parentLineNo === line.lineNo)
+      .map((extra) => ({
+        ...extra,
+        quantity: divideDecimal(decimal(extra.quantity), decimal(line.quantity), QUANTITY_SCALE),
+      }));
+    return pickRows(
+      {
+        floor: this.options.dishGroupsFor(sources).floor,
+        groups: [
+          {
+            members: [{ ...line, quantity: part.quantity }],
+            extras,
+            each: decimal(seen.amount),
+          },
+        ],
+      },
+      new Set([part.lineId]),
+    );
+  }
   /** The rows Move dishes last drew, which a re-read's picks are tidied from. */
   #moveDishesDrawn?: DishSources & { rows: readonly PickRow[] };
   #moveDishesCounted: DishDestination | undefined;
@@ -296,13 +409,15 @@ export class TableOrderMoveDishes {
     picks: Picks = this.options.moveDishesPicks,
     sources: DishSources = this.options.dishSources(),
   ): PickRow[] {
-    return pickRows(this.options.dishGroupsFor(sources), picks);
+    return this.#portion === undefined
+      ? pickRows(this.options.dishGroupsFor(sources), picks)
+      : this.#portionRows(this.#portion, sources);
   }
 
   exactPicks(seen: ReadonlyMap<string, string>): Picks | undefined {
     const picks = new Set(seen.keys());
     if (picks.size === 0) return;
-    const rows = this.#moveDishesRows(picks);
+    const rows = pickRows(this.options.dishGroupsFor(this.options.dishSources()), picks);
     if (pickedLineIds(rows, picks).length !== picks.size) return;
     for (const row of rows) {
       if (pickedCount(row, picks) > row.limit) return;
@@ -328,6 +443,13 @@ export class TableOrderMoveDishes {
     )
       return;
     const sources = options.dishSources();
+    if (this.#portion !== undefined) {
+      if (this.#portionRows(this.#portion, sources).length === 0) {
+        options.moveDishesPicks = new Set();
+        options.actionsChanged();
+      }
+      return;
+    }
     if (sameSources(drawn, sources)) return;
     const next = tidyPicks(drawn.rows, options.dishGroupsFor(sources), options.moveDishesPicks);
     if (samePicks(next, options.moveDishesPicks)) return;
@@ -364,7 +486,8 @@ export class TableOrderMoveDishes {
     this.#moveDishesDrawn = { ...sources, rows };
     const lineIds = pickedLineIds(rows, options.moveDishesPicks);
     const chosen = this.chosen();
-    const canMove = lineIds.length > 0 && chosen !== undefined;
+    const locked = this.#portion !== undefined;
+    const canMove = lineIds.length > 0 && chosen !== undefined && (!locked || rows[0]!.limit === 1);
     const bills = options.otherOpenBills();
     const inText = (bill: string) => (currentLocale() === "es-ES" ? billLabelInText(bill) : bill);
     const toBill = bills.find((bill) => bill.workingOrderId === chosen);
@@ -387,21 +510,23 @@ export class TableOrderMoveDishes {
     const heading = {
       title: t("table.action_move_dishes"),
       subtitle: this.subtitle(),
-      label: t("table.move_dishes_how_many"),
-      showLabel: true,
+      label: t(locked ? "table.action_move_dishes" : "table.move_dishes_how_many"),
+      showLabel: !locked,
     };
     return moveDishesStep({
       rows,
       picks: options.moveDishesPicks,
       chosen,
       canMove,
+      locked,
       bills,
       count,
       to,
       heading,
       busy: options.host.busy,
       nameOf: (line) => options.nameForLine(line),
-      markOf: (line) => options.waitingMark(line),
+      markOf: (line) =>
+        this.#portion?.part.state === "served" ? t("table.row_served") : options.waitingMark(line),
       contentsOf: (line) =>
         options.pickContents(line, sources.setMenus?.dishes ?? [], sources.lines),
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, options.nameForLine),
@@ -416,7 +541,7 @@ export class TableOrderMoveDishes {
       },
       onPicks: (event: CustomEvent<{ picks: string[] }>) => {
         event.stopPropagation();
-        if (!options.actionControlCurrent(event)) return;
+        if (locked || !options.actionControlCurrent(event)) return;
         options.moveDishesPicks = new Set(event.detail.picks);
         options.actionsChanged();
       },
@@ -439,22 +564,28 @@ export class TableOrderMoveDishes {
     const options = this.options;
     const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
     if (!options.actionControlCurrent(event) || button.disabled) return;
-    const lineIds = pickedLineIds(this.#moveDishesRows(), options.moveDishesPicks);
-    const destination = this.chosen();
-    if (lineIds.length === 0 || destination === undefined) return;
     const rows = this.#moveDishesRows();
+    const lineIds = pickedLineIds(rows, options.moveDishesPicks);
+    const portion = this.#portion;
+    const destination = this.chosen();
+    if (
+      lineIds.length === 0 ||
+      destination === undefined ||
+      (portion !== undefined && rows[0]!.limit !== 1)
+    )
+      return;
     const picks = options.moveDishesPicks;
     const toTable = destination !== null && typeof destination === "object";
     options.closeActions();
     const review = () => {
       if (!options.host.isConnected || options.actionStep !== "closed") return;
+      const sources = options.dishSources();
+      if (portion !== undefined && this.#portionRows(portion, sources).length === 0) return;
+      this.#portion = portion;
       options.actionVerb = "move-dishes";
       options.actionStep = "move-dishes";
-      options.moveDishesPicks = tidyPicks(
-        rows,
-        options.dishGroupsFor(options.dishSources()),
-        picks,
-      );
+      options.moveDishesPicks =
+        portion === undefined ? tidyPicks(rows, options.dishGroupsFor(sources), picks) : picks;
       options.moveDishesTo = toTable ? undefined : destination;
       options.moveDishesTo = this.chosen();
       options.focusStep();
@@ -463,6 +594,7 @@ export class TableOrderMoveDishes {
     const detail: MoveDishesDetail = toTable
       ? { lineIds, toBillId: null, ...destination, review }
       : { lineIds, toBillId: destination, review };
+    if (portion !== undefined) detail.part = portion.part;
     options.dispatch("move-dishes", detail);
   }
   chooseTable(table: TableState, prompt: object): void {

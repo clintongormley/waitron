@@ -805,8 +805,9 @@ elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opcione
 en su hoja para ver las opciones registradas.
 
 **Mover a otra cuenta…**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
-con el plato o el grupo seleccionado. **Descuento…** y **Cancelar…** te dejan elegir cuántos platos
-cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
+con el plato o el grupo seleccionado. Para mover una porción, despliega la fila con la flecha,
+toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar…** te dejan elegir
+cuántos platos cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
 cambiarlo y enviarlo de nuevo. Si la estación ya lo ha empezado o respondes **Empezado**, consulta
 con la cocina. Luego elige **La cocina puede cambiarlo** para abrir **Cambiar plato**. El **+** en
 la hoja de un plato enviado añade una porción a **Nuevo pedido** si el plato sigue disponible.

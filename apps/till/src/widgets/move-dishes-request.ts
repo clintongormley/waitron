@@ -17,12 +17,16 @@ interface SourceBill {
 
 export function writeDishMove(
   source: SourceBill,
-  { lineIds, toBillId, toTableId }: MoveDishesDetail,
+  { lineIds, toBillId, toTableId, part }: MoveDishesDetail,
   relocation: { target: SeatedRead; expectedEdits: BillEditExpected[] } | null | undefined,
   choice: MergeInvoiceChoice | undefined,
   { show, current }: { show: (prompt: LateSendPrompt) => void; current: () => boolean },
 ) {
-  const revisions = { ...source.revisions, expectedEdits: source.expectedEdits };
+  const revisions = {
+    ...source.revisions,
+    expectedEdits: source.expectedEdits,
+    ...(part === undefined ? {} : { part }),
+  };
   const invoice = choice === undefined ? ([] as const) : ([choice] as const);
   if (toTableId === undefined || relocation == null)
     return source.api.moveDishes(source.billId, lineIds, toBillId, revisions, ...invoice);
