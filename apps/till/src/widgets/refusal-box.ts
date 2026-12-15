@@ -46,8 +46,12 @@ export const refusalPartStyles = css`
 
 /** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
  * label opens upward, off the buttons below, and ends where ✕ ends. */
-const refusalStackStyles = css`
+export const refusalBoxStyles = css`
   [data-refusal-stack] {
+    position: fixed;
+    left: calc(var(--till-foot-left) + var(--wt-space-3));
+    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
@@ -65,26 +69,14 @@ const refusalStackStyles = css`
   [data-refusal-stack] .error-part + .error-part {
     border-top-color: var(--wt-color-danger-pulse-dim);
   }
+
+  [data-refusal-bands] {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+    z-index: 10;
+  }
 `;
-
-export const refusalBoxStyles = [
-  refusalStackStyles,
-  css`
-    [data-refusal-stack] {
-      position: fixed;
-      left: calc(var(--till-foot-left) + var(--wt-space-3));
-      width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
-      z-index: 4;
-    }
-
-    [data-refusal-bands] {
-      position: fixed;
-      inset-inline: var(--wt-space-3);
-      top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-      z-index: 10;
-    }
-  `,
-];
 
 /** The lowest primary button shown in `steps`. */
 const nextStepIn = (steps: Element): HTMLElement | undefined =>
@@ -288,9 +280,7 @@ export class RefusalBox implements ReactiveController {
       lines || boxes.every((refusal) => refusal === undefined)
         ? nothing
         : html`<div data-refusal-stack>
-            ${boxes.map((refusal) =>
-              refusal ? refusalBox(refusal, { resting: () => this.#foot }) : nothing,
-            )}
+            ${boxes.map((refusal) => (refusal ? refusalBox(refusal, () => this.#foot) : nothing))}
           </div>`
     }${
       bands.length === 0
@@ -314,33 +304,23 @@ function linesOf(
   ];
 }
 
-type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
-
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
-const holds = ({ value, said }: Drawn): WtBannerHolds =>
+const holds = ({ value, said }: Refusal): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
-/** `role` replaces the box's own `alert` where an element around it is the alert. `resting` takes the
- * focus a press left on ✕, which would otherwise be lost to the page as the box goes. */
-export const refusalBox = (
-  refusal: Drawn,
-  {
-    held = holds(refusal),
-    role,
-    resting,
-  }: { held?: WtBannerHolds; role?: string; resting: () => Element | undefined },
-) =>
+/** `resting` takes the focus a press left on ✕, which would otherwise be lost to the page as the box
+ * goes. */
+const refusalBox = (refusal: Refusal, resting: () => HTMLElement | undefined) =>
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
-    role=${role ?? nothing}
-    holds=${held}
+    holds=${holds(refusal)}
     close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {
       event.stopPropagation();
       const rest = resting();
       if (
-        rest instanceof HTMLElement &&
+        rest !== undefined &&
         composedContains(event.currentTarget as Element, deepActiveElement())
       ) {
         rest.tabIndex = -1;
@@ -468,7 +448,8 @@ export class RefusalFoot implements ReactiveController {
     this.#lines = lines;
     const same = (each: (line: Refusal, other: Refusal) => boolean) =>
       lines.length === before.length && lines.every((line, at) => each(line, before[at]!));
-    if (!same((line, other) => line.value === other.value)) this.#unrevealed = lines.length > 0;
+    if (!same((line, other) => line.value === other.value))
+      this.#unrevealed = this.#steps !== undefined && lines.length > 0;
     else if (same((line, other) => sameWords(line.said, other.said))) return;
     this.#host.requestUpdate();
   }

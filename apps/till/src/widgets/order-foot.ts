@@ -40,13 +40,13 @@ export interface OrderFoot {
 
 /** What the Counter's order draws in its foot bar. */
 export interface CounterFoot {
-  amount: string | null;
-  sendCount: number | null;
-  round?: boolean;
-  busy: boolean;
-  openMenu?: (() => void) | undefined;
+  readonly amount: string | null;
+  readonly sendCount: number | null;
+  readonly round?: boolean;
+  readonly busy: boolean;
+  readonly openMenu?: (() => void) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
-  lines?: TemplateResult | typeof nothing;
+  readonly message?: TemplateResult | typeof nothing;
 }
 
 /** Whether `foot` draws a foot bar. */

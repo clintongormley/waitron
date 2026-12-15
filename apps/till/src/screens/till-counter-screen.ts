@@ -921,7 +921,7 @@ export class TillCounterScreen extends LitElement {
                 round: roundLabel !== undefined,
                 busy: this.busy || this.orderInFlight,
                 openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
-                lines: this.#refusals.lines,
+                message: this.#refusals.lines,
               }}
               .store=${this.store}
               .products=${this.products}

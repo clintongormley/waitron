@@ -166,7 +166,6 @@ export const tillTicketViewStyles = css`
 
   .full-invoice-failed .form-message {
     max-width: none;
-    overflow-wrap: anywhere;
   }
 
   [data-full-invoice-line] .unbroken {

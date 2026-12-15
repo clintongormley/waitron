@@ -238,7 +238,7 @@ export class WtDialog extends LitElement {
          the buttons set. With the footer's gap, it ends 12 px above the buttons. */
       .footer > .form-message {
         contain: inline-size;
-        margin: 0 0 var(--wt-space-1);
+        --wt-form-message-margin: 0 0 var(--wt-space-1);
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;

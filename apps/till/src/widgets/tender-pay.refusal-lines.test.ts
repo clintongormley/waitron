@@ -15,7 +15,7 @@ const coffee = {
   allergens: null,
 };
 
-const lines = html`${formMessage("Refused.", "message")}`;
+const message = html`${formMessage("Refused.", "message")}`;
 const said = (el: TillTenderPay) => [
   ...el.shadowRoot!.querySelectorAll<HTMLElement>("p.form-message"),
 ];
@@ -34,7 +34,7 @@ async function mounted(counterFoot: CounterFoot, props: Partial<TillTenderPay> =
 afterEach(cleanupWidgets);
 
 it("draws the Counter's lines once, in its foot bar above the buttons", async () => {
-  const el = await mounted({ amount: "1.50", sendCount: null, busy: false, lines });
+  const el = await mounted({ amount: "1.50", sendCount: null, busy: false, message });
   const foot = el.shadowRoot!.querySelector<HTMLElement>("[data-order-foot-bar]")!;
   expect(said(el).map((line) => line.textContent)).toEqual(["Refused."]);
   expect(said(el)[0]!.parentElement).toBe(foot);
@@ -45,7 +45,7 @@ it("draws the Counter's lines once, in its foot bar above the buttons", async ()
 });
 
 it("draws them once, above the payment buttons, when the Counter shows no foot bar", async () => {
-  const el = await mounted({ amount: null, sendCount: null, busy: false, lines });
+  const el = await mounted({ amount: null, sendCount: null, busy: false, message });
   expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
   expect(said(el).map((line) => line.textContent)).toEqual(["Refused."]);
   const actions = el.shadowRoot!.querySelector<HTMLElement>(".actions")!;
@@ -54,7 +54,7 @@ it("draws them once, above the payment buttons, when the Counter shows no foot b
 });
 
 it("draws them once, above the card form's buttons, while the card form is open", async () => {
-  const el = await mounted({ amount: null, sendCount: null, busy: false, lines });
+  const el = await mounted({ amount: null, sendCount: null, busy: false, message });
   el.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".ref-input")).not.toBeNull();
@@ -64,9 +64,28 @@ it("draws them once, above the card form's buttons, while the card form is open"
 
 it("still draws them while it shows nothing else", async () => {
   const el = await mounted(
-    { amount: null, sendCount: null, busy: false, lines },
+    { amount: null, sendCount: null, busy: false, message },
     { weighOnly: true },
   );
   expect(said(el).map((line) => line.textContent)).toEqual(["Refused."]);
   expect(said(el)[0]!.checkVisibility()).toBe(true);
+});
+
+it("draws them once, above the card form, where the Counter has a foot bar the form does not draw", async () => {
+  const el = await mounted({ amount: null, sendCount: null, busy: false, message });
+  el.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
+  el.counterFoot = { amount: null, sendCount: 1, busy: false, message };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".ref-input")).not.toBeNull();
+  expect(said(el).map((line) => line.textContent)).toEqual(["Refused."]);
+  expect(said(el)[0]!.nextElementSibling).toBe(el.shadowRoot!.querySelector(".summary"));
+});
+
+it("draws them once while the order is empty and the Counter shows no foot bar", async () => {
+  const el = await mounted(
+    { amount: null, sendCount: null, busy: false, message },
+    { store: new WorkingOrderStore() },
+  );
+  expect(el.shadowRoot!.querySelector(".actions")).toBeNull();
+  expect(said(el).map((line) => line.textContent)).toEqual(["Refused."]);
 });
