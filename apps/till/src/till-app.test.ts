@@ -12808,10 +12808,6 @@ describe("till-app", () => {
     });
 
     it("discard: an UNRELATED held order being discarded does not touch the current basket's cardOutcome", async () => {
-      // The deliberate non-fix: #onDiscardOrder addresses a held order by the EVENT's own id, never
-      // `#store` — discarding some other parked order must not wipe a decline that still correctly
-      // describes the basket that is still on the counter. Proves the deviation from treating discard
-      // like park/retrieve is intentional, not an oversight.
       const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
       const { el } = await mountApp({ pay });
       const c = await toCounter(el);

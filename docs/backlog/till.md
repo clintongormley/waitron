@@ -2419,8 +2419,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Table Order panes and bottom bar plan](../superpowers/plans/2026-12-12-f-split-table-order-layout.md),
 [Table Order dish lookups and labels plan](../superpowers/plans/2026-12-14-f-split-table-order-lines.md),
 [live device zones plan](../superpowers/plans/2026-12-14-f-split-till-device-zones.md),
-[department transfers plan](../superpowers/plans/2026-12-14-f-split-till-department-transfers.md), and
-[Table Order top bar and bill navigation plan](../superpowers/plans/2026-12-15-f-split-table-order-top-bar.md).
+[department transfers plan](../superpowers/plans/2026-12-14-f-split-till-department-transfers.md),
+[Table Order top bar and bill navigation plan](../superpowers/plans/2026-12-15-f-split-table-order-top-bar.md), and
+[held Counter orders and dining switches plan](../superpowers/plans/2026-12-15-f-split-held-counter-orders.md).
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
 The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines. The

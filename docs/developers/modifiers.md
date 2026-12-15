@@ -339,8 +339,8 @@ Nothing else on those two payloads describes a modifier. The till's picker
 (`apps/till/src/state/order-line.ts`), which drops every extras list on a dish not sold in whole
 portions — weighed, in decimals, or in a unit marked a measure — through `takesExtras` in the same
 file. A reopened held order's line takes its lists through `offeredListsOf` too, from the live offer
-(`#loadIntoBasket`, `apps/till/src/till-app.ts`), so a pick on a dish that does not take extras now is
-marked not offered. The two
+(`#loadIntoBasket`, `apps/till/src/screens/till-counter-order-loading.ts`), so a pick on a dish that
+does not take extras now is marked not offered. The two
 surfaces that ADD a line — a product tap (`pickProduct`, `apps/till/src/widgets/product-pick.ts`) and
 tender-pay's weighed quantity — decide whether a dish needs a picker from those lists or from an
 available variant (`needsModifierPicker`, `apps/till/src/state/order-line.ts`).
