@@ -14,6 +14,10 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
+- **Galician for Dashboard and Setup (A2064).** The [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md)
+  puts Sales & takings early so the till can use the Galician labels in its help. Galician Setup
+  comes in the final batch before release checks.
+
 - **Galician for Point of Sale (A1998 release checks):** compare the till’s pairing instructions
   with Dashboard Devices once Dashboard has Galician device labels. Check same-name built-in and
   custom access roles wherever their labels appear once Dashboard has the four Galician role names.
