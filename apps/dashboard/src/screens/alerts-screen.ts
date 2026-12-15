@@ -8,6 +8,7 @@ import {
   baseStyles,
   pageTitleStyles,
   type DataTableColumn,
+  tableTextLinkStyles,
 } from "@waitron/ui";
 import {
   phoneRowLabelled,
@@ -38,7 +39,6 @@ import {
   unbrokenAlertTime,
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
-import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import "../widgets/alert-row.js";
 
 const VIEWS = ["open", "handled"] as const;

@@ -1,4 +1,3 @@
-import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -13,6 +12,7 @@ import {
   baseStyles,
   pageTitleStyles,
   type DataTableColumn,
+  tableTextLinkStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";

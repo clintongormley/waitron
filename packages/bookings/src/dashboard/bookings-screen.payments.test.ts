@@ -28,10 +28,19 @@ const ACME: Booking = {
 
 const F3 = {
   saleId: "sale-f3",
+  documentSaleId: "document-f3",
   invoiceNumber: "F/3",
   issuedOn: "2026-12-07",
   total: "1000.00",
   kind: "full" as const,
+};
+
+const S118 = {
+  ...F3,
+  saleId: "sale-s118",
+  documentSaleId: "sale-s118",
+  invoiceNumber: "S/118",
+  kind: "ticket" as const,
 };
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
@@ -86,7 +95,7 @@ describe("a booking's payments", () => {
       stubApi([
         {
           ...ACME,
-          payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
+          payments: [F3, S118],
         },
       ]),
     );
@@ -97,6 +106,56 @@ describe("a booking's payments", () => {
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
   });
 
+  it("links the invoice number on a wide payment line", async () => {
+    const path = "/invoices/from/2026-12-07/to/2026-12-07/invoice/document-f3";
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi([{ ...ACME, payments: [F3] }]),
+      invoicePreviewHref: (day: string, id: string) =>
+        `/invoices/from/${day}/to/${day}/invoice/${id}`,
+    });
+    await flush(el);
+    const number = el.shadowRoot!.querySelector("[data-test=payment-line] a");
+    expect(number?.textContent).toBe("F/3");
+    expect(number?.getAttribute("href")).toBe(path);
+  });
+
+  it("keeps the invoice and Edit as separate links on a phone booking", async () => {
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi([
+        { ...ACME, payments: [F3] },
+        { ...ACME, id: "bk-seated", status: "seated", payments: [F3] },
+      ]),
+      invoicePreviewHref: (day: string, id: string) =>
+        `/invoices/from/${day}/to/${day}/invoice/${id}`,
+    });
+    host.style.inlineSize = "390px";
+    const tableOf = () => el.shadowRoot!.querySelector("wt-data-table");
+    await expect.poll(() => tableOf()?.hasAttribute("phone-rows")).toBe(true);
+    const table = tableOf()!;
+    const booked = table.shadowRoot!.querySelector('[data-row-key="bk-acme"]')!;
+    const seated = table.shadowRoot!.querySelector('[data-row-key="bk-seated"]')!;
+    const linkIn = (row: Element) => row.querySelector('[part="phone-row-detail"] a');
+    const path = "/invoices/from/2026-12-07/to/2026-12-07/invoice/document-f3";
+    expect(linkIn(booked)?.getAttribute("href")).toBe(path);
+    expect(linkIn(seated)?.getAttribute("href")).toBe(path);
+
+    const form = el.shadowRoot!.querySelector("dashboard-booking-form")!;
+    const reached = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener("click", reached, { once: true });
+    try {
+      await userEvent.click(linkIn(booked)!);
+      expect(reached).toHaveBeenCalledOnce();
+      expect(form.open).toBe(false);
+    } finally {
+      window.removeEventListener("click", reached);
+    }
+    await page.getByRole("link", { name: "Edit: Acme SL", exact: true }).click({
+      position: { x: 12, y: 12 },
+    });
+    await expect.poll(() => form.booking?.id).toBe("bk-acme");
+    expect(form.open).toBe(true);
+  });
+
   it("opens Record and emails the chosen payment from the phone list", async () => {
     const api = stubApi([
       ACME,
@@ -104,7 +163,7 @@ describe("a booking's payments", () => {
         ...ACME,
         id: "bk-seated",
         status: "seated",
-        payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
+        payments: [F3, S118],
       },
     ]);
     const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
@@ -289,7 +348,6 @@ describe("a booking's payments", () => {
     expect(email.refusal).toEqual({ recipient: true });
   });
 
-  const S118 = { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" as const };
   const emailDialog = (el: BookingsScreen) =>
     el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
   const clickEmail = async (el: BookingsScreen, saleId: string) => {

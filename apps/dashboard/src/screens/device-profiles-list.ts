@@ -17,7 +17,7 @@ import { CAPABILITY_FLAGS, isSharedDisplay, type CapabilityFlag } from "../devic
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { deviceProfileAddress, devicesAddress } from "../navigation.js";
-import { tableTextLinkStyles } from "../widgets/table-text-link.js";
+import { tableTextLinkStyles } from "@waitron/ui";
 import {
   KITCHEN_ACTIONS,
   KITCHEN_NAVIGATION,

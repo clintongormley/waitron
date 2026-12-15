@@ -25,6 +25,7 @@ export interface IssueBookingAdvanceRequest {
 
 export interface DescribedAdvance {
   saleId: string;
+  documentSaleId: string;
   /** The current document's number: a ticket made a full invoice reads as that invoice. */
   invoiceNumber: string;
   issuedOn: string;

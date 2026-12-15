@@ -181,6 +181,7 @@ export async function describeAdvances(
     const row = byId.get(saleId)!;
     return {
       saleId,
+      documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),
       total: centsToDecimal(row.total),

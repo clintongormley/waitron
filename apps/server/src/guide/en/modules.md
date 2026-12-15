@@ -69,9 +69,12 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its invoice number, amount and date. Choose **Email** to send
-the receipt or invoice to the address you enter. On a phone, choose the document by number in the
-booking's row menu.
+The booking lists each payment with its invoice number, amount and date. If you have access to
+**Invoices**, open the number to see the document over the list for its issue date. You can open
+it in a new tab to keep your place in **Bookings**.
+
+Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
+document by number in the booking's row menu.
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 

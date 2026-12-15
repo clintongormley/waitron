@@ -1,5 +1,9 @@
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { subscribeLocale, QueryController } from "@waitron/dashboard-kit";
+import {
+  subscribeLocale,
+  QueryController,
+  type DashboardModuleContext,
+} from "@waitron/dashboard-kit";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -82,11 +86,17 @@ function emailHeading(payment: BookingPayment): string {
 }
 
 /** Each number, amount and date is kept whole, so the line breaks only between them. */
-function paymentLine(payment: BookingPayment): TemplateResult {
+function paymentLine(
+  payment: BookingPayment,
+  invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],
+): TemplateResult {
   const locale = currentLocale();
-  const parts: Record<string, string> = {
+  const href = invoicePreviewHref?.(payment.issuedOn, payment.documentSaleId);
+  const parts: Record<string, string | TemplateResult> = {
     kind: kindName(payment),
-    number: payment.invoiceNumber,
+    number: href
+      ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
+      : payment.invoiceNumber,
     amount: formatMoney(payment.total, locale),
     date: formatAbsoluteDate(payment.issuedOn, locale),
   };
@@ -129,6 +139,7 @@ export class BookingsScreen extends LitElement {
   @property({ attribute: false }) api!: BookingApi;
   /** Offered to the company fields when the person may use the venue's address search. */
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
+  @property({ attribute: false }) invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"];
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -745,7 +756,7 @@ export class BookingsScreen extends LitElement {
           this.#tableText(b),
         ],
         " · ",
-      )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment)}</span>`)}`,
+      )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment, this.invoicePreviewHref)}</span>`)}`,
     });
     return html`<wt-data-table
       class="phone-row-table"
@@ -847,7 +858,9 @@ export class BookingsScreen extends LitElement {
       ${b.payments.map(
         (payment) =>
           html`<div class="payment">
-            <span class="payment-line" data-test="payment-line">${paymentLine(payment)}</span>
+            <span class="payment-line" data-test="payment-line"
+              >${paymentLine(payment, this.invoicePreviewHref)}</span
+            >
             <wt-button
               size="sm"
               variant="secondary"

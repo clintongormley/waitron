@@ -4424,6 +4424,61 @@ describe("dashboard-app", () => {
     expect(el.shadowRoot!.querySelector("dashboard-bookings-screen")).not.toBeNull();
   });
 
+  it("links the Bookings payment to its dated invoice preview while Invoices access lasts", async () => {
+    await page.viewport(1280, 900);
+    history.replaceState(null, "", "/bookings");
+    const getMe = vi.fn().mockResolvedValue(venueViewer(["booking.manage", "invoice.inspect"]));
+    const request: DashboardRequest = async (path) =>
+      (path.startsWith("/management-api/bookings?")
+        ? [
+            {
+              id: "bk-acme",
+              bookingDate: "2026-12-14",
+              bookingTime: "21:00:00",
+              partySize: 40,
+              contactName: "Acme SL",
+              contactPhone: null,
+              notes: null,
+              tableId: null,
+              tableLabel: null,
+              tableName: null,
+              tabId: null,
+              status: "booked",
+              createdBy: "p1",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              payments: [
+                {
+                  saleId: "old-receipt",
+                  documentSaleId: "full/invoice",
+                  invoiceNumber: "F/3",
+                  issuedOn: "2026-12-08",
+                  total: "1000.00",
+                  kind: "full",
+                },
+              ],
+            },
+          ]
+        : []) as never;
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({ getMe }),
+      request,
+    });
+    const line = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-bookings-screen")
+        ?.shadowRoot?.querySelector("[data-test=payment-line]");
+    await expect.poll(() => line()?.textContent ?? "").toContain("F/3");
+    expect(line()?.querySelector("a")?.getAttribute("href")).toBe(
+      "/invoices/from/2026-12-08/to/2026-12-08/invoice/full%2Finvoice",
+    );
+
+    getMe.mockResolvedValue(venueViewer(["booking.manage"]));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => getMe).toHaveBeenCalledTimes(2);
+    await expect.poll(() => line()?.querySelector("a")).toBeNull();
+    expect(line()?.textContent).toContain("F/3");
+  });
+
   it("hides a module's nav AND denies its screen when the permission is absent (enabled but not permitted)", async () => {
     // Drive the URL restore path, so `#permittedScreen` is tested and not just the nav filter.
     const url = new URL(location.href);

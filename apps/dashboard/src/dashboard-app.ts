@@ -11,6 +11,7 @@ import {
 import {
   clearedDayAddress,
   dashboardPath,
+  invoicePreviewHref,
   movedDashboardPage,
   pathScreen,
   removeOldInvitationDetails,
@@ -1861,6 +1862,7 @@ export class DashboardApp extends LitElement {
         renderPanel: this.#renderPanel,
         calendarViews,
         calendarPainter,
+        invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
       if (c.menuPeriodUsage) {

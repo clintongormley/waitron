@@ -27,6 +27,7 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
         html`<dashboard-bookings-screen
           .api=${api}
           .lookupAddress=${lookupAddress}
+          .invoicePreviewHref=${ctx.invoicePreviewHref}
         ></dashboard-bookings-screen>`,
     };
   },

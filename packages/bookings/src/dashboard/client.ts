@@ -31,6 +31,7 @@ export interface Booking {
 /** A payment the booking received before its day, as its current document reads. */
 export interface BookingPayment {
   saleId: string;
+  documentSaleId: string;
   invoiceNumber: string;
   /** `YYYY-MM-DD`. */
   issuedOn: string;

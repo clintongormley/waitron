@@ -71,9 +71,12 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva lista cada pago con su número de factura, su importe y su fecha. Elige **Enviar por
-correo** para enviar el ticket o la factura a la dirección que indiques. En el móvil, elige el
-documento por su número en el menú de la fila.
+La reserva muestra cada pago con su número de factura, su importe y su fecha. Si tienes acceso a
+**Facturas**, pulsa el número para ver el documento sobre la lista de su fecha de emisión. Puedes
+abrirlo en otra pestaña para seguir en **Reservas**.
+
+Elige **Enviar por correo** para enviar el ticket o la factura a la dirección que indiques. En el
+móvil, elige el documento por su número en el menú de la fila.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 

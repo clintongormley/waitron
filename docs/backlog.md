@@ -838,6 +838,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   The Edit links in receipt and A4 printer row menus open their editors over Printers.
   In Purchases, the phone row and both Edit links open the received invoice over its list.
   In Bookings, the phone row and both Edit links open the reservation over its selected day.
+  Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
   Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
   Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
   item mentions are still open. A saved invoice address opens its preview over the dated Invoices
