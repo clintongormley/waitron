@@ -670,6 +670,11 @@ it.each([
     checkPlacement(inShadow(picker, "wt-full-screen-panel"));
     await userEvent.click(pickerCancel(picker));
     await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
+    const row = inShadow(basket, '[data-draft-row="0"]');
+    await expect.poll(() => row.matches(":focus")).toBe(true);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(dish.hasAttribute("data-open")).toBe(false);
+    await userEvent.click(row);
     await expect.poll(() => dish.hasAttribute("data-open")).toBe(true);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => dish.hasAttribute("data-open")).toBe(false);
