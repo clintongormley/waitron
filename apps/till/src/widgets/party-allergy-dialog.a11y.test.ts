@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { AllergyDish, PartyAllergyRead } from "@waitron/module";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, measured } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { allergyPictureWords } from "../i18n/allergy-picture-words.fixture.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
 async function capture(el: TillPartyAllergyDialog, name: string) {
   await measured();
@@ -55,6 +56,7 @@ function dish(
 for (const width of [390, 1024])
   for (const theme of ["light", "dark"] as const)
     for (const locale of ["en", "es"] as const) {
+      const words = allergyPictureWords[locale];
       it(`allergy question, guests, kinds, error and ticking accessible in ${locale}/${theme}/${width}`, async () => {
         await page.viewport(width, 900);
         setLocale(locale);
@@ -70,15 +72,10 @@ for (const width of [390, 1024])
             changedBy: null,
           },
           dishes: [
-            dish(
-              "croquettes",
-              locale === "en" ? "Croquettes" : "Croquetas",
-              { gluten, eggs: {}, milk: {} },
-              "2",
-            ),
-            dish("steak", locale === "en" ? "Steak" : "Entrecot", { milk: {} }),
-            dish("salad", locale === "en" ? "Salad" : "Ensalada", { mustard: {} }),
-            dish("burger", locale === "en" ? "Burger" : "Hamburguesa", {
+            dish("croquettes", words.croquettes, { gluten, eggs: {}, milk: {} }, "2"),
+            dish("steak", words.steak, { milk: {} }),
+            dish("salad", words.salad, { mustard: {} }),
+            dish("burger", words.burger, {
               gluten,
               eggs: {},
               sesame: {},
@@ -162,12 +159,12 @@ for (const width of [390, 1024])
           },
           dishes: [
             ...view.dishes.map((row) => ({ ...row, offeredBefore: true })),
-            dish("cake", locale === "en" ? "Cheesecake" : "Tarta de queso", {
+            dish("cake", words.cake, {
               gluten,
               eggs: {},
               milk: {},
             }),
-            dish("sorbet", locale === "en" ? "Lemon sorbet" : "Sorbete de limón", {}),
+            dish("sorbet", words.sorbet, {}),
           ],
         };
         await el.updateComplete;
@@ -190,7 +187,7 @@ for (const width of [390, 1024])
                 position: 0,
                 who: "May",
                 allergens: { milk: {} },
-                note: locale === "en" ? "Keep separate" : "Por separado",
+                note: words.note,
               },
             ],
             ticks: [{ guestId: "g", draftLineId: null, workingLineId: "w" }],
@@ -201,7 +198,7 @@ for (const width of [390, 1024])
             {
               line: { kind: "working", id: "w" },
               billId: "b",
-              name: locale === "en" ? "Steak" : "Entrecot",
+              name: words.steak,
               quantity: "1",
               allergens: { milk: {} },
               extras: [],
