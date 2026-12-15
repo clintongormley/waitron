@@ -503,6 +503,27 @@ describe("where a settle close sends the corrected receipt", () => {
     expect(printersOf(corrective!.id)).toEqual([]);
   });
 
+  it("closes the bill and emails it when the box can email as the close starts but not when asked again", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await email(saleId, "guest@example.test");
+    await sendDish(partyId, tabId);
+    let asked = 0;
+
+    await payThrough(
+      venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(asked++ === 0) }),
+      tabId,
+      "6.50",
+    );
+
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    const [corrective, ...more] = correctivesOf(saleId);
+    expect(more).toEqual([]);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "emailed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
+  });
+
   it("emails it to the latest address the receipt was emailed to", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
     await emailed(saleId, "first@example.test", "sent");

@@ -122,7 +122,8 @@ export async function closeSettledReopenedBill(
       recipient: emailTo,
       requestKey: reopeningId,
       personId: personId!,
-      transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+      // Already answered for this close: asked again, a no would undo the close.
+      transport: () => Promise.resolve(true),
     });
   else if ((await resolveReceiptPrinter(tx, cfg.origin)) !== undefined)
     await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
