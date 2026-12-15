@@ -481,13 +481,8 @@ describe("selected-hour admission before archive placement", () => {
     output.length = 0;
     expect(await runRestore({ ...command, out })).toBe(1);
     expect(output.join("\n")).toContain("--confirm-successor-gone");
-    expect(
-      await runRestore({
-        ...command,
-        out,
-        argv: [...command.argv, "--confirm-successor-gone"],
-      }),
-    ).toBe(0);
+    const argv = [...command.argv, "--confirm-successor-gone"];
+    expect(await runRestore({ ...command, out, argv })).toBe(0);
     expect(await readFile(join(f.roots.stateDir, "trading.env"), "utf8")).toContain(node.nodeId);
   });
 

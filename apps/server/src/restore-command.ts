@@ -551,7 +551,7 @@ function sharedRefusal(err: unknown): string {
   if (!(err instanceof AppError)) return "restore failed";
   if (hasCode(err, "restore.successor_unconfirmed")) {
     const id = err.params.successorNodeId;
-    return `restore failed: this box recorded a handover. Restoring this backup loses all later work. Permanent shutdown of the replacement box${id ? ` ${id}` : ""} requires ${CONFIRM_SUCCESSOR_GONE} and a recovery operation authenticated with the master key.`;
+    return `restore failed: this box recorded a handover. Restoring this backup loses all later work. This restore requires confirmation that the replacement box${id ? ` ${id}` : ""} is switched off for good (${CONFIRM_SUCCESSOR_GONE}) and a recovery operation (WAITRON_RECOVERY_OPERATION_FILE) authorised with the master key.`;
   }
   if (err.code === "restore.request_waiting")
     return "restore failed: restore.request_waiting — a restore saved from the setup page is still waiting and this command changed nothing; start the server to run that restore. If it cannot finish, use Retry a normal boot or choose Throw this restore away on the HTTPS recovery page, using an administrator password from the selected backup; after discarding it, run this command again";

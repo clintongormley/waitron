@@ -7,7 +7,8 @@ import { pipeline } from "node:stream/promises";
 /**
  * Copies the database and whichever of its side files exist from `venueDir` into the empty `scratch`
  * folder, so a reader can open the copy and SQLite never rebuilds a journal in the original.
- * The caller needs the venue lock for a consistent copy.
+ * Returns false for an absent database. Non-files and orphaned side files call `refuse`.
+ * Only a copy made under the venue lock can decide placement.
  */
 export async function copyVenueFiles(
   venueDir: string,
