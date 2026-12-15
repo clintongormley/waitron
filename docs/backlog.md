@@ -154,7 +154,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
   (`apps/server/src/bill-advances.ts`). Nor is a paid bill's receipt listed when its print gave up
   and it is more than a day old, or when its printer was deleted
-  (`apps/server/src/owed-receipts.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
+  (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction listed or printed again when
+  its print gave up. The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
   Trace every issuing path and close each gap. Left open by A2011 parts 1 to 3.
 - **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
