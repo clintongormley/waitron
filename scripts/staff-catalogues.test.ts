@@ -2814,10 +2814,20 @@ it.each(["drawer_entry.permission", "drawer_close.permission"] as const)(
   },
 );
 
-it("uses the same Galician name for the planned hours page and its navigation link", () => {
-  expect(dashboardText("planned.title", "gl-ES")).toBe(
-    dashboardText("nav.planned_actual", "gl-ES"),
-  );
+it.each([
+  ["staff.field_display_name", "person.display_name"],
+  ["planned.title", "nav.planned_actual"],
+] as const)("shares the Galician label between %s and %s", (key, source) => {
+  expect(dashboardText(key, "gl-ES")).toBe(dashboardText(source, "gl-ES"));
+});
+
+it.each([
+  ["handover_warning.unavailable", "traspaso"],
+  ["permission.order.custom_item", "fóra da carta"],
+  ["permission.sale.refund.help", "noutro datáfono"],
+  ["permission.node.manage.help", `«${dashboardText("nav.email", "gl-ES")}»`],
+] as const)("uses the settled Galician term for %s", (key, term) => {
+  expect(dashboardText(key, "gl-ES")).toContain(term);
 });
 
 it("covers every till help entry in Galician without fallback", () => {
