@@ -11,7 +11,8 @@ type PersonInsertish = {
   pendingEmailFolded?: string | null;
 };
 
-// Store the folded keys so SQLite can enforce uniqueness without a connection-specific function.
+// SQLite's lower() leaves accented capitals unchanged. Store the folded keys so ordinary indexes
+// can enforce uniqueness on every connection.
 export function withFoldedPersonChanges<const T extends object>(changes: T): T {
   const row = { ...changes } as Record<string, unknown>;
   for (const [raw, folded] of [
