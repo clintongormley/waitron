@@ -35,6 +35,8 @@ const F3 = {
   kind: "full" as const,
 };
 
+const PAYMENT_LINK_COLOUR = "rgb(17, 93, 201)";
+
 const S118 = {
   ...F3,
   saleId: "sale-s118",
@@ -108,15 +110,17 @@ describe("a booking's payments", () => {
 
   it("links the invoice number on a wide payment line", async () => {
     const path = "/invoices/from/2026-12-07/to/2026-12-07/invoice/document-f3";
-    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi([{ ...ACME, payments: [F3] }]),
       invoicePreviewHref: (day: string, id: string) =>
         `/invoices/from/${day}/to/${day}/invoice/${id}`,
     });
+    host.style.setProperty("--wt-color-primary-text", PAYMENT_LINK_COLOUR);
     await flush(el);
     const number = el.shadowRoot!.querySelector("[data-test=payment-line] a");
     expect(number?.textContent).toBe("F/3");
     expect(number?.getAttribute("href")).toBe(path);
+    expect(getComputedStyle(number!).color).toBe(PAYMENT_LINK_COLOUR);
   });
 
   it("keeps the invoice and Edit as separate links on a phone booking", async () => {
@@ -129,6 +133,7 @@ describe("a booking's payments", () => {
         `/invoices/from/${day}/to/${day}/invoice/${id}`,
     });
     host.style.inlineSize = "390px";
+    host.style.setProperty("--wt-color-primary-text", PAYMENT_LINK_COLOUR);
     const tableOf = () => el.shadowRoot!.querySelector("wt-data-table");
     await expect.poll(() => tableOf()?.hasAttribute("phone-rows")).toBe(true);
     const table = tableOf()!;
@@ -138,6 +143,7 @@ describe("a booking's payments", () => {
     const path = "/invoices/from/2026-12-07/to/2026-12-07/invoice/document-f3";
     expect(linkIn(booked)?.getAttribute("href")).toBe(path);
     expect(linkIn(seated)?.getAttribute("href")).toBe(path);
+    expect(getComputedStyle(linkIn(booked)!).color).toBe(PAYMENT_LINK_COLOUR);
 
     const form = el.shadowRoot!.querySelector("dashboard-booking-form")!;
     const reached = vi.fn((event: Event) => event.preventDefault());

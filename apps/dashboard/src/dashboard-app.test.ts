@@ -4425,8 +4425,11 @@ describe("dashboard-app", () => {
   });
 
   it("links the Bookings payment to its dated invoice preview while Invoices access lasts", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(1280, 900);
     history.replaceState(null, "", "/bookings");
+    const documentSaleId = "00000000-0000-4000-8000-000000000003";
     const getMe = vi.fn().mockResolvedValue(venueViewer(["booking.manage", "invoice.inspect"]));
     const request: DashboardRequest = async (path) =>
       (path.startsWith("/management-api/bookings?")
@@ -4449,7 +4452,7 @@ describe("dashboard-app", () => {
               payments: [
                 {
                   saleId: "old-receipt",
-                  documentSaleId: "full/invoice",
+                  documentSaleId,
                   invoiceNumber: "F/3",
                   issuedOn: "2026-12-08",
                   total: "1000.00",
@@ -4460,7 +4463,15 @@ describe("dashboard-app", () => {
           ]
         : []) as never;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
-      api: stubApi({ getMe }),
+      api: stubApi({
+        getMe,
+        getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
+          kind: "a4",
+          invoiceNumber: "F/3",
+          pages: [],
+          order: null,
+        }),
+      }),
       request,
     });
     const line = () =>
@@ -4468,9 +4479,20 @@ describe("dashboard-app", () => {
         .shadowRoot!.querySelector("dashboard-bookings-screen")
         ?.shadowRoot?.querySelector("[data-test=payment-line]");
     await expect.poll(() => line()?.textContent ?? "").toContain("F/3");
-    expect(line()?.querySelector("a")?.getAttribute("href")).toBe(
-      "/invoices/from/2026-12-08/to/2026-12-08/invoice/full%2Finvoice",
-    );
+    const address = `/invoices/from/2026-12-08/to/2026-12-08/invoice/${documentSaleId}`;
+    const link = line()!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe(address);
+    await userEvent.click(link);
+    await expect.poll(() => location.pathname).toBe(address);
+    const heading = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-tax-office-screen")
+        ?.shadowRoot?.querySelector("dashboard-invoice-preview-dialog")
+        ?.shadowRoot?.querySelector("wt-modal")?.heading;
+    await expect.poll(heading).toBe("F/3");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    await expect.poll(() => line()?.querySelector("a")).toBeTruthy();
 
     getMe.mockResolvedValue(venueViewer(["booking.manage"]));
     document.dispatchEvent(new Event("visibilitychange"));
