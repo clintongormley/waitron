@@ -180,7 +180,6 @@ export class TillCounterOrderLoading {
     await this.options.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
 
-  /** An obsolete answer returns undefined. A missing line list returns false. */
   async loadHeldOrder(
     id: string,
     left?: () => boolean,
@@ -290,7 +289,8 @@ export class TillCounterOrderLoading {
     return listed !== null;
   }
 
-  /** A new visit can be to the same order. Check the load generation even under the edit lock. */
+  /** A new visit can be to the same order, so compare the load generation even under the edit lock.
+   * Return "gone" only after passing "held.stale" to say. A dropped read is "unread". */
   async reloadCounterOrder(
     orderId: string,
     session: number,
