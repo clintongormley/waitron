@@ -107,6 +107,12 @@ async function click(el: TillPartyAllergyDialog, selector: string) {
   await userEvent.click(page.elementLocator(target!));
   await el.updateComplete;
 }
+/** The red line in the sheet's foot. The sheet's window draws its footer row's message. */
+const shownLine = (el: TillPartyAllergyDialog): HTMLElement | null =>
+  el
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>(".footer > [role=alert][data-error]");
 async function headingBack(el: TillPartyAllergyDialog) {
   const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
   await sheet.updateComplete;
@@ -335,15 +341,6 @@ describe("A669 refreshed editor recovery", () => {
     expect(save.textContent).toContain("Save");
     expect(save.disabled).toBe(true);
   });
-
-  /** The red line the window shows, wherever its foot draws it. */
-  const shownLine = (el: TillPartyAllergyDialog): HTMLElement | null => {
-    const actions = el.shadowRoot!.querySelector("wt-form-actions");
-    return (
-      actions?.shadowRoot?.querySelector<HTMLElement>("[role=alert][data-error]") ??
-      el.shadowRoot!.querySelector<HTMLElement>("[slot=footer] > [role=alert][data-error]")
-    );
-  };
 
   it.each([
     [390, 844],
@@ -789,7 +786,7 @@ describe("A669 allergy dialog", () => {
     el.busy = false;
     el.refusal = "Connection lost";
     await el.updateComplete;
-    expect((await shownFootRefusal(el)).textContent).toContain("Connection lost");
+    await expect.poll(() => shownLine(el)?.textContent?.trim()).toBe("Connection lost");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       false,
     );

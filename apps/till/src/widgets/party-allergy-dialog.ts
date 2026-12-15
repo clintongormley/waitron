@@ -32,7 +32,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
+import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -832,7 +832,7 @@ export class TillPartyAllergyDialog extends LitElement {
     >
       ${
         question
-          ? html`<div class="answers" data-refusal-steps>
+          ? html`<div class="answers">
               <wt-choice-tile
                 data-none
                 size="large"
@@ -907,7 +907,7 @@ export class TillPartyAllergyDialog extends LitElement {
       }
     </wt-form-actions>`;
     const alertHeading = alert
-      ? html`<h2 class="alert-title" slot="heading">${dangerPanelIcon("warning")}${title}</h2>`
+      ? html`<h2 class="alert-title" slot="heading">${dangerIcon("warning")}${title}</h2>`
       : nothing;
     const editor = checking
       ? html`<wt-dialog
