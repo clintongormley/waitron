@@ -1,5 +1,7 @@
 # A1879 · Till form summaries
 
+_14 December 2026 (A2037 part 1): `foot-refusal.ts` and `foot-refusal.test.ts` are gone; every till window's foot draws the red line._
+
 ## Reuse search
 
 - `rg -n 'form\.fix_fields|invalidFieldsMessage|formatInvalidFieldsMessage' apps/till/src packages scripts/staff-catalogues.test.ts`

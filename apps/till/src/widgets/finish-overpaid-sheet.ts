@@ -185,7 +185,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
         (block) =>
           html`<wt-card
             >${overpaidSettlementBlock(
-              // The box over the foot says it, or did until the person closed it.
+              // The red line above the foot's buttons already says it.
               block.status === view.error ? { ...block, status: "" } : block,
               block === waiting ? retry : nothing,
             )}</wt-card

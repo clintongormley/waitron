@@ -28,7 +28,7 @@ interface Refusal {
   /** What tells this refusal from another raised in its place. */
   value: CounterError;
   said: string | TemplateResult;
-  /** Ends this refusal; without one the box has no ✕. */
+  /** Ends this refusal; without one the box has no ✕ and a press on a screen that draws lines leaves it. */
   close?: (() => void) | undefined;
 }
 
@@ -113,10 +113,11 @@ export class RefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   #from?: RefusalFoot;
   #foot?: HTMLElement;
-  /** The app's error closed with ✕, which the disk-full stop screen still words the payment from;
-   * the app forgets it when its error is next set. */
+  /** The app's error the person ended (✕ on the box, or the next press where its screen draws
+   * lines), which the disk-full stop screen still words the payment from; the app forgets it when
+   * its error is next set. */
   closed?: CounterError | undefined;
-  /** The app's error the person sees, or closed with ✕, while a foot is reported. */
+  /** The app's error the person sees, or ended, while a foot is reported. */
   saying?: CounterError | undefined;
   /** What each place in the stack shows as a box. */
   #boxed: (CounterError | undefined)[] = [];

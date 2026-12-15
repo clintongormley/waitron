@@ -2654,7 +2654,7 @@ it("at 390×844 a second reader payment left unanswered after a part payment dra
     ).toBeGreaterThanOrEqual(15.5);
 });
 
-it("printing the payment slip keeps a reader refusal's red line, the window having no action rows", async () => {
+it("printing the payment slip keeps the line saying the reader never answered, while that card's outcome is unknown", async () => {
   const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
   const { el, root } = await unansweredAfterPart(printPaymentSlip);
   expect(root().querySelector(".actions")).toBeNull();

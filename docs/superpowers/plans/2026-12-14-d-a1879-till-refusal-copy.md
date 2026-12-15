@@ -1,5 +1,7 @@
 # A1879 · Till refusal wording
 
+_14 December 2026 (A2037 part 1): `foot-refusal.ts` and `foot-refusal.test.ts` are gone; every till window's foot draws the red line._
+
 ## Reuse search
 
 - `rg -n 'bill_pay\.chargeable|table\.move_dishes_floor|give_back\.lost' apps/till/src` finds Pay's
