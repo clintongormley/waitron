@@ -306,6 +306,8 @@ export const workingOrderLines = table(
     category: label("category"),
     // Set only once the whole line is served; `served_quantity` counts a part served before that.
     servedAt: tsString("served_at"),
+    // servedAt signals completion. A partial line needs the latest serving time when split.
+    lastServedAt: tsString("last_served_at"),
     servedQuantity: quantity("served_quantity").notNull().default(0),
     // The kitchen course this line was rung under.
     courseId: id("course_id"),

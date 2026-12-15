@@ -118,6 +118,7 @@ export async function splitLineServiceState(
       lineNo: workingOrderLines.lineNo,
       served: workingOrderLines.servedQuantity,
       servedAt: workingOrderLines.servedAt,
+      lastServedAt: workingOrderLines.lastServedAt,
       parentId: workingOrderLines.parentLineId,
     })
     .from(workingOrderLines)
@@ -169,11 +170,12 @@ export async function splitLineServiceState(
       ? Math.min(actual.served, movedActive)
       : actual.served - Math.min(actual.served, leftActive);
   const leftServed = actual.served - movedServed;
-  const servedAt = source!.servedAt ?? nowIso();
+  const servedAt = source!.lastServedAt ?? source!.servedAt ?? nowIso();
   await tx
     .update(workingOrderLines)
     .set({
       servedQuantity: leftServed,
+      lastServedAt: leftServed > 0 ? servedAt : null,
       servedAt: leftServed > 0 && leftServed === leftActive ? servedAt : null,
     })
     .where(eq(workingOrderLines.id, sourceLineId));
@@ -181,6 +183,7 @@ export async function splitLineServiceState(
     .update(workingOrderLines)
     .set({
       servedQuantity: movedServed,
+      lastServedAt: movedServed > 0 ? servedAt : null,
       servedAt: movedServed > 0 && movedServed === movedActive ? servedAt : null,
     })
     .where(eq(workingOrderLines.id, targetLineId));

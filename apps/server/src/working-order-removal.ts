@@ -285,7 +285,7 @@ export async function deleteDishes(
   const isKept = new Set(keptIds);
   await tx
     .update(workingOrderLines)
-    .set({ unitPriceGross: 0, lineTotal: 0, servedQuantity: 0, servedAt: null })
+    .set({ unitPriceGross: 0, lineTotal: 0, servedQuantity: 0, lastServedAt: null, servedAt: null })
     .where(inArray(workingOrderLines.id, keptIds));
   await tx.delete(ticketItems).where(inArray(ticketItems.workingOrderLineId, keptIds));
   await deletePendingDiscounts(

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   kitchenPrintJobLines,
   lineServiceCancellations,
+  parties,
   ticketItems,
   workingOrderLines,
 } from "@waitron/db";
@@ -23,6 +24,8 @@ import {
   splitLinesWithinOrder,
   splitUnitsWithinOrder,
 } from "./working-order-transfer.js";
+import { readOrderStateCounts } from "./order-state-counts.js";
+import { markServed } from "./working-order-serving.js";
 import { createOpenOrder } from "./working-order-open.js";
 
 const AT = "2026-10-17T09:00:00.000Z";
@@ -128,6 +131,42 @@ async function projection(billId: string) {
     return rows.map((row) => ({ ...row, cancelled: cancelled.get(row.id) ?? 0 }));
   });
 }
+
+it("keeps the original serving time when moving one served dish and its extras", async () => {
+  const order = await fixture(4, 1, 0);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(AT));
+    await inTx(venue, async (tx) => {
+      const [party] = await tx.select().from(parties).where(eq(parties.id, order.partyId));
+      await markServed(tx, venue.cfg, order.partyId, [{ lineId: order.parent.id, quantity: "1" }], {
+        expectedPartyRevision: party!.revision,
+        submissionId: randomUUID(),
+        operatorId: venue.staffId,
+      });
+    });
+    const counts = await inTx(venue, (tx) => readOrderStateCounts(tx, [order.billId]));
+    expect(counts.get(order.billId)).toMatchObject({ ordered: 3, waiting: 2 });
+    vi.setSystemTime(new Date("2026-10-17T09:15:00.000Z"));
+    await inTx(venue, (tx) =>
+      splitLinesWithinOrder(
+        tx,
+        venue.cfg,
+        order.billId,
+        [{ lineNo: order.parent.lineNo, quantity: "1" }],
+        { splitExtras: true, portionState: "served" },
+      ),
+    );
+    expect((await projection(order.billId)).map((row) => row.servedAt)).toEqual([
+      null,
+      null,
+      AT,
+      AT,
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it.each([
   { state: "served", leftServed: 0, movedServed: 1000 },

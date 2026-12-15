@@ -96,6 +96,7 @@ CREATE TABLE `working_order_lines` (
 	`line_total` integer NOT NULL,
 	`category` text,
 	`served_at` text,
+	`last_served_at` text,
 	`served_quantity` integer DEFAULT 0 NOT NULL,
 	`course_id` text,
 	`make_at_station_id` text,

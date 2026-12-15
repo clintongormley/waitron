@@ -29,6 +29,7 @@ interface ServableLine {
   quantity: number;
   activeQuantity: number;
   servedQuantity: number;
+  lastServedAt: string | null;
   unitPrecision: number | null;
   sentAt: string | null;
   groupState: "held" | "fired" | "removed" | null;
@@ -57,6 +58,7 @@ async function servableLines(
       lineNo: workingOrderLines.lineNo,
       quantity: workingOrderLines.quantity,
       servedQuantity: workingOrderLines.servedQuantity,
+      lastServedAt: workingOrderLines.lastServedAt,
       unitPrecision: workingOrderLines.unitPrecision,
       sentAt: workingOrderLines.sentAt,
       groupState: orderGroups.state,
@@ -287,17 +289,19 @@ async function writeServed(
       ),
     );
   for (const { line, served } of changes) {
-    const servedAt = served > 0 && served === line.activeQuantity ? at : null;
+    const lastServedAt =
+      served === 0 ? null : served > line.servedQuantity ? at : line.lastServedAt;
+    const servedAt = served === line.activeQuantity ? lastServedAt : null;
     await tx
       .update(workingOrderLines)
-      .set({ servedQuantity: served, servedAt })
+      .set({ servedQuantity: served, servedAt, lastServedAt })
       .where(eq(workingOrderLines.id, line.id));
     for (const child of children.filter((row) => row.parentLineId === line.id)) {
       // A child's quantity is its dish's times the picks per dish, so this divides exactly.
       const childServed = Math.round((child.quantity * served) / line.quantity);
       await tx
         .update(workingOrderLines)
-        .set({ servedQuantity: childServed, servedAt })
+        .set({ servedQuantity: childServed, servedAt, lastServedAt })
         .where(eq(workingOrderLines.id, child.id));
     }
   }
