@@ -303,6 +303,9 @@ it("identifies a numbered or named overpaid bill and mentions only receipts alre
   expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "es-ES")).toBe(
     "Se pagaron 3,25\u00a0€ de más en la cuenta «Terrace» de Mesa 8.",
   );
+  expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "gl-ES")).toBe(
+    "Cobráronse 3,25\u00a0€ de máis na conta «Terrace» de Mesa 8.",
+  );
 });
 
 const LISTED_WORDS = Object.values(ALERT_WORDS).flatMap((list) => [
