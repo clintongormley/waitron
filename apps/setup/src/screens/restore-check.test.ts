@@ -1180,10 +1180,13 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   expect(errorUnder(successorTick(el))).toBeUndefined();
   expect(restoreDisabled(el)).toBe(false);
   expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
-  const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
-  const row = q(el, "wt-form-actions")!.getBoundingClientRect();
-  expect(question.top).toBeGreaterThanOrEqual(0);
-  expect(question.bottom).toBeLessThanOrEqual(row.top);
+  await expect
+    .poll(() => {
+      const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
+      const row = q(el, "wt-form-actions")!.getBoundingClientRect();
+      return question.top >= 0 && question.bottom <= row.top;
+    })
+    .toBe(true);
 });
 
 it("a page that came back for another reason, with a replacement to confirm, opens on its title", async () => {
