@@ -36,6 +36,10 @@ describe("formatBytes", () => {
     expect(formatBytes(950_000_000, "ca-ES")).toBe("950 MB");
   });
 
+  it("writes gigabytes with a Galician decimal comma", () => {
+    expect(formatBytes(1_800_000_000, "gl-ES")).toBe("1,8 GB");
+  });
+
   it("writes a language it has no words for as English", () => {
     expect(formatBytes(1_800_000_000, "fr")).toBe("1.8 GB");
   });

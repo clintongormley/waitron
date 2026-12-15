@@ -2954,7 +2954,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Waitron no ha pogut confirmar que l’última actualització haja arribat a la ubicació de la còpia de seguretat.",
     "gl-ES":
-      "Waitron non puido confirmar que a última actualización chegase á localización da copia de seguridade.",
+      "Waitron non puido confirmar que a última actualización chegase á localización das copias de seguridade.",
   },
   "box.shutdown_unavailable": {
     en: "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",

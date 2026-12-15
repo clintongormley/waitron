@@ -20,7 +20,7 @@ their full text.
   print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
   Diagnostics, Invoices, VAT return and Purchases. Till help names the Dashboard export in Galician,
   and the Till and Dashboard use the same pairing labels. Match the names of the fiscal filing and
-  card-payment controls to the Galician alert directions in batch 9. Galician Setup comes in the
+  card-payment controls to the Galician alert sentences that name them in batch 9. Setup comes in the
   final batch before release checks in the
   [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
 

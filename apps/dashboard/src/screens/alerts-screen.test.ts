@@ -350,9 +350,9 @@ describe("dashboard-alerts-screen", () => {
       }),
     });
     await flush(el);
-    expect(rowText(rows(el, "open-alerts-table")[0]!)).toContain(
-      alertMessage(printerAlert.code, printerAlert.params, "gl-ES"),
-    );
+    const row = rowText(rows(el, "open-alerts-table")[0]!);
+    expect(row).toContain(alertMessage(printerAlert.code, printerAlert.params, "gl-ES"));
+    expect(row).not.toContain(alertMessage(printerAlert.code, printerAlert.params, "en-GB"));
     const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!;
     expect(tableSearchInput(table).placeholder).toBe(
       regionalDashboardCatalogues["gl-ES"]["alerts.search_open"],

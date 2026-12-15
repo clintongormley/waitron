@@ -1142,9 +1142,9 @@ describe("dashboard-box-status-screen", () => {
     setLocale("gl-ES");
     const { el } = await mount(stubApi({}, health(), [PRINTER_ALERT]));
     const printers = q(el, "[data-test=row-printers]")!;
-    expect(text(printers.querySelector(".line"))).toBe(
-      alertMessage(PRINTER_ALERT.code, PRINTER_ALERT.params, "gl-ES"),
-    );
+    const sentence = text(printers.querySelector(".line"));
+    expect(sentence).toBe(alertMessage(PRINTER_ALERT.code, PRINTER_ALERT.params, "gl-ES"));
+    expect(sentence).not.toBe(alertMessage(PRINTER_ALERT.code, PRINTER_ALERT.params, "en-GB"));
   });
 
   it("does not repeat the headline's alert sentence among the row's alerts", async () => {

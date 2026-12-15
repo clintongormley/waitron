@@ -48,6 +48,7 @@ import {
   es as dashboardSpanish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
+import { galicianSales } from "../apps/dashboard/src/i18n/strings/sales-gl.js";
 import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
 import {
   catalanSignInAndShell,
@@ -2985,6 +2986,12 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   const inconsistent =
     /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
+it("keeps the Galician source labels shared by Alerts and Sales", () => {
+  for (const key of ["source.operator_script", "source.business_day_close"] as const) {
+    expect(dashboardText(key, "gl-ES"), key).toBe(galicianSales[key]);
+  }
 });
 
 it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
