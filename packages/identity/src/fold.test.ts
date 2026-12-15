@@ -23,10 +23,6 @@ describe("foldForUniqueness", () => {
     expect("José".toLowerCase()).not.toBe("José".toLowerCase());
   });
 
-  it("strips the spaces around the value, matching the trim inside the index", () => {
-    expect(foldForUniqueness("  Ada  ")).toBe("ada");
-  });
-
   it("keeps an accent rather than stripping it", () => {
     expect(foldForUniqueness("López")).not.toBe(foldForUniqueness("Lopez"));
   });

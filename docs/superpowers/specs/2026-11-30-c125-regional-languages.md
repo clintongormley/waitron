@@ -372,6 +372,16 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 The Servizo Galego de Saúde guide on p. 16 uses «avena» where A Coruña’s guide uses «avea».
 Waitron keeps «Avea» for oats.
 
+### Galician access-role wording checked on 15 December 2026
+
+| Dashboard label | Source wording | Use in Waitron |
+| --- | --- | --- |
+| Persoal | «Conxunto de persoas que traballan nunha mesma empresa, establecemento etc.» ([Real Academia Galega, sense 4](https://academia.gal/dicionario/-/termo/persoal)) | Names the built-in Staff role. |
+| Supervisor | «SUPERVISOR DE VENTAS» ([Xunta de Galicia, Expourense plan, p. 6](https://ficheiros-web.xunta.gal/transparencia/plans/antifraude/emprego-comercio-emigracion/plan-especifico-antifraude-expourense.pdf#page=9)) | Uses the role name from the job title. |
+| Responsable | «póñase en contacto co responsable da sección» ([Real Academia Galega](https://academia.gal/dicionario/-/termo/responsable)) | Names the built-in Manager role. |
+| Administrador | «Perfil “Administrador”» with «permisos completos na aplicación» ([Xunta education resource-management manual, p. 8](https://centros.edu.xunta.gal/ceipagandara/aulavirtual/file.php/2/manual_aplicacion_recursos.pdf#page=8)) | Names the built-in Admin role. |
+| Integrado | «Incorporar [a unha cousa, a un todo]» ([Real Academia Galega, integrar, sense 2](https://academia.gal/dicionario/-/termo/integrar)) | Qualifies the translated built-in name when a venue role shares it. |
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.

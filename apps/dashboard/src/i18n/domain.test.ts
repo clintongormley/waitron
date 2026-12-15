@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   absenceKindName,
   absenceStatusName,
+  accessRoleName,
   allergenKindName,
   allergenLabel,
   allergenName,
@@ -44,6 +45,38 @@ it("lists the roles alphabetically by the name shown in the language asked for",
   setLocale("en-GB");
   expect(rolesByName()).toEqual(["admin", "manager", "staff", "supervisor"]);
 });
+
+it("shows the four built-in access-role names in Galician", () => {
+  expect(["staff", "supervisor", "manager", "admin"].map((key) => roleName(key, "gl-ES"))).toEqual([
+    "Persoal",
+    "Supervisor",
+    "Responsable",
+    "Administrador",
+  ]);
+});
+
+it.each([
+  ["gl-ES", "Persoal", "Integrado"],
+  ["ca-ES", "Personal", "Integrat"],
+  ["ca-ES-valencia", "Personal", "Integrat"],
+] as const)(
+  "distinguishes built-in and custom access roles with the same name in %s",
+  (locale, staff, qualifier) => {
+    const builtInStaff = { builtInKey: "staff", name: null } as const;
+    const builtInManager = { builtInKey: "manager", name: null } as const;
+    const customStaff = { builtInKey: null, name: staff };
+    const customManager = { builtInKey: null, name: "responsable" };
+    const venueRoles = [builtInStaff, builtInManager, customStaff, customManager];
+
+    expect(accessRoleName(builtInStaff, venueRoles, locale)).toBe(`${staff} (${qualifier})`);
+    expect(accessRoleName(builtInManager, venueRoles, locale)).toBe(`Responsable (${qualifier})`);
+    expect(accessRoleName(customStaff, venueRoles, locale)).toBe(staff);
+    expect(accessRoleName(customManager, venueRoles, locale)).toBe("responsable");
+    expect(accessRoleName(builtInManager, [builtInManager, customStaff], locale)).toBe(
+      "Responsable",
+    );
+  },
+);
 
 it("resolves a status token to Spanish and English, unknown value raw", () => {
   expect(statusName("pending", "es")).toBe("Pendiente");

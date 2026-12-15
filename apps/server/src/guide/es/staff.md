@@ -115,6 +115,7 @@ Activa **Ayuda** en la cabecera del panel y abre la ayuda de un permiso para com
 permite antes de marcarlo. Empleado, Supervisor y Encargado son puntos de partida integrados
 cuyos permisos puedes cambiar. Administrador siempre tiene todos, incluidos los que se añadan después; sus casillas están bloqueadas.
 Los roles integrados no se pueden renombrar ni eliminar.
+Si dos nombres de rol coinciden en tu idioma, fíjate en la etiqueta del rol integrado al elegir.
 
 Asigna los roles a las personas en **Usuarios**, en **Roles de acceso — lo que puede hacer**,
 y guarda allí. Crear un rol no se lo asigna a nadie. Mantén al menos un Administrador activo que pueda

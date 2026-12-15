@@ -556,10 +556,17 @@ export class PersonEdit extends LitElement {
         noResultsLabel=${t("categories.combobox_no_results")}
         .values=${this.accessRoleIds}
         .options=${[
-          ...changeable.map((role) => ({ value: role.id, label: accessRoleName(role) })),
+          ...changeable.map((role) => ({
+            value: role.id,
+            label: accessRoleName(role, this.accessRoles),
+          })),
           ...locked.map((id) => {
             const role = this.accessRoles.find((entry) => entry.id === id);
-            return { value: id, label: role ? accessRoleName(role) : id, disabled: true };
+            return {
+              value: id,
+              label: role ? accessRoleName(role, this.accessRoles) : id,
+              disabled: true,
+            };
           }),
         ]}
         ?disabled=${!this.accessRolesLoaded || this.busy || this.accessRolesBusy}

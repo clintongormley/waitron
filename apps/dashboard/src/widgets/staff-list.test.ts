@@ -1,6 +1,7 @@
-import { accessRoleChoices } from "../testing/access-role-fixture.js";
+import { accessRoleChoices, customPersonalRole } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { page } from "vitest/browser";
+import type { WtCombobox } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
@@ -156,6 +157,50 @@ describe("staff-list", () => {
     expect(
       [...rows].map((row) => row.querySelector("dashboard-status-dot")?.getAttribute("tone")),
     ).toEqual(["success", "muted"]);
+  });
+
+  it("distinguishes the access roles in both user rows and the role filter", async () => {
+    setLocale("ca-ES");
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: [...accessRoleChoices, customPersonalRole],
+      people: [{ ...people[0]!, roleIds: ["custom-personal"] }, people[1]!],
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector('[data-row-key="p2"]')?.textContent).toContain(
+      "Personal (Integrat)",
+    );
+    expect(table.columns.find(({ key }) => key === "role")?.filter?.options).toEqual(
+      expect.arrayContaining([
+        { value: "staff", label: "Personal (Integrat)" },
+        { value: "custom-personal", label: "Personal" },
+      ]),
+    );
+  });
+
+  it("shows Catalan search and empty wording in the Users role filter", async () => {
+    setLocale("ca-ES");
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: [
+        ...accessRoleChoices,
+        customPersonalRole,
+        { ...customPersonalRole, id: "custom-host", name: "Host" },
+        { ...customPersonalRole, id: "custom-runner", name: "Runner" },
+      ],
+      people,
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    await userEvent.click(table.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    const filter = table.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="role-filter"]')!;
+    await userEvent.click(filter.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!);
+    const search = filter.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    await userEvent.type(search, "zzz");
+    await filter.updateComplete;
+    expect([
+      search.placeholder,
+      filter.shadowRoot!.querySelector(".empty")?.textContent?.trim(),
+    ]).toEqual(["Cerca", "Cap resultat"]);
   });
 
   it("shows the person's email, and an em-dash when there is none", async () => {

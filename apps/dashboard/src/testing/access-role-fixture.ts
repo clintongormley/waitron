@@ -18,3 +18,11 @@ export const accessRoleChoices: AccessRole[] = [
   },
   { id: "admin", builtInKey: "admin", name: null, permissions: [], holderCount: 0 },
 ];
+
+export const customPersonalRole: AccessRole = {
+  id: "custom-personal",
+  builtInKey: null,
+  name: "Personal",
+  permissions: [],
+  holderCount: 0,
+};

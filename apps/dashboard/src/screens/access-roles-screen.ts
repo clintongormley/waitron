@@ -20,7 +20,11 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -30,6 +34,7 @@ import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
 import { dashboardPath } from "../navigation.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
+import { listNameBadgeStyles, listNameWithBadge } from "../widgets/list-name-badge.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import {
   dashboardReadError,
@@ -40,7 +45,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage } from "../i18n/codes.js";
-import { accessRoleName } from "../i18n/domain.js";
+import { accessRoleName, accessRoleNameParts } from "../i18n/domain.js";
 import { PERMISSION_TEXT, type PermissionArea } from "../i18n/permissions.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -48,6 +53,12 @@ type Draft = { name: string; permissions: string[] };
 const same = (a: Draft, b: Draft) =>
   a.name === b.name && a.permissions.join("\n") === b.permissions.join("\n");
 const areas: PermissionArea[] = ["sales", "reports", "people", "venue"];
+
+function roleBadge(qualifier?: string) {
+  return qualifier
+    ? html`<wt-lozenge part="row-badge" tone="neutral">${qualifier}</wt-lozenge>`
+    : nothing;
+}
 
 @customElement("dashboard-access-roles-screen")
 export class AccessRolesScreen extends LitElement {
@@ -57,6 +68,7 @@ export class AccessRolesScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     dashboardReadNoticeStyles,
+    listNameBadgeStyles,
     css`
       :host {
         display: block;
@@ -527,9 +539,12 @@ export class AccessRolesScreen extends LitElement {
       {
         key: "name",
         label: t("access_roles.name"),
-        cell: (role) => accessRoleName(role),
-        searchValue: (role) => accessRoleName(role),
-        sortValue: (role) => accessRoleName(role),
+        cell: (role) => {
+          const { name, qualifier } = accessRoleNameParts(role, this.roles);
+          return listNameWithBadge(html`<span part="name">${name}</span>`, roleBadge(qualifier));
+        },
+        searchValue: (role) => accessRoleName(role, this.roles),
+        sortValue: (role) => accessRoleName(role, this.roles),
       },
       {
         key: "people",
@@ -544,7 +559,9 @@ export class AccessRolesScreen extends LitElement {
         label: t("access_roles.actions"),
         pinned: "end",
         cell: (role) =>
-          html` <wt-row-actions label=${`${t("access_roles.actions")}: ${accessRoleName(role)}`}>
+          html` <wt-row-actions
+            label=${`${t("access_roles.actions")}: ${accessRoleName(role, this.roles)}`}
+          >
             ${itemEditLink({
               test: `edit-${role.id}`,
               href: accessRoleHref(role.id),
@@ -616,7 +633,7 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      <h1 tabindex="-1">${role ? accessRoleName(role) : t("access_roles.add")}</h1>
+      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
       ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
@@ -689,7 +706,7 @@ export class AccessRolesScreen extends LitElement {
   }
   #renderDeleteConfirmation() {
     const role = this.confirmation === "delete" ? this.deleteAsked : null;
-    const name = role ? accessRoleName(role) : "";
+    const name = role ? accessRoleName(role, this.roles) : "";
     const count = role?.holderCount ?? 0;
     return html`<wt-delete-dialog
       .open=${role !== null}
@@ -817,14 +834,23 @@ export class AccessRolesScreen extends LitElement {
               aria-label=${t("access_roles.title")}
               .rows=${this.roles}
               .columns=${this.#columns()}
-              .phoneRow=${(role: AccessRole) => ({
-                title: accessRoleName(role),
-                detail: phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
-              })}
+              .phoneRow=${(role: AccessRole) => {
+                const { name, qualifier } = accessRoleNameParts(role, this.roles);
+                return {
+                  title: name,
+                  detail: phoneRowJoined(
+                    [
+                      roleBadge(qualifier),
+                      phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
+                    ],
+                    " · ",
+                  ),
+                };
+              }}
               .rowKey=${(role: AccessRole) => role.id}
               .rowHref=${(role: AccessRole) => accessRoleHref(role.id)}
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}
-              .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
+              .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role, this.roles)}`}
               .loading=${!this.loaded && !this.loadError}
               .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}

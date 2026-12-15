@@ -1,12 +1,6 @@
-/**
- * The form a category or product name is compared in when the question is "is this name already
- * taken?": surrounding whitespace and case are ignored, interior whitespace and accents are not.
- * Folded here rather than in SQL because this engine's `lower()` folds ASCII letters only; the steps
- * are `@waitron/identity`'s `foldForUniqueness`, whose comment gives the reason for each.
- */
-export function foldName(name: string): string {
-  return name.trim().normalize("NFC").toLowerCase().normalize("NFC");
-}
+import { foldForUniqueness as foldName } from "@waitron/shared";
+
+export { foldName };
 
 export interface NameEntry {
   name: string;

@@ -1,12 +1,18 @@
 import {
   BUILT_IN_ROLE_NAMES,
   PERSON_STATUS_NAMES,
+  foldForUniqueness,
   formatDecimalNumber,
   allergenKindName as sharedAllergenKindName,
   allergenLabel as sharedAllergenLabel,
   allergenName as sharedAllergenName,
 } from "@waitron/shared";
-import { currentLocale, resolveNameTable, type NameTable } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  pickLocale,
+  resolveNameTable,
+  type NameTable,
+} from "@waitron/dashboard-kit";
 import type { AccessRole } from "../api/staff-api.js";
 import type { PersonRole } from "../api/account-api.js";
 import { printerDetail, type PrinterPaper } from "@waitron/ui";
@@ -135,11 +141,22 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
 };
 
 const DASHBOARD_ACCESS_ROLE_NAMES = {
-  staff: { ...BUILT_IN_ROLE_NAMES.staff, "ca-ES": "Personal" },
-  supervisor: { ...BUILT_IN_ROLE_NAMES.supervisor, "ca-ES": "Supervisor" },
-  manager: { ...BUILT_IN_ROLE_NAMES.manager, "ca-ES": "Responsable" },
-  admin: { ...BUILT_IN_ROLE_NAMES.admin, "ca-ES": "Administrador" },
+  staff: { ...BUILT_IN_ROLE_NAMES.staff, "ca-ES": "Personal", "gl-ES": "Persoal" },
+  supervisor: { ...BUILT_IN_ROLE_NAMES.supervisor, "ca-ES": "Supervisor", "gl-ES": "Supervisor" },
+  manager: { ...BUILT_IN_ROLE_NAMES.manager, "ca-ES": "Responsable", "gl-ES": "Responsable" },
+  admin: { ...BUILT_IN_ROLE_NAMES.admin, "ca-ES": "Administrador", "gl-ES": "Administrador" },
 } satisfies Record<keyof typeof BUILT_IN_ROLE_NAMES, NameTable[string]>;
+
+const BUILT_IN_LABEL = {
+  en: "Built in",
+  es: "Integrado",
+  "ca-ES": "Integrat",
+  "gl-ES": "Integrado",
+};
+
+export function builtInLabel(locale = currentLocale()): string {
+  return pickLocale(BUILT_IN_LABEL, locale);
+}
 
 const DASHBOARD_PERSON_STATUS_NAMES = {
   pending: { ...PERSON_STATUS_NAMES.pending, "ca-ES": "Pendent" },
@@ -151,11 +168,30 @@ export function roleName(value: string, locale: string = currentLocale()): strin
   return resolveNameTable(DASHBOARD_ACCESS_ROLE_NAMES, value, locale);
 }
 
+type AccessRoleName = Pick<AccessRole, "builtInKey" | "name">;
+
+export function accessRoleNameParts(
+  role: AccessRoleName,
+  venueRoles: readonly AccessRoleName[],
+  locale = currentLocale(),
+): { name: string; qualifier?: string } {
+  if (role.builtInKey === null) return { name: role.name! };
+  const name = roleName(role.builtInKey, locale);
+  const key = foldForUniqueness(name);
+  const sameName = venueRoles.some(
+    (other) =>
+      other.builtInKey === null && other.name !== null && foldForUniqueness(other.name) === key,
+  );
+  return sameName ? { name, qualifier: builtInLabel(locale) } : { name };
+}
+
 export function accessRoleName(
-  role: Pick<AccessRole, "builtInKey" | "name">,
+  role: AccessRoleName,
+  venueRoles: readonly AccessRoleName[],
   locale = currentLocale(),
 ): string {
-  return role.builtInKey === null ? role.name! : roleName(role.builtInKey, locale);
+  const { name, qualifier } = accessRoleNameParts(role, venueRoles, locale);
+  return qualifier ? `${name} (${qualifier})` : name;
 }
 
 export const ROLES: readonly PersonRole[] = ["staff", "supervisor", "manager", "admin"];

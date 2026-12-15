@@ -228,7 +228,6 @@ export const catalanAppearance = {
   "appearance.themes": "Temes",
   "appearance.themes_table": "Llista de temes",
   "appearance.add_theme": "Afegeix un tema",
-  "appearance.built_in": "Integrat",
   "appearance.in_use": "En ús",
   "appearance.hard_to_read_count": "{count} costen de llegir",
   "appearance.hard_to_read_count_one": "1 costa de llegir",

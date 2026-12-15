@@ -19,9 +19,11 @@ import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { builtInLabel } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "../widgets/count-text.js";
+import { listNameBadgeStyles, listNameWithBadge } from "../widgets/list-name-badge.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 import { themeDeleteCopy, themeDeleteImpact } from "../widgets/theme-delete.js";
 import "../widgets/theme-name-dialog.js";
@@ -61,7 +63,7 @@ function themeName(row: Row) {
 function builtInTag(row: Row) {
   return row.builtIn
     ? html`<wt-lozenge part="row-badge" tone="neutral" data-test="tag-built-in"
-        >${t("appearance.built_in")}</wt-lozenge
+        >${builtInLabel()}</wt-lozenge
       >`
     : nothing;
 }
@@ -152,6 +154,7 @@ export class ThemesCard extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
+    listNameBadgeStyles,
     css`
       :host {
         display: block;
@@ -168,24 +171,6 @@ export class ThemesCard extends LitElement {
       }
       wt-data-table::part(phone-chips) {
         white-space: nowrap;
-      }
-      wt-data-table::part(name-cell) {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        column-gap: var(--wt-space-2);
-        /* Adds back the badge's negative block margin, so a badge under the name sits a full gap below it. */
-        row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
-        min-width: 0;
-        max-width: 100%;
-      }
-      wt-data-table::part(row-badge) {
-        /* Cancels the badge's block padding so it does not make its line or row taller. */
-        margin-block: calc(-1 * var(--wt-space-1));
-      }
-      wt-data-table::part(name) {
-        min-width: 0;
-        overflow-wrap: anywhere;
       }
       wt-data-table::part(tags) {
         display: inline-flex;
@@ -224,7 +209,7 @@ export class ThemesCard extends LitElement {
       {
         key: "name",
         label: t("appearance.themes_name"),
-        cell: (row) => html`<span part="name-cell">${themeName(row)}${builtInTag(row)}</span>`,
+        cell: (row) => listNameWithBadge(themeName(row), builtInTag(row)),
       },
       {
         key: "colours",

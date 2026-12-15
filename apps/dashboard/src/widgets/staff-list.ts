@@ -69,7 +69,9 @@ export class StaffList extends LitElement {
     ];
     if (this.#tableViewMemo?.inputs.every((input, index) => input === inputs[index]))
       return this.#tableViewMemo;
-    const rolesById = new Map(this.accessRoles.map((role) => [role.id, accessRoleName(role)]));
+    const rolesById = new Map(
+      this.accessRoles.map((role) => [role.id, accessRoleName(role, this.accessRoles)]),
+    );
     const roleNames = (person: PersonSummary) =>
       person.roleIds
         .map((id) => rolesById.get(id))
@@ -254,6 +256,8 @@ export class StaffList extends LitElement {
         .readError=${this.readError}
         loadingMessage=${t("staff.loading")}
         noMatchesMessage=${tableNoMatches()}
+        filterSearchPlaceholder=${t("categories.combobox_search")}
+        filterNoResultsLabel=${t("categories.combobox_no_results")}
         aria-label=${t("staff.title")}
         viewKey="waitron.staff.table"
         customiseColumnsLabel=${t("table.customise_columns")}
