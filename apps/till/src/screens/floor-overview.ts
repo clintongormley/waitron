@@ -307,6 +307,9 @@ export const floorOverviewStyles = css`
     outline-width: var(--wt-field-line-width-active);
     outline-offset: calc(-1 * var(--wt-field-line-width-active));
   }
+  .overview-room[data-overview-block] button {
+    outline: none;
+  }
   /* Over the card's own border, so a tap on the very edge counts. */
   .overview-room[data-overview-block] button::after {
     inset: -1px;

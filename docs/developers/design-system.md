@@ -3108,8 +3108,9 @@ screen measures it with `FirstWidth` (`apps/till/src/widgets/first-width.ts`).
 
 `fitSmallMap(placements, width)` from `@waitron/ui` decides between map and block. Pass an area's table
 placements and the width in pixels its map would have. It returns `null` with no placements, else
-`height`, the map's height in pixels and never more than `width`, and `isMap`, true when the longer
-side of every table, as drawn, is at least 44 px. The answer holds only for a `wt-floor-map` of
+`height`, the map's height in pixels, and `isMap`, true when the longer side of every table, as drawn,
+is at least 44 px. The height is never more than `width`, nor more than the plan needs once it is drawn
+at its largest, 15 px a grid square: 180 px for one new table. The answer holds only for a `wt-floor-map` of
 exactly that width and height, with no `compact`, `corner`, border or padding. So set the returned
 height as its `block-size`, unrounded, and turn off any `aspect-ratio`, `min-block-size` and
 `max-block-size`. Scrolling must not change the width either: the till reserves the scrollbar's room

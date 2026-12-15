@@ -293,6 +293,11 @@ describe("floor plan geometry", () => {
       });
     });
 
+    it("is no taller than its tables need once they stop growing", () => {
+      expect(fitSmallMap([table(0, 0, 8, 8)], 332)).toEqual({ height: 180, isMap: true });
+      expect(fitSmallMap([table(0, 0, 8, 4)], 332)).toEqual({ height: 120, isMap: true });
+    });
+
     it("is a map when its smallest table is drawn at exactly 44 px, and not just under", () => {
       expect(fitSmallMap([table(0, 0, 8, 8)], 66)?.isMap).toBe(true);
       expect(fitSmallMap([table(0, 0, 8, 8)], 65.99)?.isMap).toBe(false);

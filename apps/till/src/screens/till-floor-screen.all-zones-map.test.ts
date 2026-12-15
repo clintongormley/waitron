@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fitSmallMap, type WtFloorMap } from "@waitron/ui";
+import { focusByKeyboard } from "@waitron/ui/src/test-helpers.js";
 import { seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
@@ -257,6 +258,46 @@ describe("All zones on a phone: the Map page", () => {
     );
   });
 
+  it("fades a block as it fades a small map while the box can't be reached", async () => {
+    const el = await mount();
+    const faded = () =>
+      [smallMap(el, "z1")!, card(el, "z2"), card(el, "z1")].map(
+        (piece) => getComputedStyle(piece).opacity,
+      );
+    expect(isBlock(el, "z2")).toBe(true);
+    expect(faded()).toEqual(["1", "1", "1"]);
+    el.offlineAt = now;
+    await settle(el);
+    expect(faded()).toEqual(["0.55", "0.55", "1"]);
+  });
+
+  it.each([
+    [360, 780],
+    [390, 844],
+    [640, 900],
+    [641, 900],
+    [667, 375],
+    [768, 1024],
+    [799, 900],
+  ])("keeps the offline notice off the Key and the cards at %i x %i", async (width, height) => {
+    const el = await mount({ offlineAt: now }, width, height);
+    const notice = root(el).querySelector(".first-read-notice")!.getBoundingClientRect();
+    const key = root(el).querySelector("till-floor-key")!.getBoundingClientRect();
+    expect(notice.height).toBeGreaterThan(0);
+    expect(key.height).toBeGreaterThan(0);
+    expect(key.top).toBeGreaterThanOrEqual(notice.bottom);
+    expect(card(el, "z1").getBoundingClientRect().top).toBeGreaterThanOrEqual(key.bottom);
+  });
+
+  it("leaves the offline notice floating over the List of a small tablet", async () => {
+    const el = await mount({ offlineAt: now }, 768, 1024);
+    await press(el);
+    expect(viewOf(el)).toBe("list");
+    const anchor = root(el).querySelector(".offline-notice-anchor")!;
+    expect(anchor.getBoundingClientRect().height).toBe(0);
+    expect(getComputedStyle(anchor.firstElementChild!).position).toBe("absolute");
+  });
+
   it("draws a cramped area as a 56 px block and one with no placed tables as its name alone", async () => {
     const warned = { ...cramped[0]!, condition: "needs_clearing" as const };
     const el = await mount({
@@ -345,14 +386,35 @@ describe("All zones on a phone: the Map page", () => {
     expect(kept()).toBe(0);
   });
 
+  it("draws one ring round a focused block, the card's own", async () => {
+    const el = await mount();
+    const rings = (zoneId: string) =>
+      [card(el, zoneId), nameButton(el, zoneId)!].map(
+        (piece) => getComputedStyle(piece).outlineStyle,
+      );
+    await focusByKeyboard(nameButton(el, "z2")!);
+    expect(isBlock(el, "z2")).toBe(true);
+    expect(rings("z2")).toEqual(["solid", "none"]);
+    await focusByKeyboard(nameButton(el, "z1")!);
+    expect(isBlock(el, "z1")).toBe(false);
+    expect(rings("z1")).toEqual(["solid", "solid"]);
+  });
+
   for (const width of [390, 360]) {
     it(`at ${width} px draws every table at the size that decided between map and block`, async () => {
       const wideRow = [2, 14, 26].map((x, at) => tableAt(`t${at + 6}`, "z2", x, 6));
       const placed: Record<string, TableState[]> = {
         z1: [roomy, tableAt("t5", "z1", 14, 8, 20)],
         z2: wideRow,
+        z3: [tableAt("t9", "z3", 2)],
       };
-      const el = await mount({ tables: Object.values(placed).flat() }, width);
+      const el = await mount(
+        {
+          zones: [...zones, { ...zone, id: "z3", name: "Patio", displayOrder: 2, hasPlan: true }],
+          tables: Object.values(placed).flat(),
+        },
+        width,
+      );
       for (const [zoneId, inArea] of Object.entries(placed)) {
         const map = smallMap(el, zoneId)!;
         const inner = nameButton(el, zoneId)!.getBoundingClientRect().width;
@@ -376,6 +438,8 @@ describe("All zones on a phone: the Map page", () => {
       }
       // Three tables in a row: the map is shorter than a room's own map may be.
       expect(smallMap(el, "z2")!.getBoundingClientRect().height).toBeLessThan(132);
+      // One table, as large as it is ever drawn, with two squares above and below.
+      expect(smallMap(el, "z3")!.getBoundingClientRect().height).toBeCloseTo(180, 1);
     });
   }
 });

@@ -31,7 +31,14 @@ export const tillFloorScreenStyles = css`
   }
 
   [data-floor-offline]
-    :is(wt-floor-map, .tray-item, .grid [aria-disabled="true"], [data-job-table], .transfer-jobs) {
+    :is(
+      wt-floor-map,
+      [data-overview-block],
+      .tray-item,
+      .grid [aria-disabled="true"],
+      [data-job-table],
+      .transfer-jobs
+    ) {
     opacity: 0.55;
   }
 
@@ -45,6 +52,16 @@ export const tillFloorScreenStyles = css`
   .offline-notice-anchor > .first-read-notice,
   .map-card > .first-read-notice {
     inset-block-start: 0;
+  }
+
+  /* On All zones' Map the notice takes its own room, clear of the Key. */
+  .offline-notice-anchor:has(+ .overview-stack) {
+    block-size: auto;
+    margin-block-end: 0;
+  }
+
+  .offline-notice-anchor:has(+ .overview-stack) > .first-read-notice {
+    position: relative;
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {

@@ -68,8 +68,8 @@ plain card with its name, as the wide till draws it. The counter cards go after 
 ## Build (corrected after the plan read of 15 December, `a2043-3-plan-read.md`)
 
 1. **The measure** (`packages/ui/src/floor-plan-geometry.ts`, `wt-floor-map.ts`). Move `MAX_FIT_SCALE` into the geometry
-   file, used by both. A helper beside `fitScale` takes the placements and the card's inner width. Height = the smaller of the
-   width and width x crop height / crop width; scale = the smaller of `MAX_FIT_SCALE` and `fitScale`; smallest = the least
+   file, used by both. A helper beside `fitScale` takes the placements and the card's inner width. Height = the smallest of the
+   width, width x crop height / crop width and `MAX_FIT_SCALE` x crop height; scale = the smaller of `MAX_FIT_SCALE` and `fitScale`; smallest = the least
    longer side of `rotatedRect` x scale, table by table, joined or not. It returns the height and whether it is a map
    (`>= 44 - EPSILON`, the file's own rounding allowance). Exact-value tests (the ui mutation floor is 90), 2-square stools at
    the cap among them.
@@ -99,7 +99,7 @@ plain card with its name, as the wide till draws it. The counter cards go after 
    `docs/backlog/till.md` (A2043, Zones) and correct its line 2299. `Design rule change:` lines from lane P's read 2
    (`receipts/a2043-3/impeccable-drawing-review-2.md`), with Map as the first view.
 7. **Pictures for lane P and the owner:** 390 and 360, both languages and themes, from the real till on the seeded demo; also
-   a phone held sideways (667x375) and an upright small tablet (768x1024), where maps come out very tall (561 and 710 px) and
+   a phone held sideways (667x375) and an upright small tablet (768x1024), where maps come out very tall (561 and 675 px) and
    which the owner has not seen.
 
 Line caps on 15 December: `wt-floor-map.ts` 1,228 of 1,250, `till-floor-screen.ts` 909 of 1,000. Line numbers are main 5afabdb666's.
