@@ -117,6 +117,7 @@ export class TillBasket extends LitElement {
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
 
   @property({ type: Boolean }) orderInFlight = false;
+  /** The stored order’s pending discounts stay visible while the basket is read only (D23). */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   /** The dish, or the extra, the Cancel sheet is open for, whose row is boxed as an opened row is. */
   @property({ attribute: false }) cancellingLineId?: string;

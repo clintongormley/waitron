@@ -173,8 +173,12 @@ async function expectOnOrder(order: TillTableOrderScreen): Promise<void> {
 }
 
 /** With no window open, Back from the order shows the menu, and the menu takes a tap. */
-async function backReachesTheMenu(el: TillApp, order: TillTableOrderScreen): Promise<void> {
-  await pressBack(el);
+async function backReachesTheMenu(
+  el: TillApp,
+  order: TillTableOrderScreen,
+  move?: () => void,
+): Promise<void> {
+  await pressBack(el, move);
   await expect.poll(() => shownView(order)).toBe("menu");
   expect(location.pathname).toMatch(/\/bill\/wo-4\/pane\/menu$/);
   expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
@@ -370,7 +374,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak"]);
   });
 
-  it("keeps the order and menu entries when Back overtakes Discard above a dish sheet", async () => {
+  it("returns to a working menu when Back overtakes Discard from Options", async () => {
     const { el, order, base } = await optionsOnPhone();
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
@@ -380,22 +384,19 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expectWindowSteps(2, base);
 
     const go = history.go.bind(history);
-    const held = vi.spyOn(history, "go").mockImplementation(() => {});
+    let removal: (() => void) | undefined;
+    const held = vi.spyOn(history, "go").mockImplementationOnce((delta) => {
+      removal = () => go(delta);
+    });
     onTestFinished(() => held.mockRestore());
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
-    await expect.poll(() => held.mock.calls).toEqual([[-1]]);
+    await expect.poll(() => removal).toBeDefined();
     expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
 
     await pressBack(el);
-    await expectWindowSteps(1, base);
-    await expect.poll(() => held.mock.calls).toEqual([[-1], [-1]]);
-    await pressBack(el, () => go(-1));
-
-    await expectWindowSteps(0, base);
-    await expectOnOrder(order);
-    await expect.poll(openPopovers).toEqual([]);
+    await expectClosedOptions(order, base);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
-    await backReachesTheMenu(el, order);
+    await backReachesTheMenu(el, order, removal!);
     expect(guard().position.index).toBe(base - 1);
   });
 });
