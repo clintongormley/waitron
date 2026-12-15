@@ -29,8 +29,12 @@ import {
 } from "../apps/server/src/i18n/waiting-page.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
 import {
+  actionChoice,
   ADJUSTMENTS_CODE_MESSAGES,
   ADJUSTMENTS_STRINGS,
+  kindName,
+  kindTotalName,
+  stageName,
 } from "../packages/adjustments/src/dashboard/strings.js";
 import {
   catalanUsersAndAccessRoles,
@@ -117,6 +121,22 @@ const dashboardAccountCodes = {
   "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
   "person.email_taken": dashboardCodes["person.email_taken"]!,
 };
+
+it.each([
+  [actionChoice, "comp", "Gratis (100 %)"],
+  [actionChoice, "discount_percent", "Unha porcentaxe"],
+  [actionChoice, "discount_amount", "Un importe"],
+  [kindName, "void", "Cancelación"],
+  [kindName, "comp", "Desconto"],
+  [kindTotalName, "void", "Cancelacións"],
+  [kindTotalName, "comp", "Descontos"],
+  [stageName, "beforeFiring", "Antes de enviar á cociña"],
+  [stageName, "afterFiring", "Despois de enviar á cociña"],
+  [stageName, "afterServing", "Despois de servir"],
+  [stageName, "billDiscount", "Conta enteira"],
+] as const)("resolves the Galician Adjustments label from %s for %s", (read, key, expected) => {
+  expect(read(key, "gl-ES")).toBe(expected);
+});
 
 const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,

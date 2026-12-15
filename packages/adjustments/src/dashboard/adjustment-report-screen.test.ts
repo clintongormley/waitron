@@ -161,7 +161,7 @@ describe("the adjustment report", () => {
     const el = await mount(fakeApi());
     const words = ADJUSTMENTS_STRINGS["gl-ES"];
 
-    expect(text(part(el, "by-action-heading"))).toBe(words["adjustment_report.by_action"]);
+    expect(text(part(el, "heading"))).toBe(words["adjustment_report.title"]);
     expect(text(part(el, "by-reason-heading"))).toBe(words["adjustment_report.by_reason"]);
   });
 

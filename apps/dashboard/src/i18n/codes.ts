@@ -337,7 +337,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Waitron está tardando demasiado en responder.",
     "ca-ES": "Waitron triga massa a respondre.",
     "ca-ES-valencia": "Waitron tarda massa a respondre.",
-    "gl-ES": "Waitron está tardando demasiado en responder.",
+    "gl-ES": "Waitron está a tardar demasiado en responder.",
   },
   "category.not_found": {
     en: "This category no longer exists.",
