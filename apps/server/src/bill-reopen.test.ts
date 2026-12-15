@@ -132,7 +132,7 @@ describe("a reopened bill", () => {
     expect(balance.json).toMatchObject({ total: "25.20", outstanding: "25.20" });
   });
 
-  it("files nothing and stays reopened when a discount leaves it exactly paid", async () => {
+  it("closes, filing one substitution, when a discount leaves it exactly paid", async () => {
     const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
     await payInCash(venue, party.tabId, "25.20");
     ok(await reopenInPlace(venue, party.tabId));
@@ -144,15 +144,16 @@ describe("a reopened bill", () => {
       total: "25.20",
       outstanding: "0.00",
     });
-    expect(filed()).toEqual(before);
-    expect(await statusOf(venue, party.tabId)).toBe("open");
-    expect(openReopenings(party.tabId)).toHaveLength(1);
+    expect(filed()).toEqual({ sales: before.sales + 1, records: before.records + 1 });
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(openReopenings(party.tabId)).toHaveLength(0);
   });
 
   it("paid in full in a closed party, takes a discount, its removal, a cancelled dish and a moved dish", async () => {
     const party = await reopenedPaidInClosedParty("Tarta", "Croquettes", "Steak");
 
     ok(await tenPercentOff(party.tabId));
+    ok(await cancelAll(party.tabId, "Croquettes"));
     const [given] = await inTx(venue, (tx) => discountRowsHeldOn(tx, party.tabId));
     ok(
       await send(
@@ -168,8 +169,6 @@ describe("a reopened bill", () => {
       ),
     );
     expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, party.tabId))).toEqual([]);
-
-    ok(await cancelAll(party.tabId, "Croquettes"));
 
     const steak = await dish(party.tabId, "Steak");
     const path = `/api/bills/${party.tabId}/move-dishes`;

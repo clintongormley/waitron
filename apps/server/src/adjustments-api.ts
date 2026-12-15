@@ -171,6 +171,7 @@ export function mountAdjustmentsApi(
     clock: deps.clock,
     admission: deps.admission,
     log,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
 
   app.post("/api/parties/:id/drafts/:did/discard", (c) =>

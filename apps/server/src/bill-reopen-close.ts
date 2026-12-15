@@ -12,9 +12,11 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
+import { readCloseDelivery } from "./party-bill-reopen.js";
 import {
   enqueueOriginalReceipt,
   enqueueReceiptReprint,
@@ -47,13 +49,14 @@ export async function closeReopenedBill(
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   billId: string,
-  how: ReopenCloseHow,
-  operator: { personId: string },
+  closing: ReopenCloseHow | ((changed: boolean) => ReopenCloseHow),
+  operator: { personId: string | null },
 ): Promise<{ correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
   const change = await changeSinceLastClose(tx, deps, cfg, billId);
+  const how = typeof closing === "function" ? closing(change.changed) : closing;
   if (how === "unchanged" && change.changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
   const correctiveSaleId = change.changed
@@ -78,8 +81,51 @@ export async function closeReopenedBill(
     .where(eq(workingOrders.id, billId));
   if (reopening.partyId !== null) await bumpPartyRevision(tx, reopening.partyId);
   if (reopening.statusBefore === "placed")
-    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId, { closeZero: true });
+    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
+      closeZero: true,
+    });
   return { correctiveSaleId };
+}
+
+/**
+ * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
+ * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
+ * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
+ * known, and else printed on `cfg`'s receipt printer, or sent nowhere when it has none.
+ */
+export async function closeSettledReopenedBill(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string | null,
+): Promise<void> {
+  const delivery = (await readCloseDelivery(tx, billId))!;
+  const emailTo =
+    delivery.emailedTo !== null &&
+    personId !== null &&
+    (await readEmailNow(tx, deps, delivery.newest)).emailAvailable
+      ? delivery.emailedTo
+      : null;
+  const { id: reopeningId } = await openReopeningOf(tx, billId);
+  const { correctiveSaleId } = await closeReopenedBill(
+    tx,
+    deps,
+    cfg,
+    billId,
+    (changed) => (!changed ? "unchanged" : emailTo === null ? "printed" : "emailed"),
+    { personId },
+  );
+  if (correctiveSaleId === null) return;
+  if (emailTo !== null)
+    await emailClosedBill(tx, billId, correctiveSaleId, {
+      recipient: emailTo,
+      requestKey: reopeningId,
+      personId: personId!,
+      transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+    });
+  else if ((await resolveReceiptPrinter(tx, cfg.origin)) !== undefined)
+    await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
 }
 
 /**
@@ -93,7 +139,7 @@ export async function printClosedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   correctiveSaleId: SaleId | null,
-  personId: string,
+  personId: string | null,
 ): Promise<void> {
   if (correctiveSaleId === null) {
     const [own] = await tx
@@ -107,7 +153,7 @@ export async function printClosedBill(
       billId,
       own!.id,
     ))
-      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
+      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)

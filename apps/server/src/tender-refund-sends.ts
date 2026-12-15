@@ -6,6 +6,7 @@ import { requireEconomicWrite } from "./trading-admission.js";
 import {
   billPayments,
   refunds,
+  tenders,
   withTransaction,
   type Database,
   type Transaction,
@@ -29,6 +30,7 @@ import {
   type Attestation,
 } from "./bill-payment-settlement.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import "./errors.js";
 
@@ -326,6 +328,8 @@ async function recordOutcomeIn(
     });
   if (outcome === "completed" && refund.billPaymentId !== null)
     await issueAfterBillRefund(tx, deps, saved!);
+  if (outcome === "completed" && refund.tenderId !== null)
+    await settleAfterTenderRefund(tx, deps, saved!);
   signal.throwIfAborted();
   return saved!;
 }
@@ -354,6 +358,25 @@ async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, ref
     if (isAppError(error) && error.code === "advance.correction_open") return;
     throw error;
   }
+}
+
+/** A completed refund through the tender a payment of a reopened bill became runs that bill's
+ * settle check, under the device and person that asked for it. */
+async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, refund: RefundRow) {
+  const [paid] = await tx
+    .select({ workingOrderId: billPayments.workingOrderId })
+    .from(tenders)
+    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
+    .where(eq(tenders.id, refund.tenderId!));
+  if (paid === undefined || !(await isReopenedIn(tx, null, paid.workingOrderId))) return;
+  await issueIfFullyPaid(
+    tx,
+    deps,
+    { ...deps.cfg, origin: storedDeviceOrigin(refund) },
+    paid.workingOrderId,
+    refund.requestedBy,
+    { unattended: true, refundCompletedAt: refund.completedAt! },
+  );
 }
 
 function canResolve(db: Database, refund: RefundRow): boolean {

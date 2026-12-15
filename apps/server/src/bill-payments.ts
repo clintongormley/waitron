@@ -65,6 +65,7 @@ import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import {
   type HeldMoney,
   readHeld,
@@ -381,6 +382,7 @@ async function closeZeroBillIn(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
   if (!payable.invoiced)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
+  const reopened = await isReopenedIn(tx, null, workingOrderId);
   const { invoice } = await issueWhenFullyPaid(
     tx,
     { ...deps, clock: pinnedAt(deps.clock, reading) },
@@ -390,6 +392,12 @@ async function closeZeroBillIn(
     { closeZero: true, pricedMeal: ZERO, guestCount: req.guestCount },
   );
   if (invoice === null) {
+    // Its settle close closed it, filing and printing what changed; there is no invoice to issue.
+    if (reopened && !(await isReopenedIn(tx, null, workingOrderId)))
+      return settledBill(
+        await readBillBalance(tx, workingOrderId, { now: reading.instant }),
+        await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
+      );
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(

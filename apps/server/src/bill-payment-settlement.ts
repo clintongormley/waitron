@@ -89,6 +89,7 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import { priceOrderInvoice, filedLines } from "./working-order-invoice.js";
 import { moveOrderLines } from "./working-order-transfer.js";
+import { settleReopenedBill } from "./reopened-bill-settle.js";
 import "./errors.js";
 
 /** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
@@ -266,7 +267,7 @@ async function readyToIssue(
     IssueOptions,
     "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal" | "refundCompletedAt"
   >,
-): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true }> {
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({
@@ -284,7 +285,7 @@ async function readyToIssue(
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   // A reopened bill has its receipt; only closeReopenedBill closes it again.
-  if (order.status === "open" && order.reopened) return notYet;
+  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
@@ -387,6 +388,8 @@ async function issueOrSettleWhenFullyPaid(
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
+  if ("reopened" in found)
+    return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
   if (!("ready" in found)) {
     if (found.settled && options.received !== undefined)
       await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {

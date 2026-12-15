@@ -1,9 +1,10 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   billReopenings,
   invoiceDeliveries,
   invoiceSeries,
+  printJobs,
   readVenueClock,
   sales,
   type Transaction,
@@ -156,4 +157,43 @@ export async function withClosedBillOwing<
     const owed = read.get(bill.workingOrderId)?.owed ?? 0;
     return owed > 0 ? { ...bill, outstanding: money(centsToDecimal(owed)) } : bill;
   });
+}
+
+/**
+ * Where a settle close sends the bill's correction, read from the newest document filed for it
+ * ({@link newestDocumentsOf}): to the recipient of its newest email delivery that did not fail,
+ * when it has one and no `print_jobs` row names it; otherwise `emailedTo` is null. Undefined for a
+ * bill with no sale.
+ */
+export async function readCloseDelivery(
+  tx: Transaction,
+  billId: string,
+): Promise<{ newest: string; emailedTo: string | null } | undefined> {
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  if (own === undefined) return undefined;
+  const newest = (await newestDocumentsOf(tx, [brandSaleId(own.id)])).get(
+    brandSaleId(own.id),
+  )!.newest;
+  const [printed] = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(eq(printJobs.saleId, newest))
+    .limit(1);
+  if (printed !== undefined) return { newest, emailedTo: null };
+  const [emailed] = await tx
+    .select({ recipient: invoiceDeliveries.recipient })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, newest),
+        eq(invoiceDeliveries.medium, "email"),
+        ne(invoiceDeliveries.status, "failed"),
+      ),
+    )
+    .orderBy(desc(sql`${invoiceDeliveries}.rowid`))
+    .limit(1);
+  return { newest, emailedTo: emailed?.recipient ?? null };
 }

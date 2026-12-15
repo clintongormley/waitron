@@ -1,0 +1,544 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import type { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import { IssuanceRefusal } from "@waitron/core";
+import { withTransaction } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { FiscalBackend } from "@waitron/fiscal";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError } from "@waitron/shared";
+import { settleFromProviderRow, type BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import { readBillEditState } from "./bill-editing.js";
+import { startClockState } from "./start-clock-check.js";
+import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
+import {
+  capturedPendingPayment,
+  fiscalRecordCount,
+  inTx,
+  refundAsManager,
+  seatedWith,
+  send,
+  statusOf,
+  takeContribution,
+  tendersOfBill,
+} from "./testing/bill-venue.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  provisionReopenedSettleVenue,
+  reopenedSettleSteps,
+  type ReopenedSettleVenue,
+} from "./testing/reopened-settle-venue.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import "./errors.js";
+
+// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once it is
+// settled after anything is done to it.
+let v: ReopenedSettleVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    v = await provisionReopenedSettleVenue(db);
+  },
+});
+
+const venue = () => v.venue;
+const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
+  settledBillSteps(venue);
+const {
+  ok,
+  draft,
+  submit,
+  sendDish,
+  ownSale,
+  correctivesOf,
+  reopeningsOf,
+  printersOf,
+  emailedTo,
+  email,
+  printOnFirstTill,
+} = reopenedSettleSteps(() => v);
+
+/** A €30 card bill, settled, then reopened in place. */
+async function reopenedCardBill() {
+  const bill = await settledCardBill();
+  ok(await reopenInPlace(venue(), bill.tabId));
+  return { ...bill, saleId: await ownSale(bill.tabId) };
+}
+
+/** Takes €`amount` off the whole bill as a held discount; the answer. */
+async function billDiscount(billId: string, amount: string) {
+  return send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+    submissionId: randomUUID(),
+    expectedRevision: await billRevisionOf(venue(), billId),
+    expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+    lineId: null,
+    reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house)),
+    action: "discount_amount",
+    amount,
+    note: null,
+  });
+}
+
+/** Pays €`amount` in cash at the first till, through `app`. */
+const payThrough = (app: Hono, billId: string, amount: string) =>
+  takeContribution({ app, cookie: venue().cookie }, billId, amount);
+
+const printJobCount = () =>
+  venue().db.all<{ n: number }>(
+    sql`select count(*) as n from print_jobs where kind = 'document'`,
+  )[0]!.n;
+
+const loopDeps = (more: Partial<BillPaymentsLoopDeps> = {}): BillPaymentsLoopDeps => ({
+  admission: testTradingAdmission(),
+  db: venue().db,
+  backend: venue().backend,
+  clock: venue().clock,
+  cfg: venue().cfg,
+  ...more,
+});
+
+/** Completes the pending card payment `id` from its provider's row, as the loop does. */
+const completeCard = (id: string, deps = loopDeps()) =>
+  withTransaction(venue().db, (tx) => settleFromProviderRow(tx, deps, id, new Date()));
+
+const paymentState = (id: string) =>
+  venue().db.all<{ state: string }>(sql`select state from bill_payments where id = ${id}`)[0]!
+    .state;
+
+/** The seat, its corrections refused with `refusal`. */
+function refusingCorrections(refusal: () => Error): FiscalBackend {
+  return new Proxy(venue().backend, {
+    get(target, key, receiver) {
+      if (key === "recordCorrection") return () => Promise.reject(refusal());
+      const value = Reflect.get(target, key, receiver) as unknown;
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+describe("a reopened bill closes by itself once it is settled", () => {
+  it("closes by the refund of a discount, filing one substitution, printing it at the refunding till, settled again", async () => {
+    const { tabId, cardId, saleId } = await reopenedCardBill();
+    ok(await discountDish(tabId, "Octopus", "9.50"));
+    const filed = fiscalRecordCount(venue());
+
+    ok(
+      await refundAsManager({ ...venue(), cookie: venue().cookie2 }, tabId, cardId, "9.50", {
+        overpaid: true,
+      }),
+    );
+
+    const correctives = correctivesOf(saleId);
+    expect(correctives).toEqual([expect.objectContaining({ restatesSaleId: saleId })]);
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: correctives[0]!.id },
+    ]);
+    expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer2 }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("closes by paying for a dish added, filing one substitution", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+
+    await pay(tabId, "cash", "6.50");
+
+    const correctives = correctivesOf(saleId);
+    expect(correctives).toEqual([
+      expect.objectContaining({ restatesSaleId: saleId, restated: 3650 }),
+    ]);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: correctives[0]!.id },
+    ]);
+    expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer1 }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("closes a placed bill reopened with a dish added once paid in full, then settles it with its tenders", async () => {
+    const party = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
+    expect(await statusOf(venue(), party.tabId)).toBe("placed");
+    ok(await reopenInPlace(venue(), party.tabId));
+    await sendDish(party.partyId, party.tabId);
+
+    await pay(party.tabId, "cash", "36.50");
+
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: expect.any(String) },
+    ]);
+    expect(await statusOf(venue(), party.tabId)).toBe("settled");
+    expect(await tendersOfBill(venue(), party.tabId)).toEqual([
+      expect.objectContaining({ method: "cash", amount: 3650 }),
+    ]);
+  });
+
+  it("closes at the press that completes an equal-price swap, asking first, and files one substitution", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId, v.patatas);
+    const croquettes = venue().db.all<{ lineNo: number }>(
+      sql`select l.line_no as lineNo from working_order_lines l join products p on p.id = l.product_id
+        where l.working_order_id = ${tabId} and p.name = 'Croquettes'`,
+    )[0]!.lineNo;
+    const filed = fiscalRecordCount(venue());
+
+    const asked = await cancelItemHttp(venue().db, venue().app, venue().cookie, tabId, croquettes);
+    expect(asked).toMatchObject({ status: 409, json: { code: "bill.cancel_would_close" } });
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+
+    ok(
+      await cancelItemHttp(venue().db, venue().app, venue().cookie, tabId, croquettes, undefined, {
+        closeConfirmed: true,
+      }),
+    );
+
+    expect(correctivesOf(saleId)).toEqual([
+      expect.objectContaining({ restatesSaleId: saleId, restated: 3000 }),
+    ]);
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("closes nothing at the reopening alone", async () => {
+    const filed = fiscalRecordCount(venue());
+
+    const { tabId } = await reopenedCardBill();
+
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+  });
+
+  it("stays reopened after an edit that leaves it owing", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+
+    await sendDish(partyId, tabId);
+
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("closes nothing while a card refund is pending at the provider, and closes once it completes", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    const submissionId = randomUUID();
+    venue().card.scriptNextRefund({
+      made: false,
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    expect(await refund(tabId, cardId, "9.50", { overpaid: true, submissionId })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "pending" } },
+    });
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+
+    venue().card.scriptNextRefund({ made: "completed", answer: "made" });
+    expect(await refund(tabId, cardId, "9.50", { overpaid: true, submissionId })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" } },
+    });
+
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: expect.any(String) },
+    ]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("stays reopened while a dish waits to be sent", async () => {
+    const { tabId, partyId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    await draft(partyId, tabId, v.flan);
+
+    ok(await refund(tabId, cardId, "9.50", { overpaid: true }));
+
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+  });
+
+  it("closes unchanged, printing nothing, a bill that owed €6.50 before it was reopened once the €6.50 is paid", async () => {
+    const { tabId, cardId, saleId } = await settledCardBill().then(async (bill) => ({
+      ...bill,
+      saleId: await ownSale(bill.tabId),
+    }));
+    ok(await refund(tabId, cardId, "6.50"));
+    ok(await reopenInPlace(venue(), tabId));
+    const filed = fiscalRecordCount(venue());
+    const jobs = printJobCount();
+
+    await pay(tabId, "cash", "6.50");
+
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(printersOf(saleId)).toEqual([]);
+    expect(printJobCount()).toBe(jobs);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("files a second substitution naming the first when reopened again after a settle close", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    await pay(tabId, "cash", "6.50");
+    const [first] = correctivesOf(saleId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+
+    await pay(tabId, "cash", "6.50");
+
+    expect(correctivesOf(saleId)).toEqual([
+      first,
+      expect.objectContaining({ restatesSaleId: first!.id, restated: 4300 }),
+    ]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("clears a guest's bill request when the settle close settles the bill", async () => {
+    const { tabId, partyId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    venue().db.run(
+      sql`update parties set bill_requested_at = ${new Date().toISOString()} where id = ${partyId}`,
+    );
+
+    await pay(tabId, "cash", "6.50");
+
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(
+      venue().db.all(sql`select bill_requested_at as at from parties where id = ${partyId}`),
+    ).toEqual([{ at: null }]);
+  });
+
+  it("closes when removing a bill-level discount settles it", async () => {
+    const { tabId } = await reopenedCardBill();
+    ok(await billDiscount(tabId, "5.00"));
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    const [held] = venue().db.all<{ id: string }>(
+      sql`select id from bill_discounts where working_order_id = ${tabId}`,
+    );
+
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "DELETE",
+        `/api/working-orders/${tabId}/discounts/${held!.id}`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await billRevisionOf(venue(), tabId),
+          expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, tabId)),
+        },
+      ),
+    );
+
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+});
+
+describe("Pay on a reopened bill emptied while the start waited for its time", () => {
+  it("closes it with nothing to pay once the time is confirmed", async () => {
+    const party = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
+    const saleId = await ownSale(party.tabId);
+    ok(await reopenInPlace(venue(), party.tabId));
+    const state = startClockState();
+    const holds = startClockGateHolds(
+      state,
+      () => true,
+      () => false,
+    );
+    const waiting = venue().appWith({
+      backend: gateSeatOnStartClock(venue().backend, holds),
+      clockUnconfirmed: holds,
+    });
+    for (const lineNo of [1, 2])
+      ok(
+        await cancelItemHttp(venue().db, waiting, venue().cookie, party.tabId, lineNo, undefined, {
+          reasonId: await inTx(venue(), cancelReasonId),
+          approver: { personId: venue().adminId, pin: "1234" },
+        }),
+      );
+    expect(await reopeningsOf(party.tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    state.confirm("by_person", {});
+
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${party.tabId}/payments`,
+        {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount: "0.00",
+          method: "cash",
+          tendered: "0.00",
+          applied: "0.00",
+          tip: "0.00",
+        },
+      ),
+    );
+
+    expect(correctivesOf(saleId)).toHaveLength(1);
+    expect(await statusOf(venue(), party.tabId)).toBe("settled");
+  });
+});
+
+describe("where a settle close sends the corrected receipt", () => {
+  const emailing = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+  it("emails it to the address the latest receipt was emailed to, not printed", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await email(saleId, "guest@example.test");
+    await sendDish(partyId, tabId);
+
+    await payThrough(emailing(), tabId, "6.50");
+
+    const [corrective] = correctivesOf(saleId);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "emailed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
+    expect(printersOf(corrective!.id)).toEqual([]);
+  });
+
+  it("prints it when the latest receipt was emailed but this box cannot email now", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await email(saleId, "guest@example.test");
+    await sendDish(partyId, tabId);
+
+    await pay(tabId, "cash", "6.50");
+
+    const [corrective] = correctivesOf(saleId);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([]);
+    expect(printersOf(corrective!.id)).toEqual([{ printerId: v.printer1 }]);
+  });
+
+  it("prints it when the latest receipt was both emailed and printed", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await email(saleId, "guest@example.test");
+    await printOnFirstTill(saleId);
+    await sendDish(partyId, tabId);
+
+    await payThrough(emailing(), tabId, "6.50");
+
+    const [corrective] = correctivesOf(saleId);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([]);
+  });
+
+  it("still takes the payment and closes the bill at a till with no receipt printer", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    venue().db.run(
+      sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
+    );
+    try {
+      await pay(tabId, "cash", "6.50");
+    } finally {
+      venue().db.run(
+        sql`update devices set receipt_printer_id = ${v.printer1} where id = ${venue().deviceId}`,
+      );
+    }
+
+    const [corrective] = correctivesOf(saleId);
+    expect(corrective).toBeDefined();
+    expect(printersOf(corrective!.id)).toEqual([]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+});
+
+describe("a card payment completing on a reopened bill", () => {
+  it("is kept received while the start waits for its time, the bill left reopened, and the next press closes it", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    const id = await capturedPendingPayment(venue(), tabId, 650);
+    const state = startClockState();
+    const holds = startClockGateHolds(
+      state,
+      () => true,
+      () => false,
+    );
+    const filed = fiscalRecordCount(venue());
+
+    expect(
+      await completeCard(
+        id,
+        loopDeps({
+          backend: gateSeatOnStartClock(venue().backend, holds),
+          cfg: { ...venue().cfg, clockUnconfirmed: holds },
+          clockUnconfirmed: holds,
+        }),
+      ),
+    ).toMatchObject({ settled: "received" });
+
+    expect(paymentState(id)).toBe("received");
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+
+    state.confirm("by_person", {});
+    await sendDish(partyId, tabId);
+    await pay(tabId, "cash", "6.50");
+
+    expect(correctivesOf(saleId)).toEqual([expect.objectContaining({ restated: 4300 })]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("keeps the payment received and the bill reopened when the seat refuses the close, recording the incident", async () => {
+    const { tabId, partyId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    const id = await capturedPendingPayment(venue(), tabId, 650);
+    const filed = fiscalRecordCount(venue());
+
+    await completeCard(
+      id,
+      loopDeps({
+        backend: refusingCorrections(
+          () =>
+            new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
+              origin: venue().cfg.origin,
+              detectedAt: new Date(),
+            }),
+        ),
+      }),
+    );
+
+    expect(paymentState(id)).toBe("received");
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    expect(
+      venue().db.all(
+        sql`select code from incidents where code = 'fiscal.fingerprint_mismatch' and acknowledged_at is null`,
+      ),
+    ).toEqual([{ code: "fiscal.fingerprint_mismatch" }]);
+  });
+
+  it("leaves the bill reopened while dishes wait unsent, and sending them closes it", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    const unsent = await draft(partyId, tabId, v.flan);
+    const id = await capturedPendingPayment(venue(), tabId, 1300);
+
+    await completeCard(id);
+
+    expect(paymentState(id)).toBe("received");
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+
+    ok(await submit(partyId, tabId, unsent));
+
+    expect(correctivesOf(saleId)).toEqual([expect.objectContaining({ restated: 4300 })]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+});

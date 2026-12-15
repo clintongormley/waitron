@@ -140,6 +140,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
     admission: deps.admission,
     clock: deps.clock,
     log,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
   mountBillPaymentsApi(app, deps, log, run, pinThrottle);
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);

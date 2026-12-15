@@ -490,9 +490,8 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const party = await printedBill("Tarta", "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
-    await giveAway(party.tabId, "Croquettes");
 
-    ok(await close(party.tabId, "print"));
+    await giveAway(party.tabId, "Croquettes");
 
     expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
     expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
@@ -502,6 +501,8 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const party = await printedBill("Tarta", "Croquettes");
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
+    const was = filed();
+
     for (const dish of await dishesOf(venue, party.tabId))
       ok(
         await cancelItemHttp(
@@ -513,12 +514,10 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
           "1",
           {
             reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+            closeConfirmed: true,
           },
         ),
       );
-    const was = filed();
-
-    ok(await close(party.tabId, "print"));
 
     const correctives = await correctivesOf(receiptId);
     expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
@@ -540,10 +539,9 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const party = await closedWithOctopusAdded();
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
-    await cancelEveryDish(party.tabId);
     const was = { filed: filed(), jobs: await jobs() };
 
-    ok(await close(party.tabId, "print"));
+    await cancelEveryDish(party.tabId);
 
     const filedNow = (await correctivesOf(receiptId)).filter(({ id }) => id !== party.correctionId);
     expect(filedNow).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
@@ -1038,6 +1036,7 @@ async function cancelEveryDish(billId: string) {
     ok(
       await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+        closeConfirmed: true,
       }),
     );
 }
@@ -1087,7 +1086,6 @@ describe("A reopened bill, closed", () => {
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     await cancelEveryDish(party.tabId);
-    ok(await close(party.tabId, "print"));
     const [correction, ...others] = await correctivesOf(receiptId);
     expect([correction, ...others]).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
     const was = await jobs();

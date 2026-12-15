@@ -399,7 +399,12 @@ export async function refundPayment(
               reading,
             },
           );
-          if (refund.state === "completed")
+          if (refund.state === "completed") {
+            if (await isReopenedIn(tx, null, workingOrderId))
+              await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+                unattended: true,
+                refundCompletedAt: refund.completedAt!,
+              });
             return {
               kind: "done" as const,
               result: await resultOf(
@@ -410,6 +415,7 @@ export async function refundPayment(
                 payment.method,
               ),
             };
+          }
           release = claimTenderRefund(deps.db, refund.id);
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }

@@ -11,7 +11,7 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, partyRevisionOf, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -184,18 +184,6 @@ describe("the money on a reopened bill", () => {
     const { partyId, tabId, cardId } = await settledCardBill();
     await reopenedWithDiscount(tabId);
     ok(await refund(tabId, cardId, "9.50", { overpaid: true }));
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "POST",
-        `/api/working-orders/${tabId}/close-reopened`,
-        {
-          how: "print",
-          expectedRevision: await billRevisionOf(venue(), tabId),
-        },
-      ),
-    );
     expect(await statusOf(venue(), tabId)).toBe("settled");
 
     ok(await reopenInPlace(venue(), tabId));
@@ -216,6 +204,7 @@ describe("the money on a reopened bill", () => {
     await reopenedWithDiscount(tabId);
     const given = await refund(tabId, cardId, "9.50", { overpaid: true });
     expect(given.json).toMatchObject({ refund: { state: "completed" } });
+    ok(await reopenInPlace(venue(), tabId));
     await sendFlan(partyId, tabId);
 
     const cashId = await pay(tabId, "cash", "6.50");
@@ -232,6 +221,7 @@ describe("the money on a reopened bill", () => {
     ok(await reopenInPlace(venue(), tabId));
     await sendFlan(partyId, tabId);
     const secondCard = await pay(tabId, "card", "6.50");
+    ok(await reopenInPlace(venue(), tabId));
     ok(await discountDish(tabId, "Octopus", "9.50"));
     const given = await refund(tabId, cardId, "5.00");
     expect(given.json).toMatchObject({ refund: { state: "completed" } });

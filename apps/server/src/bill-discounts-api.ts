@@ -5,16 +5,17 @@ import {
   billDiscounts,
   recordActivity,
   type Database,
-  withTransaction,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
+import { withIssuanceTransaction } from "@waitron/core";
 import { holds, readPersonAuthority, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid } from "./bill-allocation.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { heldDiscountBillRevision } from "./bill-discounts-give.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
@@ -23,8 +24,11 @@ import { withoutRows } from "./bill-discounts-standing.js";
 import { parseBillEditExpected, requireOrderBillEditor } from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
+import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
@@ -86,37 +90,57 @@ export function mountBillDiscountsApi(
         { orderId, discountId, personId, expectedRevision, expectedEdit },
         parsedApprover,
       );
+      const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      const fiscal = {
+        db: deps.db,
+        backend: deps.backend,
+        clock: deps.clock,
+        admission: deps.admission,
+        log,
+        invoiceEmailAvailable: deps.invoiceEmailAvailable,
+      };
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-        withTransaction(deps.db, async (tx) => {
-          await requireEconomicWrite(tx, deps.cfg, deps.admission);
-          await checkZones(tx, session, [{ orderId }]);
-          if (!holds(await readPersonAuthority(tx, personId), "adjustment.apply")) {
-            throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
-          }
-          const approver = withCheckUnder(parsedApprover, checked, attempts);
-          return runServiceCommand(
-            tx,
-            { kind: "bill", workingOrderId: orderId },
-            submissionId,
-            "discount.remove",
-            {
-              orderId,
-              discountId,
-              expectedEdit,
-              operatorId: personId,
-              approverId: approver?.personId,
-            },
-            () =>
-              removeHeldDiscount(tx, deps, {
+        withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            await requireEconomicWrite(tx, deps.cfg, deps.admission);
+            await checkZones(tx, session, [{ orderId }]);
+            if (!holds(await readPersonAuthority(tx, personId), "adjustment.apply")) {
+              throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
+            }
+            const approver = withCheckUnder(parsedApprover, checked, attempts);
+            return runServiceCommand(
+              tx,
+              { kind: "bill", workingOrderId: orderId },
+              submissionId,
+              "discount.remove",
+              {
                 orderId,
                 discountId,
-                personId,
-                expectedRevision,
                 expectedEdit,
-                approver,
-              }),
-          );
-        }),
+                operatorId: personId,
+                approverId: approver?.personId,
+              },
+              async () => {
+                const removed = await removeHeldDiscount(tx, deps, {
+                  orderId,
+                  discountId,
+                  personId,
+                  expectedRevision,
+                  expectedEdit,
+                  approver,
+                });
+                if (!(await isReopenedIn(tx, null, orderId))) return removed;
+                await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
+                return {
+                  revision: await readOrderRevision(tx, orderId),
+                  party: await partyRevisionOfOrder(tx, orderId),
+                };
+              },
+            );
+          },
+          log,
+        ),
       );
       return c.json(answer);
     }),
