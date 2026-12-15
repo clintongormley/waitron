@@ -199,7 +199,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Juice");
+    expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Juice");
     const amount = picker.shadowRoot!.querySelector("wt-price-input")!;
     expect(amount.label).toBe(t("line.amount"));
     await amount.updateComplete;
@@ -354,7 +354,7 @@ describe("till-table-order-screen: a note being written while other lines move",
       const dialog = picker.shadowRoot!.querySelector("wt-dialog");
       const editor = picker.shadowRoot!.querySelector<WtTextarea>('[data-test="line-note"]');
       if (!dialog?.open || editor === null) continue;
-      return { dish: dialog.querySelector("wt-top-bar")!.heading, note: editor.value };
+      return { dish: dialog.querySelector("wt-dish-facts")!.heading, note: editor.value };
     }
     return null;
   }

@@ -66,9 +66,8 @@ describe.each(["light", "dark"] as const)(
         "wt-row-actions[data-draft-dish-sheet]",
       )!;
       pickerCancel(picker).click();
-      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(true);
-      sheet.hide();
-      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+      await expect.poll(() => picker.isConnected).toBe(false);
+      expect(sheet.hasAttribute("data-open")).toBe(false);
       await settled(el);
     }
 

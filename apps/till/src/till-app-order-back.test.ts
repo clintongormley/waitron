@@ -251,8 +251,8 @@ it("Back from Options stays available while a wide order is busy and checks the 
   await userEvent.click(back);
   await expect.poll(() => warning.open).toBe(true);
   emit(warning, "wt-unsaved-choice", { decision: "discard" });
-  await expect.poll(() => [...openDialogs(document), ...openPopovers()]).toEqual([]);
-  expect(picker(order)).toBeNull();
+  await expect.poll(() => picker(order)).toBeNull();
+  expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
   expect(draft(el).lines[0]!.note).toBeUndefined();
 });
 
