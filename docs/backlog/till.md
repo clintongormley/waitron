@@ -200,7 +200,7 @@ Open:
   departure** (`unpaid_departure.unfired_dishes`); staff cancel it first.
 - **The table screen still reads a credited presented bill at its full amount.** Its per-bill
   "to pay" line (`apps/till/src/screens/till-table-order-screen.ts`, `bill.outstanding`) and
-  the party's total (`apps/till/src/till-app.ts`, summing each bill's `outstanding`) read no
+  the party's total (`apps/till/src/state/till-table-reads.ts`, summing each bill's `outstanding`) read no
   credit note either, so a presented bill whose invoice a credit note has reduced, in part or
   to nothing, without the bill being cancelled, still shows its full total there (read, not
   run). The partly paid bill's "to pay" line and its pay-the-rest button
@@ -258,12 +258,12 @@ Open:
   The owner's replacement for C80's earlier course-placement rule is retained under
   [Decisions and deliberate limits](kitchen.md#a-switched-off-course-uses-fire-now-owner-2026-10-17-c80).
 - **Open, from C84's review (#913):** when a void or line change gets no answer,
-  `#rereadAmounts()` can put on screen what the party still owes, taken from its bills after its
+  `rereadAmounts()` can put on screen what the party still owes, taken from its bills after its
   own floor read failed, while the revision on screen stays where it was. A later floor read that
   also fails keeps a floor listing the same party at that EQUAL revision, which
-  `#retakePartyFromFloor()` takes in `apps/till/src/till-app.ts`. After a send with no answer,
+  `retakePartyFromFloor()` takes in `apps/till/src/state/till-table-reads.ts`. After a send with no answer,
   `#followDraft()` in `apps/till/src/screens/table-draft-send.ts` also takes that revision through
-  the app's `#rememberOrderParty()`, putting the floor's older amount back. Traced in the code,
+  the reader's `rememberOrderParty()`, putting the floor's older amount back. Traced in the code,
   not reproduced.
 
 ## Printer identity at enrolment
@@ -2391,8 +2391,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Table Order dish lookups and labels plan](../superpowers/plans/2026-12-14-f-split-table-order-lines.md),
 [live device zones plan](../superpowers/plans/2026-12-14-f-split-till-device-zones.md),
 [department transfers plan](../superpowers/plans/2026-12-14-f-split-till-department-transfers.md),
-[Table Order top bar and bill navigation plan](../superpowers/plans/2026-12-15-f-split-table-order-top-bar.md), and
-[held Counter orders and dining switches plan](../superpowers/plans/2026-12-15-f-split-held-counter-orders.md).
+[Table Order top bar and bill navigation plan](../superpowers/plans/2026-12-15-f-split-table-order-top-bar.md),
+[held Counter orders and dining switches plan](../superpowers/plans/2026-12-15-f-split-held-counter-orders.md), and
+[table order reads plan](../superpowers/plans/2026-12-15-f-split-table-reads.md).
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
 The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines. The
