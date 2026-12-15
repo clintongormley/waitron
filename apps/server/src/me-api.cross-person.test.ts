@@ -55,6 +55,7 @@ describe("your profile", () => {
       email: "profile@example.com",
       pendingEmail: null,
       locale: null,
+      hasPin: true,
       hasPassword: true,
       hasTotp: false,
       hasGoogle: false,

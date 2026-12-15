@@ -104,6 +104,8 @@ describe("your profile", () => {
 
   it("returns only profile and passkey metadata", async () => {
     const f = await fixture();
+    await suite.db.run(sql`update persons set pin_hash=null where id=${f.personId}`);
+
     const profile = await withTransaction(suite.db, (tx) => readOwnProfile(tx, f));
     expect(profile).toEqual({
       displayName: expect.any(String),
@@ -113,6 +115,7 @@ describe("your profile", () => {
       email: f.email,
       pendingEmail: null,
       locale: null,
+      hasPin: false,
       hasPassword: true,
       hasTotp: false,
       hasGoogle: false,

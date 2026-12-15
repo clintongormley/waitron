@@ -300,6 +300,7 @@ export async function readOwnProfile(tx: Transaction, input: Owner) {
     email: person.email,
     pendingEmail: person.pendingEmail,
     locale: person.locale,
+    hasPin: person.pinHash !== null,
     hasPassword: person.passwordHash !== null,
     hasTotp: person.totpSecret !== null,
     hasGoogle: person.googleSubject !== null,
