@@ -3,7 +3,7 @@ import { AsyncDirective, type ChildPart, directive } from "lit/async-directive.j
 import { setCommittedValue } from "lit/directive-helpers.js";
 import type { WtDialog, WtRowActions, WtStepSheet } from "@waitron/ui";
 import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
-import { layerGone } from "@waitron/ui/src/leaving-layer.js";
+import { layerGone, layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 export abstract class HeldAsItGoes extends AsyncDirective {
@@ -45,24 +45,43 @@ export abstract class HeldAsItGoes extends AsyncDirective {
   }
 }
 
-function goneFrom(sheet: Element | null): Promise<void> | undefined {
-  const layer = menuLayerOf(sheet);
-  return layer === null ? undefined : layerGone(layer);
+/** The `wt-row-actions` showing what `part` draws, directly or through the slot its first element
+ * is given to; none when `part` draws nothing. */
+function sheetShowing(part: ChildPart): WtRowActions | null {
+  const own = (part.parentNode as Element).closest<WtRowActions>("wt-row-actions");
+  if (own) return own;
+  let at = part.startNode!.nextSibling;
+  while (at !== part.endNode && !(at instanceof Element)) at = at!.nextSibling;
+  if (at === part.endNode) return null;
+  return (at as Element).assignedSlot?.closest<WtRowActions>("wt-row-actions") ?? null;
 }
 
 class HeldAsItLeaves extends HeldAsItGoes {
+  #closes = false;
+
+  override render(content: unknown, closes = false): unknown {
+    this.#closes = closes;
+    return content;
+  }
+
+  override update(part: ChildPart, [content, closes]: [unknown, boolean?]): unknown {
+    this.render(content, closes);
+    return super.update(part, [content]);
+  }
+
   protected override leave(part: ChildPart) {
-    const own = (part.parentNode as Element).closest("wt-row-actions");
-    if (own) return goneFrom(own);
-    let at = part.startNode!.nextSibling;
-    while (at !== part.endNode && !(at instanceof Element)) at = at!.nextSibling;
-    const slot = at instanceof Element ? at.assignedSlot : null;
-    return goneFrom(slot?.closest("wt-row-actions") ?? null);
+    const sheet = sheetShowing(part);
+    const layer = menuLayerOf(sheet);
+    if (layer === null) return undefined;
+    if (this.#closes && !layerLeaving(layer)) sheet!.hide();
+    return layerGone(layer);
   }
 }
 
 /** What a `wt-row-actions` sheet holds, directly or through a slot it passes on, for an owner that
- * gives it `nothing` as soon as it closes: the last content stays until the sheet has slid away. */
+ * gives it `nothing` as soon as it closes: the last content stays until the sheet has slid away.
+ * With `closes`, content going while its sheet is still open starts that sheet's slide, for an
+ * owner whose content goes when the order's state changes, before anything closes the sheet. */
 export const heldAsItLeaves = directive(HeldAsItLeaves);
 
 class LeavingSheet extends HeldAsItGoes {

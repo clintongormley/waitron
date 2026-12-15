@@ -450,34 +450,43 @@ it("keeps the quantity sheet with the remaining dish when a folded group drops t
   expect(basket.querySelector("[data-draft-open-options]")).toBeVisible();
 });
 
-it("keeps a folded group's sheet as it was while it slides away, then empties it", async () => {
-  const { el } = await mount();
-  const draft = store(el);
-  draft.loadFrom(draft.id, [{ product: beer, quantity: "2" }]);
-  draft.splitLine(0);
-  await el.updateComplete;
-  await showView(el, "order");
-  const basket = fold(el)!.closest("till-basket")!;
-  await basket.updateComplete;
-  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-family]")!);
-  const sheet = basket.querySelector<WtRowActions>("wt-row-actions[data-draft-dish-sheet]")!;
-  const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  await slidIn(actionSheetPart(popup));
-  const shown = basket.querySelector("[data-draft-open]");
-  expect(shown).not.toBeNull();
-  const text = shown!.textContent;
-  sheet.style.setProperty("--wt-duration-move", "9s");
-  sheet.hide();
-  await el.updateComplete;
-  await basket.updateComplete;
-  await frames(2);
-  expect(popup.matches(":popover-open")).toBe(true);
-  expect(basket.querySelector("[data-draft-open]")).toBe(shown);
-  expect(shown!.textContent).toBe(text);
-  await endSlide(popup, actionSheetPart(popup));
-  expect(popup.matches(":popover-open")).toBe(false);
-  expect(basket.querySelector("[data-draft-open]")).toBeNull();
-});
+it.each(["closed", "sending", "locked", "in flight"] as const)(
+  "keeps a folded group's sheet as it was while it slides away once %s, then empties it",
+  async (closing) => {
+    const { el } = await mount();
+    const draft = store(el);
+    draft.loadFrom(draft.id, [{ product: beer, quantity: "2" }]);
+    draft.splitLine(0);
+    await el.updateComplete;
+    await showView(el, "order");
+    const basket = fold(el)!.closest("till-basket")!;
+    await basket.updateComplete;
+    await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-family]")!);
+    const sheet = basket.querySelector<WtRowActions>("wt-row-actions[data-draft-dish-sheet]")!;
+    const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    await slidIn(actionSheetPart(popup));
+    const shown = basket.querySelector("[data-draft-open]");
+    expect(shown).not.toBeNull();
+    const text = shown!.textContent;
+    sheet.style.setProperty("--wt-duration-move", "9s");
+    if (closing === "closed") sheet.hide();
+    else if (closing === "sending") draft.sending = true;
+    else if (closing === "locked") draft.lockEdits();
+    else el.groupCommandBusy = true;
+    await el.updateComplete;
+    await basket.updateComplete;
+    await frames(2);
+    expect([popup.matches(":popover-open"), popup.hasAttribute("data-leaving")]).toEqual([
+      true,
+      true,
+    ]);
+    expect(basket.querySelector("[data-draft-open]")).toBe(shown);
+    expect(shown!.textContent).toBe(text);
+    await endSlide(popup, actionSheetPart(popup));
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(basket.querySelector("[data-draft-open]")).toBeNull();
+  },
+);
 
 it("highlights a matching addition on its folded group", async () => {
   const { el, draft } = await expandedUnits();

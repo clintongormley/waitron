@@ -250,21 +250,24 @@ export function draftLine({
   onSplit,
   controls,
   warning,
-}: DraftLine): TemplateResult | typeof nothing {
+}: DraftLine): TemplateResult {
   const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
-  if (editsLocked) return marked;
-  return html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
-  ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)}
-  ${heldAsItLeaves(controls())}
-  ${
-    tools.length === 0
-      ? nothing
-      : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
-          ${tools}
-        </div>`
-  }
-  ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
-  ${warning()}`;
+  // One template whether or not edits are locked, so that locking keeps the hold on the controls.
+  return html`${
+    editsLocked
+      ? marked
+      : html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
+        ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)}
+        ${
+          tools.length === 0
+            ? nothing
+            : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
+                ${tools}
+              </div>`
+        }
+        ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
+        ${warning()}`
+  }${heldAsItLeaves(editsLocked ? nothing : controls(), true)}`;
 }
 
 export function draftRoutingWarning(

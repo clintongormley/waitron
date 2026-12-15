@@ -495,6 +495,7 @@ export class TableOrderDraftDishes {
                 },
               },
             ),
+            true,
           ),
         ),
     };

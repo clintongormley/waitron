@@ -101,6 +101,31 @@ async function tapRow(el: TillTableOrderScreen, index: number) {
   if (controls(el, index) !== null) await slidIn(sheetBody(el, index));
 }
 
+/** Dish 0's open sheet, slowed so that its slide away can be read. */
+function slowedSheet(el: TillTableOrderScreen) {
+  const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const shown = controls(el, 0)!;
+  sheet(el, 0).style.setProperty("--wt-duration-move", "9s");
+  return { popup, shown, text: shown.textContent };
+}
+
+/** Holds that the sheet is sliding away still showing what it showed, then empty once it has gone. */
+async function expectSlidAwayAsItWas(
+  el: TillTableOrderScreen,
+  { popup, shown, text }: ReturnType<typeof slowedSheet>,
+) {
+  await frames(2);
+  expect([popup.matches(":popover-open"), popup.hasAttribute("data-leaving")]).toEqual([
+    true,
+    true,
+  ]);
+  expect(controls(el, 0)).toBe(shown);
+  expect(shown.textContent).toBe(text);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(controls(el, 0)).toBeNull();
+}
+
 it("opens a draft dish in a sheet when staff tap the row", async () => {
   const { el } = await open();
   await tapRow(el, 0);
@@ -128,20 +153,24 @@ it("keeps a draft dish's sheet as it was while it slides away, then empties it",
   expect(controls(el, 0)).toBeNull();
 });
 
-it("closes a draft dish's sheet at once under reduced motion", async () => {
-  const { el } = await open();
-  await commands.emulateReducedMotion(true);
-  try {
-    await tapRow(el, 0);
-    const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    sheet(el, 0).hide();
-    await settled(el);
-    expect(popup.matches(":popover-open")).toBe(false);
-    expect(controls(el, 0)).toBeNull();
-  } finally {
-    await commands.emulateReducedMotion(false);
-  }
-});
+it.each(["closed", "in flight"] as const)(
+  "under reduced motion, a draft dish's sheet %s goes at once",
+  async (closing) => {
+    const { el } = await open();
+    await commands.emulateReducedMotion(true);
+    try {
+      await tapRow(el, 0);
+      const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      if (closing === "closed") sheet(el, 0).hide();
+      else el.groupCommandBusy = true;
+      await settled(el);
+      expect(popup.matches(":popover-open")).toBe(false);
+      expect(controls(el, 0)).toBeNull();
+    } finally {
+      await commands.emulateReducedMotion(false);
+    }
+  },
+);
 
 it("lines up a draft dish’s title and stepper with its action rows", async () => {
   const { el } = await open();
@@ -478,16 +507,16 @@ it("opens the complete sheet on the first tap after saving Options", async () =>
 });
 
 it.each(["sending", "locked", "in flight"] as const)(
-  "the opened row closes while %s",
+  "the opened row closes while %s, its sheet sliding away as it was",
   async (state) => {
     const { el, draft } = await open();
     await tapRow(el, 0);
-    expect(controls(el, 0)).not.toBeNull();
+    const slowed = slowedSheet(el);
     if (state === "sending") draft.sending = true;
     if (state === "locked") draft.lockEdits();
     if (state === "in flight") el.groupCommandBusy = true;
     await settled(el);
-    expect(controls(el, 0)).toBeNull();
+    await expectSlidAwayAsItWas(el, slowed);
     if (state !== "locked") {
       expect(row(el, 0).disabled).toBe(true);
       expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
@@ -502,20 +531,22 @@ it("the opened row closes when its dish leaves the order or the order is read ag
   await settled(el);
   expect(el.shadowRoot!.querySelector("[data-draft-open]")).toBeNull();
   await tapRow(el, 0);
+  const slowed = slowedSheet(el);
   draft.loadFrom("draft", [{ product: beer, quantity: "2", place: { kind: "fire" } }]);
   await settled(el);
-  expect(controls(el, 0)).toBeNull();
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
+  await expectSlidAwayAsItWas(el, slowed);
 });
 
 it("the opened row closes when the screen moves to another bill's order", async () => {
   const { el } = await open();
   await tapRow(el, 0);
+  const slowed = slowedSheet(el);
   const other = new DraftStore();
   other.loadFrom("other", [{ product: beer, quantity: "2", place: { kind: "fire" } }]);
   el.draftStore = other;
   await settled(el);
-  expect(controls(el, 0)).toBeNull();
+  await expectSlidAwayAsItWas(el, slowed);
 });
 
 function point(target: HTMLElement) {
@@ -538,10 +569,11 @@ function pointer(target: EventTarget, type: string, at: { x: number; y: number }
   );
 }
 
-it("holding an open row selects it and closes the row", async () => {
+it("holding an open row selects it and closes the row, its sheet sliding away as it was", async () => {
   const { el } = await open();
   await tapRow(el, 0);
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("true");
+  const slowed = slowedSheet(el);
   const at = point(row(el, 0));
   vi.useFakeTimers();
   pointer(row(el, 0), "pointerdown", at);
@@ -554,7 +586,7 @@ it("holding an open row selects it and closes the row", async () => {
   ).toBe("true");
   expect(picker(el, 0)).toBeNull();
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
-  expect(controls(el, 0)).toBeNull();
+  await expectSlidAwayAsItWas(el, slowed);
 });
 
 it("dragging a row by its grip to another group opens nothing", async () => {
@@ -591,6 +623,24 @@ it("a step, Options or Note pressed after an order goes in flight, before the ro
   expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
   await endSlide(popup, actionSheetPart(popup));
   expect(controls(el, 0)).toBeNull();
+});
+
+it("a step, Options or Note pressed on a sheet sliding away after an order goes in flight does nothing", async () => {
+  const { el, draft } = await open();
+  await tapRow(el, 0);
+  const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  sheet(el, 0).style.setProperty("--wt-duration-move", "9s");
+  const details = vi.spyOn(basketOf(el, 0), "openLineDetails");
+  el.groupCommandBusy = true;
+  await settled(el);
+  await frames(2);
+  expect(popup.hasAttribute("data-leaving")).toBe(true);
+  step(el, 0, 1).click();
+  for (const button of [options(el, 0), note(el, 0)]) button.click();
+  await settled(el);
+  expect(draft.lines[0]!.quantity).toBe("2");
+  expect(details).not.toHaveBeenCalled();
+  expect(picker(el, 0)).toBeNull();
 });
 
 it("a step, Options or Note pressed after the screen moves to another order, before the redraw, does nothing", async () => {

@@ -123,8 +123,10 @@ see [Primitives](design-system.md#primitives).
 - `leavingSheet(content)` draws a till step sheet or menu sheet that its screen takes out of the page
   by drawing `nothing`: the sheet closes at once and stays, inert, until it has slid away. A window
   (`wt-dialog`) it draws stays only when Escape closed it. `heldAsItLeaves(content)`
-  keeps what a menu sheet holds until that sheet has gone, as the sent dish's sheet and the device
-  sheet's camera do.
+  keeps what a menu sheet holds, directly or through a slot, until that sheet has gone, as the sent
+  dish's sheet and the device sheet's camera do. `heldAsItLeaves(content, true)` also closes the
+  sheet when its content goes while it is open, as the new dish's sheet and a folded group's sheet
+  do.
   [Source](../../apps/till/src/widgets/leaving-sheet.ts)
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
   tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
