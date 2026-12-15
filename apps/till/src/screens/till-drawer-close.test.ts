@@ -5,7 +5,7 @@ import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -1003,6 +1003,54 @@ it.each(
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(width + 0.5);
       }
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+it.each([
+  ["en-GB", "2412.30"],
+  ["es-ES", "2412,30"],
+])(
+  "at 568 × 320 in %s, keeps the drawer's note readable beside the whole of %s in a wide font",
+  async (locale, shown) => {
+    setLocale(locale);
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(568, 320);
+    try {
+      const requests = api();
+      requests.openDrawer.mockResolvedValue(undefined);
+      const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+        api: requests,
+        printerId: "bar",
+        printerName: "Bar",
+        opensDrawer: true,
+      });
+      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+      await userEvent.keyboard("2412.30");
+      const root = el.shadowRoot!;
+      const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="counted"]',
+      )!;
+      await field.updateComplete;
+      const note = root.querySelector(".note")!;
+      expect(note.textContent!.trim()).toBe(t("drawer_close.key_if_needed"));
+      const words = document.createRange();
+      words.selectNodeContents(note);
+      const text = words.getBoundingClientRect();
+      const box = note.getBoundingClientRect();
+      expect(text.width).toBeGreaterThan(0);
+      expect(text.left).toBeGreaterThanOrEqual(box.left);
+      expect(text.right).toBeLessThanOrEqual(box.right);
+      expect(box.right).toBeLessThanOrEqual(field.getBoundingClientRect().left);
+      expect(text.bottom).toBeLessThanOrEqual(
+        root.querySelector("[slot=footer]")!.getBoundingClientRect().top,
+      );
+      const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
+      expect(typed.value).toBe(shown);
+      expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
     } finally {
       await page.viewport(size.width, size.height);
     }

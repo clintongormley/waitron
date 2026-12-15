@@ -176,9 +176,14 @@ export class TillDrawerClose extends LitElement {
           padding: 0;
         }
 
-        /* The centred figure is larger than the typed field the shared column was sized for. */
+        /* The centred figure is larger than the typed field the shared column was sized for. On the
+           narrowest phones the column gives some width back, so the note's words fit beside it. */
         .count {
-          --wt-amount-entry-field-column: calc(7 * var(--wt-tap-min));
+          --wt-amount-entry-field-column: clamp(
+            calc(5 * var(--wt-tap-min)),
+            calc(100vw - 7.1 * var(--wt-tap-min)),
+            calc(7 * var(--wt-tap-min))
+          );
         }
 
         .count .note {
