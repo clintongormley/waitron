@@ -409,11 +409,8 @@ export class TillTableReads {
     ]);
   }
 
-  /** A read overtaken by a later one leaves the list alone, and only its generation,
-   * compared with {@link partyBillsRead},
-   * tells a caller so. Unless `follow` is false, a read that no longer shows the bill on screen
-   * moves the screen off it (followBillsRead); a caller choosing the bill itself passes
-   * false. */
+  /** Only the latest read replaces the list. A caller choosing the bill itself passes
+   * `follow = false` so the app does not choose another bill during that read. */
   async loadPartyBills(
     balance?: BillBalance,
     follow = true,

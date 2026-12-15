@@ -582,7 +582,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Device Settings now handles live zone changes, zone choices waiting on an open order, and the zone Retry buttons.
   Department transfers now keep the queue, local copies and list refreshes together.
   Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
-  Table line, group and bill requests now share a reader. The app still chooses the bill to show.
+  The open table’s line, group and bill reads share a reader. Allergy refresh and draft Send
+  recovery still read groups themselves. The app still chooses the bill to show.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
