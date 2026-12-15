@@ -1,4 +1,4 @@
-import { appRefusals } from "../test/order-refusal.js";
+import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -337,9 +337,8 @@ describe("live device zones", () => {
     ).toEqual([["coffee", "1", "2.00"]]);
     expect(api.setServiceZone).toHaveBeenCalledExactlyOnceWith("bar");
     expect(api.setDeviceZones).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").not.toContain(
-      "Nothing can be ordered now",
-    );
+    await el.updateComplete;
+    expect(appRefusal(el)?.textContent ?? "").not.toContain("Nothing can be ordered now");
     store.clear();
     await el.updateComplete;
     expect(counter(el)).toBeNull();
@@ -2775,7 +2774,8 @@ describe("a handheld's zones", () => {
       const store = screen.draftStore!;
       store.addProduct(screen.products[0]!, "1");
       expect(store.lines).toHaveLength(allowed ? 1 : 0);
-      expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+      await el.updateComplete;
+      expect(appRefusal(el)).toBeNull();
     },
   );
 

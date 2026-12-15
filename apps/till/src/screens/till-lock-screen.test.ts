@@ -252,7 +252,7 @@ describe("till-lock-screen", () => {
       }
       if (outcome !== "immediately") {
         await vi.waitFor(() =>
-          expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
+          expect(query(el, ".form-message")?.textContent).toContain(t("login.error")),
         );
         expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("manager_pin.saved"));
         if (outcome === "after Forgot PIN") {

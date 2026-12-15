@@ -266,6 +266,6 @@ it.each([
     const { el } = await payAtCounter("60.52", client, tendered);
 
     expect(posted).toHaveLength(1);
-    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t(refusal));
+    expect(text(appRefusal(el))).toContain(t(refusal));
   },
 );

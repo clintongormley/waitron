@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -78,7 +79,7 @@ describe("a refusal's own reads have a time limit", () => {
   // The till's limit on a floor read, `FLOOR_POLL_LIMIT_MS`.
   const LIMIT = 25_000;
   const never = () => new Promise(() => {});
-  const noBanner = (el: TillApp) => el.shadowRoot!.querySelector(".error") === null;
+  const noBanner = (el: TillApp) => appRefusal(el) === null;
   const refusedWith = (error: unknown) => ({ splitTable: vi.fn().mockRejectedValue(error) });
 
   /** Pressing Split with these reads stuck: nothing said one moment before `limit`, then the
@@ -1131,7 +1132,7 @@ describe("a party's first bill arriving behind the panel, and a press", () => {
       await pressSplit(el);
       expect(api.splitTable).not.toHaveBeenCalled();
       expect(said(el)).toBe(changed("Bill 1"));
-      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
 
       await pressSplit(el);
       expect(api.splitTable).toHaveBeenCalledOnce();
@@ -1207,7 +1208,7 @@ describe("a party's first bill arriving behind the panel, and a press", () => {
         expect(panelOpen(el)).toBe(true);
         expect(said(el)).toBe(words);
         expect(tickBox(el, "b9")!.checked).toBe(true);
-        expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+        expect(appRefusal(el)).toBeNull();
       },
     );
 
@@ -1448,7 +1449,7 @@ describe("a refusal naming someone else's hold on a bill whose drafts did not an
     expect(panelOpen(el)).toBe(true);
     expect(said(el)).toBe(takeOverFrom("Luis"));
     expect(tickBox(el, "b2")!.checked).toBe(true);
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
   }
 
   it("its drafts reads failing since the table opened: the next press sends nothing and the foot says who has unsent items", async () => {
