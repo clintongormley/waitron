@@ -64,10 +64,50 @@ available until the invitation code cut.
 6. **Till and handheld screens** (130 / 100). `floor-menu-layers.ts` opens the shared You view
    from the name row and moves Your time and Language. Keep other This device rows. Test navigation
    in `till-app.hours.test.ts`. Change PIN takes current, new, repeat. Every PIN pad shows typed dots.
-7. **Dashboard screens** (220 / 160). `account-menu.ts` and `dashboard-account-links.ts` hold the
-   own links. `profile-screen.ts` delegates the details tab and Edit form to `account-details.ts`.
-   Populate demo first and last names. Cover navigation, settings and demo data in
-   `dashboard-app.attendance.test.ts`, `profile-screen.test.ts` and `seed-staff.test.ts`.
+7. **Dashboard account** ([spec][spec] §§5, 8). The watcher cleared cut 7 with these changes
+   on 15 Dec at 23:43 under owner decisions 4, 5 and 9. The 11 Dec clearance covered cuts 1–3.
+
+   ### Reuse search
+
+   Edit in place, with no new files. Reuse `profile-screen.ts` for both tabs, label-and-value rows,
+   Download, Edit, Change PIN, email confirmation and the Google configuration check.
+   `dashboard-app.ts:3437–3493` supplies Close and Edit. `account-menu.ts` uses `wt-menu-row`.
+
+   ### Finish line
+
+   - **d1 · Menu.** In `account-menu.ts`, add two `wt-menu-row` links with click handlers between
+     name/email and Account settings… — My hours (`schedule`), then My schedule (`calendar_month`).
+     In `dashboard-app.ts`, remove My hours from Team. For people with only their own pages,
+     remove both sidebar links and keep `/my-schedule` as their landing page. Preserve access rules.
+     Test placement and navigation in `dashboard-app.test.ts` and `dashboard-app.attendance.test.ts`.
+   - **d1 · Theme.** `packages/ui/src/theme-choices.ts` inherits a solid selection from
+     `wt-segmented-control.ts:132–143`. Style only the menu’s selected Theme button in
+     `account-menu.ts`. Check both themes in `dashboard-app.theme.test.ts`. Include in the PR
+     `Design rule change: The selected Theme button has a pale fill and teal outline, never a solid block.`
+   - **d2 · Your details.** Rename Your profile to Account settings. Fit the window to its content.
+     Always open in view mode. List First names, Last names, Display name, Email and Phone in order.
+     Show **Missing** (**Falta**) in the warning colour for either absent name. Move PIN here from Sign-in with
+     Set / Not set and Change, never its length. Keep Copy of your data with Download, Close on
+     the left and primary Edit on the right.
+   - **d2b · Edit.** One five-field form, required fields marked, Cancel and Save. Keep email
+     confirmation by code. Remove Language from view and form. Keep it in the account menu.
+   - **d3 · Sign-in.** Rename Security to Sign-in. Show Password (Set with Change), Passkeys and
+     Authenticator app with their actions. Show Google only when configured.
+
+   **View first.** Owner decision 9 removes automatic Edit for missing names
+   (`profile-screen.ts:246–263`).
+   In `profile-screen.test.ts`, rewrite “opens incomplete details quietly…” (171), “shows
+   placeholders for a missing surname and email…” (1206) and “keeps an unchanged incomplete
+   profile quiet and disabled” (1737). Assert Missing before Edit, then keep the validation,
+   disabled Save and successful save checks.
+
+   **Demo names.** Add first and last names to `CountryDemoPerson` in `packages/country/src/demo.ts`
+   and all staff in `packages/country-es/src/demo/staff.ts`. Write both in
+   `apps/server/scripts/demo-seed/seed-staff.ts`. Check stored names once in `seed-staff.test.ts`.
+
+   **Size.** Three hours, about 220 code and 160 test lines. Count English and Spanish copy and
+   guides separately. Beyond either estimate, split demo names into a small PR.
+
 8. **Kitchen screens after A2008** (175 / 135). Add the same restricted visit and PIN-holder list to
    proven kitchen station devices only. `till-station-account.ts` opens You above Language, with the
    person's locale inside only. `device-api.pass.test.ts` and `till-station-screen.test.ts` prove that
