@@ -6928,7 +6928,7 @@ describe("TillApi: a bill's payments", () => {
       .fn()
       .mockImplementation(() => jsonResponse({ outcome: "settled", invoice: {} }));
     const api = new TillApi("", fetchStub);
-    api.mayRequestReceipt = () => false;
+    api.setReceiptCapability(() => false);
     await api.recordSale(
       [{ menuItemId: "mi-p", quantity: "2" }],
       { method: "cash", amount: "5.00" },

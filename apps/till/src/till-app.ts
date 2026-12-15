@@ -2962,7 +2962,7 @@ export class TillApp extends LitElement {
     this.#syncEditDeadEnds();
     if (changed.has("api")) {
       const api = this.api;
-      api.mayRequestReceipt = () => this.#mayPrintReceipt;
+      api.setReceiptCapability?.(() => this.#mayPrintReceipt);
       api.onMadeHere?.(this.#makeNow.receive, () => this.#makeNow.source);
       api.namePersonFrom?.(
         () => this.#tabPerson,

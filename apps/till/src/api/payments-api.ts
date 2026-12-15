@@ -551,10 +551,14 @@ export type PayOutcome = (
 ) & { captureWarning?: CaptureWarning };
 
 export class PaymentsApi extends KitchenApi {
-  mayRequestReceipt?: () => boolean;
+  #mayRequestReceipt?: () => boolean;
+
+  setReceiptCapability(source: () => boolean): void {
+    this.#mayRequestReceipt = source;
+  }
 
   protected paymentBody<T extends object>(request: T) {
-    return this.mayRequestReceipt?.() === false ? { ...request, noReceiptRequest: true } : request;
+    return this.#mayRequestReceipt?.() === false ? { ...request, noReceiptRequest: true } : request;
   }
 
   readonly #request: TillRequest;
