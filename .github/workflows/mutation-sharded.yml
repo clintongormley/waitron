@@ -22,6 +22,7 @@ on:
         type: number
         required: true
       max_parallel:
+        description: GitHub concurrency groups shared by choices and overflow shards
         type: number
         required: true
 

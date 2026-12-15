@@ -1331,15 +1331,20 @@ limits new mutation starts across runs to half the usable pool, rounded down (ow
 That leaves room for pull requests even at 05:00 UTC. A shard already sent to the server
 may wait for its share. On GitHub, the choices and overflow shards share 7 groups for ui,
 2 for db and 1 for ui-core per run (A2049). The shard number modulo the caller's
-`max_parallel` selects the group. Each server shard gets its own group. Selection,
-the two unsharded jobs and scoring run separately on GitHub.
+`max_parallel` selects the group. A choice can wait behind a GitHub shard in its group
+even when the server has room. In the [trial](https://github.com/clintongormley/waitron/actions/runs/49488246564),
+ui-core 3's choice was created at 07:37:01 UTC and started at 07:45:50, after ui-core 2
+finished at 07:44:40. Each server shard gets its own group. Selection, the two unsharded
+jobs and scoring run separately on GitHub.
 
 Server health checks scheduled and manually started mutation runs separately from PRs.
 If a first-attempt server shard has waited five minutes without a runner, `recover-mutation`
-checks the run and its jobs again. It waits while any job in that run is active or a
-current reading says mutation has reached its share. Otherwise it requests cancellation
-and, once cancellation is confirmed, asks GitHub to rerun failed jobs. A job can start
-between the last read and cancellation.
+checks the run and its jobs again. It waits while a job is running or assigned a runner,
+or a current reading says mutation has reached its share. A queued GitHub job without a
+runner, a recent completion or a missing or stale reading does not prevent cancellation.
+A job can start between the last read and cancellation. Once cancellation is confirmed,
+the check asks GitHub to rerun failed jobs. That request includes earlier failures too.
+Check the first attempt for those failures even if the retry passes.
 
 Before the cap the
 run took nearly every slot for over two hours, and a pull-request job that overflowed to GitHub

@@ -128,13 +128,15 @@ describe("server health recovery", () => {
     ["picked up on reread", false],
     ["different label", false],
     ["ordinary workflow", false],
+    ["push", false],
+    ["only a newer shard still waiting", false],
     ["under five minutes", false],
   ])(
     "recovers only stalled mutation shards with no active siblings — %s",
     async (scenario, retry) => {
       const f = fixture();
       Object.assign(f.run, {
-        event: "workflow_dispatch",
+        event: scenario === "push" ? "push" : "workflow_dispatch",
         workflow_id: 322140533,
         path:
           scenario === "ordinary workflow"
@@ -156,6 +158,8 @@ describe("server health recovery", () => {
         active ? 1 : 0,
       );
       if (scenario === "picked up on reread") replyJobs(f, [{ ...f.job, runner_id: 11 }], 1);
+      if (scenario === "only a newer shard still waiting")
+        replyJobs(f, [{ ...f.job, id: 125, started_at: date(1) }], 1);
       const reports = [];
       await health.healthCommand("recover-mutation", f.options, {
         report: (line) => reports.push(line),

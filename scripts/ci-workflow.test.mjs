@@ -457,6 +457,10 @@ describe("disposable server routing", () => {
       .mutation;
     expect(call.uses).toBe("./.github/workflows/mutation-shard.yml");
     const { choose, shard } = parse(readFileSync(join(repoRoot, call.uses), "utf8")).jobs;
+    // Admission and recovery both match the nested job names observed on GitHub.
+    expect(call.name).toBeUndefined();
+    expect(shard.name).toBeUndefined();
+    expect(Object.keys(call.strategy.matrix)).toEqual(["shard"]);
     expect(shard.needs).toBe("choose");
     expect(choose["runs-on"]).toBe("ubuntu-latest");
     expect(choose["timeout-minutes"]).toBe(2);
@@ -505,7 +509,10 @@ describe("disposable server routing", () => {
       ["db", 28, 3, 2],
       ["ui-core", 6, 2, 1],
     ]) {
-      const inputs = root[`mutation-${pkg}`].with;
+      const caller = root[`mutation-${pkg}`];
+      expect(caller.name).toBeUndefined();
+      expect(caller.uses).toBe("./.github/workflows/mutation-sharded.yml");
+      const inputs = caller.with;
       const context = routingContext();
       context.needs.choose = { outputs: { route: "server" } };
       context.needs.select = { outputs: { groups: table } };
