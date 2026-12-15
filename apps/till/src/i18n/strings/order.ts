@@ -234,6 +234,7 @@ export const catalanOrderEntry = {
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Tria’n fins a {n}",
   "modifier.rule_up_to_one": "Tria’n un com a màxim",
+  "modifier.done": "Fet",
   "modifier.save": "Desa",
   "modifier.save_amount": "Desa · {amount}",
   "modifier.selection_changed": "Un dels extres triats ja no està disponible.",
@@ -702,6 +703,7 @@ export const valencianOrderEntry = {
   "modifier.remove_extras_dont_add": "No afiges {dish}",
   "modifier.remove_extras_question":
     "Estos extres no complixen el filtre d’al·lèrgens. Els vols traure?",
+  "modifier.done": "Fet",
   "modifier.save": "Guarda",
   "modifier.save_amount": "Guarda · {amount}",
   "modifier.unavailable_choices":

@@ -21,8 +21,7 @@ import {
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { formatMoney } from "@waitron/shared";
+import { fill, setLocale } from "../i18n/t.js";
 import {
   beer,
   burger,
@@ -473,16 +472,16 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   const dialog = details.shadowRoot!.querySelector("wt-dialog")!;
   expect(dialog.fullScreen).toBe(true);
   expect(details.shadowRoot!.querySelector("wt-modal")).toBeNull();
-  expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Beer");
-  expect(details.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe(
-    fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }),
-  );
+  expect(dialog.querySelector("wt-dish-facts")!.heading).toBe("Beer");
+  expect(details.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe("Done");
   const noteField = details.shadowRoot!.querySelector('wt-input[data-test="line-note"]');
   expect(noteField).not.toBeNull();
   expect(details.shadowRoot!.activeElement).not.toBe(noteField);
   await userEvent.click(pickerCancel(details));
   await settled(el);
   expect(picker(el, 0)).toBeNull();
+  expect(sheet(el, 0).hasAttribute("data-open")).toBe(false);
+  await tapRow(el, 0);
   await userEvent.click(note(el, 0));
   await settled(el);
   details = picker(el, 0)!;

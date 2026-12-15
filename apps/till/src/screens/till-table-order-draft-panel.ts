@@ -168,6 +168,7 @@ interface DraftSection {
   draftParent: LitElement;
   orderInFlight: boolean;
   openedLine: OrderLine | undefined;
+  removeDraftLines: NonNullable<TillBasket["removeDraftLines"]>;
   draggedLines: readonly OrderLine[] | undefined;
   selectingLines: readonly OrderLine[] | undefined;
   payFirst: boolean;
@@ -184,6 +185,7 @@ export function draftSection({
   draftParent,
   orderInFlight,
   openedLine,
+  removeDraftLines,
   draggedLines,
   selectingLines,
   payFirst,
@@ -206,6 +208,7 @@ export function draftSection({
       .selectingLines=${selectingLines}
       .gripBoxes=${true}
       .draftDishSheets=${true}
+      .removeDraftLines=${removeDraftLines}
       ?data-wide-tap=${payFirst}
       stacked
       .store=${store}

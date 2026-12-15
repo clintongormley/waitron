@@ -3,6 +3,7 @@ import type { OrderSheetInsets } from "../screens/table-action-panel-placement.j
 import { css, html, nothing } from "lit";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -43,7 +44,8 @@ export interface DishOptionsPanelProps {
   inert?: boolean;
   /** What the foot shows before Add, such as a quantity stepper. */
   beforeAdd?: unknown;
-  /** No Add or Save when absent: the foot is left out and only × leaves. */
+  onRemove?: () => void;
+  /** When absent, the foot is left out. */
   addLabel?: string;
   addDisabled: boolean;
   addVariant: "primary" | "secondary";
@@ -88,6 +90,28 @@ export const dishOptionsPanelStyles = [
       container-type: inline-size;
       --dish-options-margin: max(0px, (100cqi - var(--wt-form-max-width)) / 2);
       --dish-options-edge: calc(var(--dish-options-margin) + var(--wt-space-3));
+    }
+
+    .draft-options-header {
+      margin-inline: var(--dish-options-edge);
+    }
+
+    .draft-options-header wt-top-bar::part(bar) {
+      background: transparent;
+      border-block-end: 0;
+    }
+
+    .draft-options-header wt-top-bar::part(heading) {
+      display: none;
+    }
+
+    .draft-options-header wt-dish-facts {
+      --wt-menu-row-padding-start: 0px;
+    }
+
+    [data-remove-draft] {
+      flex: 1;
+      --wt-action-text: var(--wt-color-danger);
     }
 
     .dish-options-body {
@@ -178,7 +202,8 @@ export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
   const { start, end } = props.orderSheetInsets ?? { start: 0, end: 0 };
-  const rising = start > 0;
+  const editingDraft = props.onRemove !== undefined;
+  const rising = start > 0 || editingDraft;
   return html`<wt-dialog
     ${trackDialog()}
     .open=${props.open}
@@ -191,13 +216,21 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
     @wt-close=${props.onClosed}
   >
     <wt-full-screen-panel class="dish-options-panel" ?rising=${rising} .bodyLabel=${props.heading}>
-      <section slot="header">
+      <section slot="header" class=${editingDraft ? "draft-options-header" : ""}>
         <wt-top-bar
-          .heading=${props.heading}
-          .subtitle=${props.subtitle}
-          .closeLabel=${t("table.submitted_close")}
+          .heading=${editingDraft ? "" : props.heading}
+          .subtitle=${editingDraft ? "" : props.subtitle}
+          .backLabel=${t("action.back")}
+          back-icon="chevron-left"
           @wt-back=${props.onBack}
         ></wt-top-bar>
+        ${
+          editingDraft
+            ? html`<wt-dish-facts .heading=${props.heading} .subtitle=${props.subtitle}>
+                <div slot="heading-control">${props.beforeAdd ?? nothing}</div>
+              </wt-dish-facts>`
+            : nothing
+        }
       </section>
       <div class="dish-options-body" ?inert=${props.inert ?? false}>
         ${props.choices}
@@ -233,7 +266,17 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
           ? nothing
           : html`<section slot="footer">
               <wt-foot-button-bar class="dish-options-foot" layout="row">
-                ${props.beforeAdd ?? nothing}
+                ${
+                  editingDraft
+                    ? html`<wt-button
+                        data-remove-draft
+                        variant="secondary"
+                        ?disabled=${props.inert}
+                        @click=${props.onRemove}
+                        >${t("action.remove")}</wt-button
+                      >`
+                    : (props.beforeAdd ?? nothing)
+                }
                 <wt-button
                   class="confirm"
                   variant=${props.addVariant}

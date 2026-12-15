@@ -1,6 +1,5 @@
 import { html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import type { TillBasket } from "./basket.js";
 
 export interface DraftDishSheetPlacement {
   place: (sheet: HTMLElement) => void;
@@ -28,12 +27,4 @@ export function draftDishSheet(
     }}
     >${opener}${rows}</wt-row-actions
   >`;
-}
-
-export function reopenDraftDishSheet(basket: TillBasket, index: number): void {
-  const selector = `[data-draft-dish-sheet="${index}"]`;
-  const sheet =
-    basket.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(selector) ??
-    basket.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(selector);
-  sheet?.show();
 }

@@ -133,6 +133,7 @@ export class TillModifierPicker extends LitElement {
 
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
+  @property({ attribute: false }) removeDraft?: () => void;
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent. */
   @property({ type: Boolean }) quantityReadOnly = false;
@@ -476,13 +477,18 @@ export class TillModifierPicker extends LitElement {
   #confirm(e?: Event): void {
     e?.stopPropagation();
     if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-    if (this.#saveAction().unchanged) return;
+    const { unchanged } = this.#saveAction();
+    if (unchanged && this.removeDraft === undefined) return;
     this.feedback.press();
     if (this.lineDetails && this.#quantityInvalid()) {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
     if (!this.#satisfied(stalePicks(this.#selections), listTotals(this.#selections))) return;
+    if (unchanged) {
+      this.#reportCancel();
+      return;
+    }
     const submitted = this.#draft();
     const detail = this.#detail();
     // Consumers can leave during the event; a refused apply must restore this draft's baseline.
@@ -626,10 +632,15 @@ export class TillModifierPicker extends LitElement {
     const { stale, totals, saveAction, satisfied } = this.#checks;
     const variants = this.#variants;
     const adding = this.#adding;
-    const amount = !adding && this.#quantityInvalid() ? null : lineGross(this.#previewLine());
+    const editingDraft = this.removeDraft !== undefined && !this.readOnly;
+    const amount =
+      editingDraft || (!adding && this.#quantityInvalid()) ? null : lineGross(this.#previewLine());
     const quantityRefused = this.#quantityShown() && !adding && this.#quantityInvalid();
     const addDisabled =
-      this.disabled || !satisfied || (!adding && (saveAction.unchanged || quantityRefused));
+      this.disabled ||
+      !satisfied ||
+      quantityRefused ||
+      (!adding && !editingDraft && saveAction.unchanged);
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
@@ -714,15 +725,19 @@ export class TillModifierPicker extends LitElement {
             },
           })
         : nothing,
+      onRemove: editingDraft ? this.removeDraft : undefined,
       addLabel: this.readOnly
         ? undefined
-        : amount === null ||
-            this.setMenuRowPrice !== undefined ||
-            compareDecimal(amount, decimal("0")) === 0
-          ? t(plain)
-          : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
+        : editingDraft
+          ? t("modifier.done")
+          : amount === null ||
+              this.setMenuRowPrice !== undefined ||
+              compareDecimal(amount, decimal("0")) === 0
+            ? t(plain)
+            : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
       addDisabled,
-      addVariant: !adding ? saveAction.variant : addDisabled ? "secondary" : "primary",
+      addVariant:
+        adding || editingDraft ? (addDisabled ? "secondary" : "primary") : saveAction.variant,
       onAdd: (event) => this.#confirm(event),
     });
   }

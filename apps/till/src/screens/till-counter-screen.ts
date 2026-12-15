@@ -599,9 +599,9 @@ export class TillCounterScreen extends LitElement {
     await this.#showMenu(true);
   }
 
-  async #removeFromBasket(line: OrderLine): Promise<void> {
+  async #removeFromBasket(lines: readonly OrderLine[]): Promise<void> {
     this.#undoInMenu = false;
-    this.#undo.remove(this.store, [line]);
+    this.#undo.remove(this.store, lines);
     await this.#focusAfterRemoval();
   }
 
@@ -860,11 +860,12 @@ export class TillCounterScreen extends LitElement {
             .stationMoveLines=${this.stationMoveLines}
             .makeAtStations=${this.makeAtStations}
             .orderInFlight=${this.orderInFlight}
+            .removeDraftLines=${(lines: readonly OrderLine[]) => void this.#removeFromBasket(lines)}
             .discounts=${this.discounts}
             .cancellingLineId=${this.cancellingLineId}
             @remove-draft-line=${(event: CustomEvent<{ line: OrderLine }>) => {
               event.preventDefault();
-              void this.#removeFromBasket(event.detail.line);
+              void this.#removeFromBasket([event.detail.line]);
             }}
           >
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
@@ -881,7 +882,7 @@ export class TillCounterScreen extends LitElement {
                     {
                       allowed: true,
                       binWithoutStepper: true,
-                      run: () => void this.#removeFromBasket(line),
+                      run: () => void this.#removeFromBasket([line]),
                     },
                     portions.get(index) === "portion",
                     undefined,

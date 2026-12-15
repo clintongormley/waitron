@@ -8494,7 +8494,7 @@ describe("till-app", () => {
     expect.soft(breakdown?.querySelector("button, input")).toBeNull();
     expect
       .soft(picker.shadowRoot!.querySelector(".confirm")!.textContent!.trim())
-      .toBe(fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }));
+      .toBe(t("modifier.done"));
     await userEvent.click(
       picker.shadowRoot!.querySelector<HTMLElement>("#label-list-punto-label-rare")!,
     );
