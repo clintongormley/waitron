@@ -128,8 +128,9 @@ export class TillPinRecoveryScreen {
     const codeStep = this.#code === undefined;
     const { person, wait, resend } = this.#view;
     const disabled = this.#pending !== undefined || wait.remaining > 0;
+    const codePrompt = person.invitation ? "pin_recovery.invitation_prompt" : "pin_recovery.prompt";
     const prompt = codeStep
-      ? "pin_recovery.prompt"
+      ? codePrompt
       : this.#newPin.repeating
         ? "visit.repeat_pin"
         : "visit.new_pin";

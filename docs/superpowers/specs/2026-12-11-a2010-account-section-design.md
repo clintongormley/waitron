@@ -174,9 +174,11 @@ send a temporary password then force the user to change it when they log in?” 
   password (`d4`). The old password works until Save. After Save, they sign in with the new one and
   the authenticator code if they use one. Wrong or expired digits get the ordinary sign-in refusal.
 - **Paired till:** if your name appears on the sign-in list, choose it and enter the six digits
-  from your invitation (`s4`). Enter a new PIN twice. **Save** signs you in. If that first sign-in
-  fails after Save, your name opens ordinary PIN sign-in when you return to the list. If you later
-  need a Dashboard password, choose **I’ve forgotten my password** on the Dashboard and keep your PIN.
+  from your invitation (`s4`). The step says “Type the six digits from your invitation”
+  (“Escribe los seis dígitos de tu invitación”). Enter a new PIN twice. **Save** signs you in. If that
+  first sign-in fails after Save, ordinary PIN sign-in shows **PIN saved** under your name and the
+  refusal above **Log in**. If you later need a Dashboard password, choose **I’ve forgotten my
+  password** on the Dashboard and keep your PIN.
   The owner chose “PIN only (Recommended)” on 15 December at 11:03 in
   `desk/done/20261215-0448-d-a2010-till-first-signin.md`.
 - **Forgot PIN?** (“¿Has olvidado el PIN?”, `s5`) emails the six digits, then asks you to enter

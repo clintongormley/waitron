@@ -152,6 +152,26 @@ describe("till-lock-screen", () => {
     },
   );
 
+  it("asks for the invitation digits and names a failed resend as email", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const api = Object.assign(
+      stubApi({ listStaff: vi.fn().mockResolvedValue([{ ...ana, invitation: true }]) }),
+      {
+        recoverPin: vi.fn().mockRejectedValue({ code: "account_action.delivery_unavailable" }),
+      },
+    );
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await page.getByRole("button", { name: ana.displayName, exact: true }).click();
+    expect
+      .soft(query(el, '.pin-line [role="status"]')?.textContent)
+      .toBe("Type the six digits from your invitation");
+    await page.getByRole("button", { name: "Send a new code", exact: true }).click();
+    await flush(el);
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe("The email could not be sent.");
+  });
+
   it.each(["immediately", "after a failed sign-in"] as const)(
     "signs an invited colleague in %s after they set a PIN",
     async (outcome) => {
@@ -218,11 +238,13 @@ describe("till-lock-screen", () => {
         await vi.waitFor(() =>
           expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
         );
+        expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("manager_pin.saved"));
         click(el, ".cancel");
         await flush(el);
         click(el, '[data-person="p1"]');
         await flush(el);
         expect(query(el, ".recovery-back")).toBeNull();
+        expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
         await type(el, "1357");
         click(el, ".submit");
       }
