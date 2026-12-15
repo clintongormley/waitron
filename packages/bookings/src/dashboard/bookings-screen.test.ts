@@ -196,11 +196,41 @@ describe("bookings-screen", () => {
     await userEvent.click(actions.shadowRoot!.querySelector("button")!);
     const edit = actions.querySelector('[data-test="phone-edit-bk-late"]');
     expect(edit?.getAttribute("href")).toBe(address);
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(rowLink!);
+    await userEvent.click(edit!);
+    await expect.poll(() => form(el).booking?.id).toBe("bk-late");
+    expect(form(el).open).toBe(true);
+    await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    await expect.poll(() => form(el).open).toBe(false);
+    await page.getByRole("link", { name: `${t("action.edit")}: Morgan`, exact: true }).click();
     await expect.poll(() => form(el).booking?.id).toBe("bk-late");
     expect(form(el).open).toBe(true);
   });
+
+  it.each([
+    ["booking.no_show", "booked", "markNoShow"],
+    ["booking.cancel", "booked", "cancelBooking"],
+    ["booking.complete", "seated", "completeBooking"],
+  ] as const)(
+    "runs %s on the booking chosen from the phone list",
+    async (label, status, method) => {
+      const api = stubApi({
+        listBookings: vi
+          .fn()
+          .mockResolvedValue([BOOKINGS[1], booking({ id: "bk-target", status })]),
+      });
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      host.style.inlineSize = "390px";
+      const root = el.shadowRoot!;
+      await expect
+        .poll(() => root.querySelector("wt-data-table")?.hasAttribute("phone-rows"))
+        .toBe(true);
+      const table = root.querySelector("wt-data-table")!;
+      const menu = table.shadowRoot!.querySelector('[data-row-key="bk-target"] wt-row-actions')!;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await page.getByRole("button", { name: t(label), exact: true }).click();
+      expect(api[method]).toHaveBeenCalledExactlyOnceWith("bk-target");
+    },
+  );
 
   it("leaves a modified click on wide Edit to the browser", async () => {
     startAt("/bookings");
