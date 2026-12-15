@@ -1,35 +1,55 @@
-import { css } from "lit";
+import { css, type CSSResult } from "lit";
 import { formMessageStyles } from "@waitron/ui";
 
-const headingOnItsOwnLine = css`
-  .receipt-table {
+/** Each row's heading above its figures, at the distance of the heading's own wrapped lines. */
+const headingOnItsOwnLine = (table: CSSResult) => css`
+  ${table} {
     display: grid;
-    grid-template-columns: 1fr repeat(2, auto);
     white-space: normal;
   }
 
-  .receipt-table:has(td:nth-child(5)) {
-    grid-template-columns: 1fr repeat(3, auto);
-  }
-
-  .receipt-table :is(thead, tbody) {
+  ${table} :is(thead, tbody) {
     display: contents;
   }
 
-  .receipt-table tr {
+  ${table} tr {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
 
-  .receipt-table :is([data-label], [scope="row"]) {
+  ${table} :is([data-label], [scope="row"]) {
     grid-area: 1 / 1 / auto / -1;
     padding-block-end: 0;
   }
 
-  .receipt-table :is(td, th):is(:first-child, [data-label], [scope="row"]) {
+  ${table} :is(td, th):not([data-label], [scope="row"]) {
+    padding-block: 0 var(--wt-space-2);
+  }
+
+  ${table} :is(td, th):is(:first-child, [data-label], [scope="row"]) {
     padding-inline-start: var(--receipt-indent, 0);
     text-align: start;
+  }
+`;
+
+const dishOnItsOwnLine = css`
+  ${headingOnItsOwnLine(css`.item-table`)}
+
+  .item-table {
+    grid-template-columns: 1fr repeat(2, auto);
+  }
+
+  .item-table:has(td:nth-child(5)) {
+    grid-template-columns: 1fr repeat(3, auto);
+  }
+
+  .item-table:not(:has(td:nth-child(5))) :is(td, th):nth-child(4) {
+    padding-inline-start: var(--wt-space-3);
+  }
+
+  .item-table + .receipt-line {
+    padding-inline-start: 0;
   }
 `;
 
@@ -155,11 +175,17 @@ export const tillTicketViewStyles = css`
      found receipt is set in smaller text but draws its table the same size, so its limit is
      higher. */
   @container (width < 21em) {
-    ${headingOnItsOwnLine}
+    ${dishOnItsOwnLine}
   }
 
   @container found-receipt (width < 23em) {
-    ${headingOnItsOwnLine}
+    ${dishOnItsOwnLine}
+  }
+
+  ${headingOnItsOwnLine(css`.tax-table[data-stacked]`)}
+
+  .tax-table[data-stacked] {
+    grid-template-columns: repeat(3, auto);
   }
 
   .ticket hr {

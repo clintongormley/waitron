@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { ref } from "lit/directives/ref.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { mediaAddress } from "@waitron/ui";
 import type { ReceiptIndent, ReceiptTableRow, TaxTableRow } from "@waitron/shared";
@@ -9,14 +10,41 @@ import type { TillSaleResult } from "../api/payments-api.js";
 const itemColumns = ["units", "item", "price", "amount"] as const;
 const taxColumns = ["rate", "base", "tax", "total"] as const;
 
+/** A frame later: a change of size made inside a resize callback would be reported as a loop. */
+const taxTableSizes = new ResizeObserver((entries) =>
+  requestAnimationFrame(() => {
+    for (const { target } of entries) stackWhereTooWide(target as HTMLElement);
+  }),
+);
+
+/** Only the amounts' own widths say whether a row fits, so no width set in the styles can. */
+function stackWhereTooWide(table: HTMLElement) {
+  table.toggleAttribute("data-stacked", true);
+  const card = table.offsetWidth;
+  table.toggleAttribute("data-stacked", false);
+  table.toggleAttribute("data-stacked", table.offsetWidth > card);
+}
+
+/** Observing again on every draw measures new amounts whose table has kept its size. */
+function measureAgain(table?: Element) {
+  if (!table) return;
+  taxTableSizes.unobserve(table);
+  taxTableSizes.observe(table);
+}
+
 function receiptTable<Row>(
   keys: readonly (keyof Row)[],
   rowHeading: keyof Row,
   header: Row | undefined,
   rows: readonly Row[],
+  kind: "item-table" | "tax-table",
   indent: (row: Row) => number = () => 0,
 ) {
-  return html`<table class="receipt-table" role="table">
+  return html`<table
+    class="receipt-table ${kind}"
+    role="table"
+    ${kind === "tax-table" ? ref((table) => measureAgain(table)) : nothing}
+  >
     ${
       header
         ? html`<thead role="rowgroup">
@@ -113,10 +141,17 @@ export function renderReceipt(result: TillSaleResult, language: string) {
           "item",
           itemHeader,
           element.table.rows.map((row) => ({ ...row, units: row.units.replace(" ", "\u00a0") })),
+          "item-table",
           (row) => row.itemIndent ?? 0,
         );
       case "taxTable":
-        return receiptTable<TaxTableRow>(taxColumns, "rate", element.header, element.rows);
+        return receiptTable<TaxTableRow>(
+          taxColumns,
+          "rate",
+          element.header,
+          element.rows,
+          "tax-table",
+        );
     }
   });
   return html`<article class="ticket" lang=${language}>${lines}</article>`;

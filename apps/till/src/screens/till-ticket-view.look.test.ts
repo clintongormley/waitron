@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { ReceiptElement } from "@waitron/shared";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  measured,
   mountWidget,
   pageAt,
   placeGlyphsFractionally,
@@ -201,7 +202,14 @@ const mountReceipt = async (receiptPreview: readonly ReceiptElement[], historica
   if (historical) host.style.marginInline = "calc(-1 * var(--wt-page-padding))";
   placeGlyphsFractionally(el.shadowRoot!);
   await document.fonts.ready;
+  await taxTableDrawn();
   return el.shadowRoot!.querySelector("article")!;
+};
+
+/** A tax table that does not fit is drawn again a frame after it is measured. */
+const taxTableDrawn = async () => {
+  await measured();
+  await measured();
 };
 
 const textRange = (node: Node, start: number, end: number) => {
@@ -235,6 +243,44 @@ const expectTextInside = (article: HTMLElement) => {
       right - parseFloat(border) - parseFloat(paddingRight) + 0.5,
     );
   }
+};
+
+const contentWidth = (article: HTMLElement) => {
+  const { paddingLeft, paddingRight } = getComputedStyle(article);
+  return article.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+};
+
+const taxTable = (rate: string, base: string, tax: string, total: string): ReceiptElement => ({
+  kind: "taxTable",
+  header: { rate: "Rate", base: "Base", tax: "VAT", total: "Total" },
+  rows: [{ rate, base, tax, total }],
+});
+
+/** Whether the tax table is on one line, and the space left of its figures and between them. */
+const taxTableLook = (article: HTMLElement) => {
+  const lines = [...article.querySelectorAll("table:last-child tr")];
+  const cells = lines.map((line) => [...line.children].map((cell) => textRects(cell)));
+  for (const cell of cells.flat()) expect(cell).toHaveLength(1);
+  const oneLine = cells.map(([rate, base]) => Math.abs(rate![0]!.top - base![0]!.top) < 1);
+  expect(new Set(oneLine).size).toBe(1);
+  const columns = [0, 1, 2, 3].map((at) => {
+    const boxes = cells.map((line) => line[at]![0]!);
+    if (at > 0) for (const box of boxes) expect(box.right).toBeCloseTo(boxes[0]!.right, 0);
+    return {
+      left: Math.min(...boxes.map(({ left }) => left)),
+      right: Math.max(...boxes.map(({ right }) => right)),
+    };
+  });
+  const card = article.getBoundingClientRect();
+  const inset = (card.width - contentWidth(article)) / 2;
+  // A browser's own table cell has 1 px of padding.
+  expect(Math.abs(columns[0]!.left - card.left - inset)).toBeLessThan(1.5);
+  expect(Math.abs(card.right - inset - columns[3]!.right)).toBeLessThan(1.5);
+  return {
+    oneLine: oneLine[0]!,
+    lead: columns[1]!.left - card.left - inset,
+    gaps: [1, 2, 3].map((at) => columns[at]!.left - columns[at - 1]!.right),
+  };
 };
 
 const overlong = "Pneumonoultramicroscopicsilicovolcanoconiosis";
@@ -318,7 +364,7 @@ describe.each(
       }
 
       const stacked = width === 320 || scale === 130;
-      for (const line of article.querySelectorAll("tr")) {
+      for (const line of lines) {
         const heading = line.querySelector("[data-label], [scope=row]")!;
         const { bottom } = textRects(heading).at(-1)!;
         const tops = [...line.children]
@@ -327,18 +373,70 @@ describe.each(
         for (const top of tops) expect(top, line.textContent!).toBeCloseTo(tops[0]!, 0);
         expect(bottom <= tops[0]!, line.textContent!).toBe(stacked);
       }
-      if (stacked)
-        for (const [index, line] of lines.entries()) {
-          const [units, name] = [...line.children].map((cell) => textRects(cell));
-          expect(units![0]!.left, line.textContent!).toBeCloseTo(name![0]!.left, 0);
-          const next = lines[index + 1];
-          if (next)
-            expect(units![0]!.top - name!.at(-1)!.bottom, line.textContent!).toBeLessThan(
-              textRects(next.children[1]!)[0]!.top - units![0]!.bottom - 2,
-            );
-        }
+      if (!stacked) return;
+      const wrapped = textRects(names[2]!);
+      const lineHeight = wrapped[1]!.top - wrapped[0]!.top;
+      for (const [index, line] of lines.entries()) {
+        const [units, name] = [...line.children].map((cell) => textRects(cell));
+        expect(units![0]!.left, line.textContent!).toBeCloseTo(name![0]!.left, 0);
+        expect(units![0]!.top - name!.at(-1)!.top, line.textContent!).toBeCloseTo(lineHeight, 0);
+        const next = lines[index + 1];
+        if (next)
+          expect(
+            textRects(next.children[1]!)[0]!.top - units![0]!.top,
+            line.textContent!,
+          ).toBeGreaterThanOrEqual(lineHeight + 11);
+      }
     },
   );
+
+  it("draws an everyday tax table on one line, its figures spread across the card", async () => {
+    const article = await mountReceipt(
+      [taxTable("10\u00a0%", "35,12", "3,51", "38,63")],
+      historical,
+    );
+    const { oneLine, gaps } = taxTableLook(article);
+    expect(oneLine).toBe(true);
+    for (const gap of gaps) expect(gap).toBeGreaterThan(16);
+  });
+
+  // At 320 px and 130% text these amounts alone are wider than a found receipt's card.
+  it.skipIf(width === 320 && scale === 130 && historical)(
+    "gives a tax rate its own line only where five-figure amounts do not fit beside it",
+    async () => {
+      const article = await mountReceipt(
+        [taxTable("A 10,5\u00a0%", "12.345,67", "1.234,57", "13.580,24")],
+        historical,
+      );
+      const { oneLine, lead, gaps } = taxTableLook(article);
+      expect(oneLine).toBe(scale === 130 ? width > 320 && !historical : width > 320 || !historical);
+      if (oneLine) return;
+      for (const gap of gaps.slice(1)) expect(gap).toBeGreaterThanOrEqual(lead);
+    },
+  );
+
+  it("parts whole prices from amounts, and starts the line under the dishes level with their names, in the narrow form", async () => {
+    const rows = [{ units: "0,35 kg", item: "Fish", price: "1.234,56", amount: "12.345,60" }];
+    const article = await mountReceipt(
+      [
+        { kind: "table", table: { header, withRate: false, rows } },
+        { kind: "text", text: "    Prices exclude VAT", indent: 4 },
+      ],
+      historical,
+    );
+    for (const cell of article.querySelectorAll("td"))
+      expect(textRects(cell), cell.textContent!).toHaveLength(1);
+    const [name, note] = ["tbody th", ".receipt-line"].map(
+      (part) => textRects(article.querySelector(part)!)[0]!,
+    );
+    const [price, amount] = ["td:nth-child(3)", "td:nth-child(4)"].map(
+      (part) => textRects(article.querySelector(part)!)[0]!,
+    );
+    if (width === 320 || scale === 130) {
+      expect(note!.left).toBeCloseTo(name!.left, 0);
+      expect(amount!.left - price!.right).toBeGreaterThanOrEqual(12);
+    } else expect(note!.left).toBeGreaterThan(article.getBoundingClientRect().left + 25);
+  });
 
   it("keeps a long unit, wide figures and a VAT column inside the card", async () => {
     const figures = { price: "12.345,67", amount: "12.345,67", rate: "10,5\u00a0%" };
@@ -402,6 +500,46 @@ describe.each(
     const second = weighedLines!.find(({ top }) => top > weighedLines![0]!.bottom - 1)!;
     expect(second.left).toBeCloseTo(unitPrice!.left, 0);
     expect(second.left).toBeGreaterThan(countedLines!.at(-1)!.left);
+  });
+});
+
+describe("the receipt's tax table, as its room changes", () => {
+  beforeEach(() => tillPageAt(390, 100));
+  afterEach(closeTillPage);
+
+  it("moves the rate to its own line and back when the window turns, reporting no resize loop", async () => {
+    const reported: string[] = [];
+    const report = ({ message }: ErrorEvent) => reported.push(message);
+    window.addEventListener("error", report);
+    onTestFinished(() => window.removeEventListener("error", report));
+    const article = await mountReceipt(
+      [taxTable("A 10,5\u00a0%", "12.345,67", "1.234,57", "13.580,24")],
+      true,
+    );
+    expect(taxTableLook(article).oneLine).toBe(true);
+    await page.viewport(320, 1000);
+    await taxTableDrawn();
+    expect(taxTableLook(article).oneLine).toBe(false);
+    await page.viewport(390, 1000);
+    await taxTableDrawn();
+    expect(taxTableLook(article).oneLine).toBe(true);
+    expect(reported).toEqual([]);
+  });
+
+  it("measures again when another receipt takes its place", async () => {
+    await page.viewport(320, 1000);
+    const everyday = taxTable("10\u00a0%", "35,12", "3,51", "38,63");
+    const article = await mountReceipt([everyday], true);
+    const view = (article.getRootNode() as ShadowRoot).host as TillTicketView;
+    const show = async (element: ReceiptElement) => {
+      view.result = { ...view.result, receiptPreview: [element] };
+      await view.updateComplete;
+      await taxTableDrawn();
+      return taxTableLook(view.shadowRoot!.querySelector("article")!).oneLine;
+    };
+    const wide = taxTable("A 10,5\u00a0%", "123.456,78", "123.456,78", "123.456,78");
+    expect(await show(wide)).toBe(false);
+    expect(await show(everyday)).toBe(true);
   });
 });
 
