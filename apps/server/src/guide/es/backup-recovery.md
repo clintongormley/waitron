@@ -151,12 +151,24 @@ Cuando restauras un archivo de copia, mantén esta página abierta mientras el s
 memoria. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
-Después elige **Revisar copia**. La página muestra la copia elegida: su origen, el negocio, el
-local, la fecha, el nodo y la clave maestra, y el **Entorno** de la copia, **Producción** o
-**Preproducción**. El servidor restaurado funciona como tal. Compruébalos antes de continuar.
+Después elige **Revisar copia**. La página muestra el local, la empresa y la fecha de la copia, y
+su **Modo**, **En vivo** o **Preparación o demostración**; **Más sobre esta copia** muestra el
+resto. El servidor restaurado funciona en ese modo. Compruébalos antes de continuar.
 Mantén separados producción y preproducción. Si el manifiesto está dañado o incompleto, elige otra
 copia completa. Si el formato no es compatible, instala una versión de Waitron que lo admita antes
 de volver a intentarlo.
+
+Para un archivo de copia, esa página es «¿Restaurar esta copia de seguridad?». En **Antes de
+restaurar**, marca «Ningún otro servidor que funcione tiene ventas más recientes.», «El servidor
+anterior y los de reserva están apagados.» y «Nadie más está configurando ni restaurando un
+servidor de esta empresa.», y elige **Restaurar la copia**. Después el servidor comprueba si el
+anterior sigue escribiendo en su ubicación de la copia de seguridad. Si es así, o si no puede
+saberlo, la página dice «Puede que el servidor anterior siga funcionando»: marca «El servidor
+anterior está apagado para siempre.» y vuelve a elegir **Restaurar la copia**. Después
+«Preparando la restauración» hace una cuenta atrás mientras el servidor espera para poder crear
+los números de factura nuevos, y la restauración empieza sola. **Cancelar** vuelve a «¿Restaurar
+esta copia de seguridad?» con tus marcas. Si la página dice «Este servidor no puede restaurar esta
+copia», **Elegir otra copia** vuelve a la elección del archivo.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
 maestras para abrir una copia.
@@ -173,7 +185,9 @@ vez. Elige **Descargar**, **Imprimir** o **Copiar**, guarda el paquete o la clav
 panel para configurar tus copias.
 
 Para recuperar el local se usa la clave maestra que introdujiste al revisar la copia. Si el local
-restaurado necesita otra clave maestra, **Recuperar este servidor** te indica cuál. Elige el PDF
+restaurado necesita otra clave maestra, la página te la pide: «Esta copia necesita otra clave
+maestra» para un archivo de copia, o **Recuperar este servidor** para tu ubicación de la copia de
+seguridad o Waitron Cloud. Elige el PDF
 de su paquete de recuperación, escanea su código QR o escribe la clave. Marca cada confirmación
 después de comprobarla.
 
@@ -222,7 +236,8 @@ Si otro servidor sustituyó a este, apaga este servidor para que solo uno atiend
 ## Crea las nuevas series de facturas {#series}
 
 Si este navegador guardó observaciones de facturas del contribuyente y entorno seleccionados, el
-formulario muestra **Facturas vistas en este dispositivo**. Cada entrada indica el último número
+formulario muestra **Facturas vistas en este dispositivo** (para un archivo de copia, en **Más
+sobre esta copia**). Cada entrada indica el último número
 que el navegador guardó de esa serie, su fecha de expedición y su huella. Compáralas con el
 historial que conservas: la lista puede estar incompleta y desaparece si borras los datos del
 navegador. Puedes recuperar desde un dispositivo nuevo o aunque el almacenamiento del navegador no esté
@@ -232,7 +247,7 @@ observaciones en otros dispositivos.
 
 La restauración sustituye la base de datos que ya está en este servidor.
 
-Escribe la clave maestra en **Clave maestra** (para un archivo de copia la página usa la que escribiste con el archivo y solo la pide aquí si la copia necesita otra clave maestra), marca las dos declaraciones y «Estos datos son
+Para tu ubicación de la copia de seguridad o Waitron Cloud, escribe la clave maestra en **Clave maestra**, marca las dos declaraciones y «Estos datos son
 correctos.», y elige **Continuar**. Después de **Continuar**, la
 página compara los relojes y crea las series de facturas sola, también tras cualquier espera que
 muestre; no hay ningún código de instalación que escribir. Si el servidor no puede comprobar su hora
@@ -242,12 +257,12 @@ series de facturas:** con cada serie nueva y para qué sirve. Si cambias la clav
 detiene hasta que vuelvas a elegir **Continuar**. Antes de **Continuar**, **Editar estos datos**
 vuelve a la elección de la copia.
 
-Marca la confirmación que muestra la página —«Confirmo que ningún otro servidor en funcionamiento
-tiene datos más recientes del restaurante.» para un archivo de copia o una copia continua (para
-una copia continua, también «Este es mi negocio. Restáuralo en este servidor.»), o «Confirmo que
+Marca las confirmaciones que muestra la página —«Confirmo que ningún otro servidor en funcionamiento
+tiene datos más recientes del restaurante.» y «Este es mi negocio. Restáuralo en este servidor.»
+para tu ubicación de la copia de seguridad, o «Confirmo que
 el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios
-posteriores a esta instantánea.» para una copia de Waitron Cloud— y elige **Restaurar la copia**,
-**Restaurar desde mi ubicación de la copia de seguridad** o **Restaurar esta instantánea**.
+posteriores a esta instantánea.» para una copia de Waitron Cloud— y elige **Restaurar desde mi
+ubicación de la copia de seguridad** o **Restaurar esta instantánea**.
 
 Una clave que abre la copia no evita las comprobaciones del historial y del reloj. Si la comprobación
 del reloj lo impide, resuelve la causa y elige **Volver a comparar los relojes**. Si el servidor no puede comprobar su
@@ -279,7 +294,7 @@ Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste
 abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
 servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
-ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario. La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
+ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario, o a «¿Restaurar esta copia de seguridad?» para un archivo de copia. La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
 Cuando eliges el botón de restaurar, la página dice «Configurando este servidor» y te pide que la
 mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene después de guardar la
