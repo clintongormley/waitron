@@ -996,6 +996,10 @@ describe("dashboard-app", () => {
       "",
       "/account?token=action-token&purpose=invitation#email=new%40example.test",
     );
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
     const getMe = vi.fn().mockResolvedValue({
       personId: "p1",
       roleIds: ["manager"],
@@ -1014,7 +1018,8 @@ describe("dashboard-app", () => {
     expect(getMe).toHaveBeenCalledOnce();
     expect(login(el)).toBeNull();
     expect(overview(el)).not.toBeNull();
-    expect(location.pathname).toBe("/overview");
+    expect(location.pathname + location.search + location.hash).toBe("/overview");
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("puts the account menu on the right side of the authenticated banner", async () => {
