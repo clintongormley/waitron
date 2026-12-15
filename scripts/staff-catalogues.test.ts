@@ -2917,6 +2917,22 @@ it.each(topics)(
   },
 );
 
+it("uses Galician wording across the Dashboard box, Cloud services and Email catalogues", () => {
+  const unchanged = (english: Strings, galician: Strings) =>
+    Object.keys(english)
+      .filter((key) => english[key] === galician[key])
+      .toSorted();
+  expect(
+    unchanged(
+      dashboardBoxAndCloudWords(dashboardEnglish),
+      dashboardBoxAndCloudWords(dashboardGalician),
+    ),
+  ).toEqual(["backup.destination.choice_cloud", "cloud.billing_plan"]);
+  expect(
+    unchanged(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
+  ).toEqual([]);
+});
+
 it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
   const keys = Object.keys(hoursViewEnglish) as (keyof typeof hoursViewEnglish)[];
   const english: Strings = dashboardEnglish;

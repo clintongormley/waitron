@@ -1,3 +1,5 @@
+import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
+
 export const galicianBackupRecovery = {
   "action.decrease": "Reduce {label}",
   "action.increase": "Aumenta {label}",
@@ -20,7 +22,7 @@ export const galicianBackupRecovery = {
     "É posible que o servidor estea a usar esta nova chave mestra. O navegador non puido confirmalo.",
   "recovery_pack_dialog.lost":
     "É posible que o servidor crease o paquete de recuperación, pero non chegou a este navegador.",
-  "recovery_pack_dialog.try_again": "Volve tentalo",
+  "recovery_pack_dialog.try_again": galicianSignInAndShell["fresh_sign_in.retry"],
   "recovery_pack_dialog.stop": "Detén",
   "backup_check.heading": "Comproba unha copia de seguridade",
   "backup_check.intro":

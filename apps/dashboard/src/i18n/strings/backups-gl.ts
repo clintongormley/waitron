@@ -44,7 +44,7 @@ export const galicianBackups = {
   "backup.configuration.explanation":
     "Descarga unha copia cifrada das cartas, dos planos, dos perfís do persoal e da configuración para configurar un local novo. As vendas, os rexistros fiscais e as credenciais quedan no local actual.",
   "backup.configuration.passphrase": "Frase de acceso (obrigatoria)",
-  "backup.configuration.confirm": "Confirma a frase (obrigatorio)",
+  "backup.configuration.confirm": "Confirma a frase (obrigatoria)",
   "backup.configuration.download": "Descarga a configuración",
   "backup.configuration.passphrase_error": "Usa polo menos 12 caracteres.",
   "backup.configuration.match_error": "As frases de acceso deben coincidir.",

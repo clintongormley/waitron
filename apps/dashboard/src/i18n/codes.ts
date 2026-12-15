@@ -2644,7 +2644,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Este servidor ja no demana incorporar-se: s’ha afegit des d’una altra pàgina, s’ha esgotat el temps o algú ha triat «No» o «Torna a començar».",
     "gl-ES":
-      "Este servidor xa non solicita incorporarse. Engadiuse desde outra páxina, esgotouse o tempo ou alguén escolleu Non ou Comeza de novo.",
+      "Este servidor xa non solicita incorporarse. Engadiuse desde outra páxina, esgotouse o tempo ou alguén escolleu «Non» ou «Comeza de novo».",
   },
   "mirror.join_not_confirmed": {
     en: "The new box has not chosen Join yet.",

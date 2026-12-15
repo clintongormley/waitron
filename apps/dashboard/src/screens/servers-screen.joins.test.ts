@@ -8,7 +8,7 @@ import type { BoxJoinCheck, ServerListing } from "../api/servers-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { en, es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { LiveData } from "@waitron/dashboard-kit";
 
 const REQUEST = "66666666-6666-4666-8666-666666666666";
@@ -154,7 +154,6 @@ describe("a box asking to join, on the Servers screen", () => {
       await check(el);
       const prompt = find(el, "join-question")?.textContent?.trim();
       expect(prompt).toBe(words["servers.join_match_prompt"]);
-      expect(prompt).not.toBe(en["servers.join_match_prompt"]);
       expect(find(el, "join-code")?.textContent?.trim()).toBe("482\u00a0913");
     } finally {
       setLocale(previous);
