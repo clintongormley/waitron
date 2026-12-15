@@ -382,6 +382,7 @@ it("opens a portion's Options and Note without a quantity stepper", async () => 
   const basket = fold(el)!.closest("till-basket")!;
   await basket.updateComplete;
   await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!);
+  await expect.poll(() => basket.querySelector('[data-draft-open="1"]')).not.toBeNull();
   const controls = basket.querySelector('[data-draft-open="1"]')!;
   expect(controls.querySelector("[data-draft-open-options]")).toBeVisible();
   expect(controls.querySelector("[data-draft-open-note]")).toBeVisible();
@@ -448,7 +449,7 @@ it("keeps the quantity sheet with the remaining dish when a folded group drops t
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]")).toBeNull();
   await userEvent.click(basket.renderRoot.querySelector<HTMLElement>("[data-draft-row]")!);
-  expect(basket.querySelector("[data-draft-open-options]")).toBeVisible();
+  await expect.poll(() => basket.querySelector("[data-draft-open-options]")).toBeVisible();
 });
 
 it.each(["closed", "sending", "locked", "in flight"] as const)(
@@ -505,6 +506,7 @@ it("keeps quantity controls for a counted line added to an open group", async ()
   const basket = fold(el)!.closest("till-basket")!;
   await basket.updateComplete;
   await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="3"]')!);
+  await expect.poll(() => basket.querySelector('[data-draft-open="3"] wt-stepper')).not.toBeNull();
   const stepper = basket.querySelector('[data-draft-open="3"] wt-stepper')!;
   expect(stepper).toBeVisible();
   await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
