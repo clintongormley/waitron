@@ -4256,8 +4256,18 @@ describe("the board's columns", () => {
       await el.updateComplete;
       const ready = column(el, "ready").getBoundingClientRect();
       expect(ready.width).toBe(44);
-      expect(getComputedStyle(toggle(el, "ready")).writingMode).toBe("vertical-rl");
+      const strip = toggle(el, "ready");
+      expect(getComputedStyle(strip).writingMode).toBe("vertical-rl");
+      const chevron = strip.querySelector("wt-icon")!.getBoundingClientRect();
+      const title = strip.querySelector(".column-title")!.getBoundingClientRect();
+      const separator = strip.querySelector(".column-separator")!.getBoundingClientRect();
+      const count = strip.querySelector("[data-column-count]")!.getBoundingClientRect();
+      expect(chevron.bottom).toBeLessThan(title.top);
+      expect(separator.height).toBeGreaterThan(0);
+      expect(separator.top).toBeGreaterThan(title.bottom);
+      expect(count.top).toBeGreaterThan(separator.bottom);
       expect(column(el, "queued").getBoundingClientRect().width).toBeGreaterThan(ready.width);
+      expect(toggle(el, "waiting").getBoundingClientRect().height).toBe(52);
     } finally {
       await page.viewport(previous.width, previous.height);
     }

@@ -930,26 +930,33 @@ describe("A773 pass board widget", () => {
 
   it.each([1280, 390])("draws the kitchen heading bar at %i px", async (width) => {
     await page.viewport(width, 844);
+    const narrow = width === 390;
     const el = await mountBoard({
       board: passBoard({ toFire: [toFireCard] }),
-      columns: { ...allShown, collapsed: width === 390 ? ["toFire"] : [] },
+      columns: { ...PASS_COLUMNS, collapsed: narrow ? ["toFire"] : [] },
     });
+    expect(root(el).querySelector(narrow ? ".list" : ".kanban")).not.toBeNull();
     const toggle = sectionOf(el, "toFire").querySelector<HTMLButtonElement>("button")!;
     const title = toggle.querySelector<HTMLElement>(".column-title")!;
     const count = toggle.querySelector<HTMLElement>("[data-column-count]")!;
     const chevron = toggle.querySelector<HTMLElement>("wt-icon")!;
+    const barStyle = getComputedStyle(toggle);
+    const pillStyle = getComputedStyle(count.shadowRoot!.querySelector("span")!);
 
     expect(toggle.getBoundingClientRect().height).toBe(52);
+    expect(barStyle.borderTopWidth).toBe("1px");
+    expect(barStyle.borderTopRightRadius).toBe("8px");
     expect(getComputedStyle(title).fontSize).toBe("19px");
     expect(getComputedStyle(title).fontWeight).toBe("700");
     expect(getComputedStyle(title).textTransform).toBe("none");
     expect(getComputedStyle(title).color).toBe(tokenColour(root(el), "--wt-color-text"));
     expect(count.textContent?.trim()).toBe("1");
-    expect(getComputedStyle(count.shadowRoot!.querySelector("span")!).backgroundColor).toBe(
-      tokenColour(root(el), "--wt-color-badge-neutral-tint"),
-    );
-    expect(chevron.getBoundingClientRect().left).toBeGreaterThan(
-      count.getBoundingClientRect().right,
+    expect(pillStyle.fontSize).toBe("18px");
+    expect(pillStyle.backgroundColor).toBe(tokenColour(root(el), "--wt-color-badge-neutral-tint"));
+    const chevronBox = chevron.getBoundingClientRect();
+    expect(chevronBox.left).toBeGreaterThan(count.getBoundingClientRect().right);
+    expect(toggle.getBoundingClientRect().right - chevronBox.right).toBeCloseTo(
+      parseFloat(barStyle.paddingRight) + parseFloat(barStyle.borderRightWidth),
     );
     expect(getComputedStyle(chevron).color).toBe(tokenColour(root(el), "--wt-color-text-muted"));
     await expect
