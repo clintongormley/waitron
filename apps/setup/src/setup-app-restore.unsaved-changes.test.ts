@@ -311,6 +311,16 @@ describe("setup archive restore unsaved changes", () => {
       )
       .toEqual(backup);
     const returned = el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")!;
+    const check = () =>
+      returned
+        .shadowRoot!.querySelector("setup-recovery-copy")!
+        .shadowRoot!.querySelector<HTMLElement>("setup-restore-check");
+    await expect.poll(check).not.toBeNull();
+    expect(unload()).toBe(true);
+    check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await expect
+      .poll(() => returned.shadowRoot!.querySelector("[data-test=review]"))
+      .not.toBeNull();
     await returned.updateComplete;
     expect(unload()).toBe(true);
     expect(keyValue(returned)).toBe(KEY);

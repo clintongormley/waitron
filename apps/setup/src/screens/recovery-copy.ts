@@ -64,6 +64,11 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ type: Boolean }) oldBoxGone = false;
   /** A backup file's Review opens the check page; the host page draws Review backup. */
   @property({ type: Boolean }) checkStep = false;
+  /** Passed to the check page: a refused send came back for this backup. */
+  @property({ type: Boolean }) kept = false;
+  @property({ attribute: false }) refusal?: unknown;
+  @property() liveSince?: string;
+  @property({ type: Boolean }) liveUnknown = false;
   @state() private preview?: RecoveryBackupPreview;
   @state() private busy = false;
   /** The copy's current master key, named by a preparation refused with the file's key. */
@@ -483,6 +488,11 @@ export class SetupRecoveryCopy extends LitElement {
             .prepare=${this.#prepare}
             .checkSource=${(eventId: string) => this.#checkSource(eventId)}
             .boxAddress=${this.boxAddress}
+            .kept=${this.kept}
+            .errorMessage=${this.errorMessage}
+            .refusal=${this.refusal}
+            .liveSince=${this.liveSince}
+            .liveUnknown=${this.liveUnknown}
             @restore-check-back=${(event: Event) => {
               event.stopPropagation();
               this.back();

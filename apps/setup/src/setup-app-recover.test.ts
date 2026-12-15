@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import type { WtButton, WtChoiceRow } from "@waitron/ui";
+import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
+import type { SetupRestoreScreen } from "./screens/restore-screen.js";
+import type { SetupRestoreCheck } from "./screens/restore-check.js";
 import type { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { setLocale, t as say } from "./i18n/t.js";
@@ -22,7 +24,18 @@ import {
   text,
   wipeFixture,
 } from "../test/wipe-browser.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import {
+  OLDER_DRIVE_BACKUP,
+  REVIEWED_CREDENTIALS,
+  chooseDriveFile,
+  cleanupWidgets,
+  confirmCheckPage,
+  driveChoice,
+  fakeDriveList,
+  fakeFileRestoreApi,
+  mountWidget,
+  typeMasterKey,
+} from "./widgets/test-helpers.js";
 
 beforeEach(() => sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY));
 afterEach(async () => {
@@ -555,4 +568,128 @@ it("after setup.start_again_incomplete, a Reconnect that finds the setup claimed
   await click(app, "reconnect-first");
   await expect.poll(() => q(app, "screen-first-owner")).toBeNull();
   expect(q(app, "screen-venue")).not.toBeNull();
+});
+
+const FILE_KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
+
+/** The shell on the backup file's restore page, its requests answered by `fakeFileRestoreApi`. */
+async function mountFileRestore() {
+  const box = fakeFileRestoreApi();
+  const api = Object.assign(box.api, {
+    listRestoreDrives: fakeDriveList(OLDER_DRIVE_BACKUP),
+    firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
+    firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
+    getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
+    getStatus: vi.fn().mockResolvedValue({ environment: "preproduction", needs: ["venue"] }),
+    restore: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
+  });
+  const { el } = await mountWidget<SetupApp>("setup-app", { api });
+  await vi.waitFor(() => expect((el as unknown as { screen: string }).screen).toBe("mode"));
+  Object.assign(el, { screen: "restore" });
+  await el.updateComplete;
+  const form = restoreScreen(el)!;
+  await form.updateComplete;
+  chooseDriveFile(form, driveChoice(OLDER_DRIVE_BACKUP));
+  await typeMasterKey(form, FILE_KEY);
+  await form.updateComplete;
+  return { app: el, form, api };
+}
+const restoreScreen = (app: SetupApp) =>
+  app.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen");
+const checkPage = (app: SetupApp) =>
+  restoreScreen(app)
+    ?.shadowRoot!.querySelector("setup-recovery-copy")
+    ?.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check") ?? null;
+const checkTicks = (check: SetupRestoreCheck) =>
+  ["newer", "off", "alone"].map(
+    (id) => check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
+  );
+async function checkBottom(check: SetupRestoreCheck): Promise<string> {
+  const actions = check.shadowRoot!.querySelector<LitElement>("wt-form-actions")!;
+  await actions.updateComplete;
+  return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
+}
+/** The restore event of the `n`th `api.restore` call. */
+const sentEvent = (api: { restore: ReturnType<typeof vi.fn> }, n: number) =>
+  (api.restore.mock.calls[n]![4] as { recoveryOperation: { binding: { eventId: string } } })
+    .recoveryOperation.binding.eventId;
+
+it("a send refused because the old box wrote meanwhile returns to the check page with the question", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
+  });
+  await confirmCheckPage(form);
+  const first = checkPage(app)!;
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect
+    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
+    .not.toBeNull();
+  const check = checkPage(app)!;
+  expect(check).not.toBe(first);
+  expect(first.isConnected).toBe(false);
+  expect(restoreScreen(app)).not.toBe(form);
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  const heading = check.shadowRoot!.querySelector("[data-test=old-box-heading]");
+  await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(check.shadowRoot!.activeElement).toBe(heading);
+  expect((app as unknown as { leave: LeaveController }).leave.coordinator.isDirty([check])).toBe(
+    false,
+  );
+  check.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
+  await check.updateComplete;
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
+  await expect.poll(() => app.shadowRoot!.querySelector("[data-test=screen-restore]")).toBeNull();
+});
+
+it("a send refused at the minute returns to the check page with its words", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({
+    // As the box refuses a recovery operation it cannot use (setup-operation-routes.ts:120-124).
+    code: "setup.request_invalid",
+    params: { field: "recoveryOperation" },
+  });
+  await confirmCheckPage(form);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect.poll(() => checkPage(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await expect.poll(() => checkBottom(check)).toBe(say("restore.allocation_invalid"));
+  expect(say("restore.allocation_invalid")).toBe("The box could not make the new invoice numbers.");
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(check.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
+  expect(restoreScreen(app)!.shadowRoot!.querySelector("[data-test=review]")).toBeNull();
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+  const review = () =>
+    restoreScreen(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=review]");
+  await expect.poll(review).not.toBeNull();
+  review()!.click();
+  await expect.poll(() => checkPage(app)).not.toBeNull();
+  const again = checkPage(app)!;
+  await again.updateComplete;
+  expect(checkTicks(again)).toEqual([false, false, false]);
+  expect(await checkBottom(again)).toBe("");
+});
+
+it("a wrong master key returns to the page before with the field marked", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
+  await confirmCheckPage(form);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect
+    .poll(() => restoreScreen(app)?.shadowRoot!.querySelector("[data-test=review]"))
+    .not.toBeNull();
+  const returned = restoreScreen(app)!;
+  await returned.updateComplete;
+  const key = returned.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!;
+  expect(returned.errorMessage).toBe(say("restore.check.master_key"));
+  expect(key.error).toBe(say("restore.check.master_key"));
+  expect(checkPage(app)).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(checkPage(app)).toBeNull();
+  expect(api.previewRestore).toHaveBeenCalledOnce();
 });
