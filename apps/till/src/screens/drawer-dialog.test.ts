@@ -66,6 +66,7 @@ describe("renderDrawerDialog", () => {
   it("closes the drawer with the clock-out choice", () => {
     const { container, view } = draw({ dialog: dialog({ kind: "close" }), clockBusy: true });
     const close = container.querySelector("till-drawer-close")!;
+    expect(close.printerName).toBe("Bar");
     expect(close.canClockOut).toBe(true);
     expect(close.clockBusy).toBe(true);
     close.dispatchEvent(new CustomEvent("drawer-close-dismiss"));

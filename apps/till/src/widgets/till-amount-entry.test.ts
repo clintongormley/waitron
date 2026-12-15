@@ -1,6 +1,6 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
@@ -86,6 +86,28 @@ it("hides a centred field's label, which still names it, and shows any other fie
   expect(centred!.hasAttribute("hide-label")).toBe(true);
   expect(plain!.hasAttribute("hide-label")).toBe(false);
   expect(centred!.label).toBe("Amount");
+});
+
+it("gives a centred field a visible label line above it, left out of what a screen reader reads, and no other field one", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (centered: boolean) =>
+    amountEntry({
+      name: centered ? "centred" : "plain",
+      label: centered ? "Count all the cash in the drawer" : "Amount",
+      value: "",
+      centered,
+      change: () => {},
+    });
+  const centred = entry(true);
+  render(html`${centred.label}${centred.field}${entry(false).label}${entry(false).field}`, el);
+  const lines = el.querySelectorAll("[data-amount-entry-label]");
+  expect(lines).toHaveLength(1);
+  expect(lines[0]!.textContent).toBe("Count all the cash in the drawer");
+  expect(lines[0]!.getAttribute("aria-hidden")).toBe("true");
+  expect(lines[0]!.nextElementSibling?.getAttribute("name")).toBe("centred");
+  await expect
+    .element(page.getByRole("textbox", { name: "Count all the cash in the drawer", exact: true }))
+    .toBeInTheDocument();
 });
 
 it("gives the field the class a screen finds it by, and none otherwise", async () => {

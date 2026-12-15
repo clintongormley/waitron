@@ -35,13 +35,6 @@ export const amountPayStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .amount-pay-question {
-    margin: 0;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
-    text-align: center;
-  }
-
   .amount-pay [data-capture-warning] {
     text-align: center;
   }
@@ -166,9 +159,7 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
     ></wt-top-bar>
     <div class="amount-pay">
       <div class="amount-pay-figures">
-        ${screen.notices}
-        <p class="amount-pay-question">${question}</p>
-        ${entry.field}
+        ${screen.notices} ${entry.label} ${entry.field}
         <div class="amount-pay-remainder" data-amount-remainder>
           <span>${t("bill_pay.amount_remainder")}</span>
           <strong

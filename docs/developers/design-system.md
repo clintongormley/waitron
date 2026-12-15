@@ -777,7 +777,7 @@ For an emailed code on the till, adopt `emailCodeDotsStyles` and pass the digits
 and any refusal on the line above it.
 
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
-`DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
+`DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad, unless it is centred; pass
 `wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
 that language (default: the staff's); the keys' spoken names stay in the staff's language and are
 marked with it.
@@ -2058,7 +2058,8 @@ a guest allergy warning uses the full row for its details, with Undo below. The 
 at 19 px extra bold.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
-amount field. The field uses `inputmode="none"` to keep the device
+amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
+muted line above the field, and add `centeredAmountEntryStyles`. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`
 keeps the key's resting border on touchscreens without hover. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in

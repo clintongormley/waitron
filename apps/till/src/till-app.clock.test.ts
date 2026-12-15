@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe("till clocking integration", () => {
   it.each(["clock-in", "attendance-questions"] as const)(
-    "%s keeps a compact foot bar flush with the phone edges",
+    "%s keeps a compact foot bar flush with the phone edges, Clock in's body centred in its main area and the questions' card 20 px in from each side",
     async (screen) => {
       const f = await clockApp();
       Object.assign(f.host.style, {
@@ -78,6 +78,15 @@ describe("till clocking integration", () => {
       const bar = footer.getBoundingClientRect();
       expect([bar.left, bar.right, bar.bottom]).toEqual([phone.left, phone.right, phone.bottom]);
       expect(bar.height).toBeLessThan(screen === "clock-in" ? 125 : 74);
+      if (screen === "clock-in") {
+        const main = shown()!.shadowRoot!.querySelector("main")!;
+        await vi.waitFor(() => expect(main.querySelector(".subheading")).toBeTruthy());
+        const area = main.getBoundingClientRect();
+        const top = main.firstElementChild!.getBoundingClientRect().top;
+        const bottom = main.lastElementChild!.getBoundingClientRect().bottom;
+        expect(bottom - top).toBeLessThan(area.height / 2);
+        expect(Math.abs((top + bottom) / 2 - (area.top + area.bottom) / 2)).toBeLessThanOrEqual(8);
+      }
       if (screen === "attendance-questions") {
         const card = shown()!.shadowRoot!.querySelector("article")!.getBoundingClientRect();
         expect(card.left - phone.left).toBe(20);
