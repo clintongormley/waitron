@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, expectMessageAboveButtons } from "./test-helpers.js";
 import { readDocumentPrinter, rememberDocumentPrinter } from "../document-printer-preference.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OfferedPrinter,
@@ -18,6 +19,13 @@ import type { OrderReprintDialog } from "./order-reprint-dialog.js";
 
 const errorMessage = (el: OrderReprintDialog) =>
   formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+
+const readPanel = (el: OrderReprintDialog) =>
+  el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-test=printers-read-error] [data-first-read-failed]",
+  );
+const unreachablePanel = (el: OrderReprintDialog) =>
+  el.shadowRoot!.querySelector("[data-test=printers-read-error] [data-stage=unreachable]");
 
 const row: OrderRowDto = {
   kind: "bill",
@@ -173,20 +181,70 @@ it("clears a failed load's message once the server answers again", async () => {
     api,
     row,
   });
-  await vi.waitFor(async () =>
-    expect((await errorMessage(el))?.textContent).toBe(codeMessage("connection.failed")),
-  );
-  await expectMessageAboveButtons(
-    el.shadowRoot!.querySelector("wt-dialog")!,
-    printButton(el),
-    codeMessage("connection.failed"),
-  );
+  await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
+  expect(await errorMessage(el)).toBeNull();
   getOrderPrinters.mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]);
   liveData.refresh();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
   );
+  await vi.waitFor(() => expect(readPanel(el)).toBeNull());
   expect(await errorMessage(el)).toBeNull();
+});
+
+it("shows a failed printer read as the panel at the top of the window, not beside the buttons, and Try again moves focus to the window's heading", async () => {
+  setLocale("en-GB");
+  const getOrderPrinters = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]);
+  const api = { getOrderPrinters, liveData: new LiveData() } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() =>
+    expect(readPanel(el)?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("orders.reprint.load_failed"),
+    ),
+  );
+  expect(await errorMessage(el)).toBeNull();
+  retryButton(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+  );
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await vi.waitFor(() =>
+    expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe("Reprint the receipt"),
+  );
+  expect(readPanel(el)).toBeNull();
+});
+
+it("drops a failed read when the window closes or goes back to choosing a document", async () => {
+  setLocale("en-GB");
+  const api = {
+    getOrderPrinters: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() => expect(readPanel(el)).not.toBeNull());
+  el.mode = "choose";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-combobox")?.getAttribute("name")).toBe("document");
+  expect(readPanel(el)).toBeNull();
+  el.mode = "receipt";
+  await vi.waitFor(() => expect(readPanel(el)).not.toBeNull());
+  el.row = null;
+  await el.updateComplete;
+  expect(readPanel(el)).toBeNull();
+  el.mode = "choose";
+  el.row = row;
+  await el.updateComplete;
+  expect(readPanel(el)).toBeNull();
 });
 
 it("keeps a print's connection failure when the printer list recovers", async () => {
@@ -208,7 +266,7 @@ it("keeps a print's connection failure when the printer list recovers", async ()
   );
   const alert = async () => (await errorMessage(el))?.textContent;
   liveData.refresh();
-  await vi.waitFor(async () => expect(await alert()).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(reprintOrder).toHaveBeenCalledTimes(1));
   liveData.refresh();
@@ -341,15 +399,11 @@ it("keeps Print blue while its copy is being sent, even if the printers vanish m
 
 const texts = {
   "en-GB": {
-    loading: "Loading printers…",
     none: "No printer is available for this document",
-    retry: "Try again",
     refresh: "Refresh printers",
   },
   "es-ES": {
-    loading: "Cargando impresoras…",
     none: "No hay ninguna impresora disponible para este documento",
-    retry: "Reintentar",
     refresh: "Actualizar impresoras",
   },
 } as const;
@@ -358,10 +412,13 @@ const locales = Object.keys(texts) as (keyof typeof texts)[];
 const loadingLine = (el: OrderReprintDialog) =>
   el.shadowRoot!.querySelector("[data-test=printers-loading]");
 const retryButton = (el: OrderReprintDialog) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+const refreshButton = (el: OrderReprintDialog) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=printers-retry]");
+const loadingShape = (el: OrderReprintDialog) => loadingLine(el)?.querySelector("wt-placeholder");
 
 it.each(locales)(
-  "says the printers are loading, not that there is none, while they load (%s)",
+  "draws grey shapes while the printers load, and not that there is none (%s)",
   async (locale) => {
     setLocale(locale);
     const api = {
@@ -375,8 +432,8 @@ it.each(locales)(
     await vi.waitFor(() => expect(api.getOrderPrinters).toHaveBeenCalled());
     await el.updateComplete;
     expect(el.shadowRoot!.textContent).not.toContain(texts[locale].none);
-    expect(loadingLine(el)?.getAttribute("role")).toBe("status");
-    expect(loadingLine(el)?.textContent?.trim()).toBe(texts[locale].loading);
+    await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
+    expect(loadingLine(el)?.textContent?.trim()).toBe("");
     expect(printButton(el).getAttribute("disabled")).not.toBeNull();
     expect(printButton(el).variant).toBe("secondary");
   },
@@ -430,9 +487,8 @@ it.each(locales)(
       api,
       row,
     });
-    const alert = async () => (await errorMessage(el))?.textContent;
-    await vi.waitFor(async () => expect(await alert()).toBe(codeMessage("connection.failed")));
-    await vi.waitFor(() => expect(retryButton(el)?.textContent?.trim()).toBe(texts[locale].retry));
+    await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
+    expect(retryButton(el)?.textContent?.trim()).toBe(readStateCopy(locale).retry);
     expect(el.shadowRoot!.textContent).not.toContain(texts[locale].none);
     expect(loadingLine(el)).toBeNull();
     expect(printButton(el).getAttribute("disabled")).not.toBeNull();
@@ -442,9 +498,8 @@ it.each(locales)(
       expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
     );
     expect(getOrderPrinters).toHaveBeenCalledTimes(2);
-    await el.updateComplete;
-    expect(await alert()).toBeUndefined();
-    expect(retryButton(el)).toBeNull();
+    await vi.waitFor(() => expect(readPanel(el)).toBeNull());
+    expect(await errorMessage(el)).toBeNull();
   },
 );
 
@@ -469,9 +524,13 @@ it("keeps a refused print's message when a later printer read fails", async () =
   );
   liveData.refresh();
   await vi.waitFor(() => expect(getOrderPrinters).toHaveBeenCalledTimes(2));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
   expect(await alert()).toBe(codeMessage("authorization.not_permitted"));
+  await expectMessageAboveButtons(
+    el.shadowRoot!.querySelector("wt-dialog")!,
+    printButton(el),
+    codeMessage("authorization.not_permitted"),
+  );
 });
 
 it.each(locales)(
@@ -488,19 +547,23 @@ it.each(locales)(
       api,
       row,
     });
-    const alert = async () => (await errorMessage(el))?.textContent;
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(texts[locale].none));
     liveData.refresh();
-    await vi.waitFor(async () => expect(await alert()).toBe(codeMessage("connection.failed")));
-    await vi.waitFor(() => expect(retryButton(el)?.textContent?.trim()).toBe(texts[locale].retry));
+    await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
+    expect(retryButton(el)?.textContent?.trim()).toBe(readStateCopy(locale).retry);
+    expect(refreshButton(el)).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(texts[locale].none);
     expect(printButton(el).getAttribute("disabled")).not.toBeNull();
     getOrderPrinters.mockResolvedValue([]);
     liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(texts[locale].none));
-    await el.updateComplete;
-    expect(await alert()).toBeUndefined();
-    expect(retryButton(el)?.textContent?.trim()).toBe(texts[locale].refresh);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
+        texts[locale].none,
+      ),
+    );
+    await vi.waitFor(() => expect(readPanel(el)).toBeNull());
+    expect(await errorMessage(el)).toBeNull();
+    expect(refreshButton(el)?.textContent?.trim()).toBe(texts[locale].refresh);
   },
 );
 
@@ -521,13 +584,17 @@ it("keeps a stale printer list usable after a later failed read, and offers a re
   );
   liveData.refresh();
   await vi.waitFor(() => expect(retryButton(el)).not.toBeNull());
-  expect((await errorMessage(el))?.textContent).toBe(codeMessage("connection.failed"));
-  expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1");
+  expect(unreachablePanel(el)).not.toBeNull();
+  expect(await errorMessage(el)).toBeNull();
+  const chooser = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(chooser.value).toBe("printer-1");
+  for (let at: Element | null = chooser; at; at = at.parentElement)
+    expect(getComputedStyle(at).opacity).toBe("1");
   expect(printButton(el).getAttribute("disabled")).toBeNull();
 });
 
 it.each(locales)(
-  "drops the read's failure and says the printers are loading while a retry is read (%s)",
+  "drops the read's failure and draws grey shapes while a retry is read (%s)",
   async (locale) => {
     setLocale(locale);
     const getOrderPrinters = vi.fn().mockRejectedValue({ code: "connection.failed" });
@@ -542,8 +609,8 @@ it.each(locales)(
     await vi.waitFor(() => expect(getOrderPrinters).toHaveBeenCalledTimes(2));
     await el.updateComplete;
     expect(await errorMessage(el)).toBeNull();
-    expect(loadingLine(el)?.textContent?.trim()).toBe(texts[locale].loading);
-    expect(retryButton(el)).toBeNull();
+    expect(readPanel(el)).toBeNull();
+    await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
     expect(printButton(el).getAttribute("disabled")).not.toBeNull();
   },
 );
@@ -577,7 +644,7 @@ it("keeps a print's message when Try again reads the printers again", async () =
   expect(await alert()).toBe(codeMessage("authorization.not_permitted"));
 });
 
-it("says the printers are loading, not that there is none, when Try again follows an empty list", async () => {
+it("draws grey shapes, not that there is none, when Try again follows an empty list", async () => {
   setLocale("en-GB");
   const liveData = new LiveData();
   const getOrderPrinters = vi
@@ -596,7 +663,7 @@ it("says the printers are loading, not that there is none, when Try again follow
   retryButton(el)!.click();
   await vi.waitFor(() => expect(getOrderPrinters).toHaveBeenCalledTimes(3));
   await el.updateComplete;
-  expect(loadingLine(el)?.textContent?.trim()).toBe(texts["en-GB"].loading);
+  await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
   expect(el.shadowRoot!.textContent).not.toContain(texts["en-GB"].none);
 });
 
@@ -619,12 +686,12 @@ it("keeps the earlier printer usable when Try again fails too", async () => {
   await vi.waitFor(() => expect(retryButton(el)).not.toBeNull());
   retryButton(el)!.click();
   await vi.waitFor(() => expect(getOrderPrinters).toHaveBeenCalledTimes(3));
-  await vi.waitFor(() => expect(retryButton(el)).not.toBeNull());
+  await vi.waitFor(() => expect(unreachablePanel(el)).not.toBeNull());
   expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1");
   expect(printButton(el).getAttribute("disabled")).toBeNull();
 });
 
-it("says the printers are loading, not that there is none, when reopened after an empty list", async () => {
+it("draws grey shapes, not that there is none, when reopened after an empty list", async () => {
   setLocale("en-GB");
   const getOrderPrinters = vi.fn().mockResolvedValueOnce([]);
   const api = { getOrderPrinters, liveData: new LiveData() } as unknown as DashboardApi;
@@ -639,7 +706,7 @@ it("says the printers are loading, not that there is none, when reopened after a
   el.row = row;
   await vi.waitFor(() => expect(getOrderPrinters).toHaveBeenCalledTimes(2));
   await el.updateComplete;
-  expect(loadingLine(el)?.textContent?.trim()).toBe(texts["en-GB"].loading);
+  await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
   expect(el.shadowRoot!.textContent).not.toContain(texts["en-GB"].none);
 });
 
@@ -1219,7 +1286,8 @@ describe("printing a full invoice", () => {
     });
     const el = await openInvoice(api);
     await vi.waitFor(() => expect(retryButton(el)).not.toBeNull());
-    expect((await errorMessage(el))?.textContent).toBe(codeMessage("connection.failed"));
+    expect(unreachablePanel(el)).not.toBeNull();
+    expect(await errorMessage(el)).toBeNull();
     api.getOrder.mockResolvedValue(invoiceDetail([BAR_PRINTER], null));
     retryButton(el)!.click();
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("printer-1"));

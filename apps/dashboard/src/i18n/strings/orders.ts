@@ -107,7 +107,7 @@ export const catalanOrders = {
   "orders.reprint.numbered_bill": "Compte núm. {number}, factura {invoice}",
   "orders.reprint.printer": "Impressora",
   "orders.reprint.no_printers": "No hi ha cap impressora disponible per a aquest document",
-  "orders.reprint.loading": "S’estan carregant les impressores…",
+  "orders.reprint.load_failed": "No s’han pogut carregar les impressores.",
   "orders.reprint.refresh": "Actualitza les impressores",
   "orders.reprint.print": "Imprimeix una còpia",
   "orders.reprint.sent": "Còpia enviada a {printer}",
