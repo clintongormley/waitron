@@ -256,6 +256,8 @@ export class StaffList extends LitElement {
         .readError=${this.readError}
         loadingMessage=${t("staff.loading")}
         noMatchesMessage=${tableNoMatches()}
+        filterSearchPlaceholder=${t("categories.combobox_search")}
+        filterNoResultsLabel=${t("categories.combobox_no_results")}
         aria-label=${t("staff.title")}
         viewKey="waitron.staff.table"
         customiseColumnsLabel=${t("table.customise_columns")}
