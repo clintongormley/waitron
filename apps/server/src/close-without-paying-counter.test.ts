@@ -8,6 +8,8 @@ import {
 } from "@waitron/adjustments";
 import {
   adjustments,
+  devices,
+  invoiceDeliveries,
   orderDrafts,
   printJobs,
   ticketItems,
@@ -276,6 +278,38 @@ describe("a table's bill moved to the Counter, the Soup served", () => {
     expect(await departureOf(billId)).toMatchObject([
       { partyId: null, amount: 600, reason: LEFT_WITHOUT_PAYING_REASON.names.es },
     ]);
+  });
+
+  it.each([
+    ["prints its receipt once on the till", true],
+    ["lists its receipt once as not delivered, on a till with no receipt printer", false],
+  ])("%s, the same request sent twice", async (_, hasPrinter) => {
+    const till = eq(devices.id, venue.cfg.origin.deviceId!);
+    const [{ receiptPrinterId }] = (await venue.db.select().from(devices).where(till)) as [
+      typeof devices.$inferSelect,
+    ];
+    expect(receiptPrinterId).not.toBeNull();
+    if (!hasPrinter) {
+      onTestFinished(async () => {
+        await venue.db.update(devices).set({ receiptPrinterId }).where(till);
+      });
+      await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
+    }
+    const billId = await movedToCounter(false);
+    const request = await counterRequest(billId);
+
+    const { filed } = await closed(billId, request);
+    expect((await closed(billId, request)).filed).toEqual([]);
+
+    const { saleId } = filed[0]!;
+    expect(
+      await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId)),
+    ).toMatchObject(
+      hasPrinter ? [{ printerId: receiptPrinterId, kind: "document", receiptCopy: false }] : [],
+    );
+    expect(
+      await venue.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, saleId)),
+    ).toMatchObject(hasPrinter ? [] : [{ medium: "receipt", status: "failed" }]);
   });
 
   it("printed: files one R5 for the served dish", async () => {
