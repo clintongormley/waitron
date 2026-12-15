@@ -109,9 +109,8 @@ export function dishLineParts(
   name: string,
 ) {
   const unit = line.soldInEach ? "" : unitText(line.unitName);
-  const quantity = withUnit(line.quantity, unit);
   return {
-    quantity: unit === "" ? formatQuantityName(quantity, "").trimEnd() : quantity,
+    quantity: formatQuantityName(quantityText(line.quantity), "", unit).trimEnd(),
     name,
     unit: unit !== "",
   };

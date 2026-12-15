@@ -33,7 +33,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-list.js";
-import { readOrderDetail } from "./orders-detail.js";
+import { readOrderDetail, type OrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
@@ -60,7 +60,7 @@ async function orderDetail(id: string) {
     `/management-api/orders/${id}`,
   );
   expect(answer.status).toBe(200);
-  return answer.json;
+  return answer.json as Record<string, unknown> & Pick<OrderDetail, "lines">;
 }
 const rowOf = async (id: string) => (await orderDetail(id)).row as Row;
 async function list(
@@ -154,29 +154,26 @@ describe("each status, from the product's own write paths", () => {
 
   it("shows a measured bill line's saved unit and omits the unit of whole portions", async () => {
     const id = await parked(venue, "Small beer", "Tarta");
+    const saved = [
+      { unitName: { es: "bot" }, countAsPortions: true, quantity: 1000 },
+      { unitName: { es: "kg" }, countAsPortions: false, quantity: 350 },
+    ];
     await inTx(venue, async (tx) => {
-      await tx
-        .update(workingOrderLines)
-        .set({ unitName: { es: "bot" }, soldInEach: false, countAsPortions: true })
-        .where(and(eq(workingOrderLines.workingOrderId, id), eq(workingOrderLines.lineNo, 1)));
-      await tx
-        .update(workingOrderLines)
-        .set({
-          unitName: { es: "kg" },
-          unitPrecision: 3,
-          soldInEach: false,
-          countAsPortions: false,
-          quantity: 350,
-        })
-        .where(and(eq(workingOrderLines.workingOrderId, id), eq(workingOrderLines.lineNo, 2)));
+      for (const [index, unit] of saved.entries()) {
+        await tx
+          .update(workingOrderLines)
+          .set({ ...unit, soldInEach: false })
+          .where(
+            and(eq(workingOrderLines.workingOrderId, id), eq(workingOrderLines.lineNo, index + 1)),
+          );
+      }
     });
 
     const { lines } = await orderDetail(id);
-    expect(lines).toMatchObject([
-      { quantity: "1.000" },
-      { quantity: "0.350", unitName: { es: "kg" } },
+    expect(lines.map(({ quantity, unitName }) => [quantity, unitName])).toEqual([
+      ["1.000", undefined],
+      ["0.350", { es: "kg" }],
     ]);
-    expect(lines[0]).not.toHaveProperty("unitName");
   });
 
   it("shows portions with identical recorded wording together even when the option lists differ", async () => {

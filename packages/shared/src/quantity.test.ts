@@ -43,4 +43,5 @@ it("joins a formatted quantity and its name through the public formatter", () =>
   expect(shared).toHaveProperty("formatQuantityName", expect.any(Function));
   expect(shared.formatQuantityName("2", "Croquette")).toBe("2 × Croquette");
   expect(shared.formatQuantityName("1 000", "Croquettes")).toBe("1 000 × Croquettes");
+  expect(shared.formatQuantityName("0,35", "Fish", "kg")).toBe("0,35 kg Fish");
 });

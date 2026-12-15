@@ -61,7 +61,7 @@ const itemLabel = (line: OrderDetailDto["lines"][number]) => {
     currentLocale(),
     currentContentLanguages().defaultLanguage,
   );
-  return unit === "" ? formatQuantityName(amount, name) : `${amount} ${unit} ${name}`;
+  return formatQuantityName(amount, name, unit);
 };
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&

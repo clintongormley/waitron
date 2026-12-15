@@ -1,7 +1,7 @@
 import { decimal, divideDecimal, multiplyDecimal } from "./money.js";
 
-export function formatQuantityName(amount: string, name: string): string {
-  return `${amount} × ${name}`;
+export function formatQuantityName(amount: string, name: string, unit = ""): string {
+  return `${amount} ${unit === "" ? "×" : unit} ${name}`;
 }
 
 /** The most portions of one dish a send or a raise on a table's bill adds at once. */
