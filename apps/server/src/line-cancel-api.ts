@@ -262,6 +262,7 @@ export function mountLineCancelApi(
     admission: deps.admission,
     clock: deps.clock,
     log,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
   const cancellationPaths = [
     "/api/parties/:id/lines/:lineId/cancellation",

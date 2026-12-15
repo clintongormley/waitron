@@ -95,6 +95,7 @@ export function mountCopiedBillAnswerApi(
         clock: deps.clock,
         admission: deps.admission,
         log,
+        invoiceEmailAvailable: deps.invoiceEmailAvailable,
       };
       const result = await withIssuanceTransaction(
         deps.db,

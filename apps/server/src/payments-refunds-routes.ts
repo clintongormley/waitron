@@ -61,6 +61,7 @@ export function mountPaymentsRefundRoutes(
     cfg: deps.cfg,
     clock: deps.clock,
     attendance: deps.attendance,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
     refundProviderFor: refundProvidersOf({ simulator: deps.simulator, pool: deps.pool }),
     clockUnconfirmed: deps.clockUnconfirmed,
   };

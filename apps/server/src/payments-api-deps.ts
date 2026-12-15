@@ -1,5 +1,5 @@
 import type { KeyRing } from "@waitron/credentials";
-import type { Database, DeploymentEnvironment } from "@waitron/db";
+import type { Database, DeploymentEnvironment, Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import type { PinThrottle, Permission } from "@waitron/identity";
 import type { CardProviderContribution, PaymentProvider } from "@waitron/payments";
@@ -35,6 +35,8 @@ export interface PaymentsApiDeps {
   /** The start clock gate, read by `clockStopsRefund` when the dashboard's refund resolutions check
    * again after a provider wait; unset, that check ignores it; a live boot always supplies it. */
   clockUnconfirmed?: () => boolean;
+  /** Whether this box can send invoice email now; absent, it cannot. */
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 export const PAYMENTS_MANAGE: Permission = "hardware.manage";
 export const STUCK_REFUND_LIST: readonly Permission[] = [PAYMENTS_MANAGE, "sale.refund"];

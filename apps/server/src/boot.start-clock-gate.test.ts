@@ -22,6 +22,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { StartedServer } from "./boot.js";
 import type { BoxHostClient } from "./box-host-client.js";
+import type { cardFollowUpJob } from "./card-follow-up.js";
 import type { clockCorrection } from "./clock-correction.js";
 import type { ClockWatch } from "./clock-watch.js";
 import type { StartClockState } from "./start-clock-check.js";
@@ -102,7 +103,30 @@ const mounted = vi.hoisted(() => ({
   payments: undefined as (() => boolean) | undefined,
   /** The gate on the trading context boot handed `mountTillApi`, which opening a bill reads. */
   tillContext: undefined as (() => boolean) | undefined,
+  /** The invoice email check boot handed each path that can close a reopened bill. */
+  email: {} as { till?: unknown; payments?: unknown; cardPass?: unknown },
+  cardFollowUp: undefined as Parameters<typeof cardFollowUpJob>[0] | undefined,
 }));
+vi.mock("./bill-payments-loop.js", async (original) => {
+  const actual = await original<typeof import("./bill-payments-loop.js")>();
+  return {
+    ...actual,
+    settlePendingBillPayments: (...args: Parameters<typeof actual.settlePendingBillPayments>) => {
+      mounted.email.cardPass = args[0].invoiceEmailAvailable;
+      return actual.settlePendingBillPayments(...args);
+    },
+  };
+});
+vi.mock("./card-follow-up.js", async (original) => {
+  const actual = await original<typeof import("./card-follow-up.js")>();
+  return {
+    ...actual,
+    cardFollowUpJob: (...args: Parameters<typeof actual.cardFollowUpJob>) => {
+      mounted.cardFollowUp = args[0];
+      return actual.cardFollowUpJob(...args);
+    },
+  };
+});
 vi.mock("./till-api.js", async (original) => {
   const actual = await original<typeof import("./till-api.js")>();
   return {
@@ -111,6 +135,7 @@ vi.mock("./till-api.js", async (original) => {
       mounted.till = args[1].clockUnconfirmed;
       mounted.tillClock = args[1].clock;
       mounted.tillContext = args[1].cfg.clockUnconfirmed;
+      mounted.email.till = args[1].invoiceEmailAvailable;
       actual.mountTillApi(...args);
     },
   };
@@ -131,6 +156,7 @@ vi.mock("./payments-api.js", async (original) => {
     ...actual,
     mountPaymentsApi: (...args: Parameters<typeof actual.mountPaymentsApi>) => {
       mounted.payments = args[1].clockUnconfirmed;
+      mounted.email.payments = args[1].invoiceEmailAvailable;
       actual.mountPaymentsApi(...args);
     },
   };
@@ -334,6 +360,17 @@ describe("the start clock gate as boot wires it", () => {
     });
 
     expect(seen).toEqual({ waiting: [true, true], confirmed: [false, false] });
+  });
+
+  it("hands the card-payment pass and the dashboard's payments the till's invoice email check, so either emails a reopened bill's corrected receipt", async () => {
+    mounted.email = {};
+    await serving(unsynchronisedHost().host, () =>
+      mounted.cardFollowUp!.settle(new AbortController().signal),
+    );
+
+    const { till } = mounted.email;
+    expect(till).toBeTypeOf("function");
+    expect(mounted.email).toEqual({ till, payments: till, cardPass: till });
   });
 
   it("hands the menu API the till's clock and the start's clock hold, which a takeaway-rate edit is dated and refused by", async () => {

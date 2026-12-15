@@ -109,6 +109,7 @@ export function mountCancelItemsApi(
     admission: deps.admission,
     clock: deps.clock,
     log,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
   app.post("/api/parties/:id/cancel-items", (c) =>
     runBodyLines(c, log, async () => {
