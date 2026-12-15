@@ -1527,7 +1527,7 @@ test.each(["Escape", "open"] as const)(
   },
 );
 
-type WithOpener = Openable & { opener: HTMLElement | null };
+type WithOpener = Openable & Pick<WtDialog, "opener" | "beforeClose">;
 
 /** In the tab order, yet takes no focus: its focus goes to its first control, which is disabled. */
 customElements.define(
@@ -1637,6 +1637,34 @@ test.each(closings)(
     el.opener = opener;
     await openAndClose(el, target, how);
     expect(deepActiveElement()).toBe(target);
+  },
+);
+
+test.each([
+  ["a click", false],
+  ["the keyboard", true],
+] as const)(
+  "opened by %s and closed by Escape once its page agrees, hands focus back to its button, focus ring drawn: %s",
+  async (how, ring) => {
+    // The second of two, since a window that cannot hand focus back looks for the first near it.
+    const { el, nearby: opener } = await scene();
+    el.beforeClose = async () => true;
+    opener.addEventListener("click", () => (el.open = true));
+    if (how === "a click") await userEvent.click(opener);
+    else {
+      opener.focus();
+      await userEvent.keyboard("{Enter}");
+    }
+    await el.updateComplete;
+    expect(deepActiveElement()).toBe(el.querySelector("button"));
+    const closed = new Promise((resolve) =>
+      el.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await closed;
+    expect(deepActiveElement()).toBe(opener);
+    expect(opener.matches(":focus-visible")).toBe(ring);
+    expect(nativeOf(el).inert).toBe(false);
   },
 );
 

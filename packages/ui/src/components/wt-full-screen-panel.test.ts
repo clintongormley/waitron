@@ -255,7 +255,10 @@ test("makes the payment details reachable by Tab when a resize brings in scrolli
   await vi.waitFor(() => expect(body.hasAttribute("tabindex")).toBe(false));
 });
 
-async function risingInWindow(beforeClose?: () => Promise<boolean>) {
+async function risingInWindow(
+  beforeClose?: () => Promise<boolean>,
+  beforeOpening?: (behind: HTMLButtonElement) => void,
+) {
   const dialog = (await mount(
     `<wt-dialog heading="Clock out" style="${SLOW_SHEET}"><wt-full-screen-panel rising body-label="Clock out"><button>Done</button></wt-full-screen-panel></wt-dialog>`,
   )) as WtDialog;
@@ -263,6 +266,7 @@ async function risingInWindow(beforeClose?: () => Promise<boolean>) {
   const behind = document.createElement("button");
   behind.style.cssText = "position: fixed; inset: 0; width: 100%";
   host.prepend(behind);
+  beforeOpening?.(behind);
   dialog.open = true;
   await dialog.updateComplete;
   const native = dialog.shadowRoot!.querySelector("dialog")!;
@@ -307,6 +311,107 @@ test.each([
     }
   },
 );
+
+test.each([
+  ["no question first", undefined],
+  ["a page that agrees", async () => true],
+])(
+  "a rising panel's window closed by Escape (%s) has handed focus back to its button while it still slides",
+  async (_, beforeClose) => {
+    await commands.emulateReducedMotion("no-preference");
+    try {
+      const { dialog, native, panel, behind } = await risingInWindow(beforeClose, (button) => {
+        button.before(document.createElement("button"));
+        button.focus();
+      });
+      expect(document.activeElement).not.toBe(behind);
+      const closes = vi.fn();
+      dialog.addEventListener("wt-close", closes);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(closes).toHaveBeenCalledOnce());
+      expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
+      expect(document.activeElement).toBe(behind);
+      await endSlide(native, panel);
+      expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
+      expect(document.activeElement).toBe(behind);
+    } finally {
+      await commands.emulateReducedMotion(null);
+    }
+  },
+);
+
+test("a rising panel's window its page takes out on Escape slides away leaving focus for the page to place", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const { dialog, native } = await risingInWindow(
+      async () => {
+        void host.querySelector<WtDialog>("wt-dialog")!.slideAway();
+        return false;
+      },
+      (button) => button.focus(),
+    );
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
+    expect(document.activeElement).toBe(document.body);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
+
+test("a rising panel's window its page takes out after Escape, under a newer window, leaves focus in the newer window", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    let refuse!: (allow: boolean) => void;
+    const { dialog, native } = await risingInWindow(
+      () => new Promise<boolean>((resolve) => (refuse = resolve)),
+      (button) => button.focus(),
+    );
+    await userEvent.keyboard("{Escape}");
+    const newer = document.createElement("wt-dialog");
+    newer.innerHTML = "<input autofocus>";
+    host.append(newer);
+    newer.open = true;
+    await newer.updateComplete;
+    const field = newer.querySelector("input");
+    expect(document.activeElement).toBe(field);
+    void dialog.slideAway();
+    refuse(false);
+    await dialog.updateComplete;
+    expect([dialog.open, native.matches(":popover-open"), native.inert]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(document.activeElement).toBe(field);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
+
+test("a rising panel's window taken off the page as Escape hands focus back reports one close, and takes focus when put back and reopened", async () => {
+  await commands.emulateReducedMotion("no-preference");
+  try {
+    const { dialog, native, behind } = await risingInWindow(undefined, (button) => button.focus());
+    behind.addEventListener("focus", () => dialog.remove(), { once: true });
+    const closes = vi.fn();
+    dialog.addEventListener("wt-close", closes);
+    const closed = nativeCloseOf(native);
+    await userEvent.keyboard("{Escape}");
+    await closed;
+    await dialog.updateComplete;
+    expect(dialog.isConnected).toBe(false);
+    expect(closes).toHaveBeenCalledOnce();
+    host.append(dialog);
+    dialog.open = true;
+    await dialog.updateComplete;
+    expect([native.matches(":modal"), native.inert]).toEqual([true, false]);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(closes).toHaveBeenCalledOnce();
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
+});
 
 test("a rising panel's window its page takes out on Escape reports no close, though its native close lands once it is off the page", async () => {
   await commands.emulateReducedMotion("no-preference");

@@ -1,6 +1,7 @@
 import { css } from "lit";
 import { endLeaving, layerGone, layerLeaving, leaveLayer } from "../leaving-layer.js";
 import type { EscapeMark } from "./escape-mark.js";
+import type { WtDialog } from "./wt-dialog.js";
 
 /** Where the page sends a sheet that Escape closes (`WtDialog.slideAway`); the frost fades over
  * whatever fade in its page gives it. */
@@ -27,9 +28,9 @@ export function dialogSheet(host: HTMLElement, dialog: HTMLDialogElement): HTMLE
 }
 
 /** The work of `WtDialog.slideAway`: `takeOut` runs just before `dialog` closes, and `closed` in a
- * microtask after. */
+ * microtask after, unless closing took the window off the page: its native `close` event reports it. */
 export function slideDialogAway(
-  host: HTMLElement,
+  host: WtDialog,
   dialog: HTMLDialogElement | null,
   escaped: EscapeMark,
   takeOut: () => void,
@@ -38,10 +39,18 @@ export function slideDialogAway(
   if (dialog && layerLeaving(dialog)) return layerGone(dialog);
   if (!escaped.on || !dialog?.open) return undefined;
   escaped.set(false);
+  const takenOut = host.open;
   takeOut();
   dialog.close();
+  // Closing hands focus back, and a focus handler may have taken the window off the page.
+  if (!dialog.isConnected) return undefined;
   dialog.popover = "manual";
+  // Showing a dialog takes focus into it, from where closing it has just put it, unless it is inert.
+  // A page taking its window out places focus itself: there focus goes in and is dropped as it leaves,
+  // or stays in a newer modal window.
+  dialog.inert = !takenOut;
   dialog.showPopover();
+  dialog.inert = false;
   queueMicrotask(closed);
   const sheet = dialogSheet(host, dialog);
   // Shown again, it would start its slide in afresh, from below.
