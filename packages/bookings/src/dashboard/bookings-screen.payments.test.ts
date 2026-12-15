@@ -97,17 +97,18 @@ describe("a booking's payments", () => {
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
   });
 
-  it("opens Record for the booked guest and Email for the chosen payment of a seated guest", async () => {
+  it("opens Record and emails the chosen payment from the phone list", async () => {
+    const api = stubApi([
+      ACME,
+      {
+        ...ACME,
+        id: "bk-seated",
+        status: "seated",
+        payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
+      },
+    ]);
     const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: stubApi([
-        ACME,
-        {
-          ...ACME,
-          id: "bk-seated",
-          status: "seated",
-          payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
-        },
-      ]),
+      api,
     });
     host.style.inlineSize = "390px";
     const root = el.shadowRoot!;
@@ -138,6 +139,14 @@ describe("a booking's payments", () => {
     const email = root.querySelector("wt-invoice-email-dialog")!;
     expect(email.open).toBe(true);
     expect(email.labels.heading).toBe("Email Receipt S/118");
+    email.send!("accounts@acme.example");
+    await flush(el);
+    expect(api.emailBookingPayment).toHaveBeenCalledExactlyOnceWith(
+      "bk-seated",
+      "sale-s118",
+      "accounts@acme.example",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
   });
 
   it("records a payment on a booked booking through its route and reads the list again", async () => {
