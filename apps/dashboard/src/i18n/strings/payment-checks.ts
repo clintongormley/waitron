@@ -48,6 +48,7 @@ export const catalanPaymentChecks = {
   "payments.backup.ambiguous": "Diverses coincidències possibles, comprova-ho a SumUp",
   "payments.backup.unmatched": "Cap registre coincideix, comprova-ho a SumUp",
   "payments.backup.empty": "No hi ha pagaments en aquesta comparació.",
+  "payments.backup.load_failed": "No s’ha pogut carregar la comparació de SumUp.",
   "payments.backup.retry": "Actualitza la comparació",
   "payments.backup.recorded": "Pagament registrat",
   "payments.backup.order": "Comanda",
