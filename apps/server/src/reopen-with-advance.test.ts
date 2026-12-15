@@ -49,6 +49,7 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -719,6 +720,51 @@ describe("Reopen bill on a printed bill with an advance", () => {
           .where(inArray(billPayments.id, [paymentId])),
       ),
     ).toEqual([{ bill: x }]);
+  });
+});
+
+describe("an open bill whose card advance has a refund still pending at the provider", () => {
+  /** Writes a €5.00 refund of the advance through its tender, pending at the provider. */
+  async function pendingAdvanceRefund(advanceId: string, paymentId: string) {
+    const [tender] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+    await inTx(venue(), (tx) =>
+      tx.insert(refunds).values({
+        saleId: advanceId,
+        tenderId: tender!.id,
+        ...billRefundFields(tx, venue().cfg.nodeId, paymentId),
+        submissionId: randomUUID(),
+        fingerprint: "pending advance refund",
+        appliedAmount: 500,
+        reason: "error",
+        authorizedBy: venue().adminId,
+        requestedBy: venue().adminId,
+        source: venue().cfg.origin.source,
+        deviceId: venue().cfg.origin.deviceId,
+        state: "pending",
+      }),
+    );
+  }
+
+  it("refuses a line edit and a cash payment with bill.refund_in_progress", async () => {
+    const x = await seated("Grill for two", "Salad");
+    const { paymentId, advanceId } = await cardAdvance(x);
+    await pendingAdvanceRefund(advanceId, paymentId);
+    expect(await statusOf(venue(), x)).toBe("open");
+    const refused = {
+      status: 409,
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: x } },
+    };
+
+    const edited = await cancelItemHttp(venue().db, venue().app, venue().cookie, x, 2);
+    const paid = await cash(x, "5.00");
+
+    expect({
+      edited: { status: edited.status, json: edited.json },
+      paid: { status: paid.status, json: paid.json },
+    }).toEqual({ edited: refused, paid: refused });
+    expect(await paymentRows(venue(), x)).toHaveLength(1);
   });
 });
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { billPayments, tenders } from "@waitron/db";
+import { billAdvances, billPayments, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -46,7 +46,8 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { pay, refund, settledCardBill, reopenedWithDiscount } = settledBillSteps(venue);
+const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
+  settledBillSteps(venue);
 const { seated, advance } = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -94,6 +95,14 @@ async function sendFlan(partyId: string, billId: string) {
     ),
   );
 }
+
+/** Keep as tip, as a till showing the bill paid `overpaid` over its total asks to keep it all. */
+const keepAsTip = (billId: string, overpaid: string, tip: string) =>
+  send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
+    submissionId: randomUUID(),
+    overpaid,
+    tip,
+  });
 
 describe("the money on a reopened bill", () => {
   it("owes €6.50 once a €6.50 dish is added to a €30 bill paid by card", async () => {
@@ -200,6 +209,69 @@ describe("the money on a reopened bill", () => {
     const read = await partyBillOf(partyId, tabId);
     expect(read).toMatchObject({ total: "20.50", outstanding: "0.00" });
     expect(read).not.toHaveProperty("overpaid");
+  });
+
+  it("takes €6.50 in cash for a dish added after €9.50 was taken off and given back to the card", async () => {
+    const { partyId, tabId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    const given = await refund(tabId, cardId, "9.50", { overpaid: true });
+    expect(given.json).toMatchObject({ refund: { state: "completed" } });
+    await sendFlan(partyId, tabId);
+
+    const cashId = await pay(tabId, "cash", "6.50");
+
+    const [row] = await inTx(venue(), (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, cashId)),
+    );
+    expect(row).toMatchObject({ state: "received", applied: 650 });
+    expect(await moneyOf(tabId)).toEqual({ due: 2700, kept: 2700, owed: 0 });
+  });
+
+  it("keeps as a tip only the €4.50 really overpaid after €5 went back to the first card", async () => {
+    const { partyId, tabId, cardId } = await settledCardBill();
+    ok(await reopenInPlace(venue(), tabId));
+    await sendFlan(partyId, tabId);
+    const secondCard = await pay(tabId, "card", "6.50");
+    ok(await discountDish(tabId, "Octopus", "9.50"));
+    const given = await refund(tabId, cardId, "5.00");
+    expect(given.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await moneyOf(tabId)).toEqual({ due: 2700, kept: 3150, owed: -450 });
+
+    expect(await keepAsTip(tabId, "9.50", "9.50")).toEqual({
+      status: 409,
+      json: {
+        code: "bill.overpaid_changed",
+        params: { workingOrderId: tabId, overpaid: "4.50" },
+      },
+    });
+    const kept = await keepAsTip(tabId, "4.50", "4.50");
+
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    const [row] = await inTx(venue(), (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, secondCard)),
+    );
+    expect(row).toMatchObject({ applied: 200, tip: 450 });
+    expect(await moneyOf(tabId)).toEqual({ due: 2700, kept: 2700, owed: 0 });
+  });
+
+  it("refuses refunding the €20 advance taken off it, as taken off its receipt", async () => {
+    const billId = await seated("Grill for two");
+    const advanceId = await advance(billId, "20.00");
+    await pay(billId, "card", "52.00");
+    ok(await reopenInPlace(venue(), billId));
+    const [{ paymentId }] = await inTx(venue(), (tx) =>
+      tx
+        .select({ paymentId: billAdvances.billPaymentId })
+        .from(billAdvances)
+        .where(eq(billAdvances.advanceSaleId, advanceId)),
+    );
+
+    const refused = await refund(billId, paymentId!, "20.00");
+
+    expect(refused).toMatchObject({
+      status: 409,
+      json: { code: "advance.taken_off_final_invoice", params: { saleId: advanceId } },
+    });
   });
 
   it("answers nothing for a bill with no sale", async () => {
