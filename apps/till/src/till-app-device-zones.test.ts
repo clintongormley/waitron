@@ -908,12 +908,14 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
         zoneId: "shop",
       },
     ]);
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
     const markCollected = vi.fn(async () => listCounterWaiting.mockResolvedValue([sent]));
     const { el } = await mount(selection(["room", "bar", "shop"], "room"), {
       listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
       readLiveEvents: stream.read,
       listCounterWaiting,
       markCollected,
+      parkOrder,
       retrievePlacedOrder,
     });
     await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
@@ -994,11 +996,9 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     expect(page.getByRole("button", { name: "Send", exact: true }).query()).toBeNull();
     const back = page.getByRole("button", { name: "Bar", exact: true });
     await back.click();
-    await chooseUnsaved(el, "keep");
-    expect(basket.store.lines).toHaveLength(1);
-    await back.click();
-    await chooseUnsaved(el, "discard");
     await expect.element(page.getByRole("button", { name: "New order" })).toBeVisible();
+    expect(parkOrder).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBeFalsy();
     expect(basket.store.lines).toHaveLength(0);
     expect(shell(el).selectedCounterZoneId).toBe("bar");
   } finally {
@@ -1147,7 +1147,7 @@ const parkedOrder: HeldOrderSummary = {
   openedAt: "2026-11-27T09:00:00.000Z",
 };
 
-it.each(["name", "price"])(
+it.each(["number", "price"])(
   "retrieves a parked order from Counter by tapping its %s once",
   async (target) => {
     const retrieveWorkingOrder = vi.fn().mockResolvedValue({
@@ -1167,7 +1167,7 @@ it.each(["name", "price"])(
       listWorkingOrders: vi.fn().mockResolvedValue([parkedOrder]),
       retrieveWorkingOrder,
     });
-    const row = page.getByRole("button", { name: /^No\. 51 · Parked coffee/ });
+    const row = page.getByRole("button", { name: /^No\. 51\b/ });
     await vi.waitFor(() => expect(row.query()).not.toBeNull());
     await (target === "price" ? page.getByText("€2.00", { exact: true }) : row).click();
     await vi.waitFor(() => {
@@ -1226,16 +1226,18 @@ it("shows the selected counter's sent and parked orders with no seated bills", a
       ]),
   });
 
-  await expect
-    .element(page.getByRole("button", { name: /^No\. 51 · Parked coffee/ }))
-    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^No\. 51\b/ })).toBeVisible();
   await expect.element(page.getByRole("button", { name: /^No\. 53 · Sent here/ })).toBeVisible();
   expect(
     page.getByRole("heading", { name: "Ready to hand over 1", exact: true }).query(),
   ).not.toBeNull();
   expect(page.getByRole("heading", { name: "Parked 1", exact: true }).query()).not.toBeNull();
   expect(
-    page.getByRole("button", { name: /Counter seat|Parked elsewhere|Unassigned pie/ }).query(),
+    page
+      .getByRole("button", {
+        name: /Counter seat|Parked coffee|Parked elsewhere|Unassigned pie|^No\. (52|54)\b/,
+      })
+      .query(),
   ).toBeNull();
 });
 
@@ -2316,9 +2318,7 @@ describe("a handheld's zones", () => {
           expect(
             page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).query(),
           ).toBeVisible();
-          expect(
-            page.getByRole("button", { name: /^No\. 51 · Parked coffee/ }).query(),
-          ).toBeVisible();
+          expect(page.getByRole("button", { name: /^No\. 51\b/ }).query()).toBeVisible();
         });
         expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
         expect(location.pathname).toBe("/app/tabs/counter/zone/bar");

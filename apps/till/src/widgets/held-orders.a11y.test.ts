@@ -138,7 +138,8 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
     );
     const list = page.elementLocator(el);
     expect(list.getByRole("heading", { name: /Parked 2/i }).query()).not.toBeNull();
-    expect(list.getByRole("button", { name: /No\. 5 · Ana/ }).query()).not.toBeNull();
+    expect(list.getByRole("button", { name: /No\. 5\b/ }).query()).not.toBeNull();
+    expect(list.getByRole("button", { name: /Ana/ }).query()).toBeNull();
     expect(list.getByRole("button", { name: /No\. 6/ }).query()).not.toBeNull();
     await expectNoA11yViolations(host);
   });

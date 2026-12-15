@@ -125,7 +125,7 @@ export class TillHeldOrders extends LitElement {
 
   #row(order: HeldOrderSummary): TemplateResult {
     const parked = order.sentAt == null;
-    const label = parked ? null : orderLabel(order);
+    const label = orderLabel(parked ? { ...order, label: null } : order);
     const scope = this.#scope(order, label);
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
