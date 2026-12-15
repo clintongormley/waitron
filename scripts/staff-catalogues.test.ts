@@ -2,6 +2,7 @@ import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-me
 import { expect, it } from "vitest";
 import {
   CODE_MESSAGES as dashboardCodes,
+  codeMessage as dashboardCodeMessage,
   SET_MENU_FIELDS,
   TAKEAWAY_VAT_WORDS,
   UNIT_NAME_TAKEN,
@@ -123,19 +124,25 @@ const dashboardAccountCodes = {
 };
 
 it.each([
-  [actionChoice, "comp", "Gratis (100 %)"],
-  [actionChoice, "discount_percent", "Unha porcentaxe"],
-  [actionChoice, "discount_amount", "Un importe"],
-  [kindName, "void", "Cancelación"],
-  [kindName, "comp", "Desconto"],
-  [kindTotalName, "void", "Cancelacións"],
-  [kindTotalName, "comp", "Descontos"],
-  [stageName, "beforeFiring", "Antes de enviar á cociña"],
-  [stageName, "afterFiring", "Despois de enviar á cociña"],
-  [stageName, "afterServing", "Despois de servir"],
-  [stageName, "billDiscount", "Conta enteira"],
-] as const)("resolves the Galician Adjustments label from %s for %s", (read, key, expected) => {
+  ["the free option", actionChoice, "comp", "Gratis (100 %)"],
+  ["the percentage option", actionChoice, "discount_percent", "Unha porcentaxe"],
+  ["the amount option", actionChoice, "discount_amount", "Un importe"],
+  ["the cancellation type", kindName, "void", "Cancelación"],
+  ["the discount type", kindName, "comp", "Desconto"],
+  ["the cancellations total", kindTotalName, "void", "Cancelacións"],
+  ["the discounts total", kindTotalName, "comp", "Descontos"],
+  ["the stage before firing", stageName, "beforeFiring", "Antes de enviar á cociña"],
+  ["the stage after firing", stageName, "afterFiring", "Despois de enviar á cociña"],
+  ["the stage after serving", stageName, "afterServing", "Despois de servir"],
+  ["the whole-bill discount stage", stageName, "billDiscount", "Conta enteira"],
+] as const)("resolves the Galician Adjustments label for %s", (_label, read, key, expected) => {
   expect(read(key, "gl-ES")).toBe(expected);
+});
+
+it("uses the Galician Dashboard timeout message", () => {
+  expect(dashboardCodeMessage("connection.timed_out", "gl-ES")).toBe(
+    "Waitron está a tardar demasiado en responder.",
+  );
 });
 
 const tillSignInAndShellKeys = [
