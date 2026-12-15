@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   receiptGrosses,
@@ -28,6 +28,8 @@ import {
   negateDecimal,
   saleId as brandSaleId,
   shareByWeight,
+  AppError,
+  isAppError,
   thousandthsToDecimal,
   type Decimal,
   type SaleId,
@@ -35,6 +37,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import { productKey, takeOffAdded, unusable } from "./added-rows.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
+import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 
@@ -69,6 +72,8 @@ interface ChargedRow extends Charge {
   /** In thousandths. */
   quantity: number;
   dishLineIds: string[];
+  /** In cents, what give-backs took off the row ({@link readClosed}); no change line may take it. */
+  goodwill: number;
 }
 
 /** One priced row's share that falls to one {@link Slot}. */
@@ -104,7 +109,8 @@ interface Draft {
 /**
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
- * correction of it but goodwill, which stays given. Closing files exactly this, and "nothing changed" is `changed` false.
+ * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
+ * changed" is `changed` false.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -117,7 +123,8 @@ interface Draft {
  *
  * Throws a plain `Error` for a bill not reopened, and for one whose invoice is no longer its own
  * sale, whose rows carry no dish links. Refuses `sale.correction_history_unusable` when corrections
- * took off what no row they match charged, or what `takeOffAdded` cannot take in full.
+ * took off what no row they match charged, or what `takeOffAdded` cannot take in full, and
+ * `bill.dish_holds_goodwill` when a row would be charged less than give-backs took off it.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
@@ -141,10 +148,10 @@ export async function changeSinceLastClose(
     })),
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
-  let drafts = draftsOf(slots, new Set());
+  let drafts = draftsOf(slots, new Set(), billId);
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const bare = new Set([...rates].filter((rate) => !drafts.some((draft) => draft.rate === rate)));
-  if (bare.size > 0) drafts = draftsOf(slots, bare);
+  if (bare.size > 0) drafts = draftsOf(slots, bare, billId);
   const split = [
     ...vatBreakdown,
     // Core wants a group at every rate a line holds, though its lines there come to nothing.
@@ -172,6 +179,33 @@ export async function changeSinceLastClose(
 }
 
 const ZERO = centsToDecimal(0);
+
+/**
+ * Refuses `bill.dish_holds_goodwill` when closing the reopened bill `billId` as it stands would,
+ * writing nothing: an edit that takes a dish below what was given back on it is refused when made,
+ * not at the close. Any other refusal of the close is left to the close.
+ */
+export async function refuseGoodwillGivenAway(
+  tx: Transaction,
+  deps: { clock: TrustedClock; backend: FiscalBackend },
+  cfg: TradingContext,
+  billId: string,
+): Promise<void> {
+  const [givenBack] = await tx
+    .select({ id: invoiceCorrections.correctiveSaleId })
+    .from(invoiceCorrections)
+    .innerJoin(sales, eq(sales.id, invoiceCorrections.originalSaleId))
+    .where(and(eq(sales.workingOrderId, billId), isNotNull(invoiceCorrections.correctiveSaleId)))
+    .limit(1);
+  if (givenBack === undefined) return;
+  const refused = await withWriteUndone(tx, () =>
+    changeSinceLastClose(tx, deps, cfg, billId).then(
+      () => undefined,
+      (error: unknown) => error,
+    ),
+  );
+  if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
+}
 
 /** The invoice the bill's open reopening started from: the version it names, or the one that
  * version corrects. */
@@ -202,31 +236,30 @@ async function invoiceReopened(tx: Transaction, billId: string): Promise<SaleId>
 }
 
 /** The bill as last closed: what stands of the invoice at each rate, and its rows, the advances
- * taken off left out, with what its corrections took off each and added; goodwill, a give-back
- * that named no dish, left out. */
+ * taken off left out, with what its corrections took off each and added. A give-back's correction
+ * is left out of both, and each row says what give-backs took off it. */
 async function readClosed(tx: Transaction, invoiceId: SaleId) {
   const [invoice] = await tx
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, invoiceId));
-  // The invoice is the bill's own sale (`invoiceReopened`), never a replacement. A give-back that
-  // named no dish is goodwill no line of the bill holds, so comparing the lines leaves it out and
-  // the guest keeps it.
+  // The invoice is the bill's own sale (`invoiceReopened`), never a replacement. A give-back leaves
+  // the bill charging its dishes in full, whether or not it named them, so it is not a change to
+  // charge back: the guest keeps it.
   const corrections = await tx
-    .select({ id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .select({
+      id: sales.id,
+      total: sales.total,
+      vatBreakdown: sales.vatBreakdown,
+      givenBack: sql<number>`exists (select 1 from ${invoiceCorrections}
+        where ${invoiceCorrections.correctiveSaleId} = ${sales}.id)`,
+    })
     .from(sales)
-    .where(
-      and(
-        correctivesOf(sql`${sales}`, sql`${invoiceId}`),
-        sql`not exists (select 1 from ${invoiceCorrections}
-          where ${invoiceCorrections.correctiveSaleId} = ${sales.id}
-            and ${invoiceCorrections.lineIds} is null)`,
-      ),
-    );
-  const figures = corrections.reduce(
-    (sum, correction) => restate(sum, storedFigures(correction)),
-    storedFigures(invoice!),
-  );
+    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
+  const givenBack = new Set(corrections.filter((row) => row.givenBack).map(({ id }) => id));
+  const figures = corrections
+    .filter(({ id }) => !givenBack.has(id))
+    .reduce((sum, correction) => restate(sum, storedFigures(correction)), storedFigures(invoice!));
   const saleIds = [invoiceId, ...corrections.map(({ id }) => id)];
   const rows = await tx
     .select({ line: saleLines, split: sales.vatBreakdown })
@@ -263,8 +296,12 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
         part: Math.max(line.setMenuPart ?? 0, 0),
         quantity: line.quantity,
         dishLineIds: dishLines.get(line.id) ?? [],
+        goodwill: 0,
       };
       if (line.saleId === invoiceId) receipt.set(line.id, charged);
+      // A give-back's lines each name the invoice row they take from (`correctionLinesFor`).
+      else if (givenBack.has(line.saleId))
+        receipt.get(line.correctsLineId!)!.goodwill -= charged.gross;
       else if (line.correctsLineId !== null) {
         const named = receipt.get(line.correctsLineId)!;
         named.gross += charged.gross;
@@ -349,8 +386,9 @@ function sharesOf(
 /** The change lines of `slots`: the receipt's rows charged less in their order, then added rows
  * charged less, then what is charged more or for the first time in the bill's order. A slot at one
  * of `regroup`'s rates charged the same but on rows whose base differs is taken off whole and
- * charged again. */
-function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>): Draft[] {
+ * charged again. Refuses `bill.dish_holds_goodwill` when a row would give up what give-backs took
+ * off it. */
+function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>, billId: string): Draft[] {
   const named: { lineNo: number; draft: Draft }[] = [];
   const lowered: Draft[] = [];
   const raised: { lineNo: number; draft: Draft }[] = [];
@@ -374,6 +412,8 @@ function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>): Draft[]
     const take = (entry: ChargedRow) => {
       const off = Math.min(entry.gross, gross);
       const baseOff = off === entry.gross ? entry.base : base;
+      if (off > 0 && off > entry.gross - entry.goodwill)
+        throw new AppError("bill.dish_holds_goodwill", { workingOrderId: billId });
       gross -= off;
       base -= baseOff;
       return { off, baseOff };

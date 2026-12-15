@@ -3,6 +3,7 @@ import { withRecoverableWrite, type Transaction } from "@waitron/db";
 import { AppError, diskFullIn, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { type BillFigures, readBillFigures } from "./bill-payment-rows.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
@@ -39,6 +40,8 @@ async function isSettled(tx: Transaction, billId: string): Promise<boolean> {
  * is settled and the box may file now, answering its figures read after the close. Answers no
  * figures but `figures` when it closes nothing. A domain refusal from the close undoes only the
  * close, so the payment or refund that settled the bill stands and the bill stays reopened.
+ * Refuses as {@link refuseGoodwillGivenAway} does first, unless the press moved money, which a
+ * refusal would leave unrecorded.
  */
 export async function settleReopenedBill(
   tx: Transaction,
@@ -49,10 +52,15 @@ export async function settleReopenedBill(
   options: {
     figures?: BillFigures;
     received?: string;
+    moneyMoved?: boolean;
+    unattended?: true;
     beforeClosing?: () => Promise<void>;
   },
 ): Promise<{ invoice: null; figures?: BillFigures }> {
   const notYet = { invoice: null, figures: options.figures };
+  const moneyMoved =
+    options.received !== undefined || options.moneyMoved === true || options.unattended === true;
+  if (!moneyMoved) await refuseGoodwillGivenAway(tx, deps, cfg, billId);
   if (!(await isSettled(tx, billId))) return notYet;
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.
   if (cfg.clockUnconfirmed?.() === true || clockUnusableAt(deps.backend, deps.clock.now()))
