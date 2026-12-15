@@ -676,6 +676,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
     is drawn as on Items Pay's list: the menu's name in bold with its price and no count of one,
     keeping the empty count column, then each of its dishes one step in on the page's grey, a
     covered dish with no amount and a supplement as `+€1.50`;
+  - the dishes in the Dashboard's Order details: `2 × Burger`, `0.35 kg Fish` /
+    `0,35 kg Pescado`, and a single counted dish by its name alone, `Burger`. One of a measured
+    dish keeps its amount and unit (`1 kg Hake`). The price follows the name:
+    `2 × Burger — €10.00 · Served by Ana`. Drawn by `itemLabel`
+    (`apps/dashboard/src/widgets/order-detail-dialog.ts`);
   - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
     its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
     Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
@@ -690,7 +695,9 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   ordinary set menu's bill, which show the name alone; the plain rows Items Pay's review shows
   while its prices load, which put `1` before each set menu dish; receipts and invoices
   (`0,350 kg Pescado`, an extra as `x2`); and the printed bill (A1913, #5993, #6011, #6069, #6079,
-  #6091, #6132).
+  #6091, #6132). For an invoice with no bill, Order details may show a venue's own counted unit by
+  its short name (`2 bot Wine`), because the invoice's line does not record that the unit is
+  counted (#6118).
 
   **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
   Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
@@ -730,7 +737,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; Dashboard Order details, the watcher, 15 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
@@ -832,11 +839,11 @@ file alone is in `docs/superpowers/specs/`.
 ### Refusal line
 
 - **Which look:** the place decides, not the message. Where there is a row of buttons (every form, window, sheet, sign-in step, setup or box page, and the till's order screen), a refusal is **the red line** above them. Where there is none (a list's row action, an item that no longer exists, the floor map, the kitchen boards, the Counter's list, a save refused after its window closed), it is **the floating red box**. On setup's restore pages, what the box found about the old box is drawn as the red line just under the old-box question's heading, away from the buttons, and the red line above them never repeats it (owner, 14 Dec 2026 22:59, #5995). A field's own error stays under the field (Inputs, "Error"); a wrong PIN has its own look (PIN and approval steps); content that could not load is the failed-load panel (Couldn't load); the box's own state is the notice strip, the alerts or the stop screen, never the line or the box.
-- **Words:** what failed, never what to do next; the choices left stay on screen as controls. Unknown cause: "Request unsuccessful, please try again." One exception on the till, the owner's of 12 Dec 2026 (A1945, #5670): when **Check again** has not settled a card payment, the line ends "Check again, or ask a manager to finalise the payment in the dashboard.", or "Ask a manager to finalise the payment in the dashboard." where the device cannot check again. The till never links to the dashboard for it. When the amount to pay changes while Pay is open, the line adds "The bill changed while you were paying." after any refusal it shows.
+- **Words:** what failed, never what to do next; the choices left stay on screen as controls. Unknown cause: "Request unsuccessful, please try again." One exception on the till, the owner's of 12 Dec 2026 (A1945, #5670): when **Check again** has not settled a card payment, the line ends "Check again, or ask a manager to finalise the payment in the dashboard.", or "Ask a manager to finalise the payment in the dashboard." where the device cannot check again. The till never links to the dashboard for it. When the amount to pay changes while Pay is open, the line adds "The bill changed while you were paying." after any refusal it shows. This covers refusals only: a Dashboard alert that refuses nothing keeps its instruction ("Check its date and time").
 - **The red line:** the warning sign (`dangerPanelIcon`'s triangle, `packages/ui/src/danger-panel.ts`, 20px), an 8px gap, then the sentence in bold 16px, line height 1.35, in `--wt-color-danger` in both themes, wrapping evenly; 16px below the last field or content and 12px above the buttons; the same on the till, the Dashboard, setup and the box's pages. It stays until the person's next change or press and is read out as an alert. Where the buttons are fixed to the foot of a window or screen, the content above gives up the line's height and the buttons do not move; on a full-page form the buttons move down by its height; no room is kept for it in advance. Drawn once, by `formMessage` and `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`); the box's string-rendered pages take it from their shared form styles (`apps/server/src/guide-pages.ts`).
 - **The floating red box:** pale red, the warning sign, one factual sentence ("This [item] is no longer available.", or the specific reason) and a thin ✕. It always floats, never in the page's flow: on the Dashboard just below a list's headings, where it may cover the first row, or at the top of an open editor's scrolling body; on the till above its bar, or 8px above the floor's paging dots, where that is the only foot. It stays until ✕, the next action, or its cause going away. Drawn by `wt-banner variant="floating-dismissible"` with `ListRefusalActions` (`packages/ui/src/list-refusal-actions.ts`) on the Dashboard, and `RefusalBox` (`apps/till/src/widgets/refusal-box.ts`) on the till.
 - **Not yet moved:** screens still being moved onto these looks show their old one until A2037's parts reach them (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`, "Retired", lists every look that goes). Meanwhile Switch profile's window shows its refusals as the red line above Cancel and Switch, in the smaller drawing Hardware and Pay's late-card refusal use today (red text, no warning sign), until A2037 part 1 (#6054) brings the bold line and warning sign. The window keeps a form's width (#5670) and grows by the line's height while a refusal shows (watcher, 15 Dec 2026, A2063, inside the owner's one-look rule of 13 Dec 2026).
-- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); one look per place, 13 Dec 2026, A2037 spec; the box for lists, 8 Dec 2026, and always floating, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#refusal-line)).
+- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); alerts keep their instructions, 15 Dec 2026; one look per place, 13 Dec 2026, A2037 spec; the box for lists, 8 Dec 2026, and always floating, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#refusal-line)).
 
 ### Loading
 
