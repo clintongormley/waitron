@@ -22,6 +22,8 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-color-on-danger": ["#ffffff", "#2a0705"],
   "--wt-color-danger-disabled": ["#d9928e", "#3d2828"],
   "--wt-color-on-danger-disabled": ["#ffffff", "#c09894"],
+  "--wt-color-paper": ["#ffffff", "#ffffff"],
+  "--wt-color-field-line": ["#7d8390", "#7a8291"],
   "--wt-color-field-fill": ["#edf5f8", "#24313a"],
   "--wt-color-field-underline": ["#7c9097", "#647c84"],
   "--wt-color-field-value": ["#231f20", "#eceef2"],

@@ -149,7 +149,7 @@ describe("landing app", () => {
     it("continues on the address the person opened the page on", async () => {
       const html = await pageFor("http://10.0.0.7/", "other-box-answers");
       expect(html).toContain(
-        '<a class="box-button fallback" href="https://10.0.0.7:8080">Continue',
+        '<a class="box-button secondary" href="https://10.0.0.7:8080">Continue',
       );
       expect(html).toContain("Adding a spare?");
       expect(html).toMatch(/<ul><li><a href="https:\/\/10\.0\.0\.7:8080">/);
@@ -158,14 +158,14 @@ describe("landing app", () => {
     it("sends the connection page's Continue to the address the person opened it on", async () => {
       const html = await pageFor("http://10.0.0.7/setup/connection", "other-box-answers");
       expect(html).toMatch(
-        /id="connection-continue" class="box-button fallback" href="https:\/\/10\.0\.0\.7:8080"/,
+        /id="connection-continue" class="box-button" href="https:\/\/10\.0\.0\.7:8080"/,
       );
     });
 
     it("continues on the first address when the page was opened by name, keeping the till's path", async () => {
       const html = await pageFor("http://waitron.local/setup/trust?app=app", "other-box-answers");
       expect(html).toContain(
-        '<a class="box-button fallback" href="https://192.168.1.20:8080/app/">Continue',
+        '<a class="box-button secondary" href="https://192.168.1.20:8080/app/">Continue',
       );
     });
 
@@ -182,12 +182,12 @@ describe("landing app", () => {
         });
         const first = await (await app.request("http://waitron.local/")).text();
         expect(first).toContain(
-          '<a class="box-button fallback" href="https://192.168.1.20:8080">Continue',
+          '<a class="box-button secondary" href="https://192.168.1.20:8080">Continue',
         );
         addresses = ["https://waitron.local:8080", "https://192.168.1.21:8080"];
         const second = await (await app.request("http://waitron.local/setup/trust")).text();
         expect(second).toContain(
-          '<a class="box-button fallback" href="https://192.168.1.21:8080">Continue',
+          '<a class="box-button secondary" href="https://192.168.1.21:8080">Continue',
         );
         expect(second).toMatch(/<ul><li><a href="https:\/\/192\.168\.1\.21:8080">/);
         expect(second).not.toContain("192.168.1.20");
@@ -201,7 +201,7 @@ describe("landing app", () => {
       async (state) => {
         const html = await pageFor("http://10.0.0.7/", state);
         expect(html).toContain(
-          '<a class="box-button fallback" href="https://waitron.local:8080">Continue',
+          '<a class="box-button secondary" href="https://waitron.local:8080">Continue',
         );
         expect(html).not.toContain("Adding a spare");
       },

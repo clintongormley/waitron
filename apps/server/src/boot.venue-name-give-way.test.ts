@@ -245,14 +245,14 @@ describe("a trading box and another box answering the venue's name", () => {
     const page = async (path: string) =>
       (await fetch(`http://127.0.0.1:${httpPort()}${path}`)).text();
     const trust = await page("/setup/trust");
-    expect(
-      trust.match(/<p class="continue"><a class="box-button fallback" href="([^"]*)"/)?.[1],
-    ).toBe(`http://192.168.77.10:${port}`);
+    expect(trust.match(/<p class="continue"><a class="box-button" href="([^"]*)"/)?.[1]).toBe(
+      `http://192.168.77.10:${port}`,
+    );
     // The lead for a person adding a spare is for a box in setup mode only.
     expect(trust).not.toContain("Adding a spare");
     const connection = await page("/setup/connection");
     expect(
-      connection.match(/id="connection-continue" class="box-button fallback" href="([^"]*)"/)?.[1],
+      connection.match(/id="connection-continue" class="box-button" href="([^"]*)"/)?.[1],
     ).toBe(`http://192.168.77.10:${port}`);
   }, 60_000);
 
@@ -275,12 +275,12 @@ describe("a trading box and another box answering the venue's name", () => {
       });
     const trust = await page("/setup/trust");
     expect(
-      trust.match(/<p class="continue"><a class="box-button fallback" href="([^"]*)"/)?.[1],
+      trust.match(/<p class="continue"><a class="box-button secondary" href="([^"]*)"/)?.[1],
     ).toBe(`https://192.168.77.10:${port}`);
     expect(trust).not.toContain("Adding a spare");
     const connection = await page("/setup/connection");
     expect(
-      connection.match(/id="connection-continue" class="box-button fallback" href="([^"]*)"/)?.[1],
+      connection.match(/id="connection-continue" class="box-button secondary" href="([^"]*)"/)?.[1],
     ).toBe(`https://192.168.77.10:${port}`);
   }, 60_000);
 

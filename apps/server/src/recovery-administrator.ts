@@ -198,10 +198,10 @@ export function renderEnvironmentSection(input: {
     return `${explanation}<p>${escapeHtml(shared.insecureForm)}</p>${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordError === "" ? "" : ` aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
+<p>${passwordInput(passwordError === "" ? "" : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
 ${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}
-<p><button${input.variant === undefined ? "" : ` class="${input.variant}"`} type="submit" name="choice" value="move">${escapeHtml(text.move)}</button>
-<button class="secondary" type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button></p>
+<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button>
+<button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;
 }

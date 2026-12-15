@@ -51,7 +51,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     continue: "Continue",
     insecureForm: "This choice cannot be made over HTTP.",
     passwordMissing: WAITING_PAGE_WORDS["en-GB"].carryOn.passwordMissing,
-    choiceMissing: "Choose one of the two options.",
+    choiceMissing: "No option is chosen.",
     wrongPassword:
       "This is not the administrator password of the interrupted setup. Nothing was changed.",
     forgotten:
@@ -89,7 +89,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     continue: "Continuar",
     insecureForm: "Esta elección no se puede hacer por HTTP.",
     passwordMissing: WAITING_PAGE_WORDS["es-ES"].carryOn.passwordMissing,
-    choiceMissing: "Elige una de las dos opciones.",
+    choiceMissing: "No se ha elegido ninguna opción.",
     wrongPassword:
       "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada.",
     forgotten:

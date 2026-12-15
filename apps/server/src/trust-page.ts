@@ -199,7 +199,7 @@ ${lead}<p>${words.intro(spareLead)}</p>
 ${steps}
 <section class="go"><h2>${caAvailable ? (input.previousCertificate ? 4 : 3) : 2}. ${words.open}</h2>
 <p>${words.openHelp}</p>
-<p class="continue"><a class="box-button fallback" href="${escapeHtml(httpsUrl)}">${CONNECTION_TEXT[locale].continue}</a></p>
+<p class="continue"><a class="box-button${caAvailable ? " secondary" : ""}" href="${escapeHtml(httpsUrl)}">${CONNECTION_TEXT[locale].continue}</a></p>
 <ul>${urlItems}</ul></section>
 ${qrSvg ? `<section class="qr"><h2>${words.qr}</h2><figure>${qrSvg}</figure></section>` : ""}
 <p class="note"><a href="/legal/declaration" lang="es">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,

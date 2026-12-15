@@ -572,7 +572,7 @@ describe("createSetupApp — mutations", () => {
     state.resetAt = 301_000;
     const countdown = await (await request(app, "/", undefined, "192.168.20.5")).text();
     expect(countdown).toContain("Resetting in 4:59");
-    expect(countdown).toContain('action="/network/reset/cancel"');
+    expect(countdown).toContain('action="/network/reset/cancel"><button class="secondary"');
     expect(countdown).not.toContain('action="/network/reset"');
   });
 

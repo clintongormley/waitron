@@ -155,12 +155,12 @@ it("trust page leads a spare to this box's own address only while another box an
     ).text();
   const answered = await html("other-box-answers");
   expect(answered).toContain(
-    '<a class="box-button fallback" href="https://192.168.1.5:8080">Continue',
+    '<a class="box-button secondary" href="https://192.168.1.5:8080">Continue',
   );
   expect(answered).toContain("Adding a spare?");
   const failed = await html("ask-failed");
   expect(failed).toContain(
-    '<a class="box-button fallback" href="https://waitron.local:8080">Continue',
+    '<a class="box-button secondary" href="https://waitron.local:8080">Continue',
   );
   expect(failed).not.toContain("Adding a spare");
 });
@@ -174,7 +174,7 @@ it.each([
     const app = appFor(await stateDirWithCa(), { venueNameState: () => state, notSetUp: true });
     const html = await (await app.request("https://192.168.1.5:8080/setup/connection")).text();
     expect(
-      html.match(/id="connection-continue" class="box-button fallback" href="([^"]*)"/)?.[1],
+      html.match(/id="connection-continue" class="box-button secondary" href="([^"]*)"/)?.[1],
     ).toBe(continueTo);
   },
 );

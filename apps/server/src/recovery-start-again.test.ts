@@ -331,6 +331,8 @@ describe("renderStartAgainSection", () => {
       expect(bottomOf(missing)).toBeUndefined();
 
       const noChoice = render({ locale, message: { kind: "choiceMissing" } });
+      if (locale === "en-GB") expect.soft(text.choiceMissing).toBe("No option is chosen.");
+      expect(noChoice).toMatch(/value="keep"[^>]*autofocus/);
       expect(fieldOf(noChoice, "start-again-choice-error")).toBe(escapeHtml(text.choiceMissing));
       expect(noChoice.indexOf('id="start-again-choice-error"')).toBeGreaterThan(
         noChoice.indexOf('value="move"'),

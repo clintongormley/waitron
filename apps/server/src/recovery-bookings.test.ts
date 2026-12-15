@@ -111,6 +111,7 @@ it("offers effective-On recovery alongside the environment form, in both languag
   ]) {
     const body = await (await f.request(undefined, true, locale)).text();
     expect(body).toContain(action);
+    expect.soft(body).toContain('class="danger" type="submit" name="choice" value="move"');
     expect(body).toContain('action="/recovery-api/bookings/off"');
     expect(body.indexOf('action="/recovery-api/bookings/off"')).toBeLessThan(
       body.indexOf('action="/recovery-api/retry"'),
@@ -129,6 +130,7 @@ it("offers effective-On recovery alongside the environment form, in both languag
   const refusedPage = await refused.text();
   expect(refusedPage).toContain('action="/recovery-api/environment/start-again"');
   expect(refusedPage).toContain('id="bookings-password-error"');
+  expect(refusedPage).toMatch(/id="bookings-password"[^>]*autofocus/);
   expect(refusedPage).toContain('value="keep" formnovalidate');
   expect(refusedPage).not.toContain("Some fields are not valid.");
   const environmentRefused = await f.request(

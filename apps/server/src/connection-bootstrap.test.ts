@@ -518,7 +518,7 @@ it.each([
       await app.request(`http://192.168.1.20:8080/setup/connection${query}`)
     ).text();
     expect(
-      html.match(/id="connection-continue" class="box-button fallback" href="([^"]*)"/)?.[1],
+      html.match(/id="connection-continue" class="box-button secondary" href="([^"]*)"/)?.[1],
     ).toBe(continueTo);
   },
 );

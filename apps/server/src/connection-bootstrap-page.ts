@@ -125,6 +125,7 @@ button?.addEventListener("click", async () => {
     const result = await response.json();
     if (continuing) {
       if (result.restarting !== true) throw new Error();
+      document.getElementById("connection-continue").classList.remove("secondary");
       document.getElementById("connection-continue").hidden = false;
       button.hidden = true;
       status.textContent = words.open;
@@ -150,6 +151,7 @@ button?.addEventListener("click", async () => {
     });
     document.getElementById("connection-download").hidden = false;
     document.getElementById("connection-help").hidden = false;
+    document.getElementById("connection-continue").classList.add("secondary");
     document.getElementById("connection-continue").hidden = continuationRequired;
     document.getElementById("connection-certificate").classList.toggle("secondary", continuationRequired);
     document.getElementById("connection-certificate-name").textContent = typeof result.certificateName === "string" ? result.certificateName : "";
@@ -181,7 +183,7 @@ ${repairOffered ? `<button id="connection-repair" class="box-button" type="butto
 <div id="trust-new"${hidden(status.trust === "new-required")}><h2>${words.newTrust}</h2><p>${words.newTrustHelp}</p></div>
 <div id="connection-download"${hidden(status.caAvailable)}>${input.notSetUp ? `<p class="warning-words">${escape(NOT_SET_UP_WORDS[locale])}</p>` : ""}<p id="connection-identity-unavailable"${hidden(status.trust === "new-required" && !previous)}>${labels.unavailable}</p><p><a id="connection-certificate" class="box-button${operator || (ready && !retry) ? "" : " secondary"}" href="${escape(input.caDownloadPath)}" download="waitron-ca.crt">${words.download}</a></p><p class="note">${words.downloadHelp}</p><p>${labels.current}<br /><span id="connection-certificate-name">${escape(status.certificateName ?? "")}</span> <code id="connection-fingerprint">${escape(status.fingerprint ?? "")}</code></p></div>
 <div id="connection-help"${hidden(status.caAvailable)}><h2>${words.install}</h2><p class="note">${words.managed}</p><div class="device-guides">${details}</div></div></section>
-<section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" class="box-button" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="box-button fallback" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
+<section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" class="box-button" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="box-button${status.caAvailable ? " secondary" : ""}" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
 </div>
 <p id="connection-choice-help" class="note">${words.choiceHelp}</p>
 <div id="connection-choices"><button id="connection-check" class="box-button secondary" type="button" hidden>${words.check}</button>

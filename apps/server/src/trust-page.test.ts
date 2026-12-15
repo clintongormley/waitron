@@ -287,7 +287,7 @@ describe("a page opened while another box answers waitron.local", () => {
   it("sends the button and the first link to this box's own address, keeping waitron.local after it", () => {
     const html = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
     expect(html).toContain(
-      '<a class="box-button fallback" href="https://192.168.1.50">Continue to Waitron</a>',
+      '<a class="box-button secondary" href="https://192.168.1.50">Continue to Waitron</a>',
     );
     expect(html).toContain(
       '<ul><li><a href="https://192.168.1.50">https://192.168.1.50</a></li>' +
@@ -303,7 +303,7 @@ describe("a page opened while another box answers waitron.local", () => {
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.intro(true)}</p>`);
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.openHelp}</p>`);
     expect(html).toContain(
-      `<a class="box-button fallback" href="${ownAddress}">${CONNECTION_TEXT.es.continue}</a>`,
+      `<a class="box-button secondary" href="${ownAddress}">${CONNECTION_TEXT.es.continue}</a>`,
     );
   });
 
@@ -315,7 +315,7 @@ describe("a page opened while another box answers waitron.local", () => {
       ownAddress: "https://192.168.1.50:8080",
     });
     expect(html).toContain(
-      '<a class="box-button fallback" href="https://192.168.1.50:8080/app/">Continue to Waitron</a>',
+      '<a class="box-button secondary" href="https://192.168.1.50:8080/app/">Continue to Waitron</a>',
     );
   });
 
@@ -350,7 +350,7 @@ describe("a page opened while another box answers waitron.local", () => {
   it("on a box that is set up, sends Continue to its own address without the spare's lead", () => {
     const html = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
     expect(html).toContain(
-      '<a class="box-button fallback" href="https://192.168.1.50">Continue to Waitron</a>',
+      '<a class="box-button secondary" href="https://192.168.1.50">Continue to Waitron</a>',
     );
     expect(html).not.toContain("Adding a spare");
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.en.intro(false)}</p>`);

@@ -376,6 +376,21 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
       colorScheme: "light",
     });
     await page.setContent(await (await f.request("/")).text());
+    await page.evaluate(() =>
+      document.addEventListener("submit", (event) => {
+        event.preventDefault();
+        document.title = (event.submitter as HTMLButtonElement).value;
+      }),
+    );
+    await page.locator('input[type="password"]').press("Enter");
+    expect.soft(await page.title()).toBe("keep");
+    expect
+      .soft(
+        await page
+          .locator('button[value="keep"]')
+          .evaluate((node) => getComputedStyle(node.parentElement!).gap),
+      )
+      .toBe("12px");
     const discard = page.getByRole("button", { name: "Throw this restore away" });
     const stop = page.getByRole("button", { name: "Stop" });
     expect(

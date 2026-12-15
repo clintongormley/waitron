@@ -185,7 +185,7 @@ ${error("noOtherRecovery")}`;
 <p>${emailInput("carry-on-email", view.email, invalid("email"))}</p>
 ${error("email")}<p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" required${invalid("password")}></p>
-${error("password")}${code}${choices}${bottom}<p>${actions}</p>
+${error("password")}${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
 (() => {

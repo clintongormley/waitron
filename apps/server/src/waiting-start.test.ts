@@ -1153,7 +1153,7 @@ describe("the waiting start", () => {
       expect
         .soft(shown)
         .toContain(
-          `<button class="fallback" type="submit">${escapeHtml(download.action)}</button>`,
+          `<button class="secondary" type="submit">${escapeHtml(download.action)}</button>`,
         );
       expect.soft(shown).toContain(`<label for="old-box-data-email">${escapeHtml(download.email)}`);
     });
@@ -1596,10 +1596,12 @@ describe("the waiting start", () => {
         expect(shown).toContain(
           "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
         );
-        expect(shown).toContain('<form method="post" action="/old-box-data" class="box-form">');
+        expect(shown).toContain(
+          '<form method="post" action="/old-box-data" class="box-form" novalidate>',
+        );
         expect(shown).toContain('id="old-box-data-email"');
         expect(shown).toContain('id="old-box-data-password"');
-        expect(shown).toContain(`<button class="fallback" type="submit">${words.action}</button>`);
+        expect(shown).toContain(`<button class="secondary" type="submit">${words.action}</button>`);
         expect(shown.indexOf('action="/carry-on"')).toBeGreaterThan(-1);
         expect(shown.indexOf('action="/carry-on"')).toBeLessThan(
           shown.indexOf('action="/old-box-data"'),
@@ -1860,6 +1862,11 @@ describe("the waiting start", () => {
         expect(downloadPart).toContain(kept);
         expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
 
+        const empty = await download({ email: "", password: "", returnTo: till });
+        expect(empty.status).toBe(400);
+        const emptyPage = await empty.text();
+        expect.soft(emptyPage).toMatch(/id="old-box-data-email"[^>]*autofocus/);
+        expect.soft(emptyPage).toContain('id="old-box-data-password-error"');
         const missing = await download({ email: ADMIN.email, returnTo: till });
         expect(missing.status).toBe(400);
         const missingPage = await missing.text();

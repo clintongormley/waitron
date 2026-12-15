@@ -454,10 +454,10 @@ primitive that reflects `disabled` in a narrower-than-44px host to guard this fl
 
 Use `BOX_FORM_STYLE` from `apps/server/src/guide-pages.ts` for fields and native buttons inside a
 `box-form`. For a standalone button or an anchor styled as a button, include `BOX_BUTTON_STYLE`
-and add `box-button`. Use
-`secondary` for an outlined action and `danger` for a destructive one. Use `fallback` for an
-action such as Retry or Download that takes the primary style only when the page has no other
-primary action. The forms still use native required fields and submitters.
+and add `box-button`. Leave the main action filled. Use `secondary` for an outlined action and
+`danger` for a destructive one. For example, outline Retry when Continue is the main action.
+Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
+first so Enter in a password field selects it.
 
 ### Navigation with `wt-button`
 
