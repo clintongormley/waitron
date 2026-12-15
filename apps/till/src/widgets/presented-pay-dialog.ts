@@ -651,8 +651,7 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
-      actions: html`<wt-form-actions
-          .error=${orManagerFinalises(this.#bottomMessage(), checkAgain)}
+      actions: html`<wt-form-actions .error=${orManagerFinalises(this.#bottomMessage(), checkAgain)}
           >${recoveryLink(this.shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
