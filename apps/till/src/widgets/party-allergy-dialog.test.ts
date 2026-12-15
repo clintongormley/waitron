@@ -1147,17 +1147,21 @@ describe("A931 a clash carried by an extra", () => {
 it("keeps a table dish's two guest clashes together and sends only after acknowledgement", async () => {
   const read = view("allergies");
   read.snapshot.ticks = [];
+  const [pasta, roast, special] = read.dishes;
   read.dishes = [
     {
-      ...read.dishes[0]!,
+      ...pasta!,
       allergens: {},
       extras: [{ name: "Custard", quantity: "1.000", allergens: { milk: {}, eggs: {} } }],
     },
+    { ...roast!, allergens: { eggs: {} } },
+    special!,
   ];
   const el = await mount("allergies", "send", read);
   const result = confirmations(el);
 
   await click(el, "[data-primary]");
+  await click(el, '[data-tick="1:1"]');
   await click(el, "[data-primary]");
 
   expect(result).toHaveLength(0);
@@ -1169,10 +1173,11 @@ it("keeps a table dish's two guest clashes together and sends only after acknowl
 
   await click(el, "[data-back]");
   expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]')?.selected).toBe(false);
+  expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="1:1"]')?.selected).toBe(true);
   await click(el, "[data-primary]");
   await click(el, "[data-primary]");
   expect(result).toHaveLength(1);
-  expect(result[0]!.patch.ticks).toEqual([]);
+  expect(result[0]!.patch.ticks).toEqual([{ line: special!.line, guestIndex: 1 }]);
 });
 
 it("keeps another guest's dish assigned and checks only its owner", async () => {

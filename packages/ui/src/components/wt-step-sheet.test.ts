@@ -494,6 +494,24 @@ describe("modal sheets", () => {
     expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
   });
 
+  it("keeps the footer usable when the heading Back is disabled", async () => {
+    const el = await openSheet(
+      'modal heading-back back-label="Previous step"',
+      '<button>First field</button><button slot="footer">Retry</button>',
+    );
+    const backs: Event[] = [];
+    el.addEventListener("wt-step-sheet-back", (event) => backs.push(event));
+    const previous = page.getByRole("button", { name: "Previous step" });
+    await expect.element(previous).toBeEnabled();
+    await previous.click();
+    expect(backs).toHaveLength(1);
+    el.backDisabled = true;
+    await el.updateComplete;
+    await expect.element(previous).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Retry" })).toBeEnabled();
+  });
+
   it("keeps an open form docked on a phone and centred on either side of a resize", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
