@@ -1,12 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fitSmallMap, type WtFloorMap } from "@waitron/ui";
-import { table, zone } from "../../test/party-app-fixture.js";
+import { seated, table, zone } from "../../test/party-app-fixture.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableState } from "../api/floor-api.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { floorViewChoices } from "../state/floor-view-memory.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import { floorToastStyles } from "../widgets/floor-bar-styles.js";
+import {
+  cleanupWidgets,
+  drawnLines,
+  expectNoA11yViolations,
+  mountWidget,
+  pageAt,
+  resetPage,
+  rgbContrast,
+  tokenColour,
+  tokenLength,
+} from "../widgets/test-helpers.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import { ALL_ZONES_KEY } from "./floor-zone-paging.js";
@@ -56,9 +68,18 @@ function store() {
 }
 const identity = { origin: "https://box", deviceId: "phone" };
 
-async function mount(over: Partial<TillFloorScreen> = {}, width = 390, height = 844) {
-  await pageAt(width, height);
-  const { el: shell } = await mountWidget<TillShell>("till-shell", { activeScreen: "floor" });
+async function mount(
+  over: Partial<TillFloorScreen> = {},
+  width = 390,
+  height = 844,
+  { theme, scale }: { theme?: "light" | "dark"; scale?: number } = {},
+) {
+  await pageAt(width, height, scale);
+  const { el: shell } = await mountWidget<TillShell>(
+    "till-shell",
+    { activeScreen: "floor" },
+    theme,
+  );
   const el = document.createElement("till-floor-screen");
   Object.assign(el, {
     useFloorFooter: true,
@@ -300,6 +321,30 @@ describe("All zones on a phone: the Map page", () => {
     expect(isBlock(el, "z2")).toBe(true);
   });
 
+  it("keeps a classic scrollbar's room free, so one appearing cannot turn a map into a block and back", async () => {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, floorToastStyles.styleSheet!];
+    onTestFinished(() => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== floorToastStyles.styleSheet,
+      );
+    });
+    const el = await mount();
+    const shell = el.closest("till-shell")!.shadowRoot!;
+    const classic = new CSSStyleSheet();
+    classic.replaceSync(".body::-webkit-scrollbar { width: 15px; }");
+    shell.adoptedStyleSheets = [...shell.adoptedStyleSheets, classic];
+    const body = shell.querySelector<HTMLElement>(".body")!;
+    const kept = () => body.offsetWidth - body.clientWidth;
+    expect(kept()).toBe(15);
+    await press(el);
+    expect(kept()).toBe(0);
+    await press(el);
+    expect(kept()).toBe(15);
+    el.allZones = false;
+    await settle(el);
+    expect(kept()).toBe(0);
+  });
+
   for (const width of [390, 360]) {
     it(`at ${width} px draws every table at the size that decided between map and block`, async () => {
       const wideRow = [2, 14, 26].map((x, at) => tableAt(`t${at + 6}`, "z2", x, 6));
@@ -333,4 +378,187 @@ describe("All zones on a phone: the Map page", () => {
       expect(smallMap(el, "z2")!.getBoundingClientRect().height).toBeLessThan(132);
     });
   }
+});
+
+describe("All zones on a phone: a block's colours", () => {
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const ready = (minutes: number): Partial<TableState> => ({
+    signals: [
+      {
+        kind: "ready",
+        byStation: [
+          {
+            stationId: "bar",
+            stationName: "Bar",
+            count: 2,
+            oldestReadyAt: ago(minutes),
+            readyWarningAfterMinutes: 3,
+          },
+        ],
+      },
+    ],
+  });
+  const draft = {
+    billId: "wo-4",
+    billNumber: 1,
+    ownerId: "p1",
+    ownerName: "Ana",
+    lineCount: 2,
+    savedAt: ago(4),
+  };
+  const moving = { today: { ...cramped[0]!.today!, needsMoving: true } };
+  const filled: [area: string, state: Partial<TableState>, fill: string, text: string][] = [
+    ["ready", ready(1), "success", "on-success"],
+    ["late collect", ready(9), "success", "on-success"],
+    ["forgotten", { timingBand: "forgotten" }, "danger", "on-danger"],
+    ["overdue", { timingBand: "overdue" }, "warning", "on-warning"],
+    [
+      "unavailable",
+      { signals: [{ kind: "held_unavailable", groupId: "g2", lineNames: ["Flan"] }] },
+      "warning",
+      "on-warning",
+    ],
+    [
+      "fire",
+      seated({}, { reminder: { groupId: "g", dueAt: ago(1), courseName: "Mains" } }),
+      "warning",
+      "on-warning",
+    ],
+    ["table-warning", { signals: [noOrderWarning()] }, "warning", "on-warning"],
+    [
+      "bill",
+      { signals: [{ kind: "bill_requested", requestedAt: ago(4) }] },
+      "table-bill",
+      "on-table-bill",
+    ],
+    ["not-sent", seated({}, { unsentDrafts: [draft] }), "table-seated", "on-table-seated"],
+    [
+      "delivery",
+      { state: "delivery-pending", pendingDeliveries: 1 },
+      "table-seated",
+      "on-table-seated",
+    ],
+    ["waiting", { timingBand: "warm" }, "text-muted", "surface"],
+  ];
+  const plain: [area: string, state: Partial<TableState>][] = [
+    ["clearing", { condition: "needs_clearing" }],
+    ["moving", moving],
+    ["quiet", {}],
+  ];
+
+  /** One cramped area for each row, named and keyed by its state. */
+  function blocks(
+    rows: readonly (readonly [string, Partial<TableState>, ...string[]])[],
+  ): Partial<TillFloorScreen> {
+    return {
+      zones: rows.map(([id], displayOrder) => ({ ...zone, id, name: id, displayOrder })),
+      tables: rows.flatMap(([id, state]) => {
+        const first = tableAt(`1${id}`, id, 2, 4);
+        return [
+          { ...first, ...state, id: first.id, zoneId: id, today: state.today ?? first.today },
+          tableAt(`2${id}`, id, 62, 4),
+        ];
+      }),
+    };
+  }
+
+  it.each(["light", "dark"] as const)(
+    "fills the block in its dot's colour with readable text, and leaves a quiet one plain (%s)",
+    async (theme) => {
+      const el = await mount(blocks([...filled, ...plain]), 390, 844, { theme });
+      const colour = (name: string) => tokenColour(root(el), `--wt-color-${name}`);
+      const drawn = (id: string) => {
+        expect(isBlock(el, id), id).toBe(true);
+        const { backgroundColor } = getComputedStyle(card(el, id));
+        return [id, backgroundColor, getComputedStyle(nameButton(el, id)!).color];
+      };
+      expect(filled.map(([id]) => drawn(id))).toEqual(
+        filled.map(([id, , fill, text]) => [id, colour(fill), colour(text)]),
+      );
+      expect(plain.map(([id]) => drawn(id))).toEqual(
+        plain.map(([id]) => [id, colour("surface"), colour("text")]),
+      );
+      for (const [id] of [...filled, ...plain]) {
+        const [, back, text] = drawn(id);
+        expect(rgbContrast(text!, back!), id).toBeGreaterThanOrEqual(4.5);
+      }
+      await expectNoA11yViolations(root(el).querySelector<HTMLElement>(".overview-stack")!);
+    },
+  );
+
+  it("edges clearing and moving in amber dashes and a collect that has waited too long in solid amber", async () => {
+    const el = await mount(blocks([...filled, ...plain]));
+    const amber = tokenColour(root(el), "--wt-color-warning");
+    const edge = (id: string) => {
+      const { outlineStyle, outlineColor, outlineWidth, borderTopColor } = getComputedStyle(
+        card(el, id),
+      );
+      return outlineStyle === "none"
+        ? "none"
+        : [outlineStyle, outlineColor, parseFloat(outlineWidth), borderTopColor];
+    };
+    const width = tokenLength(root(el), "--wt-field-line-width-active");
+    const none = "rgba(0, 0, 0, 0)";
+    expect(edge("clearing")).toEqual(["dashed", amber, width, none]);
+    expect(edge("moving")).toEqual(["dashed", amber, width, none]);
+    expect(edge("late collect")).toEqual(["solid", amber, width, none]);
+    expect(edge("ready")).toBe("none");
+    expect(edge("quiet")).toBe("none");
+    expect(getComputedStyle(card(el, "quiet")).borderTopColor).toBe(
+      tokenColour(root(el), "--wt-color-border"),
+    );
+    nameButton(el, "waiting")!.focus();
+    await userEvent.tab();
+    expect(root(el).activeElement).toBe(nameButton(el, "clearing"));
+    expect(getComputedStyle(card(el, "clearing")).outlineStyle).toBe("solid");
+  });
+
+  it("draws no dot on a block, keeping its words for a screen reader", async () => {
+    const el = await mount({ ...blocks(filled.slice(2, 3)) });
+    const button = nameButton(el, "forgotten")!;
+    expect(root(el).querySelector("[data-floor-alert-dot]")).toBeNull();
+    await expect
+      .element(page.getByRole("button", { name: "forgotten Forgotten", exact: true }))
+      .toBe(button);
+    const words = button.querySelector(".floor-alert-text")!.getBoundingClientRect();
+    expect([words.width, words.height]).toEqual([1, 1]);
+    el.tables = [{ ...tableAt("t1", "forgotten", 2), timingBand: "forgotten" }];
+    await settle(el);
+    expect(isBlock(el, "forgotten")).toBe(false);
+    expect(nameButton(el, "forgotten")!.querySelector("[data-floor-alert-dot]")).not.toBeNull();
+    expect(getComputedStyle(card(el, "forgotten")).backgroundColor).toBe(
+      tokenColour(root(el), "--wt-color-surface"),
+    );
+  });
+
+  it.each(["overdue", "quiet"])("opens from the very edge of a block (%s)", async (id) => {
+    const el = await mount(blocks([...filled, ...plain].filter(([area]) => area === id)));
+    const { left, right, top, bottom } = card(el, id).getBoundingClientRect();
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    for (const [across, down] of [
+      [left + 0.5, y],
+      [right - 0.5, y],
+      [x, top + 0.5],
+      [x, bottom - 0.5],
+    ] as const)
+      expect(root(el).elementFromPoint(across, down)).toBe(nameButton(el, id));
+  });
+
+  it("wraps a long name at 130% text inside its block", async () => {
+    const over = blocks(filled.slice(2, 3));
+    const name = "The covered terrace beside the old harbour wall and the lighthouse";
+    const el = await mount({ ...over, zones: [{ ...over.zones![0]!, name }] }, 360, 844, {
+      scale: 130,
+    });
+    const block = card(el, "forgotten");
+    const label = nameButton(el, "forgotten")!.querySelector("span")!;
+    expect(isBlock(el, "forgotten")).toBe(true);
+    expect(drawnLines(label).length).toBeGreaterThan(1);
+    const [outer, inner] = [block.getBoundingClientRect(), label.getBoundingClientRect()];
+    const padding = tokenLength(root(el), "--wt-space-3");
+    expect(inner.top - outer.top).toBeGreaterThanOrEqual(padding);
+    expect(outer.bottom - inner.bottom).toBeGreaterThanOrEqual(padding);
+    expect(inner.right).toBeLessThanOrEqual(outer.right - padding);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  });
 });

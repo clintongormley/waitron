@@ -396,6 +396,10 @@ export class TillFloorScreen extends LitElement {
       "data-floor-job-list",
       this.shadowRoot!.querySelector(".screen > [data-floor-job-list]") !== null,
     );
+    this.toggleAttribute(
+      "data-floor-overview-map",
+      this.shadowRoot!.querySelector(".overview-stack") !== null,
+    );
     if (
       this.useFloorFooter &&
       (this.#footerZone !== this.#zone ||

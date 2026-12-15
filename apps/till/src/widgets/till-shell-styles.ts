@@ -154,6 +154,7 @@ export const tillShellStyles = css`
     flex: 1;
     min-height: 0;
     overflow: auto;
+    scrollbar-gutter: var(--till-body-scrollbar-gutter, auto);
   }
 
   /* Stands in for the bar, so the chooser sits where the bar's trailing end would put it. */

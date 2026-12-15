@@ -102,10 +102,21 @@ function overviewCard(
   fit?: { height: number; isMap: boolean },
 ): TemplateResult {
   const mark = marks.get(key);
-  return html`<article class="overview-room" ?data-overview-block=${fit?.isMap === false}>
+  const block = fit?.isMap === false;
+  return html`<article
+    class="overview-room"
+    ?data-overview-block=${block}
+    data-mark=${(block && mark?.kind) || nothing}
+    ?data-mark-warning=${block && mark?.warning}
+  >
     <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
-      <span>${name}</span
-      >${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.words)}
+      <span>${name}</span>${
+        mark === undefined
+          ? nothing
+          : block
+            ? html`<span class="floor-alert-text">${mark.words}</span>`
+            : floorZoneDot(mark.kind, mark.warning, mark.words)
+      }
     </button>
     ${
       showMap
@@ -285,6 +296,20 @@ export const floorOverviewStyles = css`
     display: flex;
     align-items: center;
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+    background: var(--floor-mark-color, var(--wt-color-surface));
+    color: var(--floor-mark-text, var(--wt-color-text));
+  }
+  .overview-room[data-mark] {
+    border-color: transparent;
+  }
+  .overview-room[data-mark]:not(:has(button:focus-visible)) {
+    outline: var(--floor-mark-outline, none);
+    outline-width: var(--wt-field-line-width-active);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+  }
+  /* Over the card's own border, so a tap on the very edge counts. */
+  .overview-room[data-overview-block] button::after {
+    inset: -1px;
   }
   :host(:not([data-wide-floor])) .overview-stack > .floor-counter-cards {
     margin: 0;

@@ -20,15 +20,22 @@ export const floorZoneMarkStyles = css`
     --floor-mark-color: var(--wt-color-table-bill);
     --floor-mark-text: var(--wt-color-on-table-bill);
   }
-  :is([data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
+  :is(
+    [data-mark="overdue"],
+    [data-mark="unavailable"],
+    [data-mark="fire"],
+    [data-mark="table-warning"]
+  ) {
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);
   }
   [data-mark="waiting"] {
     --floor-mark-color: var(--wt-color-text-muted);
+    --floor-mark-text: var(--wt-color-surface);
   }
   :is([data-mark="not-sent"], [data-mark="delivery"]) {
     --floor-mark-color: var(--wt-color-table-seated);
+    --floor-mark-text: var(--wt-color-on-table-seated);
   }
   [data-mark-warning] {
     --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
@@ -62,6 +69,11 @@ export const floorToastStyles = css`
   }
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
+  }
+  /* A scrollbar that takes room would narrow the cards, and a narrower card can turn its map into a
+     block, which ends the scrolling: without this the two repeat for ever. */
+  till-shell:has(> till-floor-screen[data-floor-overview-map]) {
+    --till-body-scrollbar-gutter: stable;
   }
   .submitted-toast {
     position: fixed;
