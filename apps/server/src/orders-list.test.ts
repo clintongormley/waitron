@@ -152,12 +152,22 @@ describe("each status, from the product's own write paths", () => {
     });
   });
 
-  it("shows a measured bill line's saved unit and omits the unit of a counted line", async () => {
+  it("shows a measured bill line's saved unit and omits the unit of whole portions", async () => {
     const id = await parked(venue, "Small beer", "Tarta");
     await inTx(venue, async (tx) => {
       await tx
         .update(workingOrderLines)
-        .set({ unitName: { es: "kg" }, unitPrecision: 3, soldInEach: false, quantity: 350 })
+        .set({ unitName: { es: "bot" }, soldInEach: false, countAsPortions: true })
+        .where(and(eq(workingOrderLines.workingOrderId, id), eq(workingOrderLines.lineNo, 1)));
+      await tx
+        .update(workingOrderLines)
+        .set({
+          unitName: { es: "kg" },
+          unitPrecision: 3,
+          soldInEach: false,
+          countAsPortions: false,
+          quantity: 350,
+        })
         .where(and(eq(workingOrderLines.workingOrderId, id), eq(workingOrderLines.lineNo, 2)));
     });
 

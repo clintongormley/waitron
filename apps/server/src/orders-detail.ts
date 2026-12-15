@@ -307,6 +307,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       quantity: workingOrderLines.quantity,
       unitName: workingOrderLines.unitName,
       soldInEach: workingOrderLines.soldInEach,
+      countAsPortions: workingOrderLines.countAsPortions,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
       creditedTo: workingOrderLines.creditedTo,
@@ -318,13 +319,15 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     tx,
     stored.map((line) => line.id),
   );
+  const showsUnit = (line: (typeof stored)[number]) =>
+    line.unitName !== null && !line.soldInEach && !line.countAsPortions;
   const unitNames = await readStaffUnitNames(
     tx,
-    stored.filter((line) => line.unitName !== null && !line.soldInEach).map((line) => line.id),
+    stored.filter(showsUnit).map((line) => line.id),
   );
   const lines = stored.map((line) => ({
     ...line,
-    unitName: line.soldInEach ? null : (unitNames.get(line.id) ?? line.unitName),
+    unitName: showsUnit(line) ? (unitNames.get(line.id) ?? line.unitName) : null,
     measured: line.wholePortion === null ? null : !line.wholePortion,
     sentNutrition: saved.get(line.id) ?? null,
   }));
