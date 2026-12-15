@@ -42,6 +42,9 @@ it("words GENERIC in every language the dashboard offers", () => {
   expect(codeMessage("totally.made.up", "ca-ES-valencia")).toBe(
     "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   );
+  expect(codeMessage("totally.made.up", "gl-ES")).toBe(
+    "Non se puido completar a solicitude. Téntao de novo.",
+  );
 });
 
 it("degrades a prototype-chain code (toString/constructor) to GENERIC, never undefined", () => {

@@ -122,6 +122,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Confirma que eres tú para continuar. La acción no se ha realizado.",
     "ca-ES": "Confirma la teva identitat per continuar. L’acció no s’ha dut a terme.",
     "ca-ES-valencia": "Confirma la teua identitat per a continuar. L’acció no s’ha dut a terme.",
+    "gl-ES": "A acción non se realizou. Precisas confirmar a túa identidade.",
   },
   "node.spare": {
     en: "This box is the spare. The venue's screens and data are unavailable here.",
@@ -132,6 +133,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Se ha parado la solicitud. Su resultado no está disponible.",
     "ca-ES": "S’ha aturat la sol·licitud. El resultat no està disponible.",
     "ca-ES-valencia": "S’ha parat la sol·licitud. El resultat no està disponible.",
+    "gl-ES": "Detívose a solicitude. O resultado non está dispoñible.",
   },
   "fiscal.fingerprint_mismatch": {
     en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
@@ -167,6 +169,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este archivo ya no está en el servidor.",
     "ca-ES": "Aquest fitxer ja no és al servidor.",
     "ca-ES-valencia": "Este fitxer ja no està en el servidor.",
+    "gl-ES": "Este ficheiro xa non está no servidor.",
   },
   "invoice_customer.not_found": {
     en: "No full invoice names that tax number.",
@@ -327,12 +330,14 @@ export const CODE_MESSAGES: Readonly<
     en: "This browser could not connect to Waitron.",
     es: "Este navegador no pudo conectar con Waitron.",
     "ca-ES": "El navegador no s’ha pogut connectar a Waitron.",
+    "gl-ES": "Este navegador non puido conectar con Waitron.",
   },
   "connection.timed_out": {
     en: "Waitron is taking too long to answer.",
     es: "Waitron está tardando demasiado en responder.",
     "ca-ES": "Waitron triga massa a respondre.",
     "ca-ES-valencia": "Waitron tarda massa a respondre.",
+    "gl-ES": "Waitron está tardando demasiado en responder.",
   },
   "category.not_found": {
     en: "This category no longer exists.",
@@ -507,6 +512,8 @@ export const CODE_MESSAGES: Readonly<
     es: "No se pudieron leer las categorías actuales: la configuración de categorías de un producto no es coherente.",
     "ca-ES":
       "No s’han pogut llegir les categories actuals: la configuració de categories d’un producte no és coherent.",
+    "gl-ES":
+      "Non se puideron ler as categorías actuais. A configuración das categorías dun produto é incoherente.",
   },
 
   "printer.probe_busy": {
@@ -716,28 +723,33 @@ export const CODE_MESSAGES: Readonly<
     es: "Inicia sesión para continuar",
     "ca-ES": "Inicia la sessió per continuar",
     "ca-ES-valencia": "Inicia la sessió per a continuar",
+    "gl-ES": "Inicia sesión para continuar",
   },
   "management_session.expired": {
     en: "Your session has expired.",
     es: "Tu sesión ha caducado.",
     "ca-ES": "La sessió ha caducat.",
+    "gl-ES": "A túa sesión caducou.",
   },
   "node.reset": {
     en: "This box was reset.",
     es: "Este servidor se ha restablecido.",
     "ca-ES": "S’ha restablert aquest servidor.",
     "ca-ES-valencia": "S’ha restablit este servidor.",
+    "gl-ES": "Restableceuse este servidor.",
   },
   "password.invalid": {
     en: "Incorrect password",
     es: "Contraseña incorrecta",
     "ca-ES": "La contrasenya no és correcta.",
+    "gl-ES": "Contrasinal incorrecto.",
   },
   "password.throttled": {
     en: "Too many incorrect attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos incorrectos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES":
       "Hi ha hagut massa intents incorrectes. Els nous intents estan bloquejats temporalment.",
+    "gl-ES": "Demasiados intentos incorrectos. Os novos intentos están bloqueados temporalmente.",
   },
   "password.reset_complete": {
     en: "Your password has been changed. Log in with it to continue.",
@@ -745,6 +757,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per continuar.",
     "ca-ES-valencia":
       "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per a continuar.",
+    "gl-ES": "Cambiouse o contrasinal. Inicia sesión co novo contrasinal para continuar.",
   },
   "profile.invalid": {
     en: "A required name is missing.",
@@ -754,23 +767,27 @@ export const CODE_MESSAGES: Readonly<
     en: "Incorrect code",
     es: "Código incorrecto",
     "ca-ES": "El codi no és correcte.",
+    "gl-ES": "Código incorrecto.",
   },
   "totp.required": {
     en: "Enter your authenticator or recovery code",
     es: "Introduce el código del autenticador o un código de recuperación",
     "ca-ES": "Introdueix el codi de l’autenticador o un codi de recuperació",
     "ca-ES-valencia": "Introduïx el codi de l’autenticador o un codi de recuperació",
+    "gl-ES": "Introduce un código da aplicación ou un de recuperación",
   },
   "passkey.not_registered": {
     en: "This passkey is no longer registered with Waitron.",
     es: "Esta passkey ya no está registrada en Waitron.",
     "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron.",
     "ca-ES-valencia": "Esta clau d’accés ja no està registrada en Waitron.",
+    "gl-ES": "Esta chave de acceso xa non está rexistrada en Waitron.",
   },
   "passkey.verification_failed": {
     en: "Could not verify the passkey.",
     es: "No se pudo verificar la passkey.",
     "ca-ES": "No s’ha pogut verificar la clau d’accés.",
+    "gl-ES": "Non se puido verificar a chave de acceso.",
   },
   "passkey.wrong_address": {
     en: "Passkeys for the box at {address} cannot be used at this address.",
@@ -778,39 +795,46 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
     "ca-ES-valencia":
       "Les claus d’accés del servidor en {address} no es poden usar en esta adreça.",
+    "gl-ES": "As chaves de acceso do servidor en {address} non se poden usar neste enderezo.",
   },
   "passkey.challenge_expired": {
     en: "The passkey request expired.",
     es: "La solicitud de passkey ha caducado.",
     "ca-ES": "La sol·licitud de clau d’accés ha caducat.",
+    "gl-ES": "Caducou a solicitude da chave de acceso.",
   },
   "passkey.registered": {
     en: "Passkey added",
     es: "Passkey añadida",
     "ca-ES": "S’ha afegit la clau d’accés",
+    "gl-ES": "Engadiuse a chave de acceso",
   },
   "passkey.already_registered": {
     en: "This device already holds a passkey for your account.",
     es: "Este dispositivo ya tiene una passkey para tu cuenta.",
     "ca-ES": "Aquest dispositiu ja té una clau d’accés per al teu compte.",
     "ca-ES-valencia": "Este dispositiu ja té una clau d’accés per al teu compte.",
+    "gl-ES": "Este dispositivo xa ten unha chave de acceso para a túa conta.",
   },
   "google.invalid": {
     en: "Google could not complete the login.",
     es: "Google no pudo completar el inicio de sesión.",
     "ca-ES": "Google no ha pogut completar l’inici de sessió.",
+    "gl-ES": "Google non puido completar o inicio de sesión.",
   },
   "google.already_linked": {
     en: "That Google account is already linked to another user.",
     es: "Esa cuenta de Google ya está vinculada a otro usuario.",
     "ca-ES": "Aquest compte de Google ja està vinculat a un altre usuari.",
     "ca-ES-valencia": "Este compte de Google ja està vinculat a un altre usuari.",
+    "gl-ES": "Esa conta de Google xa está vinculada a outro usuario.",
   },
   "google.second_factor_required": {
     en: "This account also requires an authenticator code.",
     es: "Esta cuenta también requiere un código de autenticación.",
     "ca-ES": "Aquest compte també necessita un codi de l’autenticador.",
     "ca-ES-valencia": "Este compte també necessita un codi de l’autenticador.",
+    "gl-ES": "Esta conta tamén precisa un código da aplicación de autenticación.",
   },
   "person.self_deactivation": {
     en: "You cannot disable the account you are signed in with.",
@@ -823,6 +847,7 @@ export const CODE_MESSAGES: Readonly<
     es: "La cuenta con la que habías iniciado sesión está deshabilitada.",
     "ca-ES": "El compte amb què havies iniciat la sessió està desactivat.",
     "ca-ES-valencia": "El compte amb què havies iniciat la sessió està desactivat.",
+    "gl-ES": "A conta coa que iniciaches sesión está desactivada.",
   },
   "person.not_found": {
     en: "That person could not be found.",
@@ -904,17 +929,20 @@ export const CODE_MESSAGES: Readonly<
     es: "No tienes permiso para hacer eso",
     "ca-ES": "No tens permís per fer-ho",
     "ca-ES-valencia": "No tens permís per a fer-ho",
+    "gl-ES": "Non tes permiso para facer iso.",
   },
   "authorization.inspection_only": {
     en: "This sign-in can only see Invoices for the tax office.",
     es: "Esta sesión solo puede ver Facturas para Hacienda.",
     "ca-ES": "Amb aquesta sessió només pots veure Factures per a Hisenda.",
     "ca-ES-valencia": "Amb esta sessió només pots veure Factures per a Hisenda.",
+    "gl-ES": "Nesta sesión só podes ver Facturas para a Axencia Tributaria.",
   },
   "pin.too_short": {
     en: "The PIN is too short.",
     es: "El PIN es demasiado corto.",
     "ca-ES": "El PIN és massa curt.",
+    "gl-ES": "O PIN é demasiado curto.",
   },
   "pin.invalid": {
     en: "Incorrect PIN",
@@ -930,12 +958,14 @@ export const CODE_MESSAGES: Readonly<
     en: "That email address isn't valid",
     es: "Esa dirección de correo no es válida",
     "ca-ES": "L’adreça electrònica no és vàlida",
+    "gl-ES": "Ese enderezo electrónico non é válido.",
   },
   "person.email_taken": {
     en: "That email is already in use",
     es: "Ese correo ya está en uso",
     "ca-ES": "Aquesta adreça electrònica ja es fa servir",
     "ca-ES-valencia": "Esta adreça electrònica ja s’usa",
+    "gl-ES": "Ese enderezo electrónico xa está en uso.",
   },
   "person.email_missing": {
     en: "This user has no email address, so no invitation can be sent and nothing was changed.",
@@ -952,6 +982,8 @@ export const CODE_MESSAGES: Readonly<
       "Introdueix un telèfon vàlid o deixa el camp en blanc. Per als números estrangers, comença amb + i el prefix del país.",
     "ca-ES-valencia":
       "Introduïx un telèfon vàlid o deixa el camp en blanc. Per als números estrangers, comença amb + i el prefix del país.",
+    "gl-ES":
+      "Introduce un teléfono válido ou deixa o campo en branco. Nos números estranxeiros, comeza por + e o prefixo do país.",
   },
   "person.display_name_taken": {
     en: "That display name is already in use. Add a surname or nickname.",
@@ -1033,22 +1065,26 @@ export const CODE_MESSAGES: Readonly<
     en: "The password is too short",
     es: "La contraseña es demasiado corta",
     "ca-ES": "La contrasenya és massa curta",
+    "gl-ES": "O contrasinal é demasiado curto.",
   },
   "locale.unsupported": {
     en: "That language isn't available.",
     es: "Ese idioma no está disponible.",
     "ca-ES": "Aquest idioma no està disponible.",
     "ca-ES-valencia": "Este idioma no està disponible.",
+    "gl-ES": "Ese idioma non está dispoñible.",
   },
   "account_action.invalid": {
     en: "This link is invalid or has expired.",
     es: "Este enlace no es válido o ha caducado.",
     "ca-ES": "L’enllaç no és vàlid o ha caducat.",
+    "gl-ES": "A ligazón non é válida ou caducou.",
   },
   "account_action.rate_limited": {
     en: "Too many attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
+    "gl-ES": "Demasiados intentos. Os novos intentos están bloqueados temporalmente.",
   },
   "email.test_host_not_found": {
     en: "No mail server has this name.",
@@ -1275,6 +1311,7 @@ export const CODE_MESSAGES: Readonly<
   "tab.already_open": {
     en: "Another party is already seated at this table.",
     es: "Ya hay clientes sentados en esta mesa.",
+    "gl-ES": "Xa hai comensais sentados nesta mesa.",
   },
   "table.needs_clearing": {
     en: "That table still needs clearing.",
@@ -1464,6 +1501,7 @@ export const CODE_MESSAGES: Readonly<
     es: "No se encontró esa cuenta",
     "ca-ES": "No s’ha trobat aquest compte.",
     "ca-ES-valencia": "No s’ha trobat este compte.",
+    "gl-ES": "Non se atopou esa conta.",
   },
   "device.forbidden_action": {
     en: "This device's profile does not allow that.",
@@ -2194,28 +2232,35 @@ export const CODE_MESSAGES: Readonly<
   "bill.allocation_changed": {
     en: "The amounts changed.",
     es: "Los importes han cambiado.",
+    "gl-ES": "Cambiaron os importes.",
   },
   "bill.tip_not_allowed": {
     en: "The extra amount could not be kept as a tip because tips are off.",
     es: "No se pudo conservar el importe sobrante como propina porque las propinas están desactivadas.",
+    "gl-ES":
+      "Non se puido gardar o importe sobrante como propina porque as propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
     en: "This bill has nothing left to pay.",
     es: "Esta cuenta no tiene nada pendiente de pago.",
+    "gl-ES": "Esta conta non ten nada pendente de pagamento.",
   },
   "order.payment_in_flight": {
     en: "Another card payment is still unresolved.",
     es: "Otro pago con tarjeta sigue sin resolverse.",
+    "gl-ES": "Aínda queda outro pagamento con tarxeta por resolver.",
   },
   "bill.refund_in_progress": {
     en: "A refund is still unresolved.",
     es: "Una devolución sigue sin resolverse.",
+    "gl-ES": "Aínda queda unha devolución por resolver.",
   },
   "bill.payment_not_found": {
     en: "That bill payment no longer exists.",
     es: "Ese pago de la cuenta ya no existe.",
     "ca-ES": "Aquest pagament del compte ja no existeix.",
     "ca-ES-valencia": "Este pagament del compte ja no existix.",
+    "gl-ES": "Ese pagamento da conta xa non existe.",
   },
   "bill.payment_not_stuck": {
     en: "This card payment is no longer waiting, or it is being handled right now.",
@@ -2223,18 +2268,22 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
     "ca-ES-valencia":
       "Este pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
+    "gl-ES": "Este pagamento con tarxeta xa non está pendente ou está a tramitarse agora.",
   },
   "bill.payment_outcome_unconfirmed": {
     en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked.",
     es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
       "Waitron no ha pogut confirmar el resultat del pagament amb targeta. No s’ha registrat cap resultat i el compte continua bloquejat.",
+    "gl-ES":
+      "Waitron non puido confirmar o resultado do pagamento con tarxeta. Non se rexistrou ningún resultado e a conta segue bloqueada.",
   },
   "bill.refund_not_found": {
     en: "That refund no longer exists.",
     es: "Esa devolución ya no existe.",
     "ca-ES": "Aquesta devolució ja no existeix.",
     "ca-ES-valencia": "Esta devolució ja no existix.",
+    "gl-ES": "Esa devolución xa non existe.",
   },
   "tender.refund_not_found": {
     en: "That refund could not be found.",
@@ -2264,12 +2313,15 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
     "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
     "ca-ES-valencia": "Esta devolució ja no està pendent o s’està comprovant ara mateix.",
+    "gl-ES": "Esta devolución xa non está pendente ou estase a comprobar agora.",
   },
   "bill.refund_outcome_unconfirmed": {
     en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked.",
     es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
       "El proveïdor de targetes no indica el resultat de la devolució. No s’ha registrat cap resultat i el compte continua bloquejat.",
+    "gl-ES":
+      "O provedor de pagamentos non indica o resultado da devolución. Non se rexistrou ningún resultado e a conta segue bloqueada.",
   },
   "payment.not_refundable": {
     en: "This card payment can no longer be refunded.",
@@ -2287,6 +2339,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
     "ca-ES": "El resultat contradiu el registre de Waitron i no s’ha registrat.",
+    "gl-ES": "Os rexistros de Waitron contradín ese resultado. Non se rexistrou.",
   },
   "membership.node_not_found": {
     en: "That box is not on this venue's list of boxes.",
@@ -2636,6 +2689,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció.",
     "ca-ES-valencia":
       "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció.",
+    "gl-ES":
+      "O servidor está a traspasar o servizo do local ou xa o traspasou. Rexeitou esta acción.",
   },
   "handover.known_handover": {
     en: "This box has already handed over the venue.",
@@ -2955,6 +3010,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
 };
 

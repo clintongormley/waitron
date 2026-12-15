@@ -29,10 +29,15 @@ import {
 } from "../apps/server/src/i18n/waiting-page.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
 import {
+  ADJUSTMENTS_CODE_MESSAGES,
+  ADJUSTMENTS_STRINGS,
+} from "../packages/adjustments/src/dashboard/strings.js";
+import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "../apps/dashboard/src/i18n/strings/users-and-access-roles.js";
 import {
+  catalogues as dashboardCatalogues,
   en as dashboardEnglish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
@@ -101,6 +106,17 @@ import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/s
 import { hoursText } from "../packages/workforce/src/hours-ui/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
+
+const dashboardGalician: Strings = dashboardCatalogues["gl-ES"] ?? {};
+const dashboardOrdersCodes = Object.fromEntries(
+  Object.entries(dashboardCodes).filter(([code]) =>
+    /^(bill|tab|working_order|order|sale_classification)\./.test(code),
+  ),
+);
+const dashboardAccountCodes = {
+  "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
+  "person.email_taken": dashboardCodes["person.email_taken"]!,
+};
 
 const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
@@ -1222,6 +1238,51 @@ const topics: {
     overrides: valencianSignInAndShell,
   },
   {
+    name: "Galician dashboard sign-in and navigation",
+    english: dashboardSignInAndShell(dashboardEnglish),
+    base: dashboardSignInAndShell(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Account settings",
+    english: dashboardAccountSettings(dashboardEnglish),
+    base: dashboardAccountSettings(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Account settings refusals",
+    english: localizedCodeText(dashboardAccountCodes, "en"),
+    base: localizedCodeText(dashboardAccountCodes, "gl-ES"),
+  },
+  {
+    name: "Galician dashboard shell and sign-in messages",
+    english: dashboardSignInCodeText("en"),
+    base: dashboardSignInCodeText("gl-ES"),
+  },
+  {
+    name: "Galician dashboard Orders",
+    english: galicianOrdersAndTable(dashboardEnglish),
+    base: galicianOrdersAndTable(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Orders refusals",
+    english: localizedCodeText(dashboardOrdersCodes, "en"),
+    base: localizedCodeText(dashboardOrdersCodes, "gl-ES"),
+  },
+  {
+    name: "Galician dashboard Overview",
+    english: dashboardOverview(dashboardEnglish),
+    base: dashboardOverview(dashboardGalician),
+  },
+  {
+    name: "Galician Adjustments",
+    english: ADJUSTMENTS_STRINGS.en,
+    base: ADJUSTMENTS_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician Adjustments refusals",
+    english: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "gl-ES"),
+  },
+  {
     name: "Catalan and Valencian dashboard shell and sign-in messages",
     english: dashboardSignInCodeText("en"),
     base: dashboardSignInCodeText("ca-ES"),
@@ -1853,6 +1914,20 @@ function dashboardOverview(strings: Strings): Strings {
   );
 }
 
+function galicianOrdersAndTable(strings: Strings): Strings {
+  const tableKeys = new Set([
+    "search.clear",
+    "table.next_page",
+    "table.page_range",
+    "table.previous_page",
+    "tax_office.refused.date",
+  ]);
+  return {
+    ...dashboardOrders(strings),
+    ...Object.fromEntries(Object.entries(strings).filter(([key]) => tableKeys.has(key))),
+  };
+}
+
 function dashboardSales(strings: Strings): Strings {
   const keys =
     /^(sales\.|handover_warning\.)|^(reports\.business_days|source\.(demo_seed|readiness_test|operator_script|business_day_close))$/;
@@ -2320,7 +2395,7 @@ function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   );
 }
 
-function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const sections = /^(account_action|connection|google|management_session|passkey|password|totp)\./;
   const sharedCodes = new Set([
     "authorization.inspection_only",
@@ -2403,6 +2478,33 @@ function dashboardSignInAndShell(strings: Strings): Strings {
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function dashboardAccountSettings(strings: Strings): Strings {
+  const sharedKeys = new Set([
+    "action.add",
+    "action.confirm",
+    "action.delete_warning",
+    "action.download",
+    "action.remove",
+    "action.replace",
+    "action.save",
+    "action.setup",
+    "categories.combobox_no_results",
+    "categories.combobox_search",
+    "email.unconfigured",
+    "form.display_name_required",
+    "form.first_names_required",
+    "form.last_names_required",
+    "person.display_name",
+    "person.first_names",
+    "person.last_names",
+    "person.pin",
+    "person.telephone",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("profile.") || sharedKeys.has(key)),
   );
 }
 

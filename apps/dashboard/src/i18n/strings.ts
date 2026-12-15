@@ -26,6 +26,10 @@ import { catalanDevices, valencianDevices } from "./strings/devices.js";
 import { catalanPrinters, valencianPrinters } from "./strings/printers.js";
 import { catalanServers, valencianServers } from "./strings/servers.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
+import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
+import { galicianOrders } from "./strings/orders-gl.js";
+import { galicianOverview } from "./strings/overview-gl.js";
+import { galicianProfile } from "./strings/profile-gl.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
@@ -10930,6 +10934,12 @@ export const es: Record<StringKey, string> = {
 };
 
 export const regionalDashboardCatalogues = {
+  "gl-ES": {
+    ...galicianSignInAndShell,
+    ...galicianOrders,
+    ...galicianOverview,
+    ...galicianProfile,
+  },
   "ca-ES": {
     ...catalanSignInAndShell,
     ...catalanUsersAndAccessRoles,

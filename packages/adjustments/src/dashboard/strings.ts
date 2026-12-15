@@ -5,6 +5,7 @@ import {
   resolveNameTable,
   type NameTable,
 } from "@waitron/dashboard-kit";
+import type { RegionalStaffText } from "@waitron/shared";
 
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
@@ -403,16 +404,225 @@ const es: Record<keyof typeof en, string> = {
   "adjustment_report.entries.more_error": "No se pudieron cargar más ajustes: {reason}",
 };
 
-export const ADJUSTMENTS_STRINGS = { en, es };
+const reasons = "Cancelacións e descontos";
+const report = "Informe de axustes";
+const noteRequired = "Nota obrigatoria";
+const name = "Nome";
 
-export const ADJUSTMENTS_CODE_MESSAGES: Record<string, { en: string; es: string }> = {
+const galicianAdjustments = {
+  "nav.adjustment_reasons": reasons,
+  "adjustments.title": reasons,
+  "adjustments.link_unavailable": "Este motivo xa non está dispoñible.",
+  "adjustments.close_notice": "Pecha",
+  "adjustments.intro":
+    "Motivos que escolle o persoal ao cancelar un artigo ou facerlle un desconto.",
+  "adjustments.empty": "Aínda non hai motivos.",
+  "adjustments.column.name": name,
+  "adjustments.column.actions": "Accións",
+  "adjustments.customise_columns": "Personaliza as columnas",
+  "adjustments.customise": "Personaliza",
+  "adjustments.restore_columns": "Restaura as columnas iniciais",
+  "adjustments.done": "Feito",
+  "adjustments.move_column": "Move",
+  "adjustments.show_column": "Amosa",
+  "adjustments.hide_column": "Oculta",
+  "adjustments.column_always_shown": "Sempre visible",
+  "adjustments.column_last_shown": "Deixa polo menos unha columna visible",
+  "adjustments.column_position": "{position} de {total}",
+  "adjustments.limit_percent": "Ata un {percent} % de desconto nun artigo",
+  "adjustments.limit_amount": "Ata {amount} de desconto nunha conta",
+  "adjustments.no_limit": "Sen límite",
+  "adjustments.note_required": noteRequired,
+  "adjustments.order_note": "Arrastra ⋮⋮ para escoller a orde no punto de venda.",
+  "adjustments.order_note_searching": "Borra a busca para cambiar a orde.",
+  "adjustments.reorder": "Move o motivo",
+  "adjustments.reordered": "{item} está agora na posición {index} de {total}.",
+  "adjustments.search": "Busca",
+  "adjustments.clear_search": "Borra a busca",
+  "adjustments.edit": "Edita",
+  "adjustments.edit_dialog": "Edita…",
+  "adjustments.field.kind": "Tipo",
+  "adjustments.field.name": name,
+  "adjustments.field.names": "Nome en cada idioma",
+  "adjustments.field.name_in": "Nome en {language}",
+  "adjustments.field.actions": "Como se aplica o desconto",
+  "adjustments.field.max_percent": "Desconto máximo por artigo",
+  "adjustments.field.max_percent_help_label": "Sobre o desconto máximo por artigo",
+  "adjustments.field.max_percent_hint": "Conta todos os descontos do artigo.",
+  "adjustments.field.max_amount": "Desconto máximo por conta con este motivo",
+  "adjustments.field.max_amount_help_label": "Sobre o desconto máximo por conta con este motivo",
+  "adjustments.field.max_amount_hint": "Conta os descontos da conta con este motivo.",
+  "adjustments.field.note_required": noteRequired,
+  "adjustments.field.note_required_void_hint":
+    "O punto de venda pide a nota con «Indica o motivo».",
+  "adjustments.void_rule":
+    "Para quitar o importe dun prato que a cociña xa comezou a preparar ou que se serviu, fai falta o permiso Aprobar descontos.",
+  "adjustments.save": "Garda",
+  "adjustments.cancel": "Cancela",
+  "adjustments.delete": "Elimina",
+  "adjustments.delete_dialog": "Elimina…",
+  "adjustments.delete_heading": "Queres eliminar {name}?",
+  "adjustments.delete_refusals": "Aínda non se pode eliminar",
+  "adjustments.delete_only_void": "Este é o único motivo de cancelación do local.",
+  "adjustments.delete_only_void_note":
+    "Este é o único motivo de cancelación que require unha nota.",
+  "adjustments.delete_ends": "Traballo que remata",
+  "adjustments.delete_removes": "Axustes que se eliminan",
+  "adjustments.delete_kept": "As cancelacións e os descontos anteriores conservan o seu nome.",
+  "adjustments.delete_irreversible": "Isto non se pode desfacer.",
+  "adjustments.delete_retry": "Téntao de novo",
+  "adjustments.delete_loading": "Comprobando que cambia…",
+  "adjustments.delete_load_error": "Non se puido comprobar se se pode eliminar: {reason}",
+  "adjustments.delete_error": "Non se puido eliminar o motivo: {reason}",
+  "adjustments.delete_item": "{names} ({count})",
+  "adjustments.error.name": "Introduce un nome.",
+  "adjustments.error.names": "Comproba os nomes en cada idioma.",
+  "adjustments.error.name_too_long": "Usa como máximo {max} caracteres.",
+  "adjustments.error.actions": "Escolle polo menos unha acción.",
+  "adjustments.error.maxPercent":
+    "Introduce unha porcentaxe maior ca 0 e de ata 100, con dous decimais como máximo.",
+  "adjustments.error.maxAmount":
+    "Introduce un importe maior ca 0 con dous decimais como máximo, por exemplo 30,00.",
+  "adjustments.error.kind": "Escolle Cancelación ou Desconto.",
+  "adjustments.error.free_over_limit": "Gratis supón un desconto do 100 %.",
+  "adjustments.error.noteRequired": "Escolle se o persoal debe escribir unha nota.",
+  "adjustments.error.void_required": "O local debe conservar polo menos un motivo de cancelación.",
+  "adjustments.error.void_required_note":
+    "O local debe conservar polo menos un motivo de cancelación que requira unha nota.",
+  "adjustments.load_error": "Non se puideron cargar as cancelacións e os descontos.",
+  "adjustments.no_matches": "Non hai resultados para esta busca.",
+  "adjustments.no_results": "Sen resultados",
+  "adjustments.reorder_error": "Non se puido gardar a nova orde.",
+  "adjustments.limit.heading": "Todos os descontos dunha conta",
+  "adjustments.limit.field": "Desconto máximo total por conta",
+  "adjustments.limit.help_label": "Sobre o desconto máximo total por conta",
+  "adjustments.limit.hint":
+    "Déixao en branco para non aplicar un límite. Con 0, todos os descontos da conta precisan aprobación.",
+  "adjustments.limit.save": "Garda o límite",
+  "adjustments.limit.saved": "Gardouse o límite.",
+  "adjustments.limit.load_error": "Non se puido cargar o límite de desconto por conta.",
+  "adjustments.limit.invalid":
+    "Introduce un importe de 0 ou máis con dous decimais como máximo, por exemplo 40,00.",
+  "adjustments.list.void": "Motivos de cancelación",
+  "adjustments.list.comp": "Motivos de desconto",
+  "adjustments.add.void": "Engade un motivo de cancelación",
+  "adjustments.add.comp": "Engade un motivo de desconto",
+  "adjustments.add_short": "Engade",
+  "adjustments.edit.void": "Edita o motivo de cancelación",
+  "adjustments.edit.comp": "Edita o motivo de desconto",
+  "adjustments.column.approval": "Cando precisa aprobación",
+  "adjustments.method.comp": "gratis",
+  "adjustments.method.discount_percent": "unha porcentaxe",
+  "adjustments.method.discount_amount": "un importe",
+  "adjustments.approval.always": "Sempre",
+  "adjustments.approval.limits": "Só por riba destes límites",
+  "adjustments.approval.always_hint":
+    "O persoal sen permiso para aprobar descontos precisa sempre o PIN de quen os aproba.",
+  "adjustments.approval.limits_hint":
+    "Deixa o campo en branco para non aplicar ese límite. Tamén se aplica o límite total por conta.",
+  "adjustments.approval.always_summary": "Sempre precisa aprobación",
+  "adjustments.discount_rule":
+    "Por riba dos límites do motivo, o persoal sen permiso para aprobar descontos precisa o PIN de quen os aproba.",
+  "adjustments.error.zero_limit": "Introduce un valor maior ca 0 ou escolle «Sempre».",
+  "adjustments.limit.intro":
+    "Conta todos os descontos da conta, sexa cal sexa o seu motivo. Por riba deste límite, cada desconto tamén precisa aprobación.",
+  "nav.adjustment_report": report,
+  "adjustment_report.title": report,
+  "adjustment_report.link_person_missing": "Non hai rexistros desta persoa nestas datas.",
+  "adjustment_report.link_dates_invalid":
+    "As datas da ligazón non son válidas. O informe amosa a xornada actual.",
+  "adjustment_report.intro":
+    "Conta as cancelacións e os descontos das contas abertas nestas xornadas. A taxa de cada persoa é o importe que descontou respecto das vendas que se lle atribúen antes dos axustes.",
+  "adjustment_report.business_days": "Xornadas",
+  "adjustment_report.this_business_day": "Esta xornada",
+  "adjustment_report.custom_dates": "Desde / Ata",
+  "adjustment_report.from": "Desde",
+  "adjustment_report.to": "Ata",
+  "adjustment_report.range_backwards": "O primeiro día é posterior ao último.",
+  "adjustment_report.load_error": "Non se puido cargar o informe de axustes: {reason}",
+  "adjustment_report.loading": "Cargando o informe",
+  "adjustment_report.summary": "Todos os axustes",
+  "adjustment_report.none": "Non hai axustes nestas xornadas.",
+  "adjustment_report.show_all": "Amosa todos os axustes",
+  "adjustment_report.figure.count": "Axustes",
+  "adjustment_report.figure.reduction": "Descontado das contas",
+  "adjustment_report.figure.sales": "Vendas antes dos axustes",
+  "adjustment_report.figure.rate": "Taxa",
+  "adjustment_report.figure.cancelled": "Prezo de lista dos artigos cancelados",
+  "adjustment_report.people": "Por persoa",
+  "adjustment_report.people_hint": "Escolle un nome para ver os axustes desa persoa.",
+  "adjustment_report.guests": "Comensais",
+  "adjustment_report.unknown_person": "Persoa descoñecida",
+  "adjustment_report.view_entries": "Ver",
+  "adjustment_report.open_person": "Amosa os axustes de {name}",
+  "adjustment_report.open_guests": "Amosa os axustes dos comensais",
+  "adjustment_report.column.name": name,
+  "adjustment_report.column.count": "Axustes",
+  "adjustment_report.column.reduction": "Descontado",
+  "adjustment_report.column.sales": "Vendas atribuídas",
+  "adjustment_report.column.rate": "Taxa",
+  "adjustment_report.column.cancelled": "Prezo de lista cancelado",
+  "adjustment_report.column.approved_by": "Quen aprobou",
+  "adjustment_report.column.approvals_given": "Aprobacións dadas",
+  "adjustment_report.by_action": "Por acción",
+  "adjustment_report.total": "Total",
+  "adjustment_report.by_stage": "Por etapa",
+  "adjustment_report.by_reason": "Por motivo",
+  "adjustment_report.column.action": "Acción",
+  "adjustment_report.column.stage": "Etapa",
+  "adjustment_report.column.reason": "Motivo",
+  "adjustment_report.no_reasons": "Non se usou ningún motivo nestas xornadas.",
+  "adjustment_report.no_reason": "Sen motivo",
+  "adjustment_report.person_by_action": "Axustes de {name} por acción",
+  "adjustment_report.person_by_stage": "Axustes de {name} por etapa",
+  "adjustment_report.person_by_reason": "Axustes de {name} por motivo",
+  "adjustment_report.guests_by_action": "Axustes dos comensais por acción",
+  "adjustment_report.guests_by_stage": "Axustes dos comensais por etapa",
+  "adjustment_report.guests_by_reason": "Axustes dos comensais por motivo",
+  "adjustment_report.entries.person": "Axustes de {name}",
+  "adjustment_report.entries.guests": "Axustes dos comensais",
+  "adjustment_report.entries.everyone": "Todos os axustes",
+  "adjustment_report.entries.all_reasons": "Todos os motivos",
+  "adjustment_report.entries.close": "Pecha a lista",
+  "adjustment_report.entries.error": "Non se puideron cargar estes axustes: {reason}",
+  "adjustment_report.entries.time": "Hora",
+  "adjustment_report.entries.when": "Cando",
+  "adjustment_report.entries.note": "Nota",
+  "adjustment_report.entries.item": "Artigo",
+  "adjustment_report.entries.quantity": "Cantidade",
+  "adjustment_report.entries.list_value": "Prezo de lista",
+  "adjustment_report.entries.requested_by": "Solicitado por",
+  "adjustment_report.entries.void": "Cancelado",
+  "adjustment_report.entries.void_charged": "Cancelado, cobrado",
+  "adjustment_report.entries.preparation": "Preparación iniciada",
+  "adjustment_report.entries.yes": "Si",
+  "adjustment_report.entries.no": "Non",
+  "adjustment_report.entries.refunded": "Devolto",
+  "adjustment_report.entries.refunded_amount": "Devolto {amount}",
+  "adjustment_report.entries.refund_pending": "Devolución pendente {amount}",
+  "adjustment_report.entries.comp": "Desconto de {amount}",
+  "adjustment_report.entries.credited_to": "Atribuído a",
+  "adjustment_report.entries.order": "Pedido",
+  "adjustment_report.entries.guest": "Comensal",
+  "adjustment_report.entries.show_more": "Amosa máis",
+  "adjustment_report.entries.more_error": "Non se puideron cargar máis axustes: {reason}",
+} satisfies Record<StringKey, string>;
+
+export const ADJUSTMENTS_STRINGS = { en, es, "gl-ES": galicianAdjustments };
+
+export const ADJUSTMENTS_CODE_MESSAGES: Record<
+  string,
+  { en: string; es: string } & RegionalStaffText
+> = {
   "adjustment_reason.name_taken": {
     en: "Another reason already has this name",
     es: "Ya hay otro motivo con este nombre",
+    "gl-ES": "Xa hai outro motivo con este nome.",
   },
   "adjustment_reason.not_found": {
     en: "That reason could not be found. It may have been removed",
     es: "No se ha encontrado ese motivo. Puede que se haya eliminado",
+    "gl-ES": "Non se atopou ese motivo. É posible que se eliminase.",
   },
 };
 
@@ -429,28 +639,36 @@ export function tf(key: StringKey, values: Record<string, string>, locale?: stri
 
 /** How the editor's checkboxes name a Comp reason's offers. */
 const ACTION_CHOICES: NameTable = {
-  comp: { en: "Free (100%)", es: "Gratis (100 %)" },
-  discount_percent: { en: "A percentage", es: "Un porcentaje" },
-  discount_amount: { en: "An amount", es: "Un importe" },
+  comp: { en: "Free (100%)", es: "Gratis (100 %)", "gl-ES": "Gratis (100 %)" },
+  discount_percent: { en: "A percentage", es: "Un porcentaje", "gl-ES": "Unha porcentaxe" },
+  discount_amount: { en: "An amount", es: "Un importe", "gl-ES": "Un importe" },
 };
 
 const KIND_NAMES: NameTable = {
-  void: { en: "Cancel", es: "Cancelación" },
-  comp: { en: "Discount", es: "Descuento" },
+  void: { en: "Cancel", es: "Cancelación", "gl-ES": "Cancelación" },
+  comp: { en: "Discount", es: "Descuento", "gl-ES": "Desconto" },
 };
 
 /** How a report heads each kind's total. */
 const KIND_TOTALS: NameTable = {
-  void: { en: "Cancellations", es: "Cancelaciones" },
-  comp: { en: "Discounts", es: "Descuentos" },
+  void: { en: "Cancellations", es: "Cancelaciones", "gl-ES": "Cancelacións" },
+  comp: { en: "Discounts", es: "Descuentos", "gl-ES": "Descontos" },
 };
 
 /** How far an item had got when it was adjusted; a whole-bill discount has no item. */
 const STAGE_NAMES: NameTable = {
-  beforeFiring: { en: "Before firing", es: "Antes de marchar" },
-  afterFiring: { en: "After firing", es: "Después de marchar" },
-  afterServing: { en: "After serving", es: "Después de servir" },
-  billDiscount: { en: "Whole bill", es: "Toda la cuenta" },
+  beforeFiring: {
+    en: "Before firing",
+    es: "Antes de marchar",
+    "gl-ES": "Antes de enviar á cociña",
+  },
+  afterFiring: {
+    en: "After firing",
+    es: "Después de marchar",
+    "gl-ES": "Despois de enviar á cociña",
+  },
+  afterServing: { en: "After serving", es: "Después de servir", "gl-ES": "Despois de servir" },
+  billDiscount: { en: "Whole bill", es: "Toda la cuenta", "gl-ES": "Conta enteira" },
 };
 
 export function actionChoice(action: string, locale?: string): string {

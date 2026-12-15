@@ -2,6 +2,7 @@ export const GENERIC_ERROR = {
   en: "Request unsuccessful, please try again.",
   es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
 };
 
 export const GENERIC_ALERT = {
@@ -16,6 +17,7 @@ export const TABLE_NO_MATCHES = {
   es: "Nada coincide con tu búsqueda ni con tus filtros.",
   "ca-ES": "Cap resultat coincideix amb la cerca o els filtres.",
   "ca-ES-valencia": "Cap resultat coincidix amb la busca o els filtres.",
+  "gl-ES": "Non hai resultados para esta busca nin para estes filtros.",
 };
 
 export const TABLE_CUSTOMISATION_STRINGS = {
@@ -65,6 +67,22 @@ export const TABLE_CUSTOMISATION_STRINGS = {
     "table.hide_column": "Amaga",
     "table.column_always_shown": "Sempre visible",
     "table.column_last_shown": "Deixa com a mínim una columna visible",
+    "table.column_position": "{position} de {total}",
+  },
+  "gl-ES": {
+    "table.filters": "Filtros",
+    "table.filtered_column": "Filtrada",
+    "table.filters_clear_all": "Borra todos os filtros",
+    "table.filters_close": "Pecha os filtros",
+    "table.customise_columns": "Personaliza as columnas",
+    "table.customise": "Personaliza",
+    "table.restore_columns": "Restaura as columnas iniciais",
+    "table.done": "Feito",
+    "table.move_column": "Move",
+    "table.show_column": "Amosa",
+    "table.hide_column": "Oculta",
+    "table.column_always_shown": "Sempre visible",
+    "table.column_last_shown": "Deixa polo menos unha columna visible",
     "table.column_position": "{position} de {total}",
   },
 } as const;
