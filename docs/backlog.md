@@ -678,7 +678,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   presented bill at its full amount; a presented bill keeps its old label when it is invoiced.
   [Detail](backlog/till.md#task-17-991-a-bill-left-unpaid)
 
-- **Add a device: check the QR code and dialogs on a box** (W104, size S). [Detail](backlog/till.md#bundle-add-a-device-loose-ends-from-a268)
 
 - **A1913. Remaining quantity labels.** Receipts and the printed bill move to the shared form
   (`0,35 kg Pescado`, `2 × Gravy`; today `0,350 kg Pescado`, `Gravy x2`), printed text only, the

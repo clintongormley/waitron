@@ -186,14 +186,7 @@ Open:
 
 - A till profile saved before C130, and one newly created on the Device profiles
   screen, has the three switches off until a manager turns them on; a till with no device reads
-  no capabilities, so it shows none of the three buttons. A review measured the header on
-  2026-10-02 in real Chromium at 390 px, with the real `till-tab-shell` mounted with two phone
-  tabs and an operator signed in: with only Find a bill offered — what main offers every
-  handheld; `apps/till/src/widgets/tab-shell.ts` is unchanged by C130 — the page measured
-  560 px wide in English and 602 px in Spanish, so the overflow predates C130 (the overflow
-  PF6 Task 9 recorded; that entry, near the top of this file, is done under lane C's W27); with
-  the three switches on it measured 843 and 867 px, and the Pass and My schedule buttons sat
-  wholly off-screen (fixed by lane C's W27, below).
+  no capabilities, so it shows none of the three buttons.
 
 ## Task 17 (#991, a bill left unpaid)
 
@@ -280,15 +273,8 @@ Printer identity remains sub-project C of the
 
 ## Screen faults seen during menus Task 9's look on 2026-09-27
 
-Seen on the dev stack while
-checking the till's home page, not investigated, and not checked against `main`, so any of them
-may predate that branch:
-
-- on the till at 390 px wide, the header makes the page wider than the screen (measured in
-  C130's entry above: 560 px in English and 602 px in Spanish with only Find a bill offered);
-- on the till's floor map at 390 px wide, tables overlap one another.
-
-**Next action:** check each against `main`, then fix or file it on its own.
+At 390 px wide, tables overlapped on the till's floor map in the dev stack. Recheck it during the
+owner's floor-map redesign.
 
 ## Build good screens for each kind of device, and retire canvases (A182, owner 2026-10-01)
 
@@ -296,12 +282,6 @@ What remains of A182 part 1 is the payment window,
 [A739](#a739-paying-hold--pay-and-one-payment-window); the screen designer was retired in
 [#1800](https://github.com/clintongormley/waitron/pull/1800) without redesigning them. A737 Part 2
 adds the separate durable post-invoice payment-refund path.
-
-## What W104 left open (#1225)
-
-Left OPEN by W104, not acted on: (2) the Add a device and Pair dialogs were looked at only through the browser
-test harness with a stubbed server, never on a box, so a real QR code drawn from a real box
-address has not been looked at.
 
 ## Other till surfaces have not been checked against the forms rule
 
@@ -531,8 +511,7 @@ Printer identity is separate from the till route inventory.
 1 entry remains outside the order-and-extras pass; all floor-map and table-screen changes belong to
 the owner's redesign.
 
-- **Screen faults seen during menus Task 9's look on 2026-09-27.** Recheck the floor-map overlap;
-  the header scrolls inside itself by design (kept by the watcher 2026-11-24, not asked).
+- **Screen faults seen during menus Task 9's look on 2026-09-27.** Recheck the floor-map overlap.
   [Detail](till.md#screen-faults-seen-during-menus-task-9s-look-on-2026-09-27)
 
 ## Bundle: Guest-facing QR, online ordering, delivery, online booking
@@ -599,14 +578,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
-
-## Bundle: Add a device: loose ends from A268
-
-1 entry, size S.
-
-- **Loose ends left by A268 (add a device, like adding a printer, owner 2026-10-04).**
-  - W104 (#1225), not acted on: the dialogs were never looked at on a box.
-    [Detail](till.md#what-w104-left-open-1225)
 
 ## A1974. One alert per table, in its own zone, naming its bill
 
