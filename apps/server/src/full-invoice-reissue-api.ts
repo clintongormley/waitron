@@ -20,7 +20,7 @@ import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-deliver
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   invoiceDeliveryAttemptColumns,
   invoiceDeliveryMailJoin,
@@ -169,7 +169,9 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
  * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
- * where the device's profile may print receipts. Answers the full invoice's attempt.
+ * where the device's profile may print receipts. A credit whose email or print threw while being
+ * queued is recorded as sent no way, so it shows as undelivered; a credit this till may not print,
+ * or that no receipt printer takes, is recorded nowhere. Answers the full invoice's attempt.
  */
 async function deliver(
   tx: Transaction,
@@ -211,15 +213,29 @@ async function deliver(
       );
     return row === undefined ? null : rowAttempt(row);
   });
+  const creditRequestKey = reissueCreditRequestKey(invoiceSaleId);
   // Its own savepoint, so a failure on the credit cannot undo the full invoice's delivery.
-  await optionalDocument(tx, "deliverReissueCredit", creditSaleId, async () => {
+  const creditSent = await optionalDocument(tx, "deliverReissueCredit", creditSaleId, async () => {
     if (delivery.medium === "email")
       await reserveInvoiceDelivery(tx, creditSaleId, {
         ...delivery,
         personId,
-        requestKey: reissueCreditRequestKey(invoiceSaleId),
+        requestKey: creditRequestKey,
       });
     else if (await mayPrint()) await printOriginal(creditSaleId);
+    return true;
   });
+  // `optionalDocument` answers undefined when the send threw; it has already reported that.
+  if (creditSent === undefined)
+    await optionalDocument(tx, "deliverReissueCredit", creditSaleId, () =>
+      recordUnsentInvoiceDelivery(tx, creditSaleId, {
+        requestKey: creditRequestKey,
+        personId,
+        failureCode: null,
+        ...(delivery.medium === "email"
+          ? { medium: "email" as const, recipient: delivery.recipient }
+          : { medium: "receipt" as const }),
+      }),
+    );
   return sent ?? null;
 }

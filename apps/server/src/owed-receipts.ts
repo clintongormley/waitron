@@ -61,6 +61,49 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
+const reissuedReplacement = alias(sales, "owed_reissued_replacement");
+const reissueCredit = alias(sales, "owed_reissue_credit");
+
+/**
+ * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
+ * made one, or that receipt's replacement filed before it was, which the full invoice's credit
+ * cancelled. A replacement filed afterwards is a document of its own, still owed. A void of the
+ * receipt does not count for its replacement. `saleId` names `sales.id` or a column equal to it.
+ */
+export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): SQL {
+  return and(
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(saleVoids)
+        .where(eq(saleVoids.saleId, saleId)),
+    ),
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(saleReissues)
+        .where(eq(saleReissues.originalSaleId, saleId)),
+    ),
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(reissuedReplacement)
+        .innerJoin(
+          saleReissues,
+          eq(saleReissues.originalSaleId, reissuedReplacement.correctsSaleId),
+        )
+        .innerJoin(reissueCredit, eq(reissueCredit.id, saleReissues.creditSaleId))
+        .where(
+          and(
+            eq(reissuedReplacement.id, saleId),
+            eq(reissuedReplacement.replacesOriginal, true),
+            // Filing order, which the box's clock does not reorder.
+            sql`${reissuedReplacement}.rowid < ${reissueCredit}.rowid`,
+          ),
+        ),
+    ),
+  )!;
+}
 
 // A print that gave up, and an email that failed, still owe the ticket; a delivery that may have
 // arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column equal to it,
@@ -69,12 +112,7 @@ const laterOriginal = alias(printJobs, "owed_later_original");
 function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleVoids)
-        .where(eq(saleVoids.saleId, saleId)),
-    ),
+    neitherVoidedNorReissued(q, saleId),
     // Found through the bill's unique key, as `unpaid_departures.sale_id` has no index; its one
     // writer, `insertDeparture`, names the bill's own sale.
     notExists(
@@ -87,13 +125,6 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
             eq(unpaidDepartures.saleId, saleId),
           ),
         ),
-    ),
-    // A receipt made a full invoice is credited: the customer gets the full invoice instead.
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleReissues)
-        .where(eq(saleReissues.originalSaleId, saleId)),
     ),
     notExists(
       q

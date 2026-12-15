@@ -187,7 +187,7 @@ export async function readInvoiceDeliveryState(
 
 /**
  * How `saleId`'s original went out ({@link originalWent}). Null when there is no such sale or no
- * attempt.
+ * attempt that counts.
  */
 export async function readOriginalWay(
   tx: Transaction,
@@ -215,12 +215,13 @@ export async function readOriginalWays(
 
 /**
  * {@link readInvoiceDeliveries} for several sales in a fixed number of queries, whatever their
- * count. A sale that does not exist has no entry.
+ * count, answering a sale that is not a full invoice too when `includeSimplifiedEmail`. A sale that
+ * does not exist has no entry.
  */
 export async function readInvoiceDeliveriesFor(
   tx: Transaction,
   saleIds: readonly string[],
-  options: InvoiceDeliveryReadOptions,
+  options: InvoiceDeliveryReadOptions & { includeSimplifiedEmail?: boolean },
 ): Promise<Map<string, InvoiceDeliveryStatus | null>> {
   const states = await readStates(tx, saleIds, options);
   return new Map([...states].map(([id, state]) => [id, state?.status ?? null]));
@@ -418,7 +419,8 @@ function untrackedReceiptOriginal(
 /**
  * The original attempt that was sent, else the newest original attempt; the `untracked` receipt
  * original ({@link untrackedReceiptOriginal}) counts as the oldest attempt, sent once printed. A
- * duplicate never counts.
+ * duplicate never counts, nor does a receipt attempt naming no print job: it records that the sale
+ * was sent no way (`recordUnsentInvoiceDelivery`).
  */
 function originalWent(
   rows: readonly InvoiceDelivery[],
@@ -428,7 +430,10 @@ function originalWent(
   const jobPrinter = (jobId: string | null) =>
     jobs.find((candidate) => candidate.id === jobId)?.printerId ?? null;
   const originals = rows
-    .filter((row) => row.designation === "original")
+    .filter(
+      (row) =>
+        row.designation === "original" && !(row.medium === "receipt" && row.printJobId === null),
+    )
     .map((row) => ({
       sent: row.status === "sent",
       medium: row.medium,

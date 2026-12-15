@@ -2,7 +2,19 @@
 // polls. The registry stamps each returned alert's `kind` and `area`; a source only supplies the
 // per-alert facts.
 
-import { and, eq, exists, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import {
@@ -53,8 +65,9 @@ import {
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
+import { neitherVoidedNorReissued } from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
-import { cancellingIds } from "./corrective-to-zero.js";
+import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import type { AwaitingCertStatus } from "./pass.js";
 import type { SealedStateStatus } from "./sealed-state.js";
@@ -551,8 +564,8 @@ export interface UndeliveredContext {
 }
 
 /**
- * Applies the same rules as the till's delivery status (`readInvoiceDeliveries`) about whether a
- * full invoice's original is still owed, and says why.
+ * Applies the same rules as the till's delivery status (`readInvoiceDeliveries`) about whether the
+ * original is still owed, and says why.
  */
 export function undeliveredInvoice(
   status: InvoiceDeliveryStatus,
@@ -629,7 +642,8 @@ const originalPrinter = alias(printers, "undelivered_original_printer");
 const anyDelivery = alias(invoiceDeliveries, "undelivered_any_delivery");
 
 /** The `completed original` rule of `readInvoiceDeliveries` (and of `readOriginalReceiptPrint`,
- * whose receipt jobs are read with their printer), as a filter on `sales`. */
+ * whose receipt jobs are read with their printer), as a filter on `sales`. A printed copy counts
+ * too for a sale naming no customer: Reprint can queue a copy where no original exists. */
 function noCompletedOriginal(tx: Transaction) {
   return and(
     notExists(
@@ -659,7 +673,7 @@ function noCompletedOriginal(tx: Transaction) {
           and(
             eq(originalPrinted.saleId, sales.id),
             eq(originalPrinted.kind, "document"),
-            eq(originalPrinted.receiptCopy, false),
+            or(eq(originalPrinted.receiptCopy, false), not(deliversAsFullInvoiceSql())),
             eq(originalPrinted.status, "done"),
           ),
         ),
@@ -668,15 +682,16 @@ function noCompletedOriginal(tx: Transaction) {
 }
 
 /**
- * The full invoices whose current attempt could be one this source raises for. A narrowing only:
- * {@link undeliveredInvoice} decides.
+ * The sales whose current attempt could be one this source raises for, which
+ * {@link undeliveredInvoice} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
  */
 async function undeliveredCandidates(tx: Transaction) {
   const invoice = {
     id: sales.id,
     workingOrderId: sales.workingOrderId,
     correctsSaleId: sales.correctsSaleId,
-    replacesOriginal: sales.replacesOriginal,
+    creditsSaleId: sales.creditsSaleId,
+    full: sql<boolean>`${deliversAsFullInvoiceSql()}`.mapWith(Boolean),
     code: invoiceSeries.code,
     number: sales.invoiceNumber,
   };
@@ -693,7 +708,7 @@ async function undeliveredCandidates(tx: Transaction) {
           and(eq(invoiceDeliveries.status, "queued"), eq(invoiceDeliveries.medium, "a4")),
           and(eq(invoiceDeliveries.status, "sending"), isNotNull(printJobs.printerHold)),
         ),
-        deliversAsFullInvoiceSql(),
+        or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(tx, sales.id)),
         noCompletedOriginal(tx),
       ),
     );
@@ -731,7 +746,10 @@ export async function readUndeliveredInvoices(
   const candidates = await undeliveredCandidates(tx);
   if (candidates.length === 0) return [];
   const ids = candidates.map((sale) => sale.id);
-  const statuses = await readInvoiceDeliveriesFor(tx, ids, { emailAvailable: false });
+  const statuses = await readInvoiceDeliveriesFor(tx, ids, {
+    emailAvailable: false,
+    includeSimplifiedEmail: true,
+  });
   const context = await readUndeliveredContext(tx, ids, testPages);
   return candidates.flatMap((sale) => {
     const status = statuses.get(sale.id)!;
@@ -743,8 +761,16 @@ export async function readUndeliveredInvoices(
   });
 }
 
-/** The alert names the invoice number and its Orders destination, or for a corrective whether it
- * is a replacement, a cancellation or a correction, without including customer details. */
+/** The alert wording's variant for a corrective or a receipt's credit, so it has Find a bill's name. */
+function correctiveVariant(full: boolean, name: CorrectiveName | undefined): string {
+  if (name === "receiptCredit") return "receiptCredit";
+  if (name === "replacesOriginal") return full ? "replacement" : "receiptReplacement";
+  if (name === "cancellation") return full ? "cancellation" : "receiptCancellation";
+  return full ? "corrective" : "receiptCorrection";
+}
+
+/** The alert names the invoice number, whether it is a receipt, and its Orders destination or, for a
+ * corrective or a receipt's credit, which kind it is, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
@@ -754,21 +780,21 @@ export function invoiceDeliveryAlertSource(deps: {
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const alerts: OngoingAlert[] = [];
       const undelivered = await readUndeliveredInvoices(tx, now, deps.testPages);
-      const cancelling = await cancellingIds(
+      const names = await correctiveNames(
         tx,
-        undelivered.filter(({ sale }) => sale.correctsSaleId !== null).map(({ sale }) => sale.id),
+        undelivered.map(({ sale }) => sale.id),
       );
       for (const { sale, found } of undelivered) {
         const invoice = formatInvoiceNumber(sale.code, sale.number);
-        // A corrective has no order of its own, so its alert names no screen.
-        const corrective = sale.correctsSaleId !== null;
-        const params = !corrective
-          ? { invoice, orderId: sale.workingOrderId ?? sale.id }
-          : sale.replacesOriginal
-            ? { invoice, replacement: true }
-            : cancelling.has(sale.id)
-              ? { invoice, cancellation: true }
-              : { invoice, corrective: true };
+        // Neither has an order of its own, so its alert names no screen.
+        const corrective = sale.correctsSaleId !== null || sale.creditsSaleId !== null;
+        const params = corrective
+          ? { invoice, [correctiveVariant(sale.full, names.get(sale.id))]: true }
+          : {
+              invoice,
+              ...(sale.full ? {} : { receipt: true }),
+              orderId: sale.workingOrderId ?? sale.id,
+            };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",

@@ -2242,6 +2242,28 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     }
   });
 
+  it("says after a receipt's replacement whether the box emailed it, in English and in Spanish", async () => {
+    for (const [language, sent, words] of [
+      ["en", "email", "Replacement issued. It is being emailed to the customer."],
+      [
+        "en",
+        null,
+        "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
+      ],
+      ["es", "email", "Rectificativo emitido. Se está enviando por correo al cliente."],
+    ] as const) {
+      setLocale(language);
+      const { screen } = await mountFull(
+        replacementServer(futureCase("2026-11-03"), async () => ({ sent })),
+      );
+      const details = await openDetails(screen);
+      await pick(screen, details, "2026-11-02");
+      action(details).click();
+      await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+      await vi.waitFor(() => expect(text(screen, "[data-test=replacement-issued]")).toBe(words));
+    }
+  });
+
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {
     const { screen } = await mountFull(replacementServer(futureCase("2026-11-03")));
     const details = await openDetails(screen);

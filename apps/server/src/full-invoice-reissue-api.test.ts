@@ -45,6 +45,7 @@ import {
   createServiceZone,
   setProfileServiceAccess,
 } from "@waitron/venue-service";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import { createTable } from "./testing/live-table.js";
@@ -294,6 +295,28 @@ async function givenBack(saleId: SaleId, gross: string): Promise<SaleId> {
       clock: venue.clock,
     });
     return correctionId;
+  });
+}
+
+/** Files a replacement of the receipt `saleId`, as Fiscal filing does once AEAT refused it. */
+async function replacementOf(saleId: SaleId): Promise<SaleId> {
+  return inTx(venue, async (tx) => {
+    await refusedByAeat(tx, saleId);
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const replaced = await recordReplacement(tx, venue.backend, {
+      operationDescription: "Replacement wording",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+      correctsSaleId: saleId,
+      authz: { sessionId: session.id },
+      clock: venue.clock,
+    });
+    return replaced.saleId;
   });
 }
 
@@ -640,24 +663,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 
   it("files the credit and the full invoice with the description the receipt's replacement was filed with", async () => {
     const { saleId } = await receipt();
-    const replacement = await inTx(venue, async (tx) => {
-      await refusedByAeat(tx, saleId);
-      const session = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      const replaced = await recordReplacement(tx, venue.backend, {
-        operationDescription: "Replacement wording",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
-        correctsSaleId: saleId,
-        authz: { sessionId: session.id },
-        clock: venue.clock,
-      });
-      return replaced.saleId;
-    });
+    const replacement = await replacementOf(saleId);
     expect(
       filedInvoicesOf(venue.db, replacement, venue.clock.now().instant).map((record) => [
         record.kind,
@@ -801,7 +807,152 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
   });
 
-  it("keeps the full invoice's email queued and answered when only the credit's email cannot be reserved", async () => {
+  /** What the dashboard's undelivered-invoice alert says of `saleId`, if it lists it. */
+  const alertOf = async (saleId: string) =>
+    (
+      await withTransaction(venue.db, (tx) =>
+        invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+          tx,
+          now: new Date(),
+        }),
+      )
+    ).find(({ key }) => key === `invoice_delivery.undelivered:${saleId}`);
+
+  it("stops listing a receipt whose email failed once it is made a full invoice", async () => {
+    const { saleId } = await receipt();
+    await fixture.markDelivered(
+      venue,
+      saleId,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(saleId)).toMatchObject({ params: { receipt: true } });
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(saleId)).toBeUndefined();
+  });
+
+  it("still lists a receipt's partial correction whose email failed once the receipt is made a full invoice", async () => {
+    const { saleId } = await receipt();
+    const correction = await givenBack(saleId, "3.00");
+    await fixture.markDelivered(
+      venue,
+      correction,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    const listed = await alertOf(correction);
+    expect(listed).toMatchObject({
+      params: { invoice: expect.stringMatching(/^R\//), receiptCorrection: true },
+    });
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(correction)).toEqual(listed);
+  });
+
+  it("stops listing a receipt's replacement whose email failed once the receipt is made a full invoice, still listing the credit's failed email", async () => {
+    const { saleId } = await receipt();
+    const replacement = await replacementOf(saleId);
+    await fixture.markDelivered(
+      venue,
+      replacement,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(replacement)).toMatchObject({ params: { receiptReplacement: true } });
+
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailingApp(),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(replacement)).toBeUndefined();
+
+    const { creditSaleId } = answer.json as Record<string, string>;
+    venue.db.run(sql`update invoice_deliveries
+      set status = 'failed', failure_code = 'transport_failed', reported_at = created_at
+      where sale_id = ${creditSaleId}`);
+    expect(await alertOf(creditSaleId!)).toMatchObject({ params: { receiptCredit: true } });
+  });
+
+  it("lists a receipt's replacement whose email failed when it is filed after the receipt was made a full invoice", async () => {
+    const { saleId } = await receipt();
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+
+    const replacement = await replacementOf(saleId);
+    await fixture.markDelivered(
+      venue,
+      replacement,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(replacement)).toMatchObject({ params: { receiptReplacement: true } });
+  });
+
+  it("lists the credit on the dashboard as a receipt's credit, linking nowhere, once its email fails", async () => {
+    const answer = await write(
+      (await receipt()).saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailingApp(),
+    );
+    const { creditSaleId } = answer.json as Record<string, string>;
+    expect(await alertOf(creditSaleId!)).toBeUndefined();
+
+    venue.db.run(sql`update invoice_deliveries
+      set status = 'failed', failure_code = 'transport_failed', reported_at = created_at
+      where sale_id = ${creditSaleId}`);
+    expect(await alertOf(creditSaleId!)).toEqual({
+      key: `invoice_delivery.undelivered:${creditSaleId}`,
+      code: "invoice_delivery.failed",
+      params: { invoice: expect.stringMatching(/\S/), receiptCredit: true },
+      severity: "error",
+      since: expect.any(String),
+    });
+  });
+
+  it("records the credit as undelivered, listing it on the dashboard, and keeps the full invoice's email queued and answered when only the credit's email cannot be reserved", async () => {
+    const mailing = mailingApp();
+    const { saleId } = await receipt();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_credit_delivery before insert on invoice_deliveries
+      when new.request_key like 'reissue-credit:%' and new.status is not 'failed'
+      begin select raise(abort, 'credit delivery refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_credit_delivery`);
+    });
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({ delivery: { medium: "email", designation: "original" } });
+    expect(
+      venue.db.all(sql`select d.sale_id as saleId, o.kind from invoice_deliveries d
+          join outgoing_mail o on o.subject_id = d.id
+          where d.sale_id in (${invoiceSaleId}, ${creditSaleId})`),
+    ).toEqual([{ saleId: invoiceSaleId, kind: "invoice" }]);
+    expect(
+      venue.db.all(sql`select medium, recipient, status from invoice_deliveries
+          where sale_id = ${creditSaleId}`),
+    ).toEqual([{ medium: "email", recipient: "ana@example.com", status: "failed" }]);
+    expect(await alertOf(creditSaleId!)).toMatchObject({
+      code: "invoice_delivery.failed",
+      params: { receiptCredit: true },
+    });
+    expect(await alertOf(invoiceSaleId!)).toBeUndefined();
+  });
+
+  it("keeps the filing, and the full invoice's email queued and answered, when the credit's email and its undelivered record both cannot be written", async () => {
     const mailing = mailingApp();
     const { saleId } = await receipt();
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -826,6 +977,18 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           join outgoing_mail o on o.subject_id = d.id
           where d.sale_id in (${invoiceSaleId}, ${creditSaleId})`),
     ).toEqual([{ saleId: invoiceSaleId, kind: "invoice" }]);
+    expect(
+      venue.db.all(sql`select id from invoice_deliveries where sale_id = ${creditSaleId}`),
+    ).toEqual([]);
+    for (const filed of [creditSaleId!, invoiceSaleId!])
+      expect(await filedRecordsOf(venue.db, filed)).toEqual([
+        { kind: "invoice", state: "pendiente" },
+      ]);
+    expect(
+      venue.db.all(sql`select original_sale_id as originalSaleId from sale_reissues
+          where credit_sale_id = ${creditSaleId}`),
+    ).toEqual([{ originalSaleId: saleId }]);
+    expect(warned).toHaveBeenCalledTimes(2);
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
       expect.objectContaining({ operation: "deliverReissueCredit", saleId: creditSaleId }),
@@ -863,7 +1026,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     );
   });
 
-  it("keeps the full invoice's print and answer when only the credit's print cannot be queued, on receipt paper and on A4", async () => {
+  it("keeps the full invoice's print and answer, recording the credit as undelivered, when only the credit's print cannot be queued, on receipt paper and on A4", async () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     onTestFinished(() => warned.mockRestore());
     venue.db.run(sql`create temp trigger refuse_credit_print before insert on print_jobs
@@ -890,6 +1053,13 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(jobsFor(onA4.invoiceSaleId!, onA4.creditSaleId!)).toEqual([
       { saleId: onA4.invoiceSaleId, printerId: officeId },
     ]);
+    for (const { creditSaleId } of [onPaper, onA4]) {
+      expect(
+        venue.db.all(sql`select medium, status from invoice_deliveries
+            where sale_id = ${creditSaleId}`),
+      ).toEqual([{ medium: "receipt", status: "failed" }]);
+      expect(await alertOf(creditSaleId!)).toMatchObject({ params: { receiptCredit: true } });
+    }
     expect(warned).toHaveBeenCalledWith(
       "receipt.optional_document_failed",
       expect.objectContaining({ operation: "deliverReissueCredit", saleId: onA4.creditSaleId }),

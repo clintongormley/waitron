@@ -144,14 +144,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 ### Fiscal records, invoices and the asesor
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal; the owner lands
-  it). Not yet true on every path. One gap: a corrective receipt filed for a till that may not print
-  receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
+  it). Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
+  print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
   (`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
   receipts"); another, the end-of-day close issues a bill it does not print (`issueBillAtClose`,
-  `apps/server/src/close-of-day.ts`); a third, a receipt's corrective whose email finally fails
-  raises no alert (Make a full invoice's credit, or one the background check files, an advance's credit included), because `invoice_delivery.failed`
-  admits only documents naming a customer, and its wording for a receipt's corrective is not decided.
-  Trace every issuing path and close each gap. Left open by A2011 parts 1 and 2.
+  `apps/server/src/close-of-day.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
+  switched off and delivers nothing; switching it on must also deliver what it files.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2 and 3a.
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the
