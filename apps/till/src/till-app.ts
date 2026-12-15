@@ -1,3 +1,4 @@
+import { FoundBillOpening, type GivingBack } from "./screens/found-bill-opening.js";
 import { TillTableReads } from "./state/till-table-reads.js";
 import {
   TillCounterOrderLoading,
@@ -9,12 +10,10 @@ import { listedMachineName } from "./widgets/outside-card.js";
 import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
-import { standsAsFullInvoice } from "./screens/ticket-delivery.js";
 import {
   TillDocumentDelivery,
   type BillRefundAcknowledgment,
   type HistoricalReceipt,
-  type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
@@ -100,7 +99,6 @@ import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-eq
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import type { DraftScope, LeaveReason } from "@waitron/ui";
 import { TillLeaveController } from "./till-leave.js";
-import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
@@ -328,17 +326,8 @@ import type {
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
-import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
-import { NO_RECEIPT_PRINTER } from "./widgets/give-back-dialog.js";
-import type { GiveBackCloseDetail, GiveBackFill } from "./widgets/give-back-dialog.js";
-import { GiveBackSession } from "./state/give-back.js";
 import type { RefundableTender } from "./api/tender-refund-types.js";
-import {
-  refundMethodAllowed,
-  TenderRefundAttempts,
-  TenderRefundSession,
-  type TenderRefundScope,
-} from "./state/tender-refund.js";
+import { refundMethodAllowed } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
 import { foundBillEdit, partPaidTableBill } from "./state/bill-edit.js";
@@ -354,7 +343,6 @@ import {
   isPaymentsReceived,
   isPaymentInFlight,
   isTakePaymentRefusal,
-  moneyPlus,
   payWindowRows,
   paymentAsk,
   paymentNotRecorded,
@@ -657,7 +645,7 @@ export class TillApp extends LitElement {
     readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
     openInvoice: (saleId) =>
-      this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+      this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
     focusTicket: () =>
       void this.updateComplete.then(() =>
         this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
@@ -675,7 +663,7 @@ export class TillApp extends LitElement {
     invoiceNumber: () => this.result?.invoiceNumber ?? "",
     openInvoice: async (saleId) => {
       const before = this.historicalReceipt;
-      await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+      await this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
       const now = this.historicalReceipt;
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },
@@ -1092,7 +1080,7 @@ export class TillApp extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    if (this.#navigation.retireFoundDocument()) this.#clearFoundDocument();
+    if (this.#navigation.retireFoundDocument()) this.#opening.clearFoundDocument();
     this.#kitchenEntryCounts.close();
     this.settlementDocument = null;
     this.#heldOrderMove.close();
@@ -1104,9 +1092,9 @@ export class TillApp extends LitElement {
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
     this.givingBack = null;
-    this.#tenderRefundRead++;
+    this.#opening.invalidateTenders();
     this.#ownTime.stopClocking();
-    this.#cancelFindBillRead();
+    this.#opening.cancelFindBillRead();
     this.#equipmentFlow.stopNfc();
     this.#equipmentFlow.clearPendingNfc();
     this.#reloadAsked = false;
@@ -2102,28 +2090,13 @@ export class TillApp extends LitElement {
   @state() private presentedPaying: PresentedPaying | null = null;
   #presentedPays = 0;
   @state() private findBillBusy = false;
-  #invoiceRecoveryVisit = 0;
-  #findBillRead?: AbortController;
   @state() private historicalReceipt: HistoricalReceipt | null = null;
   @state() private billRefundAcknowledgment: BillRefundAcknowledgment | null = null;
   #openingBillRefund?: () => boolean;
-  readonly #tenderRefundAttempts = new TenderRefundAttempts();
-  #tenderRefundScope?: TenderRefundScope;
-  #tenderRefundSession?: TenderRefundSession;
-  /** One per sign-in and server: a window opened again before a press's answer came shares the
-   * session that sent it, which remembers the answer. */
-  #giveBackSession?: GiveBackSession;
-  #tenderRefundRead = 0;
   @state() private refundableTenders: RefundableTender[] = [];
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;
-  @state() private givingBack: {
-    saleId: string;
-    session: GiveBackSession;
-    corrections: InvoiceCorrectionSession;
-    refunds: TenderRefundSession;
-    fill: GiveBackFill | null;
-  } | null = null;
+  @state() private givingBack: GivingBack | null = null;
   /** The open window that has a press out or an answer to read. */
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
@@ -2543,7 +2516,7 @@ export class TillApp extends LitElement {
     setResult: (ticket) => (this.result = ticket),
     redraw: () => this.requestUpdate(),
     reopenFound: (id) => this.#onFindBillOpen(id),
-    openHistoricalReceipt: (row, current) => this.#openHistoricalReceipt(row, current),
+    openHistoricalReceipt: (row, current) => this.#opening.openHistoricalReceipt(row, current),
     showTicket: (id, issued, settlement) => this.#showTicket(id, issued, settlement),
   });
   @state() private settlementDocument: SettlementDocument | null = null;
@@ -2883,7 +2856,7 @@ export class TillApp extends LitElement {
         if (surface === "table" && this.presentedPaying !== null) this.#closePresented();
         if (surface === "counter" && this.findingBill) {
           if (this.presentedPaying?.found) this.#closePresented();
-          this.#cancelFindBillRead();
+          this.#opening.cancelFindBillRead();
           this.findingBill = false;
         }
       },
@@ -2891,7 +2864,7 @@ export class TillApp extends LitElement {
       closeRefundApprovalFromHistory: () => this.#closeRefundApprovers(true),
       closePayReceipt: (next) => this.#settlement.close(next),
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
-      closeFoundDocument: () => this.#clearFoundDocument(),
+      closeFoundDocument: () => this.#opening.clearFoundDocument(),
     },
     {
       isDirty: () =>
@@ -3190,26 +3163,19 @@ export class TillApp extends LitElement {
       this.#menuOffers.forgetZoneOffers();
       if (changed.get("api") !== undefined && this.#draftSync !== undefined)
         this.#tableDraftFlow.resume();
-      this.#cancelFindBillRead();
+      this.#opening.cancelFindBillRead();
       void this.#closeBillRefundAcknowledgment();
       this.#documentDelivery.resetRefundPrint();
-      if (this.historicalReceipt?.kind === "refund") this.#backToFindBill(true);
+      if (this.historicalReceipt?.kind === "refund") this.#opening.backToFindBill(true);
       this.givingBack = null;
-      if (this.#tenderRefundScope !== undefined) {
-        this.#tenderRefundSession = new TenderRefundSession(
-          this.#tenderRefundScope,
-          this.api,
-          this.#tenderRefundAttempts,
-        );
-        this.#giveBackSession = new GiveBackSession(this.#tenderRefundScope, this.api);
-      }
+      this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
       }
-      if (this.drill?.kind !== "find-bill") this.#cancelFindBillRead();
+      if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
       if (this.drill?.kind === "hours") this.#ownTime.startHours();
@@ -3266,7 +3232,7 @@ export class TillApp extends LitElement {
         changed.has(key),
       )
     )
-      this.giveBackOffered = this.#offersGiveBack();
+      this.giveBackOffered = this.#opening.offersGiveBack();
   }
 
   #contentLanguageGeneration = 0;
@@ -3595,16 +3561,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     this.pinHandover = undefined;
     this.#stopSignInRead();
-    if (this.#tenderRefundScope?.personId !== personId) this.#clearTenderRefundSession();
-    if (this.deviceId !== undefined) {
-      this.#tenderRefundScope = { deviceId: this.deviceId, personId };
-      this.#tenderRefundSession = new TenderRefundSession(
-        this.#tenderRefundScope,
-        this.api,
-        this.#tenderRefundAttempts,
-      );
-      this.#giveBackSession = new GiveBackSession(this.#tenderRefundScope, this.api);
-    }
+    this.#opening.signIn(personId, this.deviceId);
     this.#transfers.stop();
     this.#ownTime.stopClocking();
     this.#ownTime.clearClockAccessLost();
@@ -4973,27 +4930,68 @@ export class TillApp extends LitElement {
     void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]);
   }
 
-  #cancelFindBillRead(): void {
-    this.#invoiceRecoveryVisit++;
-    this.#findBillRead?.abort();
-    this.#findBillRead = undefined;
-    this.findBillBusy = false;
+  readonly #opening = this.#createOpening(this);
+  #createOpening(app: TillApp) {
+    return new FoundBillOpening({
+      api: () => app.api,
+      isConnected: () => app.isConnected,
+      operatorSession: () => app.#operatorSession,
+      deferredClose: () => app.#deferredClose,
+      documentDelivery: () => app.#documentDelivery,
+      itemCancellation: () => app.#itemCancellation,
+      navigation: () => app.#navigation,
+      mayPrintReceipt: () => app.#mayPrintReceipt,
+      deviceEquipment: () => app.deviceEquipment,
+      capabilities: () => app.capabilities,
+      permissions: () => app.permissions,
+      renderRoot: () => app.renderRoot,
+      get drill() {
+        return app.drill;
+      },
+      set drill(v) {
+        app.drill = v;
+      },
+      setErrorKey: (value) => (app.errorKey = value),
+      findBillBusy: () => app.findBillBusy,
+      setFindBillBusy: (value) => (app.findBillBusy = value),
+      get historicalReceipt() {
+        return app.historicalReceipt;
+      },
+      set historicalReceipt(v) {
+        app.historicalReceipt = v;
+      },
+      refundableTenders: () => app.refundableTenders,
+      setRefundableTenders: (value) => (app.refundableTenders = value),
+      result: () => app.result,
+      setResult: (value) => (app.result = value),
+      setTicketWorkingOrderId: (value) => (app.ticketWorkingOrderId = value),
+      get givingBack() {
+        return app.givingBack;
+      },
+      set givingBack(v) {
+        app.givingBack = v;
+      },
+      setGivingBackHeld: (value) => (app.givingBackHeld = value),
+      showTicket: (id, historical) => app.#showTicket(id, false, null, historical),
+      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
+      onLogout: () => app.#onLogout(),
+      onFindBillOpen: (id) => app.#onFindBillOpen(id),
+      leaveFindBill: () => app.#requestLeave(() => app.#onBackToCounter(true)),
+    });
   }
-
   async #onFindBillOpen(workingOrderId: string, reopened?: { paid: boolean }): Promise<void> {
     if (this.drill?.kind !== "find-bill" || this.findBillBusy) return;
     this.#deferredClose.foundSelectionChanged();
-    this.#cancelFindBillRead();
-    const controller = (this.#findBillRead = new AbortController());
+    const controller = this.#opening.startRead();
     const session = this.#operatorSession;
     const api = this.api;
-    const visit = this.#invoiceRecoveryVisit;
+    const visit = this.#opening.visit;
     const current = () =>
       this.isConnected &&
       api === this.api &&
       this.drill?.kind === "find-bill" &&
       session === this.#operatorSession &&
-      visit === this.#invoiceRecoveryVisit;
+      visit === this.#opening.visit;
     this.findBillBusy = true;
     this.errorKey = undefined;
     try {
@@ -5096,315 +5094,13 @@ export class TillApp extends LitElement {
     } catch (error) {
       if (current()) this.errorKey = heldOrderLoadRefusal(error);
     } finally {
-      if (session === this.#operatorSession && visit === this.#invoiceRecoveryVisit)
+      if (session === this.#operatorSession && visit === this.#opening.visit)
         this.findBillBusy = false;
     }
-  }
-
-  async #onFindTransactionOpen({ detail }: CustomEvent<TransactionOpen>): Promise<void> {
-    if (this.drill?.kind !== "find-bill") return;
-    this.#deferredClose.foundSelectionChanged();
-    await this.#openHistoricalReceipt({
-      saleId: detail.row.saleId,
-      workingOrderId: detail.row.workingOrderId,
-      refundId: detail.row.type === "refund" ? detail.row.refundId : null,
-      found: detail.found,
-    });
-  }
-
-  async #openHistoricalReceipt(
-    row: HistoricalReceiptOpening,
-    cancellation?: CancellingItem | (() => boolean),
-    fill?: GiveBackFill,
-  ): Promise<void> {
-    const originCurrent =
-      cancellation === undefined
-        ? undefined
-        : typeof cancellation === "function"
-          ? cancellation
-          : () => this.#itemCancellation.cancellationCurrent(cancellation);
-    if (originCurrent !== undefined && !originCurrent()) return;
-    if (this.findBillBusy) return;
-    this.#cancelFindBillRead();
-    const controller = (this.#findBillRead = new AbortController());
-    const session = this.#operatorSession;
-    const api = this.api;
-    const visit = this.#invoiceRecoveryVisit;
-    const origin = this.historicalReceipt;
-    const fromFindBill = originCurrent === undefined && this.drill?.kind === "find-bill";
-    const current = () =>
-      this.isConnected &&
-      (originCurrent !== undefined
-        ? originCurrent()
-        : this.drill?.kind === "find-bill" ||
-          (this.drill?.kind === "ticket" && this.historicalReceipt === origin)) &&
-      api === this.api &&
-      session === this.#operatorSession &&
-      visit === this.#invoiceRecoveryVisit;
-    this.findBillBusy = true;
-    this.errorKey = undefined;
-    const { saleId, workingOrderId, refundId } = row;
-    try {
-      if (refundId !== null) {
-        const acknowledgment = await api.getTenderRefundAcknowledgment(refundId, {
-          signal: controller.signal,
-        });
-        if (!current()) return;
-        if (
-          acknowledgment.refund.id !== refundId ||
-          (acknowledgment.parent === "bill"
-            ? acknowledgment.workingOrderId !== workingOrderId
-            : acknowledgment.refund.saleId !== saleId)
-        ) {
-          this.errorKey = "refund_ack.load_failed";
-          return;
-        }
-        this.ticketWorkingOrderId = undefined;
-        this.#documentDelivery.showHistoricalRefund();
-        this.historicalReceipt = {
-          kind: "refund",
-          refundId,
-          saleId,
-          acknowledgment,
-          returnTo: "find-bill",
-        };
-        this.#navigation.pushDrill({ kind: "ticket" });
-      } else {
-        const result = await api.getTransactionReceipt(saleId, { signal: controller.signal });
-        if (!current()) return;
-        this.result = result;
-        this.#showTicket(workingOrderId ?? undefined, false, null, {
-          kind: "invoice",
-          saleId,
-          workingOrderId,
-          returnTo: row.returnTo ?? "find-bill",
-          found: row.found,
-        });
-      }
-      if (fromFindBill) this.#navigation.openFoundDocument();
-      this.refundableTenders = [];
-      this.#documentDelivery.resetRefundPrint();
-      if (refundId === null) {
-        if (!cancellation || row.giveBack === false) void this.#readRefundableTenders();
-        else {
-          const receipt = this.historicalReceipt;
-          await this.#readRefundableTenders();
-          if (
-            this.isConnected &&
-            this.historicalReceipt === receipt &&
-            this.#operatorSession === session &&
-            this.api === api
-          )
-            this.#openGiveBack(false, fill);
-        }
-      }
-    } catch {
-      if (current())
-        this.errorKey =
-          refundId === null ? "find_bill.invoice_load_failed" : "refund_ack.load_failed";
-    } finally {
-      if (visit === this.#invoiceRecoveryVisit && session === this.#operatorSession)
-        this.findBillBusy = false;
-    }
-  }
-
-  async #openRefundOriginal(): Promise<void> {
-    const receipt = this.historicalReceipt;
-    if (
-      receipt?.kind !== "refund" ||
-      this.drill?.kind !== "ticket" ||
-      this.#documentDelivery.view.refundPrintBusy
-    )
-      return;
-    await this.#openHistoricalReceipt({
-      saleId: receipt.saleId,
-      workingOrderId: null,
-      refundId: null,
-    });
   }
 
   #refundMethodAllowed(row: RefundableTender): boolean {
     return refundMethodAllowed(row, this.capabilities);
-  }
-
-  #hasRefundableTenders(): boolean {
-    if (this.historicalReceipt?.kind !== "invoice" || this.#tenderRefundSession === undefined)
-      return false;
-    try {
-      if (this.#tenderRefundSession.read(this.historicalReceipt.saleId) !== null) return true;
-    } catch {
-      return true;
-    }
-    return this.refundableTenders.some(
-      (row) =>
-        (row.method === "cash" || row.method === "card") &&
-        (row.pendingRefundId !== null ||
-          (this.#refundMethodAllowed(row) &&
-            compareDecimal(moneyPlus(row.appliedRemaining, row.tipRemaining), decimal("0")) > 0)),
-    );
-  }
-
-  async #readRefundableTenders(afterRefund = false): Promise<void> {
-    const receipt = this.historicalReceipt;
-    if (receipt?.kind !== "invoice") return;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const read = ++this.#tenderRefundRead;
-    const current = () =>
-      this.isConnected &&
-      this.historicalReceipt === receipt &&
-      this.#operatorSession === session &&
-      this.api === api &&
-      read === this.#tenderRefundRead;
-    try {
-      const tenders = await api.getRefundableTenders(receipt.saleId, {});
-      if (current()) this.refundableTenders = tenders;
-    } catch {
-      if (current())
-        this.errorKey = afterRefund ? "tender_refund.refresh_failed" : "tender_refund.read_failed";
-    }
-  }
-
-  #clearTenderRefundSession(): void {
-    if (this.#tenderRefundScope !== undefined) {
-      try {
-        this.#tenderRefundAttempts.clear(this.#tenderRefundScope);
-      } catch {
-        /* Storage refusal cannot keep the device signed in. */
-      }
-    }
-    this.#tenderRefundScope = undefined;
-    this.#tenderRefundSession = undefined;
-    this.#giveBackSession = undefined;
-    this.#tenderRefundRead++;
-    this.refundableTenders = [];
-    this.givingBack = null;
-  }
-
-  async #onFindRefundOpen(event: CustomEvent<{ saleId: string }>): Promise<void> {
-    if (this.drill?.kind !== "find-bill") return;
-    this.#deferredClose.foundSelectionChanged();
-    const { saleId } = event.detail;
-    await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
-    if (this.historicalReceipt?.kind === "invoice" && this.historicalReceipt.saleId === saleId)
-      this.#openGiveBack(true);
-  }
-
-  #offersGiveBack(): boolean {
-    if (this.#hasRefundableTenders()) return true;
-    const receipt = this.historicalReceipt;
-    if (receipt?.kind !== "invoice" || this.#tenderRefundScope === undefined) return false;
-    try {
-      return new GiveBackSession(this.#tenderRefundScope, this.api).read(receipt.saleId) !== null;
-    } catch {
-      return true;
-    }
-  }
-
-  /** With `underWay`, opens on a receipt whose give-back is under way, which may have nothing left
-   * to start: the window reads it and opens on what is left to do. */
-  #openGiveBack(underWay = false, fill?: GiveBackFill): void {
-    const receipt = this.historicalReceipt;
-    const scope = this.#tenderRefundScope;
-    const refunds = this.#tenderRefundSession;
-    const session = this.#giveBackSession;
-    if (
-      !this.isConnected ||
-      this.drill?.kind !== "ticket" ||
-      receipt?.kind !== "invoice" ||
-      this.givingBack ||
-      scope === undefined ||
-      refunds === undefined ||
-      session === undefined ||
-      (!underWay && !this.#offersGiveBack())
-    )
-      return;
-    this.givingBack = {
-      saleId: receipt.saleId,
-      session,
-      corrections: new InvoiceCorrectionSession(scope, this.api),
-      refunds,
-      fill: fill ?? null,
-    };
-  }
-
-  #renderGiveBack(): TemplateResult | typeof nothing {
-    const open = this.givingBack;
-    if (!open) return nothing;
-    return html`<till-give-back-dialog
-      .api=${this.api}
-      .saleId=${open.saleId}
-      .invoiceNumber=${this.result?.invoiceNumber ?? ""}
-      .orderLabel=${this.result?.orderLabel ?? ""}
-      .fullInvoice=${standsAsFullInvoice(this.result)}
-      .receiptPrinter=${this.#mayPrintReceipt ? this.deviceEquipment?.roles.find((role) => role.role === "receipt") : NO_RECEIPT_PRINTER}
-      .namesLocale=${this.result?.namesLocale ?? this.result?.locale ?? ""}
-      .session=${open.session}
-      .corrections=${open.corrections}
-      .refunds=${open.refunds}
-      .fill=${open.fill}
-      .capabilities=${this.capabilities}
-      .permissions=${this.permissions}
-      @give-back-close=${(event: CustomEvent<GiveBackCloseDetail>) => {
-        event.stopPropagation();
-        if (this.givingBack !== open) return;
-        this.givingBack = null;
-        void this.#readRefundableTenders(true);
-        this.renderRoot.querySelector("till-ticket-view")?.readFullInvoice();
-        if (event.detail?.destination === "find-bill") this.#backToFindBill();
-      }}
-      @give-back-held=${(event: CustomEvent<{ held: boolean }>) => {
-        event.stopPropagation();
-        if (this.givingBack === open) this.givingBackHeld = event.detail.held ? open : null;
-      }}
-      @give-back-signed-out=${(event: Event) => {
-        event.stopPropagation();
-        if (this.givingBack === open) void this.#onLogout();
-      }}
-    ></till-give-back-dialog>`;
-  }
-
-  #backToFindBill(retire = false): void {
-    if (this.historicalReceipt === null) return;
-    if (this.#navigation.read("till-payment") === "receipt")
-      return this.#navigation.closePayReceipt(null);
-    const toOrigin = this.historicalReceipt.returnTo === "origin";
-    if (!retire)
-      return void this.#navigation.backFromFoundDocument(false, () => this.#backToFindBill(true));
-    this.#clearFoundDocument();
-    const drill = this.drill;
-    const leave = () => {
-      this.drill = drill;
-      if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
-      this.#navigation.popDrill();
-      this.#navigation.onHistory();
-    };
-    if (this.#navigation.retireFoundDocument(false, leave)) this.drill = { kind: "find-bill" };
-  }
-
-  #clearFoundDocument(): void {
-    this.#cancelFindBillRead();
-    this.historicalReceipt = null;
-    this.#documentDelivery.resetRefundPrint();
-    this.refundableTenders = [];
-    this.#documentDelivery.cancelReprint();
-    this.errorKey = undefined;
-  }
-
-  #findBillBody(): TemplateResult | typeof nothing {
-    if (this.drill?.kind !== "find-bill" && this.historicalReceipt === null) return nothing;
-    return html`<till-find-bill-screen
-      slot="drill"
-      ?hidden=${this.drill?.kind !== "find-bill"}
-      .api=${this.api}
-      .busy=${this.findBillBusy}
-      .active=${this.drill?.kind === "find-bill"}
-      @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
-        void this.#onFindBillOpen(event.detail.row.workingOrderId)}
-      @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
-      @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
-      @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
-    ></till-find-bill-screen>`;
   }
 
   /** A hand-keyed card's listed machine, once taken, is the one Other card machine offers next. */
@@ -5425,7 +5121,7 @@ export class TillApp extends LitElement {
     observation: () => this.#collectionObservation,
     session: () => this.#operatorSession,
     api: () => this.api,
-    visit: () => this.#invoiceRecoveryVisit,
+    visit: () => this.#opening.visit,
     isConnected: () => this.isConnected,
     unanswered: this.#unansweredWholePayments,
     hasDraft: () => this.#draftSync !== undefined,
@@ -7924,7 +7620,7 @@ export class TillApp extends LitElement {
       },
       orderVisit: () => app.#orderVisit,
       get tenderRefundSession() {
-        return app.#tenderRefundSession;
+        return app.#opening.session;
       },
       get itemCancellation() {
         return app.#itemCancellation;
@@ -8002,7 +7698,8 @@ export class TillApp extends LitElement {
       resend: (send, signal, live) => app.#resend(send, signal, live),
       sayDone: (words) => app.#sayDone(words),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
-      openHistoricalReceipt: (row, current, fill) => app.#openHistoricalReceipt(row, current, fill),
+      openHistoricalReceipt: (row, current, fill) =>
+        app.#opening.openHistoricalReceipt(row, current, fill),
     };
     return {
       finish: new FinishTable(host),
@@ -8173,7 +7870,7 @@ export class TillApp extends LitElement {
         return app.groupCommandBusy;
       },
       get tenderRefundSession() {
-        return app.#tenderRefundSession;
+        return app.#opening.session;
       },
       get updateComplete() {
         return app.updateComplete;
@@ -8234,7 +7931,7 @@ export class TillApp extends LitElement {
       printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
-        app.#openHistoricalReceipt(row, cancellation, fill),
+        app.#opening.openHistoricalReceipt(row, cancellation, fill),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
   }
@@ -8378,7 +8075,7 @@ export class TillApp extends LitElement {
     this.deviceZonesNotice = "";
     this.#deviceSettings.resetPendingZones();
     this.#pendingProfileSetup = undefined;
-    this.#clearTenderRefundSession();
+    this.#opening.clearTenderRefundSession();
     this.#ownTime.stopClocking();
     this.#readerPayments.clear();
     this.#transfers.stop();
@@ -8425,7 +8122,7 @@ export class TillApp extends LitElement {
     this.#unpaidDeparture.close();
     this.#cancelCredit.close();
     this.#copiedBills.close();
-    this.#cancelFindBillRead();
+    this.#opening.cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
     this.#customerChange.close();
@@ -10324,7 +10021,7 @@ export class TillApp extends LitElement {
     const origin = this.drill;
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
-    await this.#openHistoricalReceipt(
+    await this.#opening.openHistoricalReceipt(
       { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack },
       () => this.drill === origin,
     );
@@ -11301,15 +10998,15 @@ export class TillApp extends LitElement {
             .canPrint=${this.#mayPrintReceipt}
             @refund-original=${(event: Event) => {
               event.stopPropagation();
-              void this.#openRefundOriginal();
+              void this.#opening.openRefundOriginal();
             }}
-            @back-to-find-bill=${() => this.#backToFindBill()}
+            @back-to-find-bill=${() => this.#opening.backToFindBill()}
           ></till-refund-acknowledgment>`;
         return html`<till-ticket-view
           .refundable=${this.giveBackOffered}
           .refundableTenders=${this.refundableTenders}
           .found=${this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.found : ""}
-          @give-back-open=${() => this.#openGiveBack()}
+          @give-back-open=${() => this.#opening.openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .customerChangeApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => this.#customerChange.start(event.detail)}
@@ -11318,13 +11015,13 @@ export class TillApp extends LitElement {
           .fullInvoiceLineParts=${this.#fullInvoice.lineFor(this.historicalReceipt) ? this.#fullInvoice.partsFor(this.historicalReceipt) : this.#customerChange.partsFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
-          @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
+          @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#opening.openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}
           .receiptCopiesOnly=${this.#documentDelivery.ticketDeliveryTarget()?.transaction === true}
           .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
           .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
-          @back-to-find-bill=${() => this.#navigation.backFromFoundDocument(false, () => this.#requestLeave(() => this.#backToFindBill()))}
+          @back-to-find-bill=${() => this.#navigation.backFromFoundDocument(false, () => this.#requestLeave(() => this.#opening.backToFindBill()))}
           .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
           slot="drill"
           .result=${this.result}
@@ -11701,7 +11398,7 @@ export class TillApp extends LitElement {
         @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() =>
           this.#requestLeave(() => {
-            this.#cancelFindBillRead();
+            this.#opening.cancelFindBillRead();
             this.findBillError = undefined;
             this.historicalReceipt = null;
             this.#navigation.pushDrill({ kind: "find-bill" });
@@ -11716,7 +11413,7 @@ export class TillApp extends LitElement {
           if (event.detail && "deferred" in event.detail)
             return this.#deferredClose.openFound(this.collectionBill);
           const sale = event.detail && { ...event.detail, workingOrderId: null, refundId: null };
-          if (sale) void this.#openHistoricalReceipt(sale);
+          if (sale) void this.#opening.openHistoricalReceipt(sale);
         }}
         @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}
         @override-cancel=${() => this.#manualDrawer.closeOverride()}
@@ -11999,7 +11696,8 @@ export class TillApp extends LitElement {
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#deferredClose.render()} ${this.#renderPresentedPaying()}
-        ${this.#unpaidDeparture.render()} ${this.#renderGiveBack()} ${this.#cancelCredit.render()}
+        ${this.#unpaidDeparture.render()} ${this.#opening.renderGiveBack()}
+        ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#renderEditDeadEnds()}
@@ -12211,7 +11909,7 @@ export class TillApp extends LitElement {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#activeTabBody(openingScreen)}
-                          ${this.#findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn
