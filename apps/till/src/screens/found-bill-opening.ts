@@ -37,7 +37,7 @@ export type GivingBack = {
   fill: GiveBackFill | null;
 };
 
-interface OpeningHost {
+interface FoundBillOpeningHost {
   api(): TillApi;
   isConnected(): boolean;
   operatorSession(): number;
@@ -80,7 +80,7 @@ export class FoundBillOpening {
   #giveBackSession?: GiveBackSession;
   #tenderRefundRead = 0;
 
-  constructor(private readonly host: OpeningHost) {}
+  constructor(private readonly host: FoundBillOpeningHost) {}
 
   startRead() {
     this.cancelFindBillRead();
