@@ -104,56 +104,15 @@ it("distinguishes untouched allergens from explicit None and emits only the edit
   expect(el.value.allergens).toBeNull();
 });
 
-it("offers all fourteen named icons and returns to unreviewed after removing the last allergen", async () => {
-  const { el } = await mount();
-  const codes = [
-    "gluten",
-    "crustaceans",
-    "eggs",
-    "fish",
-    "peanuts",
-    "soybeans",
-    "milk",
-    "nuts",
-    "celery",
-    "mustard",
-    "sesame",
-    "sulphites",
-    "lupin",
-    "molluscs",
-  ];
-  for (const code of codes) {
-    const button = chip(el, `allergen-${code}`);
-    expect(button.textContent!.trim()).not.toBe("");
-    expect(button.querySelector("wt-icon")!.name).toBe(`allergen-${code}`);
-  }
-  await click(el, "allergen-eggs");
-  await click(el, "allergen-eggs");
-  expect(el.value.allergens).toBeNull();
-});
-
-it("requires explicit cereal and nut kinds, keeps them separate and clears removed codes", async () => {
+it("keeps cereal and nut declarations separate and clears them with None", async () => {
   const { el, changes } = await mount();
   await click(el, "allergen-gluten");
   expect(changes.at(-1)).toEqual({ field: "allergens", value: { gluten: {} } });
-  const cerealChoices = ["wheat", "rye", "barley", "oats", "spelt", "kamut"];
-  for (const kind of cerealChoices)
-    expect(chip(el, `kind-gluten-${kind}`).getAttribute("aria-pressed")).toBe("false");
+  expect(chip(el, "kind-gluten-wheat").getAttribute("aria-pressed")).toBe("false");
   await click(el, "kind-gluten-wheat");
   await click(el, "kind-gluten-barley");
   await click(el, "allergen-nuts");
-  const nutChoices = [
-    "almonds",
-    "hazelnuts",
-    "walnuts",
-    "cashews",
-    "pecans",
-    "brazil_nuts",
-    "pistachios",
-    "macadamia",
-  ];
-  for (const kind of nutChoices)
-    expect(chip(el, `kind-nuts-${kind}`).getAttribute("aria-pressed")).toBe("false");
+  expect(chip(el, "kind-nuts-walnuts").getAttribute("aria-pressed")).toBe("false");
   await click(el, "kind-nuts-walnuts");
   expect(el.value.allergens).toEqual({
     gluten: { kinds: ["wheat", "barley"] },

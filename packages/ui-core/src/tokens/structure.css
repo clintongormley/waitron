@@ -206,6 +206,7 @@
   --wt-menu-count-ring-width: 2px;
   --wt-color-row-selected: color-mix(in srgb, var(--wt-color-primary) 12%, var(--wt-color-surface));
   --wt-color-pill-derived: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
+  --wt-color-allergen-off: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
   --wt-color-row-added: light-dark(
     color-mix(in srgb, var(--wt-color-bg) 50%, var(--wt-color-surface)),
     color-mix(in srgb, var(--wt-color-surface) 20%, var(--wt-color-surface-raised))

@@ -1,0 +1,28 @@
+# A2053 allergy window implementation plan
+
+## Reuse search
+
+- `rg -n 'till-party-allergy-dialog|orderSheetPlacement|togglePill|allergenIcons' apps packages` found the shared till editor and the Dashboard’s `product-nutrition-picker.ts`. Move its allergen and gluten/nut choice rendering to `packages/ui/src/allergen-choices.ts` for both callers. Keep the Dashboard’s inheritance and diet controls with its picker. Extend the till’s existing Send, Pay, Change and Move flows.
+- `apps/till/src/widgets/diet-filter.ts` already uses the same allergen and kind lists. Reuse shared pill rendering there, keeping its separate kind step and All choice.
+- `rg -n 'KitchenAllergyBlock|freezeKitchenAllergies|emitAllergy' apps packages` found the stored copy and three constraints, shared board block, ticket renderer, and correction paths. Extend those. `working-order-kitchen-fire.ts` can capture a held dish at later Fire, so a clash at capture does not establish an earlier confirmation.
+
+## Current design and pieces used
+
+[The allergy-window spec](../specs/2026-12-14-allergy-window-design.md) landed at `cee8b00f09`. The owner-side handoff records “All five boards approved” on 14 December 2026 and quotes the owner’s distinction between “a dish being served specifically to somebody with allergies, and a dish being served to a table where somebody has allergies”. The watcher confirmed that receipt at 20:19. Use `a1` frames 3–4 for the guest group first, then `a1`–`a3` and `a5` for the whole sheet and Counter Pay. Use `a4` frame 13 for kitchen copies. Until slice 2 the existing centred window follows DESIGN.md’s Counter Pay entry.
+
+- Use `wt-step-sheet.ts` with `table-action-panel-placement.ts`. Use its heading slot and `wt-icon-button.ts` for the named Back arrow. Use `wt-choice-tile.ts` with its existing end check and owner hint. The checked part supplies the empty-circle treatment. Its `detail` slot takes `nutrition-icons.ts` marks. Keep interactive `wt-dish-facts.ts` outside the choice button.
+- Use `wt-input.ts`, `wt-textarea.ts`, `wt-form-actions.ts` and `wt-button.ts` for fields, errors and actions. Use `toggle-pill.ts` with an optional end tick for the approved guest buttons. Use `wt-icon.ts` for the alert and note. Reuse the quantity, time and allergen label formatters, draft and delete confirmations, and both existing kitchen renderers.
+
+## 1. Guest choices
+
+Staff get 14 large allergen buttons in two columns, with a tick at the end. Kind pills keep their tick at the start. Only the guest step uses this layout. Update `party-allergy-dialog.ts`, the till catalogues (`allergy.allergic_to`) and both Products guides. Mark the Catalan, Valencian and Galician words for translation review. In `allergen-choices.test.ts` pin icon order, pressed state and kind groups under both gluten and nuts. Keep Dashboard tests for inherited, None and diet behaviour. The till cases cover the required kinds, pressed state and saved guest. Rerun its unsaved and accessibility cases and the menu filter’s separate kind step. Send Lane P comparisons of only the guest group. Estimate +200–290/−100–180 product lines and +35–60/−20–45 test lines. The watcher cleared this slice at 20:21 with these changes.
+
+## 2. Till sheet and alert
+
+Use the sheet for Send, Change and table-name Edit, Counter Pay and Counter Move. Put guest, dish and alert presentation in `widgets/party-allergy-steps.ts` to keep the editor under 1,000 lines. Existing table and move controllers retain ownership of save, retry and draft cleanup. In `state/party-allergy.ts`, compare a whole line and its extras to its selected guest or all guests if unassigned. Edit includes sent dishes and retains Save and removal. Later Sends omit offered dishes. `late-send-dialog.ts` returns Continue to Pay with staged choices and Change. Cancel retains the earlier check. Test a guest’s dish that only matches another guest, a shared extra that matches two guests, and Back preserving picks before confirming. `till-app-late-send.test.ts` proves Continue stages without paying. Retain the move and recovery assertions. Update both Products guides. Estimate +310–390/−160–210 product lines and +100–150/−70–110 test lines.
+
+## 3. Kitchen copies and corrections
+
+Extend `KitchenAllergyBlock` with a table variant containing each matching guest’s name, overlapping codes and captured English and Spanish labels. Keep the single-guest variant. Update the three checks through `kitchenAllergyBlockCheck` and rebuild core’s starting migration. The watcher cleared the reset at 20:19. Put the venue reset on the PR’s first line. Keep the original copy for reprints. Resolve guest and ingredient corrections for affected table dishes, including a formerly empty copy. Use the same matcher in both ends via `packages/shared/src/allergen-map.ts`. Update the board renderer and `kitchen-ticket.ts` including its merge key. “Sent anyway” requires a recorded confirmation from a till that showed that clash, including for a held dish. Settle where to retain that confirmation before building this slice. Test capture, table notices and corrections, held Fire, both boards, paper merging and reprint. Update both Kitchen service guides. Estimate +400–520/−90–130 product and +160–210/−30–60 test lines, plus the generated baseline and snapshot.
+
+Put shared changes in both component guides. Review Catalan, Valencian and Galician wording and Basque on paper. Submit 390/1024 px English/Spanish light/dark comparisons as `READY FOR LANE P` with the Design rule change line. Run the unchanged lane guards and two Claude run-it seats for the kitchen PR.

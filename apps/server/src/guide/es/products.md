@@ -787,13 +787,14 @@ enfocado. Intro selecciona un plato disponible; toca o pulsa Intro sobre uno ago
 ## Guarda la respuesta sobre alergias con los platos de la mesa {#table-allergies}
 
 Antes de enviar por primera vez los platos de una mesa, responde **¿Hay alergias en esta mesa?**
-Elige **Sin alergias**, o elige **Alergias** e indica quién necesita atención especial, los alérgenos
-que debe evitar y, si hace falta, una nota para la estación. Puedes añadir varias personas. La respuesta
-pertenece a los comensales de la mesa y se comparte entre sus cuentas.
+Elige **Sin alergias**, o elige **Alergias** e indica quién tiene alergia. En **Alergia a**, toca
+cada alérgeno. Para los cereales con gluten o los frutos de cáscara, elige también los tipos.
+Puedes añadir una nota para la estación e indicar varias personas. La respuesta pertenece a los
+comensales de la mesa y se comparte entre sus cuentas.
 
 Marca los platos que comerá cada persona con alergias. La marca abarca toda la línea del pedido:
 una línea con dos raciones se asigna entera, y un plato solo puede corresponder a una persona. Si
-hay un conflicto, verás cada alérgeno que la persona evita y que declaran el plato o alguno de sus
+hay un conflicto, verás los alérgenos a los que reacciona la persona y que declaran el plato o sus
 extras, y podrás elegir **Enviar de todos modos**. Comprueba por tu cuenta un plato o un extra sin
 revisar; la falta de información nutricional no establece que sea apto.
 

@@ -12,7 +12,7 @@ export const catalanTableAllergies = {
   "allergy.add": "Afegeix al·lèrgies",
   "allergy.none": "Sense al·lèrgies",
   "allergy.who": "Qui",
-  "allergy.avoid": "Al·lèrgens que ha d’evitar",
+  "allergy.allergic_to": "Al·lèrgia a",
   "allergy.note": "Nota per a l’estació",
   "allergy.another": "Un altre comensal amb al·lèrgies",
   "allergy.next": "Següent",
@@ -37,8 +37,8 @@ export const catalanTableAllergies = {
   "allergy.none_message":
     "S’esborraran els comensals de la llista i totes les assignacions de plats.",
   "allergy.who_invalid": "Indica qui és amb un màxim de 40 caràcters.",
-  "allergy.avoid_invalid":
-    "Falta indicar com a mínim un al·lergen i els tipus de cereal o fruita seca de clofolla.",
+  "allergy.allergen_missing": "No s’ha triat cap al·lergen.",
+  "allergy.kind_missing": "No s’ha triat cap tipus per a {allergen}.",
   "allergy.note_invalid": "La nota per a l’estació no pot superar els 2.000 caràcters.",
   "allergy.empty": "No s’ha registrat cap comensal amb al·lèrgies.",
   "allergy.unanswered": "No consta si hi ha al·lèrgies.",
@@ -66,8 +66,6 @@ export const valencianTableAllergies = {
   "allergy.delete_no_assignments": "Este comensal no té cap plat assignat.",
   "allergy.delete_on_save": "Este comensal se suprimirà quan premes Guarda.",
   "allergy.delete_on_send": "Este comensal se suprimirà quan envies la comanda.",
-  "allergy.avoid_invalid":
-    "Falta indicar com a mínim un al·lergen i els tipus de cereal o fruit de corfa.",
 } satisfies Partial<Record<keyof typeof catalanTableAllergies, string>>;
 
 export const galicianTableAllergies = {
@@ -81,7 +79,7 @@ export const galicianTableAllergies = {
   "allergy.add": "Engadir alerxias",
   "allergy.none": "Sen alerxias",
   "allergy.who": "Quen",
-  "allergy.avoid": "Alérxenos que debe evitar",
+  "allergy.allergic_to": "Alerxia a",
   "allergy.note": "Nota para a estación",
   "allergy.another": "Outro comensal con alerxias",
   "allergy.next": "Seguinte",
@@ -105,8 +103,8 @@ export const galicianTableAllergies = {
   "allergy.none_title": "Queres borrar as alerxias?",
   "allergy.none_message": "Borraranse os comensais da lista e todas as asignacións de pratos.",
   "allergy.who_invalid": "Indica quen é con 40 caracteres como máximo.",
-  "allergy.avoid_invalid":
-    "Falta indicar polo menos un alérxeno e os tipos de cereal ou froito de casca.",
+  "allergy.allergen_missing": "Non se escolleu ningún alérxeno.",
+  "allergy.kind_missing": "Non se escolleu ningún tipo para {allergen}.",
   "allergy.note_invalid": "A nota para a estación non pode superar os 2.000 caracteres.",
   "allergy.empty": "Non se rexistrou ningún comensal con alerxias.",
   "allergy.unanswered": "Non consta se hai alerxias.",

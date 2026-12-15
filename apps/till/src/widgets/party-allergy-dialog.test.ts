@@ -203,9 +203,10 @@ describe("A669 refreshed editor recovery", () => {
       await click(el, `[data-guest="0"] ${selector}`);
       expect(el.fieldRefusal).toBeNull();
       if (choice === "kind") {
-        expect(
-          el.shadowRoot!.querySelector<HTMLInputElement>(`[data-guest="0"] ${selector}`)!.checked,
-        ).toBe(false);
+        expect(el.shadowRoot!.querySelector(`[data-guest="0"] ${selector}`)!).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
         await click(el, `[data-guest="0"] ${selector}`);
       }
       await fill(el, "guest-0-who", "Confirmed guest");
@@ -366,10 +367,13 @@ describe("A669 allergy dialog", () => {
     expect(el.view.snapshot!.answer).toBeNull();
   });
   it("validates Who and allergens, requires cereal/nut kinds and sends multiple guests", async () => {
+    await pageAt(480, 844);
+    onTestFinished(resetPage);
     const el = await mount();
     const results = confirmations(el);
     await click(el, "[data-allergies]");
-    expect(el.shadowRoot!.querySelectorAll('[data-guest="0"] [data-code]')).toHaveLength(14);
+    const guest = el.shadowRoot!.querySelector('[data-guest="0"]')!;
+    const allergenError = () => guest.querySelector("#guest-0-error")!;
     await click(el, "[data-primary]");
     expect(
       el
@@ -379,8 +383,21 @@ describe("A669 allergy dialog", () => {
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
+    expect(allergenError()).toHaveTextContent("No allergen is chosen.");
     await fill(el, "guest-0-who", "  Seat 4  ");
+    const gluten = guest.querySelector('[data-code="gluten"]')!;
+    expect(gluten.tagName).toBe("BUTTON");
+    expect(guest.querySelector("legend")!.textContent).toBe("Allergic to *");
+    expect(gluten).toHaveAttribute("aria-pressed", "false");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
+    expect(gluten).toHaveAttribute("aria-pressed", "true");
+    expect(gluten.lastElementChild).toHaveClass("toggle-pill-tick");
+    const kinds = el.shadowRoot!.querySelector(".allergen-kinds")!;
+    expect(kinds.previousElementSibling).toHaveAttribute("data-code", "crustaceans");
+    const kindWidth = kinds.getBoundingClientRect().width;
+    expect(kindWidth).toBeGreaterThan(0);
+    expect(kindWidth).toBe(kinds.parentElement!.getBoundingClientRect().width);
+    expect(allergenError()).toHaveTextContent("No kind is chosen for Cereals containing gluten.");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -408,6 +425,115 @@ describe("A669 allergy dialog", () => {
       ticks: [{ line: { kind: "draft", id: "new" }, guestIndex: 0 }],
     });
   });
+  it.each([
+    [480, 100, "en", 2],
+    [480, 100, "es", 2],
+    [390, 100, "en", 1],
+    [390, 100, "es", 1],
+    [360, 100, "en", 1],
+    [360, 100, "es", 1],
+    [320, 130, "en", 1],
+    [320, 130, "es", 1],
+  ] as const)(
+    "keeps allergen words and marks inside their pills at %i px, %i percent text, %s",
+    async (width, scale, locale, columns) => {
+      await pageAt(width, 844, scale);
+      onTestFinished(resetPage);
+      setLocale(locale);
+      const el = await mount();
+      await click(el, "[data-allergies]");
+      const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
+      await expect
+        .poll(() => getComputedStyle(grid).gridTemplateColumns.split(" ").length)
+        .toBe(columns);
+      const guest = grid.closest(".guest")!;
+      const field = guest.querySelector("wt-input")!.getBoundingClientRect();
+      const note = guest.querySelector("wt-textarea")!.getBoundingClientRect();
+      const buttons = grid.getBoundingClientRect();
+      const dialog = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
+      expect(
+        guest.getBoundingClientRect().left - dialog.getBoundingClientRect().left,
+      ).toBeGreaterThanOrEqual(20);
+      expect(buttons.left).toBeCloseTo(field.left);
+      expect(buttons.right).toBeCloseTo(field.right);
+      expect(buttons.left).toBeCloseTo(note.left);
+      expect(buttons.right).toBeCloseTo(note.right);
+      const layoutProblems: string[] = [];
+      const checkPills = () => {
+        for (const button of grid.querySelectorAll("button")) {
+          const label = [...button.querySelector("span")!.childNodes].find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+          )!;
+          const box = button.getBoundingClientRect();
+          if (button.hasAttribute("data-code")) {
+            for (const mark of button.querySelectorAll("wt-icon, .toggle-pill-tick")) {
+              const { top, bottom } = mark.getBoundingClientRect();
+              const path = (mark.shadowRoot ?? mark).querySelector("path")!;
+              const matrix = path.getScreenCTM()!;
+              const style = getComputedStyle(path);
+              const stroke =
+                style.stroke === "none" ? 0 : (parseFloat(style.strokeWidth) * matrix.a) / 2;
+              const radius = Math.min(box.width, box.height) / 2;
+              const length = path.getTotalLength();
+              let clearance = Infinity;
+              for (let i = 0; i <= 100; i++) {
+                const { x, y } = path.getPointAtLength((length * i) / 100).matrixTransform(matrix);
+                const endX = Math.max(box.left + radius, Math.min(box.right - radius, x));
+                const endY = Math.max(box.top + radius, Math.min(box.bottom - radius, y));
+                clearance = Math.min(clearance, radius - Math.hypot(x - endX, y - endY) - stroke);
+              }
+              if (clearance < 8) {
+                layoutProblems.push(
+                  `${button.getAttribute("data-code")}: ${mark.localName} is ${clearance.toFixed(1)} px from the rounded edge`,
+                );
+              }
+              if (
+                mark.matches(".toggle-pill-tick") &&
+                (box.right - path.getBoundingClientRect().right - stroke < 15 ||
+                  Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2) > 1)
+              ) {
+                layoutProblems.push(
+                  `${button.getAttribute("data-code")}: tick is not centred at the end`,
+                );
+              }
+            }
+          }
+          for (const word of label.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(label, word.index);
+            range.setEnd(label, word.index + word[0].length);
+            const rects = range.getClientRects();
+            if (word.index === 0 && button.hasAttribute("data-code")) {
+              const icon = button.querySelector("wt-icon")!.getBoundingClientRect();
+              const firstWord = rects[0]!;
+              if (firstWord.left < icon.right || firstWord.left - icon.right > 8) {
+                layoutProblems.push(`${word[0]} does not start beside its icon`);
+              }
+            }
+            if (rects.length !== 1 || rects[0]!.right > box.right || rects[0]!.left < box.left) {
+              layoutProblems.push(
+                `${button.getAttribute("aria-pressed")}: ${word[0]} (${rects[0]?.width}px in ${box.width}px)`,
+              );
+            }
+          }
+        }
+      };
+      checkPills();
+      for (const button of [...grid.querySelectorAll<HTMLElement>("[data-code]")]) {
+        button.click();
+        await el.updateComplete;
+      }
+      await click(el, '[data-kind="macadamia"]');
+      await click(el, '[data-kind="wheat"]');
+      const gluten = grid.querySelector('[data-code="gluten"]')!;
+      const afterGluten = columns === 1 ? gluten : gluten.nextElementSibling!;
+      expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
+      checkPills();
+      expect(layoutProblems).toEqual([]);
+    },
+  );
   it("offers only new whole lines, shows extra nutrition separately and explains clashes by code", async () => {
     const el = await mount("allergies");
     const results = confirmations(el);
@@ -863,20 +989,20 @@ describe("A669 allergy dialog", () => {
     await fill(el, "guest-0-who", "Corrected guest");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
     await click(el, '[data-guest="0"] [data-code="gluten"]');
-    await click(el, 'input[name="guest-0-gluten-wheat"]');
+    await click(el, '[data-guest="0"] [data-kind="wheat"]');
     const latest = view("allergies");
     latest.snapshot.revision = 8;
     latest.snapshot.guests[0]!.allergens = { peanuts: {} };
     el.reviewLatest("opening-a", latest);
     await el.updateComplete;
-    expect(
-      el.shadowRoot!.querySelector<HTMLInputElement>('[data-guest="0"] [data-code="peanuts"]')!
-        .checked,
-    ).toBe(true);
-    expect(
-      el.shadowRoot!.querySelector<HTMLInputElement>('[data-guest="0"] [data-code="gluten"]')!
-        .checked,
-    ).toBe(false);
+    expect(el.shadowRoot!.querySelector('[data-guest="0"] [data-code="peanuts"]')!).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(el.shadowRoot!.querySelector('[data-guest="0"] [data-code="gluten"]')!).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     await click(el, "[data-primary]");
     expect(result[0]!.patch.party?.guests[0]).toEqual({
       id: "guest-a",

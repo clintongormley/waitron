@@ -3,12 +3,14 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   MediaQueryController,
+  allergenGridStyles,
   baseStyles,
   draftScopeFor,
   fieldStyles,
   focusFirstInvalid,
   saveActionState,
   submitOnEnter,
+  togglePillStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type {
@@ -19,13 +21,7 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import {
-  ALLERGEN_CODES,
-  allergenKinds,
-  type Kind,
-  allergenLabel,
-  allergenName,
-} from "@waitron/shared";
+import { allergenKinds, type Kind, allergenLabel, allergenName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -41,6 +37,7 @@ import "@waitron/ui/src/components/wt-dish-facts.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { quantityText } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
+import { GuestAllergenGrid } from "./guest-allergen-grid.js";
 
 export interface AllergyConfirmDetail {
   scopeKey: string;
@@ -90,10 +87,13 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #allergens = new GuestAllergenGrid(this);
   static override styles = [
     baseStyles,
     fieldStyles,
     formMessageStyles,
+    togglePillStyles,
+    allergenGridStyles,
 
     css`
       :host {
@@ -126,11 +126,6 @@ export class TillPartyAllergyDialog extends LitElement {
         min-width: 0;
         overflow-wrap: anywhere;
       }
-      .codes {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-2);
-      }
       label {
         display: flex;
         align-items: center;
@@ -141,18 +136,6 @@ export class TillPartyAllergyDialog extends LitElement {
       input[type="checkbox"] {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
-      }
-      fieldset {
-        margin: 0;
-        padding: var(--wt-space-2);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        min-width: 0;
-      }
-      legend {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .kinds {
-        padding-inline-start: var(--wt-space-3);
       }
       .actions {
         display: flex;
@@ -474,12 +457,21 @@ export class TillPartyAllergyDialog extends LitElement {
     const guest = this.draft.guests[index]!;
     const who = printable(guest.who);
     const allergens = guest.allergens;
-    const invalidKinds = Object.entries(allergens).some(
-      ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
-    );
+    const [missingKind] =
+      Object.entries(allergens).find(
+        ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
+      ) ?? [];
+    let allergenError = "";
+    if (missingKind) {
+      allergenError = fill(t("allergy.kind_missing"), {
+        allergen: allergenName(missingKind, currentLocale()),
+      });
+    } else if (!Object.keys(allergens).length) {
+      allergenError = t("allergy.allergen_missing");
+    }
     return {
       who: !who || who.length > 40 ? t("allergy.who_invalid") : "",
-      allergens: !Object.keys(allergens).length || invalidKinds ? t("allergy.avoid_invalid") : "",
+      allergens: allergenError,
       note: printable(guest.note ?? "").length > 2000 ? t("allergy.note_invalid") : "",
     };
   }
@@ -678,55 +670,19 @@ export class TillPartyAllergyDialog extends LitElement {
                 }}
               ></wt-input>
               <fieldset
+                class="allergen-fieldset"
                 tabindex="-1"
                 ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
                 aria-invalid=${errors.allergens ? "true" : "false"}
                 aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
               >
-                <legend>${t("allergy.avoid")} *</legend>
-                <div class="codes">
-                  ${ALLERGEN_CODES.map(
-                    (code) =>
-                      html`<div>
-                        <label
-                          ><input
-                            type="checkbox"
-                            name=${`guest-${index}-allergen-${code}`}
-                            data-code=${code}
-                            .checked=${live(Object.hasOwn(guest.allergens, code))}
-                            @change=${(e: Event) => {
-                              e.stopPropagation();
-                              this.#toggleCode(index, code, (e.target as HTMLInputElement).checked);
-                            }}
-                          />${allergenName(code, currentLocale())}</label
-                        >
-                        ${
-                          guest.allergens[code] && allergenKinds(code).length
-                            ? html`<div class="kinds">
-                                ${allergenKinds(code).map(
-                                  (kind) =>
-                                    html`<label
-                                      ><input
-                                        type="checkbox"
-                                        name=${`guest-${index}-${code}-${kind}`}
-                                        data-kind=${kind}
-                                        .checked=${live(guest.allergens[code]!.kinds?.includes(kind as Kind) ?? false)}
-                                        @change=${(e: Event) => {
-                                          e.stopPropagation();
-                                          this.#toggleKind(
-                                            index,
-                                            code,
-                                            kind as Kind,
-                                            (e.target as HTMLInputElement).checked,
-                                          );
-                                        }}
-                                      />${allergenLabel(code, { kinds: [kind] }, currentLocale())}</label
-                                    >`,
-                                )}
-                              </div>`
-                            : nothing
-                        }
-                      </div>`,
+                <legend>${t("allergy.allergic_to")} *</legend>
+                <div class="allergen-grid" ?data-single-column=${this.#allergens.columns === 1}>
+                  ${this.#allergens.choices(
+                    guest,
+                    index,
+                    (code, pressed) => this.#toggleCode(index, code, pressed),
+                    (code, kind, pressed) => this.#toggleKind(index, code, kind, pressed),
                   )}
                 </div>
                 ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
@@ -848,6 +804,7 @@ export class TillPartyAllergyDialog extends LitElement {
       tabindex=${editing ? "-1" : nothing}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-primary]"))}
     >
+      ${this.#allergens.measure()}
       ${
         this.page === "question"
           ? html`<div class="actions" data-refusal-steps>

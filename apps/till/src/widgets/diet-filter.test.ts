@@ -99,6 +99,7 @@ describe("till-diet-filter", () => {
     ]);
     expect(el.shadowRoot!.textContent).toContain("Only show dishes that are");
     expect(el.shadowRoot!.textContent).toContain("Hide dishes that contain");
+    expect(el.shadowRoot!.querySelector("[data-allergen] wt-icon")).toBeNull();
     expect(
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-allergen]")].map(
         (o) => o.dataset.allergen,
