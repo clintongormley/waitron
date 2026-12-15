@@ -593,16 +593,6 @@ describe("till-floor-screen: the map's Key", () => {
         // A sideways phone draws the map below this notice.
         movesMap: height < 480,
       },
-      "a booking refused a move": {
-        shown: {
-          refusal: {
-            booking: "The long table beside the winter garden has a booking at 14:30. ".repeat(4),
-          },
-        },
-        gone: { refusal: null },
-        part: "[data-floor-refusal]",
-        movesMap: false,
-      },
     };
     const cases = Object.entries(notices).map(([why, notice]) => ({ why, ...notice }));
 
@@ -670,7 +660,24 @@ describe("till-floor-screen: the map's Key", () => {
       await expect.poll(() => dialogOpenUnder(el)).toBe(true);
     });
 
-    it("keeps tables clear of the booking move button's panel and restores the map on dismissal", async () => {
+    it("keeps the Key, and moves no table, while a booking's refusal floats over the map's foot", async () => {
+      const el = await mountFull();
+      const before = places(el);
+      await change(el, {
+        refusal: {
+          booking: "The long table beside the winter garden has a booking at 14:30. ".repeat(4),
+        },
+      });
+      const box = el.shadowRoot!.querySelector("[data-floor-refusal]")!.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(overlaps(box, keys(el)[0]!.getBoundingClientRect())).toBe(false);
+      expect(keyShown(el)).toBe(true);
+      expect(places(el)).toEqual(before);
+      await change(el, { refusal: null });
+      expect(places(el)).toEqual(before);
+    });
+
+    it("moves no table while the booking move button's box shows, and leaves the button pressable", async () => {
       if (!wideFloor && height < width) setLocale("es");
       const el = await mountFull();
       const before = places(el);
@@ -684,17 +691,15 @@ describe("till-floor-screen: the map's Key", () => {
         },
       });
       const root = el.shadowRoot!;
-      const banner = root.querySelector(".map-card > [data-floor-refusal]")!;
-      const panel = banner.getBoundingClientRect();
+      const box = root.querySelector("[data-floor-refusal]")!;
       const mapBounds = root.querySelector("wt-floor-map")!.getBoundingClientRect();
       expect(mapBounds.bottom).toBeLessThanOrEqual(el.getBoundingClientRect().bottom);
-      const action = banner.shadowRoot!.querySelector('[part="action"]')!;
+      expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        el.getBoundingClientRect().bottom,
+      );
+      const action = box.querySelector("wt-button")!;
       expect(pressedAt(action)).toContain(action);
-      for (const table of drawnTables(el)) {
-        const bounds = table.getBoundingClientRect();
-        expect(overlaps(bounds, panel), table.ariaLabel!).toBe(false);
-        expect(bounds.bottom, table.ariaLabel!).toBeLessThanOrEqual(mapBounds.bottom);
-      }
+      expect(places(el)).toEqual(before);
       await change(el, { refusal: null });
       expect(places(el)).toEqual(before);
     });

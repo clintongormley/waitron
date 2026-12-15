@@ -668,6 +668,8 @@ describe("till-floor-screen: a table that needs moving", () => {
     const second = deferred();
     api.leaveHereToday.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
+    // As tall as the page gives it, so a refusal floats under the cards rather than over them.
+    el.style.height = `${innerHeight}px`;
     await toList(el);
 
     await userEvent.click(cardButton(el, "t3", "leave-here"));

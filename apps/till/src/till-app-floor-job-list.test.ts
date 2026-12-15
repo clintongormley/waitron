@@ -669,9 +669,12 @@ it.each(["Floor", "station"])(
     const before = getTablesState.mock.calls.length;
 
     await collect().click();
-    const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
-    await expect.element(refusal).toBeVisible();
-    await expect.element(refusal).toHaveAttribute("role", "alert");
+    const sentence = codeMessage("party.out_of_date");
+    const words = page.getByText(sentence, { exact: true });
+    await expect.element(words).toBeVisible();
+    const alert = page.getByRole("alert").filter({ has: words });
+    await expect.element(alert).toBeVisible();
+    expect(alert.element().textContent!.trim()).toBe(sentence);
     expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
     expect(undo().query()).toBeNull();
   },

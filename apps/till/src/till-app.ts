@@ -11026,6 +11026,7 @@ export class TillApp extends LitElement {
                               `${event.detail}px`,
                             );
                           }}
+                          @floor-refusal-placed=${(event: CustomEvent<number>) => this.style.setProperty("--till-floor-refusal-top", `${event.detail}px`)}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}

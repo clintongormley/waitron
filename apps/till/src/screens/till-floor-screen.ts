@@ -21,7 +21,7 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { repeat } from "lit/directives/repeat.js";
 import { floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
-import { floorBookingRefusal, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overview.js";
@@ -69,7 +69,6 @@ import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
   floorJobListStyles,
-  floorRefusal,
   floorStationList,
   floorStationSummary,
   transferJobs,
@@ -95,6 +94,7 @@ import {
   type FloorTableDetails,
   type Renaming,
 } from "./till-floor-table-dialogs.js";
+import { FloorRefusalBox, floorRefusalStyles } from "./floor-refusal-box.js";
 import { floorRefusalText } from "./till-floor-refusal-text.js";
 import { FloorZones, type ZoneOnScreen } from "./till-floor-zones.js";
 
@@ -115,6 +115,7 @@ export class TillFloorScreen extends LitElement {
     floorTablePressStyles,
     firstReadNoticeStyles,
     floorMapStyles,
+    floorRefusalStyles,
     floorOverviewStyles,
     floorZonePagingStyles,
     floorRingStyles,
@@ -191,6 +192,7 @@ export class TillFloorScreen extends LitElement {
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
   @state() private details: FloorTableDetails | null = null;
   @state() private refusal: FloorRefusal = null;
+  readonly #refusalBox = new FloorRefusalBox(this, () => (this.refusal = null));
   @state() private renaming: Renaming | null = null;
 
   readonly #layoutEdits = new FloorLayoutEdits({
@@ -664,7 +666,6 @@ export class TillFloorScreen extends LitElement {
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
     const showMapCard = showMap && (!this.wideFloor || onMap.length > 0);
-    const bookingRefusal = typeof this.refusal === "object" ? this.refusal : null;
     return html`
       <section
         class="screen"
@@ -714,8 +715,6 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${floorRefusal(typeof this.refusal === "string" ? this.refusal : null)}
-        ${showMapCard || offline ? nothing : floorBookingRefusal(bookingRefusal)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -778,6 +777,7 @@ export class TillFloorScreen extends LitElement {
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
+        ${this.#refusalBox.render(this.refusal, offline)}
         ${this.useFloorFooter ? nothing : this.pagingDots()}
         ${this.#tableDialogs.render(this.#bookingMove)}
       </section>
@@ -806,10 +806,8 @@ export class TillFloorScreen extends LitElement {
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${this.showOfflineNotice ? offlineFloorNotice(this.offlineAt, retry, this.offlineRetrying, true) : nothing}${floorRefusal(
-        typeof this.refusal === "string" ? this.refusal : (this.refusal?.booking ?? null),
-      )}
-      ${content}${this.#tableDialogs.render(this.#bookingMove)}
+      ${this.showOfflineNotice ? offlineFloorNotice(this.offlineAt, retry, this.offlineRetrying, true) : nothing}
+      ${content}${this.#refusalBox.render(this.refusal, this.offlineAt !== undefined)}${this.#tableDialogs.render(this.#bookingMove)}
     </section>`;
   }
 
@@ -824,7 +822,6 @@ export class TillFloorScreen extends LitElement {
       notice: this.showOfflineNotice
         ? offlineFloorNotice(this.offlineAt, this.#retryOfflineFloor, this.offlineRetrying)
         : nothing,
-      refusal: typeof this.refusal === "string" ? null : this.refusal,
       unplaced,
       activeKey,
       showMap,

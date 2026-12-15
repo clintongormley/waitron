@@ -70,6 +70,7 @@ export const floorToastStyles = css`
     bottom: max(
       calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom)),
       calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2)),
+      calc(var(--till-floor-refusal-top, 0px) + var(--wt-space-2)),
       calc(var(--wt-order-dock-height) + var(--wt-space-2)),
       calc(var(--till-refusal-top, 0px) + var(--wt-space-2))
     );
