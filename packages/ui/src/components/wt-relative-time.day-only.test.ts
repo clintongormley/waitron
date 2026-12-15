@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { commands } from "vitest/browser";
 import { cleanup, mount } from "../test-helpers.js";
 import { isDayOnlyTime, type WtRelativeTime } from "./wt-relative-time.js";
 
@@ -245,6 +246,8 @@ describe("day-only", () => {
   });
 
   test("finds the next midnight once a day, not at every re-read", async () => {
+    // A pointer left over the clock can open its tooltip and add a second render to the count.
+    await commands.parkPointer();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(Date.parse(AT) + 30 * MINUTE);
     const el = (await mount(
