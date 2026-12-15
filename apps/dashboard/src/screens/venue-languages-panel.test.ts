@@ -111,6 +111,7 @@ async function change(el: Panel, field: string, value: string) {
 it.each([
   ["ca-ES", "Els tiquets s’imprimeixen en"],
   ["ca-ES-valencia", "Els tiquets s’imprimixen en"],
+  ["gl-ES", "Os tíckets imprímense en"],
 ])("shows the main and receipt language labels in %s", async (locale, receipts) => {
   setLocale(locale);
   const { el } = await mount();

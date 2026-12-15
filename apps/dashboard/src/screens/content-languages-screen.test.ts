@@ -110,19 +110,18 @@ const rowOf = (el: ContentLanguagesScreen, code: string) =>
     (row) => row.querySelector('[part="language-name"]')!.textContent!.trim() === name(code),
   )!;
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "links from Translations to the Languages tab in %s",
-  async (locale) => {
-    setLocale(locale);
-    const el = await mount(api());
-    el.canViewVenue = true;
-    await flush(el);
-    expect(q(el, "h1")?.textContent).toBe("Traduccions");
-    expect(q(el, "[data-test=venue-languages-link]")?.textContent?.trim()).toBe(
-      "Ajustos del local → Idiomes",
-    );
-  },
-);
+it.each([
+  ["ca-ES", "Traduccions", "Ajustos del local → Idiomes"],
+  ["ca-ES-valencia", "Traduccions", "Ajustos del local → Idiomes"],
+  ["gl-ES", "Traducións", "Axustes do local → Idiomas"],
+])("links from Translations to the Languages tab in %s", async (locale, title, link) => {
+  setLocale(locale);
+  const el = await mount(api());
+  el.canViewVenue = true;
+  await flush(el);
+  expect(q(el, "h1")?.textContent).toBe(title);
+  expect(q(el, "[data-test=venue-languages-link]")?.textContent?.trim()).toBe(link);
+});
 
 describe("required content languages", () => {
   it("marks required languages and keeps their translation actions", async () => {

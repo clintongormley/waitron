@@ -692,6 +692,7 @@ describe("the preview's sample name", () => {
 
   it.each([
     ["ca", catalanAppearance["appearance.preview_product"]],
+    ["gl", "Limonada de flor de sabugueiro con gas"],
     ["ca-ES-valencia", valencianAppearance["appearance.preview_product"]],
   ])("keeps the sample name in %s when the dashboard is in English", (lang, text) => {
     setLocale("en-GB");

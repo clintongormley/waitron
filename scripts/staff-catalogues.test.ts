@@ -1466,6 +1466,37 @@ const topics: {
     base: { ...dashboardTaxWords(dashboardGalician), ...dashboardTaxCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard Venue settings",
+    english: {
+      ...dashboardVenueSettings(dashboardEnglish),
+      ...dashboardVenueBatchWords(dashboardEnglish),
+      ...dashboardVenueCodeText("en"),
+    },
+    base: {
+      ...dashboardVenueSettings(dashboardGalician),
+      ...dashboardVenueBatchWords(dashboardGalician),
+      ...dashboardVenueCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician Dashboard Languages, Receipts and Translations",
+    english: {
+      ...dashboardLanguageSettings(dashboardEnglish),
+      ...dashboardReceiptEditorWords(dashboardEnglish),
+      ...dashboardLanguageCodeText("en"),
+    },
+    base: {
+      ...dashboardLanguageSettings(dashboardGalician),
+      ...dashboardReceiptEditorWords(dashboardGalician),
+      ...dashboardLanguageCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician Dashboard Appearance",
+    english: { ...dashboardAppearance(dashboardEnglish), ...dashboardThemeCodeText("en") },
+    base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2494,7 +2525,7 @@ function dashboardAppearance(strings: Strings): Strings {
   );
 }
 
-function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries(
     Object.entries(dashboardCodes).flatMap(([code, words]) =>
       code.startsWith("theme.") && words[locale] !== undefined ? [[code, words[locale]]] : [],
@@ -2520,7 +2551,7 @@ function dashboardLanguageSettings(strings: Strings): Strings {
   );
 }
 
-function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const contentOrReceipt = /^(content\.|receipt\.language_)/;
   const translationService = new Set([
     "cloud.state_invalid",
@@ -2533,6 +2564,27 @@ function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): S
         ? [[code, words[locale]]]
         : [],
     ),
+  );
+}
+
+function dashboardReceiptEditorWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(receipts|receipt)\./.test(key)),
+  );
+}
+
+function dashboardVenueCodeText(locale: "en" | "gl-ES"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) =>
+      /^(venue|business_day)\.|^receipt\.invalid$/.test(code),
+    ),
+  );
+  return localizedCodeText(messages, locale);
+}
+
+function dashboardVenueBatchWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(venue|inherit)\./.test(key)),
   );
 }
 

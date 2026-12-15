@@ -382,6 +382,11 @@ Waitron keeps «Avea» for oats.
 | Administrador | «Perfil “Administrador”» with «permisos completos na aplicación» ([Xunta education resource-management manual, p. 8](https://centros.edu.xunta.gal/ceipagandara/aulavirtual/file.php/2/manual_aplicacion_recursos.pdf#page=8)) | Names the built-in Admin role. |
 | Integrado | «Incorporar [a unha cousa, a un todo]» ([Real Academia Galega, integrar, sense 2](https://academia.gal/dicionario/-/termo/integrar)) | Qualifies the translated built-in name when a venue role shares it. |
 
+### Galician Appearance sample checked on 15 December 2026
+
+The sample product in the Galician preview is «Limonada de flor de sabugueiro con gas».
+The [RAG dictionary](https://academia.gal/dicionario/-/termo/sabugueiro) describes the plant as having «flores pequenas e brancas».
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.

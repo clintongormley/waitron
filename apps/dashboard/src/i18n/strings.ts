@@ -19,6 +19,7 @@ import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-p
 import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-structure.js";
 import { catalanSetMenus, valencianSetMenus } from "./strings/set-menus.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
+import { galicianAppearance } from "./strings/appearance-gl.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
 import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
 import { catalanBackups, valencianBackups } from "./strings/backups.js";
@@ -53,7 +54,9 @@ import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "./strings/users-and-access-roles.js";
+import { galicianLanguageSettings } from "./strings/language-settings-gl.js";
 import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/language-settings.js";
+import { galicianVenueSettings } from "./strings/venue-settings-gl.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
@@ -10997,6 +11000,9 @@ export const regionalDashboardCatalogues = {
     ...galicianBackupRecovery,
     ...galicianCloudServices,
     ...galicianEmail,
+    ...galicianVenueSettings,
+    ...galicianLanguageSettings,
+    ...galicianAppearance,
   },
   "ca-ES": {
     ...catalanSignInAndShell,
@@ -11067,5 +11073,6 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   es,
   "es-ES": es,
   ca: regionalDashboardCatalogues["ca-ES"],
+  gl: regionalDashboardCatalogues["gl-ES"],
   ...regionalDashboardCatalogues,
 };
