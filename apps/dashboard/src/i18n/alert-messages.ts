@@ -915,19 +915,28 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "device.battery_low": {
-    en: "Device “{device}” battery is low ({percent}%). Charge it.",
-    es: "La batería del dispositivo «{device}» está baja ({percent} %). Cárgalo.",
-    "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent}\u00a0%). Carrega’l.",
+    en: "Device “{device}” battery is low ({percent:percent}). Charge it.",
+    es: "La batería del dispositivo «{device}» está baja ({percent:percent}). Cárgalo.",
+    "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent:percent}). Carrega’l.",
   },
   "reader.battery_low": {
-    en: "Card reader “{reader}” battery is low ({percent}%). Charge it to avoid interruptions at the till.",
-    es: "La batería del lector de tarjetas «{reader}» está baja ({percent} %). Cárgalo para evitar interrupciones en la caja.",
+    en: "Card reader “{reader}” battery is low ({percent:percent}). Charge it to avoid interruptions at the till.",
+    es: "La batería del lector de tarjetas «{reader}» está baja ({percent:percent}). Cárgalo para evitar interrupciones en la caja.",
+    "ca-ES":
+      "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per evitar interrupcions a la caixa.",
+    "ca-ES-valencia":
+      "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per a evitar interrupcions en la caixa.",
   },
   "reader.status_unavailable": {
     en: "Waitron could not check card reader “{reader}”.",
     es: "Waitron no ha podido comprobar el lector de tarjetas «{reader}».",
+    "ca-ES": "Waitron no ha pogut comprovar el lector de targetes «{reader}».",
   },
-  "reader.offline": { en: "“{reader}” is offline.", es: "«{reader}» está sin conexión." },
+  "reader.offline": {
+    en: "“{reader}” is offline.",
+    es: "«{reader}» está sin conexión.",
+    "ca-ES": "«{reader}» està sense connexió.",
+  },
   "content.suggestions_ready": {
     en: "Translations ready: {count:count} suggestions are waiting for review.",
     es: "Traducciones listas: {count:count} sugerencias pendientes de revisar.",

@@ -254,7 +254,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "numSerieFactura",
   "orderNumber",
   "paymentRef",
-  "percent",
   "person",
   "printer",
   "reader",
@@ -591,6 +590,7 @@ it("names only registered word lists in its word-list slots, variants and words 
               m[1] !== "money" &&
               m[1] !== "date" &&
               m[1] !== "bytes" &&
+              m[1] !== "percent" &&
               m[1] !== "minute" &&
               m[1] !== "duration" &&
               m[1] !== "count" &&
@@ -605,7 +605,7 @@ it("names only registered word lists in its word-list slots, variants and words 
 it("names no word list inside a word list's words, which would show a dash", () => {
   const nested = LISTED_WORDS.flatMap((words) => [words.en, words.es]).flatMap((text) =>
     [...text.matchAll(/\{[A-Za-z0-9_]+:([a-z_]+)\}/g)]
-      .filter((m) => !["money", "date", "bytes", "minute", "duration"].includes(m[1]!))
+      .filter((m) => !["money", "date", "bytes", "percent", "minute", "duration"].includes(m[1]!))
       .map((m) => m[0]),
   );
   expect(nested).toEqual([]);
@@ -1791,7 +1791,7 @@ it("names the actual pending phase and the two clocks in both languages", () => 
 
 it.each([
   ["en-GB", "Device “Terrace handheld” battery is low (10%). Charge it."],
-  ["es-ES", "La batería del dispositivo «Terrace handheld» está baja (10 %). Cárgalo."],
+  ["es-ES", "La batería del dispositivo «Terrace handheld» está baja (10\u00a0%). Cárgalo."],
   ["ca-ES", "Queda poca bateria al dispositiu «Terrace handheld» (10\u00a0%). Carrega’l."],
   ["ca-ES-valencia", "Queda poca bateria al dispositiu «Terrace handheld» (10\u00a0%). Carrega’l."],
 ])("names the low-battery device, percent and action (%s)", (locale, expected) => {
@@ -1799,6 +1799,46 @@ it.each([
     alertMessage("device.battery_low", { device: "Terrace handheld", percent: 10 }, locale),
   ).toBe(expected);
 });
+
+const catalanReaderAlerts = [
+  "Queda poca bateria al lector de targetes «Terrace reader» (12\u00a0%). Carrega’l per evitar interrupcions a la caixa.",
+  "Waitron no ha pogut comprovar el lector de targetes «Terrace reader».",
+  "«Terrace reader» està sense connexió.",
+];
+
+it.each([
+  [
+    "en-GB",
+    [
+      "Card reader “Terrace reader” battery is low (12%). Charge it to avoid interruptions at the till.",
+      "Waitron could not check card reader “Terrace reader”.",
+      "“Terrace reader” is offline.",
+    ],
+  ],
+  [
+    "es-ES",
+    [
+      "La batería del lector de tarjetas «Terrace reader» está baja (12\u00a0%). Cárgalo para evitar interrupciones en la caja.",
+      "Waitron no ha podido comprobar el lector de tarjetas «Terrace reader».",
+      "«Terrace reader» está sin conexión.",
+    ],
+  ],
+  ["ca-ES", catalanReaderAlerts],
+  [
+    "ca-ES-valencia",
+    [
+      "Queda poca bateria al lector de targetes «Terrace reader» (12\u00a0%). Carrega’l per a evitar interrupcions en la caixa.",
+      ...catalanReaderAlerts.slice(1),
+    ],
+  ],
+])(
+  "names the reader and distinguishes low battery, failed checks and offline in %s",
+  (locale, expected) => {
+    const params = { reader: "Terrace reader", percent: 12 };
+    const codes = ["reader.battery_low", "reader.status_unavailable", "reader.offline"];
+    expect(codes.map((code) => alertMessage(code, params, locale))).toEqual(expected);
+  },
+);
 
 it("shows the differing-records words, and the missing-records words when recordsMissing is true", () => {
   const params = { nodeId: "old-box", orderId: "order-1" };

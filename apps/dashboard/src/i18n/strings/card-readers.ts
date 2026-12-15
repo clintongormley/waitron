@@ -13,7 +13,7 @@ export const catalanCardReaders = {
   "payments.readers_empty_hint": "Prem Afegeix un lector de targetes per aparellar-ne el primer.",
   "payments.connect_provider_title": "Connecta primer el proveïdor de targetes",
   "payments.connect_provider_body":
-    "Els lectors permeten cobrar amb targeta al punt de venda. Connecta el teu compte de SumUp o Stripe i torna aquí per afegir els lectors.",
+    "Els lectors permeten cobrar amb targeta a la caixa. Connecta el teu compte de SumUp o Stripe i torna aquí per afegir els lectors.",
   "payments.connect_provider": "Connecta un proveïdor de targetes",
   "payments.reader_retained":
     "Retirat o desactivat. En afegir-lo, es recuperen el nom i l’opció d’impressió del justificant.",
@@ -76,7 +76,7 @@ export const catalanCardReaders = {
   "payments.reader_col_name": "Nom",
   "payments.prints_own_slip": "Imprimeix el seu justificant",
   "payments.prints_own_slip_hint":
-    "El lector imprimeix el justificant de la targeta i el punt de venda no l’imprimeix.",
+    "El lector imprimeix el justificant de la targeta i la caixa no l’imprimeix.",
   "payments.reader_col_provider": "Proveïdor",
   "payments.reader_col_used_by": "Usat per",
   "payments.reader_used_by_none": "Cap",
@@ -96,7 +96,7 @@ export const catalanCardReaders = {
   "payments.reader_holder": "El porta",
   "other_card_machines.heading": "Altres datàfons",
   "other_card_machines.intro":
-    "Datàfons que no es connecten a Waitron. El personal n’anota els pagaments a mà al punt de venda.",
+    "Datàfons que no es connecten a Waitron. El personal n’anota els pagaments a mà a la caixa.",
   "other_card_machines.load_failed": "No s’han pogut carregar els altres datàfons.",
   "other_card_machines.empty": "Encara no hi ha altres datàfons.",
   "other_card_machines.new_machine": "Datàfon nou",
@@ -121,7 +121,7 @@ export const valencianCardReaders = {
   "payments.add_reader": "Afig un lector de targetes",
   "payments.readers_empty_hint": "Prem Afig un lector de targetes per a aparellar-ne el primer.",
   "payments.connect_provider_body":
-    "Els lectors permeten cobrar amb targeta al punt de venda. Connecta el teu compte de SumUp o Stripe i torna ací per a afegir els lectors.",
+    "Els lectors permeten cobrar amb targeta en la caixa. Connecta el teu compte de SumUp o Stripe i torna ací per a afegir els lectors.",
   "payments.delete_heading": "Vols eliminar {name}?",
   "payments.delete_refusals": "Per què no es pot traure",
   "payments.delete_removes": "On s’usa ara",
@@ -137,7 +137,7 @@ export const valencianCardReaders = {
   "payments.pair_hint": "No ix en la llista? Prem Aparella un lector nou.",
   "payments.prints_own_slip": "Imprimix el seu justificant",
   "payments.prints_own_slip_hint":
-    "El lector imprimix el justificant de la targeta i el punt de venda no l’imprimix.",
+    "El lector imprimix el justificant de la targeta i la caixa no l’imprimix.",
   "other_card_machines.add": "Afig un datàfon",
   "other_card_machines.remove": "Trau {name}",
   "other_card_machines.remove_new": "Trau el datàfon nou",
