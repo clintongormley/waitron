@@ -582,6 +582,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
   One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
   recovery still fetch groups and current orders directly. The app still chooses the bill to show.
+  Find a bill keeps receipt opening, Give back and the return to search together.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
