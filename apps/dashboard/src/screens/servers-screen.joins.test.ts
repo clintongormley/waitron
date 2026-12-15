@@ -8,7 +8,7 @@ import type { BoxJoinCheck, ServerListing } from "../api/servers-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { es } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { LiveData } from "@waitron/dashboard-kit";
 
 const REQUEST = "66666666-6666-4666-8666-666666666666";
@@ -139,6 +139,26 @@ describe("a box asking to join, on the Servers screen", () => {
     expect(dialogButton(el, "join-close")).toBeNull();
     expect(joinDialog(el).querySelector('[role="group"]')).toBeNull();
     expect(joinDialog(el).textContent).not.toMatch(/wrong tap|ends the request/);
+  });
+
+  it("shows the request address and code confirmation in Galician", async () => {
+    const previous = currentLocale();
+    setLocale("gl-ES");
+    try {
+      const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues["gl-ES"];
+      const el = await mount();
+      expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(words["nav.servers"]);
+      expect(find(el, `join-row-${REQUEST}`)?.textContent).toContain(
+        words["servers.join_asking"]?.replace("{address}", "192.168.1.23"),
+      );
+      await check(el);
+      expect(find(el, "join-question")?.textContent?.trim()).toBe(
+        words["servers.join_match_prompt"],
+      );
+      expect(find(el, "join-code")?.textContent?.trim()).toBe("482\u00a0913");
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("No in the dialog ends the request, closes the dialog and reads the list again", async () => {

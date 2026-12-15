@@ -39,6 +39,12 @@ import { galicianSales } from "./strings/sales-gl.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
+import { galicianServers } from "./strings/servers-gl.js";
+import { galicianHandoverIntervals } from "./strings/handover-intervals-gl.js";
+import { galicianBackups } from "./strings/backups-gl.js";
+import { galicianBackupRecovery } from "./strings/backup-recovery-gl.js";
+import { galicianCloudServices } from "./strings/cloud-services-gl.js";
+import { galicianEmail } from "./strings/email-gl.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
@@ -10977,6 +10983,12 @@ export const regionalDashboardCatalogues = {
     ...galicianUsersAndAccessRoles,
     ...galicianDevices,
     ...galicianPrinters,
+    ...galicianServers,
+    ...galicianHandoverIntervals,
+    ...galicianBackups,
+    ...galicianBackupRecovery,
+    ...galicianCloudServices,
+    ...galicianEmail,
   },
   "ca-ES": {
     ...catalanSignInAndShell,

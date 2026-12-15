@@ -9,6 +9,7 @@ import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
+import { galicianCloudServices } from "./strings/cloud-services-gl.js";
 import { vatRateText } from "./domain.js";
 
 // Add new codes with BOTH columns.
@@ -233,80 +234,102 @@ export const CODE_MESSAGES: Readonly<
   "cloud.owner_recovery_admin_required": {
     en: "Loading or deciding a recovery request requires a signed-in box administrator.",
     es: "Solo un administrador del servidor con sesión iniciada puede cargar o decidir una solicitud de recuperación.",
+    "gl-ES":
+      "Para cargar ou resolver unha solicitude de recuperación, cómpre iniciar sesión como administrador do servidor.",
   },
   "cloud.owner_recovery_not_available": {
     en: "Owner recovery is not available in Cloud yet.",
     es: "La recuperación de propietarios aún no está disponible en Cloud.",
+    "gl-ES": "A recuperación da conta propietaria aínda non está dispoñible en Cloud.",
   },
   "cloud.unavailable": {
     en: "Waitron could not reach Cloud or verify its reply.",
     es: "Waitron no pudo conectar con Cloud o verificar su respuesta.",
+    "gl-ES": "Waitron non puido contactar con Cloud ou verificar a súa resposta.",
   },
   "cloud.tunnel_unavailable": {
     en: "The staff tunnel could not be configured on this box.",
     es: "No se pudo configurar el túnel del personal en este servidor.",
+    "gl-ES": "Non se puido configurar o acceso remoto do persoal neste servidor.",
   },
   "cloud.tunnel_conflict": {
     en: "This tunnel setup conflicts with a connection already saved in Cloud. Automatic attempts have stopped. Local trading continues.",
     es: "Esta configuración del túnel entra en conflicto con una conexión ya guardada en Cloud. Los intentos automáticos se han detenido. Las ventas locales siguen funcionando.",
+    "gl-ES":
+      "Esta configuración de acceso remoto entra en conflito cunha conexión xa gardada en Cloud. Detivéronse os intentos automáticos. O local segue funcionando.",
   },
   "cloud.tunnel_plan_required": {
     en: "Remote access needs a Cloud plan that includes it.",
     es: "El acceso remoto requiere un plan de Cloud que lo incluya.",
+    "gl-ES": "O acceso remoto require un plan de Cloud que o inclúa.",
   },
   "cloud.tunnel_refused": {
     en: "Waitron Cloud refused remote access for this box.",
     es: "Waitron Cloud rechazó el acceso remoto para este servidor.",
+    "gl-ES": "Waitron Cloud rexeitou o acceso remoto para este servidor.",
   },
   "cloud.request_unavailable": {
     en: "This request is unavailable.",
     es: "Esta solicitud no está disponible.",
+    "gl-ES": "Esta solicitude non está dispoñible.",
   },
   "cloud.state_invalid": {
     en: "The saved Cloud connection cannot be read.",
     es: "No se puede leer la conexión Cloud guardada.",
     "ca-ES": "No s’ha pogut llegir la connexió desada a Waitron Cloud.",
     "ca-ES-valencia": "No s’ha pogut llegir la connexió guardada a Waitron Cloud.",
+    "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
   "cloud.binding_conflict": {
     en: "The connection details changed or the previous request is still active.",
     es: "Los datos de conexión han cambiado o la solicitud anterior sigue activa.",
+    "gl-ES": "Os datos da conexión cambiaron ou a solicitude anterior segue activa.",
   },
   "cloud.busy": {
     en: "A connection operation is in progress.",
     es: "Hay una operación de conexión en curso.",
+    "gl-ES": "Hai unha operación de conexión en curso.",
   },
   "cloud.not_primary": {
     en: "This box is not the venue’s active main box.",
     es: "Este servidor no es el servidor principal activo del local.",
     "ca-ES": "Aquest servidor no és el servidor principal actiu del local.",
     "ca-ES-valencia": "Este servidor no és el servidor principal actiu del local.",
+    "gl-ES": galicianCloudServices["cloud.not_primary"],
   },
   "cloud.not_configured": {
     en: "This box is not connected to Waitron Cloud",
     es: "Este servidor no está conectado a Waitron Cloud",
     "ca-ES": "Aquest servidor no està connectat a Waitron Cloud.",
     "ca-ES-valencia": "Este servidor no està connectat a Waitron Cloud.",
+    "gl-ES": galicianCloudServices["cloud.not_configured"],
   },
   "cloud.request_invalid": {
     en: "The Cloud request was not valid.",
     es: "La solicitud a Cloud no era válida.",
+    "gl-ES": "A solicitude a Cloud non era válida.",
   },
   "cloud.request_not_found": {
     en: "This box has no Cloud connection request waiting to finish.",
     es: "Este servidor no tiene ninguna solicitud de conexión con Cloud pendiente de terminar.",
+    "gl-ES":
+      "Este servidor non ten ningunha solicitude de conexión con Cloud pendente de completar.",
   },
   "cloud.replacement_not_restored": {
     en: "This box has not finished restoring and reporting the approved Cloud snapshot.",
     es: "Este servidor no ha terminado de restaurar la instantánea aprobada de Cloud ni de informar de la restauración.",
+    "gl-ES":
+      "Este servidor aínda non acabou de restaurar a copia de Cloud aprobada e de informar da restauración.",
   },
   "cloud.replacement_state_invalid": {
     en: "The saved Cloud reconnection request on this box cannot be read.",
     es: "No se puede leer la solicitud guardada de reconexión con Cloud de este servidor.",
+    "gl-ES": "Non se pode ler a solicitude de reconexión con Cloud gardada neste servidor.",
   },
   "cloud.replacement_refused": {
     en: "Cloud refused the replacement request.",
     es: "Cloud rechazó la solicitud de sustitución.",
+    "gl-ES": "Cloud rexeitou a solicitude de substitución.",
   },
 
   "business_day.clock_invalid": {
@@ -1129,38 +1152,48 @@ export const CODE_MESSAGES: Readonly<
   "email.test_host_not_found": {
     en: "No mail server has this name.",
     es: "No hay ningún servidor de correo con este nombre.",
+    "gl-ES": "Non se atopou un servidor de correo con ese nome.",
   },
   "email.test_connection_refused": {
     en: "This mail server refused the connection on this port.",
     es: "El servidor de correo ha rechazado la conexión en este puerto.",
+    "gl-ES": "Este servidor de correo rexeitou a conexión neste porto.",
   },
   "email.test_starttls_refused": {
     en: "This mail server would not start encryption on this port.",
     es: "El servidor de correo no ha iniciado el cifrado en este puerto.",
+    "gl-ES": "Este servidor de correo non iniciou o cifrado neste porto.",
   },
   "email.test_tls_refused": {
     en: "This port does not start with TLS.",
     es: "Este puerto no inicia la conexión con TLS.",
+    "gl-ES": "Este porto non inicia a conexión con TLS.",
   },
   "email.test_certificate_untrusted": {
     en: "This mail server's certificate is not trusted, so Waitron will not send it your password.",
     es: "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
+    "gl-ES":
+      "Waitron non confía no certificado deste servidor de correo e non lle enviará o teu contrasinal.",
   },
   "email.test_login_refused": {
     en: "The mail server refused this user and password.",
     es: "El servidor de correo ha rechazado este usuario y contraseña.",
+    "gl-ES": "O servidor de correo rexeitou este usuario e contrasinal.",
   },
   "email.test_login_required": {
     en: "This mail server needs a user and password.",
     es: "Este servidor de correo necesita un usuario y una contraseña.",
+    "gl-ES": "Este servidor de correo require un usuario e un contrasinal.",
   },
   "email.test_timeout": {
     en: "The mail server did not answer in time.",
     es: "El servidor de correo no ha respondido a tiempo.",
+    "gl-ES": "O servidor de correo non respondeu a tempo.",
   },
   "email.test_refused": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    "gl-ES": "Non se puido completar a solicitude. Volve tentalo.",
   },
   "mail.relay_refused": {
     en: "Waitron Cloud could not accept this email.",
@@ -1173,30 +1206,38 @@ export const CODE_MESSAGES: Readonly<
   "email.settings_invalid": {
     en: "The mail server settings are invalid.",
     es: "La configuración del servidor de correo no es válida.",
+    "gl-ES": "A configuración do servidor de correo non é válida.",
   },
   "email.test_recipient_missing": {
     en: "Your account has no email address to send the test to.",
     es: "Tu cuenta no tiene una dirección de correo a la que enviar la prueba.",
+    "gl-ES": "A túa conta non ten un enderezo de correo ao que enviar a proba.",
   },
   "email.settings_not_allowed": {
     en: "You cannot change mail settings in Demo or Prepare mode.",
     es: "No puedes cambiar el correo en modo Demo o Preparación.",
+    "gl-ES": "A configuración do correo non se pode cambiar en Demostración nin en Preparación.",
   },
   "email.test_inbox_unavailable": {
     en: "The email inbox is unavailable because account email is not using local capture",
     es: "La bandeja de correo no está disponible porque el correo de cuentas no usa la captura local",
+    "gl-ES":
+      "A caixa de entrada de probas non está dispoñible porque os correos das contas non quedan gardados neste servidor.",
   },
   "email.message_not_found": {
     en: "That email is no longer in the test inbox",
     es: "Ese correo ya no está en el buzón de prueba",
+    "gl-ES": "Ese correo xa non está na caixa de entrada de probas.",
   },
   "email.retry_address_mismatch": {
     en: "Type the same address shown on this delivery failure.",
     es: "Escribe la misma dirección que aparece en este fallo de entrega.",
+    "gl-ES": "O enderezo non coincide co que figura neste fallo de entrega.",
   },
   "email.retry_unavailable": {
     en: "The box could not retry this email. Nothing was sent.",
     es: "El servidor no ha podido reintentar este envío y no ha enviado nada.",
+    "gl-ES": "O servidor non puido volver tentar o envío. Non se enviou nada.",
   },
   "management.request_invalid": {
     en: "The request contains invalid information.",
@@ -1955,18 +1996,21 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Només el servidor principal del local pot gestionar les còpies de seguretat.",
     "ca-ES-valencia":
       "Només el servidor principal del local pot gestionar les còpies de seguretat.",
+    "gl-ES": "Só o servidor principal do local pode xestionar as copias de seguridade.",
   },
   "backup.recovery_key_too_short": {
     en: "The backup key this box holds is too short.",
     es: "La clave de las copias que tiene este servidor es demasiado corta.",
     "ca-ES": "La clau de les còpies d’aquest servidor és massa curta.",
     "ca-ES-valencia": "La clau de les còpies d’este servidor és massa curta.",
+    "gl-ES": "A chave das copias de seguridade deste servidor é demasiado curta.",
   },
   "backup.recovery_key_missing": {
     en: "This box holds no backup key.",
     es: "Este servidor no tiene clave de las copias.",
     "ca-ES": "El servidor no té cap clau de les còpies.",
     "ca-ES-valencia": "El servidor no té cap clau de les còpies.",
+    "gl-ES": "Este servidor non ten chave das copias de seguridade.",
   },
   "backup.key_number_unknown": {
     en: "This box cannot read the number of its backup key. Changing it could make a key that a removed box still holds, so nothing was changed.",
@@ -1975,6 +2019,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor no pot llegir el número de la clau de les còpies. Canviar-la podria crear una clau que encara té un servidor retirat, de manera que no s’ha canviat res.",
     "ca-ES-valencia":
       "Este servidor no pot llegir el número de la clau de les còpies. Canviar-la podria crear una clau que encara té un servidor retirat, de manera que no s’ha canviat res.",
+    "gl-ES":
+      "O servidor non puido ler o número da súa chave de copia de seguridade. Cambiala podería crear unha chave que aínda conserva un servidor retirado. Non se cambiou nada.",
   },
   "promotion.break_glass_invalid": {
     en: "That is not the current master key.",
@@ -1984,11 +2030,13 @@ export const CODE_MESSAGES: Readonly<
     en: "The backup destination is invalid.",
     es: "El destino de la copia de seguridad no es válido.",
     "ca-ES": "La destinació de les còpies de seguretat no és vàlida.",
+    "gl-ES": "O destino das copias de seguridade non é válido.",
   },
   "backup.cloud_needs_daily": {
     en: "Waitron Cloud keeps one copy a day, so it needs a backup every day.",
     es: "Waitron Cloud guarda una copia al día, así que necesita una copia de seguridad cada día.",
     "ca-ES": "Waitron Cloud conserva una còpia al dia i necessita una còpia de seguretat cada dia.",
+    "gl-ES": "Waitron Cloud garda unha copia ao día e precisa copias de seguridade diarias.",
   },
   "backup.cloud_unavailable": {
     en: "Waitron Cloud backups are not available on this box yet.",
@@ -1997,11 +2045,13 @@ export const CODE_MESSAGES: Readonly<
       "Les còpies de seguretat a Waitron Cloud encara no estan disponibles en aquest servidor.",
     "ca-ES-valencia":
       "Les còpies de seguretat en Waitron Cloud encara no estan disponibles en este servidor.",
+    "gl-ES": "As copias de seguridade de Waitron Cloud aínda non están dispoñibles neste servidor.",
   },
   "backup.request_invalid": {
     en: "The backup settings are invalid.",
     es: "Los ajustes de la copia de seguridad no son válidos.",
     "ca-ES": "Els ajustos de les còpies de seguretat no són vàlids.",
+    "gl-ES": "A configuración das copias de seguridade non é válida.",
   },
   "backup.effective_mismatch": {
     en: "The box could not confirm which backup key its backups use. The key it loaded differs from the one it has saved.",
@@ -2010,22 +2060,27 @@ export const CODE_MESSAGES: Readonly<
       "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat és diferent de la que té desada.",
     "ca-ES-valencia":
       "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat és diferent de la que té guardada.",
+    "gl-ES":
+      "O servidor non puido confirmar que chave usan as copias de seguridade. A chave que cargou non coincide coa que ten gardada.",
   },
   "backup.not_enabled": {
     en: "A backup could not start in the box’s current state.",
     es: "No se ha podido iniciar una copia con el estado actual del servidor.",
     "ca-ES": "No s’ha pogut iniciar una còpia amb l’estat actual del servidor.",
+    "gl-ES": "Non se puido iniciar unha copia de seguridade no estado actual do servidor.",
   },
   "backup.run_in_progress": {
     en: "A backup was already running.",
     es: "Ya había una copia de seguridad en curso.",
     "ca-ES": "Ja hi havia una còpia en curs.",
     "ca-ES-valencia": "Ja hi havia una còpia en curs.",
+    "gl-ES": "Xa había unha copia de seguridade en curso.",
   },
   "backup.reload_in_progress": {
     en: "The box is still applying an earlier change.",
     es: "El servidor todavía está aplicando un cambio anterior.",
     "ca-ES": "El servidor encara està aplicant un canvi anterior.",
+    "gl-ES": "O servidor aínda está a aplicar un cambio anterior.",
   },
   "backup.stream_held_by_another_box": {
     en: "Another box may be writing the copy, so this box refused to try again.",
@@ -2034,6 +2089,8 @@ export const CODE_MESSAGES: Readonly<
       "Pot ser que un altre servidor estigui escrivint la còpia. Per això, aquest servidor no ho ha tornat a provar.",
     "ca-ES-valencia":
       "Pot ser que un altre servidor estiga escrivint la còpia. Per això, este servidor no ho ha tornat a provar.",
+    "gl-ES":
+      "É posible que outro servidor estea a escribir a copia. Este servidor rexeitou volver tentalo.",
   },
   "backup.spare_stream_active": {
     en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
@@ -2042,28 +2099,34 @@ export const CODE_MESSAGES: Readonly<
       "Aquest local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades a un lloc alhora, no s’ha desat res.",
     "ca-ES-valencia":
       "Este local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades en un lloc alhora, no s’ha guardat res.",
+    "gl-ES":
+      "O local xa ten un servidor de reserva para a copia continua. Só se poden copiar os datos nun sitio á vez. Non se gardou nada.",
   },
   "backup.stream_config_unsafe": {
     en: "The continuous copy cannot use one of these settings as written.",
     es: "La copia continua no puede usar uno de estos ajustes tal como está escrito.",
     "ca-ES": "La còpia contínua no pot fer servir un d’aquests ajustos tal com està escrit.",
     "ca-ES-valencia": "La còpia contínua no pot fer servir un d’estos ajustos tal com està escrit.",
+    "gl-ES": "A copia continua non pode usar un destes axustes tal como está.",
   },
   "backup.stream_test_failed": {
     en: "Your backup location failed the test.",
     es: "La ubicación de la copia de seguridad no ha superado la prueba.",
     "ca-ES": "La ubicació de la còpia de seguretat no ha superat la prova.",
+    "gl-ES": "Fallou a proba da localización das copias de seguridade.",
   },
   "backup.not_configured": {
     en: "This box has no backup settings yet.",
     es: "Este servidor aún no tiene ajustes de copia de seguridad.",
     "ca-ES": "Aquest servidor encara no té ajustos de còpies.",
     "ca-ES-valencia": "Este servidor encara no té ajustos de còpies.",
+    "gl-ES": "O servidor aínda non ten unha configuración de copias de seguridade.",
   },
   "backup.stream_not_configured": {
     en: "The continuous copy is not set up.",
     es: "La copia continua no está configurada.",
     "ca-ES": "La còpia contínua no està configurada.",
+    "gl-ES": "A copia continua non está configurada.",
   },
   "backup.archive_namespace_overlap": {
     en: "The continuous copy and the scheduled backups would write into each other’s folder in this storage.",
@@ -2072,18 +2135,22 @@ export const CODE_MESSAGES: Readonly<
       "La còpia contínua i les còpies programades escriurien cadascuna a la carpeta de l’altra en aquest emmagatzematge.",
     "ca-ES-valencia":
       "La còpia contínua i les còpies programades escriurien cada una en la carpeta de l’altra en este emmagatzematge.",
+    "gl-ES":
+      "Neste almacenamento, a copia continua e as copias programadas escribirían no cartafol da outra.",
   },
   "backup.archive_test_failed": {
     en: "The storage failed the test, so nothing was saved.",
     es: "El almacenamiento no ha superado la prueba, así que no se ha guardado nada.",
     "ca-ES": "L’emmagatzematge no ha superat la prova. No s’ha desat res.",
     "ca-ES-valencia": "L’emmagatzematge no ha superat la prova. No s’ha guardat res.",
+    "gl-ES": "O almacenamento non superou a proba. Non se gardou nada.",
   },
   "backup.archive_invalid": {
     en: "Waitron could not verify the saved backup.",
     es: "Waitron no pudo verificar la copia de seguridad guardada.",
     "ca-ES": "Waitron no ha pogut verificar la còpia de seguretat desada.",
     "ca-ES-valencia": "Waitron no ha pogut verificar la còpia de seguretat guardada.",
+    "gl-ES": "Waitron non puido verificar a copia de seguridade gardada.",
   },
   "restore.archive_resource_limit": {
     en: "Waitron reached a limit on backup size or disk space while checking the copy.",
@@ -2095,6 +2162,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servidor necessita més espai lliure al disc per fer la còpia de seguretat.",
     "ca-ES-valencia":
       "El servidor necessita més espai lliure en el disc per a fer la còpia de seguretat.",
+    "gl-ES": "O servidor non ten espazo libre suficiente no disco para a copia de seguridade.",
   },
   "backup.destination_timed_out": {
     en: "The backup destination took too long to answer, so the box stopped waiting for it.",
@@ -2103,6 +2171,8 @@ export const CODE_MESSAGES: Readonly<
       "La destinació de les còpies ha trigat massa a respondre. El servidor ha deixat d’esperar-la.",
     "ca-ES-valencia":
       "La destinació de les còpies ha tardat massa a respondre. El servidor ha deixat d’esperar-la.",
+    "gl-ES":
+      "O destino da copia de seguridade tardou demasiado en responder. O servidor deixou de agardar.",
   },
   "backup.destination_cancelled": {
     en: "The backup was stopped part-way because backups were restarting or switching off.",
@@ -2110,6 +2180,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La còpia s’ha aturat a mig fer perquè les còpies s’estaven reiniciant o desactivant.",
     "ca-ES-valencia":
       "La còpia s’ha parat a mitjan procés perquè les còpies s’estaven reiniciant o desactivant.",
+    "gl-ES":
+      "A copia de seguridade detívose a medias porque se estaban a reiniciar ou desactivar as copias.",
   },
   "backup.destination_key_invalid": {
     en: "A file or folder name at the backup destination is not one the box can safely use.",
@@ -2118,6 +2190,8 @@ export const CODE_MESSAGES: Readonly<
       "El servidor no pot fer servir amb seguretat un nom de fitxer o de carpeta a la destinació de les còpies.",
     "ca-ES-valencia":
       "El servidor no pot fer servir amb seguretat un nom de fitxer o de carpeta en la destinació de les còpies.",
+    "gl-ES":
+      "O servidor non pode usar de forma segura un nome de ficheiro ou cartafol do destino da copia.",
   },
   "backup.destination_object_too_large": {
     en: "A file sent to or read from the backup destination was larger than the box allows.",
@@ -2126,6 +2200,8 @@ export const CODE_MESSAGES: Readonly<
       "Un fitxer enviat a la destinació de les còpies o llegit des d’allà superava la mida que admet el servidor.",
     "ca-ES-valencia":
       "Un fitxer enviat a la destinació de les còpies o llegit des d’allí superava la mida que admet el servidor.",
+    "gl-ES":
+      "Un ficheiro enviado ao destino da copia de seguridade ou lido del superaba o tamaño que admite o servidor.",
   },
   "backup.rotation_metadata_failed": {
     en: "The new backup key is in use, but the box could not record the change in the backup settings.",
@@ -2134,12 +2210,15 @@ export const CODE_MESSAGES: Readonly<
       "La clau nova de les còpies ja es fa servir, però el servidor no ha pogut anotar el canvi als ajustos.",
     "ca-ES-valencia":
       "La clau nova de les còpies ja es fa servir, però el servidor no ha pogut anotar el canvi en els ajustos.",
+    "gl-ES":
+      "A nova chave xa está en uso, pero o servidor non puido rexistrar o cambio na configuración das copias de seguridade.",
   },
   "backup.archive_settings_invalid": {
     en: "The saved settings for scheduled backups are not valid.",
     es: "Los ajustes guardados de las copias programadas no son válidos.",
     "ca-ES": "Els ajustos desats de les còpies programades no són vàlids.",
     "ca-ES-valencia": "Els ajustos guardats de les còpies programades no són vàlids.",
+    "gl-ES": "A configuración gardada das copias programadas non é válida.",
   },
   "backup.archive_settings_unusable": {
     en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
@@ -2148,12 +2227,15 @@ export const CODE_MESSAGES: Readonly<
       "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
     "ca-ES-valencia":
       "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
+    "gl-ES":
+      "As copias programadas están desactivadas porque non se puido usar a súa configuración gardada. As vendas continúan.",
   },
   "backup.archive_settings_unreadable": {
     en: "The saved settings for scheduled backups can't be read.",
     es: "No se pueden leer los ajustes guardados de las copias programadas.",
     "ca-ES": "No s’han pogut llegir els ajustos desats de les còpies programades.",
     "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de les còpies programades.",
+    "gl-ES": "Non se pode ler a configuración gardada das copias de seguridade programadas.",
   },
   "recovery.pack_connection_insecure": {
     en: "The box refused the recovery request because the connection was not secure.",
@@ -2162,6 +2244,7 @@ export const CODE_MESSAGES: Readonly<
       "El servidor ha rebutjat la sol·licitud de recuperació perquè la connexió no era segura.",
     "ca-ES-valencia":
       "El servidor ha rebutjat la sol·licitud de recuperació perquè la connexió no era segura.",
+    "gl-ES": "O servidor rexeitou a solicitude de recuperación porque a conexión non era segura.",
   },
   // A fault in Waitron: `makeRecoveryPack` sends the make route's exact JSON, and no screen shows
   // the received route's answer.
@@ -2170,12 +2253,15 @@ export const CODE_MESSAGES: Readonly<
     es: "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron.",
     "ca-ES":
       "El servidor no ha pogut llegir la sol·licitud d’un paquet de recuperació. És un error de Waitron.",
+    "gl-ES":
+      "O servidor non puido ler a solicitude do paquete de recuperación. É un fallo de Waitron.",
   },
   "management.origin_refused": {
     en: "The box did not make this change because this page's address is not one it trusts.",
     es: "El servidor no ha hecho este cambio porque no confía en la dirección de esta página.",
     "ca-ES": "El servidor no ha fet el canvi perquè no confia en l’adreça d’aquesta pàgina.",
     "ca-ES-valencia": "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina.",
+    "gl-ES": "O servidor non fixo este cambio porque non confía no enderezo desta páxina.",
   },
   "recovery.pack_origin_refused": {
     en: "The box refused the recovery request because it did not come from its own dashboard page.",
@@ -2184,18 +2270,22 @@ export const CODE_MESSAGES: Readonly<
       "El servidor ha rebutjat la sol·licitud de recuperació perquè no venia de la pàgina del seu tauler.",
     "ca-ES-valencia":
       "El servidor ha rebutjat la sol·licitud de recuperació perquè no venia de la pàgina del seu tauler.",
+    "gl-ES":
+      "O servidor rexeitou a solicitude de recuperación porque non viña da páxina do seu propio panel.",
   },
   "backup.stream_settings_unreadable": {
     en: "The saved settings for the continuous copy can't be read.",
     es: "No se pueden leer los ajustes guardados de la copia continua.",
     "ca-ES": "No s’han pogut llegir els ajustos desats de la còpia contínua.",
     "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de la còpia contínua.",
+    "gl-ES": "Non se pode ler a configuración gardada da copia continua.",
   },
   "backup.stream_request_failed": {
     en: "The request to your backup location failed.",
     es: "Ha fallado la solicitud a la ubicación de la copia de seguridad.",
     "ca-ES": "Ha fallat la sol·licitud a la ubicació de la còpia de seguretat.",
     "ca-ES-valencia": "Ha fallat la sol·licitud a la ubicació de la còpia de seguretat.",
+    "gl-ES": "Fallou a solicitude á túa localización das copias de seguridade.",
   },
   "reader.not_listed": {
     en: "This reader is no longer listed by the payment provider.",
@@ -2449,6 +2539,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese servidor no está en la lista de servidores del local.",
     "ca-ES": "Aquest servidor no és a la llista de servidors del local.",
     "ca-ES-valencia": "Este servidor no està en la llista de servidors del local.",
+    "gl-ES": "Ese servidor non figura na lista de servidores do local.",
   },
   "membership.not_primary": {
     en: "Only the main box can remove a box or clear it from the list.",
@@ -2457,12 +2548,14 @@ export const CODE_MESSAGES: Readonly<
       "Només el servidor principal pot treure un servidor del local o treure’l de la llista.",
     "ca-ES-valencia":
       "Només el servidor principal pot traure un servidor del local o traure’l de la llista.",
+    "gl-ES": "Só o servidor principal pode retirar un servidor ou quitalo da lista.",
   },
   "membership.node_is_primary": {
     en: "The main box cannot be removed or cleared from the list.",
     es: "El servidor principal no se puede retirar ni quitar de la lista.",
     "ca-ES": "No es pot treure el servidor principal del local ni de la llista.",
     "ca-ES-valencia": "No es pot traure el servidor principal del local ni de la llista.",
+    "gl-ES": "O servidor principal non se pode retirar nin quitar da lista.",
   },
   "membership.reset_statement_required": {
     en: "This box was the main box before and has not returned its invoice records and working hours, so it was not removed. There is no confirmation that it has been wiped or will stay off permanently. If switched on with its data, it could sell beside the main box.",
@@ -2471,6 +2564,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor era el principal i no ha retornat els registres de facturació ni les hores treballades, per això no s’ha retirat. No s’ha confirmat que s’hagi esborrat o que es mantingui apagat definitivament. Si es torna a encendre amb les seves dades, podria vendre alhora que el servidor principal.",
     "ca-ES-valencia":
       "Este servidor era el principal i no ha retornat els registres de facturació ni les hores treballades, per això no s’ha retirat. No s’ha confirmat que s’haja esborrat o que es mantinga apagat definitivament. Si es torna a encendre amb les seues dades, podria vendre alhora que el servidor principal.",
+    "gl-ES":
+      "Non se retirou o anterior servidor principal porque aínda non devolveu os rexistros de facturación e as horas traballadas. Falta confirmar que se borraron os seus datos ou que quedará apagado para sempre. Se se acende cos seus datos, podería vender ao mesmo tempo ca o servidor principal.",
   },
   "membership.standby_joined": {
     en: "The spare was not removed. There is no confirmation that it is off and that no restore or switch to another box is in progress.",
@@ -2479,6 +2574,8 @@ export const CODE_MESSAGES: Readonly<
       "No s’ha tret el servidor de reserva del local. No s’ha confirmat que estigui apagat i que no hi hagi cap restauració o canvi a un altre servidor en curs.",
     "ca-ES-valencia":
       "No s’ha tret el servidor de reserva del local. No s’ha confirmat que estiga apagat i que no hi haja cap restauració o canvi a un altre servidor en curs.",
+    "gl-ES":
+      "Non se retirou o servidor de reserva. Falta confirmar que estea apagado e que non haxa unha restauración ou un cambio de servidor en curso.",
   },
   "membership.node_not_removed": {
     en: "This box has not been removed, so it cannot be cleared from the list.",
@@ -2487,6 +2584,7 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor encara no s’ha retirat del local, així que no es pot treure de la llista.",
     "ca-ES-valencia":
       "Este servidor encara no s’ha retirat del local, així que no es pot traure de la llista.",
+    "gl-ES": "Este servidor aínda non se retirou e non se pode quitar da lista.",
   },
   "membership.chart_too_large": {
     en: "The list of boxes has reached its size limit, so this change cannot be made.",
@@ -2495,6 +2593,7 @@ export const CODE_MESSAGES: Readonly<
       "La llista de servidors ha arribat a la mida màxima, així que no es pot fer aquest canvi.",
     "ca-ES-valencia":
       "La llista de servidors ha arribat a la mida màxima, així que no es pot fer este canvi.",
+    "gl-ES": "A lista de servidores alcanzou o límite de tamaño. Non se pode facer este cambio.",
   },
   "membership.cleared_list_full": {
     en: "The list of cleared boxes has reached its size limit, so this box cannot be cleared.",
@@ -2503,6 +2602,8 @@ export const CODE_MESSAGES: Readonly<
       "La llista de servidors que s’han tret ha arribat a la mida màxima, així que no es pot treure aquest servidor de la llista.",
     "ca-ES-valencia":
       "La llista de servidors que s’han tret ha arribat a la mida màxima, així que no es pot traure este servidor de la llista.",
+    "gl-ES":
+      "A lista de servidores xa quitados alcanzou o límite. Non se pode quitar este servidor.",
   },
   "membership.revoked_duplicate": {
     en: "The list of boxes this box holds is not valid, so it cannot be changed here.",
@@ -2511,6 +2612,7 @@ export const CODE_MESSAGES: Readonly<
       "La llista de servidors que té aquest servidor no és vàlida, així que no es pot canviar aquí.",
     "ca-ES-valencia":
       "La llista de servidors que té este servidor no és vàlida, així que no es pot canviar ací.",
+    "gl-ES": "A lista de servidores deste servidor non é válida e non se pode cambiar aquí.",
   },
   "membership.revoked_node_listed": {
     en: "The list of boxes this box holds is not valid, so it cannot be changed here.",
@@ -2519,6 +2621,7 @@ export const CODE_MESSAGES: Readonly<
       "La llista de servidors que té aquest servidor no és vàlida, així que no es pot canviar aquí.",
     "ca-ES-valencia":
       "La llista de servidors que té este servidor no és vàlida, així que no es pot canviar ací.",
+    "gl-ES": "A lista de servidores deste servidor non é válida e non se pode cambiar aquí.",
   },
   "membership.held_untrusted": {
     en: "This box cannot check its own list of boxes, so it cannot add a box. Nothing was changed.",
@@ -2527,6 +2630,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor no pot comprovar la seva llista de servidors i no en pot afegir cap. No s’ha canviat res.",
     "ca-ES-valencia":
       "Este servidor no pot comprovar la seua llista de servidors i no en pot afegir cap. No s’ha canviat res.",
+    "gl-ES":
+      "Este servidor non puido verificar a súa propia lista de servidores, polo que non pode engadir outro. Non se cambiou nada.",
   },
   "mirror.join_not_found": {
     en: "This box is no longer asking to join: it was added from another page, it ran out of time, or someone chose No or Start again.",
@@ -2535,18 +2640,22 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor ja no demana incorporar-se: s’ha afegit des d’una altra pàgina, s’ha esgotat el temps o algú ha triat «No» o «Torna a començar».",
     "ca-ES-valencia":
       "Este servidor ja no demana incorporar-se: s’ha afegit des d’una altra pàgina, s’ha esgotat el temps o algú ha triat «No» o «Torna a començar».",
+    "gl-ES":
+      "Este servidor xa non solicita incorporarse. Engadiuse desde outra páxina, esgotouse o tempo ou alguén escolleu Non ou Comeza de novo.",
   },
   "mirror.join_not_confirmed": {
     en: "The new box has not chosen Join yet.",
     es: "Aún no se ha elegido Unirse en el servidor nuevo.",
     "ca-ES": "Encara no s’ha triat «Uneix-te» al servidor nou.",
     "ca-ES-valencia": "Encara no s’ha triat «Unix-te» en el servidor nou.",
+    "gl-ES": "No novo servidor aínda non se escolleu Incorporarse.",
   },
   "mirror.join_in_progress": {
     en: "This box's copy is already being prepared.",
     es: "Ya se está preparando la copia para este servidor.",
     "ca-ES": "Ja s’està preparant la còpia per a aquest servidor.",
     "ca-ES-valencia": "Ja s’està preparant la còpia per a este servidor.",
+    "gl-ES": "Xa se está a preparar a copia deste servidor.",
   },
   "mirror.join_other_approved": {
     en: "Another box is being added as a spare, or was added a moment ago.",
@@ -2554,6 +2663,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment.",
     "ca-ES-valencia":
       "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment.",
+    "gl-ES": "Estase a engadir outro servidor como reserva ou acaba de engadirse.",
   },
   "mirror.join_stopped_after_listing": {
     en: "This join stopped while the new box's copy was being prepared. Nothing was sent, but the new box is on the list.",
@@ -2562,12 +2672,15 @@ export const CODE_MESSAGES: Readonly<
       "La incorporació s’ha aturat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja surt a la llista.",
     "ca-ES-valencia":
       "La incorporació s’ha parat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja apareix en la llista.",
+    "gl-ES":
+      "A incorporación detívose durante a preparación da copia para o novo servidor. Non se enviou nada, pero o novo servidor figura na lista.",
   },
   "mirror.spare_already_joined": {
     en: "This venue already has a spare box.",
     es: "Este local ya tiene un servidor de reserva.",
     "ca-ES": "Aquest local ja té un servidor de reserva.",
     "ca-ES-valencia": "Este local ja té un servidor de reserva.",
+    "gl-ES": "Este local xa ten un servidor de reserva.",
   },
   "mirror.bucket_stream_active": {
     en: "A spare cannot be added while continuous copy to your backup location is on.",
@@ -2576,6 +2689,8 @@ export const CODE_MESSAGES: Readonly<
       "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estigui activada.",
     "ca-ES-valencia":
       "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estiga activada.",
+    "gl-ES":
+      "Non se pode engadir un servidor de reserva mentres estea activa a copia continua na túa localización das copias de seguridade.",
   },
   "mirror.clocks_apart": {
     en: "The two boxes' clocks are at least 10 minutes apart (this box {primaryAt}, the new box {standbyAt}).",
@@ -2584,18 +2699,22 @@ export const CODE_MESSAGES: Readonly<
       "Hi ha almenys 10 minuts de diferència entre els rellotges dels dos servidors (aquest marca {primaryAt} i el nou, {standbyAt}).",
     "ca-ES-valencia":
       "Hi ha almenys 10 minuts de diferència entre els rellotges dels dos servidors (este marca {primaryAt} i el nou, {standbyAt}).",
+    "gl-ES":
+      "Os reloxos dos dous servidores difiren polo menos 10 minutos (este servidor: {primaryAt}, o novo: {standbyAt}).",
   },
   "mirror.standby_name_taken": {
     en: "Another box here has the same short name as the new box.",
     es: "Otro servidor de este local tiene el mismo nombre corto que el nuevo.",
     "ca-ES": "Un altre servidor d’aquest local té el mateix nom curt que el servidor nou.",
     "ca-ES-valencia": "Un altre servidor d’este local té el mateix nom curt que el servidor nou.",
+    "gl-ES": "Outro servidor de aquí ten o mesmo nome curto ca o novo.",
   },
   "mirror.membership_full": {
     en: "This venue's list of boxes is full ({limit} boxes).",
     es: "La lista de servidores de este local está llena ({limit} servidores).",
     "ca-ES": "La llista de servidors d’aquest local és plena ({limit} servidors).",
     "ca-ES-valencia": "La llista de servidors d’este local està plena ({limit} servidors).",
+    "gl-ES": "A lista de servidores do local está chea ({limit} servidores).",
   },
   "mirror.standby_removed": {
     en: "The new box asked under the name of a box removed from this venue.",
@@ -2603,12 +2722,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local.",
     "ca-ES-valencia":
       "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local.",
+    "gl-ES": "O novo servidor fixo a solicitude co nome dun servidor retirado do local.",
   },
   "mirror.standby_invalid": {
     en: "The new box's request could not be read, so nothing was sent.",
     es: "No se ha podido leer la solicitud del servidor nuevo, así que no se ha enviado nada.",
     "ca-ES": "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res.",
     "ca-ES-valencia": "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res.",
+    "gl-ES": "Non se puido ler a solicitude do novo servidor. Non se enviou nada.",
   },
   // Setting up a venue (`apps/server/src/provision.ts`) and joining as a spare
   // (`apps/server/src/adopt.ts`) both record whether it is a preparation or the real venue; the
@@ -2620,6 +2741,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor no té registrat si el local és de preparació o és el real, i no el pot copiar a un servidor de reserva. No s’ha canviat res. És un error de Waitron.",
     "ca-ES-valencia":
       "Este servidor no té registrat si el local és de preparació o és el real, i no el pot copiar a un servidor de reserva. No s’ha canviat res. És un error de Waitron.",
+    "gl-ES":
+      "Este servidor non ten rexistrado se o local está en preparación ou é real e non se pode copiar nun servidor de reserva. Non se cambiou nada. É un fallo de Waitron.",
   },
   "module.config_invalid": {
     en: "A module's settings on this box could not be read, so this could not be done. Nothing was changed.",
@@ -2629,29 +2752,34 @@ export const CODE_MESSAGES: Readonly<
     en: "This change was not saved because the list of boxes changed at the same time.",
     es: "El cambio no se ha guardado porque la lista de servidores ha cambiado al mismo tiempo.",
     "ca-ES": "El canvi no s’ha desat perquè la llista de servidors ha canviat al mateix temps.",
+    "gl-ES": "Non se gardou este cambio porque a lista de servidores cambiou ao mesmo tempo.",
   },
   "handover.request_invalid": {
     en: "The request to hand the work over to another box was not valid, so nothing was changed.",
     es: "La solicitud para pasar el trabajo a otro servidor no era válida, así que no se ha cambiado nada.",
     "ca-ES": "La sol·licitud de traspàs a un altre servidor no era vàlida i no s’ha canviat res.",
+    "gl-ES": "A solicitude de traspaso a outro servidor non era válida. Non se cambiou nada.",
   },
   "handover.step_out_of_order": {
     en: "The handover is at a different stage, so this step cannot be taken now.",
     es: "El traspaso está en otra fase, así que este paso no se puede dar ahora.",
     "ca-ES": "El traspàs és en una altra fase i ara no es pot fer aquest pas.",
     "ca-ES-valencia": "El traspàs està en una altra fase i ara no es pot fer este pas.",
+    "gl-ES": "O traspaso está noutra fase. Este paso non se pode realizar agora.",
   },
   "handover.operation_conflict": {
     en: "This handover was already started with different details, so nothing was changed.",
     es: "Este traspaso ya se empezó con otros datos, así que no se ha cambiado nada.",
     "ca-ES": "Aquest traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res.",
     "ca-ES-valencia": "Este traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res.",
+    "gl-ES": "Este traspaso xa se iniciou con outros datos. Non se cambiou nada.",
   },
   "handover.operation_in_progress": {
     en: "This request was refused because a handover is already in progress.",
     es: "La solicitud se ha rechazado porque ya hay un traspaso en curso.",
     "ca-ES": "S’ha rebutjat la sol·licitud perquè ja hi ha un traspàs en curs.",
     "ca-ES-valencia": "S’ha rebutjat la sol·licitud perquè ja hi ha un traspàs en curs.",
+    "gl-ES": "A solicitude rexeitouse porque xa hai un traspaso en curso.",
   },
   "handover.return_outstanding": {
     en: "The last handover is still waiting for the old main box to return its invoice records and working hours. Invoice records and working hours recorded after the copy used to start this main box stay only on the old box until returned.",
@@ -2660,6 +2788,8 @@ export const CODE_MESSAGES: Readonly<
       "L’últim traspàs encara espera que el servidor principal anterior retorni els registres de facturació i les hores treballades. Els registres i les hores posteriors a la còpia amb què es va iniciar aquest servidor principal només són al servidor anterior fins que es retornin.",
     "ca-ES-valencia":
       "L’últim traspàs encara espera que el servidor principal anterior retorne els registres de facturació i les hores treballades. Els registres i les hores posteriors a la còpia amb què es va iniciar este servidor principal només estan en el servidor anterior fins que es retornen.",
+    "gl-ES":
+      "O último traspaso aínda agarda a que o anterior servidor principal devolva os rexistros de facturación e as horas traballadas. Os datos rexistrados despois da copia da que arrancou este servidor quedan só no servidor anterior ata que os devolva.",
   },
   "handover.reset_loss_unaccepted": {
     en: "The old main box has not returned all its invoice records and working hours, so it was not asked to wipe itself.",
@@ -2668,6 +2798,8 @@ export const CODE_MESSAGES: Readonly<
       "El servidor principal anterior encara no ha retornat tots els registres de facturació i totes les hores treballades, i no se li ha demanat que s’esborri.",
     "ca-ES-valencia":
       "El servidor principal anterior encara no ha retornat tots els registres de facturació i totes les hores treballades, i no se li ha demanat que s’esborre.",
+    "gl-ES":
+      "O anterior servidor principal non devolveu todos os rexistros de facturación e as horas traballadas, polo que non se lle pediu que borrase os seus datos.",
   },
   "handover.reset_not_previous_main": {
     en: "This main box did not take over directly from that old main box, so it cannot send it the wipe, and it was not asked to wipe itself.",
@@ -2676,6 +2808,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’ordre d’esborrament i no se li ha demanat que s’esborri.",
     "ca-ES-valencia":
       "Este servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’orde d’esborrament i no se li ha demanat que s’esborre.",
+    "gl-ES":
+      "Este servidor principal non tomou o relevo directamente dese servidor. Non lle puido enviar a orde de borrado e non se lle pediu que borrase os seus datos.",
   },
   "handover.old_box_data_unavailable": {
     en: "That box is not listed as the old main box any more, so nothing was downloaded.",
@@ -2684,6 +2818,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor ja no figura com a servidor principal anterior i no s’ha descarregat res.",
     "ca-ES-valencia":
       "Este servidor ja no figura com a servidor principal anterior i no s’ha descarregat res.",
+    "gl-ES":
+      "Ese servidor xa non figura como o anterior servidor principal. Non se descargou nada.",
   },
   "handover.old_box_data_wipe_ordered": {
     en: "The old main box has already been asked to wipe itself, so its data can no longer be downloaded from here.",
@@ -2692,6 +2828,8 @@ export const CODE_MESSAGES: Readonly<
       "Ja s’ha demanat al servidor principal anterior que s’esborri. Les seves dades ja no es poden descarregar des d’aquí.",
     "ca-ES-valencia":
       "Ja s’ha demanat al servidor principal anterior que s’esborre. Les seues dades ja no es poden descarregar des d’ací.",
+    "gl-ES":
+      "Xa se lle pediu ao anterior servidor principal que borrase os seus datos. Xa non se poden descargar desde aquí.",
   },
   "handover.old_box_unreachable": {
     en: "This box could not reach the old main box, so nothing was downloaded.",
@@ -2700,6 +2838,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor no s’ha pogut comunicar amb el servidor principal anterior i no s’ha descarregat res.",
     "ca-ES-valencia":
       "Este servidor no s’ha pogut comunicar amb el servidor principal anterior i no s’ha descarregat res.",
+    "gl-ES":
+      "Este servidor non puido contactar co anterior servidor principal. Non se descargou nada.",
   },
   "handover.old_box_data_refused": {
     en: "The old main box did not send a file this box could check, so nothing was downloaded.",
@@ -2708,6 +2848,8 @@ export const CODE_MESSAGES: Readonly<
       "El servidor principal anterior no ha enviat cap fitxer que aquest servidor pugui comprovar i no s’ha descarregat res.",
     "ca-ES-valencia":
       "El servidor principal anterior no ha enviat cap fitxer que este servidor puga comprovar i no s’ha descarregat res.",
+    "gl-ES":
+      "O anterior servidor principal non enviou un ficheiro que este servidor puidese verificar. Non se descargou nada.",
   },
   "handover.old_box_data_busy": {
     en: "Another download of the old main box's data is running, so nothing was downloaded this time.",
@@ -2716,6 +2858,8 @@ export const CODE_MESSAGES: Readonly<
       "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Aquesta vegada no s’ha descarregat res.",
     "ca-ES-valencia":
       "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Esta vegada no s’ha descarregat res.",
+    "gl-ES":
+      "Xa hai outra descarga dos datos do anterior servidor principal en curso. Esta vez non se descargou nada.",
   },
   "handover.old_box_data_too_large": {
     en: "The old main box's file is too large to pass on through this box, so nothing was downloaded.",
@@ -2724,6 +2868,8 @@ export const CODE_MESSAGES: Readonly<
       "El fitxer del servidor principal anterior és massa gran per enviar-lo a través d’aquest servidor i no s’ha descarregat res.",
     "ca-ES-valencia":
       "El fitxer del servidor principal anterior és massa gran per a enviar-lo a través d’este servidor i no s’ha descarregat res.",
+    "gl-ES":
+      "O ficheiro do anterior servidor principal é demasiado grande para pasalo por este servidor. Non se descargou nada.",
   },
   "membership.node_not_replaced": {
     en: "That box is not listed as a replaced main box any more, so it was not asked to wipe itself.",
@@ -2732,6 +2878,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor ja no figura com a servidor principal substituït. No se li ha demanat que s’esborri.",
     "ca-ES-valencia":
       "Este servidor ja no figura com a servidor principal substituït. No se li ha demanat que s’esborre.",
+    "gl-ES":
+      "Ese servidor xa non figura como principal substituído. Non se lle pediu que borrase os seus datos.",
   },
   "handover.return_not_outstanding": {
     en: "No handover here is waiting for that box to return its invoice records and working hours, so nothing was changed.",
@@ -2740,6 +2888,8 @@ export const CODE_MESSAGES: Readonly<
       "Cap traspàs d’aquest servidor espera que aquell servidor retorni els registres de facturació i les hores treballades. No s’ha canviat res.",
     "ca-ES-valencia":
       "Cap traspàs d’este servidor espera que aquell servidor retorne els registres de facturació i les hores treballades. No s’ha canviat res.",
+    "gl-ES":
+      "Ningún traspaso de aquí está á espera de que ese servidor devolva os rexistros de facturación e as horas traballadas. Non se cambiou nada.",
   },
   // A fault in Waitron: a box records one restriction, a repeat carries the same values, and nothing
   // rewrites one.
@@ -2750,6 +2900,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor ja ha registrat que ha traspassat el local, però amb altres dades. No s’ha modificat el registre. És un error de Waitron.",
     "ca-ES-valencia":
       "Este servidor ja ha registrat que ha traspassat el local, però amb altres dades. No s’ha modificat el registre. És un error de Waitron.",
+    "gl-ES":
+      "Este servidor xa rexistrou que fixo o traspaso con outros datos. O rexistro non se cambiou. É un fallo de Waitron.",
   },
   "provisioning.database_ahead": {
     en: "The database contains changes this version of Waitron does not recognise.",
@@ -2800,36 +2952,45 @@ export const CODE_MESSAGES: Readonly<
     es: "Este servidor ya ha traspasado el local.",
     "ca-ES": "Aquest servidor ja ha traspassat el local.",
     "ca-ES-valencia": "Este servidor ja ha traspassat el local.",
+    "gl-ES": "Este servidor xa traspasou o local.",
   },
   "handover.peer_unknown": {
     en: "The sending box is not trusted for this request.",
     es: "El servidor que envía la solicitud no está autorizado para hacerla.",
     "ca-ES": "El servidor que ha enviat la sol·licitud no està autoritzat a fer-la.",
     "ca-ES-valencia": "El servidor que ha enviat la sol·licitud no està autoritzat a fer-la.",
+    "gl-ES": "O servidor que envía a solicitude non é de confianza para esta operación.",
   },
   "handover.not_stepped_down": {
     en: "The old box has not confirmed that it stopped for this handover.",
     es: "El servidor antiguo no ha confirmado que se haya detenido para este traspaso.",
+    "gl-ES": "O servidor anterior aínda non confirmou que se detivese para este traspaso.",
   },
   "handover.operation_unknown": {
     en: "That box has no record of this handover.",
     es: "Ese servidor no tiene constancia de este traspaso.",
     "ca-ES": "Aquest servidor no té constància del traspàs.",
     "ca-ES-valencia": "Este servidor no té constància del traspàs.",
+    "gl-ES": "Ese servidor non ten rexistro deste traspaso.",
   },
   "handover.final_copy_changed": {
     en: "The old box’s venue data changed after its final copy was made. Another copy is being requested.",
     es: "Los datos del local en el servidor antiguo han cambiado después de hacer su copia final. Se está solicitando otra copia.",
+    "gl-ES":
+      "Os datos do local no servidor anterior cambiaron despois da copia final. Estase a solicitar outra copia.",
   },
   "handover.source_unreachable": {
     en: "This box could not complete this handover step. It retries by itself.",
     es: "Este servidor no ha podido completar este paso del traspaso. Lo reintenta solo.",
+    "gl-ES":
+      "Este servidor non puido completar este paso do traspaso. Volverá tentalo automaticamente.",
   },
   "handover.not_a_spare": {
     en: "This box is not a spare and cannot accept this handover.",
     es: "Este servidor no es de reserva y no puede aceptar este traspaso.",
     "ca-ES": "Aquest servidor no és de reserva i no pot acceptar el traspàs.",
     "ca-ES-valencia": "Este servidor no és de reserva i no pot acceptar el traspàs.",
+    "gl-ES": "Este servidor non é de reserva e non pode aceptar o traspaso.",
   },
   "handover.promotion_running": {
     en: "This box is being made the main box right now, so it did not accept this handover. Nothing was changed.",
@@ -2838,6 +2999,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor està passant a ser el servidor principal i no ha acceptat el traspàs. No s’ha canviat res.",
     "ca-ES-valencia":
       "Este servidor està passant a ser el servidor principal i no ha acceptat el traspàs. No s’ha canviat res.",
+    "gl-ES":
+      "Este servidor está a pasar a principal e non aceptou o traspaso. Non se cambiou nada.",
   },
   "handover.membership_mismatch": {
     en: "The boxes disagree about the venue or its list of boxes, or the sender is not listed as main.",
@@ -2846,30 +3009,36 @@ export const CODE_MESSAGES: Readonly<
       "Els servidors no coincideixen sobre quin és el local o quins servidors hi ha a la llista, o bé el servidor que ha enviat la sol·licitud no hi figura com a principal.",
     "ca-ES-valencia":
       "Els servidors no coincidixen sobre quin és el local o quins servidors hi ha en la llista, o bé el servidor que ha enviat la sol·licitud no hi figura com a principal.",
+    "gl-ES":
+      "Os servidores non coinciden nos datos do local ou na súa lista de servidores, ou o que envía a solicitude non figura como principal.",
   },
   "handover.not_main_box": {
     en: "This box is not the main box.",
     es: "Este servidor no es el principal.",
     "ca-ES": "Aquest servidor no és el principal.",
     "ca-ES-valencia": "Este servidor no és el principal.",
+    "gl-ES": "Este non é o servidor principal.",
   },
   "handover.venue_not_supported": {
     en: "This venue’s way of filing invoices does not support handover yet.",
     es: "La forma de presentar facturas de este local aún no admite el traspaso.",
     "ca-ES": "La manera com aquest local presenta les factures encara no admet el traspàs.",
     "ca-ES-valencia": "La manera com este local presenta les factures encara no admet el traspàs.",
+    "gl-ES": "O modo de presentar facturas deste local aínda non admite o traspaso.",
   },
   "handover.destination_not_spare": {
     en: "That box is not listed as a spare.",
     es: "Ese servidor no figura como reserva.",
     "ca-ES": "El servidor triat no figura com a servidor de reserva.",
     "ca-ES-valencia": "El servidor triat no figura com a servidor de reserva.",
+    "gl-ES": "Ese servidor non figura como reserva.",
   },
   "handover.destination_not_joined": {
     en: "That spare has not finished joining this venue.",
     es: "Ese servidor de reserva no ha terminado de unirse a este local.",
     "ca-ES": "Aquest servidor de reserva encara no s’ha acabat d’incorporar al local.",
     "ca-ES-valencia": "Este servidor de reserva encara no s’ha acabat d’incorporar al local.",
+    "gl-ES": "O servidor de reserva aínda non rematou de incorporarse ao local.",
   },
   "handover.destination_unaddressable": {
     en: "The spare has no separate address on this box’s list.",
@@ -2877,30 +3046,35 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servidor de reserva no té cap adreça pròpia a la llista d’aquest servidor.",
     "ca-ES-valencia":
       "El servidor de reserva no té cap adreça pròpia en la llista d’este servidor.",
+    "gl-ES": "O servidor de reserva non ten un enderezo propio na lista deste servidor.",
   },
   "handover.destination_unreachable": {
     en: "The spare did not give a verifiable answer.",
     es: "El servidor de reserva no ha dado una respuesta verificable.",
     "ca-ES": "El servidor de reserva no ha donat cap resposta que es pugui verificar.",
     "ca-ES-valencia": "El servidor de reserva no ha donat cap resposta que es puga verificar.",
+    "gl-ES": "O servidor de reserva non deu unha resposta verificable.",
   },
   "handover.restarted_before_stepdown": {
     en: "This handover was cancelled before this box handed over.",
     es: "Este traspaso se canceló antes de que este servidor cediera el local.",
     "ca-ES": "El traspàs s’ha cancel·lat abans que aquest servidor traspassés el local.",
     "ca-ES-valencia": "El traspàs s’ha cancel·lat abans que este servidor traspassara el local.",
+    "gl-ES": "Cancelouse o traspaso antes de que este servidor cedese o control.",
   },
   "handover.superseded_during_start": {
     en: "Another box took over or the venue’s list of boxes changed.",
     es: "Otro servidor ha pasado a llevar el local o ha cambiado la lista de servidores.",
     "ca-ES": "Un altre servidor ha pres el relleu o la llista de servidors ha canviat.",
     "ca-ES-valencia": "Un altre servidor ha pres el relleu o la llista de servidors ha canviat.",
+    "gl-ES": "Outro servidor tomou o relevo ou cambiou a lista de servidores do local.",
   },
   "handover.membership_changed": {
     en: "The venue’s details or its list of boxes changed during this handover.",
     es: "Los datos del local o su lista de servidores han cambiado durante el traspaso.",
     "ca-ES": "Durant el traspàs han canviat les dades del local o la llista de servidors.",
     "ca-ES-valencia": "Durant el traspàs han canviat les dades del local o la llista de servidors.",
+    "gl-ES": "Durante o traspaso cambiaron os datos do local ou a súa lista de servidores.",
   },
   "handover.backup_settings_differ": {
     en: "The spare does not hold this box's backup settings, so it did not accept the handover. This box keeps selling, and sends the spare its settings by itself.",
@@ -2909,12 +3083,15 @@ export const CODE_MESSAGES: Readonly<
       "El servidor de reserva no té els ajustos de les còpies de seguretat d’aquest servidor i no ha acceptat el traspàs. Aquest servidor continua fent vendes i li envia els ajustos automàticament.",
     "ca-ES-valencia":
       "El servidor de reserva no té els ajustos de les còpies de seguretat d’este servidor i no ha acceptat el traspàs. Este servidor continua fent vendes i li envia els ajustos automàticament.",
+    "gl-ES":
+      "O servidor de reserva non ten a configuración de copias deste servidor e non aceptou o traspaso. Este servidor segue vendendo e envíalle automaticamente a súa configuración ao de reserva.",
   },
   "handover.modules_differ": {
     en: "The two boxes have different software or enabled modules.",
     es: "Los dos servidores tienen programas o módulos activados distintos.",
     "ca-ES": "Els dos servidors tenen programari o mòduls activats diferents.",
     "ca-ES-valencia": "Els dos servidors tenen programari o mòduls activats diferents.",
+    "gl-ES": "Os servidores teñen software ou módulos activos diferentes.",
   },
   "handover.key_ring_mismatch": {
     en: "The spare has a missing or different encryption key needed for this venue.",
@@ -2923,6 +3100,8 @@ export const CODE_MESSAGES: Readonly<
       "Al servidor de reserva li falta una clau de xifratge necessària per a aquest local o en té una de diferent.",
     "ca-ES-valencia":
       "Al servidor de reserva li falta una clau de xifratge necessària per a este local o en té una de diferent.",
+    "gl-ES":
+      "Ao servidor de reserva fáltalle unha chave de cifrado necesaria para o local ou ten unha distinta.",
   },
   "handover.source_check_failed": {
     en: "This box could not verify the venue data for handover. Sales continue here.",
@@ -2931,12 +3110,15 @@ export const CODE_MESSAGES: Readonly<
       "Aquest servidor no ha pogut verificar les dades del local per al traspàs. Les vendes continuen aquí.",
     "ca-ES-valencia":
       "Este servidor no ha pogut verificar les dades del local per al traspàs. Les vendes continuen ací.",
+    "gl-ES":
+      "Este servidor non puido verificar os datos do local para o traspaso. As vendas continúan aquí.",
   },
   "handover.settings_unreadable": {
     en: "This box could not read the settings needed for handover.",
     es: "Este servidor no ha podido leer los ajustes necesarios para el traspaso.",
     "ca-ES": "Aquest servidor no ha pogut llegir els ajustos necessaris per al traspàs.",
     "ca-ES-valencia": "Este servidor no ha pogut llegir els ajustos necessaris per al traspàs.",
+    "gl-ES": "Este servidor non puido ler a configuración necesaria para o traspaso.",
   },
   "handover.destination_settings_unreadable": {
     en: "The spare could not read the settings needed for handover.",
@@ -2944,60 +3126,84 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servidor de reserva no ha pogut llegir els ajustos necessaris per al traspàs.",
     "ca-ES-valencia":
       "El servidor de reserva no ha pogut llegir els ajustos necessaris per al traspàs.",
+    "gl-ES": "O servidor de reserva non puido ler a configuración necesaria para o traspaso.",
   },
   "handover.settings_changed": {
     en: "This box’s settings changed during the handover.",
     es: "Los ajustes de este servidor han cambiado durante el traspaso.",
     "ca-ES": "Els ajustos d’aquest servidor han canviat durant el traspàs.",
     "ca-ES-valencia": "Els ajustos d’este servidor han canviat durant el traspàs.",
+    "gl-ES": "A configuración deste servidor cambiou durante o traspaso.",
   },
   "handover.indicator_untrusted": {
     en: "The final copy’s description could not be verified as coming from the old box.",
     es: "No se ha podido verificar que la descripción de la copia final venga del servidor antiguo.",
+    "gl-ES": "Non se puido verificar que a descrición da copia final viñese do servidor anterior.",
   },
   "handover.copy_mismatch": {
     en: "This copy has not been confirmed for this handover. A controlled handover fetches it again. After an emergency restart, the switch page checks the copy again; a changed copy cannot start a saved switch.",
     es: "Esta copia no está confirmada para este traspaso. Un traspaso controlado vuelve a pedirla. Tras reiniciar durante una emergencia, la página de cambio vuelve a comprobar la copia; una copia que haya cambiado no puede iniciar un cambio guardado.",
+    "gl-ES":
+      "Esta copia non se confirmou para o traspaso. Nun traspaso controlado vólvese descargar. Tras un reinicio de emerxencia, a páxina de cambio comproba a copia de novo. Se a copia cambiou, non pode iniciar un cambio gardado.",
   },
   "handover.copy_damaged": {
     en: "This copy failed its database check. A controlled handover requests another copy, but that cannot repair invalid data on the old box.",
     es: "Esta copia no ha superado la comprobación de su base de datos. Un traspaso controlado pide otra copia, pero eso no repara datos inválidos en el servidor antiguo.",
+    "gl-ES":
+      "A copia non superou a comprobación da base de datos. Nun traspaso controlado solicítase outra copia, pero iso non corrixe datos non válidos no servidor anterior.",
   },
   "handover.chain_broken": {
     en: "The records in this copy failed their check, so this box has not taken over.",
     es: "Los registros de esta copia no han superado su comprobación, así que este servidor no ha tomado el relevo.",
+    "gl-ES":
+      "Os rexistros da copia non superaron a comprobación. Este servidor non tomou o relevo.",
   },
   "handover.preparation_state_too_large": {
     en: "The saved module preparations leave too little room to accept this handover. This is a fault in Waitron; retrying the same copy will not make that file smaller.",
     es: "Los preparativos de módulos guardados dejan demasiado poco espacio para aceptar este traspaso. Es un fallo de Waitron; reintentar con la misma copia no reduce ese archivo.",
+    "gl-ES":
+      "Os datos gardados de preparación dos módulos ocupan demasiado espazo para aceptar o traspaso. É un fallo de Waitron. Volver tentalo coa mesma copia non reduce o tamaño do ficheiro.",
   },
   "handover.summary_mismatch": {
     en: "The copy’s contents do not match the old box’s description. Repeating the check does not repair that copy.",
     es: "El contenido de la copia no coincide con la descripción del servidor antiguo. Repetir la comprobación no repara esa copia.",
+    "gl-ES":
+      "O contido da copia non coincide coa descrición do servidor anterior. Repetir a comprobación non arranxa a copia.",
   },
   "handover.summary_unreadable": {
     en: "This box could not read the copy’s contents to check them.",
     es: "Este servidor no ha podido leer el contenido de la copia para comprobarlo.",
+    "gl-ES": "Este servidor non puido ler o contido da copia para comprobalo.",
   },
   "handover.copy_lacks_destination": {
     en: "This copy has no usable record of this spare. A controlled handover needs a spare that has finished joining.",
     es: "Esta copia no tiene un registro válido de este servidor de reserva. Un traspaso controlado requiere un servidor de reserva que haya terminado de unirse.",
+    "gl-ES":
+      "A copia non contén un rexistro utilizable deste servidor de reserva. O traspaso controlado require que o servidor de reserva xa estea incorporado.",
   },
   "handover.authoriser_not_permitted": {
     en: "The person who authorised this handover lacks Manage boxes permission in this copy.",
     es: "La persona que autorizó este traspaso no tiene permiso de Gestionar servidores en esta copia.",
+    "gl-ES":
+      "Nesta copia, a persoa que autorizou o traspaso non ten permiso para xestionar os servidores.",
   },
   "handover.preparation_state_unusable": {
     en: "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk.",
     es: "Este servidor no puede leer o ampliar su archivo de preparación de módulos, así que no ha colocado la copia aceptada. Es un fallo de Waitron o del disco de este servidor.",
+    "gl-ES":
+      "Este servidor non pode ler nin ampliar o ficheiro de preparación dos módulos. A copia aceptada aínda non está no seu sitio. É un fallo de Waitron ou do disco do servidor.",
   },
   "handover.placement_failed": {
     en: "This box could not put the copy of the venue it accepted in place. The copy is kept.",
     es: "Este servidor no pudo poner en su sitio la copia del local que aceptó. La copia se conserva.",
+    "gl-ES":
+      "Este servidor non puido colocar no seu sitio a copia aceptada do local. A copia consérvase.",
   },
   "handover.placement_no_room": {
     en: "This box's disk has no room for the copy of the venue it accepted: it needs room for one more whole copy. The copy is kept.",
     es: "El disco de este servidor no tiene sitio para la copia del local que aceptó: necesita sitio para otra copia entera. La copia se conserva.",
+    "gl-ES":
+      "O disco deste servidor precisa espazo para outra copia completa do local. A copia aceptada consérvase.",
   },
   "handover.no_room_at_offer": {
     en: "The spare could not confirm room for two whole copies of the venue plus space kept free so the box can start. This attempt has ended while the main box keeps selling.",
@@ -3006,46 +3212,66 @@ export const CODE_MESSAGES: Readonly<
       "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè pugui arrencar. Aquest intent s’ha acabat i el servidor principal continua fent vendes.",
     "ca-ES-valencia":
       "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè puga arrancar. Este intent s’ha acabat i el servidor principal continua fent vendes.",
+    "gl-ES":
+      "O servidor de reserva non puido confirmar que teña espazo para dúas copias completas do local e para o espazo libre que precisa ao arrancar. O intento acabou e o servidor principal segue vendendo.",
   },
   "handover.no_room_to_place": {
     en: "This box's disk has no room to put the accepted copy of the venue in place. It asks the old box to give up filing once there is room. The old box stays stopped.",
     es: "El disco de este servidor no tiene sitio para poner en su sitio la copia aceptada del local. Pedirá al servidor antiguo que ceda el envío de registros cuando haya sitio. El servidor antiguo sigue detenido.",
+    "gl-ES":
+      "Non hai espazo no disco para colocar a copia aceptada. Cando haxa espazo, este servidor pediralle ao anterior que ceda o envío de rexistros fiscais. O servidor anterior segue detido.",
   },
   "handover.accepted_copy_missing": {
     en: "The accepted copy is no longer on this box’s disk. This is a fault in Waitron or this box’s disk.",
     es: "La copia aceptada ya no está en el disco de este servidor. Es un fallo de Waitron o del disco de este servidor.",
+    "gl-ES":
+      "A copia aceptada xa non está no disco deste servidor. É un fallo de Waitron ou do disco do servidor.",
   },
   "handover.source_no_longer_main": {
     en: "This box's list of boxes no longer has the old box as the main box, so this box has not taken over from it.",
     es: "La lista de servidores de este servidor ya no tiene al servidor antiguo como servidor principal, así que este servidor no ha asumido sus funciones.",
+    "gl-ES":
+      "O servidor anterior xa non figura como principal na lista deste servidor. Este servidor non tomou o relevo.",
   },
   "handover.relinquishment_invalid": {
     en: "The old box's answer did not hand filing to this box for the copy it accepted, so this box has not taken over. It keeps asking the old box.",
     es: "La respuesta del servidor antiguo no le cede a este servidor el envío de registros de la copia que aceptó, así que este servidor no ha asumido el envío. Sigue preguntando al servidor antiguo.",
+    "gl-ES":
+      "A resposta do servidor anterior non cedeu o envío de rexistros fiscais para a copia aceptada. Este servidor non tomou o relevo e segue preguntándolle ao anterior.",
   },
   "handover.summary_failed": {
     en: "The old box could not read part of the venue's data from its final copy, so it sent neither the copy nor its description. Its venue data is unchanged. Asking again makes it take a new copy and read that.",
     es: "El servidor antiguo no ha podido leer parte de los datos del local en su copia final, así que no ha enviado ni la copia ni su descripción. Sus datos del local no han cambiado. Si se vuelve a pedir, hará una copia nueva y la leerá.",
+    "gl-ES":
+      "O servidor anterior non puido ler parte dos datos do local na copia final e non enviou nin a copia nin a descrición. Os datos do local seguen igual. Outra solicitude fai que tome e lea unha nova copia.",
   },
   "handover.indicator_mismatch": {
     en: "The final copy’s description cannot be read or does not match this handover.",
     es: "La descripción de la copia final no se puede leer o no corresponde a este traspaso.",
+    "gl-ES": "Non se pode ler a descrición da copia final ou non coincide con este traspaso.",
   },
   "handover.copy_check_failed": {
     en: "This box could not finish checking the copy, so it has not taken over. A controlled handover retries by itself.",
     es: "Este servidor no ha podido terminar de comprobar la copia, así que no ha tomado el relevo. Un traspaso controlado lo reintenta solo.",
+    "gl-ES":
+      "Este servidor non puido rematar de comprobar a copia e non tomou o relevo. Nun traspaso controlado inténtase de novo automaticamente.",
   },
   "handover.source_still_answering": {
     en: "The old box still answers. Before activation, it must be off or confirm that this box replaces it.",
     es: "El servidor antiguo sigue respondiendo. Antes de activar, debe estar apagado o confirmar que este servidor lo sustituye.",
+    "gl-ES":
+      "O servidor anterior segue respondendo. Para a activación, debe estar apagado ou confirmar que este servidor o substitúe.",
   },
   "handover.source_not_established": {
     en: "The old box's status could not be established.",
     es: "No se ha podido determinar el estado del servidor antiguo.",
+    "gl-ES": "Non se puido determinar o estado do servidor anterior.",
   },
   "handover.controlled_unresolved": {
     en: "This box has an unfinished handover that an emergency switch cannot replace.",
     es: "Este servidor tiene un traspaso sin terminar que un cambio de emergencia no puede sustituir.",
+    "gl-ES":
+      "Este servidor ten un traspaso sen rematar que non se pode substituír cun cambio de emerxencia.",
   },
   "alert.not_found": {
     en: "This alert no longer exists.",

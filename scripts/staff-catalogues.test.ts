@@ -1436,6 +1436,16 @@ const topics: {
     base: localizedCodeText(sharedEquipmentRefusals, "gl-ES"),
   },
   {
+    name: "Galician dashboard Servers, Handover intervals, Backups, Cloud services and Email",
+    english: dashboardBoxAndCloudWords(dashboardEnglish),
+    base: dashboardBoxAndCloudWords(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Servers, Backups, Cloud services and Email refusals",
+    english: dashboardBoxAndCloudCodeText("en"),
+    base: dashboardBoxAndCloudCodeText("gl-ES"),
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2550,6 +2560,24 @@ function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
     Object.entries(dashboardCodes)
       .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
       .map(([code, words]) => [code, words[locale]!]),
+  );
+}
+
+function dashboardBoxAndCloudWords(strings: Strings): Strings {
+  const sections =
+    /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog|cloud|members|email)\./;
+  const controls = new Set(["action.decrease", "action.increase", "problem_report.title"]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || controls.has(key)),
+  );
+}
+
+function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
+  const sections =
+    /^(handover|membership|mirror|backup|cloud|email)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
+  return localizedCodeText(
+    Object.fromEntries(Object.entries(dashboardCodes).filter(([key]) => sections.test(key))),
+    locale,
   );
 }
 
