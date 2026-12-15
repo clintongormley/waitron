@@ -11,6 +11,7 @@ type PersonInsertish = {
   pendingEmailFolded?: string | null;
 };
 
+// Store the folded keys so SQLite can enforce uniqueness without a connection-specific function.
 export function withFoldedPersonChanges<const T extends object>(changes: T): T {
   const row = { ...changes } as Record<string, unknown>;
   for (const [raw, folded] of [

@@ -109,7 +109,7 @@ Turn on **Help** in the dashboard banner, then open a permission’s bubble to c
 allows before ticking it. Staff, Supervisor and Manager are built-in starting points whose
 permissions you can change. Admin always has everything, including permissions added later; its ticks are locked.
 Built-in roles cannot be renamed or deleted.
-If two roles have the same name, look for the built-in label when choosing one.
+If two role names match in your language, look for the built-in label when choosing one.
 
 Give people their roles in **Users**, under **Access roles — what they may do**, and save
 there. Creating a role does not assign it to anyone. Keep at least one active Admin who can
