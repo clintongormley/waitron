@@ -6,6 +6,8 @@ import {
 } from "@waitron/ui-core/unsaved-changes";
 import { cleanup, mount as mountHost } from "../test-helpers.js";
 import { englishRecipientLabels as labels } from "../../test/invoice-recipient-labels.js";
+import type { WtCombobox } from "./wt-combobox.js";
+import type { WtSegmentedControl } from "./wt-segmented-control.js";
 import "./wt-invoice-recipient-fields.js";
 import type { InvoiceRecipient, WtInvoiceRecipientFields } from "./wt-invoice-recipient-fields.js";
 
@@ -59,6 +61,42 @@ it("opens with every field of the saved recipient filled in, unchanged", async (
     ),
   ).toEqual(["B12345674", "Customer", "ES", "2 Main Street", "28013", "Madrid", "Madrid"]);
   expect(el.identifier).toEqual({ taxId: "B12345674" });
+  expect(el.changed).toBe(false);
+});
+
+it("treats a lowercase tax number as the saved number", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "taxId", "b12345674");
+  expect(value(el, "taxId")).toBe("b12345674");
+  expect(el.changed).toBe(false);
+  expect(el.check()?.recipient).toEqual(SAVED);
+});
+
+it("ignores spaces around the saved customer name", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "legalName", "  Customer  ");
+  expect(value(el, "legalName")).toBe("  Customer  ");
+  expect(el.changed).toBe(false);
+  expect(el.check()?.recipient).toEqual(SAVED);
+});
+
+it("drops the passport's issuing country from the comparison on returning to a tax number", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "identifierType", "passport");
+  await edit(el, "identifierCountryCode", "FR");
+  expect(value(el, "identifierCountryCode")).toBe("FR");
+  expect(el.changed).toBe(true);
+
+  await edit(el, "identifierType", "tax-number");
+  expect(el.querySelector("[name=identifierCountryCode]")).toBeNull();
+  expect(el.changed).toBe(false);
+  expect(el.check()?.recipient).toEqual(SAVED);
+});
+
+it("leaves a blank recipient unchanged when only spaces are entered for the tax number", async () => {
+  const el = await mount();
+  await edit(el, "taxId", "   ");
+  expect(value(el, "taxId")).toBe("   ");
   expect(el.changed).toBe(false);
 });
 
@@ -144,6 +182,65 @@ it("leaves a saved email choice for the start printer while another recipient is
   await edit(el, "taxId", "12345678Z");
   await edit(el, "taxId", "B12345674");
   expect(value(el, "printer")).toBe("receipt");
+});
+
+it("replaces the saved A4 choice with receipt paper when the box cannot offer it", async () => {
+  const el = await mount({
+    recipient: SAVED,
+    printers: [{ value: "receipt", label: "Receipt paper" }],
+    unconfirmedLabel: "Saved choice: A4",
+    send: { by: "saved" },
+  });
+  const choices = () => el.querySelector<WtCombobox>("[name=printer]")!.options;
+  expect(choices()).toEqual([
+    { value: "receipt", label: "Receipt paper" },
+    { value: "saved", label: "Saved choice: A4" },
+  ]);
+  expect(value(el, "printer")).toBe("saved");
+  expect(el.changed).toBe(false);
+
+  el.unconfirmedLabel = "";
+  el.send = undefined;
+  await el.updateComplete;
+  expect(choices()).toEqual([{ value: "receipt", label: "Receipt paper" }]);
+  expect(value(el, "printer")).toBe("receipt");
+  expect(el.changed).toBe(true);
+  expect(el.check()).toMatchObject({ recipient: SAVED, send: undefined });
+});
+
+it("keeps Email through a printer refresh and returns to Office when Email is withdrawn", async () => {
+  const el = await mount({
+    recipient: SAVED,
+    emailOffered: true,
+    send: { by: "print", printer: "office" },
+  });
+  const delivery = el.querySelector<WtSegmentedControl>("[name=delivery]")!;
+  expect(delivery.options).toEqual([
+    { value: "print", label: labels.sendPrint },
+    { value: "email", label: labels.sendEmail },
+  ]);
+  expect(value(el, "delivery")).toBe("print");
+  expect(value(el, "printer")).toBe("office");
+
+  await edit(el, "delivery", "email");
+  await edit(el, "email", "ana@example.com");
+  el.printers = [
+    { value: "office", label: "Upstairs HP (A4)" },
+    { value: "receipt", label: "Receipt printer" },
+  ];
+  await el.updateComplete;
+  expect(value(el, "delivery")).toBe("email");
+  expect(value(el, "email")).toBe("ana@example.com");
+  expect(el.changed).toBe(true);
+  expect(el.check()?.send).toEqual({ by: "email", address: "ana@example.com" });
+
+  el.emailOffered = false;
+  await el.updateComplete;
+  expect(el.querySelector("[name=delivery]")).toBeNull();
+  expect(el.querySelector("[name=email]")).toBeNull();
+  expect(value(el, "printer")).toBe("office");
+  expect(el.check()?.send).toEqual({ by: "print", printer: "office" });
+  expect(el.changed).toBe(false);
 });
 
 it("returns to the opener's send choice when the chosen printer is withdrawn", async () => {
