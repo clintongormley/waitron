@@ -1331,8 +1331,10 @@ limits new mutation starts across runs to half the usable pool, rounded down (ow
 That leaves room for pull requests even at 05:00 UTC. A shard already sent to the server
 may wait for its share. On GitHub, overflow shards use 7 groups for ui,
 2 for db and 1 for ui-core per run (A2049). The shard number modulo the caller's
-`max_parallel` selects the group. The short choices share one separate group per run.
-This can use one extra GitHub runner while all ten overflow groups are busy.
+`max_parallel` selects the group. Each run has two separate groups for short routing
+decisions. One serves ui and the other serves db and ui-core. Each handles one
+choice at a time, so up to two extra GitHub runners can be busy while all ten
+overflow groups are full.
 Sharing a group with a long shard delayed [db 14's choice](https://github.com/clintongormley/waitron/pull/6142#issuecomment-7735675954)
 by 283 seconds while the server reported free slots. Each server shard gets its own group. Selection, the two unsharded
 jobs and scoring run separately on GitHub.

@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     concurrency:
-      group: ${{ format('mutation-choice-{0}', github.run_id) }}
+      group: ${{ format('mutation-choice-{0}-{1}', github.run_id, inputs.package == 'ui' && 'ui' || 'other') }}
       queue: max
       cancel-in-progress: false
     outputs:
