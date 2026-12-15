@@ -72,6 +72,7 @@ interface CommandDeps {
 }
 
 const CONFIRM_OLD_BOX_GONE = "--confirm-old-box-gone";
+const CONFIRM_SUCCESSOR_GONE = "--confirm-successor-gone";
 const CONFIRM_SOLE_RECOVERY = "--confirm-sole-recovery";
 const FROM_BUCKET = "--from-bucket";
 const CONFIRM_VENUE = "--confirm-venue";
@@ -109,7 +110,7 @@ export async function runRestore(deps: CommandDeps): Promise<number> {
   const args = parseArgs(deps.argv);
   if (args === null) {
     deps.out(
-      "usage: waitron-restore restore <artifact-path> [--master-key-file <path>] [--confirm-old-box-gone] [--confirm-sole-recovery] | restore --from-bucket --bucket <name> --region <region> [--endpoint <url>] [--prefix <folder>] [--bucket-credentials-file <path>] [--master-key-file <path>] [--confirm-venue <tax-id>] [--confirm-old-box-gone] [--confirm-sole-recovery]",
+      "usage: waitron-restore restore <artifact-path> [--master-key-file <path>] [--confirm-old-box-gone] [--confirm-sole-recovery] [--confirm-successor-gone] | restore --from-bucket --bucket <name> --region <region> [--endpoint <url>] [--prefix <folder>] [--bucket-credentials-file <path>] [--master-key-file <path>] [--confirm-venue <tax-id>] [--confirm-old-box-gone] [--confirm-sole-recovery] [--confirm-successor-gone]",
     );
     return 2;
   }
@@ -153,7 +154,7 @@ export async function runRestore(deps: CommandDeps): Promise<number> {
     deps.out(COLD_RESTORE_NOTICE);
     const restored = await restoreArtifact(
       deps,
-      target,
+      { ...target, successorGone: args.successorGone },
       artifactPath,
       opening,
       authorising,
@@ -242,6 +243,7 @@ type ParsedArgs =
       masterKeyFile: string | undefined;
       oldBoxGone: boolean;
       soleRecovery: boolean;
+      successorGone: boolean;
     }
   | {
       bucket: BucketLocation;
@@ -250,6 +252,7 @@ type ParsedArgs =
       confirmedTaxId: string | undefined;
       oldBoxGone: boolean;
       soleRecovery: boolean;
+      successorGone: boolean;
     };
 
 function parseArgs(argv: readonly string[]): ParsedArgs | null {
@@ -260,11 +263,15 @@ function parseArgs(argv: readonly string[]): ParsedArgs | null {
   let fromBucket = false;
   let oldBoxGone = false;
   let soleRecovery = false;
+  let successorGone = false;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
     if (arg === CONFIRM_OLD_BOX_GONE) {
       if (oldBoxGone) return null;
       oldBoxGone = true;
+    } else if (arg === CONFIRM_SUCCESSOR_GONE) {
+      if (successorGone) return null;
+      successorGone = true;
     } else if (arg === CONFIRM_SOLE_RECOVERY) {
       if (soleRecovery) return null;
       soleRecovery = true;
@@ -292,6 +299,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs | null {
       credentialsFile: valued[BUCKET_FILE],
       masterKeyFile,
       confirmedTaxId,
+      successorGone,
       oldBoxGone,
       soleRecovery,
     };
@@ -299,7 +307,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs | null {
   return artifactPath !== undefined &&
     confirmedTaxId === undefined &&
     !BUCKET_OPTIONS.some((flag) => flag in valued)
-    ? { artifactPath, masterKeyFile, oldBoxGone, soleRecovery }
+    ? { artifactPath, masterKeyFile, oldBoxGone, soleRecovery, successorGone }
     : null;
 }
 
@@ -386,6 +394,7 @@ type RestoreTarget = Pick<
   | "modules"
   | "environment"
   | "log"
+  | "successorGone"
   | "withModuleOperations"
 >;
 
@@ -540,6 +549,10 @@ const CLOCK_REFUSALS = new Set<unknown>(["second_clock_missing", "clock_unconfir
  */
 function sharedRefusal(err: unknown): string {
   if (!(err instanceof AppError)) return "restore failed";
+  if (hasCode(err, "restore.successor_unconfirmed")) {
+    const id = err.params.successorNodeId;
+    return `restore failed: this box recorded a handover. Restoring this backup loses all later work. Permanent shutdown of the replacement box${id ? ` ${id}` : ""} was not confirmed (${CONFIRM_SUCCESSOR_GONE}).`;
+  }
   if (err.code === "restore.request_waiting")
     return "restore failed: restore.request_waiting — a restore saved from the setup page is still waiting and this command changed nothing; start the server to run that restore. If it cannot finish, use Retry a normal boot or choose Throw this restore away on the HTTPS recovery page, using an administrator password from the selected backup; after discarding it, run this command again";
   // The series check could not confirm the box's time (`clockRefusal` in fiscal-verifactu's `hour-clock.ts`, and `hour-selection.ts`'s own refusals).
@@ -691,6 +704,7 @@ async function runBucketRestore(
       const disk = restoreDiskHost(deps.env);
       await (deps.restoreStream ?? restoreFromStream)({
         ...target,
+        successorGone: args.successorGone,
         ...(disk.write !== undefined && {
           enrolRestoreDiskKey: enrolRestoreDiskKey(disk.write, masterKey),
           retireRestoreDiskKey: disk.retireRestoreDiskKey,

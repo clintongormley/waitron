@@ -253,7 +253,8 @@ export class SetupRestoreScreen extends LitElement {
       this.masterKey === "" ||
       !this.acknowledged ||
       this.recoveryInvalid ||
-      (oldBoxCounts && this.#oldBoxUnanswered)
+      (oldBoxCounts && this.#oldBoxUnanswered) ||
+      this.#oldBoxPrompt.successorInvalid
     );
   }
 
@@ -271,7 +272,7 @@ export class SetupRestoreScreen extends LitElement {
     )?.readCredentials({ file, masterKey: this.masterKey });
     if (!credentials || this.preview === undefined) return;
     dispatchRestoreRequested(this, {
-      ...credentials,
+      ...this.#oldBoxPrompt.credentials(credentials),
       file,
       masterKey: this.masterKey,
       selectedSourceId: this.preview.sourceId,
@@ -307,6 +308,7 @@ export class SetupRestoreScreen extends LitElement {
           keyError,
           this.feedback.attempted && !this.acknowledged,
           this.#oldBoxMarked,
+          this.#oldBoxPrompt.successorInvalid,
           refused !== undefined && refused !== "file" && refused !== "masterKey",
         ].filter(Boolean).length + this.recoveryInvalidCount,
       ),
@@ -360,6 +362,7 @@ export class SetupRestoreScreen extends LitElement {
         }}
         @recovery-preview=${(event: CustomEvent<{ preview?: RecoveryBackupPreview }>) => {
           event.stopPropagation();
+          this.#oldBoxPrompt.review(event.detail.preview);
           this.preview = event.detail.preview;
         }}
         .errorMessage=${shownRefusal}
@@ -413,6 +416,7 @@ export class SetupRestoreScreen extends LitElement {
           this.oldBoxGone = checked;
         },
       })}
+      ${this.#oldBoxPrompt.successorQuestion(() => this.requestUpdate())}
       <wt-form-actions .error=${bottom}>
         <wt-button
           variant="ghost"

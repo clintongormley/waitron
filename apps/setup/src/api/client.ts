@@ -248,6 +248,7 @@ export interface RecoveryRestoreCredentials {
     selectedSourceId: string;
     oldBoxGone: boolean;
     soleRecovery: boolean;
+    successorGone?: boolean;
   };
 }
 
@@ -295,6 +296,7 @@ export interface CloudRecoveryView {
 }
 
 export interface RecoveryBackupPreview {
+  readonly successorNodeId?: string | null;
   readonly fiscalSelection?: {
     readonly module: string;
     readonly country: string;

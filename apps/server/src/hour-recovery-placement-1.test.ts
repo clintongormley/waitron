@@ -44,6 +44,8 @@ import {
 } from "./recovery-preparation.js";
 import { buildManifest } from "./backup-manifest.js";
 import { writeStreamRestore } from "./restore-stream.js";
+import { previewRecoveryArchive } from "./recovery-backup-preview.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
 import { runStagedRestore } from "./restore-request.js";
 import { deferFirstStart } from "./rebuild-first-start.js";
@@ -461,6 +463,25 @@ describe("selected-hour admission before archive placement", () => {
     expect(await readModulePreparationHistory(f.roots, binding.module)).toEqual(before);
   });
 
+  it("requires the separate successor confirmation on an authenticated archive restore", async () => {
+    const f = await archiveHost();
+    const command = await archiveCommand(f);
+    await writeRelinquishmentMark(f.roots.stateDir, node.nodeId);
+    agreeInternet();
+    const output: string[] = [];
+    const out = (line: string) => output.push(line);
+    expect(await runRestore({ ...command, out })).toBe(1);
+    expect(output.join("\n")).toContain("--confirm-successor-gone");
+    expect(
+      await runRestore({
+        ...command,
+        out,
+        argv: [...command.argv, "--confirm-successor-gone"],
+      }),
+    ).toBe(0);
+    expect(await readFile(join(f.roots.stateDir, "trading.env"), "utf8")).toContain(node.nodeId);
+  });
+
   it("the default archive command reconstructs selected-hour preparation with explicit isolation", async () => {
     const f = await archiveHost();
     const command = await archiveCommand(f);
@@ -696,6 +717,28 @@ describe("selected-hour admission before archive placement", () => {
     ).toEqual([]);
   });
 
+  it("shows a handover in review and carries the answer through setup and restart", async () => {
+    const f = await archiveHost("archive", "master-key");
+    await writeRelinquishmentMark(f.roots.stateDir, node.nodeId);
+    expect(await previewRecoveryArchive(f.restore)).toHaveProperty("successorNodeId", null);
+    const app = restoreApp({
+      stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
+    });
+    const response = await app.request(
+      "https://box.test/setup-api/restore",
+      await archiveRequest(f, {
+        selectedSourceId: f.options.selected.sourceId,
+        oldBoxGone: true,
+        soleRecovery: true,
+        successorGone: true,
+      }),
+    );
+    expect(response.status).toBe(202);
+    agreeInternet();
+    expect(await runStagedRestore(f.restore)).toBe(true);
+    expect(await readFile(join(f.roots.stateDir, "trading.env"), "utf8")).toContain(node.nodeId);
+  });
+
   it("carries explicit HTTP archive isolation through staging and reconstructed activation", async () => {
     const history = await recoveryInvoices();
     const f = await archiveHost("archive", "master-key");
@@ -743,6 +786,7 @@ describe("selected-hour admission before archive placement", () => {
     { selectedSourceId: "", oldBoxGone: true, soleRecovery: true },
     { selectedSourceId: "selected", oldBoxGone: "true", soleRecovery: true },
     { selectedSourceId: "selected", oldBoxGone: true, soleRecovery: 1 },
+    { selectedSourceId: "selected", oldBoxGone: true, soleRecovery: true, successorGone: "true" },
     { selectedSourceId: "selected", oldBoxGone: true, soleRecovery: true, extra: true },
   ])("refuses malformed HTTP archive recovery context %j before staging", async (context) => {
     const f = await archiveHost("archive", "master-key");

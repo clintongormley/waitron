@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import {
+  withNodeTransaction,
   CORE_MIGRATIONS,
   invoiceSeries,
   nodes,
@@ -16,7 +17,8 @@ import {
   stampDeployment,
   taxpayer,
 } from "@waitron/db";
-import { NODE_MIGRATIONS } from "@waitron/node-db";
+import { writeRelinquishmentMark } from "./stop-mark.js";
+import { NODE_MIGRATIONS, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   readOperationAuthority,
@@ -32,7 +34,13 @@ import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import { bucketRestoreArgs, bucketRestoreEnv } from "../test/bucket-restore-command.js";
 import { withRecoveryKeyOperation } from "./operation-authentication.js";
-import { restoreFromArtifactFile, writeValidated, type PlacementDeps } from "./restore.js";
+import { createRecoveryEntryRunner } from "./recovery-entry.js";
+import {
+  copyStagedCopy,
+  restoreFromArtifactFile,
+  writeValidated,
+  type PlacementDeps,
+} from "./restore.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packSealedArchive } from "./testing/master-key-archive.js";
 import { enrolRestoreDiskKey } from "./disk-master-key.js";
@@ -124,6 +132,74 @@ function regime(hook: NonNullable<WaitronModule["backup"]>["restore"]): WaitronM
     backup: { restore: hook },
   };
 }
+
+const successor = "b1111111-0000-4000-8000-000000000002";
+
+it.each(["mark", "restriction"] as const)(
+  "stops before replacing a former main with a silent successor (%s)",
+  async (evidence) => {
+    const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
+    if (evidence === "mark") await writeRelinquishmentMark(deps.stateDir, NODE);
+    else {
+      await withNodeTransaction(suite.node, (tx) =>
+        recordHandoverRestrictionTx(tx, {
+          nodeId: NODE,
+          operationId: "handover",
+          kind: "handed-over",
+          successorNodeId: successor,
+          membershipTerm: 2,
+        }),
+      );
+      await mkdir(deps.venueDir);
+      await suite.node.archiveTo(join(deps.venueDir, "node.db"));
+    }
+    const identity = join(deps.stateDir, "trading.env");
+    await writeFile(identity, "original identity");
+    await expect(writeValidated(validated, deps)).rejects.toMatchObject({
+      code: "restore.successor_unconfirmed",
+      params: { successorNodeId: evidence === "mark" ? null : successor },
+    });
+    expect(await readFile(identity, "utf8")).toBe("original identity");
+    await expect(readFile(join(deps.venueDir, "venue.db"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  },
+);
+
+it("does not accept an unauthenticated successor confirmation", async () => {
+  const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
+  await writeRelinquishmentMark(deps.stateDir, NODE);
+  await expect(writeValidated(validated, { ...deps, successorGone: true })).rejects.toMatchObject({
+    code: "restore.successor_unconfirmed",
+  });
+});
+
+it("keeps a manually supplied recovery operation when confirming a replacement", async () => {
+  const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
+  await writeRelinquishmentMark(deps.stateDir, NODE);
+  const databasePath = await copyStagedCopy(validated, deps.stagingDir);
+  const runner = await createRecoveryEntryRunner({
+    ...deps,
+    copy: { ...validated, databasePath, sourceId: binding.sourceId },
+    operation: { binding, input },
+    secret: nodeKey,
+    context: {
+      selectedSourceId: binding.sourceId,
+      oldBoxGone: true,
+      soleRecovery: true,
+      successorGone: true,
+    },
+  });
+  await writeValidated(validated, { ...deps, successorGone: true, withModuleOperations: runner });
+  expect(await readFile(join(deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+});
+
+it("ignores another box's handover mark", async () => {
+  const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
+  await writeRelinquishmentMark(deps.stateDir, successor);
+  await writeValidated(validated, deps);
+  expect(await readFile(join(deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+});
 
 it("authenticates against the placed database and keeps the scoped authority alive through its hook", async () => {
   let held: ModuleOperationInput | undefined;

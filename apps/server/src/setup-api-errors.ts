@@ -114,6 +114,7 @@ const ARCHIVE_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   "restore.environment_mismatch": 409,
   "restore.schema_too_new": 409,
   "provisioning.database_ahead": 409,
+  "restore.successor_unconfirmed": 409,
   "restore.stream_source_live": 409,
   "restore.stream_source_unchecked": 409,
   "restore.archive_incomplete": 422,

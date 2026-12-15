@@ -1073,7 +1073,8 @@ waits for a later part that covers every restore. Part 2, a staff
 route that cancels a sale, is built only if a venue needs one before go-live.
 [Design](../superpowers/specs/2026-11-07-restore-takes-new-identity-design.md), approved 2026-11-07.
 
-**Restoring a backup from before a handover** (left open by A1274). The copy can bring back
-the former main box’s id and signing key (`apps/server/src/restore.ts:445–451`). With that key,
-the lost-database check lets the old chart stand. If the new main is silent, Carry on could
-leave two boxes selling and filing. Cover this case when giving each restore its own identity.
+**Restoring a backup from before a handover.** On the same disk, a handover mark for the
+source or a readable local handover naming its successor requires separate confirmation that
+the successor is switched off for good. A reset or a fresh disk can leave neither clue.
+The backup can still bring back the former main’s ID and signing key. Offer the newest
+copy and record both replacements when giving each restore its own identity.

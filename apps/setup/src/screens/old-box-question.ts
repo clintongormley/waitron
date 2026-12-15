@@ -1,4 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { shortNodeId } from "@waitron/shared";
+import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { tickGroup } from "@waitron/ui";
 import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
 import { format, localTime, t } from "../i18n/t.js";
@@ -77,14 +79,9 @@ export function oldBoxSentence(opts: {
   return opts.liveUnknown ? t("old_box.unchecked") : null;
 }
 
-/**
- * The server refused because the old server may still be writing to its bucket
- * (`restore.stream_source_live` with a time, `liveSince`) or because that could not be checked
- * (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time;
- * `liveUnknown`). Renders the heading, what the box found and the one required tick that lets
- * the owner go on; nothing when neither is set. The calling screen includes `tickListStyles`.
- */
+/** The old box and its replacement can both need confirmation on the same page. */
 export function oldBoxQuestion(opts: {
+  successorNodeId?: string | null;
   liveSince: string | undefined;
   liveUnknown: boolean;
   checked: boolean;
@@ -94,31 +91,41 @@ export function oldBoxQuestion(opts: {
   refusal?: string;
   onChange: (checked: boolean) => void;
 }): TemplateResult | typeof nothing {
-  if (opts.liveSince === undefined && !opts.liveUnknown) return nothing;
-  const heading = t("old_box.heading");
+  const successor = opts.successorNodeId !== undefined;
+  if (!successor && opts.liveSince === undefined && !opts.liveUnknown) return nothing;
+  const prefix = successor ? "successor" : "old-box";
+  const heading = t(successor ? "successor.heading" : "old_box.heading");
   return html`<div class="old-box-question">
     <h2
       class="confirm-heading"
       tabindex="-1"
-      aria-describedby="old-box-reason"
-      data-test="old-box-heading"
+      aria-describedby=${prefix + "-reason"}
+      data-test=${prefix + "-heading"}
     >
       ${heading}
     </h2>
-    <p id="old-box-reason" class="old-box-reason" data-test="old-box-reason">
+    <p id=${prefix + "-reason"} class="old-box-reason" data-test=${prefix + "-reason"}>
       <span class="old-box-reason-icon">${dangerPanelIcon("warning")}</span
-      ><span>${oldBoxSentence(opts)}</span>
+      ><span>${successor ? t("successor.reason") : oldBoxSentence(opts)}</span>
     </p>
     ${tickGroup({
-      name: "old-server-gone",
-      inputIdPrefix: "old-box-",
+      name: successor ? "successor-gone" : "old-server-gone",
+      inputIdPrefix: prefix + "-",
       rows: [
         {
           id: "gone",
-          label: t("old_box.gone"),
+          label: successor
+            ? format("successor.gone", {
+                id: opts.successorNodeId ? " " + shortNodeId(opts.successorNodeId) : "",
+              })
+            : t("old_box.gone"),
           description: t("old_box.consequence"),
           required: true,
-          error: opts.invalid ? oldBoxProblem() : opts.refusal,
+          error: opts.invalid
+            ? successor
+              ? t("successor.problem")
+              : oldBoxProblem()
+            : opts.refusal,
         },
       ],
       getSelected: () => new Set(opts.checked ? ["gone"] : []),
@@ -138,9 +145,9 @@ function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
  * included, into view above the button row: focus alone does not scroll a box already on screen.
  */
 export function revealOldBoxTick(root: ShadowRoot): void {
-  const block = root.querySelector<HTMLElement>(".old-box-question");
-  const box = block?.querySelector("[data-test=old-box-gone]");
-  if (!block || !box || root.activeElement !== box) return;
+  const box = root.activeElement;
+  const block = box?.closest<HTMLElement>(".old-box-question");
+  if (!block || !box?.matches("input")) return;
   clearButtonRow(root, block);
   box.closest("li")!.scrollIntoView({ block: "nearest" });
 }
@@ -152,10 +159,10 @@ export function revealOldBoxTick(root: ShadowRoot): void {
  * arrives later), so the question is brought back into view as the screen grows, until the
  * heading loses focus or the person scrolls or types.
  */
-export function focusOldBoxQuestion(root: ShadowRoot): void {
-  const block = root.querySelector<HTMLElement>(".old-box-question");
-  if (!block) return;
-  const heading = block.querySelector<HTMLElement>("[data-test=old-box-heading]")!;
+export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void {
+  const heading = root.querySelector<HTMLElement>(`[data-test=${prefix}-heading]`);
+  const block = heading?.closest<HTMLElement>(".old-box-question");
+  if (!heading || !block) return;
   heading.focus({ preventScroll: true });
   const show = () => {
     clearButtonRow(root, block);
@@ -177,6 +184,51 @@ export function focusOldBoxQuestion(root: ShadowRoot): void {
  * the question once when it appears unless a refusal arrived with it.
  */
 export class OldBoxPrompt {
+  #preview?: RecoveryBackupPreview;
+  #confirmed = false;
+  #attempted = false;
+  #focusSuccessor = false;
+
+  review(preview?: RecoveryBackupPreview): void {
+    if (this.#preview === preview) return;
+    this.#preview = preview;
+    this.#confirmed = this.#attempted = false;
+    this.#focusSuccessor = this.#unconfirmed;
+  }
+
+  get #unconfirmed(): boolean {
+    return this.#preview?.successorNodeId !== undefined && !this.#confirmed;
+  }
+
+  get successorInvalid(): boolean {
+    return this.#attempted && this.#unconfirmed;
+  }
+
+  successorQuestion(update: () => void) {
+    return oldBoxQuestion({
+      successorNodeId: this.#preview?.successorNodeId,
+      liveSince: undefined,
+      liveUnknown: false,
+      checked: this.#confirmed,
+      invalid: this.successorInvalid,
+      onChange: (checked) => {
+        this.#confirmed = checked;
+        update();
+      },
+    });
+  }
+
+  credentials(credentials: RecoveryRestoreCredentials): RecoveryRestoreCredentials {
+    if (!this.#confirmed || !this.#preview) return credentials;
+    // The manual entry's isolation tick covers both declarations together.
+    const context = credentials.recoveryContext ?? {
+      selectedSourceId: this.#preview.sourceId,
+      oldBoxGone: true,
+      soleRecovery: true,
+    };
+    return { ...credentials, recoveryContext: { ...context, successorGone: true } };
+  }
+
   #shown = false;
   #pressed = false;
   #appeared = false;
@@ -190,6 +242,7 @@ export class OldBoxPrompt {
   }
 
   press(): void {
+    this.#attempted = true;
     if (this.#shown) this.#pressed = true;
   }
 
@@ -200,6 +253,10 @@ export class OldBoxPrompt {
 
   /** Call from `updated`: focuses the question once after it appeared. */
   focus(root: ShadowRoot): void {
+    if (this.#focusSuccessor) {
+      this.#focusSuccessor = this.#appeared = false;
+      return focusOldBoxQuestion(root, "successor");
+    }
     if (!this.#appeared) return;
     this.#appeared = false;
     focusOldBoxQuestion(root);
