@@ -11,6 +11,7 @@ import { cleanupWidgets, menuOpen, panelBackButton, resizeTestWindow } from "../
 import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
+  fired,
   groups,
   now,
   row as sentDish,
@@ -372,13 +373,15 @@ it.each(["served", "unserved"] as const)(
     const served = state === "served";
     const lineId = served ? "l-croq" : "l-flan";
     const kind = served ? "served" : "held";
+    const firedLine = { groupId: "g1", sentAt: fired, firedAt: fired };
     const orders = current({ reminder: null });
     const el = await openLine(kind, {
       currentOrders: orders,
       party: switcherParty,
       bills: [bill("open"), { ...bill("open"), workingOrderId: "bill-2", billNumber: 2 }],
-      lines: [heldLine({ id: lineId, quantity: served ? "4.000" : "2.000" })],
+      lines: [served ? heldLine({ ...firedLine, id: lineId, quantity: "4.000" }) : heldLine()],
     });
+    if (!served) expect(s(el, "[data-sent-line-bill]")).not.toBeNull();
     await closeSheet(el);
     const arrow = sentRowButton(panelOf(el), lineId, kind)
       .closest("li")!
@@ -407,14 +410,13 @@ it.each(["served", "unserved"] as const)(
     expect(step).toMatchObject({ value: 1, min: 1, max: 1 });
     await userEvent.click(q(el, '[data-move-dishes-to="bill-2"]'));
     await userEvent.click(q(el, "[data-move-dishes-confirm]"));
-    expect(events.map(({ detail }) => detail)).toEqual([
-      {
-        lineIds: [lineId],
-        part: { lineId, quantity: "1", state },
-        toBillId: "bill-2",
-        review: expect.any(Function),
-      },
-    ]);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.detail).toEqual({
+      lineIds: [lineId],
+      part: { lineId, quantity: "1", state },
+      toBillId: "bill-2",
+      review: expect.any(Function),
+    });
 
     events[0]!.detail.review();
     await el.updateComplete;
