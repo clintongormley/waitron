@@ -75,6 +75,12 @@ import {
   HOLDING_STATES,
 } from "./bill-payment-rows.js";
 import { type BillBalance, readBillBalance } from "./bill-balance.js";
+import {
+  payableFunds,
+  refuseTenderRefundInProgress,
+  settledBillOwing,
+  tenderRefundBySubmission,
+} from "./settled-bill-payable.js";
 import type {
   SettledBill,
   BillPaymentAsk,
@@ -118,27 +124,32 @@ export async function requireOpenBill(tx: Transaction, workingOrderId: string): 
 }
 
 /** Refuses `working_order.not_found` or `working_order.not_open` unless the bill is open, or sent
- * or presented with no invoice issued; returns which of the two it found. */
+ * or presented with no invoice issued, or, with `closed`, placed or settled whatever it issued;
+ * returns which it found. */
 export async function requireRefundableBill(
   tx: Transaction,
   workingOrderId: string,
-): Promise<"open" | "placed"> {
+  { closed = false }: { closed?: boolean } = {},
+): Promise<"open" | "placed" | "settled"> {
   const [order] = await tx
     .select({ status: workingOrders.status })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
+  if (closed && (order?.status === "placed" || order?.status === "settled")) return order.status;
   if (order?.status === "placed" && !(await hasInvoice(tx, workingOrderId))) return "placed";
   await requireOpenBill(tx, workingOrderId);
   return "open";
 }
 
 interface PayableBill {
-  status: "open" | "placed";
+  status: "open" | "placed" | "settled";
   dining: Dining;
   revision: number;
   receiptLocale: string | null;
   held?: HeldMoney;
   invoiced?: true;
+  /** A settled bill's cents still to pay (frame 8): money taken on it is received, never tendered. */
+  owed?: number;
 }
 
 async function requirePayableBill(tx: Transaction, workingOrderId: string): Promise<PayableBill> {
@@ -158,12 +169,17 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   const { beforeRestore, cancelled, reopened, ...order } = row;
   if (isUnansweredCopy({ beforeRestore, reopened, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
-  if (order.status !== "open" && order.status !== "placed")
+  const owed = order.status === "settled" ? await settledBillOwing(tx, workingOrderId) : undefined;
+  if (order.status !== "open" && order.status !== "placed" && owed === undefined)
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") {
     if (reopened) throw new AppError("bill.reopened", { workingOrderId });
     return { ...order, status: "open" };
+  }
+  if (owed !== undefined) {
+    const held = await readHeld(tx, [workingOrderId]);
+    return { ...order, status: "settled", held, invoiced: true, owed };
   }
   if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
   const held = await readHeld(tx, [workingOrderId]);
@@ -202,7 +218,7 @@ export async function previewBillPayment(
       { payable, total, reading },
       { diskFull, log: deps.log },
     );
-    const funds = fundsOf(workingOrderId, total, held);
+    const funds = payableFunds(workingOrderId, total, held, payable.owed);
     const preview = previewAllocation(funds, allocationRequestFor(ask), {
       tipsEnabled: doc.tipsEnabled,
     });
@@ -267,7 +283,10 @@ export async function findSubmission(
         eq(refundRows.submissionId, submissionId),
       ),
     );
-  return { payment, refund: found?.refund };
+  return {
+    payment,
+    refund: found?.refund ?? (await tenderRefundBySubmission(tx, bills, submissionId)),
+  };
 }
 
 async function requireReadyForPayment(
@@ -284,6 +303,7 @@ async function requireReadyForPayment(
   });
   await assertBillHasNoUnsent(tx, workingOrderId);
   await refuseRefundInProgress(tx, [workingOrderId]);
+  if (payable.status === "settled") await refuseTenderRefundInProgress(tx, workingOrderId);
 }
 
 /** Close a zero bill through Pay using the same issuance transaction as a money payment. */
@@ -657,7 +677,7 @@ export async function beginBillPayment(
   const addedTip =
     basket !== undefined && req.entry === "reader" && !tipsEnabled ? ZERO : req.addedTip;
   await checkIssuable(tx, deps, cfg, workingOrderId, { payable, total, reading }, refusals);
-  const funds = fundsOf(workingOrderId, total, held);
+  const funds = payableFunds(workingOrderId, total, held, payable.owed);
   const allocation = confirmAllocation(
     funds,
     allocationRequestFor({ ...req, addedTip }),
@@ -884,6 +904,7 @@ async function takeBillPaymentWithin(
       figures: begun.figures,
       printers,
       guestCount: req.guestCount,
+      received: payment.receivedAt!,
       ...(mealEndedBy === undefined ? {} : { mealEndedBy }),
     },
   );

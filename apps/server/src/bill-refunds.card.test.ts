@@ -2668,19 +2668,23 @@ describe("a refund the provider here cannot answer for", () => {
 });
 
 describe("a paid bill", () => {
-  it("refuses a new refund of its card payment (working_order.not_open), writing no refund row", async () => {
+  it("refunds its card payment to the card through the tender it became, writing no refund row on the payment", async () => {
     const billId = await bill("Octopus");
     const card = await pay(billId, "card", "20.00");
     expect(card.answer.status).toBe(200);
 
     const { answer } = await refund(billId, card.id, { applied: "10.00" });
 
-    expect(answer.status).toBe(409);
-    expect(answer.json).toEqual({
-      code: "working_order.not_open",
-      params: { workingOrderId: billId },
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      refund: { paymentId: card.id, state: "completed", appliedAmount: "10.00" },
+      balance: { status: "settled", outstanding: "10.00" },
     });
     expect(await refundRowsOf(card.id)).toEqual([]);
+    expect(
+      venue.db.all(sql`select r.applied_amount as applied from refunds r
+        join tenders t on t.id = r.tender_id where t.bill_payment_id = ${card.id}`),
+    ).toEqual([{ applied: 1000 }]);
   });
 });
 

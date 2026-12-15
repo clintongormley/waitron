@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it, vi } from "vitest";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  inTx,
+  provisionBillVenue,
+  seatedWith,
+  send,
+  statusOf,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { splitPartyBill } from "./testing/serve-line.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { revisionOf } from "./testing/split-after-print-fixture.js";
+import "./errors.js";
+
+// A party's "bill requested" mark, and its settled stamp, wait for a settled bill that a refund
+// left owing, and clear once that bill's money is taken or recorded unpaid.
+let venue: BillVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+  },
+});
+
+const { pay, refund, leaveUnpaid } = settledBillSteps(() => venue);
+
+const requestOf = (partyId: string) =>
+  venue.db.all<{ requested: string | null; settled: string | null }>(
+    sql`select bill_requested_at as requested, quiet_settled_at as settled
+      from parties where id = ${partyId}`,
+  )[0]!;
+
+async function requestTheBill(partyId: string) {
+  const asked = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/parties/${partyId}/bill-request`,
+    {
+      requested: true,
+      expectedPartyRevision: revisionOf(venue, partyId),
+      submissionId: randomUUID(),
+    },
+  );
+  expect(asked.status, JSON.stringify(asked.json)).toBe(200);
+}
+
+/** A party whose €20 bill A was paid by card and closed, then €5 of it given back, so A owes €5;
+ * its €10 bill B then paid in cash; the bill asked for before any of it. */
+async function aOwesAfterBSettles() {
+  const { partyId, tabId: billA } = await seatedWith(venue, "Octopus", "Croquettes");
+  const { billId: billB } = await inTx(venue, (tx) =>
+    splitPartyBill(tx, venue.cfg, billA, [{ lineNo: 2 }]),
+  );
+  await requestTheBill(partyId);
+  const cardId = await pay(billA, "card", "20.00");
+  expect(await statusOf(venue, billA)).toBe("settled");
+  expect((await refund(billA, cardId, "5.00")).status).toBe(200);
+  await pay(billB, "cash", "10.00");
+  expect(await statusOf(venue, billB)).toBe("settled");
+  return { partyId, billA };
+}
+
+describe("a party's bill request with a settled bill a refund left owing", () => {
+  it("stands while bill A owes, and clears once A's €5 is paid", async () => {
+    const { partyId, billA } = await aOwesAfterBSettles();
+    expect(requestOf(partyId)).toEqual({ requested: expect.any(String), settled: null });
+
+    await pay(billA, "cash", "5.00");
+
+    expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  });
+
+  it("clears once A's €5 is paid on the card reader", async () => {
+    const { partyId, billA } = await aOwesAfterBSettles();
+    expect(requestOf(partyId).requested).not.toBeNull();
+
+    await pay(billA, "card", "5.00");
+
+    expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  });
+
+  it("clears once A's €5 is recorded unpaid", async () => {
+    const { partyId, billA } = await aOwesAfterBSettles();
+    expect(requestOf(partyId).requested).not.toBeNull();
+
+    expect((await leaveUnpaid(partyId, billA)).status).toBe(200);
+
+    expect(requestOf(partyId).requested).toBeNull();
+  });
+});
+
+it("a bill paid in full, its bill asked for, reads no closed bill's money as it settles", async () => {
+  const { partyId, tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+  await requestTheBill(partyId);
+  const texts: string[] = [];
+  const prepare = DatabaseSync.prototype.prepare;
+  const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+    this: DatabaseSync,
+    text,
+  ) {
+    texts.push(text);
+    return prepare.call(this, text);
+  });
+  try {
+    await pay(tabId, "cash", "30.00");
+  } finally {
+    spy.mockRestore();
+  }
+
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  // One: the payment's answer reads the settled bill's balance.
+  expect(texts.filter((text) => text.includes(" as owed"))).toHaveLength(1);
+});
+
+it("paying a party's bills one by one reads the settled bills' money only once nothing else owes", async () => {
+  const { partyId, tabId: billA } = await seatedWith(
+    venue,
+    "Octopus",
+    "Croquettes",
+    "Steak",
+    "House salad",
+  );
+  const split = async (lineNo: number) =>
+    (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, billA, [{ lineNo }]))).billId;
+  const bills: [string, string][] = [
+    [billA, "20.00"],
+    [await split(2), "10.00"],
+    [await split(3), "25.00"],
+    [await split(4), "12.00"],
+  ];
+  await requestTheBill(partyId);
+  const closedReads: number[] = [];
+  const prepare = DatabaseSync.prototype.prepare;
+  for (const [billId, amount] of bills) {
+    let reads = 0;
+    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+      this: DatabaseSync,
+      text,
+    ) {
+      if (text.includes(" as owed")) reads += 1;
+      return prepare.call(this, text);
+    });
+    try {
+      await pay(billId, "cash", amount);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await statusOf(venue, billId)).toBe("settled");
+    closedReads.push(reads);
+  }
+
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  // Each payment's answer reads its settled bill's balance; the last payment, with nothing else
+  // left to pay, also reads the other settled bills' money.
+  expect(closedReads).toEqual([1, 1, 1, 2]);
+});

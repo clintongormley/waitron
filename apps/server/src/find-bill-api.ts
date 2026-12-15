@@ -55,7 +55,12 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
       const session = await requireSession(deps, c);
       const query = parseBillsQuery(new URL(c.req.url).searchParams);
       const result = await withTransaction(deps.db, async (tx) =>
-        readFindBills(tx, query, await orderZoneCondition(tx, session.device.deviceProfileId)),
+        readFindBills(
+          tx,
+          query,
+          await orderZoneCondition(tx, session.device.deviceProfileId),
+          deps.clock.now().instant,
+        ),
       );
       return c.json(result);
     }),
@@ -72,6 +77,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           tx,
           id,
           await orderZoneCondition(tx, session.device.deviceProfileId),
+          deps.clock.now().instant,
         );
         return {
           ...bill,

@@ -1659,7 +1659,10 @@ payment belongs to the table, so no payment is lost.
   long-wait, to-serve and bill-request choices were sent to the owner as an FYI, not overruled; kept by the watcher 2026-11-24, not asked again):
   - A bill request is cleared only when a PAYMENT leaves the party's family with nothing to pay;
     other ways of leaving nothing owed keep the request until staff press Cancel or Finish table
-    closes the party.
+    closes the party. (2026-12-14: no longer only a payment; the callers of
+    `clearBillRequestIfPaid` in `apps/server/src` list every way that clears it, among them an
+    unpaid departure, a cancelled bill and, since A1950 PR 4a-i, paying or recording unpaid what a
+    settled bill owes.)
   - Combining parties keeps the earlier pending bill request from either party and the receiving
     party's name, falling back to the absorbed party's name (owner decision, 2026-11-11 17:12).
   - The long-wait chip counts only dishes sent to the kitchen, not held ones.

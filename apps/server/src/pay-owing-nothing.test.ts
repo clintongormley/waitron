@@ -462,7 +462,7 @@ describe("other ways a bill owing nothing is paid", () => {
     },
   );
 
-  it("settles an edited counter basket already covered by a part payment without taking cash twice", async () => {
+  it("settles an edited counter basket already covered by a part payment without taking cash twice, the part payment becoming its tender and no longer movable", async () => {
     const id = randomUUID();
     const menuItemId = counter.offerFor(productIdOf("Small beer"));
     await parkOrder({ db: venue.db }, venue.cfg, {
@@ -503,9 +503,23 @@ describe("other ways a bill owing nothing is paid", () => {
       json: {
         outcome: "settled",
         invoice: { invoiceNumber: expect.any(String), total: "3.00" },
-        balance: { payments: [taken.json.payment] },
+        balance: {
+          payments: [
+            {
+              ...(taken.json.payment as object),
+              move: { refusal: "bill.payment_settled" },
+            },
+          ],
+        },
       },
     });
+    const partId = (taken.json.payment as { id: string }).id;
+    expect(
+      venue.db.all(
+        sql`select t.method, t.amount from tenders t join sales s on s.id = t.sale_id
+            where s.working_order_id = ${id} and t.bill_payment_id = ${partId}`,
+      ),
+    ).toEqual([{ method: "cash", amount: 300 }]);
     expect(await send(venue.app, venue.cookie, "POST", path, close)).toMatchObject({
       status: 409,
       json: { code: "working_order.not_open" },

@@ -217,12 +217,14 @@ export async function storeSentReceiptLanguage(
     .where(eq(workingOrders.id, workingOrderId));
 }
 
-/** Reconstruct the recorded sale and persisted payment facts for original, duplicate or pay replay. */
+/** Reconstruct the recorded sale and persisted payment facts for original, duplicate or pay replay.
+ * `justSettled`, as {@link readReceiptPayments} takes it, only from the call that settled the sale. */
 export async function readSettledTicket(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
+  settlement: { justSettled?: boolean } = {},
 ): Promise<TillSaleResult> {
   await replayPrepayMadeHere(tx, cfg, workingOrderId);
   // `sales_working_order_id_key` allows at most one.
@@ -299,6 +301,7 @@ export async function readSettledTicket(
       brandSaleId(issued.saleId),
       workingOrderId,
       issued.settlementId !== null,
+      settlement,
     )),
     ...receiptQr(backend, filed?.verificationUrl),
     ...(await readReceiptIssuer(backend, tx, brandSaleId(issued.saleId))),
@@ -552,7 +555,14 @@ export async function settleIssuedOwingNothing(
  */
 export async function settleIssuedOrder(
   tx: Transaction,
-  order: { workingOrderId: string; saleId: SaleId; label?: string | null; paid?: boolean },
+  order: {
+    workingOrderId: string;
+    saleId: SaleId;
+    label?: string | null;
+    paid?: boolean;
+    /** Settled by payments covering it: see {@link clearBillRequestIfPaid}. */
+    paidInFull?: true;
+  },
   tenders: SettleSaleTender[],
   settledAt: Date,
   log: TillSaleDeps["log"],
@@ -571,7 +581,13 @@ export async function settleIssuedOrder(
     tx,
     order.workingOrderId,
     log,
-    order.paid === undefined ? undefined : { at: settledAt.toISOString(), paid: order.paid },
+    order.paid === undefined
+      ? undefined
+      : {
+          at: settledAt.toISOString(),
+          paid: order.paid,
+          ...(order.paidInFull ? { paidInFull: true as const } : {}),
+        },
   );
 }
 

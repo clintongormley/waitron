@@ -348,7 +348,7 @@ describe("Find Bills SQL paging", () => {
 
   it("an issued but unsettled projection retains received bill payments until settlement", async () => {
     const id = await parked(venue, "Croquettes");
-    await contribute(id, "4.00");
+    const paymentId = await contribute(id, "4.00");
     const saleId = randomUUID();
     const at = "2026-10-15T12:00:00.000Z";
     await inTx(venue, (tx) =>
@@ -378,7 +378,10 @@ describe("Find Bills SQL paging", () => {
       collectionStatus: null,
     });
     await inTx(venue, async (tx) => {
-      await tx.insert(tenders).values({ saleId, method: "cash", amount: 1000, settledAt: at });
+      await tx.insert(tenders).values([
+        { saleId, method: "cash", amount: 400, settledAt: at, billPaymentId: paymentId },
+        { saleId, method: "cash", amount: 600, settledAt: at },
+      ]);
       await tx.insert(saleSettlements).values({ saleId, settledAt: at });
     });
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
@@ -456,6 +459,37 @@ describe("Find Bills SQL paging", () => {
       paid: "60.00",
       stillOwed: "0.00",
       state: "paid-not-handed-over",
+    });
+  });
+  it("a settled counter bill whose tender later gave money back reads it as owed, as its Pay window does", async () => {
+    const id = await parked(venue, "Red wine bottle");
+    const paymentId = await contribute(id, "30.00");
+    await inTx(venue, async (tx) => {
+      const [tender] = await tx.select().from(tenders).where(eq(tenders.billPaymentId, paymentId));
+      await tx.insert(refunds).values({
+        saleId: tender!.saleId,
+        tenderId: tender!.id,
+        ...billRefundFields(tx, venue.cfg.nodeId, paymentId),
+        submissionId: randomUUID(),
+        fingerprint: "f",
+        appliedAmount: 1000,
+        reason: "error",
+        authorizedBy: venue.operatorId,
+        requestedBy: venue.operatorId,
+        source: venue.cfg.origin.source,
+        deviceId: venue.cfg.origin.deviceId,
+        state: "completed",
+        completedAt: new Date().toISOString(),
+      });
+    });
+    const balance = await inTx(venue, (tx) => readBillBalance(tx, id, { now: new Date() }));
+    expect(balance).toMatchObject({ status: "settled", received: "20.00", outstanding: "10.00" });
+
+    expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
+      total: "30.00",
+      paid: balance.received,
+      stillOwed: balance.outstanding,
+      state: "part-paid",
     });
   });
   it("a settled counter bill counts the applied tender without counting its tip as paid", async () => {

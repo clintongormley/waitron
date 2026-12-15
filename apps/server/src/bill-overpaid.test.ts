@@ -13,6 +13,7 @@ import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-d
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { numberBill } from "./testing/bill-identities.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -693,7 +694,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("lets a waiter give back the extra on an issued day-close bill to the card with no approver's PIN", async () => {
+  it("lets a waiter give back what a card paid over an issued day-close bill with no approver's PIN, never more than the card holds", async () => {
     const { partyId, billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
@@ -701,8 +702,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
     const later = { at } as const;
     for (const [applied, tip] of [
-      ["5.01", "0.00"],
-      ["5.00", "1.00"],
+      ["15.01", "0.00"],
+      ["15.00", "1.01"],
     ]) {
       await expect(
         giveBack(billId, paymentId, applied!, randomUUID(), { ...later, tip }),
@@ -792,19 +793,25 @@ describe("A1515 a bill left owing less than it was paid", () => {
     },
   );
 
-  it("keeps the existing refund refusal on an issued day-close bill that still owes money", async () => {
+  it("gives money back on an issued day-close bill that still owes money, leaving it owing more and filing nothing", async () => {
     const { tabId: billId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     expect(outcome).toMatchObject({ kind: "issued" });
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
+    const owedBefore = (await inTx(venue, (tx) => readBillBalance(tx, billId, { now: null })))
+      .outstanding;
 
     await expect(
       giveBack(billId, paymentId, "1.00", randomUUID(), { asManager: true, at }),
-    ).resolves.toEqual({
-      status: 409,
-      json: { code: "working_order.not_open", params: { workingOrderId: billId } },
+    ).resolves.toMatchObject({
+      status: 200,
+      json: {
+        refund: { paymentId, state: "completed", appliedAmount: "1.00" },
+        balance: { status: "placed", outstanding: (Number(owedBefore) + 1).toFixed(2) },
+      },
     });
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
   });
 
   it("settles an issued zero receipt when all the extra goes back", async () => {

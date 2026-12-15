@@ -18,6 +18,7 @@ import {
   listed,
   owing,
   readBillTenderLines,
+  refundsListedAgain,
   readReceiptPayments,
   type TenderRefund,
 } from "./receipt-payments.js";
@@ -55,8 +56,8 @@ export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<Sa
 }
 
 /**
- * The completed refunds a full invoice made from the receipt `receiptId` lists, from the receipt's
- * payments or an advance's it took off: those of the receipt's corrections and its replacement's
+ * The completed refunds of corrections that a full invoice made from the receipt `receiptId` lists,
+ * from the receipt's payments or an advance's it took off: those of the receipt's corrections and its replacement's
  * (`ownCorrectivesOf`), and those of every filed correction of each of `advanceIds`, the advances
  * the receipt backed out, its full invoice's included. Once the receipt is made a full invoice,
  * every correction of it that gives money back is filed against that invoice or its replacement
@@ -133,6 +134,7 @@ export async function readSalePayments(
   tx: Transaction,
   sale: PaidSale,
   settled: boolean,
+  { justSettled = false }: { justSettled?: boolean } = {},
 ): Promise<Pick<TillSaleResult, "tender" | "payments" | "owed">> {
   const saleId = brandSaleId(sale.id);
   const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
@@ -160,7 +162,7 @@ export async function readSalePayments(
   if (receiptId === saleId) {
     return {
       tender: await readTenderBlock(tx, saleId, sale.workingOrderId),
-      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled)),
+      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled, { justSettled })),
     };
   }
   const [receipt] = await tx
@@ -175,10 +177,12 @@ export async function readSalePayments(
     receiptId,
     receipt!.workingOrderId,
     receipt!.settlementId !== null,
-    given,
+    { settledRefunds: given },
   );
   const advanceLines =
-    backedOut.length === 0 ? [] : await readBillTenderLines(tx, backedOut, given);
+    backedOut.length === 0
+      ? []
+      : await readBillTenderLines(tx, backedOut, await refundsListedAgain(tx, backedOut, given));
   return {
     tender: await readTenderBlock(tx, receiptId, receipt!.workingOrderId),
     ...own,

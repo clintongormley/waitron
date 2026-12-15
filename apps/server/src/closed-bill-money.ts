@@ -1,0 +1,144 @@
+import { inArray, sql, type SQL } from "drizzle-orm";
+import { correctivesOf, refunds as refundRows, tenders, type Transaction } from "@waitron/db";
+import type { RefundRow } from "./bill-payment-rows.js";
+
+/** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
+ * (negative when overpaid). */
+export interface ClosedBillMoney {
+  kept: number;
+  owed: number;
+}
+
+/** What the sale `sale` took off for the advances it deducts, in cents, as a positive amount. */
+export function deductedBySql(sale: SQL): SQL {
+  return sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
+       where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
+}
+
+/**
+ * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
+ * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
+ * an advance's it took off; less each completed refund of its own tenders made for no correction;
+ * plus each received bill payment no tender names and that paid no advance, net of its completed
+ * refunds. A refund made for a correction that has not filed is still counted as kept, as the
+ * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
+ * total has already taken off; a booking's payment is the one an advance's tender does not name.
+ */
+export function keptCentsSql(sale: SQL, bill: SQL): SQL {
+  // A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give money
+  // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
+  // `original_sale_id` is the bill's own sale. The unary `+`
+  // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
+  return sql`((select coalesce(sum(kt.amount - kt.tip_amount), 0) from tenders kt
+      where kt.sale_id = ${sale})
+    - (select coalesce(sum(tr.applied_amount), 0) from invoice_corrections ic
+      join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
+      join refunds tr on tr.id = icr.tender_refund_id
+      where ic.original_sale_id = ${sale} and ic.state = 'filed' and +tr.state = 'completed')
+    - (select coalesce(sum(kr.applied_amount), 0) from refunds kr
+      indexed by refunds_sale_submission_key
+      where kr.sale_id = ${sale} and +kr.state = 'completed'
+        and not exists(select 1 from invoice_correction_refunds kl where kl.tender_refund_id = kr.id))
+    + (select coalesce(sum(kp.applied - coalesce((
+      select sum(kb.applied_amount) from refunds kb
+      where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)
+    from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received'
+      and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
+      and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
+}
+
+/** What the bill owes on its sale, in cents: the sale's total and its correctives', each without
+ * the advance deductions it reverses, less {@link keptCentsSql}. */
+function owedCentsSql(sale: SQL, bill: SQL): SQL {
+  return sql`(select os.total + coalesce((select sum(oc.total + ${deductedBySql(sql`oc.id`)})
+      from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
+    from sales os where os.id = ${sale})`;
+}
+
+/** {@link ClosedBillMoney} of each of these bills that has issued a sale. */
+export async function closedBillMoney(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, ClosedBillMoney>> {
+  if (billIds.length === 0) return new Map();
+  const { rows } = await tx.execute<{ bill: string; kept: number; owed: number }>(
+    sql`select s.working_order_id as bill,
+        ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} as kept,
+        ${owedCentsSql(sql`s.id`, sql`s.working_order_id`)} as owed
+      from sales s where s.working_order_id in (${sql.join(
+        billIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+  );
+  return new Map(rows.map((row) => [row.bill, { kept: Number(row.kept), owed: Number(row.owed) }]));
+}
+
+/** A refund listed under the bill payment it gave money back from. */
+export type PaymentRefund = RefundRow & { paymentId: string };
+
+/** Every refund of these bill payments, oldest first: those given back from a payment before
+ * its bill settled, and those given back from the tender it became. */
+export async function refundsOfPayments(
+  tx: Transaction,
+  paymentIds: readonly string[],
+): Promise<PaymentRefund[]> {
+  if (paymentIds.length === 0) return [];
+  const ids = [...paymentIds];
+  const columns = { refund: refundRows, rowid: sql<number>`${refundRows}.rowid` };
+  const direct = await tx
+    .select(columns)
+    .from(refundRows)
+    .where(inArray(refundRows.billPaymentId, ids));
+  const tendered = await tx
+    .select({ tenderId: tenders.id, saleId: tenders.saleId, paymentId: tenders.billPaymentId })
+    .from(tenders)
+    .where(inArray(tenders.billPaymentId, ids));
+  const viaTender =
+    tendered.length === 0
+      ? []
+      : await tx
+          .select(columns)
+          .from(refundRows)
+          .where(inArray(refundRows.saleId, [...new Set(tendered.map((tender) => tender.saleId))]));
+  const paymentOfTender = new Map(tendered.map((tender) => [tender.tenderId, tender.paymentId!]));
+  // Two refunds can share a millisecond; a tie falls back to `rowid`, the order the rows were
+  // written in.
+  return [
+    ...direct.map(({ refund, rowid }) => ({ refund, rowid, paymentId: refund.billPaymentId! })),
+    ...viaTender.flatMap(({ refund, rowid }) => {
+      const paymentId = refund.tenderId === null ? undefined : paymentOfTender.get(refund.tenderId);
+      return paymentId === undefined ? [] : [{ refund, rowid, paymentId }];
+    }),
+  ]
+    .sort((a, b) => a.refund.createdAt.localeCompare(b.refund.createdAt) || a.rowid - b.rowid)
+    .map(({ refund, paymentId }) => ({ ...refund, paymentId }));
+}
+
+/** Those of these bill payments a tender names: money a settled sale holds. */
+export async function tenderedPayments(
+  tx: Transaction,
+  paymentIds: readonly string[],
+): Promise<Set<string>> {
+  if (paymentIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: tenders.billPaymentId })
+    .from(tenders)
+    .where(inArray(tenders.billPaymentId, [...paymentIds]));
+  return new Set(rows.map((row) => row.id!));
+}
+
+/** Whether a whole payment may move to another bill, or why not. */
+export type PaymentMove =
+  | { allowed: true }
+  | { refusal: "bill.payment_settled" | "bill.refund_in_progress" | "bill.advance_not_moved" };
+
+export function paymentMove(payment: {
+  advance: boolean;
+  tendered: boolean;
+  refunding: boolean;
+}): PaymentMove {
+  if (payment.advance) return { refusal: "bill.advance_not_moved" };
+  if (payment.tendered) return { refusal: "bill.payment_settled" };
+  if (payment.refunding) return { refusal: "bill.refund_in_progress" };
+  return { allowed: true };
+}

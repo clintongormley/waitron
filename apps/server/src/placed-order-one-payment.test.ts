@@ -87,7 +87,7 @@ function pay(id: string, cookie = venue.cookie) {
 }
 
 function snapshot() {
-  return venue.db.all(sql`
+  return venue.db.all<Record<string, number>>(sql`
     select
       (select count(*) from sales) as sales,
       (select count(*) from verifactu_records) as recordCount,
@@ -338,7 +338,7 @@ describe("giving back a part payment on a sent bill before its invoice", () => {
     expect(paymentsOf(id)).toMatchObject([{ state: "captured", saleId: issued[0]!.id }]);
   });
 
-  it("refuses the refund once the sent bill's invoice is issued, writing nothing", async () => {
+  it("refunds the cash part payment once the sent bill's invoice is issued, leaving the bill owing all of it and filing nothing", async () => {
     const id = await placed("uninvoiced");
     const paymentId = await partCash(id);
     await issueOrderInvoice(
@@ -354,16 +354,33 @@ describe("giving back a part payment on a sent bill before its invoice", () => {
     );
     expect(salesOf(id)).toHaveLength(1);
     expect(await statusOf(venue, id)).toBe("placed");
-    const before = snapshot();
+    const issued = salesOf(id);
+    const before = snapshot()!;
 
-    const refused = await refundOf(id, paymentId);
+    const refunded = await refundOf(id, paymentId);
 
-    expect(refused).toEqual({
-      status: 409,
-      json: { code: "working_order.not_open", params: { workingOrderId: id } },
+    expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    expect(refunded.json).toMatchObject({
+      refund: { paymentId, appliedAmount: "1.00", tipAmount: "0.00", state: "completed" },
+      balance: { status: "placed", total: "3.00", received: "0.00", outstanding: "3.00" },
     });
-    expect(snapshot()).toEqual(before);
-    expect(refundCount(paymentId)).toBe(0);
+    expect(
+      venue.db.all(
+        sql`select bill_payment_id as paymentId, tender_id as tenderId, method, applied_amount as applied, state
+            from refunds where bill_payment_id = ${paymentId}`,
+      ),
+    ).toEqual([{ paymentId, tenderId: null, method: "cash", applied: 100, state: "completed" }]);
+    expect(await statusOf(venue, id)).toBe("placed");
+    expect(salesOf(id)).toEqual(issued);
+    expect(tendersOf(id)).toEqual([]);
+    expect(snapshot()).toMatchObject({
+      sales: before.sales,
+      recordCount: before.recordCount,
+      tenders: before.tenders,
+      settlements: before.settlements,
+      billPayments: before.billPayments,
+      billRefunds: before.billRefunds! + 1,
+    });
   });
 
   it("refuses the refund while the sent bill records a card part payment still pending", async () => {

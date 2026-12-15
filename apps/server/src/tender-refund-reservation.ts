@@ -137,7 +137,7 @@ export async function allocateToCancels(
 }
 
 /** What a refund request is checked against on a repeat of its submission id. */
-function refundPrint(fields: {
+export function refundPrint(fields: {
   saleId: string;
   tenderId: string;
   appliedAmount: number;
@@ -336,6 +336,9 @@ export async function reserveTenderRefund(
   /** The correction `request.invoiceCorrection` names, as the caller read it in this transaction;
    * set only by server code, never from a request body. */
   correctionRead?: CorrectionRead,
+  /** O14: a refund of a settled bill's payment may leave the bill owing, so it is not held to what
+   * the sale could give back without a correction. */
+  { mayLeaveOwing = false }: { mayLeaveOwing?: boolean } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -505,7 +508,7 @@ export async function reserveTenderRefund(
     plain && cancellationIds === undefined ? await cancelsStillOwedBy(tx, saleId) : [];
   const unnamed =
     owedIds.length === 0 ? undefined : await allocateToCancels(tx, saleId, owedIds, appliedAmount);
-  if (plain)
+  if (plain && !mayLeaveOwing)
     await refuseBeyondPlainRoom(
       tx,
       cfg.nodeId,

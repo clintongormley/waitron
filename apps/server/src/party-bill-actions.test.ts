@@ -21,7 +21,7 @@ import { mergeBills, splitBill, transferItems } from "./testing/bill-action-fixt
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { fireGroup } from "./order-group-release.js";
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
-import { refundBillPayment } from "./bill-refunds.js";
+import { refundPayment } from "./bill-refunds.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { setOrderInvoiceChoice } from "./working-order-invoice.js";
@@ -199,7 +199,7 @@ async function refundInFull(billId: string, paymentId: string): Promise<void> {
   const session = await inTx(v, (tx) =>
     loginWithPin(tx, { deviceId, personId: adminId, pin: "1234" }),
   );
-  await refundBillPayment(
+  await refundPayment(
     { db: v.db, backend: v.backend, admission: testTradingAdmission(), cfg, clock: v.clock },
     cfg,
     billId,

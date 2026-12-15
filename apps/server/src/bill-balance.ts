@@ -1,11 +1,6 @@
 import {
   type Transaction,
-  refunds as refundRows,
-  tenders,
   billPayments,
-  invoiceCorrectionRefunds,
-  invoiceCorrections,
-  billAdvances,
   workingOrders,
   saleReissues,
   readVenueClock,
@@ -21,13 +16,14 @@ import {
   type Decimal,
   type SaleId,
   centsToDecimal,
-  rawCentsToDecimal,
   AppError,
   earlierBusinessDayCheck,
   subtractDecimal,
   sumDecimals,
+  addDecimal,
+  compareDecimal,
 } from "@waitron/shared";
-import { sql, and, eq, notExists } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
@@ -36,7 +32,7 @@ import {
   type PaymentRow,
   type RefundRow,
   type PaymentMoney,
-  readPaymentsAndRefunds,
+  readPaymentRows,
   advancesPaidBy,
   moneyOf,
   fundsOf,
@@ -44,6 +40,14 @@ import {
   tipsHeld,
 } from "./bill-payment-rows.js";
 import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
+import {
+  type PaymentMove,
+  type PaymentRefund,
+  closedBillMoney,
+  paymentMove,
+  refundsOfPayments,
+  tenderedPayments,
+} from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -55,7 +59,7 @@ import {
   type WaitingBookingPaymentView,
 } from "./booking-advance-waiting.js";
 
-/** Money given back from one bill payment before the invoice. */
+/** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
   method?: "cash";
   refusalReason?: RefundRefusalReason;
@@ -103,7 +107,14 @@ export interface BillPaymentView extends OutsideCardDetails {
   receivedAt: string | null;
   /** What a refund of it to its card and one in cash need; absent for a booking advance. */
   refundNeeds?: RefundNeeds;
+  /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
+  /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
+  refundable: { applied: Decimal; tip: Decimal };
+  /** What it can give back without the bill owing: its tip left, and its applied money left up to
+   * what the bill is overpaid. */
+  refundableWithoutOwing: Decimal;
+  move: PaymentMove;
 }
 
 export interface BillBalance {
@@ -120,15 +131,16 @@ export interface BillBalance {
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: Decimal;
-  /** The net applied of the received payments; on a settled bill, less the completed refunds of
-   * filed Correct invoices on its payments that paid no advance. */
+  /** The net applied of the received payments; on a settled bill, the total less what it owes
+   * ({@link closedBillMoney}), so a refund given back from a tender counts. */
   received: Decimal;
   /** The applied amount of the pending payments. */
   reserved: Decimal;
-  /** The total less received and reserved; zero once the bill is settled or abandoned. */
+  /** The total less received and reserved, negative when overpaid; zero once the bill is
+   * abandoned. */
   outstanding: Decimal;
-  /** The positive excess of received and reserved money over the total on an open or placed bill.
-   * Other bills have no excess. */
+  /** The positive excess of received and reserved money over the total; an abandoned bill has
+   * none. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
@@ -147,13 +159,13 @@ export interface WaitingSeats {
 }
 
 export function toRefundView(
-  refund: RefundRow,
+  refund: RefundRow | PaymentRefund,
   originalMethod?: BillPaymentMethod,
 ): BillRefundView {
   return {
     ...(originalMethod === "card" && refund.method === "cash" ? { method: "cash" } : {}),
     id: refund.id,
-    paymentId: refund.billPaymentId!,
+    paymentId: "paymentId" in refund ? refund.paymentId : refund.billPaymentId!,
     submissionId: refund.submissionId,
     appliedAmount: centsToDecimal(refund.appliedAmount),
     tipAmount: centsToDecimal(refund.tipAmount),
@@ -165,7 +177,7 @@ export function toRefundView(
 }
 function toView(
   payment: PaymentRow,
-  refunds: readonly RefundRow[],
+  refunds: readonly PaymentRefund[],
   card:
     | (Parameters<typeof outsideCardDetails>[0] & {
         provider: string;
@@ -180,7 +192,10 @@ function toView(
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
+  choices: { tendered: boolean; overpaid: Decimal },
 ): BillPaymentView {
+  const own = refunds.filter((refund) => refund.paymentId === payment.id);
+  const refundable = refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
@@ -221,44 +236,44 @@ function toView(
           refundNeeds: refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
         }
       : {}),
-    refunds: refunds
-      .filter((refund) => refund.billPaymentId === payment.id)
-      .map((refund) => toRefundView(refund, payment.method)),
+    refunds: own.map((refund) => toRefundView(refund, payment.method)),
+    refundable: { applied: money(refundable.applied), tip: money(refundable.tip) },
+    refundableWithoutOwing: money(
+      addDecimal(
+        refundable.tip,
+        compareDecimal(refundable.applied, choices.overpaid) < 0
+          ? refundable.applied
+          : choices.overpaid,
+      ),
+    ),
+    move: paymentMove({
+      advance: advance !== undefined,
+      tendered: choices.tendered,
+      refunding: own.some((refund) => refund.state === "pending"),
+    }),
   };
 }
-/** The applied money completed refunds of filed corrections gave back from the
- * tenders of the bill's payments that paid no advance; an advance's own are already out of what is
- * left of it. Until a correction files, and for a plain refund, the bill's total is as it was, so
- * those are left in. Filtered by the bill, so the values it binds do not grow with its payments. */
-async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): Promise<Decimal> {
-  const [row] = await tx
-    .select({ cents: sql<string>`cast(coalesce(sum(${refundRows.appliedAmount}), 0) as text)` })
-    // Pin the sale-key index because the box collects no planner statistics.
-    .from(sql`${refundRows} indexed by refunds_sale_submission_key`)
-    .innerJoin(
-      tenders,
-      and(eq(tenders.id, refundRows.tenderId), eq(refundRows.saleId, tenders.saleId)),
-    )
-    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
-    .innerJoin(invoiceCorrectionRefunds, eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id))
-    .innerJoin(
-      invoiceCorrections,
-      eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
-    )
-    .where(
-      and(
-        eq(billPayments.workingOrderId, workingOrderId),
-        notExists(
-          tx
-            .select({ id: billAdvances.id })
-            .from(billAdvances)
-            .where(eq(billAdvances.billPaymentId, billPayments.id)),
-        ),
-        eq(refundRows.state, "completed"),
-        eq(invoiceCorrections.state, "filed"),
+/** What is left to refund of a received payment: for an advance, what is left of it; for any other,
+ * its amount and tip less every refund of it that has not failed. */
+function refundableOf(
+  payment: PaymentRow,
+  own: readonly PaymentRefund[],
+  advance: PaymentMoney | undefined,
+): { applied: Decimal; tip: Decimal } {
+  if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
+  if (advance !== undefined) return { applied: advance.netApplied, tip: advance.netTip };
+  const held = own.filter((refund) => refund.state !== "failed");
+  const less = (amount: number, pick: (refund: PaymentRefund) => number) =>
+    centsToDecimal(
+      Math.max(
+        0,
+        held.reduce((left, refund) => left - pick(refund), amount),
       ),
     );
-  return rawCentsToDecimal(row!.cents);
+  return {
+    applied: less(payment.applied, (refund) => refund.appliedAmount),
+    tip: less(payment.tip, (refund) => refund.tipAmount),
+  };
 }
 /**
  * The bill's balance and its payments; `working_order.not_found` for an unknown bill. `total` is
@@ -285,7 +300,11 @@ export async function readBillBalance(
   if (order === undefined) {
     throw new AppError("working_order.not_found", { workingOrderId });
   }
-  const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
+  const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
+  const refunds = await refundsOfPayments(
+    tx,
+    rows.map((row) => row.id),
+  );
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
   const cards = await findPaymentsByBillPayments(
@@ -294,7 +313,20 @@ export async function readBillBalance(
   );
   const { meal, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const funds = fundsOf(workingOrderId, meal, held);
-  const outstanding = subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved);
+  const closed =
+    order.status === "settled"
+      ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)
+      : undefined;
+  const received =
+    closed === undefined
+      ? funds.received
+      : subtractDecimal(funds.total, centsToDecimal(closed.owed));
+  const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
+  const overpaid = order.status === "abandoned" ? ZERO : (overpaidBy(outstanding) ?? ZERO);
+  const tendered = await tenderedPayments(
+    tx,
+    rows.map((row) => row.id),
+  );
   const takenOff = await advancesTakenOff(
     tx,
     [...advances.payments.values()].map((advance) => advance.saleId),
@@ -346,17 +378,10 @@ export async function readBillBalance(
     status: order.status,
     ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
-    received: money(
-      order.status === "settled"
-        ? subtractDecimal(funds.received, await givenBackAfterSettling(tx, workingOrderId))
-        : funds.received,
-    ),
+    received: money(received),
     reserved: money(funds.reserved),
-    outstanding: order.status === "open" || order.status === "placed" ? money(outstanding) : ZERO,
-    overpaid:
-      order.status === "open" || order.status === "placed"
-        ? (overpaidBy(outstanding) ?? ZERO)
-        : ZERO,
+    outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
+    overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
     payments: held.map((payment) =>
       toView(
@@ -365,6 +390,7 @@ export async function readBillBalance(
         cards.get(payment.row.id),
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
+        { tendered: tendered.has(payment.row.id), overpaid },
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),

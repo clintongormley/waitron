@@ -181,6 +181,7 @@ export async function readTransactionReceipt(
   tx: Transaction,
   cfg: TradingContext,
   saleId: string,
+  settlement: { justSettled?: boolean } = {},
 ): Promise<TillSaleResult> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
@@ -225,7 +226,7 @@ export async function readTransactionReceipt(
     total,
     vatBreakdown,
     ...lines,
-    ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
+    ...(await readSalePayments(tx, sale, issued.settlementId !== null, settlement)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
 }

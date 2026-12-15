@@ -501,8 +501,9 @@ export async function layOutSaleReceipt(
   duplicate: boolean,
   printer: EscSetting,
   language: string | null,
+  settlement: { justSettled?: boolean } = {},
 ): Promise<Uint8Array> {
-  const ticket = await readTransactionReceipt(backend, tx, cfg, saleId);
+  const ticket = await readTransactionReceipt(backend, tx, cfg, saleId, settlement);
   return requireReceiptBytes(tx, cfg, ticket, saleId, duplicate, printer, language);
 }
 
@@ -761,15 +762,17 @@ export const RECEIPT_OUT_OF_DATE = "receipt.out_of_date";
 
 /**
  * Lays out again each original receipt of the order's sale that no printer has taken or tried,
- * a resend included, so it lists every payment taken before it prints. One that cannot be laid out again gives up
- * where it waits, keeping any invoice delivery waiting on it, so its bytes never print and a
- * resend lays it out again.
+ * a resend included, so it lists every payment taken before it prints. One that cannot be laid out
+ * again gives up where it waits, keeping any invoice delivery waiting on it, so its bytes never
+ * print and a resend lays it out again. `justSettled` when the sale was settled in this
+ * transaction, as `readReceiptPayments` takes it.
  */
 export async function refreshWaitingOriginals(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
+  settlement: { justSettled?: boolean } = {},
 ): Promise<void> {
   const waiting = await tx
     .select({
@@ -792,6 +795,7 @@ export async function refreshWaitingOriginals(
         false,
         job,
         job.pageLanguage,
+        settlement,
       );
       await tx
         .update(printJobs)

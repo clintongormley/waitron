@@ -147,7 +147,8 @@ useVenueDb({
 async function depart(partyId: string, body: Record<string, unknown>, cookie = supervisorCookie) {
   const bills = (await readBillsOfParties(venue.db, [partyId])).get(partyId)!;
   return send(venue.app, cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId: (bills.find(billOwes) ?? bills[0])?.workingOrderId,
+    billId: (bills.find((bill) => billOwes({ ...bill, settledOwing: false })) ?? bills[0])
+      ?.workingOrderId,
     ...body,
   });
 }

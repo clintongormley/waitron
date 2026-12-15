@@ -4827,7 +4827,7 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
   });
 });
 
-describe("a bill refund before the invoice (design §6)", () => {
+describe("a bill refund (design §6)", () => {
   it("gives the money back with a manager's PIN, recording who asked, who authorised it and the till", async () => {
     const billId = await bill120();
     const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
@@ -5253,19 +5253,25 @@ describe("a bill refund before the invoice (design §6)", () => {
     expect(await refundRows(paymentId)).toEqual([]);
   });
 
-  it("refuses a refund once the bill is invoiced", async () => {
+  it("refunds a payment once the bill is invoiced and settled through its tender, leaving the bill owing", async () => {
     const billId = await tabWith("Cake");
     const paymentId = paymentIdOf(await contribute(billId, "18.00"));
     expect(await statusOf(billId)).toBe("settled");
 
-    const refused = await refund(billId, paymentId, { appliedAmount: "5.00", tipAmount: "0.00" });
+    const given = await refund(billId, paymentId, { appliedAmount: "5.00", tipAmount: "0.00" });
 
-    expect(refused.status).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "working_order.not_open",
-      params: { workingOrderId: billId },
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.json).toMatchObject({
+      refund: { paymentId, state: "completed", appliedAmount: "5.00" },
+      balance: { status: "settled", outstanding: "5.00" },
     });
     expect(await refundRows(paymentId)).toEqual([]);
+    expect(
+      await inTx(async (tx) =>
+        tx.all(sql`select r.applied_amount as applied from refunds r
+          join tenders t on t.id = r.tender_id where t.bill_payment_id = ${paymentId}`),
+      ),
+    ).toEqual([{ applied: 500 }]);
   });
 
   it("answers a payment the bill does not have as not found", async () => {

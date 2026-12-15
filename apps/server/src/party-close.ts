@@ -14,6 +14,7 @@ import { inArray, eq, and, isNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyBillIds, requireBillEditors } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type BillEditExpected, discardPartyDrafts } from "./order-drafts.js";
@@ -60,7 +61,8 @@ export async function finishTable(
   await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
 
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
-  if (bills.some(billOwes)) {
+  // Its one caller, `finish`, has refused a settled bill that owes in this transaction already.
+  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false }))) {
     throw new AppError("party.bill_outstanding", { partyId });
   }
   const empty = bills.filter((bill) => bill.status === "open").map((bill) => bill.id);
@@ -185,14 +187,38 @@ export async function readFamilyBills(
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);
 }
-/** A bill that still blocks finishing service; recorded debts are collected separately. */
+/** {@link readFamilyBills}, and whether any of them still owes ({@link billOwes}): a settled bill
+ * not left unpaid owes what a refund left it owing. A settled bill's money is read only when no
+ * other bill owes, and never for `paidInFull`, a bill just settled by its payments. */
+export async function readFamilyOwing(
+  tx: Transaction,
+  family: readonly string[],
+  paidInFull?: string,
+): Promise<{ bills: Awaited<ReturnType<typeof readFamilyBills>>; owes: boolean }> {
+  const bills = await readFamilyBills(tx, family);
+  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false })))
+    return { bills, owes: true };
+  const money = await closedBillMoney(
+    tx,
+    bills
+      .filter((bill) => bill.status === "settled" && !bill.leftUnpaid && bill.id !== paidInFull)
+      .map((bill) => bill.id),
+  );
+  return { bills, owes: [...money.values()].some(({ owed }) => owed > 0) };
+}
+/** A bill that still blocks finishing service; recorded debts are collected separately.
+ * `settledOwing` is whether a settled bill still owes, as {@link readFamilyOwing} reads it. */
 export function billOwes(bill: {
   status: PartyBill["status"];
   lines: number;
   leftUnpaid?: boolean;
+  settledOwing: boolean;
 }): boolean {
   return (
-    !bill.leftUnpaid && (bill.status === "placed" || (bill.status === "open" && bill.lines > 0))
+    !bill.leftUnpaid &&
+    (bill.status === "placed" ||
+      (bill.status === "open" && bill.lines > 0) ||
+      (bill.status === "settled" && bill.settledOwing))
   );
 }
 /** The table is ready for the next party. Clearing a table that does not need it is not refused. */

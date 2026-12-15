@@ -45,7 +45,7 @@ import { invalid } from "./bill-allocation.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
-import { billOwes, finishTable, readFamilyBills, requirePartyClosingEdits } from "./party-close.js";
+import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
@@ -353,8 +353,8 @@ async function readFinishState(tx: Transaction, args: FinishStateArgs) {
   const revision = await partyRevision(tx, args.partyId);
   if (revision !== args.expectedPartyRevision)
     throw new AppError("party.out_of_date", { partyId: args.partyId, revision });
-  const bills = await readFamilyBills(tx, await partyFamily(tx, args.partyId));
-  if (bills.some(billOwes)) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
+  const { bills, owes } = await readFamilyOwing(tx, await partyFamily(tx, args.partyId));
+  if (owes) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
   await requirePartyClosingEdits(tx, args.partyId, args.operatorId, args.expectedEdits);
   const rows = await tx
     .select({

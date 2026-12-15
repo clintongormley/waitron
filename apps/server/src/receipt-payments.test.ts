@@ -2,7 +2,8 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it, vi } from "vitest";
 import {
   refunds as refundTable,
   billPayments,
@@ -10,6 +11,7 @@ import {
   saleSettlements,
   sales,
   taxpayer,
+  tenders,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -25,7 +27,10 @@ import { readBillEditState } from "./bill-editing.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { endMeal } from "./meal-end.js";
 import { readReceiptPayments } from "./receipt-payments.js";
+import { formatReceipt } from "./receipt-ticket.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   inTx,
@@ -42,6 +47,7 @@ import { markServed } from "./working-order-serving.js";
 import "./errors.js";
 
 let venue: BillVenue;
+const { pay, refund, settledCardBill } = settledBillSteps(() => venue);
 
 useVenueDb({
   resetPerTest: false,
@@ -417,6 +423,47 @@ it("a settled sale owes nothing", async () => {
   });
 });
 
+it("a settled sale whose tender later gave money back owes what went back", async () => {
+  const billId = await tabWith(venue, "Seafood rice", "Steak");
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "60.00",
+      method: "cash",
+      tendered: "60.00",
+      applied: "60.00",
+      tip: "0.00",
+    },
+  );
+  expect(answer.status, JSON.stringify(answer)).toBe(200);
+  const saleId = await saleOf(billId);
+  await inTx(venue, async (tx) => {
+    const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
+    await tx.insert(refundTable).values({
+      saleId,
+      tenderId: tender!.id,
+      ...billRefundFields(tx, venue.cfg.nodeId, tender!.billPaymentId!),
+      submissionId: randomUUID(),
+      fingerprint: "f",
+      appliedAmount: 1000,
+      reason: "error",
+      authorizedBy: venue.operatorId,
+      requestedBy: venue.operatorId,
+      source: venue.cfg.origin.source,
+      deviceId: venue.cfg.origin.deviceId,
+      state: "completed",
+      completedAt: new Date().toISOString(),
+    });
+  });
+
+  expect(await read(saleId, billId)).toMatchObject({ owed: "10.00" });
+});
+
 it("a deferred close owes nothing", async () => {
   const billId = await tabWith(venue, "Seafood rice", "Steak");
   await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
@@ -477,4 +524,143 @@ it("a replacement of a paid ticket owes nothing", async () => {
   expect(receipt.invoiceType).toMatch(/^R[45]$/);
   expect(receipt.owed).toBeUndefined();
   expect(await read(replacement, null)).toEqual({});
+});
+
+describe("a settled bill's receipt lists its payments as they stand", () => {
+  /** The rows of `billId`'s receipt, printed on 80 mm, below its last rule: its payments. */
+  async function printedPayments(billId: string): Promise<string[]> {
+    const saleId = await saleOf(billId);
+    const result = await inTx(venue, (tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+    );
+    const paper = printedLines(
+      formatReceipt({
+        result,
+        issuer: { venueName: "Deli Test SL", nif: "B12345678" },
+        receipt: {},
+        invoiceLocale: "en-GB",
+        printer: { paperWidth: "80mm", resolution: "203dpi" },
+      }),
+    ).map((line) => line.trim().replace(/\s+/g, " "));
+    const lastRule = paper.map((line) => /^-+$/.test(line)).lastIndexOf(true);
+    return paper.slice(lastRule + 1).filter(Boolean);
+  }
+
+  it("lists €10 refunded to a €30 card after closing under that card, and what the bill then owes", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [
+        expect.objectContaining({
+          method: "card",
+          amount: "20.00",
+          tip: "0.00",
+          refunds: [{ method: "card", amount: "10.00", tip: "0.00" }],
+        }),
+      ],
+      owed: "10.00",
+    });
+    expect(await printedPayments(tabId)).toEqual([
+      "Card €30.00",
+      "Refund -€10.00",
+      "Remaining €10.00",
+    ]);
+  });
+
+  it("lists €10 taken in cash on the settled bill as its own payment, after the refunded card", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    await pay(tabId, "cash", "10.00");
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [
+        expect.objectContaining({
+          method: "card",
+          amount: "20.00",
+          refunds: [{ method: "card", amount: "10.00", tip: "0.00" }],
+        }),
+        {
+          method: "cash",
+          amount: "10.00",
+          tip: "0.00",
+          tendered: "10.00",
+          change: "0.00",
+          refunds: [],
+        },
+      ],
+    });
+    expect(await printedPayments(tabId)).toEqual(["Card €30.00", "Refund -€10.00", "Cash €10.00"]);
+  });
+
+  it("lists €4 given back from that cash under it, and what the bill then owes", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    const cashId = await pay(tabId, "cash", "10.00");
+    expect((await refund(tabId, cashId, "4.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toMatchObject({
+      payments: [
+        { method: "card", amount: "20.00" },
+        { method: "cash", amount: "6.00", refunds: [{ method: "cash", amount: "4.00" }] },
+      ],
+      owed: "4.00",
+    });
+  });
+
+  it("leaves off a refund the card provider failed", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+
+    expect(await read(await saleOf(tabId), tabId)).toEqual({
+      payments: [expect.objectContaining({ method: "card", amount: "30.00", refunds: [] })],
+    });
+  });
+
+  it.each([
+    { bill: "unprinted", method: "cash" },
+    { bill: "unprinted", method: "card" },
+    { bill: "printed", method: "cash" },
+    { bill: "printed", method: "card" },
+  ] as const)(
+    "settling a bill ($bill) paid by $method reads no refunds of its brand-new tenders, nor what it owes",
+    async ({ bill, method }) => {
+      const tabId =
+        bill === "printed"
+          ? (await printedBill()).billId
+          : (await seatedWith(venue, "Seafood rice", "Steak")).tabId;
+      const texts: string[] = [];
+      const prepare = DatabaseSync.prototype.prepare;
+      const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+        this: DatabaseSync,
+        text,
+      ) {
+        texts.push(text);
+        return prepare.call(this, text);
+      });
+      try {
+        await pay(tabId, method, "60.00");
+      } finally {
+        spy.mockRestore();
+      }
+
+      const saleId = brandSaleId(await saleOf(tabId));
+      expect(await read(saleId, tabId)).toEqual({
+        payments: [expect.objectContaining({ method, amount: "60.00", refunds: [] })],
+      });
+      expect(
+        await inTx(venue, (tx) =>
+          readReceiptPayments(tx, saleId, tabId, true, { justSettled: true }),
+        ),
+      ).toEqual(await read(saleId, tabId));
+      expect(texts.some((text) => text.includes('"refunds"."tender_id" is not null'))).toBe(false);
+      // One: the payment's answer reads the settled bill's balance.
+      expect(texts.filter((text) => text.includes(" as owed"))).toHaveLength(1);
+      expect(
+        texts.some((text) => text.includes('insert into "tenders"')),
+        "the settlement was captured",
+      ).toBe(true);
+    },
+  );
 });

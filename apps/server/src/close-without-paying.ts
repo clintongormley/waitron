@@ -357,7 +357,8 @@ export async function prepareCloseWithoutPaying(
       ? [await readCounterBill(tx, billId)]
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  if (!billOwes(bill) || (await isCancelled(tx, billId)))
+  // A settled bill that owes is paid or recorded unpaid, never closed without paying.
+  if (!billOwes({ ...bill, settledOwing: false }) || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   if (partyId !== null) await requireOpenParty(tx, partyId);
   const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);
