@@ -31,6 +31,9 @@ export const paymentsScreenStyles = css`
   .error {
     color: var(--wt-color-danger);
   }
+  .load-error {
+    margin-block-end: var(--wt-space-3);
+  }
   .stuck-section {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
