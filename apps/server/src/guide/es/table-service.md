@@ -1360,8 +1360,9 @@ pregunta **Cómo se vende**: **Para tomar aquí**, **Para llevar** o **Se elige 
 un pedido de mostrador; un pedido en mesa empieza para tomar aquí. Los pedidos ya abiertos siguen
 como estaban cuando cambias esto.
 
-En la caja, toca **Para tomar aquí** o **Para llevar** sobre el pedido antes de enviarlo a cocina
-o de cobrarlo; después, el pedido se queda como está.
+En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Cobrar**, incluso
+si solo sirves una bebida. Si envías el pedido primero, elige cuando la caja te lo pregunte al
+pulsar **Enviar**. En una mesa, elige sobre el pedido antes de enviarlo o cobrarlo.
 Una cuenta se queda como está cuando pasa a otra mesa o departamento, así que cobra lo que se lleven
 de una comida tomada aquí en una cuenta para llevar aparte.
 

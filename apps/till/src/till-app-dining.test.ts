@@ -104,6 +104,7 @@ describe("the counter's way of selling (A1522)", () => {
       resolve: vi.fn(),
     });
     await flush(el);
+    expect(el.shadowRoot!.querySelector("till-late-send-dialog")).not.toBeNull();
     const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
     const choices = sheet.querySelectorAll("wt-choice-tile");
     expect([...choices].map((tile) => tile.label)).toEqual(["Eat here", "Take away"]);
@@ -135,18 +136,29 @@ describe("the counter's way of selling (A1522)", () => {
     ],
   });
 
-  it("Take away on a draft sends nothing until the sale, whose body carries takeaway", async () => {
-    const { el, api, counter } = await counterApp();
-    counter().store.addProduct(cola, "1");
-    await flush(el);
+  it.each([false, true])(
+    "Take away on a draft reaches the sale (needs preparation: %s)",
+    async (needsPreparation) => {
+      const { el, api, counter } = await counterApp({
+        askSaleDeadEnds: vi.fn().mockResolvedValue({
+          sends: needsPreparation,
+          needsPreparation,
+          numbered: true,
+          deadEnds: [],
+          stations: [],
+        }),
+      });
+      counter().store.addProduct(cola, "1");
+      await flush(el);
 
-    await takeAway(el, counter());
+      await takeAway(el, counter());
 
-    expect(api.switchDining).not.toHaveBeenCalled();
-    expect(counter().store.dining).toBe("takeaway");
-    await payCash(el, counter());
-    expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe("takeaway");
-  });
+      expect(api.switchDining).not.toHaveBeenCalled();
+      expect(counter().store.dining).toBe("takeaway");
+      await payCash(el, counter());
+      expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe("takeaway");
+    },
+  );
 
   it("Take away on a saved order switches it on the server and shows the way it now sells without reading prices again", async () => {
     const { el, api, counter } = await counterApp({

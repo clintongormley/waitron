@@ -50,7 +50,7 @@ export async function checkCounterOrder(
             options.removeMarked,
           );
         const dining =
-          needsPreparation &&
+          (step === "pay" || needsPreparation) &&
           !round &&
           diningShown(
             store.dining,

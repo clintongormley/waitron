@@ -77,6 +77,9 @@ The session's answers, in order:
   for the order (§5); nothing is added to an order already paid on a paid-first counter (§4.2); and a
   ready order not yet paid offers only Pay (§3, §6).
 
+On 15 December 2026 the owner replaced answer 1a for dining with "Always ask before Pay"
+(Lane F, watcher relay at 11:00). See §5.
+
 ## 1. Two kinds of counter
 
 Everything below depends on the counter's **paid when** setting (`departments.paid_when`, zone
@@ -242,12 +245,11 @@ rows', no divider under the last row, nothing in the header the rows say).
 ## 5. The one check, at Pay or at Send
 
 Board 3 frames 6 and 7, board 6 frames 12 and 13. A Counter's order leaves the person at **Pay** on a
-paid-first counter and at **Send** on a paid-afterwards counter. That moment carries A1984 §5's one
-check, **only when the order sends something to a preparation station** (owner, answer 1a): the
-orders that will appear in Preparing, which are the ones that get a kitchen ticket
-(`apps/server/src/working-order-counter.ts:576-584` lists a paid order only when it has one). A drink
-poured on the spot goes straight to the pay screen with no questions. The check is a single sheet
-with up to four parts, each only when it applies:
+paid-first counter and at **Send** on a paid-afterwards counter. Use one sheet for all the questions that apply.
+On a counter where the till can choose, ask **Eat here or take away?** before Pay even for
+a drink poured on the spot. A counter set to one way skips that question. An order with
+nothing to prepare needs no collection name or allergy check. If nothing applies, go
+straight to payment or send the order.
 
 1. **Name for collection**, a text field, only on a counter **without numbered tickets**. It is
    required (owner: "if we don't then we need a name, and it needs to be part of the flow"). The name

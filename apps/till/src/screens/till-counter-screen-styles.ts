@@ -45,6 +45,7 @@ export const counterScreenStyles = [
       padding: 0 var(--wt-screen-edge, 0px);
     }
 
+    :host([data-live-ticket]:not([wide])),
     :host([data-counter-floor]) {
       padding-inline: 0;
     }

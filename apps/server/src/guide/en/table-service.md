@@ -1286,8 +1286,9 @@ asks **How it sells**: **Eaten in**, **Taken away** or **Chosen on the till**. W
 till**, staff choose for each order, and **Starts as** sets how a counter order begins; a table
 order starts eaten here. Orders already open keep their way when you change this.
 
-On the till, tap **Eat here** or **Take away** above the order before you send it to the kitchen
-or take a payment; after that the order keeps its way.
+At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for
+a drink you pour yourself. If you send the order first, choose when prompted at **Send**.
+At a table, choose above the order before you send it or take payment.
 A bill keeps its way when it moves to another table or department, so ring up anything to take away
 from a meal eaten here on a takeaway bill of its own.
 

@@ -329,6 +329,10 @@ for (const width of [390, 1280])
         theme,
       );
       const panel = el.shadowRoot!.querySelector<HTMLElement>(".basket-cell")!;
+      if (width === 390) {
+        host.style.setProperty("--wt-screen-edge", "8px");
+        expect(panel.getBoundingClientRect().width).toBe(el.getBoundingClientRect().width);
+      }
       const reference = document.createElement("div");
       reference.style.background = "var(--wt-color-surface)";
       host.append(reference);
