@@ -1,7 +1,13 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AllergyDish, PartyAllergyRead } from "@waitron/module";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget, measured } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  measured,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { allergyPictureWords } from "../i18n/allergy-picture-words.fixture.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
@@ -58,6 +64,7 @@ for (const width of [390, 1024])
     for (const locale of ["en", "es"] as const) {
       const words = allergyPictureWords[locale];
       it(`allergy question, guests, kinds, error and ticking accessible in ${locale}/${theme}/${width}`, async () => {
+        if (width === 390) await usePhoneFont();
         await page.viewport(width, 900);
         setLocale(locale);
         const gluten = { kinds: ["wheat" as const] };
@@ -174,6 +181,7 @@ for (const width of [390, 1024])
         await capture(el, `later-send-${locale}-${theme}-${width}`);
       });
       it(`allergy editor, deletion confirmation and empty answer accessible in ${locale}/${theme}/${width}`, async () => {
+        if (width === 390) await usePhoneFont();
         await page.viewport(width, 900);
         setLocale(locale);
         const view: PartyAllergyRead = {

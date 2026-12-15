@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { WtButton, WtChoiceTile, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
-import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  measured,
+  mountWidget,
+  pageAt,
+  resetPage,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -489,6 +496,7 @@ describe("A669 allergy dialog", () => {
   ] as const)(
     "keeps allergen words and marks inside their pills at %i px, %i percent text, %s",
     async (width, scale, locale, columns) => {
+      if (width === 390) await usePhoneFont();
       await pageAt(width, 844, scale);
       onTestFinished(resetPage);
       setLocale(locale);

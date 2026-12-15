@@ -4,7 +4,7 @@ import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
 import { allergenLabel, type ProductAllergens } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 
 export const allergyStepStyles = css`
@@ -148,7 +148,7 @@ export function allergenList(allergens: ProductAllergens, codes = Object.keys(al
 }
 
 function dishLabel(dish: AllergyDish) {
-  return `${quantityText(dish.quantity)} × ${dish.name}`;
+  return dishQuantityText(dish.name, dish.quantity);
 }
 
 function containsList(allergens: ProductAllergens, codes: string[]) {
@@ -190,7 +190,7 @@ export function allergyDishChoice(
     ><div slot="detail">
       ${marks(dish.allergens)}
       ${dish.sentAt ? html`<p data-sent>${fill(t("allergy.sent"), { time: clockTime(Date.parse(dish.sentAt)) })}</p>` : nothing}
-      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${marks(extra.allergens)}</p>`)}
+      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${dishQuantityText(extra.name, extra.quantity)} ${marks(extra.allergens)}</p>`)}
       ${warning ? html`<strong class="contains">${containsList(warning.allergens, warning.codes)}</strong>` : nothing}
     </div></wt-choice-tile
   >`;
