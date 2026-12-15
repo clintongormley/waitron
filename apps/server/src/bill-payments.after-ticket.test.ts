@@ -77,18 +77,26 @@ async function printed(...names: string[]) {
 }
 
 describe("a printed bill", () => {
-  it("a bill reopened in place takes no payment", async () => {
+  it("a bill reopened in place takes a cash payment as received, tendering and filing nothing", async () => {
     const bill = await printed("Red wine bottle");
     const reopened = await reopenInPlace(venue, bill.tabId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
 
     const paid = await payInCash(bill.tabId, "5.00");
 
-    expect({ status: paid.status, code: paid.json.code }).toEqual({
-      status: 409,
-      code: "bill.reopened",
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json).toMatchObject({
+      outcome: "received",
+      balance: { status: "open", total: "30.00", received: "5.00", outstanding: "25.00" },
     });
-    expect(await paymentRows(venue, bill.tabId)).toEqual([]);
+    expect(
+      (await paymentRows(venue, bill.tabId)).map(({ method, state, applied }) => ({
+        method,
+        state,
+        applied,
+      })),
+    ).toEqual([{ method: "cash", state: "received", applied: 500 }]);
+    expect(await tendersOfBill(venue, bill.tabId)).toEqual([]);
     expect(await salesOf(bill.tabId)).toEqual([{ id: bill.saleId, total: 3000, settledAt: null }]);
     expect(fiscalRecordCount(venue, bill.tabId)).toBe(1);
   });

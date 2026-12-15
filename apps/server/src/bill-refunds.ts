@@ -16,7 +16,8 @@ import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
@@ -351,7 +352,6 @@ export async function refundPayment(
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
-        await refuseReopenedBills(tx, [workingOrderId]);
         if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
           throw invalid("cashInstead");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
@@ -369,11 +369,13 @@ export async function refundPayment(
           const excess =
             status === "settled"
               ? overpaidOf(await readBillBalance(tx, workingOrderId, { now: reading.instant }))
-              : ((await excessOnIssuedSale(
-                  tx,
-                  workingOrderId,
-                  await isCancelled(tx, workingOrderId),
-                )) ?? (await readBillExcess(tx, workingOrderId)).excess);
+              : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
+                ? await reopenedOverpaid(tx, workingOrderId)
+                : ((await excessOnIssuedSale(
+                    tx,
+                    workingOrderId,
+                    await isCancelled(tx, workingOrderId),
+                  )) ?? (await readBillExcess(tx, workingOrderId)).excess);
           if (excess === undefined || applied > decimalToCents(excess))
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,

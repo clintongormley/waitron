@@ -1,6 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { tenders, unpaidDepartures } from "@waitron/db";
+import { readBillEditState } from "../bill-editing.js";
+import { REASONS } from "./adjustment-venue.js";
+import { reasonIdOf } from "./cancel-line.js";
+import { billRevisionOf, dishesOf, reopenInPlace } from "./split-after-print-fixture.js";
 import {
   inTx,
   partyRevisionOf,
@@ -55,6 +60,40 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     return { ...party, cardA, cardB };
   }
 
+  /** A €60.00 table bill (Octopus, Croquettes, Red wine bottle) paid by two €30.00 cards, A then
+   * B, settled. */
+  async function settledSixtyTwoCards() {
+    const party = await seatedWith(venueOf(), "Octopus", "Croquettes", "Red wine bottle");
+    const cardA = await pay(party.tabId, "card", "30.00");
+    const cardB = await pay(party.tabId, "card", "30.00");
+    expect(await statusOf(venueOf(), party.tabId)).toBe("settled");
+    return { ...party, cardA, cardB };
+  }
+
+  /** Takes `amount` off the bill's dish `name` through the till's discount route; the answer. */
+  async function discountDish(billId: string, name: string, amount: string) {
+    const venue = venueOf();
+    const dish = (await dishesOf(venue, billId)).find((row) => row.name === name)!;
+    return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+      submissionId: randomUUID(),
+      expectedRevision: await billRevisionOf(venue, billId),
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      lineId: dish.id,
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house)),
+      action: "discount_amount",
+      amount,
+      note: null,
+    });
+  }
+
+  /** Reopens the settled bill in place and takes €9.50 off its Octopus. */
+  async function reopenedWithDiscount(billId: string) {
+    const reopened = await reopenInPlace(venueOf(), billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const discounted = await discountDish(billId, "Octopus", "9.50");
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+  }
+
   /** A settled €30.00 card bill a €10.00 refund left owing €10.00. */
   async function owingTen() {
     const bill = await settledCardBill();
@@ -107,6 +146,9 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     refund,
     settledCardBill,
     settledTwoCardBill,
+    settledSixtyTwoCards,
+    discountDish,
+    reopenedWithDiscount,
     owingTen,
     tenderOf,
     leaveUnpaid,

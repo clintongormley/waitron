@@ -27,7 +27,8 @@ import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { correctionsCents } from "./sale-due.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -99,7 +100,6 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
-  await refuseReopenedBills(tx, [workingOrderId]);
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
     await refuseRefundInProgress(tx, [workingOrderId]);
@@ -111,7 +111,9 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, total, held, advances } = await readBillExcess(tx, workingOrderId);
-  const excess = issuedExtra ?? billExtra;
+  const excess = (await isReopenedIn(tx, null, workingOrderId))
+    ? await reopenedOverpaid(tx, workingOrderId)
+    : (issuedExtra ?? billExtra);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });

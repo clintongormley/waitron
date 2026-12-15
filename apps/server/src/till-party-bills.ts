@@ -3,7 +3,11 @@ import { withUnsentAmounts } from "./bill-unsent-amounts.js";
 import { bookingPaymentWaitsAtParty } from "./booking-advance-waiting.js";
 import type { Logger } from "./logger.js";
 import { readPartyBills, type PartyBill } from "./parties.js";
-import { readPartyBillReopen, type PartyBillReopen } from "./party-bill-reopen.js";
+import {
+  readPartyBillReopen,
+  withReopenedMoney,
+  type PartyBillReopen,
+} from "./party-bill-reopen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -31,7 +35,15 @@ export async function readTillPartyBills(
     deps.clock,
     read.map((bill) => bill.workingOrderId),
   );
-  return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) => ({
+  const reopened = new Set(
+    [...reopen].filter(([, bill]) => bill.reopened).map(([billId]) => billId),
+  );
+  const priced = await withReopenedMoney(
+    tx,
+    await withUnsentAmounts(tx, cfg, log, partyId, read),
+    reopened,
+  );
+  return priced.map((bill) => ({
     ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
     ...reopen.get(bill.workingOrderId)!,
   }));

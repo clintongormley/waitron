@@ -7,6 +7,7 @@ import {
   workingOrders,
   billPayments,
   refunds,
+  tenders,
   products,
   lineServiceCancellations,
   orderGroups,
@@ -237,8 +238,8 @@ export async function requireEditableOrder(
 }
 /**
  * Refuse `bill.refund_in_progress` while a card refund of any of these bills is pending (bill
- * payments design §5.2, §6b): until its outcome is known, the money the bill has received is not
- * known either.
+ * payments design §5.2, §6b), one given back through the tender a payment became included: until
+ * its outcome is known, the money the bill has received is not known either.
  */
 export async function refuseRefundInProgress(
   tx: Transaction,
@@ -251,8 +252,24 @@ export async function refuseRefundInProgress(
     .where(and(inArray(billPayments.workingOrderId, [...orderIds]), eq(refunds.state, "pending")))
     .orderBy(billPayments.workingOrderId)
     .limit(1);
-  if (pending !== undefined) {
-    throw new AppError("bill.refund_in_progress", { workingOrderId: pending.workingOrderId });
+  const [throughTender] =
+    pending === undefined
+      ? await tx
+          .select({ workingOrderId: billPayments.workingOrderId })
+          .from(billPayments)
+          .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
+          .innerJoin(
+            refunds,
+            and(eq(refunds.saleId, tenders.saleId), eq(refunds.tenderId, tenders.id)),
+          )
+          .where(
+            and(inArray(billPayments.workingOrderId, [...orderIds]), eq(refunds.state, "pending")),
+          )
+          .orderBy(billPayments.workingOrderId)
+          .limit(1)
+      : [pending];
+  if (throughTender !== undefined) {
+    throw new AppError("bill.refund_in_progress", { workingOrderId: throughTender.workingOrderId });
   }
 }
 /**

@@ -8,6 +8,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { reopenedChainIds } from "./reopened-bills.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
@@ -148,7 +149,8 @@ interface PayableBill {
   receiptLocale: string | null;
   held?: HeldMoney;
   invoiced?: true;
-  /** A settled bill's cents still to pay (frame 8): money taken on it is received, never tendered. */
+  /** A settled or reopened bill's cents still to pay (frame 8), none or less when it owes nothing:
+   * money taken on it is received, never tendered. */
   owed?: number;
 }
 
@@ -174,8 +176,11 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") {
-    if (reopened) throw new AppError("bill.reopened", { workingOrderId });
-    return { ...order, status: "open" };
+    if (!reopened) return { ...order, status: "open" };
+    // The database refuses a tender on a reopened bill's sale, so its payment stays received.
+    const money = (await reopenedBillMoney(tx, [workingOrderId])).get(workingOrderId);
+    const held = await readHeld(tx, [workingOrderId]);
+    return { ...order, status: "open", held, invoiced: true, owed: money?.owed ?? 0 };
   }
   if (owed !== undefined) {
     const held = await readHeld(tx, [workingOrderId]);

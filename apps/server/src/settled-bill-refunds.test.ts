@@ -50,6 +50,8 @@ const {
   refund,
   settledCardBill,
   settledTwoCardBill,
+  settledSixtyTwoCards,
+  reopenedWithDiscount,
   owingTen,
   leaveUnpaid,
   tenderOf,
@@ -157,15 +159,81 @@ describe("a refund of a payment on a settled bill", () => {
     });
   });
 
-  it("refuses a refund on a reopened bill", async () => {
+  it("gives €10 back to the card through its tender on a reopened bill, filing nothing", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    const filed = fiscalRecordCount(venue);
 
     const answer = await refund(tabId, cardId, "10.00");
 
-    expect(answer.status).toBe(409);
-    expect(answer.json.code).toBe("bill.reopened");
-    expect(tenderRefundsOf(tabId)).toEqual([]);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      refund: { paymentId: cardId, state: "completed", appliedAmount: "10.00" },
+      balance: { status: "open", outstanding: "10.00", overpaid: "0.00" },
+    });
+    expect(tenderRefundsOf(tabId)).toEqual([
+      expect.objectContaining({
+        tender_id: (await tenderOf(cardId)).id,
+        bill_payment_id: null,
+        applied_amount: 1000,
+      }),
+    ]);
+    expect(fiscalRecordCount(venue)).toBe(filed);
+  });
+});
+
+describe("a refund of what a reopened bill was overpaid", () => {
+  it("gives the €9.50 a €30 card bill reopened with a €9.50 discount was overpaid back to the card", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    const capture = await inTx(venue, (tx) => findPaymentByBillPayment(tx, cardId));
+
+    const answer = await refund(tabId, cardId, "9.50", { overpaid: true });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      refund: { paymentId: cardId, state: "completed", appliedAmount: "9.50" },
+      balance: { status: "open", total: "20.50", outstanding: "0.00", overpaid: "0.00" },
+    });
+    const rows = tenderRefundsOf(tabId);
+    expect(rows).toEqual([
+      expect.objectContaining({ tender_id: (await tenderOf(cardId)).id, applied_amount: 950 }),
+    ]);
+    expect(venue.card.refundCalls.filter((call) => call.refundId === rows[0]!.id)).toEqual([
+      expect.objectContaining({ processorRef: capture!.paymentRef, amount: "9.50" }),
+    ]);
+  });
+
+  it("refuses the same €9.50 to card B while card A's is pending, then as changed once A's completes", async () => {
+    const { tabId, cardA, cardB } = await settledSixtyTwoCards();
+    await reopenedWithDiscount(tabId);
+    const submissionId = randomUUID();
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    expect(await refund(tabId, cardA, "9.50", { overpaid: true, submissionId })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "pending" } },
+    });
+
+    expect(await refund(tabId, cardB, "9.50", { overpaid: true })).toEqual({
+      status: 409,
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
+    });
+
+    venue.card.scriptNextRefund({ made: "completed", answer: "made" });
+    expect(await refund(tabId, cardA, "9.50", { overpaid: true, submissionId })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" } },
+    });
+    expect(await refund(tabId, cardB, "9.50", { overpaid: true })).toEqual({
+      status: 409,
+      json: {
+        code: "bill.overpaid_changed",
+        params: { workingOrderId: tabId, overpaid: "0.00" },
+      },
+    });
+    expect(tenderRefundsOf(tabId)).toEqual([
+      expect.objectContaining({ tender_id: (await tenderOf(cardA)).id, applied_amount: 950 }),
+    ]);
   });
 });
 
