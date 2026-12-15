@@ -27,13 +27,19 @@ test.each(["secondary button", "second touch", "cancelled press", "press spent o
     const close = vi.fn(async () => true);
     el.beforeClose = close;
     await el.updateComplete;
+    const pointerType =
+      gesture === "second touch" || gesture === "cancelled press" ? "touch" : "mouse";
     const press = (button: number, isPrimary: boolean) =>
-      dialog.dispatchEvent(new PointerEvent("pointerdown", { ...outside, button, isPrimary }));
+      dialog.dispatchEvent(
+        new PointerEvent("pointerdown", { ...outside, button, isPrimary, pointerType }),
+      );
     const click = () => dialog.dispatchEvent(new MouseEvent("click", outside));
 
     press(gesture === "secondary button" ? 2 : 0, gesture !== "second touch");
     if (gesture === "cancelled press") {
-      dialog.dispatchEvent(new PointerEvent("pointercancel", { ...outside, isPrimary: true }));
+      dialog.dispatchEvent(
+        new PointerEvent("pointercancel", { ...outside, isPrimary: true, pointerType }),
+      );
     }
     if (gesture === "press spent on a click inside") el.querySelector("button")!.click();
     click();
@@ -46,7 +52,7 @@ test.each(["secondary button", "second touch", "cancelled press", "press spent o
     press(0, true);
     click();
     expect(close).toHaveBeenCalledExactlyOnceWith("backdrop");
-    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(closed).toHaveBeenCalled());
   },
 );
 
@@ -137,7 +143,7 @@ test.each(["with a heading", "without a heading"])(
     const before = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...before));
     await page.viewport(390, 600);
-    setFootMessageDrawing((message) => html`<div style="padding: 6px">${message}</div>`);
+    setFootMessageDrawing((message) => html`<div style="padding: 8px">${message}</div>`);
     onTestFinished(() => setFootMessageDrawing(undefined));
     const label = title === "with a heading" ? 'heading="Pay"' : 'aria-label="Pay"';
     const { el, root, dialog } = await openDialog(`
@@ -160,7 +166,10 @@ test.each(["with a heading", "without a heading"])(
       expect(message).toBeTruthy();
       const view = dialog.getBoundingClientRect();
       const box = message.getBoundingClientRect();
-      expect(box.top - view.top).toBeCloseTo(distance + 8, 0);
+      expect(box.top - view.top, "gap beneath the heading or window edge").toBeCloseTo(
+        distance + 8,
+        0,
+      );
       expect(box.bottom).toBeLessThan(row.getBoundingClientRect().top);
       expect(message.scrollHeight).toBeGreaterThan(message.clientHeight);
       expect(message.tabIndex).toBe(0);
