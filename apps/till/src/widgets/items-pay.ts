@@ -74,6 +74,18 @@ export const itemsPayStyles = css`
     text-wrap: balance;
   }
 
+  wt-dish-pick-row[data-items-menu]::part(row) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  wt-dish-pick-row[data-items-menu-dish] {
+    --wt-dish-pick-row-surface: var(--wt-color-bg);
+  }
+
+  wt-dish-pick-row[data-items-menu-dish]::part(mark) {
+    margin-inline-end: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+  }
+
   [data-items-review] wt-dish-pick-row::part(row) {
     grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
   }
@@ -352,10 +364,7 @@ function lineRow(
               ? pickAmount(line, units)
               : decimal(line.owed),
         );
-  const details = [
-    ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
-    ...(line.description ?? []),
-  ];
+  const details = line.description ?? [];
   const setCount = (count: number) => {
     const next = new Map(picks);
     if (grouped) {
@@ -372,6 +381,7 @@ function lineRow(
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
+    ?data-items-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
     .keepQuantityColumn=${keepCount}
     .label=${line.name}

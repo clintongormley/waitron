@@ -28,7 +28,7 @@ export class WtDishPickRow extends LitElement {
         padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
           calc(var(--wt-space-3) + var(--wt-space-1) / 2);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-        background: var(--wt-color-surface);
+        background: var(--wt-dish-pick-row-surface, var(--wt-color-surface));
         font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
         line-height: 1.35;
       }

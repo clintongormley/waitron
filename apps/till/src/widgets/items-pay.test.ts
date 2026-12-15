@@ -172,7 +172,7 @@ it("lines up counted and measured dish names in Items", async () => {
   expect(left(burger)).toBeCloseTo(left(juice), 1);
 });
 
-it("starts a set-menu dish's one grey line with its menu's name, joined like Move dishes", async () => {
+it("A1913: gives a set-menu dish only its own options as its grey line, not its menu's name", async () => {
   const menu = { lineId: "menu-1", name: "Daily menu", total: "20.00", quantity: "1" };
   const { row } = picker([
     {
@@ -190,9 +190,9 @@ it("starts a set-menu dish's one grey line with its menu's name, joined like Mov
   await wine.updateComplete;
   expect(wine.description).toBe("");
   const parts = [...wine.querySelectorAll('[slot="details"] > .dot-part')];
-  expect(parts.map((part) => part.textContent)).toEqual(["Daily menu ·", "Red ·", "Ice"]);
-  expect(wine.querySelector('[slot="details"]')!.textContent).toBe("Daily menu · Red · Ice");
-  expect(row(7).querySelector('[slot="details"]')!.textContent).toBe("Daily menu");
+  expect(parts.map((part) => part.textContent)).toEqual(["Red ·", "Ice"]);
+  expect(wine.querySelector('[slot="details"]')!.textContent).toBe("Red · Ice");
+  expect(row(7).querySelector('[slot="details"]')).toBeNull();
   expect(row(7).description).toBe("");
   expect(row(4).description).toBe("");
   expect(row(4).querySelector('[slot="details"]')!.textContent).toBe("Sliced");
@@ -238,15 +238,75 @@ it("A1913: draws a set menu and its dishes without a count of one, and a supplem
   expect([row(7).quantity, row(7).amount]).toEqual(["", "+" + money("1.50")]);
   expect(row(8).quantity).toBe("2");
   expect([row(1).quantity, row(1).amount]).toEqual(["1", money("40.00")]);
+});
+
+it("A1913: groups a set menu's dishes under its bold name, a step in on the page's grey", async () => {
+  const styles = document.createElement("style");
+  styles.textContent = itemsPayStyles.cssText;
+  document.head.append(styles);
+  onTestFinished(() => styles.remove());
+  const menu = { lineId: "menu-1", name: "Daily menu", total: "20.00", quantity: "1" };
+  const dish = { ...ham, quantity: "1", total: "0.00", setMenu: menu };
+  const { host, row } = picker(
+    [
+      { ...dish, lineNo: 6, lineId: "line-6", name: "Soup" },
+      { ...dish, lineNo: 7, lineId: "line-7", name: "Wine", total: "1.50" },
+      { ...dish, lineNo: 8, lineId: "line-8", name: "Bread", quantity: "2", unitTotal: "0.50" },
+      { ...ham, lineNo: 1, lineId: "line-1", name: "Beer", quantity: "12", total: "36.00" },
+    ],
+    false,
+    new Map([
+      [7, 1],
+      [8, 1],
+    ]),
+  );
+  const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+    "wt-dish-pick-row[data-items-menu]",
+  )!;
   const field = menuRow.closest("fieldset")!;
   applyTokens(field);
   field.style.inlineSize = "390px";
-  await Promise.all([menuRow, row(6), row(7), row(1)].map((row) => row.updateComplete));
-  const left = (row: HTMLElement) =>
-    row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
-  expect(left(menuRow)).toBeCloseTo(left(row(1)), 1);
-  expect(left(row(6))).toBeCloseTo(left(row(1)), 1);
-  expect(left(row(7))).toBeCloseTo(left(row(1)), 1);
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2); background: var(--wt-color-bg); font-weight: var(--wt-font-weight-bold)";
+  field.append(probe);
+  const rows = [menuRow, row(6), row(7), row(8), row(1)];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  expect(rows.map((shown) => shown.hasAttribute("data-items-menu-dish"))).toEqual([
+    false,
+    true,
+    true,
+    true,
+    false,
+  ]);
+  const box = (row: HTMLElement, selector: string) =>
+    row.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  const step = probe.getBoundingClientRect().width;
+  expect(step).toBeGreaterThan(0);
+  expect(box(menuRow, "#dish-label").left).toBeCloseTo(box(row(1), "#dish-label").left, 1);
+  for (const dish of [row(6), row(7), row(8)]) {
+    expect(box(dish, "#dish-label").left).toBeCloseTo(box(row(1), "#dish-label").left + step, 1);
+    expect(box(dish, '[part="mark"]').left).toBeCloseTo(box(row(1), '[part="mark"]').left, 1);
+  }
+  const background = (row: HTMLElement) =>
+    getComputedStyle(row.shadowRoot!.querySelector(".row")!).backgroundColor;
+  const grey = getComputedStyle(probe).backgroundColor;
+  const white = background(row(1));
+  expect(white).not.toBe(grey);
+  expect(background(menuRow)).toBe(white);
+  expect(background(row(6))).toBe(grey);
+  const ticked = background(row(7));
+  expect([white, grey]).not.toContain(ticked);
+  expect(row(8).indeterminate).toBe(true);
+  expect(background(row(8))).toBe(grey);
+  const mark = getComputedStyle(row(8).shadowRoot!.querySelector('[part="mark"]')!);
+  expect(mark.borderColor).toBe(
+    getComputedStyle(row(7).shadowRoot!.querySelector('[part="mark"]')!).borderColor,
+  );
+  const weight = (row: HTMLElement) =>
+    getComputedStyle(row.shadowRoot!.querySelector("#dish-label")!).fontWeight;
+  expect(weight(menuRow)).toBe(getComputedStyle(probe).fontWeight);
+  expect(weight(row(6))).not.toBe(weight(menuRow));
 });
 
 it("A1913: a list of only set menus with no count draws no empty count column", async () => {

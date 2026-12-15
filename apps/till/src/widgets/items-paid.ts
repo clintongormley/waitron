@@ -130,16 +130,19 @@ function remainingDishes(
   addedLines?: ReadonlySet<string>,
 ) {
   const byId = new Map(lines.map(({ id, name }) => [id, name]));
+  const menuIds = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
   const rows = payPortionGroups(payLines(lines, (line) => line.name ?? "", setMenus)).map(
     (group) => {
-      const { quantity, unitName } = group[0]!;
+      const { lineId, quantity, unitName } = group[0]!;
+      const shown = quantityText(group.length > 1 ? String(group.length) : quantity, unitName);
       return {
         group,
-        quantity: quantityText(group.length > 1 ? String(group.length) : quantity, unitName),
+        quantity: menuIds.has(lineId) && shown === "1" ? "" : shown,
         unitName,
       };
     },
   );
+  const keepCounts = rows.some(({ quantity }) => quantity !== "");
   const quantities = rows.some(({ unitName }) => unitName !== undefined)
     ? rowQuantitiesText(rows.map(({ quantity }) => quantity))
     : undefined;
@@ -159,6 +162,7 @@ function remainingDishes(
       return html`<wt-dish-pick-row
         .displayOnly=${true}
         ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
+        .keepQuantityColumn=${keepCounts}
         .label=${name}
         .description=${(description ?? []).join(" · ")}
         .quantity=${quantity}
