@@ -121,10 +121,11 @@ interface Draft {
  * whose base moved are taken off and charged again as priced. The invoice's advances are left as
  * they are.
  *
- * Throws a plain `Error` for a bill not reopened, and for one whose invoice is no longer its own
- * sale, whose rows carry no dish links. Refuses `sale.correction_history_unusable` when corrections
- * took off what no row they match charged, or what `takeOffAdded` cannot take in full, and
- * `bill.dish_holds_goodwill` when a row would be charged less than give-backs took off it.
+ * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
+ * whose invoice is no longer its own sale, whose rows carry no dish links: an `AppError`, so a
+ * settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
+ * corrections took off what no row they match charged, or what `takeOffAdded` cannot take in full,
+ * and `bill.dish_holds_goodwill` when a row would be charged less than give-backs took off it.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
@@ -229,9 +230,7 @@ async function invoiceReopened(tx: Transaction, billId: string): Promise<SaleId>
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   if (own!.id !== invoiceId || (await correctionTargetFor(tx, invoiceId)) !== invoiceId)
-    throw new Error(
-      `changeSinceLastClose: bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
-    );
+    throw new AppError("sale.correction_unsupported", { saleId: invoiceId });
   return invoiceId;
 }
 

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
-import { withTransaction } from "@waitron/db";
+import { taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -24,6 +24,7 @@ import {
   tendersOfBill,
 } from "./testing/bill-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
 import {
   provisionReopenedSettleVenue,
@@ -31,6 +32,7 @@ import {
   type ReopenedSettleVenue,
 } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { resumeTenderRefund } from "./tender-refund-sends.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -49,7 +51,7 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
+const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish, tenderRefundsOf } =
   settledBillSteps(venue);
 const {
   ok,
@@ -540,5 +542,75 @@ describe("a card payment completing on a reopened bill", () => {
 
     expect(correctivesOf(saleId)).toEqual([expect.objectContaining({ restated: 4300 })]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+});
+
+describe("money on a reopened bill whose receipt was made a full invoice, whose close is refused", () => {
+  /** {@link settledCardBill}, its receipt made a full invoice, then reopened in place. */
+  async function reopenedFullInvoice() {
+    const bill = await settledCardBill();
+    const admin = await inTx(venue(), async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      return adminTillCookie(tx, venue());
+    });
+    await makeFullInvoice(venue().app, admin, await ownSale(bill.tabId));
+    ok(await reopenInPlace(venue(), bill.tabId));
+    return bill;
+  }
+
+  async function expectLeftReopened(tabId: string, filed: number) {
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+  }
+
+  it("keeps the cash taken for a dish added", async () => {
+    const { tabId, partyId } = await reopenedFullInvoice();
+    await sendDish(partyId, tabId);
+    const filed = fiscalRecordCount(venue());
+
+    const id = await pay(tabId, "cash", "6.50");
+
+    expect(paymentState(id)).toBe("received");
+    await expectLeftReopened(tabId, filed);
+  });
+
+  it("keeps a captured card payment the background pass completes", async () => {
+    const { tabId, partyId } = await reopenedFullInvoice();
+    await sendDish(partyId, tabId);
+    const id = await capturedPendingPayment(venue(), tabId, 650);
+    const filed = fiscalRecordCount(venue());
+
+    expect(await completeCard(id)).toMatchObject({ settled: "received" });
+
+    expect(paymentState(id)).toBe("received");
+    await expectLeftReopened(tabId, filed);
+  });
+
+  it("keeps a card refund the provider completed", async () => {
+    const { tabId, cardId } = await reopenedFullInvoice();
+    ok(await discountDish(tabId, "Octopus", "9.50"));
+    venue().card.scriptNextRefund({
+      made: "completed",
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    expect(await refund(tabId, cardId, "9.50", { overpaid: true })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "pending" } },
+    });
+    const [pending] = tenderRefundsOf(tabId);
+    const filed = fiscalRecordCount(venue());
+
+    const resolved = await resumeTenderRefund(
+      { ...loopDeps(), refundProviderFor: () => Promise.resolve(venue().card) },
+      pending!.id,
+      "loop",
+    );
+
+    expect(resolved.state).toBe("completed");
+    expect(venue().db.all(sql`select state from refunds where id = ${pending!.id}`)).toEqual([
+      { state: "completed" },
+    ]);
+    await expectLeftReopened(tabId, filed);
   });
 });
