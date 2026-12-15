@@ -279,10 +279,13 @@ export function quantityText(
   const quantity = formatDecimalInput(line.quantity, locale);
   if (unitName == null || line.soldInEach === true) return quantity;
   // `soldInEach` marks a line whose recorded context says Each; any other line is judged by its names.
-  const each = Object.entries(unitName).every(
+  if (isEachUnitSnapshot(unitName)) return quantity;
+  return `${quantity} ${resolveSnapshotText(unitName, namesLocale, namesLocale)}`;
+}
+
+export function isEachUnitSnapshot(unitName: Readonly<Record<string, string>>): boolean {
+  return Object.entries(unitName).every(
     ([language, text]) =>
       (EACH_UNIT.abbreviation as Record<string, string>)[language.split("-")[0]!] === text,
   );
-  if (each) return quantity;
-  return `${quantity} ${resolveSnapshotText(unitName, namesLocale, namesLocale)}`;
 }

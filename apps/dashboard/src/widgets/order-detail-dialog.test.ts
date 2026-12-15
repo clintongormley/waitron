@@ -883,23 +883,32 @@ it("clears a failed load's message once the server answers again", async () => {
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
 
-it("uses the localised quantity display in Spanish", async () => {
-  setLocale("es-ES");
-  const api = {
-    getOrder: vi
-      .fn()
-      .mockResolvedValue({ ...detail, lines: [{ ...detail.lines[0]!, quantity: "0.500" }] }),
-    liveData: new LiveData(),
-  } as unknown as DashboardApi;
+it.each([
+  ["en-GB", "0.35 kg Hake"],
+  ["es-ES", "0,35 kg Hake"],
+])("puts counts and measured quantities before the item name in %s", async (locale, measured) => {
+  setLocale(locale);
+  const first = detail.lines[0]!;
+  const fish = { ...first, name: "Hake", variantName: null, unitName: { es: "kg" } };
+  const saved = {
+    ...detail,
+    lines: [
+      { ...first, quantity: "2.000" },
+      { ...fish, lineNo: 2, quantity: "0.350" },
+      { ...fish, lineNo: 3, quantity: "1.000" },
+    ],
+  };
+  const api = { getOrder: async () => saved, liveData: new LiveData() } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
     orderId: "bill-1",
   });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("section:first-of-type li")?.textContent).toContain(
-      "× 0,5 —",
-    ),
-  );
+  await vi.waitFor(() => {
+    const labels = [...el.shadowRoot!.querySelectorAll("section:first-of-type li")].map(
+      (line) => line.textContent!.split(" — ")[0],
+    );
+    expect(labels).toEqual(["2 × Soup (Large)", measured, "1 kg Hake"]);
+  });
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
@@ -927,10 +936,12 @@ for (const locale of ["en-GB", "es-ES"]) {
             { api, orderId: "bill-1", mayReprint: () => true },
             theme,
           );
-          await vi.waitFor(() =>
-            expect(el.shadowRoot!.textContent).toContain("Seagrams Gin (Single)"),
-          );
-          expect(el.shadowRoot!.textContent).toContain("London Gin (Single)");
+          await vi.waitFor(() => {
+            const labels = [...el.shadowRoot!.querySelectorAll("section:first-of-type li")].map(
+              (line) => line.textContent!.split(" — ")[0],
+            );
+            expect(labels).toEqual(["Seagrams Gin (Single)", "London Gin (Single)"]);
+          });
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `../../__screenshots__/a357/order-detail-${locale}-${theme}-${width}.png`,

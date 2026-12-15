@@ -27,6 +27,7 @@ import { readCurrentOrders } from "./order-group-reads.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { createStation } from "./kitchen.js";
 import { readMadeHereItems } from "./made-here.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { previewPayForItems } from "./pay-for-items.js";
 import { readStaffUnitNames } from "./staff-unit-names.js";
 import { readTabLines } from "./stored-order-lines.js";
@@ -126,6 +127,8 @@ describe("a sent dish's unit on staff screens", () => {
     expect(Object.keys(reads.sentRow!)).toEqual(["es", "en"]);
     expect(resolveSnapshotText(reads.sentRow!, "en-GB", "es")).toBe("srv");
     expect(resolveSnapshotText(reads.pass!, "en-GB", "es")).toBe("srv");
+    const order = await inTx(sent.v, (tx) => readOrderDetail(tx, sent.tabId, "all", false));
+    expect(order.lines[0]!.unitName).toEqual({ es: "rac", en: "srv" });
   });
 
   it("leaves what the order and the sale store, and what the receipt prints, in the main language", async () => {

@@ -1014,6 +1014,24 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     ]);
   });
 
+  it("keeps portions apart when their otherwise identical extras have different units", async () => {
+    const { billId, portions } = await seed(burgersWithCheese("2"));
+    await inTx(venue, async (tx) => {
+      for (const [at, unit] of ["kg", "g"].entries()) {
+        await tx
+          .update(workingOrderLines)
+          .set({ unitName: { es: unit }, soldInEach: false })
+          .where(eq(workingOrderLines.parentLineId, portions[at]!.lineId));
+      }
+    });
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
+    const extras = detail.lines.filter((line) => line.name === "Cheese");
+    expect(extras.map(({ quantity, unitName }) => [quantity, unitName])).toEqual([
+      ["1.000", { es: "kg" }],
+      ["1.000", { es: "g" }],
+    ]);
+  });
+
   it("A803 portion grouping: different extras show apart, and an identical one joins the first", async () => {
     const { billId } = await seed([
       ...burgerWith(1),
