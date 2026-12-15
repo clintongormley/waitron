@@ -128,3 +128,21 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
   expect(section).not.toContain("these files included");
   expect(section).toContain('value="keep" formnovalidate');
 });
+
+it.each([
+  ["en-GB", "This choice cannot be made over HTTP."],
+  ["es-ES", "Esta elección no se puede hacer por HTTP."],
+] as const)(
+  "shows the shared HTTP refusal in %s without drawing an administrator form",
+  (locale, refusal) => {
+    const section = renderEnvironmentSection({ locale, secure: false });
+    expect(section).toContain(`<p>${refusal}</p>`);
+    expect(section).not.toContain("<form");
+    expect(section).not.toContain('type="password"');
+  },
+);
+
+it("uses the box form's required marker on the administrator password label", () => {
+  const section = renderEnvironmentSection({ locale: "en-GB", secure: true });
+  expect(section).toMatch(/<label for="[^"]+">[^<]+ <span class="required">\*<\/span><\/label>/);
+});

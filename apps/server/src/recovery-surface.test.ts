@@ -328,7 +328,7 @@ const SPANISH_CHROME = [
   '<button type="submit">Reintentar un arranque normal</button>',
   "<h2>Detalles</h2>",
   "Final del registro",
-  "Nivel: recovery. Intentos fallidos: 3.",
+  "Nivel: recuperación. Intentos fallidos: 3.",
   "(todavía no hay registro)",
 ];
 
@@ -375,7 +375,7 @@ describe("the page's language", () => {
     for (const line of SPANISH_CHROME) expect(body).toContain(line);
     expect(body).toContain(escapeHtml(spanish.title));
     expect(body).toContain(
-      "<p>A esta copia de Waitron le faltan las actualizaciones de la base de datos.</p>",
+      "<p>Es un fallo de la instalación de Waitron en este servidor: faltan las actualizaciones de la base de datos.</p>",
     );
     expect(body).not.toContain("Reinstala Waitron en este servidor.");
     for (const line of ENGLISH_CHROME) expect(body).not.toContain(line);
@@ -397,7 +397,9 @@ describe("the page's language", () => {
       expect(body).toContain('<html lang="en-GB">');
       for (const line of ENGLISH_CHROME) expect(body).toContain(line);
       expect(body).toContain(escapeHtml(english.title));
-      expect(body).toContain("<p>This copy of Waitron is missing its database updates.</p>");
+      expect(body).toContain(
+        `<p>${escapeHtml("This is a fault in Waitron's installation on this box: its database updates are missing.")}</p>`,
+      );
       expect(body).not.toContain("Reinstall Waitron on this box.");
       for (const line of SPANISH_CHROME) expect(body).not.toContain(line);
       expect(body).not.toContain(escapeHtml(spanish.title));
@@ -418,9 +420,9 @@ describe("the page's language", () => {
         headers: { "Accept-Language": acceptLanguage },
       });
     expect(joinedDetails(await (await app("en-GB")).text())).toContain("Last error: none at never");
-    expect(joinedDetails(await (await app(SPANISH)).text())).toContain(
-      "Último error: ninguno, fecha: nunca",
-    );
+    const spanish = joinedDetails(await (await app(SPANISH)).text());
+    expect(spanish).toContain("Último error: ninguno, fecha: nunca");
+    expect(spanish).toContain("Nivel: normal. Intentos fallidos: 0.");
   });
 
   it("links the declaration, under its Spanish name, in both languages", async () => {
@@ -1268,7 +1270,7 @@ describe("a box the running server stopped", () => {
 
   it.each([
     ["en-GB", "Level: recovery. Stopped while running.", /Failed \d+ times/],
-    [SPANISH, "Nivel: recovery. Se detuvo mientras funcionaba.", /Intentos fallidos/],
+    [SPANISH, "Nivel: recuperación. Se detuvo mientras funcionaba.", /Intentos fallidos/],
   ])("says it stopped while running, in place of the count (%s)", async (language, line, count) => {
     const body = await (
       await appFor(refused).request("/", { headers: { "Accept-Language": language } })
@@ -1538,7 +1540,7 @@ describe("the full-disk page's free space and uncounted start", () => {
     expect(english).not.toContain("Failed 0 times");
     const spanish = await bodyOf(app, SPANISH);
     expect(spanish).toContain(
-      `<p>${escapeHtml("Nivel: recovery. Este arranque no se ha contado: el disco está lleno.")}</p>`,
+      `<p>${escapeHtml("Nivel: recuperación. Este arranque no se ha contado: el disco está lleno.")}</p>`,
     );
     expect(spanish).not.toContain("Intentos fallidos: 0");
     const refused = appWith({ uncounted: true }, { ...diskFull, refused: true });
@@ -1638,7 +1640,7 @@ describe("a start refused before it began", () => {
       expect(english).not.toMatch(/disk/i);
       const spanish = await refusedPage(row.code, SPANISH);
       expect(joinedDetails(spanish)).toContain(
-        `<p>${escapeHtml("Nivel: recovery. Este arranque se rechazó antes de empezar y no se ha contado.")}</p>`,
+        `<p>${escapeHtml("Nivel: recuperación. Este arranque se rechazó antes de empezar y no se ha contado.")}</p>`,
       );
       expect(spanish).not.toContain("Intentos fallidos: 0");
       expect(spanish).not.toMatch(/disco/i);

@@ -1,5 +1,6 @@
 import type { ErrorCode, SupportedLocale } from "@waitron/shared";
 import type { VenueHolderKind } from "@waitron/db";
+import type { RecoveryLevel } from "../recovery-state.js";
 
 /** Keyed by locale, so an entry with no Spanish fails the typecheck. */
 export type OperatorWords = Readonly<
@@ -34,10 +35,14 @@ const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<SupportedLo
 
 export type RecoveryDetail = readonly [label: string, value: string];
 
+const SPANISH_LEVEL_NAMES: Readonly<Record<RecoveryLevel, string>> = {
+  normal: "normal",
+  recovery: "recuperación",
+};
+
 /**
  * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
- * trigger `names` through `redactSecrets`; `level` is shown by its internal name. Each line is
- * escaped whole where it is rendered.
+ * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
  */
 export const RECOVERY_PAGE_WORDS: Readonly<
   Record<
@@ -49,10 +54,10 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       details: string;
       logTail: string;
       lastFailure: (at: string) => string;
-      status: (level: string, failures: number) => RecoveryDetail;
-      stoppedStatus: (level: string) => RecoveryDetail;
-      uncountedStatus: (level: string) => RecoveryDetail;
-      refusedAtStartStatus: (level: string) => RecoveryDetail;
+      status: (level: RecoveryLevel, failures: number) => RecoveryDetail;
+      stoppedStatus: (level: RecoveryLevel) => RecoveryDetail;
+      uncountedStatus: (level: RecoveryLevel) => RecoveryDetail;
+      refusedAtStartStatus: (level: RecoveryLevel) => RecoveryDetail;
       freeSpace: (amount: string) => RecoveryDetail;
       unknownSpace: string;
       missingTriggers: (names: string) => RecoveryDetail;
@@ -100,15 +105,21 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     details: "Detalles",
     logTail: "Final del registro",
     lastFailure: (at) => `Por qué falló el último arranque (${at})`,
-    status: (level, failures) => ["Nivel", `${level}. Intentos fallidos: ${failures}.`],
-    stoppedStatus: (level) => ["Nivel", `${level}. Se detuvo mientras funcionaba.`],
+    status: (level, failures) => [
+      "Nivel",
+      `${SPANISH_LEVEL_NAMES[level]}. Intentos fallidos: ${failures}.`,
+    ],
+    stoppedStatus: (level) => [
+      "Nivel",
+      `${SPANISH_LEVEL_NAMES[level]}. Se detuvo mientras funcionaba.`,
+    ],
     uncountedStatus: (level) => [
       "Nivel",
-      `${level}. Este arranque no se ha contado: el disco está lleno.`,
+      `${SPANISH_LEVEL_NAMES[level]}. Este arranque no se ha contado: el disco está lleno.`,
     ],
     refusedAtStartStatus: (level) => [
       "Nivel",
-      `${level}. Este arranque se rechazó antes de empezar y no se ha contado.`,
+      `${SPANISH_LEVEL_NAMES[level]}. Este arranque se rechazó antes de empezar y no se ha contado.`,
     ],
     freeSpace: (amount) => ["Espacio libre en el disco del servidor", `${amount}.`],
     unknownSpace: "desconocido",
@@ -559,11 +570,13 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "migrations.set_missing": {
     "en-GB": {
       title: "The installed software is incomplete.",
-      action: "This copy of Waitron is missing its database updates.",
+      action:
+        "This is a fault in Waitron's installation on this box: its database updates are missing.",
     },
     "es-ES": {
       title: "El software instalado está incompleto.",
-      action: "A esta copia de Waitron le faltan las actualizaciones de la base de datos.",
+      action:
+        "Es un fallo de la instalación de Waitron en este servidor: faltan las actualizaciones de la base de datos.",
     },
   },
   "setup.start_again_incomplete": {

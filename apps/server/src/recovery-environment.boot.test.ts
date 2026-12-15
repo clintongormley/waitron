@@ -61,7 +61,7 @@ it.each([
   const html = await (await surface.request("/")).text();
   expect(html).toContain("deployment.environment_mismatch");
   expect(html).toContain("<p>This box did not start selling.</p>");
-  expect(html).toContain("secure connection");
+  expect(html).toContain("This choice cannot be made over HTTP.");
   expect(html).not.toContain('action="/recovery-api/environment/start-again"');
   const socket = new TLSSocket(new Socket());
   try {

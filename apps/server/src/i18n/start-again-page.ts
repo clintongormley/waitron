@@ -39,7 +39,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     filesFound: "Files found:",
     more: (n) => `and ${n} more`,
     password: "Administrator password",
-    choiceLegend: "What should the box do? *",
+    choiceLegend: "What should the box do?",
     keepTitle: "Keep everything and stop.",
     keepDetail: "Nothing is moved. This page stays until Waitron is reinstalled on this box.",
     moveTitle: "Move these files aside and finish Start again.",
@@ -48,7 +48,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     moveUnsent:
       "If these files are a venue that has made sales, invoice records it had not yet sent to AEAT stay unsent: the box sends nothing from moved files.",
     continue: "Continue",
-    insecureForm: "Open this page over the box's secure connection to choose.",
+    insecureForm: "This choice cannot be made over HTTP.",
     passwordMissing: "Enter the administrator password.",
     choiceMissing: "Choose one of the two options.",
     wrongPassword:
@@ -76,7 +76,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     filesFound: "Archivos encontrados:",
     more: (n) => `y ${n} más`,
     password: "Contraseña de administrador",
-    choiceLegend: "¿Qué debe hacer el servidor? *",
+    choiceLegend: "¿Qué debe hacer el servidor?",
     keepTitle: "Conservarlo todo y parar.",
     keepDetail:
       "No se mueve nada. Esta página sigue hasta que se reinstale Waitron en este servidor.",
@@ -86,7 +86,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     moveUnsent:
       "Si estos archivos son un local que ha vendido, los registros de facturas que aún no había enviado a la AEAT se quedan sin enviar: el servidor no envía nada desde archivos apartados.",
     continue: "Continuar",
-    insecureForm: "Abre esta página con la conexión segura del servidor para elegir.",
+    insecureForm: "Esta elección no se puede hacer por HTTP.",
     passwordMissing: "Introduce la contraseña de administrador.",
     choiceMissing: "Elige una de las dos opciones.",
     wrongPassword:

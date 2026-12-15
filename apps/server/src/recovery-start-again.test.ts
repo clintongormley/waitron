@@ -119,12 +119,15 @@ describe("renderStartAgainSection", () => {
     expect(listed(html)).toEqual([escapeHtml("venue/<b>x</b>")]);
   });
 
-  it("draws no password box when the request is not secure, and says how to choose", () => {
-    for (const locale of LANGS) {
+  it("says the choice cannot be made over HTTP and omits the form", () => {
+    for (const [locale, refusal] of [
+      ["en-GB", "This choice cannot be made over HTTP."],
+      ["es-ES", "Esta elección no se puede hacer por HTTP."],
+    ] as const) {
       const html = render({ locale, secure: false });
       expect(html, locale).not.toMatch(/<input\b/);
       expect(html, locale).not.toMatch(/<form\b/);
-      expect(html, locale).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].insecureForm));
+      expect(html, locale).toContain(`<p>${escapeHtml(refusal)}</p>`);
       expect(listed(html), locale).toEqual(["venue/venue.db"]);
     }
     const secure = render();
@@ -146,12 +149,13 @@ describe("renderStartAgainSection", () => {
     }
   });
 
-  it("names the choice group with a legend marked required, in both languages", () => {
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].choiceLegend).toBe("What should the box do? *");
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].choiceLegend).toBe("¿Qué debe hacer el servidor? *");
-    for (const locale of LANGS) {
+  it("marks the choice group legend as required in both languages", () => {
+    for (const [locale, choice] of [
+      ["en-GB", "What should the box do?"],
+      ["es-ES", "¿Qué debe hacer el servidor?"],
+    ] as const) {
       const html = render({ locale });
-      const legend = `<fieldset>\n<legend>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].choiceLegend)}</legend>`;
+      const legend = `<fieldset>\n<legend>${escapeHtml(choice)} <span class="required">*</span></legend>`;
       expect(html, locale).toContain(legend);
       expect(html.indexOf(legend), locale).toBeLessThan(html.indexOf('type="radio"'));
       expect(html.indexOf(legend), locale).toBeGreaterThan(html.indexOf('type="password"'));
@@ -197,7 +201,9 @@ describe("renderStartAgainSection", () => {
     expect(password).toContain('name="password"');
     expect(password).toContain('autocomplete="current-password"');
     expect(password).toMatch(/\brequired\b/);
-    expect(html).toMatch(/<label for="start-again-password">Administrator password \*<\/label>/);
+    expect(html).toContain(
+      '<label for="start-again-password">Administrator password <span class="required">*</span></label>',
+    );
     const radios = [...html.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
     expect(radios).toHaveLength(2);
     expect(radios[0]).toContain('value="keep"');

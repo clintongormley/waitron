@@ -129,10 +129,10 @@ export function renderStartAgainSection(input: {
     value === null ? "" : `<p id="${id}">${escapeHtml(value)}</p>\n`;
 
   return `${list}<form method="post" action="/recovery-api/start-again" class="box-form">
-<p><label for="start-again-password">${escapeHtml(text.password)} *</label></p>
+<p><label for="start-again-password">${escapeHtml(text.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordInvalid)}</p>
 ${fieldError("start-again-password-error", passwordError)}<fieldset${choiceInvalid}>
-<legend>${escapeHtml(text.choiceLegend)}</legend>
+<legend>${escapeHtml(text.choiceLegend)} <span class="required">*</span></legend>
 <p><label><input type="radio" name="choice" value="keep" required${checked("keep")}> <strong>${escapeHtml(text.keepTitle)}</strong></label></p>
 <p>${escapeHtml(text.keepDetail)}</p>
 <p><label><input type="radio" name="choice" value="move" required${checked("move")}> <strong>${escapeHtml(text.moveTitle)}</strong></label></p>

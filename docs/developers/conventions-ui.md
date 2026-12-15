@@ -1494,7 +1494,7 @@ than a week; below 256 MiB free it also deletes rotated logs but the newest
 (`apps/server/src/start-space.ts`). Then, under 8 MiB free (16 MiB after a start that failed on a full disk), it deletes the box's spare file (conventions-data.md, "The box's spare file"). If it is still below the 256 MiB floor, and it cannot write its count back unchanged
 because the disk is full, it serves the page AT ONCE under `storage.disk_full`, and writes nothing.
 The count was not raised, so where the page would say "Failed N times." it says "Level: recovery. This start was not counted: the
-disk is full." («Nivel: recovery. Este arranque no se ha contado: el disco está lleno.»). The
+disk is full." («Nivel: recuperación. Este arranque no se ha contado: el disco está lleno.»). The
 full-disk action begins "The box has deleted the files it no longer needs, and the disk is still
 full." («El equipo ha quitado los archivos que ya no necesita, y el disco sigue lleno.»). Since A1127 the
 action names nobody to ask: it says what fills the rest of the disk, that Waitron cannot free more by
@@ -1510,7 +1510,7 @@ A start `runEntry` refuses before it begins (`setup.start_again_incomplete`,
 `setup.start_again_files_found`, `setup.start_again_kept`,
 `setup.start_again_move_unfinished`; `START_REFUSALS`, `apps/server/src/first-setup-entry.ts`) is
 not counted either: its status line reads "Level: recovery.
-This start was refused before it began, and was not counted." («Nivel: recovery. Este arranque se
+This start was refused before it began, and was not counted." («Nivel: recuperación. Este arranque se
 rechazó antes de empezar y no se ha contado.»), and it writes `server.boot_started` and then
 `server.boot_failed` with its code to `waitron.log`.
 
@@ -1553,14 +1553,14 @@ can refuse the start four ways:
 
 The form is drawn only for `setup.start_again_files_found`, and only when the request's socket is
 TLS (`isSecure`, `apps/server/src/encrypted-connection.ts`); over anything else the page shows the
-list and "Open this page over the box's secure connection to choose." `POST
+list and "This choice cannot be made over HTTP." `POST
 /recovery-api/start-again` is mounted only on that page. Until a Move has been recorded it refuses
 a request that is not TLS (403) or not from the page's own origin (403); once a Move has finished,
 or been recorded without finishing, it answers every request 409 before either check. The radios
-are a fieldset whose legend is `choiceLegend` ("What should the box do? *"). A refusal of a form
-the route has read redraws it with the person's choice checked again, except `moveUnavailable`,
-which redraws it with neither checked; a refusal of a request from another page, or of a body the
-route cannot read, redraws it with neither checked. The password box is
+are a fieldset with the legend "What should the box do?" and the same red required star as the
+password label. A refusal redraws a readable form with the person's choice checked again.
+`moveUnavailable`, a request from another page, and an unreadable body all redraw it with neither
+choice checked. The password box is
 a plain HTML field, the one `ALLOWED` entry `scripts/native-form-fields.test.ts` holds for this file
 (A1098 Q1, owner, 2026-10-27): the page loads no script or front-end bundle, so no field primitive can run on it.
 
