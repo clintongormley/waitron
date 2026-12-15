@@ -1,4 +1,4 @@
-import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { GENERIC_WORDS, OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
@@ -34,7 +34,8 @@ export type StartAgainMessage =
         | "diskFull"
         | "moveUnavailable"
         | "notSaved"
-        | "notFinished";
+        | "notFinished"
+        | "failed";
     }
   | { kind: "throttled"; minutes: number }
   | { kind: "moved"; folder: string };
@@ -64,11 +65,14 @@ ${shown.map((line) => `<li>${escapeHtml(line)}</li>`).join("\n")}
 `;
 }
 
-export function bottomText(message: StartAgainMessage, text: StartAgainPageWords): string {
+export function bottomText(message: StartAgainMessage, locale: SupportedLocale): string {
+  const text = START_AGAIN_PAGE_WORDS[locale];
   switch (message.kind) {
     case "passwordMissing":
     case "choiceMissing":
-      return text.fixFields;
+      return "";
+    case "failed":
+      return GENERIC_WORDS[locale].action;
     case "wrongPassword":
       return text.forgotten;
     case "throttled":
@@ -100,10 +104,9 @@ export function renderStartAgainSection(input: {
   const { survey, locale, secure, message, chosen } = input;
   const text = START_AGAIN_PAGE_WORDS[locale];
   const list = foundList(survey, text);
+  const bottomMessage = message === undefined ? "" : bottomText(message, locale);
   const bottom =
-    message === undefined
-      ? ""
-      : `<p id="start-again-message">${escapeHtml(bottomText(message, text))}</p>\n`;
+    bottomMessage === "" ? "" : `<p id="start-again-message">${escapeHtml(bottomMessage)}</p>\n`;
   if (message?.kind === "moved") return `${bottom}${list}`;
   if (!secure) return `${list}<p>${escapeHtml(text.insecureForm)}</p>\n${bottom}`;
 
@@ -226,7 +229,7 @@ async function refusalFor(error: unknown, deps: StartAgainDeps, log?: Logger): P
       const field = error.params.field;
       if (field === "password") return new Refusal(400, { kind: "passwordMissing" });
       if (field === "choice") return new Refusal(400, { kind: "choiceMissing" });
-      return new Refusal(400, { kind: "notSaved" });
+      return new Refusal(400, { kind: "failed" });
     }
     if (hasCode(error, "password.throttled"))
       return new Refusal(429, {
@@ -258,7 +261,7 @@ async function refusalFor(error: unknown, deps: StartAgainDeps, log?: Logger): P
     if (fullDiskFailure(error, free)) return new Refusal(409, { kind: "diskFull" });
   }
   logChoiceFailed(error, deps, log);
-  return new Refusal(409, { kind: "notFinished" });
+  return new Refusal(409, { kind: "failed" });
 }
 
 /** The cause a warning may carry: a code's own reason, else an errno and a root-relative path. */

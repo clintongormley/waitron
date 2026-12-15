@@ -14,7 +14,6 @@ export interface StartAgainPageWords {
   insecureForm: string;
   passwordMissing: string;
   choiceMissing: string;
-  fixFields: string;
   wrongPassword: string;
   forgotten: string;
   throttled: (n: number) => string;
@@ -52,24 +51,22 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     insecureForm: "Open this page over the box's secure connection to choose.",
     passwordMissing: "Enter the administrator password.",
     choiceMissing: "Choose one of the two options.",
-    fixFields: "Some fields are not valid. Nothing was changed.",
     wrongPassword:
-      "This is not the administrator password of the interrupted setup. Nothing was changed. Check it and try again: it is the password chosen when this setup began.",
+      "This is not the administrator password of the interrupted setup. Nothing was changed.",
     forgotten:
       "If the password is forgotten, this page cannot go further. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     throttled: (n) =>
       `Too many wrong passwords. Recovery actions that need the administrator password are blocked for ${n === 1 ? "1 minute" : `${n} minutes`}. Nothing was changed.`,
     filesChanged:
-      "The files on the box have changed since this page was opened. Nothing was changed. Press “Retry a normal boot” to see them as they are now.",
-    notOffered:
-      "This choice is no longer offered. Nothing was changed. Press “Retry a normal boot” to see the current page.",
-    insecure: "Open this page over the box's secure connection to choose. Nothing was changed.",
-    otherPage: "This choice must be sent from this page. Nothing was changed.",
-    busy: "Another Waitron program is using the box's files. Nothing was changed. Wait a moment, then press Continue again.",
+      "The files on the box have changed since this page was opened. Nothing was changed.",
+    notOffered: "This choice is no longer offered. Nothing was changed.",
+    insecure: "The choice was sent over an insecure connection. Nothing was changed.",
+    otherPage: "The choice was sent from outside this page. Nothing was changed.",
+    busy: "Another Waitron program is using the box's files. Nothing was changed.",
     diskFull:
       "The box's disk is full, so the choice could not be saved. Nothing was moved. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     moveUnavailable:
-      "These files cannot be moved aside on this box: the system treats the folder they are in and the box's folder for moved files as separate disks, and Start again never copies these files. Nothing was changed. Keep everything and stop is still available.",
+      "These files cannot be moved aside on this box: the system treats the folder they are in and the box's folder for moved files as separate disks, and Start again never copies these files. Nothing was changed.",
     notSaved: "The box could not save the choice. Nothing was moved.",
     notFinished: "Start again could not finish. The files it found are unchanged.",
     moved: (folder) =>
@@ -92,25 +89,22 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     insecureForm: "Abre esta página con la conexión segura del servidor para elegir.",
     passwordMissing: "Introduce la contraseña de administrador.",
     choiceMissing: "Elige una de las dos opciones.",
-    fixFields: "Hay campos que no son válidos. No se ha cambiado nada.",
     wrongPassword:
-      "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada. Revísala y vuelve a intentarlo: es la contraseña que se eligió al empezar esta configuración.",
+      "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada.",
     forgotten:
       "Si se ha olvidado la contraseña, esta página no puede seguir. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     throttled: (n) =>
       `Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante ${n === 1 ? "1 minuto" : `${n} minutos`}. No se ha cambiado nada.`,
     filesChanged:
-      "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada. Pulsa «Reintentar un arranque normal» para verlos como están ahora.",
-    notOffered:
-      "Esta opción ya no está disponible. No se ha cambiado nada. Pulsa «Reintentar un arranque normal» para ver la página actual.",
-    insecure:
-      "Abre esta página con la conexión segura del servidor para elegir. No se ha cambiado nada.",
-    otherPage: "Esta elección debe enviarse desde esta página. No se ha cambiado nada.",
-    busy: "Otro programa de Waitron está usando los archivos del servidor. No se ha cambiado nada. Espera un momento y vuelve a pulsar «Continuar».",
+      "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
+    notOffered: "Esta opción ya no está disponible. No se ha cambiado nada.",
+    insecure: "La elección se envió por una conexión no segura. No se ha cambiado nada.",
+    otherPage: "La elección se envió desde fuera de esta página. No se ha cambiado nada.",
+    busy: "Otro programa de Waitron está usando los archivos del servidor. No se ha cambiado nada.",
     diskFull:
       "El disco del servidor está lleno, así que no se ha podido guardar la elección. No se ha movido nada. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     moveUnavailable:
-      "Estos archivos no se pueden apartar en este servidor: el sistema trata la carpeta donde están y la carpeta del servidor para archivos apartados como discos distintos, y «Empezar de nuevo» nunca copia estos archivos. No se ha cambiado nada. Puedes elegir «Conservarlo todo y parar».",
+      "Estos archivos no se pueden apartar en este servidor: el sistema trata la carpeta donde están y la carpeta del servidor para archivos apartados como discos distintos, y «Empezar de nuevo» nunca copia estos archivos. No se ha cambiado nada.",
     notSaved: "El servidor no ha podido guardar la elección. No se ha movido nada.",
     notFinished:
       "«Empezar de nuevo» no ha podido terminar. Los archivos que encontró no han cambiado.",

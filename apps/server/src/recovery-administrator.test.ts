@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { hashPassword } from "@waitron/identity";
-import { mountAdministratorChoice } from "./recovery-administrator.js";
+import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -114,4 +114,17 @@ it("alternating recovery password forms cannot reset the shared wait", async () 
     expect(Number(answer.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(form.changes()).toBe(0);
   }
+});
+
+it("shows only the lockout and retains Stop on a short administrator form", () => {
+  const section = renderEnvironmentSection({
+    locale: "en-GB",
+    secure: true,
+    message: { kind: "throttled", minutes: 2 },
+  });
+  expect(section).toContain(
+    "<p>Too many wrong passwords. Recovery actions that need the administrator password are blocked for 2 minutes. Nothing was changed.</p>",
+  );
+  expect(section).not.toContain("these files included");
+  expect(section).toContain('value="keep" formnovalidate');
 });

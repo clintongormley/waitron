@@ -77,7 +77,6 @@ export interface CarryOnWords {
   passwordMissing: string;
   totpMissing: string;
   statementMissing: string;
-  fixFields: string;
   signInRefused: string;
   totpRequired: string;
   notPermitted: string;
@@ -127,7 +126,6 @@ const catalanCarryOn: CarryOnWords = {
   passwordMissing: "Falta la contrasenya.",
   totpMissing: "Falta el codi de l’autenticador o un codi de recuperació.",
   statementMissing: "Falta confirmar aquesta declaració.",
-  fixFields: "Hi ha camps que no són vàlids.",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
   totpRequired: "Falta el codi de l’autenticador o un codi de recuperació.",
@@ -195,7 +193,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       passwordMissing: "Password is missing.",
       totpMissing: "An authenticator code or recovery code is required.",
       statementMissing: "This statement has not been confirmed.",
-      fixFields: "Some fields are not valid.",
       signInRefused:
         "That email and password do not match an account on this box. Nothing was changed.",
       totpRequired: "An authenticator code or recovery code is required.",
@@ -252,7 +249,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       passwordMissing: "Falta la contraseña.",
       totpMissing: "Se requiere un código del autenticador o un código de recuperación.",
       statementMissing: "No se ha confirmado esta declaración.",
-      fixFields: "Hay campos que no son válidos.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
       totpRequired: "Se requiere un código del autenticador o un código de recuperación.",

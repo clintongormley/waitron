@@ -337,6 +337,19 @@ describe("the page's language", () => {
   const english = OPERATOR_WORDS[code]!["en-GB"];
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
 
+  it("names the missing database updates with Retry still available in both languages", async () => {
+    const english = await pageFor(code);
+    expect(english).toContain("This copy of Waitron is missing its database updates.");
+    expect(english).not.toContain("Reinstall Waitron on this box.");
+    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
+    const spanish = await pageFor(code, undefined, SPANISH);
+    expect(spanish).toContain(
+      "A esta copia de Waitron le faltan las actualizaciones de la base de datos.",
+    );
+    expect(spanish).not.toContain("Reinstala Waitron en este servidor.");
+    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
+  });
+
   it("switches a recovery card in both directions without signing in", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
@@ -846,15 +859,9 @@ describe("curated operator text", () => {
     );
   });
 
-  // The Spanish action names the button by the label the Spanish page gives it.
-  it("names the Spanish button by its Spanish label wherever a Spanish action says to press it", () => {
-    const pressing = Object.entries(OPERATOR_WORDS).filter(([, text]) =>
-      /\bpulsa\b/i.test(text["es-ES"].action),
-    );
-    expect(pressing.length).toBeGreaterThan(0);
-    for (const [code, text] of pressing) {
-      expect(text["es-ES"].action, code).toMatch(/pulsa «Reintentar un arranque normal»/i);
-      expect(text["es-ES"].action, code).not.toContain("Retry");
+  it("does not tell the operator to press Retry in the Spanish failed-start text", () => {
+    for (const [code, text] of Object.entries(OPERATOR_WORDS)) {
+      expect(text["es-ES"].action, code).not.toMatch(/\bpulsa\b/i);
     }
   });
 
@@ -961,14 +968,18 @@ describe("a start refused by a holder that stopped", () => {
     expect(spanish).toContain('<html lang="es-ES">');
   });
 
-  it("tells the operator to wait for the holder to be ended, then retry, then switch the box off and on", async () => {
+  it("explains the two-minute limit and what turning off the box does", async () => {
     const body = await pageFor(code, "restore");
-    expect(body).toMatch(/wait two minutes, then press retry/i);
-    expect(body).toMatch(/if it fails again, switch the box off and on/i);
+    expect(body).toContain("within two minutes");
+    expect(body).toContain("Turning off the box ends any program holding the database.");
+    expect(body).not.toMatch(/wait two minutes|press Retry|switch the box off and on/i);
     expect(body).not.toMatch(/\bwipe\b|\berase\b|\bdelete the database\b/i);
     const spanish = await pageFor(code, "restore", SPANISH);
-    expect(spanish).toMatch(/espera dos minutos y pulsa «Reintentar un arranque normal»/i);
-    expect(spanish).toMatch(/si vuelve a fallar, apaga y enciende el servidor/i);
+    expect(spanish).toContain("en dos minutos");
+    expect(spanish).toContain(
+      "Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
+    );
+    expect(spanish).not.toMatch(/espera dos minutos|pulsa|apaga y enciende/i);
     expect(spanish).not.toMatch(NEVER_WIPE_ES);
   });
 
@@ -1593,12 +1604,12 @@ describe("a start refused before it began", () => {
       "en-GB": {
         title: "Start again was moving files aside and has not finished.",
         action:
-          "Some of the files may already be in the set-aside folder; none has been deleted. Press “Retry a normal boot” to finish moving them, and the box then starts a new first setup. If you reinstall Waitron instead, the box starts fresh, but everything on it is lost, including the files moved aside.",
+          "Some of the files may already be in the set-aside folder. None has been deleted. “Retry a normal boot” finishes moving the files and starts a new first setup. Reinstalling Waitron loses everything on the box, including the files moved aside.",
       },
       "es-ES": {
         title: "«Empezar de nuevo» estaba apartando archivos y no ha terminado.",
         action:
-          "Puede que algunos archivos ya estén en la carpeta apartada; todos siguen en el servidor. Pulsa «Reintentar un arranque normal» para terminar de moverlos, y después el servidor empieza una configuración inicial nueva. Si en cambio reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también los archivos apartados.",
+          "Puede que algunos archivos ya estén en la carpeta apartada. Todos siguen en el servidor. «Reintentar un arranque normal» termina de mover los archivos e inicia una configuración inicial nueva. Si se reinstala Waitron, se pierde todo lo que hay en el servidor, también los archivos apartados.",
       },
     },
   ] as const;
@@ -1668,7 +1679,7 @@ describe("a start refused before it began", () => {
     const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
     for (const lang of ["en-GB", "es-ES"] as const) {
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
-      expect(entries.length, lang).toBe(27);
+      expect(entries.length, lang).toBe(26);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
         if (key === "moveDetail") continue;
@@ -1696,6 +1707,7 @@ describe("a start refused before it began", () => {
       );
       expect(text[lang].action, lang).toContain(retry);
       expect(text[lang].action, lang).toContain(moved);
+      expect(text[lang].action, lang).not.toMatch(/\b(Press|Pulsa)\b/);
       expect(text[lang].action, lang).not.toMatch(/(^|[.!?;]\s+)(Reinstall|Reinstala)\b/);
     }
   });

@@ -1,6 +1,6 @@
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS, GENERIC_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
@@ -168,14 +168,27 @@ export function renderEnvironmentSection(input: {
       : message?.kind === "passwordMissing"
         ? shared.passwordMissing
         : "";
-  const error =
-    message?.kind === "moveUnavailable"
-      ? text.unavailable
-      : message?.kind === "notFinished" && input.text?.notFinished !== undefined
-        ? input.text.notFinished
-        : message === undefined
-          ? ""
-          : passwordError || bottomText(message, shared);
+  let error = "";
+  switch (message?.kind) {
+    case "moveUnavailable":
+      error = text.unavailable;
+      break;
+    case "notFinished":
+      error = input.text?.notFinished ?? shared.notFinished;
+      break;
+    case "throttled":
+      error = shared.throttled(message.minutes);
+      break;
+    case "choiceMissing":
+      error = GENERIC_WORDS[locale].action;
+      break;
+    case "passwordMissing":
+    case "wrongPassword":
+    case undefined:
+      break;
+    default:
+      error = bottomText(message, locale);
+  }
   const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
   if (!secure)
     return `${explanation}<p>${escapeHtml(shared.insecureForm)}</p>${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}`;
@@ -183,7 +196,7 @@ export function renderEnvironmentSection(input: {
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} *</label></p>
 <p>${passwordInput(passwordError === "" ? "" : ` aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
-${error === "" ? "" : `<p>${escapeHtml(passwordError === "" ? error : shared.fixFields)}</p>`}
+${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}
 <p><button type="submit" name="choice" value="move">${escapeHtml(text.move)}</button>
 <button type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button></p>
 </form>`;

@@ -328,10 +328,7 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
     if (!shutdown && !view.switchedOff) view.errors.switchedOff = words.statementMissing;
     if (!shutdown && !view.noOtherRecovery) view.errors.noOtherRecovery = words.statementMissing;
     if (Object.keys(view.errors).length > 0)
-      return page(
-        formSection({ ...view, message: words.fixFields }, other, words, destination, shutdown),
-        400,
-      );
+      return page(formSection(view, other, words, destination, shutdown), 400);
 
     const refused = (message: string, status: 401 | 403 | 429, askCode = view.askCode) =>
       page(formSection({ ...view, askCode, message }, other, words, destination, shutdown), status);
@@ -363,7 +360,11 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       finishAttempt("success");
     } catch (error) {
       if (!isAppError(error)) return failed(error, view);
-      if (hasCode(error, "totp.required")) return refused(words.totpRequired, 401, true);
+      if (hasCode(error, "totp.required")) {
+        view.askCode = true;
+        view.errors.totp = words.totpRequired;
+        return page(formSection(view, other, words, destination, shutdown), 401);
+      }
       if (hasCode(error, "password.invalid")) return refused(words.signInRefused, 401);
       if (hasCode(error, "authorization.not_permitted")) return refused(words.notPermitted, 403);
       if (hasCode(error, "password.throttled"))

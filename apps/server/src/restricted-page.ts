@@ -279,10 +279,9 @@ function refusalMessages(
         ...(download.email === ""
           ? { email: words.emailMissing }
           : { password: words.passwordMissing }),
-        message: words.fixFields,
       };
     case "totpRequired":
-      return { totp: words.totpRequired, message: words.fixFields, askCode: true };
+      return { totp: words.totpRequired, askCode: true };
     case "throttled":
       return {
         message: words.throttled(Math.max(1, Math.ceil((download.retryAfterSeconds ?? 60) / 60))),
