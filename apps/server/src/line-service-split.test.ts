@@ -25,7 +25,7 @@ import {
   splitUnitsWithinOrder,
 } from "./working-order-transfer.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
-import { markServed } from "./working-order-serving.js";
+import { markServed, unmarkServed } from "./working-order-serving.js";
 import { createOpenOrder } from "./working-order-open.js";
 
 const AT = "2026-10-17T09:00:00.000Z";
@@ -132,40 +132,75 @@ async function projection(billId: string) {
   });
 }
 
-it("keeps the original serving time when moving one served dish and its extras", async () => {
-  const order = await fixture(4, 1, 0);
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    vi.setSystemTime(new Date(AT));
-    await inTx(venue, async (tx) => {
-      const [party] = await tx.select().from(parties).where(eq(parties.id, order.partyId));
-      await markServed(tx, venue.cfg, order.partyId, [{ lineId: order.parent.id, quantity: "1" }], {
-        expectedPartyRevision: party!.revision,
-        submissionId: randomUUID(),
-        operatorId: venue.staffId,
+describe("moving portions of a partly served dish", () => {
+  async function setup() {
+    const order = await fixture(4, 1, 0);
+    async function serve(at: string, quantity: string, command = markServed) {
+      vi.setSystemTime(new Date(at));
+      await inTx(venue, async (tx) => {
+        const [party] = await tx.select().from(parties).where(eq(parties.id, order.partyId));
+        await command(tx, venue.cfg, order.partyId, [{ lineId: order.parent.id, quantity }], {
+          expectedPartyRevision: party!.revision,
+          submissionId: randomUUID(),
+          operatorId: venue.staffId,
+        });
       });
-    });
-    const counts = await inTx(venue, (tx) => readOrderStateCounts(tx, [order.billId]));
-    expect(counts.get(order.billId)).toMatchObject({ ordered: 3, waiting: 2 });
-    vi.setSystemTime(new Date("2026-10-17T09:15:00.000Z"));
-    await inTx(venue, (tx) =>
-      splitLinesWithinOrder(
-        tx,
-        venue.cfg,
-        order.billId,
-        [{ lineNo: order.parent.lineNo, quantity: "1" }],
-        { splitExtras: true, portionState: "served" },
-      ),
-    );
-    expect((await projection(order.billId)).map((row) => row.servedAt)).toEqual([
-      null,
-      null,
-      AT,
-      AT,
-    ]);
-  } finally {
-    vi.useRealTimers();
+    }
+    async function move(at: string, portionState: "served" | "unserved") {
+      vi.setSystemTime(new Date(at));
+      await inTx(venue, (tx) =>
+        splitLinesWithinOrder(
+          tx,
+          venue.cfg,
+          order.billId,
+          [{ lineNo: order.parent.lineNo, quantity: "1" }],
+          { splitExtras: true, portionState },
+        ),
+      );
+      return (await projection(order.billId)).map((row) => row.servedAt);
+    }
+    return { serve, move, billId: order.billId };
   }
+
+  it("keeps the original serving time when moving one served dish and its extras", async () => {
+    const { serve, move, billId } = await setup();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await serve(AT, "1");
+      const counts = await inTx(venue, (tx) => readOrderStateCounts(tx, [billId]));
+      expect(counts.get(billId)).toMatchObject({ ordered: 3, waiting: 2 });
+      expect(await move("2026-10-17T09:15:00.000Z", "served")).toEqual([null, null, AT, AT]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the latest Serve through Undo and moving the last unserved portion", async () => {
+    const { serve, move } = await setup();
+    const latest = "2026-10-17T09:10:00.000Z";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await serve(AT, "2");
+      await serve(latest, "1");
+      await serve("2026-10-17T09:12:00.000Z", "1", unmarkServed);
+      expect(await move("2026-10-17T09:15:00.000Z", "served")).toEqual([
+        null,
+        null,
+        latest,
+        latest,
+      ]);
+      expect(await move("2026-10-17T09:20:00.000Z", "unserved")).toEqual([
+        latest,
+        latest,
+        latest,
+        latest,
+        null,
+        null,
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 it.each([

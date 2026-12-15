@@ -753,6 +753,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 ## Decisions and deliberate limits
 
+- **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
+  different times on one line, moving one from the partly served line uses the latest serving
+  time for both. Waitron does not keep a separate time for each portion.
+
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
   task that released Discard's history move left Order showing. We haven't tested that timing on a
   phone. The changed-note test waits for Discard to finish before checking Back to Menu.
