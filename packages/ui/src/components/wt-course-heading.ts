@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { foldMarker, foldMarkerStyles } from "../fold-marker.js";
 import "./wt-icon.js";
 import "./wt-lozenge.js";
 
@@ -11,6 +12,7 @@ export type WtCourseHeadingMark = "" | "sent" | "now" | "held";
 export class WtCourseHeading extends LitElement {
   static override styles = [
     baseStyles,
+    foldMarkerStyles,
     css`
       :host {
         display: block;
@@ -26,7 +28,7 @@ export class WtCourseHeading extends LitElement {
         border-radius: calc(var(--wt-radius-sm) * 1.5);
       }
 
-      /* The mark and the action stay on the title's first line, and the title wraps left of them,
+      /* By default the mark and action stay on the title's first line, and the title wraps left of them,
          while that leaves the title ten of its letter sizes; with less, they wrap as one group
          onto their own line. The row gap matches the top padding, so an action whose tap area
          spills into that padding spills into the gap, not the title. */
@@ -38,7 +40,7 @@ export class WtCourseHeading extends LitElement {
       }
 
       [role="heading"] {
-        flex: 1 1 calc(var(--wt-font-size-sm) * 10);
+        flex: 1 1 var(--wt-course-heading-title-basis, calc(var(--wt-font-size-sm) * 10));
         min-width: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -79,8 +81,8 @@ export class WtCourseHeading extends LitElement {
         min-height: var(--wt-tap-min);
       }
 
-      .course-toggle > [aria-hidden="true"] {
-        margin-inline-end: calc(var(--wt-space-2) + var(--wt-space-1));
+      .course-toggle > .fold-marker {
+        margin-inline-end: var(--wt-space-2);
       }
 
       .course-title {
@@ -238,7 +240,7 @@ export class WtCourseHeading extends LitElement {
                     );
                   }}
                 >
-                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span>
+                  ${foldMarker}
                   <span class="course-title"><slot></slot></span>
                 </button>`
           }${

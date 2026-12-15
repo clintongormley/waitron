@@ -945,16 +945,47 @@ describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
     expect(lines).toBeGreaterThanOrEqual(2);
   });
 
-  it.each([309, 326, 390, 501])(
-    "keeps a held heading's More, Fire and Serve all clear of its title, on one line, at %ipx",
+  it.each([309, 326, 390, 501, 600])(
+    "keeps a held heading's three actions together beside a one-line title or below it at %ipx",
     async (width) => {
       const el = await laidOut(longHeld(), width, locale);
       const heading = find(el, "[data-sent-section=g] wt-course-heading");
       const fire = find(el, "[data-group-fire=g]");
       const serve = find(el, "[data-sent-section=g] [data-serve-all]");
       const more = find(el, "[data-group-more=g]");
-      headingLayout(heading, [more, fire, serve]);
+      const { besideFirst, lines } = headingLayout(heading, [more, fire, serve]);
+      if (besideFirst) expect(lines).toBe(1);
+      if (width === 600) expect(besideFirst).toBe(true);
       expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each([390, 420])(
+    "flows the held course name and state as one title at %ipx",
+    async (width) => {
+      const el = await laidOut(longHeld(), width, locale);
+      const title = find(el, "[data-sent-section=g] [data-section-title]");
+      const words = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const name = words.nextNode()!;
+      const dot = words.nextNode()!;
+      const state = words.nextNode()!;
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      const lastName = [...range.getClientRects()].at(-1)!;
+      range.setStart(dot, dot.textContent!.indexOf("·"));
+      range.setEnd(dot, dot.textContent!.indexOf("·") + 1);
+      const separator = range.getBoundingClientRect();
+      expect(separator.top).toBeCloseTo(lastName.top, 0);
+      expect(separator.left - lastName.right).toBeGreaterThan(0);
+      expect(separator.left - lastName.right).toBeLessThan(8);
+      range.selectNodeContents(state);
+      const status = range.getClientRects()[0]!;
+      if (status.top > separator.top)
+        expect(status.left).toBeCloseTo(
+          firstTitleLine(title.closest("wt-course-heading")!).left,
+          0,
+        );
+      else expect(status.left - separator.right).toBeLessThan(8);
     },
   );
 
@@ -970,6 +1001,19 @@ describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
     expect(besideFirst).toBe(false);
     expect(lines).toBeLessThanOrEqual(3);
   });
+});
+
+it("keeps a 44px press area in a 48px folded held course", async () => {
+  const el = await mount(longHeld(), { hasDraft: true });
+  const heading = find(el, "[data-sent-section=g] wt-course-heading");
+  const title = find(el, "[data-group-drag=g]");
+  const row = heading.getBoundingClientRect();
+  const words = title.getBoundingClientRect();
+  expect(row.height).toBeCloseTo(48, 0);
+  for (const offset of [-21, 21])
+    expect(
+      root(el).elementFromPoint(words.x + words.width / 2, row.y + row.height / 2 + offset),
+    ).toBe(title);
 });
 
 it.each(["en", "es"] as const)(
@@ -1043,7 +1087,7 @@ it("draws a held heading's Fire as an outlined button at the right of its line",
 });
 
 it.each(["en", "es"] as const)(
-  "never breaks a %s heading inside its time phrase or before its dot",
+  "keeps a %s fired heading's dot with its intact time phrase",
   async (locale) => {
     setLocale(locale);
     const data = current(
@@ -1054,7 +1098,7 @@ it.each(["en", "es"] as const)(
     const el = await mount(data);
     const words = find(el, "[data-section-title]").textContent!.trim();
     expect(words).toBe(
-      `Drinks\u00a0· ${locale === "en" ? "Fired\u00a012\u00a0min\u00a0ago" : "Marchado\u00a0hace\u00a012\u00a0min"}`,
+      `Drinks ·\u00a0${locale === "en" ? "Fired\u00a012\u00a0min\u00a0ago" : "Marchado\u00a0hace\u00a012\u00a0min"}`,
     );
     expect(words.split(" ")).toHaveLength(2);
   },

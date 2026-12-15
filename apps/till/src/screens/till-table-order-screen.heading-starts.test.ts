@@ -39,7 +39,7 @@ function sentMarkerStart(title: Element): number {
   const marker = title
     .closest("wt-course-heading")!
     .shadowRoot!.querySelector('.course-toggle > [aria-hidden="true"]')!;
-  const edge = wordsStart(marker);
+  const edge = marker.getBoundingClientRect().left;
   expect(wordsStart(title)).toBeGreaterThan(edge);
   return edge;
 }

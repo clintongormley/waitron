@@ -28,13 +28,12 @@ it("keeps the course title and its separate action reachable when the title can 
   await el.updateComplete;
   const toggle = heading(el).querySelector("button[aria-expanded]")!;
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(toggle.querySelector('[aria-hidden="true"]')?.textContent).toBe("▸");
+  expect(toggle.querySelector('.fold-marker[aria-hidden="true"]')).not.toBeNull();
 
   el.focus();
   expect(el.shadowRoot!.activeElement).toBe(toggle);
   await userEvent.keyboard("{Enter}");
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
-  expect(toggle.querySelector('[aria-hidden="true"]')?.textContent).toBe("▾");
   await userEvent.click(page.elementLocator(el.querySelector("button")!));
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });

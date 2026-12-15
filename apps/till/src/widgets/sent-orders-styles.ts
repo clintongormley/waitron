@@ -69,6 +69,25 @@ export const sentOrdersStyles = [
       touch-action: none;
       user-select: none;
     }
+    wt-course-heading:has(> .course-count) {
+      min-block-size: calc(2 * var(--wt-space-5));
+      padding-block: var(--wt-course-heading-padding-bottom);
+      align-content: center;
+    }
+    wt-course-heading:has(> .course-count) [data-group-drag] {
+      min-height: 0;
+    }
+    wt-course-heading:has(> .course-count) [data-group-drag]::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+      block-size: max(100%, var(--wt-tap-min));
+    }
+    wt-course-heading:has(> [data-group-fire]):has(> [data-serve-all]) {
+      --wt-course-heading-title-basis: max-content;
+    }
     @media (width <= 440px) {
       [data-group-fire] {
         --wt-button-padding-inline: var(--wt-space-2);
