@@ -1672,7 +1672,7 @@ said: `menu-panel-placement.ts` (903 seconds in the table, 3,298 measured), `men
 (602, 2,861), `wt-data-table-heading.ts` (1,555, 2,906), `menu-sheet-styles.ts` (1,579, 2,626) and
 `i18n/read-state-strings.ts` (953, 1,667). Every file that run measured now weighs the higher of its
 table weight and its seconds in that run, because the table's older nights predate these files'
-growth. That run printed ui's score as 89.31%, below 90; that is A1892's score gap, not this
+growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
