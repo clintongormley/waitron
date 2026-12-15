@@ -105,7 +105,7 @@ it.each([
     .toBe(colour);
 });
 
-it("distinguishes the Appearance page from its Design card in Galician", async () => {
+it("distinguishes the Appearance page from its Look card in Galician", async () => {
   setLocale("gl-ES");
   const { api } = stubApi([json(listOf(GREEN))]);
   const el = await mount(api);

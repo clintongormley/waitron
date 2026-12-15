@@ -320,22 +320,28 @@ describe("the Venue settings page", () => {
 });
 
 it.each([
-  ["en-GB", "Business"],
-  ["es-ES", es["venue_settings.card.business"]],
-  ["ca-ES", "Negoci"],
-  ["ca-ES-valencia", "Negoci"],
-  ["gl-ES", "Negocio"],
-])("opens Business first in %s while preserving explicit Venue links", async (locale, label) => {
-  setLocale(locale);
-  navigate("/venue-settings");
-  const el = await mount([panel("r", "venue"), panel("v", "business")]);
-  expect(tabKeys(el)).toEqual(["business", "venue"]);
-  expect(selected(el)).toBe("business");
-  expect(location.pathname).toBe("/venue-settings/view/business");
-  await expect
-    .element(page.elementLocator(tabs(el)!.shadowRoot!.querySelector('[data-key="business"]')!))
-    .toHaveAccessibleName(label);
-  await select(el, "venue");
-  expect(location.pathname).toBe("/venue-settings/view/venue");
-  expect(selected(el)).toBe("venue");
-});
+  ["en-GB", "Business", "Venue settings"],
+  ["es-ES", es["venue_settings.card.business"], es["venue_settings.title"]],
+  ["ca-ES", "Negoci", "Ajustos del local"],
+  ["ca-ES-valencia", "Negoci", "Ajustos del local"],
+  ["gl-ES", "Negocio", "Axustes do local"],
+])(
+  "opens Business first in %s while preserving explicit Venue links",
+  async (locale, label, title) => {
+    setLocale(locale);
+    navigate("/venue-settings");
+    const el = await mount([panel("r", "venue"), panel("v", "business")]);
+    await expect
+      .element(page.elementLocator(el.shadowRoot!.querySelector("h1")!))
+      .toHaveTextContent(title);
+    expect(tabKeys(el)).toEqual(["business", "venue"]);
+    expect(selected(el)).toBe("business");
+    expect(location.pathname).toBe("/venue-settings/view/business");
+    await expect
+      .element(page.elementLocator(tabs(el)!.shadowRoot!.querySelector('[data-key="business"]')!))
+      .toHaveAccessibleName(label);
+    await select(el, "venue");
+    expect(location.pathname).toBe("/venue-settings/view/venue");
+    expect(selected(el)).toBe("venue");
+  },
+);
