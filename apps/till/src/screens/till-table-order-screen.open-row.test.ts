@@ -505,8 +505,8 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   );
 });
 
-it.each(["Cancel", "Escape"] as const)(
-  "%s on a new dish's Options brings its sheet back, holding the focus, as the details go",
+it.each(["Back", "Escape"] as const)(
+  "%s on a new dish's Options returns focus to the dish on the order as the details go",
   async (how) => {
     const { el } = await open();
     await tapRow(el, 0);
@@ -517,13 +517,13 @@ it.each(["Cancel", "Escape"] as const)(
     await endSlideOf(details);
     const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     basketOf(el, 0).style.setProperty("--wt-duration-move", "9s");
-    if (how === "Cancel") await userEvent.click(pickerCancel(details));
+    if (how === "Back") await userEvent.click(pickerCancel(details));
     else await userEvent.keyboard("{Escape}");
     await settled(el);
     await frames(2);
-    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([true, false]);
-    expect(options(el, 0)).toBeVisible();
-    expect(popup.matches(":focus-within"), "the focus is in the dish's sheet").toBe(true);
+    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([false, false]);
+    expect(row(el, 0)).toBeVisible();
+    expect(row(el, 0).matches(":focus")).toBe(true);
     if (how === "Escape") await expectSlidesAway(details);
     expect(picker(el, 0)).toBeNull();
   },

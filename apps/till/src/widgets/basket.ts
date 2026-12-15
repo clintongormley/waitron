@@ -823,7 +823,13 @@ export class TillBasket extends LitElement {
               }}
               @wt-modifier-cancel=${(event: Event) => {
                 event.stopPropagation();
+                const line = this.modifierLine;
                 this.#closeModifierPicker();
+                if (line && this.draftDishSheets && this.openedLine === line)
+                  void this.updateComplete.then(() => {
+                    const at = this.store.lines.indexOf(line);
+                    this.renderRoot.querySelector<HTMLElement>(`[data-draft-row="${at}"]`)?.focus();
+                  });
               }}
               >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`

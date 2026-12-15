@@ -133,7 +133,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) nutritionLines: StoredLines | null = null;
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
-  /** Whether this till may add an item not on the menu here. */
   @property({ type: Boolean }) customItem = false;
   /** Whether the person lacks `order.custom_item`, so a tap asks for the PIN of someone who holds
    * it; every tap asks again. */
@@ -186,7 +185,6 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) ordersUnreachable = false;
   @property({ type: Boolean }) ordersUnread = false;
   @property({ type: Boolean }) ordersReadFailed = false;
-  /** The floor, which a held order's Move to table lists. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
@@ -199,7 +197,6 @@ export class TillCounterScreen extends LitElement {
     return this.stage === "order" || this.roundNumber !== undefined;
   }
   @property() stage: "order" | "collect" = "order";
-  /** The stored order's pending discounts, drawn in the basket. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ attribute: false }) cancellingLineId?: string;
   @property({ type: Boolean }) paymentWindow = false;
@@ -220,7 +217,6 @@ export class TillCounterScreen extends LitElement {
   /** Keep as tip needs `payment.take` and tips on. */
   @property({ type: Boolean }) keepsTips = false;
   @property() cardProvider: CardProvider = "none";
-  /** See the tender card's `takesCash`. */
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ type: Boolean }) canMoveStation = false;
@@ -268,7 +264,7 @@ export class TillCounterScreen extends LitElement {
     groups: () => "",
     heldGroup: () => false,
     selected: () => false,
-    remove: (_store, lines) => void this.#removeFromBasket(lines[0]!),
+    remove: (_store, lines) => void this.#removeFromBasket(lines),
   });
   readonly #openRow = new OpenDraftRow(
     this,

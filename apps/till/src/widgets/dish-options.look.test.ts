@@ -79,17 +79,19 @@ it("draws two 56-tall tiles across with an 8 px gap, inside 12 px side padding",
   expect(box(tiles).right - medium!.right).toBeCloseTo(12, 0);
 });
 
-it("heads a group with its name at 18 px in the bold weight and its rule at 12 px muted at the end", async () => {
+it("uses a small muted capital label for a group and keeps its rule at the end", async () => {
   const el = await mount();
   const heading = el.shadowRoot!.querySelector(".choice-heading")!;
   const name = heading.querySelector(".choice-heading-name")!;
   const rule = heading.querySelector(".choice-heading-rule")!;
-  expect(getComputedStyle(name).fontSize).toBe("18px");
+  expect(getComputedStyle(name).fontSize).toBe("12px");
+  expect(getComputedStyle(name).textTransform).toBe("uppercase");
   expect(getComputedStyle(name).fontWeight).toBe(
     getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
   );
   expect(getComputedStyle(rule).fontSize).toBe("12px");
-  expect(getComputedStyle(rule).color).not.toBe(getComputedStyle(name).color);
+  expect(getComputedStyle(rule).color).toBe(getComputedStyle(name).color);
+  expect(getComputedStyle(name).color).not.toBe(getComputedStyle(el).color);
   expect(box(heading).right - box(rule).right).toBeCloseTo(16, 0);
 });
 

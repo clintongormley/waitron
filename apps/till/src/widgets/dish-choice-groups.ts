@@ -27,7 +27,10 @@ export const dishChoiceGroupStyles = css`
   }
 
   .choice-heading-name {
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
     font-weight: var(--wt-font-weight-bold);
   }
 

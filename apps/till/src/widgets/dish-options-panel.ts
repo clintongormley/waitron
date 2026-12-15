@@ -89,11 +89,33 @@ export const dishOptionsPanelStyles = [
     .dish-options-panel {
       container-type: inline-size;
       --dish-options-margin: max(0px, (100cqi - var(--wt-form-max-width)) / 2);
-      --dish-options-edge: calc(var(--dish-options-margin) + var(--wt-space-3));
+      --dish-options-edge: calc(
+        var(--dish-options-margin) + var(--dish-options-inset, var(--wt-space-3))
+      );
+    }
+
+    .dish-options-panel[data-draft] {
+      --dish-options-inset: var(--wt-menu-row-padding-start);
+    }
+
+    [data-draft]
+      :is(
+        .choice-heading,
+        .choice-tiles,
+        .dish-facts-text,
+        .dish-facts-chips,
+        .dish-options-details
+      ) {
+      padding-inline: var(--dish-options-inset);
     }
 
     .draft-options-header {
       margin-inline: var(--dish-options-edge);
+    }
+
+    /* Align the painted chevron with the name while keeping the whole Back target. */
+    .draft-options-header wt-top-bar {
+      margin-inline-start: calc(var(--wt-space-3) / 2 - var(--dish-options-inset));
     }
 
     .draft-options-header wt-top-bar::part(bar) {
@@ -132,13 +154,15 @@ export const dishOptionsPanelStyles = [
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
+    [data-draft] .dish-options-note {
+      margin: 0 var(--dish-options-inset);
+    }
+
     /* A note at the end needs room to scroll clear of the footer when the keyboard opens. */
     .dish-options-note:last-child {
       margin-block-end: var(--wt-space-3);
     }
 
-    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
-       instead of a line, from the shadow colour the menu sheet's edge already uses. */
     .dish-options-foot {
       --wt-foot-padding-inline: var(--dish-options-edge);
       --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
@@ -215,7 +239,12 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
     .ariaLabel=${props.heading}
     @wt-close=${props.onClosed}
   >
-    <wt-full-screen-panel class="dish-options-panel" ?rising=${rising} .bodyLabel=${props.heading}>
+    <wt-full-screen-panel
+      class="dish-options-panel"
+      ?data-draft=${editingDraft}
+      ?rising=${rising}
+      .bodyLabel=${props.heading}
+    >
       <section slot="header" class=${editingDraft ? "draft-options-header" : ""}>
         <wt-top-bar
           .heading=${editingDraft ? "" : props.heading}
@@ -234,6 +263,13 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
       </section>
       <div class="dish-options-body" ?inert=${props.inert ?? false}>
         ${props.choices}
+        ${
+          editingDraft && props.note !== undefined
+            ? html`<div class="choice-heading" aria-hidden="true">
+                <span class="choice-heading-name">${t("line.note.button")}</span>
+              </div>`
+            : nothing
+        }
         ${
           props.note === undefined
             ? nothing
