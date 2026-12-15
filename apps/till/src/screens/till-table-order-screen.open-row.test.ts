@@ -524,6 +524,7 @@ it.each(["Back", "Escape"] as const)(
     expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([false, false]);
     expect(row(el, 0)).toBeVisible();
     expect(row(el, 0).matches(":focus")).toBe(true);
+    expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
     if (how === "Escape") await expectSlidesAway(details);
     expect(picker(el, 0)).toBeNull();
   },

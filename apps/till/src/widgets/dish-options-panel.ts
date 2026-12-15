@@ -89,24 +89,14 @@ export const dishOptionsPanelStyles = [
     .dish-options-panel {
       container-type: inline-size;
       --dish-options-margin: max(0px, (100cqi - var(--wt-form-max-width)) / 2);
-      --dish-options-edge: calc(
-        var(--dish-options-margin) + var(--dish-options-inset, var(--wt-space-3))
-      );
+      --dish-options-inset: var(--wt-space-3);
+      --dish-options-text-inset: var(--wt-space-4);
+      --dish-options-edge: calc(var(--dish-options-margin) + var(--dish-options-inset));
     }
 
     .dish-options-panel[data-draft] {
       --dish-options-inset: var(--wt-menu-row-padding-start);
-    }
-
-    [data-draft]
-      :is(
-        .choice-heading,
-        .choice-tiles,
-        .dish-facts-text,
-        .dish-facts-chips,
-        .dish-options-details
-      ) {
-      padding-inline: var(--dish-options-inset);
+      --dish-options-text-inset: var(--dish-options-inset);
     }
 
     .draft-options-header {
@@ -184,17 +174,17 @@ export const dishOptionsPanelStyles = [
     }
 
     .dish-options-body > .refusal {
-      margin-inline: var(--wt-space-4);
+      margin-inline: var(--dish-options-text-inset);
     }
 
     .dish-options-body > .allergen-removal {
-      margin-inline: var(--wt-space-3);
+      margin-inline: var(--dish-options-inset);
     }
 
     .dish-options-details {
       display: flex;
       flex-direction: column;
-      padding: 0 var(--wt-space-3) var(--wt-space-4);
+      padding: 0 var(--dish-options-inset) var(--wt-space-4);
     }
 
     .dish-options-details:not(:last-child) {
@@ -209,7 +199,7 @@ export const dishOptionsPanelStyles = [
     /* Text starts where the headings' text does; a boxed field keeps the note's edge. */
     .dish-options-details > .refusal,
     .dish-options-details > .retained-extras {
-      padding-inline: var(--wt-space-1);
+      padding-inline: calc(var(--dish-options-text-inset) - var(--dish-options-inset));
     }
 
     .dish-options-body > .dish-options-details > .min-quantity-action {

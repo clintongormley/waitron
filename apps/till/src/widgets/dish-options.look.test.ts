@@ -582,3 +582,24 @@ it("starts the text under the note where the headings' text starts, and keeps bo
   for (const field of root.querySelectorAll('[name="quantity"], [name="course"]'))
     expect(box(field).left).toBeCloseTo(note, 0);
 });
+
+it("aligns a draft's labels, choices, note, refusal and Remove with the dish heading", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    lineDetails: true,
+    withNote: true,
+    removeDraft: { disabled: false, run: () => {} },
+    initialSelections: {
+      extras: [{ listId: "old", productId: "olive", name: "Olive", price: "0.50", quantity: 1 }],
+    },
+  });
+  const root = el.shadowRoot!;
+  const left = box(root.querySelector("wt-dish-facts")!).left;
+  expect(left - box(root.querySelector("wt-full-screen-panel")!).left).toBeCloseTo(21, 0);
+  const labels = [...root.querySelectorAll(".choice-heading-name")];
+  expect(labels.map((label) => label.textContent)).toEqual(["Sauce", "Note"]);
+  for (const selector of ["wt-choice-tile", ".dish-options-note", "[data-remove-draft]"])
+    expect(box(root.querySelector(selector)!).left).toBeCloseTo(left, 0);
+  for (const label of labels) expect(box(label).left).toBeCloseTo(left, 0);
+  expect(textRects(root.querySelector(".refusal")!)[0]!.left).toBeCloseTo(left, 0);
+});

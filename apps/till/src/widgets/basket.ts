@@ -825,7 +825,7 @@ export class TillBasket extends LitElement {
                 event.stopPropagation();
                 const line = this.modifierLine;
                 this.#closeModifierPicker();
-                if (line && this.draftDishSheets && this.openedLine === line)
+                if (line && this.draftDishSheets)
                   void this.updateComplete.then(() => {
                     const at = this.store.lines.indexOf(line);
                     this.renderRoot.querySelector<HTMLElement>(`[data-draft-row="${at}"]`)?.focus();
