@@ -319,6 +319,7 @@ export class WtStepSheet extends LitElement {
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   @property({ type: Boolean, attribute: "heading-back" }) headingBack = false;
+  @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
@@ -955,7 +956,7 @@ export class WtStepSheet extends LitElement {
                 </div>`
               : this.headingBack && this.backLabel
                 ? html`<div class="heading-row" part="heading-row">
-                    ${headingBack(this.backLabel, this.busy, this.onBack)}${heading}
+                    ${headingBack(this.backLabel, this.busy || this.backDisabled, this.onBack)}${heading}
                   </div>`
                 : heading
           }

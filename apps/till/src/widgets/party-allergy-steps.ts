@@ -22,6 +22,9 @@ export const allergyStepStyles = css`
     width: 100%;
     padding-inline: var(--wt-space-1);
   }
+  wt-step-sheet .content:has(.guest) {
+    padding-inline: calc(var(--wt-space-2) + var(--wt-field-line-width));
+  }
   wt-step-sheet .guest {
     padding: 0;
     border: 0;
@@ -42,6 +45,15 @@ export const allergyStepStyles = css`
   }
   wt-foot-button-bar wt-button {
     flex: 1 1 0;
+  }
+  wt-foot-button-bar[data-alert] {
+    --wt-foot-actions-wrap: wrap;
+  }
+  wt-foot-button-bar[data-alert] wt-button {
+    flex: 0 1 auto;
+  }
+  wt-foot-button-bar[data-alert] [data-primary] {
+    margin-inline-start: auto;
   }
   .content[tabindex="-1"]:focus {
     outline: none;
@@ -82,6 +94,11 @@ export const allergyStepStyles = css`
     gap: var(--wt-space-1);
     vertical-align: middle;
   }
+  .nutrition-marks wt-icon {
+    inline-size: var(--wt-space-4);
+    block-size: var(--wt-space-4);
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
+  }
   .clash {
     display: grid;
     gap: var(--wt-space-1);
@@ -96,6 +113,9 @@ export const allergyStepStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-3);
   }
+  .clash header strong:first-child {
+    font-size: var(--wt-font-size-lg);
+  }
   .clash .matches {
     list-style: none;
     margin: 0;
@@ -104,6 +124,11 @@ export const allergyStepStyles = css`
   .contains,
   .alert-title {
     color: var(--wt-color-danger);
+  }
+  .alert-title [data-danger-icon] {
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
   }
   .alert-title {
     display: flex;
@@ -182,10 +207,11 @@ export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>) {
         ${
           owner
             ? html`<p>
-                ${fill(t("allergy.allergies_list"), { allergens: allergenList(owner.allergens) })}
+                <span class="muted">${t("allergy.allergies_label")}</span>
+                ${allergenList(owner.allergens)}
               </p>`
             : html`<div>
-                <p>${t("allergy.allergies_label")}</p>
+                <p class="muted">${t("allergy.allergies_label")}</p>
                 <ul class="matches" role="list">
                   ${matches.map(
                     ({ guest, codes: matched }) =>

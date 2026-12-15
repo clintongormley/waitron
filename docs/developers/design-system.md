@@ -1056,7 +1056,8 @@ What each element sends, and what its code does not show at a glance:
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
   Add `heading-back` with `back-label` to draw the dialog's icon-only Back before the sheet heading.
-  It uses the same `wt-step-sheet-back` event as the sheet's labelled Back.
+  It uses the same `wt-step-sheet-back` event as the sheet's labelled Back. Set `back-disabled`
+  to disable the heading button while leaving the other actions available.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
   `title` attribute draws a browser tooltip. Set `subtitle` for the order sheet’s muted price and
   state line, and put the quantity stepper in `heading-control` beside it. Set

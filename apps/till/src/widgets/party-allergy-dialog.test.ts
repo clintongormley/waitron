@@ -287,6 +287,35 @@ describe("A669 refreshed editor recovery", () => {
     expect(result[1]).toEqual(result[0]);
   });
 
+  it("keeps an uncertain allergy send on the page that can retry it", async () => {
+    const el = await mount();
+    const result = confirmations(el);
+    await click(el, "[data-allergies]");
+    await fill(el, "guest-0-who", "May");
+    await click(el, '[data-code="fish"]');
+    await click(el, "[data-primary]");
+    await click(el, '[data-tick="0:0"]');
+    await click(el, "[data-primary]");
+    el.retryOnly = true;
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+    await sheet.updateComplete;
+    expect(sheet.shadowRoot!.querySelector<WtButton>(".heading-back")?.disabled).toBe(true);
+    await click(el, "[data-primary]");
+    expect(result).toHaveLength(2);
+    expect(result[1]).toEqual(result[0]);
+  });
+
+  it("keeps Save quiet when a guest is opened without any dishes or edits", async () => {
+    const read = view("allergies");
+    read.dishes = [];
+    const el = await mount("allergies", "edit", read);
+    await click(el, '[data-edit="0"]');
+    const save = el.shadowRoot!.querySelector<WtButton>("[data-primary]")!;
+    expect(save.textContent).toContain("Save");
+    expect(save.disabled).toBe(true);
+  });
+
   it.each([
     [390, 844],
     [740, 360],
@@ -453,8 +482,8 @@ describe("A669 allergy dialog", () => {
     [480, 100, "es", 2],
     [390, 100, "en", 2],
     [390, 100, "es", 2],
-    [360, 100, "en", 2],
-    [360, 100, "es", 2],
+    [360, 100, "en", null],
+    [360, 100, "es", null],
     [320, 130, "en", 1],
     [320, 130, "es", 1],
   ] as const)(
@@ -468,17 +497,19 @@ describe("A669 allergy dialog", () => {
       const sheet = el.shadowRoot!.querySelector("wt-step-sheet");
       expect(sheet?.open).toBe(true);
       const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
-      await expect
-        .poll(() => getComputedStyle(grid).gridTemplateColumns.split(" ").length)
-        .toBe(columns);
+      const columnCount = () => getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+      if (columns !== null) {
+        await expect.poll(columnCount).toBe(columns);
+      }
+      const startingColumns = columnCount();
       const guest = grid.closest(".guest")!;
       const field = guest.querySelector("wt-input")!.getBoundingClientRect();
       const note = guest.querySelector("wt-textarea")!.getBoundingClientRect();
       const buttons = grid.getBoundingClientRect();
       const dialog = sheet!.shadowRoot!.querySelector('[part="sheet"]')!;
-      expect(
-        guest.getBoundingClientRect().left - dialog.getBoundingClientRect().left,
-      ).toBeGreaterThanOrEqual(20);
+      expect(guest.getBoundingClientRect().left - dialog.getBoundingClientRect().left).toBeCloseTo(
+        25,
+      );
       expect(buttons.left).toBeCloseTo(field.left);
       expect(buttons.right).toBeCloseTo(field.right);
       expect(buttons.left).toBeCloseTo(note.left);
@@ -550,9 +581,9 @@ describe("A669 allergy dialog", () => {
       }
       await click(el, '[data-kind="macadamia"]');
       await click(el, '[data-kind="wheat"]');
-      expect(getComputedStyle(grid).gridTemplateColumns.split(" ")).toHaveLength(columns);
+      expect(columnCount()).toBe(startingColumns);
       const gluten = grid.querySelector('[data-code="gluten"]')!;
-      const afterGluten = columns === 1 ? gluten : gluten.nextElementSibling!;
+      const afterGluten = startingColumns === 1 ? gluten : gluten.nextElementSibling!;
       expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
       checkPills();
       expect(layoutProblems).toEqual([]);

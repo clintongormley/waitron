@@ -1135,7 +1135,7 @@ describe("A669 live table editor", () => {
       const closed = new Promise<void>((resolve) =>
         editor.addEventListener("allergy-cancel", () => resolve(), { once: true }),
       );
-      await page.getByRole("button", { name: "4", exact: true }).click();
+      await page.elementLocator(editor).getByRole("button", { name: "4", exact: true }).click();
       await closed;
       await el.updateComplete;
       expect(dialog(el)).toBeNull();

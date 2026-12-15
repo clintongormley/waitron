@@ -32,7 +32,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "./notice-warning-icon.js";
+import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -282,17 +282,11 @@ export class TillPartyAllergyDialog extends LitElement {
     this.#scope?.commit(this.#submitted);
     this.#submitted = undefined;
   }
-  /** Close the mounted modal so the browser can return focus to its opener. */
+  /** Commit the submitted draft and restore focus before the caller refreshes the order. */
   async closeSaved(scopeKey: string): Promise<void> {
     if (!this.active || scopeKey !== this.#opening?.key) return;
     this.commitConfirmed(scopeKey);
-    if (this.mode !== "check") {
-      await this.#close(false);
-      return;
-    }
-    const dialog = this.renderRoot.querySelector("wt-dialog");
-    dialog?.closeAfter("saved");
-    await dialog?.updateComplete;
+    await this.#close(false);
   }
   reviewLatest(scopeKey: string, view: PartyAllergyRead | AllergyMoveRead): void {
     if (!this.active || scopeKey !== this.#opening?.key || view.partyId !== this.view.partyId)
@@ -528,6 +522,9 @@ export class TillPartyAllergyDialog extends LitElement {
   #dishes(): AllergyDish[] {
     return this.view.dishes.filter((d) => this.mode === "edit" || !d.offeredBefore);
   }
+  get #continuesToDishes(): boolean {
+    return this.page === "guests" && this.draft.guests.length > 0 && this.#dishes().length > 0;
+  }
   #clashes() {
     return this.#dishes().flatMap((dish) => {
       const owner = this.draft.guests[this.draft.ticks[lineKey(dish.line)] ?? -1];
@@ -561,14 +558,14 @@ export class TillPartyAllergyDialog extends LitElement {
       this.busy ||
       this.confirmation ||
       this.draft.answer === null ||
-      (this.mode === "edit" && this.page !== "guests" && saveActionState(this.#scope).unchanged)
+      (this.mode === "edit" && !this.#continuesToDishes && saveActionState(this.#scope).unchanged)
     )
       return;
     this.attempted = true;
     this.refusal = "";
     this.fieldRefusal = null;
     if (await this.#focusInvalid()) return;
-    if (this.page === "guests" && this.draft.guests.length && this.#dishes().length) {
+    if (this.#continuesToDishes) {
       this.dishGuest = this.mode === "edit" ? (this.editingGuest ?? 0) : 0;
       this.page = "ticks";
       this.attempted = false;
@@ -722,8 +719,7 @@ export class TillPartyAllergyDialog extends LitElement {
     return this.draft.guests.map(
       (guest, index) => html`
         <section>
-          <p>${this.#guestLine(guest)}</p>
-          ${guest.note ? html`<p class="muted">${guest.note}</p>` : nothing}
+          <p class="muted">${this.#guestLine(guest)}</p>
           <div class="actions">
             <wt-button
               data-edit=${index}
@@ -796,8 +792,9 @@ export class TillPartyAllergyDialog extends LitElement {
       : this.page === "editor"
         ? this.backLabel || t("action.back")
         : "";
+    const saving = editing && !this.#continuesToDishes;
     const primaryLabel =
-      (guests && guest && this.#dishes().length) || hasNext
+      this.#continuesToDishes || hasNext
         ? t("allergy.next")
         : editing
           ? t("allergy.save")
@@ -890,8 +887,8 @@ export class TillPartyAllergyDialog extends LitElement {
       ? nothing
       : html`<wt-button
           data-primary
-          variant=${editing && !guests ? save.variant : alert ? "danger" : "primary"}
-          ?disabled=${this.busy || this.confirmation !== null || (editing && !guests && save.unchanged) || (this.attempted && this.#invalid())}
+          variant=${saving ? save.variant : "primary"}
+          ?disabled=${this.busy || this.confirmation !== null || (saving && save.unchanged) || (this.attempted && this.#invalid())}
           @click=${() => void this.#submit()}
           >${primaryLabel}</wt-button
         >`;
@@ -903,15 +900,13 @@ export class TillPartyAllergyDialog extends LitElement {
       ${
         checking
           ? html`${cancelButton}${primaryButton}`
-          : html`<wt-foot-button-bar slot="above" layout="row"
+          : html`<wt-foot-button-bar slot="above" layout="row" ?data-alert=${alert}
               >${cancelButton}${primaryButton}</wt-foot-button-bar
             >`
       }
     </wt-form-actions>`;
     const alertHeading = alert
-      ? html`<h2 class="alert-title" slot="heading">
-          <wt-icon name="staff-notice-warning" aria-hidden="true"></wt-icon>${title}
-        </h2>`
+      ? html`<h2 class="alert-title" slot="heading">${dangerPanelIcon("warning")}${title}</h2>`
       : nothing;
     const editor = checking
       ? html`<wt-dialog
@@ -934,6 +929,7 @@ export class TillPartyAllergyDialog extends LitElement {
           .heading=${alert ? "" : title}
           .ariaLabel=${title}
           .backLabel=${backLabel}
+          .backDisabled=${disabled}
           style=${styleMap(this.#place.style)}
           @wt-step-sheet-back=${this.#back}
           @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
