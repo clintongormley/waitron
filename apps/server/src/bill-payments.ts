@@ -663,7 +663,9 @@ export async function beginBillPayment(
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (
       basket.revision !== undefined &&
-      compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
+      (payable.owed === undefined
+        ? compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
+        : payable.owed === 0)
     ) {
       const reopened = await isReopenedIn(tx, null, workingOrderId);
       const { invoice } = await issueWhenFullyPaid(

@@ -33,6 +33,8 @@ import { TradingAdmission } from "./trading-admission.js";
 import {
   fiscalRecordCount,
   inTx,
+  paymentRows,
+  refundAsManager,
   seatedWith,
   send,
   statusOf,
@@ -287,6 +289,29 @@ async function order(party: Party, name: string) {
       groups: [{ lines: [{ menuItemId: venue.offerFor(name), quantity: "1" }], release: "fire" }],
     }),
   );
+}
+
+/** Sends the Counter bill's basket, with one of each of `adding` added, with Pay in cash. */
+async function payBasket(billId: string, ...adding: string[]): Promise<Answer> {
+  const path = `/api/working-orders/${billId}`;
+  const { json: held } = await send(venue.app, venue.cookie, "GET", path);
+  const lines = held.lines as { workingOrderLineId: string; menuItemId: string }[];
+  return send(venue.app, venue.cookie, "POST", `${path}/payments`, {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 1,
+    method: "cash",
+    tendered: "20.00",
+    dining: "eat_in",
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    basket: {
+      revision: held.revision,
+      lines: [
+        ...lines.map(({ workingOrderLineId, menuItemId }) => ({ workingOrderLineId, menuItemId })),
+        ...adding.map((name) => ({ menuItemId: venue.offerFor(name) })),
+      ].map((line) => ({ ...line, quantity: "1" })),
+    },
+  });
 }
 
 describe("POST /api/working-orders/:id/close-reopened", () => {
@@ -694,35 +719,9 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const id = await placedIssuedBill(venue, "Tarta");
     ok(await collect(venue, id, "18.00"));
     await reopen(id);
-    const { json: held } = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
-    const [dish] = held.lines as { workingOrderLineId: string; menuItemId: string }[];
     const was = filed();
 
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${id}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "share",
-        shareOf: 1,
-        method: "cash",
-        tendered: "20.00",
-        dining: "eat_in",
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
-        basket: {
-          revision: held.revision,
-          lines: [
-            {
-              workingOrderLineId: dish!.workingOrderLineId,
-              menuItemId: dish!.menuItemId,
-              quantity: "1",
-            },
-          ],
-        },
-      },
-    );
+    const answer = await payBasket(id);
 
     expect(answer).toMatchObject({ status: 200, json: { outcome: "settled" } });
     expect(await statusOf(venue, id)).toBe("settled");
@@ -731,6 +730,27 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
       expect.objectContaining({ method: "cash", amount: 1800 }),
     ]);
     expect(filed()).toEqual(was);
+  });
+
+  it("closes a reopened Counter bill whose basket, sent to be paid, comes to what its payment kept after a refund", async () => {
+    const id = await placedIssuedBill(venue, "Tarta", "Croquettes");
+    ok(await collect(venue, id, "28.00"));
+    const receiptId = await ownSale(id);
+    const [payment] = await paymentRows(venue, id);
+    await reopen(id);
+    await giveAway(id, "Croquettes");
+    ok(await refundAsManager(venue, id, payment!.id, "7.00", { overpaid: true }));
+
+    const answer = await payBasket(id, "Small beer");
+
+    expect(answer).toMatchObject({ status: 200, json: { outcome: "settled" } });
+    expect(await statusOf(venue, id)).toBe("settled");
+    const [corrective, ...more] = await correctivesOf(receiptId);
+    expect(more).toEqual([]);
+    expect(await reopeningsOf(id)).toEqual([
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: corrective!.id }),
+    ]);
+    expect(await paymentRows(venue, id)).toHaveLength(1);
   });
 
   it("files a dish given away on a reopened Counter bill as one correction and prints it", async () => {
