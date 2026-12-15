@@ -5,6 +5,7 @@ import { billAdvances, billPayments, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
@@ -169,6 +170,19 @@ describe("the money on a reopened bill", () => {
       total: "20.50",
       outstanding: "0.00",
       overpaid: "9.50",
+      stillOwed: "-9.50",
+    });
+  });
+
+  it("is listed owing €10, reopened after €10 of a €30 bill went back to its card", async () => {
+    const { partyId, tabId, cardId } = await settledCardBill();
+    ok(await refund(tabId, cardId, "10.00"));
+
+    ok(await reopenInPlace(venue(), tabId));
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      outstanding: "10.00",
+      stillOwed: "10.00",
     });
   });
 
@@ -296,6 +310,19 @@ describe("the money on a reopened bill", () => {
       status: 409,
       json: { code: "advance.taken_off_final_invoice", params: { saleId: advanceId } },
     });
+  });
+
+  it("is worked out from the live total its caller has read, less its advance, without pricing the bill", async () => {
+    const billId = await seated("Grill for two");
+    await advance(billId, "20.00");
+    await pay(billId, "card", "52.00");
+    ok(await reopenInPlace(venue(), billId));
+
+    const read = await inTx(venue(), (tx) =>
+      reopenedBillMoney(tx, [billId], new Map([[billId, decimal("70.00")]])),
+    );
+
+    expect(read.get(billId)).toEqual({ due: 5000, kept: 5200, owed: -200 });
   });
 
   it("marks the party paid when it closes paid by its advance alone", async () => {

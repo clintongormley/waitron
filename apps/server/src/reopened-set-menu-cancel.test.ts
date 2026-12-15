@@ -1,14 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { addSetMenuDishes, menuItems } from "@waitron/menu";
 import { kitchenCourses, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
+import { readBillFigures } from "./bill-payment-rows.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { addDecimal, centsToDecimal, decimalToCents, subtractDecimal } from "@waitron/shared";
 import { readLineCancellations } from "./line-service-state.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { holdTenPercent } from "./testing/bill-discounts.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { fiscalRecordCount, inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -84,6 +90,47 @@ async function order(party: { partyId: string; tabId: string }, name: string): P
     groups: [{ lines: [{ menuItemId: venue.offerFor(name), quantity: "1" }], release: "fire" }],
   });
 }
+
+it("lists a reopened bill holding a set menu, a held bill discount and an unsent dish at the total its money is worked out from", async () => {
+  const { partyId, tabId } = await reopenedServed("Tarta", "Octopus");
+  const reasonId = await inTx(
+    venue,
+    async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
+  );
+  await holdTenPercent(venue, reasonId, tabId);
+  ok(
+    await send(venue.app, venue.supervisorTill, "PUT", `/api/parties/${partyId}/drafts`, {
+      billId: tabId,
+      draftId: null,
+      revision: 0,
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+      lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "1" }],
+    }),
+  );
+  expect(await line(tabId, "Daily menu")).toMatchObject({ setMenuRole: "set_menu" });
+
+  const listed = await send(
+    venue.app,
+    venue.supervisorTill,
+    "GET",
+    `/api/parties/${partyId}/bills`,
+  );
+
+  const { figures, money } = await inTx(venue, async (tx) => ({
+    figures: await readBillFigures(tx, tabId, await readBillAdvances(tx, [tabId])),
+    money: (await reopenedBillMoney(tx, [tabId])).get(tabId)!,
+  }));
+  expect(figures.discounts?.worked.takes).toBeGreaterThan(0);
+  expect(money.owed).toBeLessThan(0);
+  expect(listed.json).toEqual([
+    expect.objectContaining({
+      total: figures.meal,
+      outstanding: "0.00",
+      overpaid: centsToDecimal(-money.owed),
+      stillOwed: centsToDecimal(money.owed),
+    }),
+  ]);
+});
 
 it("cancels all of an a la carte dish on a reopened bill holding set menus, keeping the menu's charge", async () => {
   const { tabId } = await reopenedServed("Tarta", "Octopus");

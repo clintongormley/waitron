@@ -10,7 +10,12 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { centsToDecimal, earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  decimal,
+  earlierBusinessDayCheck,
+  saleId as brandSaleId,
+} from "@waitron/shared";
 import { money } from "./bill-allocation.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { newestDocumentsOf } from "./receipt-version.js";
@@ -123,19 +128,28 @@ function howSent(
   return dayClosed || newest.source === "business_day_close" ? "filed" : "printed";
 }
 
-/** `bills` with what each reopened one owes or was paid over read by {@link reopenedBillMoney}, so a
- * refund given back through a tender counts; `reopened` names the reopened bills. */
+/** `bills` with what each reopened one owes or was paid over read by {@link reopenedBillMoney} from
+ * its listed total, so a refund given back through a tender counts; `reopened` names the reopened
+ * bills. */
 export async function withReopenedMoney<
-  B extends { workingOrderId: string; outstanding: string; overpaid?: string },
+  B extends {
+    workingOrderId: string;
+    total: string;
+    outstanding: string;
+    overpaid?: string;
+    stillOwed?: string;
+  },
 >(tx: Transaction, bills: readonly B[], reopened: ReadonlySet<string>): Promise<B[]> {
   const read = await reopenedBillMoney(
     tx,
-    bills.filter((bill) => reopened.has(bill.workingOrderId)).map((bill) => bill.workingOrderId),
+    [...reopened],
+    new Map(bills.map((bill) => [bill.workingOrderId, decimal(bill.total)])),
   );
   return bills.map((bill) => {
     const found = read.get(bill.workingOrderId);
     if (found === undefined) return bill;
     const priced = { ...bill, outstanding: money(centsToDecimal(Math.max(found.owed, 0))) };
+    if (priced.stillOwed !== undefined) priced.stillOwed = money(centsToDecimal(found.owed));
     delete priced.overpaid;
     return found.owed < 0 ? { ...priced, overpaid: money(centsToDecimal(-found.owed)) } : priced;
   });

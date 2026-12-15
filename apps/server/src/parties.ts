@@ -165,7 +165,8 @@ export interface PartyBill {
   amountDue?: string;
   /** What an open or placed bill with a filed sale still owes, as the unpaid departure counts it
    * ({@link stillOwedOf}): its amount due less what its own payments kept, below zero when they
-   * kept more. Absent on any other bill. */
+   * kept more. On a reopened bill `readTillPartyBills` puts what `reopenedBillMoney` reads it as
+   * owing here. Absent on any other bill. */
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;

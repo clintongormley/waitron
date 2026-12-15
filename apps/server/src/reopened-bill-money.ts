@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
-import { centsToDecimal, decimalToCents, type Decimal } from "@waitron/shared";
+import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
-import { readBillFigures } from "./bill-payment-rows.js";
+import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import { givenBackCentsSql, keptCentsSql } from "./closed-bill-money.js";
 
 /** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
@@ -37,29 +37,46 @@ async function readOnSale(
 
 /** {@link ReopenedBillMoney} of each of these reopened bills that has issued a sale. The open bill's
  * own money reads do not see a refund given back through a tender, so a reopened bill's money is
- * read here instead. */
+ * read here instead. `totals` holds the live totals the caller has read already; a bill it leaves
+ * out is priced. */
 export async function reopenedBillMoney(
   tx: Transaction,
   billIds: readonly string[],
+  totals: ReadonlyMap<string, Decimal> = new Map(),
 ): Promise<Map<string, ReopenedBillMoney>> {
   const onSale = await readOnSale(tx, billIds);
   const answers = new Map<string, ReopenedBillMoney>();
   if (onSale.size === 0) return answers;
   const advances = await readBillAdvances(tx, [...onSale.keys()]);
-  for (const [billId, sale] of onSale)
-    answers.set(billId, moneyAt((await readBillFigures(tx, billId, advances)).due, sale));
+  for (const [billId, sale] of onSale) {
+    const total = totals.get(billId);
+    const liveDue =
+      total === undefined
+        ? (await readBillFigures(tx, billId, advances)).due
+        : subtractDecimal(total, advancesTakenOff(advances, billId));
+    answers.set(billId, moneyAt(liveDue, sale));
+  }
   return answers;
 }
 
-/** What the reopened bill `billId`, whose live total less its advances is `liveDue`, owes, in cents
- * ({@link ReopenedBillMoney}); undefined when it has issued no sale. */
+/** {@link ReopenedBillMoney} of the reopened bill `billId`, whose live total less its advances is
+ * `liveDue`; undefined when it has issued no sale. */
+export async function reopenedMoneyAt(
+  tx: Transaction,
+  billId: string,
+  liveDue: Decimal,
+): Promise<ReopenedBillMoney | undefined> {
+  const sale = (await readOnSale(tx, [billId])).get(billId);
+  return sale && moneyAt(liveDue, sale);
+}
+
+/** What the reopened bill `billId` owes, in cents ({@link reopenedMoneyAt}). */
 export async function reopenedOwed(
   tx: Transaction,
   billId: string,
   liveDue: Decimal,
 ): Promise<number | undefined> {
-  const sale = (await readOnSale(tx, [billId])).get(billId);
-  return sale && moneyAt(liveDue, sale).owed;
+  return (await reopenedMoneyAt(tx, billId, liveDue))?.owed;
 }
 
 function moneyAt(
