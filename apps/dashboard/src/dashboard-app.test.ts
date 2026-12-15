@@ -4462,18 +4462,16 @@ describe("dashboard-app", () => {
             },
           ]
         : []) as never;
-    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
-      api: stubApi({
-        getMe,
-        getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
-          kind: "a4",
-          invoiceNumber: "F/3",
-          pages: [],
-          order: null,
-        }),
+    const api = stubApi({
+      getMe,
+      getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
+        kind: "a4",
+        invoiceNumber: "F/3",
+        pages: [],
+        order: null,
       }),
-      request,
     });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
     const line = () =>
       el
         .shadowRoot!.querySelector("dashboard-bookings-screen")
@@ -4484,12 +4482,11 @@ describe("dashboard-app", () => {
     expect(link.getAttribute("href")).toBe(address);
     await userEvent.click(link);
     await expect.poll(() => location.pathname).toBe(address);
-    const heading = () =>
-      el
-        .shadowRoot!.querySelector("dashboard-tax-office-screen")
-        ?.shadowRoot?.querySelector("dashboard-invoice-preview-dialog")
-        ?.shadowRoot?.querySelector("wt-modal")?.heading;
-    await expect.poll(heading).toBe("F/3");
+    await expect.element(page.getByRole("dialog", { name: "F/3" })).toBeVisible();
+    expect(api.getTaxOfficeInvoicePreview).toHaveBeenCalledWith(documentSaleId, expect.anything());
+    expect(api.listTaxOfficeInvoices).toHaveBeenCalledWith(
+      expect.objectContaining({ from: "2026-12-08", to: "2026-12-08" }),
+    );
     history.back();
     await expect.poll(() => location.pathname).toBe("/bookings");
     await expect.poll(() => line()?.querySelector("a")).toBeTruthy();
