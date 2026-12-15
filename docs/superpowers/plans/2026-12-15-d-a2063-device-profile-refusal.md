@@ -1,5 +1,7 @@
 # A2063 · Keep the device profile refusal readable
 
+_15 December 2026 (A2037 part 1): `footer-message-as-line` and `foot-refusal.test.ts` are gone; `wt-dialog`'s footer always draws its message as the red line, and `profile-dialog.test.ts` keeps this plan's placement checks._
+
 ## Reuse search
 
 - `rg -n 'profile-dialog|order_open' apps/till/src` led from `screens/till-device-settings.ts` to `widgets/profile-dialog.ts`. Keep its open-order check, translated message, chosen profile and actions. Its footer already passes the message to `wt-form-actions`.
