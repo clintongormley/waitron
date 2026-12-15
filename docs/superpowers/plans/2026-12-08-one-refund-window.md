@@ -179,8 +179,9 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **4b-i:** the refund window opened from a reopened bill's Overpaid is frame 4 from Overpaid. No
   size change.
 - **3-ii, 4b-ii, 4b-iii, 4c-i, 4c-ii: no change.**
-- **5:** refunding an advance on a reopened bill stays refused `bill.reopened` (its correction takes
-  the advance off the bill's receipt, which the reopening holds); it is refunded once the bill closes.
+- **5:** refunding an advance on a reopened bill stays refused, with `advance.taken_off_final_invoice`
+  (its correction takes the advance off the bill's receipt, which the reopening holds); it is
+  refunded once the bill closes.
 
 ### Task 2c.1: the money on a reopened bill
 
