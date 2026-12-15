@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
@@ -212,7 +212,7 @@ it("shows the changed-printer refusal under Printer and clears it when another p
   el.refusalField = "printer";
   await el.updateComplete;
   expect(named(el, "printer")!.error).toBe(t("invoice.delivery_printer_changed"));
-  expect(bottomMessages(el)).toEqual([t("form.fix_fields")]);
+  expect(bottomMessages(el)).toEqual([invalidFieldsMessage(1)]);
   await choose(el, "printer", "receipt");
   expect(edits).toEqual(["printer"]);
 });
@@ -804,7 +804,7 @@ describe("till-invoice-details-screen layout and refusals", () => {
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=legalName]")!
           .error,
       ).toBe("Check the customer name");
-      expect(bottomMessages(el).join(" ")).toBe(t("form.fix_fields"));
+      expect(bottomMessages(el).join(" ")).toBe(invalidFieldsMessage(1));
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
           .disabled,
@@ -835,7 +835,7 @@ describe("till-invoice-details-screen layout and refusals", () => {
     await el.updateComplete;
 
     expect(bottomMessages(el).join(" ")).toBe(
-      `${t("form.fix_fields")} The server could not be reached`,
+      `${invalidFieldsMessage(5)} The server could not be reached`,
     );
   });
 });

@@ -4,6 +4,7 @@ import {
   formatAbsoluteDate,
   formatClockTime,
   formatElapsedAgo,
+  formatInvalidFieldsMessage,
   formatMoney,
   staffCatalogueText,
   type RegionalStaffText,
@@ -36,6 +37,10 @@ export function elapsedAgo(since: number, now: number): string {
 
 export function currentLocale(): string {
   return locale;
+}
+
+export function invalidFieldsMessage(count: number): string {
+  return formatInvalidFieldsMessage(count, locale);
 }
 
 export function t(key: StringKey, l: string = locale): string {

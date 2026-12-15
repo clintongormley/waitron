@@ -2739,7 +2739,6 @@ describe("sending", () => {
       .toBe(4);
     expect(record.closest("wt-foot-button-bar")).not.toBeNull();
     expect(bottom(el)).toBe("");
-    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(t("form.fix_fields"));
     expect(api.listApprovers).not.toHaveBeenCalled();
     done.shadowRoot!.querySelector("input")!.click();
     await el.updateComplete;

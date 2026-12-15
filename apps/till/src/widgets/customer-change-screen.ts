@@ -326,7 +326,7 @@ export class TillCustomerChangeScreen extends LitElement {
         </div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(invoiceFormMessage(this.#fields(), failed, this.refusal, this.refusalField))}
+            ${formMessage(invoiceFormMessage(fields, this.refusal, this.refusalField))}
             <wt-button
               data-customer-change-confirm
               variant=${action.variant}

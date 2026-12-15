@@ -39,7 +39,8 @@ export const billPayDialogStyles = css`
     font-size: var(--wt-font-size-payment-amount);
   }
 
-  .pay-amount-entry[data-selected] > wt-price-input:not(:focus-within, [disabled])::part(field) {
+  .pay-amount-entry[data-selected]:not(.body:has([data-pay-lines]:focus-visible) *)
+    > wt-price-input:not(:focus-within, [disabled])::part(field) {
     outline: var(--wt-state-outline);
     outline-offset: var(--wt-focus-offset);
   }

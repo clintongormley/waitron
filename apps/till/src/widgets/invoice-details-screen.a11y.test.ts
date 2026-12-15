@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { invoiceDeliveryShown, invoiceMessage } from "../../test/invoice-screen.js";
 import "./invoice-details-screen.js";
@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=printer]")!.error,
       ).toBe(el.refusal);
-      expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+      expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
     }
     if (state === "field-refusal") {
       el.refusal = "Revisa el nombre del cliente";
@@ -133,7 +133,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await el.updateComplete;
-      expect(invoiceMessage(el)).toContain(t("form.fix_fields"));
+      expect(invoiceMessage(el)).toContain(invalidFieldsMessage(6));
     }
     await expectNoA11yViolations(host);
   });

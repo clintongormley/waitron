@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import "./invoice-details-screen.js";
 import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
@@ -76,7 +76,7 @@ it("a changed form that is still incomplete shows its field errors on the press,
   expect(field(el, "taxId").error).toBe(t("invoice.identifier_required"));
   expect(field(el, "address").error).toBe(t("invoice.street_address_required"));
   expect(field(el, "province").error).toBe(t("invoice.province_required"));
-  expect(bottomMessage(el)).toBe(t("form.fix_fields"));
+  expect(bottomMessage(el)).toBe(invalidFieldsMessage(5));
   expect(await saveState(el)).toEqual({
     variant: "primary",
     disabled: true,

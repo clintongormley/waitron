@@ -394,9 +394,32 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   const tip = field(el, "cardTip")!;
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
   expect(tip.error).toBe(t("bill_pay.tip_invalid"));
+  expect(actions(el).error).toBe("");
+  expect(tip.error).toMatch(/\.$/);
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
   expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
   expect(button(el, "[data-clear-card-tip]").disabled).toBe(false);
+});
+
+it("puts a refused tip above Charge when the full-screen tip editor is closed", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    cardReader: "stripe_terminal",
+    equipment: equipmentWith(SECOND_READER),
+  });
+  await click(el, "[data-quiet-pay-tip]");
+  await type(el, "cardTip", "2");
+  await click(el, "[data-quiet-pay-tip]");
+  await showCardQuote(el, "122.00");
+  const requests = capture(el, "bill-pay-confirm");
+  await click(el, "[data-quiet-pay-card]");
+  expect(requests).toHaveLength(1);
+  el.refusal = { code: "management.request_invalid", field: "addedTip" };
+  await el.updateComplete;
+
+  expect(field(el, "cardTip")).toBeNull();
+  expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
 });
 
 it("keeps Other card machine from opening while the edited contribution is invalid", async () => {
@@ -424,6 +447,11 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
   expect(text(root(el).querySelector('[slot="breakdown"]'))).toContain(money("10.00"));
   expect(field(el, "cardTip")).toBeNull();
+  el.refusal = { code: "management.request_invalid", field: "addedTip" };
+  await el.updateComplete;
+  expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
+  el.refusal = null;
+  await el.updateComplete;
   await click(el, "[data-other-card-declined]");
   expect(amount()).toBe(money("130.00"));
 });
@@ -1572,6 +1600,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([]);
     expect(text(people.nextElementSibling)).toBe(t("bill_pay.people_invalid"));
+    expect(text(people.nextElementSibling)).toMatch(/\.$/);
     await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
     expect(people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
@@ -1612,6 +1641,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     const el = await mount({ way: "contribution", amount: "25" });
     await type(el, "amount", "0");
     expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+    expect(field(el, "amount")!.error).toMatch(/\.$/);
 
     el.balance = balanceOf({ workingOrderId: "wo-next" });
     el.amount = "";
@@ -1718,7 +1748,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(field(el, "cardTip")!.required).toBe(false);
   });
 
-  it("explains an empty submission beside each field and once above the action, which waits until they are fixed", async () => {
+  it("explains an empty submission beside each field and keeps the action disabled until they are fixed", async () => {
     const el = await mount({ way: "items" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await click(el, "[data-pay-continue]");
@@ -1733,7 +1763,11 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    const cashBox = field(el, "tendered")!.shadowRoot!.querySelector('[part~="field"]')!;
+    expect.soft(getComputedStyle(cashBox).outlineStyle).toBe("none");
+    expect.soft(text(itemsError)).toMatch(/\.$/);
+    expect.soft(field(el, "tendered")!.error).toMatch(/\.$/);
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
 
@@ -1901,6 +1935,22 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
     },
   );
 
+  it("keeps a tip refusal visible in the footer if the venue stops offering tips", async () => {
+    const el = await mount({ way: "share" });
+    await pick(el, "method", "card");
+    el.refusal = { code: "management.request_invalid", field: "addedTip" };
+    await el.updateComplete;
+    const message = codeMessage("management.request_invalid");
+    expect(field(el, "cardTip")!.error).toBe(message);
+    expect(actions(el).error).toBe("");
+
+    el.tipsEnabled = false;
+    await el.updateComplete;
+    expect(field(el, "cardTip")).toBeNull();
+    expect(actions(el).error).toBe(message);
+    expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+  });
+
   it("shows a refusal that names no field above the action, which stays enabled", async () => {
     const el = await mount({ refusal: { code: "bill.nothing_outstanding" } });
     expect(actions(el).error).toBe(codeMessage("bill.nothing_outstanding"));
@@ -1913,7 +1963,7 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       refusal: { code: "management.request_invalid", field: "tendered" },
     });
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
 
     await type(el, "tendered", "60");
@@ -2057,10 +2107,28 @@ describe("till-bill-pay-dialog: a venue that takes no tips", () => {
     expect(field(el, "amount")!.error).toBe(
       t("bill_pay.chargeable").replace("{amount}", money("30.00")),
     );
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
     await type(el, "amount", "30");
     expect(field(el, "amount")!.error).toBe("");
+  });
+
+  it("shows a contribution refusal above the confirmation buttons while its amount field is absent", async () => {
+    const el = await mount({ way: "contribution", tipsEnabled: false });
+    await type(el, "amount", "40");
+    await pick(el, "method", "card");
+    await previewed(el, {
+      kind: "allocated",
+      applied: "40.00",
+      tip: "0.00",
+      change: null,
+      charged: "40.00",
+    });
+    el.refusal = { code: "bill.tip_not_allowed", chargeable: "30.00" };
+    await el.updateComplete;
+
+    expect(field(el, "amount")).toBeNull();
+    expect(actions(el).error).toBe(t("bill_pay.chargeable").replace("{amount}", money("30.00")));
   });
 
   it("says the most a card can be charged above the action when no amount was typed", async () => {

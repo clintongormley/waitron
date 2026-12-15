@@ -290,7 +290,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   readonly #feedback = new FormFeedback(this);
-  readonly #messages = new PayMessages(this.#feedback, () => ({
+  readonly #messages = new PayMessages(() => ({
     refusal: this.#shownRefusal,
     method: this.method,
     cardSent: this.asked?.pay.method === "card",
@@ -1157,9 +1157,7 @@ export class TillBillPayDialog extends LitElement {
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
         : this.paymentsOnly
-          ? paymentsOnlyView(this.#payments(), this.#messages.bottom(new Map()), () =>
-              this.#requestClose(),
-            )
+          ? paymentsOnlyView(this.#payments(), this.#messages.bottom(), () => this.#requestClose())
           : this.scanning
             ? payScanView(
                 this,
@@ -1320,8 +1318,7 @@ export class TillBillPayDialog extends LitElement {
     const reviewingAmount = this.amountStep === "amount-review";
     const request = this.#quoteRequest();
     const quote = this.#openingQuote(request);
-    const checked = quote?.preview;
-    const cashChecked = quote?.cash;
+    const { preview: checked, cash: cashChecked } = quote ?? {};
     const items = this.chosenWay === "items";
     const emptyItems = items && this.picks.size === 0;
     const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
@@ -1355,8 +1352,7 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#messages.fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
-    const priced = checked ?? cashChecked;
-    const reviewQuote = partItems ? (priced ?? undefined) : undefined;
+    const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(reviewedPicks(this.lines, this.picks));
     const removeTip = tip !== null && (partItems || !this.quietTip);
@@ -1366,6 +1362,10 @@ export class TillBillPayDialog extends LitElement {
       this.balance === null && this.#shownRefusal?.code !== "zero_close.unread"
         ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
         : nothing;
+    const feedback = this.#messages.fullScreenFeedback(this.#late, {
+      way: !reviewingAmount,
+      tip: this.quietTip && (!this.#itemsOnScreen || reviewItems),
+    });
     if (this.#itemsOnScreen && !reviewItems)
       return quietPay({
         title: t("bill_pay.way_items"),
@@ -1380,7 +1380,7 @@ export class TillBillPayDialog extends LitElement {
         close: () => this.#backFromChild("items"),
         body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
           ${reading} ${this.#notices(this.#held())} ${this.#wayFields(errors, itemsUnpriced)}`,
-        actions: html`<wt-form-actions .error=${this.#messages.bottom(errors) || this.#late}
+        actions: html`<wt-form-actions .error=${feedback}
             >${recoveryLink(this.#shownRefusal)}</wt-form-actions
           >${itemsContinue(pickedCount, base, this.busy || !quoted, () => {
             if (this.busy || this.#openingQuote() !== quote || !quoted) return;
@@ -1488,7 +1488,7 @@ export class TillBillPayDialog extends LitElement {
       ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${this.#messages.bottom(errors) || this.#late}
+      actions: html`<wt-form-actions .error=${feedback}
           >${recoveryLink(this.#shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
@@ -1557,7 +1557,7 @@ export class TillBillPayDialog extends LitElement {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
       notices: this.#notices(this.#held()),
-      feedback: html`<wt-form-actions .error=${this.#messages.bottom(new Map()) || this.#late}
+      feedback: html`<wt-form-actions .error=${this.#messages.bottom() || this.#late}
         >${recoveryLink(this.#shownRefusal)}</wt-form-actions
       >`,
       back: () => this.#backFromChild("amount"),
@@ -1659,7 +1659,7 @@ export class TillBillPayDialog extends LitElement {
     const part = this.#paidContribution;
     if (part === undefined && !(this.nextOffered && shareLeft)) return null;
     const paid = {
-      ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom(new Map())),
+      ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom()),
       balance,
       billName: this.billName,
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
@@ -2005,7 +2005,7 @@ export class TillBillPayDialog extends LitElement {
     return nextPaymentActions({
       body: this.#notice(),
       label: left > 0 ? nextShareLabel(this.#run.paidCount + 1, this.#run.of!) : t("bill_pay.next"),
-      error: this.#messages.bottom(new Map()),
+      error: this.#messages.bottom(),
       recovery: recoveryLink(this.#shownRefusal),
       busy: this.busy,
       close: () => this.#requestClose(),
@@ -2127,6 +2127,8 @@ export class TillBillPayDialog extends LitElement {
   #form(): SheetView {
     const own = this.#entryErrors();
     const errors = this.#messages.fieldErrors(own);
+    const methods = this.#methods();
+    const offered = !this.handheld || methods.length > 0;
     return billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
@@ -2134,11 +2136,11 @@ export class TillBillPayDialog extends LitElement {
       scope: this.#scope(),
       deferred: this.#deferred(),
       wayFields: this.#wayFields(errors),
-      methodFields: this.#methodFields(errors),
+      methodFields: this.#methodFields(errors, methods, offered),
       secondCard: this.askingSecondCard ? this.#secondCard() : nothing,
-      notice: this.#methods().length === 0 ? this.#notice() : nothing,
+      notice: methods.length === 0 ? this.#notice() : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.bottom(errors) || this.#late,
+      bottom: this.#messages.entryFeedback(offered, this.tipsEnabled) || this.#late,
       disabled:
         this.busy ||
         own.size > 0 ||
@@ -2219,9 +2221,7 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #methodFields(errors: ReadonlyMap<Field, string>): TemplateResult {
-    const methods = this.#methods();
-    const offered = !this.handheld || methods.length > 0;
+  #methodFields(errors: ReadonlyMap<Field, string>, methods: Method[], offered: boolean) {
     return html`<fieldset class="choice" data-pay-method ?disabled=${this.busy}>
         <legend>${t("bill_pay.method")}</legend>
         ${payMethodChoices(this, methods, (method, label) =>
@@ -2338,7 +2338,7 @@ export class TillBillPayDialog extends LitElement {
       refused,
       feedback: refused
         ? ""
-        : this.#messages.bottom(new Map()) ||
+        : this.#messages.bottom() ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       recovery: recoveryLink(this.#shownRefusal),
       notice: this.notice,

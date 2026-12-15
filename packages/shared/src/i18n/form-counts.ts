@@ -5,6 +5,7 @@ const INVALID_FIELD = {
   es: "1 campo no es válido.",
   "ca-ES": "1 camp no és vàlid.",
   "ca-ES-valencia": "1 camp no és vàlid.",
+  "gl-ES": "1 campo non é válido.",
 };
 
 const INVALID_FIELDS = {
@@ -12,6 +13,7 @@ const INVALID_FIELDS = {
   es: "{count} campos no son válidos.",
   "ca-ES": "{count} camps no són vàlids.",
   "ca-ES-valencia": "{count} camps no són vàlids.",
+  "gl-ES": "{count} campos non son válidos.",
 };
 
 export function formatInvalidFieldsMessage(count: number, locale: string): string {

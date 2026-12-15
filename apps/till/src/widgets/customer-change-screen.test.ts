@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import { page } from "vitest/browser";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
   ACME,
@@ -129,8 +129,35 @@ describe("Change customer screen", () => {
     confirmButton(screen).click();
     await screen.updateComplete;
     expect(field(screen, "legalName").error).not.toBe("");
-    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
     expect(api.changeCustomer).not.toHaveBeenCalled();
+  });
+
+  it("marks the issuing country and document number together on the first invalid passport submission", async () => {
+    const { screen } = await mount();
+    const type = screen.shadowRoot!.querySelector("[name=identifierType]")!;
+    type.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "passport" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await screen.updateComplete;
+    await fill(screen, "taxId", "");
+    confirmButton(screen).click();
+    await screen.updateComplete;
+
+    const country = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=identifierCountryCode]",
+    )!;
+    expect.soft(country.error).toBe(t("invoice.document_country_required"));
+    expect.soft(field(screen, "taxId").error).toBe(t("invoice.document_number_invalid"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(2));
+
+    await fill(screen, "taxId", "X1");
+    expect(country.error).toBe(t("invoice.document_country_required"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
   });
 
   it("sends the body the box expects and closes once it answers", async () => {

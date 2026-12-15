@@ -554,7 +554,6 @@ it("draws no line asking to correct the fields above the foot; the quantity fiel
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>('[name="quantity"]')!.error,
   ).toBe(t("line.quantity_invalid"));
   expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain(t("form.fix_fields"));
 });
 
 it("starts the text under the note where the headings' text starts, and keeps boxed fields at the note's edge", async () => {

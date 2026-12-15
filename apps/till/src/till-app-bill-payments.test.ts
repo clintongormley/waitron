@@ -99,7 +99,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { invalidFieldsMessage, currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -835,7 +835,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         "wt-address-lookup[name=address]",
       )!.error,
     ).toBe(codeMessage("invoice.recipient_invalid"));
-    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(dialog)).toBe(invalidFieldsMessage(1));
 
     const street = dialog.shadowRoot!.querySelector<HTMLElement>(
       "wt-address-lookup[name=address]",
@@ -10681,7 +10681,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     emit(dialog, "invoice-recipient-confirm", choice);
     await flush(el);
     expect(email().error).toBe(t("invoice.email_invalid"));
-    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(dialog)).toBe(invalidFieldsMessage(1));
     emit(email(), "wt-change", { value: "ana@example.org" });
     await flush(el);
     expect(email().error).toBe("");
@@ -10736,7 +10736,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     expect(
       dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=printer]")!.error,
     ).toBe(t("invoice.delivery_printer_changed"));
-    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(dialog)).toBe(invalidFieldsMessage(1));
     emit(dialog, "invoice-recipient-confirm", choice);
     await flush(el);
     expect(setOrderInvoiceChoice.mock.calls).toEqual([

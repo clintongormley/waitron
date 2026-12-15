@@ -2,7 +2,7 @@ import { getCountryPack } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   chooseInvoiceDelivery,
@@ -37,7 +37,7 @@ describe("the full invoice's recipient fields, checked on Use full invoice", () 
       el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=province]")!
         .error,
     ).not.toBe("");
-    expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
 
     await fill(el, "province", "Madrid");
     el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
@@ -68,7 +68,7 @@ describe("the full invoice's recipient fields, checked on Use full invoice", () 
         "wt-address-lookup[name=address]",
       )!.error,
     ).not.toBe("");
-    expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(el)).toBe(invalidFieldsMessage(6));
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
         .disabled,
@@ -562,7 +562,7 @@ describe("till-invoice-details-screen email delivery", () => {
       await el.updateComplete;
       expect(sent).toEqual([]);
       expect(emailField(el)!.error).toBe(t("invoice.email_invalid"));
-      expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+      expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
       await fill(el, "email", "ana@example.com");
       expect(emailField(el)!.error).toBe("");
       expect(invoiceMessage(el)).toBe("");
@@ -615,7 +615,7 @@ describe("till-invoice-details-screen email delivery", () => {
     el.refusalField = "email";
     await el.updateComplete;
     expect(emailField(el)!.error).toBe(t("invoice.email_invalid"));
-    expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
     await fill(el, "email", "ana@example.org");
     expect(edits).toEqual(["email"]);
 
@@ -696,7 +696,7 @@ describe("country-free recipient input", () => {
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=postalCode]")!
           .error,
       ).toBe(t("invoice.postal_code_invalid"));
-      expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+      expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
           .disabled,
@@ -745,7 +745,7 @@ describe("till-invoice-details-screen Spanish locality and province commas", () 
         expect(errors[field]).toBe(
           field === "locality" ? "Quita la coma de la ciudad." : "Quita la coma de la provincia.",
         );
-      expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
+      expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
           .disabled,

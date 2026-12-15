@@ -1,5 +1,6 @@
 import { css } from "lit";
-import { t } from "../i18n/t.js";
+import { invalidFieldsMessage } from "../i18n/t.js";
+import { bottomMessage } from "@waitron/ui";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 
 /** A full screen holding the invoice details fields: `.invoice-body` is the fields' column, centred
@@ -22,13 +23,12 @@ export const invoiceFormLayoutStyles = css`
  * drawn. */
 export function invoiceFormMessage(
   fields: WtInvoiceRecipientFields | null,
-  failed: boolean,
   refusal: string,
   refusalField: string,
 ): string {
   const fieldRefused = fields?.showsRefusal(refusal, refusalField) === true;
-  const messages: string[] = [];
-  if (failed || fieldRefused) messages.push(t("form.fix_fields"));
-  if (refusal !== "" && !fieldRefused) messages.push(refusal);
-  return messages.join(" ");
+  return bottomMessage(
+    invalidFieldsMessage(fields?.invalidFieldCount(refusal, refusalField) ?? 0),
+    fieldRefused ? "" : refusal,
+  );
 }

@@ -6,6 +6,7 @@ it.each([
   ["es-ES", "1 campo no es válido.", "2 campos no son válidos."],
   ["ca-ES", "1 camp no és vàlid.", "2 camps no són vàlids."],
   ["ca-ES-valencia", "1 camp no és vàlid.", "2 camps no són vàlids."],
+  ["gl-ES", "1 campo non é válido.", "2 campos non son válidos."],
 ])("formats the field count in %s", (locale, singular, plural) => {
   expect(formatInvalidFieldsMessage(0, locale)).toBe("");
   expect(formatInvalidFieldsMessage(1, locale)).toBe(singular);

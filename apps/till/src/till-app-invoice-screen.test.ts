@@ -35,7 +35,7 @@ import {
   mountWidget,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
-import { setLocale, t } from "./i18n/t.js";
+import { invalidFieldsMessage, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -209,7 +209,7 @@ describe("the till opens the full invoice as a full screen", () => {
         .map((field) => field.error ?? "")
         .filter(Boolean);
     expect(errors()).toEqual([t("invoice.email_invalid")]);
-    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
 
     emit(screen.shadowRoot!.querySelector("[name=delivery]")!, "wt-change", { value: "print" });
     await flush(el);
