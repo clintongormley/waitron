@@ -13,10 +13,10 @@ export const galicianEmail = {
   "email.pause.notice":
     "Waitron Cloud puxo en pausa o correo de pago porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos de pago, como facturas e informes diarios de vendas.",
   "email.pause.review":
-    "Revisa os fallos de entrega de abaixo e escolle Continúa co envío. Os enderezos bloqueados seguirán bloqueados.",
+    "Revisa os fallos de entrega de abaixo e escolle «Retoma o envío». Os enderezos bloqueados seguirán bloqueados.",
   "email.pause.operator":
     "Cloud avisa a persoa propietaria do local e avisa tamén a Waitron. Só Waitron pode levantar esta nova pausa tras revisala.",
-  "email.pause.resume": "Continúa co envío",
+  "email.pause.resume": "Retoma o envío",
   "email.pause.resumed": "Waitron Cloud retomou o envío.",
   "email.pause.failed": "Waitron Cloud non puido retomar o envío.",
   "email.retry.paused": "Waitron Cloud puxo en pausa o correo de pago. O correo non se enviou.",
@@ -65,7 +65,7 @@ export const galicianEmail = {
   "email.cloud.smtp":
     "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
   "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",
-  "email.cloud.blocked": "O navegador non abriu a pestana de Waitron Cloud.",
+  "email.cloud.blocked": "O navegador non abriu a lapela de Waitron Cloud.",
   "email.cloud.unsupported":
     "Cloud non ofrece a aprobación do correo do persoal para este servidor.",
   "email.cloud.failed": "Non se puido contactar con Cloud ou confirmar o correo do persoal.",
@@ -106,7 +106,7 @@ export const galicianEmail = {
   "email.settings.password": "Contrasinal",
   "email.settings.password_help_label": "Axuda co contrasinal do correo",
   "email.settings.password_help":
-    "Para Google Workspace, activa a verificación en dous pasos na túa conta de Google e crea un contrasinal de aplicación. Activa Usa autenticación e pega o contrasinal de aplicación no campo Contrasinal. É posible que a configuración da túa organización bloquee os contrasinais de aplicación.",
+    "Para Google Workspace, activa a verificación en dous pasos na túa conta de Google e crea un contrasinal de aplicación. Activa «Usa autenticación» e pega o contrasinal de aplicación no campo «Contrasinal». É posible que a configuración da túa organización bloquee os contrasinais de aplicación.",
   "email.settings.password_help_guide": "Usa un contrasinal de aplicación de Google Workspace",
   "email.settings.from": "Enderezo do remitente",
   "email.settings.server_error": "Escribe o nome do servidor de correo.",

@@ -59,7 +59,7 @@ export const galicianBackupRecovery = {
   "master_key_shown.download": "Descarga",
   "master_key_shown.print": "Imprime",
   "master_key_shown.copy": "Copia",
-  "master_key_shown.copied": "Copiado.",
+  "master_key_shown.copied": "Copiada.",
   "master_key_shown.copy_failed": "Non se puido copiar.",
   "master_key_shown.print_failed": "O navegador bloqueou a impresión.",
   "master_key_shown.continue": "Continúa",

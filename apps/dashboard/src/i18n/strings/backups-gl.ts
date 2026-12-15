@@ -158,7 +158,7 @@ export const galicianBackups = {
     "A configuración gardada da localización das copias de seguridade está incompleta.",
   "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
-  "stream.state.streaming": "Activa",
+  "stream.state.streaming": "Activada",
   "stream.state.paused": "En pausa · non se pode acceder á localización das copias de seguridade",
   "stream.state.not_running": "Detida",
   "stream.status.lag": "Cambios pendentes na localización das copias de seguridade",

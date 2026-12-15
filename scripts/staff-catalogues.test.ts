@@ -2972,6 +2972,13 @@ it.each([
 });
 
 it.each([
+  ["copied_bills.marked_by.emergency_switch", "Traspaso de emerxencia"],
+  ["copied_bills.old.printed_paid", "Impresa"],
+  ["servers.switch_label_words", "punto de venda"],
+  ["servers.self_reset_open", "configuración inicial"],
+  ["cloud.billing_last_paid", "día pagado"],
+  ["email.cloud.blocked", "lapela"],
+  ["handover_intervals.zone", "Fuso horario"],
   ["handover_warning.unavailable", "traspaso"],
   ["permission.order.custom_item", "fóra da carta"],
   ["permission.sale.refund.help", "noutro datáfono"],

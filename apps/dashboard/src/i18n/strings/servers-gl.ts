@@ -5,9 +5,10 @@ export const galicianServers = {
   "servers.hand_over": "Traspasa o local",
   "servers.switch_label": "Imprime o código QR",
   "servers.switch_label_title": "Código QR de {name}",
-  "servers.switch_label_qr_alt": "Código QR que abre a páxina de cambio deste servidor",
+  "servers.switch_label_qr_alt":
+    "Código QR que abre a páxina de traspaso de emerxencia deste servidor",
   "servers.switch_label_words":
-    "Se falla o servidor principal, escanea este código cun terminal de venda ou cun móbil conectado á rede do local",
+    "Se falla o servidor principal, escanea este código cun punto de venda ou cun móbil conectado á rede do local",
   "servers.handover_intro":
     "As vendas detéñense neste servidor mentres se transfire a copia final. No servidor de reserva, volve iniciar sesión, confirma os datos e pon en marcha o local. Os pagamentos xa rexistrados quedan na copia. Mantén os dous servidores conectados.",
   "servers.handover_no_password":
@@ -63,23 +64,23 @@ export const galicianServers = {
     "Agora mesmo ninguén está a restaurar o local desde unha copia de seguridade nin a cambialo a outro servidor",
   "servers.remove_former_title": "Queres retirar este servidor do local?",
   "servers.reset_warning":
-    "O anterior servidor principal aínda non devolveu os rexistros de facturación nin as horas traballadas. Se o acendes de novo cos seus datos, podería vender ao mesmo tempo ca este. Se volve funcionar, borra os seus datos e nunca escollas «Continúa como servidor principal» nel.",
+    "O servidor principal anterior aínda non devolveu os rexistros de facturación nin as horas traballadas. Se o acendes de novo cos seus datos, podería vender ao mesmo tempo ca este. Se volve funcionar, borra os seus datos e nunca escollas «Continúa como servidor principal» nel.",
   "servers.reset_statement":
-    "Borrouse o anterior servidor principal ou non se volverá acender nunca",
+    "Borrouse o servidor principal anterior ou non se volverá acender nunca",
   "servers.return_waiting":
-    "Agardando a que o anterior servidor principal devolva os rexistros de facturación e as horas traballadas",
+    "Agardando a que o servidor principal anterior devolva os rexistros de facturación e as horas traballadas",
   "servers.abandon": "Non volverá",
   "servers.abandon_title":
-    "Queres deixar de agardar polos rexistros de facturación e as horas traballadas do anterior servidor principal?",
+    "Queres deixar de agardar polos rexistros de facturación e as horas traballadas do servidor principal anterior?",
   "servers.abandon_explanation":
-    "Escolle esta opción só se non se vai volver acender o anterior servidor principal cos seus datos, por exemplo, se xa se borraron. O último traspaso deixa de agardar polos seus rexistros de facturación e as horas traballadas. Os datos que rexistrou despois da copia da que arrancou este servidor quedan só nel. Se o acendes antes de retiralo, aínda os enviará. Nun traspaso planificado non quedan datos pendentes, pois a copia fíxose despois de que deixase de vender.",
+    "Escolle esta opción só se non se vai volver acender o servidor principal anterior cos seus datos, por exemplo, se xa se borraron. O último traspaso deixa de agardar polos seus rexistros de facturación e as horas traballadas. Os datos que rexistrou despois da copia da que arrancou este servidor quedan só nel. Se o acendes antes de retiralo, aínda os enviará. Nun traspaso planificado non quedan datos pendentes, pois a copia fíxose despois de que deixase de vender.",
   "servers.abandon_confirm":
     "Deixa de agardar polos seus rexistros de facturación e as horas traballadas",
   "servers.self_reset": "Restablece este servidor",
   "servers.self_reset_loss":
     "Isto borra os datos do local, as copias de seguridade locais e a conexión con Waitron Cloud.",
   "servers.self_reset_keeps":
-    "O servidor conserva o certificado e os correos capturados na Demostración. Reiníciase e abre Configuración.",
+    "O servidor conserva o certificado e os correos capturados na Demostración. Reiníciase e abre a configuración inicial.",
   "servers.self_reset_export": "Exporta primeiro a configuración desde",
   "servers.self_reset_word": "restablecer",
   "servers.self_reset_confirm": "Escribe «{word}» para confirmar",
@@ -93,30 +94,30 @@ export const galicianServers = {
     "O servidor non se pode restablecer na súa función actual nin mentres estea ligado a outros servidores.",
   "servers.self_reset_pending": "Xa hai un restablecemento en curso.",
   "servers.self_reset_wait":
-    "O servidor está a reiniciarse. Abrirase Configuración cando estea listo.",
-  "servers.self_reset_open": "Abre Configuración",
+    "O servidor está a reiniciarse. A configuración inicial abrirase cando estea lista.",
+  "servers.self_reset_open": "Abre a configuración inicial",
   "servers.self_reset_timeout":
-    "O servidor está a tardar máis do previsto. Abre Configuración para comprobar se está listo.",
+    "O servidor está a tardar máis do previsto. Abre a configuración inicial para comprobar se está lista.",
   "servers.reset_spare": "Borra e retira",
   "servers.reset_asked":
-    "Solicitouse o borrado. A próxima vez que o anterior servidor principal estea acendido e poida contactar con este, borrará os seus datos e sairá do local. Logo poderás engadilo de novo como reserva. Se xa o borraches á man, escolle Retira do local.",
-  "servers.reset_spare_title": "Queres borrar e retirar o anterior servidor principal?",
+    "Solicitouse o borrado. A próxima vez que o servidor principal anterior estea acendido e poida contactar con este, borrará os seus datos e sairá do local. Logo poderás engadilo de novo como reserva. Se xa o borraches á man, escolle «Retira do local».",
+  "servers.reset_spare_title": "Queres borrar e retirar o servidor principal anterior?",
   "servers.reset_spare_explanation":
     "Ao borrar este servidor, retírase do local. Despois poderás engadilo de novo como reserva.",
   "servers.reset_download":
-    "O anterior servidor principal pode ter datos que este non ten. Descárgaos de {address} antes de borralo e reutilizalo.",
+    "O servidor principal anterior pode ter datos que este non ten. Descárgaos de {address} antes de borralo e reutilizalo.",
   "servers.reset_download_no_address":
-    "O anterior servidor principal pode ter datos que este non ten. Descárgaos da propia páxina do anterior servidor principal antes de borralo e reutilizalo.",
-  "servers.reset_download_button": "Descarga os datos do anterior servidor principal",
+    "O servidor principal anterior pode ter datos que este non ten. Descárgaos da propia páxina do servidor principal anterior antes de borralo e reutilizalo.",
+  "servers.reset_download_button": "Descarga os datos do servidor principal anterior",
   "servers.reset_loss_warning":
-    "O anterior servidor principal aínda non devolveu todos os rexistros de facturación nin todas as horas traballadas. Antes de borrarse, tentará envialos unha vez máis. As súas bases de datos quedarán apartadas no propio servidor e deixarán de usarse.",
+    "O servidor principal anterior aínda non devolveu todos os rexistros de facturación nin todas as horas traballadas. Antes de borrarse, tentará envialos unha vez máis. As súas bases de datos quedarán apartadas no propio servidor e deixarán de usarse.",
   "servers.reset_loss_confirm":
-    "Descarguei os datos do anterior servidor principal ou acepto que os datos que non devolveu queden apartados nel e deixen de usarse.",
+    "Descarguei os datos do servidor principal anterior ou acepto que os datos que non devolveu queden apartados nel e deixen de usarse.",
   "servers.reset_caution_label": "ATENCIÓN:",
   "servers.reset_caution_awaiting":
-    "Os rexistros recuperados do anterior servidor principal quedarán só no novo servidor principal ata que se faga outra copia de seguridade.",
+    "Os rexistros recuperados do servidor principal anterior quedarán só no novo servidor principal ata que se faga outra copia de seguridade.",
   "servers.reset_caution_no_backups":
-    "Non hai copias de seguridade configuradas. Os rexistros recuperados do anterior servidor principal quedarán só no novo servidor principal.",
+    "Non hai copias de seguridade configuradas. Os rexistros recuperados do servidor principal anterior quedarán só no novo servidor principal.",
   "servers.clear": "Quita da lista",
   "servers.clear_title": "Queres quitar da lista este servidor retirado?",
   "servers.clear_explanation":

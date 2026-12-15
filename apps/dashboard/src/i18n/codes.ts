@@ -3273,7 +3273,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This box has an unfinished handover that an emergency switch cannot replace.",
     es: "Este servidor tiene un traspaso sin terminar que un cambio de emergencia no puede sustituir.",
     "gl-ES":
-      "Este servidor ten un traspaso sen rematar que non se pode substituír cun cambio de emerxencia.",
+      "Este servidor ten un traspaso sen rematar que non se pode substituír cun traspaso de emerxencia.",
   },
   "alert.not_found": {
     en: "This alert no longer exists.",
