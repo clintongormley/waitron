@@ -181,7 +181,7 @@ it("shows each printer's grey paper, and redraws when only the paper changes", a
   });
 });
 
-it("keeps the device's invoice printer first even when another comes first by name", async () => {
+it("keeps the opener's printer order even when it differs from alphabetical order", async () => {
   const el = await mount({
     send: { by: "print", printer: "a4" },
     printers: [
@@ -235,8 +235,8 @@ it("refreshes the device caption when it is the only change to a receipt printer
   expect(printerField(el).value).toBe("bar");
 });
 
-it("shows a printer refusal on the printer field only after the box refuses it", async () => {
-  const el = await mount();
+it("shows a refusal on Printer only when the box names that field", async () => {
+  const el = await mount({ refusalField: "legalName", refusal: "The customer name is missing." });
   expect(printerField(el).error).toBe("");
   el.refusalField = "printer";
   el.refusal = "The printer is unavailable.";
