@@ -2205,7 +2205,7 @@ function dashboardTaxCodeText(locale: "en" | "gl-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([key]) =>
-        /^(tax_office|invoice_customer|purchase|alert)\./.test(key),
+        /^(tax_office|invoice_customer|invoice_delivery|purchase|alert)\./.test(key),
       ),
     ),
     locale,
