@@ -180,6 +180,21 @@ describe("opening and closing", () => {
     }
   });
 
+  it("drops a removed sheet from navigation and puts it last when shown again", async () => {
+    const first = await openSheet();
+    const second = await openSheet("", "<button>Confirm</button>");
+    expect(openWindows().slice(-2)).toEqual([first, second]);
+
+    first.remove();
+    expect(openWindows()).not.toContain(first);
+    expect(openWindows().at(-1)).toBe(second);
+
+    host.append(first);
+    await first.updateComplete;
+    await expect.poll(() => openWindows().slice(-2)).toEqual([second, first]);
+    expect(openWindows().filter((entry) => entry === first)).toHaveLength(1);
+  });
+
   it("reopens and focuses the first choice when an open sheet is put back on the page", async () => {
     const el = await openSheet();
     el.remove();
@@ -494,6 +509,40 @@ describe("modal sheets", () => {
     expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
   });
 
+  it("removes the heading Back when returning to the first step", async () => {
+    const el = await openSheet(
+      'modal heading-back back-label="Previous step"',
+      "<button>Continue</button>",
+    );
+    const previous = page.getByRole("button", { name: "Previous step" });
+    await expect.element(previous).toBeEnabled();
+    el.addEventListener("wt-step-sheet-back", () => {
+      el.backLabel = "";
+      el.heading = "Allergies";
+    });
+    await previous.click();
+    await el.updateComplete;
+    await expect.poll(accessibleDialogs).toEqual(["Allergies"]);
+    expect(sheet(el).querySelectorAll("wt-button, button")).toHaveLength(0);
+  });
+
+  it("holds the heading Back while saving and releases it after a refusal", async () => {
+    const el = await openSheet(
+      'modal heading-back back-label="Previous step" busy',
+      "<button>Save</button>",
+    );
+    const previous = page.getByRole("button", { name: "Previous step" });
+    await expect.element(previous).toBeDisabled();
+    const events: Event[] = [];
+    el.addEventListener("wt-step-sheet-back", (event) => events.push(event));
+    el.message = "Changes could not be saved.";
+    el.busy = false;
+    await el.updateComplete;
+    await expect.element(previous).toBeEnabled();
+    await previous.click();
+    expect(events).toHaveLength(1);
+  });
+
   it("keeps the footer usable when the heading Back is disabled", async () => {
     const el = await openSheet(
       'modal heading-back back-label="Previous step"',
@@ -802,7 +851,7 @@ describe("events", () => {
     expect(clicks).toEqual([heading]);
   });
 
-  it("closes only a list open inside it for a tap on the veiled page, and the sheet at the next", async () => {
+  async function closeApprovalList() {
     const el = await openSheet(
       "",
       `<wt-combobox label="Who approves" search="never"></wt-combobox>`,
@@ -823,6 +872,17 @@ describe("events", () => {
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     await expect.poll(() => list.matches(":popover-open")).toBe(false);
     expect(seen).toEqual([]);
+    return { el, seen };
+  }
+
+  it("handles a backdrop activation without a pointer press after closing a list", async () => {
+    const { el, seen } = await closeApprovalList();
+    layer(el).click();
+    expect(seen).toEqual(["backdrop"]);
+  });
+
+  it("closes only a list open inside it for a tap on the veiled page, and the sheet at the next", async () => {
+    const { el, seen } = await closeApprovalList();
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     expect(seen).toEqual(["backdrop"]);
   });
@@ -1861,6 +1921,29 @@ describe("on a phone, keeping clear of the row it acts on", () => {
 
   afterEach(() => page.viewport(1280, 900));
 
+  it("keeps the order's own space below the last dish when there is already room to scroll", async () => {
+    const { step, row, order } = await phoneStep(700, 3, { clear: false, fits: true });
+    const gap = 8;
+    const overlap = box(row).bottom + gap - box(sheet(step)).top;
+    expect(overlap).toBeGreaterThan(0);
+    const space = Math.ceil(overlap) + 60;
+    order.style.paddingBlockEnd = `${space}px`;
+    const end = order.scrollHeight;
+    expect(end).toBe(844 + space);
+
+    step.clear = row;
+    await step.updateComplete;
+    await expect.poll(() => order.scrollTop).toBeGreaterThan(0);
+    await frames(2);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - gap, 0);
+    expect(order.scrollHeight).toBe(end);
+
+    step.open = false;
+    await step.updateComplete;
+    expect(order.scrollHeight).toBe(end);
+    expect(order.style.paddingBlockEnd).toBe(`${space}px`);
+  });
+
   it("scrolls a row the sheet would cover to 8 px above it, the sheet keeping its height", async () => {
     const { step, row, order } = await phoneStep(700, 3);
     const height = box(sheet(step)).height;
@@ -2633,6 +2716,51 @@ describe("keeping focus in the sheet", () => {
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
   });
 
+  it("remembers a pointer choice even when the row handles the press itself", async () => {
+    const el = await openSheet("", "<button>Discount</button>");
+    const row = el.querySelector("button")!;
+    row.addEventListener("pointerdown", (event) => event.stopPropagation());
+    row.addEventListener("click", () => {
+      el.innerHTML = "<button>Percent</button>";
+    });
+    await userEvent.click(row);
+    await el.updateComplete;
+    const percent = el.querySelector("button")!;
+    expect(percent.textContent).toBe("Percent");
+    expect(deepActive()).toBe(percent);
+    expect(percent.matches(":focus-visible")).toBe(false);
+
+    percent.addEventListener("keydown", (event) => event.stopPropagation());
+    percent.addEventListener("click", () => {
+      el.innerHTML = "<button>Apply</button>";
+    });
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    const apply = el.querySelector("button")!;
+    expect(apply.textContent).toBe("Apply");
+    expect(deepActive()).toBe(apply);
+    expect(apply.matches(":focus-visible")).toBe(true);
+  });
+
+  it("leaves Shift+Tab to the row when it removes itself during the key press", async () => {
+    const el = await openSheet("", "<button>Edit</button><button>Keep</button>");
+    const edit = el.querySelector("button")!;
+    const keep = el.lastElementChild as HTMLButtonElement;
+    const key = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    edit.addEventListener("keydown", () => {
+      edit.remove();
+      keep.focus();
+    });
+    expect(edit.dispatchEvent(key)).toBe(true);
+    expect(deepActive()).toBe(keep);
+  });
+
   it("draws the next step's focus ring when someone switches from pointer to keyboard", async () => {
     const el = await openSheet("", '<wt-answer-row label="Complaint"></wt-answer-row>');
     const answer = () => el.querySelector("wt-answer-row")!;
@@ -2738,6 +2866,28 @@ describe("keeping focus in the sheet", () => {
     } finally {
       opener.remove();
     }
+  });
+
+  it("waits for a control inside a row's shadow root before skipping to the next row", async () => {
+    const el = (await mount(
+      '<wt-step-sheet heading="Quantity"><test-slow-row></test-slow-row><button>Remove</button></wt-step-sheet>',
+    )) as WtStepSheet;
+    const outer = el.querySelector<SlowRow>("test-slow-row")!;
+    const root = outer.attachShadow({ mode: "open" });
+    const inner = document.createElement("test-slow-row") as SlowRow;
+    root.append(inner);
+    outer.release();
+    el.open = true;
+    await nextTask();
+    expect(layer(el).matches(":popover-open")).toBe(true);
+    expect(deepActive()).not.toBe(el.querySelector("button"));
+
+    const increase = document.createElement("button");
+    increase.textContent = "Increase";
+    inner.append(increase);
+    inner.release();
+    await el.updateComplete;
+    expect(deepActive()).toBe(increase);
   });
 
   it("waits for a row still drawing inside a plain box before focusing the first control", async () => {
