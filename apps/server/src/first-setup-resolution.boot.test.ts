@@ -541,7 +541,7 @@ function overHttps(
 const STATUS_EN =
   "<dt>Level:</dt> <dd>recovery. This start was refused before it began, and was not counted.</dd>";
 const STATUS_ES =
-  "<dt>Nivel:</dt> <dd>recovery. Este arranque se rechazó antes de empezar y no se ha contado.</dd>";
+  "<dt>Nivel:</dt> <dd>recuperación. Este arranque se rechazó antes de empezar y no se ha contado.</dd>";
 const REFUSED_TEXT = {
   "setup.start_again_incomplete": {
     title:
@@ -881,7 +881,9 @@ it.each(MODES)(
       expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
       expect(page.body).toContain("<li>venue/venue.db</li>");
       expect(page.body).toContain(CHOICE_FORM);
-      expect(page.body).toContain(`${escapeHtml(START_AGAIN_PAGE_WORDS[locale].password)} *`);
+      expect(page.body).toContain(
+        `${escapeHtml(START_AGAIN_PAGE_WORDS[locale].password)} <span class="required">*</span>`,
+      );
       expect(page.body).toContain('type="password"');
       expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].keepTitle));
       expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].moveTitle));
