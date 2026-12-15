@@ -84,6 +84,8 @@ export const ALERT_MESSAGES: Readonly<
   "fiscal.clock_drift": {
     en: "The box's last clock comparison with AEAT differed by {seconds} seconds. Check its date and time; you can continue selling.",
     es: "La última comparación del reloj del servidor con la AEAT mostró una diferencia de {seconds} segundos. Comprueba su fecha y hora; puedes seguir vendiendo.",
+    "ca-ES":
+      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de {seconds} segons. Les vendes continuen.",
   },
   "job.failing": {
     en: "The box keeps failing at {job:job_name}. It keeps trying by itself.",
@@ -396,6 +398,9 @@ export const ALERT_MESSAGES: Readonly<
   "append_only.triggers_restored": {
     en: "A record protection was missing at start and was put back.",
     es: "Faltaba una protección de registros al arrancar y se ha restablecido.",
+    "ca-ES": "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert.",
+    "ca-ES-valencia":
+      "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
   },
   "restore.first_start_failed": {
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
@@ -408,6 +413,8 @@ export const ALERT_MESSAGES: Readonly<
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
     es: "Al escribir un registro de facturación, la comprobación de Waitron del registro anterior ha encontrado un problema. El registro nuevo se ha escrito igualmente, y las ventas y los envíos a la AEAT continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    "ca-ES":
+      "En escriure un registre de facturació, la comprovació de Waitron ha detectat un problema en el registre anterior. El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen.",
   },
   "chain.set_aside_on_reset": {
     en: "The old main box holds invoice records or working hours that differ from this box's, so it was told to set its databases aside when it wipes, instead of deleting them. Keep that box rather than throwing it away. After the wipe, its data can no longer be downloaded from its page.",
@@ -515,8 +522,10 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "sif.identity_change_blocked": {
-    en: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying. If this stays, open Box status and press Restart the box.",
-    es: "El servidor no ha podido abrir su nueva instalación fiscal para el productor del software nuevo, así que no acepta cobros. Lo sigue intentando. Si sigue así, abre Estado del servidor y pulsa Reiniciar el servidor.",
+    en: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
+    es: "El servidor no ha podido abrir su nueva instalación fiscal para el productor del software nuevo, así que no acepta cobros. Lo sigue intentando.",
+    "ca-ES":
+      "El servidor no ha pogut obrir la nova instal·lació fiscal del nou productor del programari. Els cobraments estan en espera. Ho continua intentant.",
   },
   "clock.sync_off": {
     en: "{reason:clock_sync_off}",

@@ -2125,7 +2125,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       );
       const clock = q(el, "[data-test=row-clock]")!;
       expect(text(clock.querySelector(".line"))).toBe(
-        "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying. If this stays, open Box status and press Restart the box.",
+        "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       );
       expect(clock.querySelector("[data-test=row-alert]")).toBeNull();
       expect(confirmButton(el)).toBeNull();
