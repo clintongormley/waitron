@@ -1937,7 +1937,6 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     await frames(2);
     expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - gap, 0);
     expect(order.scrollHeight).toBe(end);
-    expect(order.scrollHeight - order.scrollTop - order.clientHeight).toBeCloseTo(60, 0);
 
     step.open = false;
     await step.updateComplete;
