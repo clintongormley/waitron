@@ -10,6 +10,7 @@ import {
 import {
   billReopenings,
   correctivesOf,
+  invoiceCorrections,
   saleLineDishes,
   saleLines,
   sales,
@@ -103,7 +104,7 @@ interface Draft {
 /**
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
- * correction of it. Closing files exactly this, and "nothing changed" is `changed` false.
+ * correction of it but goodwill, which stays given. Closing files exactly this, and "nothing changed" is `changed` false.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -201,17 +202,27 @@ async function invoiceReopened(tx: Transaction, billId: string): Promise<SaleId>
 }
 
 /** The bill as last closed: what stands of the invoice at each rate, and its rows, the advances
- * taken off left out, with what its corrections took off each and added. */
+ * taken off left out, with what its corrections took off each and added; goodwill, a give-back
+ * that named no dish, left out. */
 async function readClosed(tx: Transaction, invoiceId: SaleId) {
   const [invoice] = await tx
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, invoiceId));
-  // The invoice is the bill's own sale (`invoiceReopened`), never a replacement.
+  // The invoice is the bill's own sale (`invoiceReopened`), never a replacement. A give-back that
+  // named no dish is goodwill no line of the bill holds, so comparing the lines leaves it out and
+  // the guest keeps it.
   const corrections = await tx
     .select({ id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
-    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
+    .where(
+      and(
+        correctivesOf(sql`${sales}`, sql`${invoiceId}`),
+        sql`not exists (select 1 from ${invoiceCorrections}
+          where ${invoiceCorrections.correctiveSaleId} = ${sales.id}
+            and ${invoiceCorrections.lineIds} is null)`,
+      ),
+    );
   const figures = corrections.reduce(
     (sum, correction) => restate(sum, storedFigures(correction)),
     storedFigures(invoice!),
