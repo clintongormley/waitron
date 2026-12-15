@@ -1,3 +1,4 @@
+import { chromium } from "playwright";
 import { dirname, join } from "node:path";
 import { BOX_LEAF_HOSTNAMES } from "./box-name.js";
 import { runEntry } from "./node-entry.js";
@@ -364,4 +365,26 @@ it("refuses to discard with a wrong password and keeps the database and request"
   expect(html).not.toContain("Some fields are not valid.");
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
   expect(await readFile(join(f.stateDir, "flows/restore/record.json"))).toEqual(record);
+});
+
+it("shows a destructive restore discard in red with an outlined Stop", async () => {
+  const f = await fixture("placing");
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      colorScheme: "light",
+    });
+    await page.setContent(await (await f.request("/")).text());
+    const discard = page.getByRole("button", { name: "Throw this restore away" });
+    const stop = page.getByRole("button", { name: "Stop" });
+    expect
+      .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))
+      .toBe("rgb(179, 38, 30)");
+    expect(await stop.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+      "rgb(255, 255, 255)",
+    );
+  } finally {
+    await browser.close();
+  }
 });

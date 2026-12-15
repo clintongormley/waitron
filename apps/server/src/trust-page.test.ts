@@ -191,8 +191,8 @@ it("shows the browser's own warning words when telling the operator to start aga
 const pair = (token: string): string =>
   `light-dark(${SERVER_THEME_DEFAULTS.light[token]}, ${SERVER_THEME_DEFAULTS.dark[token]})`;
 it.each([
-  ["--wt-color-primary", "background: var(--wt-color-primary)"],
-  ["--wt-color-on-primary", "color: var(--wt-color-on-primary)"],
+  ["--wt-color-primary", "background: var(--box-button-fill, var(--wt-color-primary))"],
+  ["--wt-color-on-primary", "var(--box-button-ink, var(--wt-color-on-primary))"],
   ["--wt-color-primary-text", "a { color: var(--wt-color-primary-text);"],
   ["--wt-color-focus", "a:focus-visible { outline: var(--wt-focus-ring);"],
   ["--wt-color-text-muted", ".note { color: var(--wt-color-text-muted);"],
@@ -286,7 +286,9 @@ describe("a page opened while another box answers waitron.local", () => {
 
   it("sends the button and the first link to this box's own address, keeping waitron.local after it", () => {
     const html = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
-    expect(html).toContain('<a class="button" href="https://192.168.1.50">Continue to Waitron</a>');
+    expect(html).toContain(
+      '<a class="box-button fallback" href="https://192.168.1.50">Continue to Waitron</a>',
+    );
     expect(html).toContain(
       '<ul><li><a href="https://192.168.1.50">https://192.168.1.50</a></li>' +
         '<li><a href="https://waitron.local">https://waitron.local</a></li></ul>',
@@ -301,7 +303,7 @@ describe("a page opened while another box answers waitron.local", () => {
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.intro(true)}</p>`);
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.openHelp}</p>`);
     expect(html).toContain(
-      `<a class="button" href="${ownAddress}">${CONNECTION_TEXT.es.continue}</a>`,
+      `<a class="box-button fallback" href="${ownAddress}">${CONNECTION_TEXT.es.continue}</a>`,
     );
   });
 
@@ -313,7 +315,7 @@ describe("a page opened while another box answers waitron.local", () => {
       ownAddress: "https://192.168.1.50:8080",
     });
     expect(html).toContain(
-      '<a class="button" href="https://192.168.1.50:8080/app/">Continue to Waitron</a>',
+      '<a class="box-button fallback" href="https://192.168.1.50:8080/app/">Continue to Waitron</a>',
     );
   });
 
@@ -347,7 +349,9 @@ describe("a page opened while another box answers waitron.local", () => {
 
   it("on a box that is set up, sends Continue to its own address without the spare's lead", () => {
     const html = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
-    expect(html).toContain('<a class="button" href="https://192.168.1.50">Continue to Waitron</a>');
+    expect(html).toContain(
+      '<a class="box-button fallback" href="https://192.168.1.50">Continue to Waitron</a>',
+    );
     expect(html).not.toContain("Adding a spare");
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.en.intro(false)}</p>`);
   });

@@ -441,7 +441,7 @@ ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <spa
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 ${error("email")}<p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(invalid("password"), "old-box-data-password")}</p>
-${error("password")}${code}${bottom}<p><button type="submit">${escapeHtml(words.action)}</button></p>
+${error("password")}${code}${bottom}<p><button class="fallback" type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
 }

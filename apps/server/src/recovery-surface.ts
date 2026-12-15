@@ -285,7 +285,7 @@ function renderPage(
     `<p>${escapeHtml(text.title)}</p>
 <p>${escapeHtml(text.action)}</p>
 ${section}${RETRY_FORM}
-<button type="submit">${escapeHtml(page.retry)}</button>
+<button class="fallback" type="submit">${escapeHtml(page.retry)}</button>
 </form>
 `;
   return {

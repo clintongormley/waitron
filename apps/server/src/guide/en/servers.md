@@ -390,10 +390,11 @@ newer. If you already moved service to a replacement, use that box and leave thi
 ## Carry on as the main box {#carry-on}
 
 If you know the other box is switched off, you can let this box carry on without it. Open the box
-at its `https://` address, sign in as an administrator under **Carry on as the main box**, and
-tick both statements. This box then runs the venue until it next restarts, when it asks the other
-box again. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
-once this box is running, so it stops waiting for that spare at each start.
+at its `https://` address. Enter the administrator’s email and password, tick both statements,
+then choose **Carry on as the main box**. This box runs the venue until it next restarts, when it
+asks the other box again. If the other box is a spare you no longer need,
+[remove it](servers.md#remove-a-spare) once this box is running, so it stops waiting for that spare
+at each start.
 
 If the other box answers first, its answer wins. A box that has already handed over cannot carry
 on; its page says so instead of showing the form.

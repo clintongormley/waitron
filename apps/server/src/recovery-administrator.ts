@@ -157,6 +157,8 @@ export function renderEnvironmentSection(input: {
   path?: string;
   completed?: string;
   passwordId?: string;
+  secureDetail?: string;
+  variant?: "secondary" | "danger";
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
@@ -194,12 +196,12 @@ export function renderEnvironmentSection(input: {
   const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
   if (!secure)
     return `${explanation}<p>${escapeHtml(shared.insecureForm)}</p>${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}`;
-  return `${explanation}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form">
+  return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form">
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordError === "" ? "" : ` aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
 ${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}
-<p><button type="submit" name="choice" value="move">${escapeHtml(text.move)}</button>
-<button type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button></p>
+<p><button${input.variant === undefined ? "" : ` class="${input.variant}"`} type="submit" name="choice" value="move">${escapeHtml(text.move)}</button>
+<button class="secondary" type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button></p>
 </form>`;
 }

@@ -127,9 +127,61 @@ body { padding: var(--wt-space-2); }
 main { padding: var(--wt-space-4); border-radius: var(--wt-radius-md); }
 }`;
 
+export const BOX_BUTTON_STYLE = `
+:where(.box-form button, .box-button) {
+box-sizing: border-box;
+min-width: var(--wt-tap-min);
+min-height: var(--wt-tap-min);
+max-width: 100%;
+padding: var(--wt-space-2) var(--wt-space-4);
+border: var(--wt-field-line-width) solid transparent;
+border-radius: var(--wt-radius-md);
+background: var(--box-button-fill, var(--wt-color-primary));
+color: var(--box-button-ink, var(--wt-color-on-primary));
+font: inherit;
+font-weight: var(--wt-font-weight-bold);
+text-decoration: none;
+cursor: pointer;
+}
+a.box-button { display: inline-flex; align-items: center; color: var(--box-button-ink, var(--wt-color-on-primary)); }
+:where(.box-form button, .box-button):hover:not(:disabled) {
+background: var(--box-button-hover, var(--wt-color-primary-hover));
+}
+:where(.box-form button, .box-button):focus-visible {
+outline: var(--wt-focus-ring);
+outline-offset: var(--wt-focus-offset);
+}
+:where(.box-form button, .box-button):disabled {
+background: var(--box-button-disabled, var(--wt-color-primary-disabled));
+color: var(--box-button-disabled-ink, var(--wt-color-on-primary-disabled));
+cursor: not-allowed;
+}
+:where(.box-form button, .box-button).secondary,
+main:has(:where(.box-form button[type="submit"], .box-button):not(.fallback, .secondary, .danger, [hidden], [hidden] *)) :where(.box-form button, .box-button).fallback {
+--box-button-fill: var(--wt-color-surface);
+--box-button-ink: var(--wt-color-text);
+--box-button-hover: var(--wt-color-surface);
+--box-button-disabled: var(--wt-color-surface);
+--box-button-disabled-ink: var(--wt-color-text);
+border-color: var(--wt-color-border);
+&:hover:not(:disabled) { border-color: var(--wt-color-primary); }
+&:disabled { opacity: 0.5; }
+}
+:where(.box-form button, .box-button).danger {
+--box-button-fill: var(--wt-color-danger);
+--box-button-ink: var(--wt-color-on-danger);
+--box-button-hover: var(--wt-color-danger-hover);
+--box-button-disabled: var(--wt-color-danger-disabled);
+--box-button-disabled-ink: var(--wt-color-on-danger-disabled);
+}
+@media (forced-colors: active) {
+:where(.box-form button, .box-button) { border-color: ButtonText; }
+:where(.box-form button, .box-button):disabled { color: GrayText; border-color: GrayText; }
+}`;
+
 /** The dashboard's field and button look (design-system.md → Forms) for a box page's server-drawn
  * `<form class="box-form">`, with its label above the field rather than inside it. */
-export const BOX_FORM_STYLE = `
+export const BOX_FORM_STYLE = `${BOX_BUTTON_STYLE}
 .box-form {
 max-width: var(--wt-form-max-width);
 font-size: var(--wt-font-size-md);
@@ -190,8 +242,21 @@ block-size: var(--wt-space-5);
 margin: 0;
 accent-color: var(--wt-color-primary);
 }
-.box-form input[type="checkbox"]:focus-visible,
-.box-form button:focus-visible {
+.box-form label:has(> input[type="radio"]) {
+display: flex;
+align-items: center;
+gap: var(--wt-space-2);
+min-height: var(--wt-tap-min);
+cursor: pointer;
+}
+.box-form input[type="radio"] {
+flex: none;
+inline-size: var(--wt-space-5);
+block-size: var(--wt-space-5);
+margin: 0;
+accent-color: var(--wt-color-primary);
+}
+.box-form input:is([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
@@ -204,41 +269,12 @@ overflow-wrap: anywhere;
 }
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
 .box-form [role="alert"] { margin-top: var(--wt-space-4); }
-.box-form button {
-min-width: var(--wt-tap-min);
-min-height: var(--wt-tap-min);
-margin-top: var(--wt-space-4);
-padding: var(--wt-space-2) var(--wt-space-4);
-border: 0;
-border-radius: var(--wt-radius-md);
-background: var(--wt-color-primary);
-color: var(--wt-color-on-primary);
-font: inherit;
-font-weight: var(--wt-font-weight-bold);
-cursor: pointer;
-}
-.box-form button:not(.secondary):hover:enabled { background: var(--wt-color-primary-hover); }
-.box-form button:disabled {
-background: var(--wt-color-primary-disabled);
-color: var(--wt-color-on-primary-disabled);
-cursor: not-allowed;
-}
-.box-form button.secondary {
-border: var(--wt-field-line-width) solid var(--wt-color-border);
-background: var(--wt-color-surface);
-color: var(--wt-color-text);
-}
-.box-form button.secondary:hover:enabled { border-color: var(--wt-color-primary); }
-.box-form button.secondary:disabled { color: var(--wt-color-text-muted); }
-.box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
-.box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
+.box-form button { margin-top: var(--wt-space-4); }
 @media (forced-colors: active) {
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
-.box-form button { border: var(--wt-field-line-width) solid ButtonText; }
-.box-form button:disabled { color: GrayText; border-color: GrayText; }
 }`;
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */

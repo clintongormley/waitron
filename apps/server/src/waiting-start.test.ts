@@ -1,3 +1,4 @@
+import { chromium } from "playwright";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedSale, seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu";
@@ -1079,7 +1080,7 @@ describe("the waiting start", () => {
       );
       expect(unknownPage.replace("nobody@example.test", "owner@example.test")).toBe(wrongPage);
       // A sign-in's refusal marks no field.
-      expect(wrongPage).not.toContain("aria-invalid");
+      expect(wrongPage).not.toContain(' aria-invalid="true"');
       await stillWaiting();
       expect(await events()).toEqual([]);
     });
@@ -1120,9 +1121,7 @@ describe("the waiting start", () => {
           .request("https://box.test/", { headers: { "accept-language": "es-ES" } }, tls())
       ).text();
       expect(spanish).toContain("<h2>Seguir como servidor principal</h2>");
-      expect(spanish).toContain(
-        '<button type="submit" disabled>Seguir como servidor principal</button>',
-      );
+      expect(spanish).toContain('<button type="submit">Seguir como servidor principal</button>');
     });
 
     it("draws its administrator form with the box pages' form style", async () => {
@@ -1148,12 +1147,14 @@ describe("the waiting start", () => {
       expect.soft(shown).toContain(`<h1>${escapeHtml(title[0])}Spare${escapeHtml(title[1])}</h1>`);
       expect.soft(shown).toContain(`<strong>Spare</strong>${escapeHtml(body[1])}</p>`);
       expect.soft(shown).toContain('action="/carry-on"');
-      expect
-        .soft(shown)
-        .toContain(`<button type="submit" disabled>${escapeHtml(carryOn.action)}</button>`);
+      expect.soft(shown).toContain(`<button type="submit">${escapeHtml(carryOn.action)}</button>`);
       expect.soft(shown).toContain(`<label for="carry-on-email">${escapeHtml(carryOn.email)}`);
       expect.soft(shown).toContain('action="/old-box-data"');
-      expect.soft(shown).toContain(`<button type="submit">${escapeHtml(download.action)}</button>`);
+      expect
+        .soft(shown)
+        .toContain(
+          `<button class="fallback" type="submit">${escapeHtml(download.action)}</button>`,
+        );
       expect.soft(shown).toContain(`<label for="old-box-data-email">${escapeHtml(download.email)}`);
     });
 
@@ -1171,9 +1172,8 @@ describe("the waiting start", () => {
         expect(body!.split("\n")).toContain(declaration);
     });
 
-    it("either statement unticked keeps the action disabled", async () => {
+    it("requires both statements before accepting Carry on", async () => {
       const blank = await page();
-      expect(blank).toContain('<button type="submit" disabled>Carry on as the main box</button>');
       expect(blank).toContain(
         '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" required>',
       );
@@ -1181,24 +1181,59 @@ describe("the waiting start", () => {
       expect(blank).toContain(
         "Nobody is restoring this venue from a backup or switching it to another box right now",
       );
-      // The password is never drawn back into the page, so a redrawn form starts with an empty
-      // required field and its action disabled, even with both statements ticked.
       const ticked = await (await post({ ...ADMIN, password: "wrong", ...BOTH })).text();
-      expect(ticked).toContain('<button type="submit" disabled>Carry on as the main box</button>');
-      // The script enables the action only once every required field is filled.
-      expect(ticked).toContain('const required = [...form.querySelectorAll("[required]")];');
+      expect(ticked).toContain('name="password" autocomplete="current-password" required>');
+      expect(ticked).not.toContain('value="wrong"');
       for (const missing of ["switchedOff", "noOtherRecovery"] as const) {
         const one: Record<string, string> = { ...BOTH };
         delete one[missing];
         const answer = await post({ ...ADMIN, ...one });
         expect(answer.status).toBe(400);
         const html = await answer.text();
-        expect(html).toContain('<button type="submit" disabled>Carry on as the main box</button>');
         expect(html).toContain("This statement has not been confirmed.");
         expect(html).not.toContain('id="carry-on-message"');
       }
       await stillWaiting();
       expect(await events()).toEqual([]);
+    });
+
+    it("focuses the first missing field on a first press and waits for corrections", async () => {
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const tab = await browser.newPage();
+        const action = tab.getByRole("button", { name: "Carry on as the main box" });
+        await tab.route("https://box.test/", async (route) =>
+          route.fulfill({ contentType: "text/html", body: await page() }),
+        );
+        await tab.route("https://box.test/carry-on", async (route) => {
+          const answer = await post(
+            Object.fromEntries(new URLSearchParams(route.request().postData() ?? "")),
+          );
+          await route.fulfill({
+            contentType: "text/html",
+            status: answer.status,
+            body: await answer.text(),
+          });
+        });
+        await tab.goto("https://box.test/");
+        expect(await action.isEnabled()).toBe(true);
+        const [refused] = await Promise.all([
+          tab.waitForResponse("https://box.test/carry-on", { timeout: 3000 }),
+          action.click({ timeout: 3000 }),
+        ]);
+        expect(refused.status()).toBe(400);
+        expect(await tab.locator("#carry-on-email-error").textContent()).toBe("Email is missing.");
+        expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        expect(await action.isEnabled()).toBe(false);
+        await tab.locator("#carry-on-email").fill(ADMIN.email);
+        await tab.locator("#carry-on-password").fill(ADMIN.password);
+        await tab.locator("#carry-on-switched-off").check();
+        expect(await action.isEnabled()).toBe(false);
+        await tab.locator("#carry-on-no-other-recovery").check();
+        expect(await action.isEnabled()).toBe(true);
+      } finally {
+        await browser.close();
+      }
     });
 
     const recordSuccessor = async (successorIsMain = false) => {
@@ -1561,7 +1596,7 @@ describe("the waiting start", () => {
         expect(shown).toContain('<form method="post" action="/old-box-data" class="box-form">');
         expect(shown).toContain('id="old-box-data-email"');
         expect(shown).toContain('id="old-box-data-password"');
-        expect(shown).toContain(`<button type="submit">${words.action}</button>`);
+        expect(shown).toContain(`<button class="fallback" type="submit">${words.action}</button>`);
         expect(shown.indexOf('action="/carry-on"')).toBeGreaterThan(-1);
         expect(shown.indexOf('action="/carry-on"')).toBeLessThan(
           shown.indexOf('action="/old-box-data"'),

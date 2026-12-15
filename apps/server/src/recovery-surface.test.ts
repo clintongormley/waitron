@@ -316,7 +316,7 @@ const LOCALES = [
 const ENGLISH_CHROME = [
   "<title>Waitron did not start</title>",
   "<h1>Waitron did not start</h1>",
-  '<button type="submit">Retry a normal boot</button>',
+  '<button class="fallback" type="submit">Retry a normal boot</button>',
   "<h2>Details</h2>",
   "Log tail",
   "Level: recovery. Failed 3 times.",
@@ -325,7 +325,7 @@ const ENGLISH_CHROME = [
 const SPANISH_CHROME = [
   "<title>Waitron no ha arrancado</title>",
   "<h1>Waitron no ha arrancado</h1>",
-  '<button type="submit">Reintentar un arranque normal</button>',
+  '<button class="fallback" type="submit">Reintentar un arranque normal</button>',
   "<h2>Detalles</h2>",
   "Final del registro",
   "Nivel: recuperación. Intentos fallidos: 3.",
@@ -547,7 +547,9 @@ describe("a box that lost its own record", () => {
         "This box has the venue's data but has lost its role. It cannot sell or send records to the tax agency.",
       ),
     );
-    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
+    expect(english).toContain(
+      '<button class="fallback" type="submit">Retry a normal boot</button>',
+    );
     const spanish = await pageFor("node.state_missing", undefined, SPANISH);
     expect(spanish).toContain(
       escapeHtml("Este servidor ha perdido el registro de qué servidor es"),
@@ -557,7 +559,9 @@ describe("a box that lost its own record", () => {
         "Este servidor tiene los datos del local, pero ha perdido su función. No puede vender ni enviar registros a Hacienda.",
       ),
     );
-    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
+    expect(spanish).toContain(
+      '<button class="fallback" type="submit">Reintentar un arranque normal</button>',
+    );
     for (const page of [english, spanish]) {
       expect(page).not.toContain("/recovery-api/start-again");
       expect(page).not.toContain("/recovery-api/environment/start-again");
@@ -587,7 +591,7 @@ it.each([
     expect(page).toContain(title);
     expect(page).toContain(effect);
     expect(page).toContain(fault);
-    expect(page).toContain(`<button type="submit">${retry}</button>`);
+    expect(page).toContain(`<button class="fallback" type="submit">${retry}</button>`);
     expect(page).not.toContain("/recovery-api/start-again");
   },
 );
@@ -603,7 +607,9 @@ describe("a box holding an emergency copy that is not activated", () => {
         "The copy has not been activated yet, or this start does not use the copy's own identity. This box does not sell or send anything to the tax agency. “Retry a normal boot” starts this box once more, and stops here again until the copy is activated and started under its own identity.",
       ),
     );
-    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
+    expect(english).toContain(
+      '<button class="fallback" type="submit">Retry a normal boot</button>',
+    );
     const spanish = await pageFor("node.emergency_copy_unactivated", undefined, SPANISH);
     expect(spanish).toContain(
       escapeHtml(
@@ -615,7 +621,9 @@ describe("a box holding an emergency copy that is not activated", () => {
         "La copia aún no se ha activado, o este arranque no usa la identidad propia de la copia. Este servidor no vende ni envía nada a Hacienda. «Reintentar un arranque normal» vuelve a arrancar este servidor y se detiene aquí de nuevo hasta que la copia se active y arranque con su propia identidad.",
       ),
     );
-    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
+    expect(spanish).toContain(
+      '<button class="fallback" type="submit">Reintentar un arranque normal</button>',
+    );
     for (const page of [english, spanish]) {
       expect(page).not.toContain("/recovery-api/start-again");
       expect(page).not.toContain("/recovery-api/environment/start-again");
@@ -1049,11 +1057,15 @@ describe("what brings a refused placing back", () => {
     "%s offers a Retry button without repeating it in the refusal",
     async (code) => {
       const english = await pageFor(code);
-      expect(english).toContain('<button type="submit">Retry a normal boot</button>');
+      expect(english).toContain(
+        '<button class="fallback" type="submit">Retry a normal boot</button>',
+      );
       expect(english).not.toContain(escapeHtml("Press “Retry a normal boot” to try again."));
       expect(english).not.toContain("each start");
       const spanish = await pageFor(code, undefined, SPANISH);
-      expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
+      expect(spanish).toContain(
+        '<button class="fallback" type="submit">Reintentar un arranque normal</button>',
+      );
       expect(spanish).not.toContain(
         escapeHtml("Pulsa «Reintentar un arranque normal» para volver a intentarlo."),
       );
@@ -1697,7 +1709,7 @@ describe("a start refused before it began", () => {
     ] as const) {
       const button = retry.replace(/[«»]/g, "");
       expect(await refusedPage("setup.start_again_move_unfinished", lang)).toContain(
-        `<button type="submit">${escapeHtml(button)}</button>`,
+        `<button class="fallback" type="submit">${escapeHtml(button)}</button>`,
       );
       expect(text[lang].action, lang).toContain(retry);
       expect(text[lang].action, lang).toContain(moved);
@@ -2116,7 +2128,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
-  it("wraps found-file names and keeps the Keep and Move radios beside their labels", async () => {
+  it("fits the file list and choice labels on a phone, with one filled button", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
     await using browser = await chromium.launch();
@@ -2129,5 +2141,19 @@ describe("recoveryApp's Start again choice", () => {
       .evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().width));
     expect(widths).toHaveLength(2);
     expect(Math.max(...widths)).toBeLessThan(44);
+    const radio = page.getByRole("radio").first();
+    const choice = await radio.evaluate((node) => ({
+      accent: getComputedStyle(node).accentColor,
+      height: node.closest("label")!.getBoundingClientRect().height,
+    }));
+    expect(choice.accent).toBe("rgb(0, 115, 146)");
+    expect(choice.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await page
+        .locator(".box-form button")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => getComputedStyle(button).backgroundColor),
+        ),
+    ).toEqual(["rgb(0, 115, 146)", "rgb(255, 255, 255)"]);
   });
 });

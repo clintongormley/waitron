@@ -1183,7 +1183,7 @@ describe("the restricted page's download section", () => {
       );
       expect(drawn).not.toContain('name="totp"');
       expect(drawn).toContain(
-        `<button type="submit">${escapeHtml(DOWNLOAD[locale].action)}</button>`,
+        `<button class="fallback" type="submit">${escapeHtml(DOWNLOAD[locale].action)}</button>`,
       );
       expect(drawn).not.toContain('role="alert"');
       expect(drawn).toContain('<form method="post" action="/old-box-data" class="box-form">');
@@ -1321,7 +1321,7 @@ describe("the restricted page's download section", () => {
       expect(markup(drawn)).not.toMatch(/-error"|aria-invalid/);
       inOrder(drawn, [
         'name="password"',
-        '<button type="submit">',
+        '<button class="fallback" type="submit">',
         'id="old-box-data-passkey-form"',
         '<input type="hidden" name="passkey">',
         `<p id="old-box-data-passkey-message" role="alert">${escapeHtml(message)}</p>`,

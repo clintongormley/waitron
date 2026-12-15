@@ -141,6 +141,14 @@ it("offers effective-On recovery alongside the environment form, in both languag
   expect(await environmentRefused.text()).toContain('action="/recovery-api/bookings/off"');
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
+it("leaves out the administrator sign-in instruction over HTTP", async () => {
+  const f = await fixture();
+  const body = await (await f.request(undefined, false)).text();
+  expect(body).toContain("Saved bookings stay on this box.");
+  expect(body).not.toContain("Use an active administrator");
+  expect(body).not.toContain('id="bookings-password"');
+});
+
 it.each([false, true])(
   "does not offer or run recovery with Bookings off=%s or a stopped server",
   async (off) => {

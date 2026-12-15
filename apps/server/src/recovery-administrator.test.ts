@@ -145,3 +145,13 @@ it("uses the box form's required marker on the administrator password label", ()
   const section = renderEnvironmentSection({ locale: "en-GB", secure: true });
   expect(section).toMatch(/<label for="[^"]+">[^<]+ <span class="required">\*<\/span><\/label>/);
 });
+
+it("places the shared missing-password wording below the marked field", () => {
+  const section = renderEnvironmentSection({
+    locale: "en-GB",
+    secure: true,
+    message: { kind: "passwordMissing" },
+  });
+  expect(section).toContain('aria-describedby="environment-password-error"');
+  expect(section).toContain('<p id="environment-password-error">Password is missing.</p>');
+});

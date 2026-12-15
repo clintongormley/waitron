@@ -715,7 +715,9 @@ export const RESTORE_DISCARD_WORDS = {
 export const BOOKINGS_RECOVERY_WORDS = {
   "en-GB": {
     detail:
-      "You can switch Bookings off and try starting Waitron again. Saved bookings stay on this box. Use an active administrator's password; an administrator without a password cannot use this action.",
+      "You can switch Bookings off and try starting Waitron again. Saved bookings stay on this box.",
+    secureDetail:
+      "Use an active administrator's password; an administrator without a password cannot use this action.",
     move: "Switch Bookings off and start again",
     stop: "Stop",
     wrong: "That password does not belong to an active administrator.",
@@ -726,7 +728,9 @@ export const BOOKINGS_RECOVERY_WORDS = {
   },
   "es-ES": {
     detail:
-      "Puedes desactivar Reservas e intentar arrancar Waitron de nuevo. Las reservas guardadas permanecen en este servidor. Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
+      "Puedes desactivar Reservas e intentar arrancar Waitron de nuevo. Las reservas guardadas permanecen en este servidor.",
+    secureDetail:
+      "Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
     move: "Desactivar Reservas y volver a arrancar",
     stop: "Parar",
     wrong: "Esa contraseña no pertenece a un administrador activo.",

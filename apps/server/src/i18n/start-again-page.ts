@@ -1,4 +1,5 @@
 import type { SupportedLocale } from "@waitron/shared";
+import { WAITING_PAGE_WORDS } from "./waiting-page.js";
 
 export interface StartAgainPageWords {
   filesFound: string;
@@ -49,7 +50,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
       "If these files are a venue that has made sales, invoice records it had not yet sent to AEAT stay unsent: the box sends nothing from moved files.",
     continue: "Continue",
     insecureForm: "This choice cannot be made over HTTP.",
-    passwordMissing: "Enter the administrator password.",
+    passwordMissing: WAITING_PAGE_WORDS["en-GB"].carryOn.passwordMissing,
     choiceMissing: "Choose one of the two options.",
     wrongPassword:
       "This is not the administrator password of the interrupted setup. Nothing was changed.",
@@ -87,7 +88,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
       "Si estos archivos son un local que ha vendido, los registros de facturas que aún no había enviado a la AEAT se quedan sin enviar: el servidor no envía nada desde archivos apartados.",
     continue: "Continuar",
     insecureForm: "Esta elección no se puede hacer por HTTP.",
-    passwordMissing: "Introduce la contraseña de administrador.",
+    passwordMissing: WAITING_PAGE_WORDS["es-ES"].carryOn.passwordMissing,
     choiceMissing: "Elige una de las dos opciones.",
     wrongPassword:
       "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada.",

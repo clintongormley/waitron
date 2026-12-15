@@ -57,6 +57,7 @@ export async function renderRestoreDiscard(
   return renderEnvironmentSection({
     ...view,
     path: "/recovery-api/restore/discard",
+    variant: "danger",
     completed: text.done,
     text: { ...text, detail: phase === "staged" ? text.before : text.after },
   });

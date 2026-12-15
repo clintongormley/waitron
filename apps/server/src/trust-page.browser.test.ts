@@ -211,3 +211,16 @@ it("leaves a touch device guessed as Firefox on Linux those steps", () =>
   withPage(TOUCH, { ...base, device: "firefox-linux" }, (page) =>
     expectStepsFor(page, "firefox-linux", "android"),
   ));
+
+it("uses the box button look for a certificate download and a secondary Continue", () =>
+  withPage(DESKTOP, { ...base, device: "windows" }, async (page) => {
+    const download = page.locator("a[download]");
+    const proceed = page.locator(".continue a");
+    expect
+      .soft(await download.evaluate((link) => getComputedStyle(link).backgroundColor))
+      .toBe("rgb(0, 115, 146)");
+    expect
+      .soft(await proceed.evaluate((link) => getComputedStyle(link).backgroundColor))
+      .toBe("rgb(255, 255, 255)");
+    expect(await proceed.evaluate((link) => getComputedStyle(link).borderRadius)).toBe("8px");
+  }));

@@ -685,7 +685,9 @@ async function themeInks(page: Page) {
   return page.evaluate(() => ({
     teal: getComputedStyle(document.querySelector(".wt-logo-teal")!).fill,
     ink: getComputedStyle(document.querySelector(".wt-logo-ink")!).fill,
-    action: getComputedStyle(document.querySelector(".button, button")!).backgroundColor,
+    action: getComputedStyle(
+      document.querySelector(".box-button:not(.secondary, .fallback, [hidden])")!,
+    ).backgroundColor,
   }));
 }
 
