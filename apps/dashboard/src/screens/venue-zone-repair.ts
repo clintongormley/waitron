@@ -373,6 +373,7 @@ export class VenueZoneRepair extends LitElement {
               </p>
               <wt-combobox
                 name="timeZone"
+                search="auto"
                 required
                 label=${t("zone_repair.zone")}
                 placeholder=${t("zone_repair.choose")}

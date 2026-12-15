@@ -203,7 +203,7 @@ it.each([
   [
     "es-ES",
     expectedCells(es, { full: "48,50 €", zero: "0,00 €" }),
-    es["handover_intervals.zone"].replace("{zone}", formatVenueZone("Europe/Madrid", "es-ES")),
+    `${es["venue_details.timeZone"]}: ${formatVenueZone("Europe/Madrid", "es-ES")}`,
   ],
 ] as const)(
   "shows each ending, how each was marked and each old invoice (%s)",

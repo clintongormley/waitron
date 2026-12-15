@@ -12,17 +12,17 @@ import { GENERIC_ALERT } from "./strings.js";
 
 export { formatBytes };
 
-/** `{name}` is filled with the param as it is; `{name:count}` groups a number in the alert's language;
+/** `{name}` is filled with the param as it is; `{name:count}` groups a number in the requested language;
  * `{name:percent}` formats a number in percentage points (12 gives 12% in English);
  * `{name:money}` writes a decimal-string param as
- * euros, the way the alert's language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
- * that calendar day, the way the alert's language writes it; `{name:bytes}` writes a number of
- * bytes as gigabytes, megabytes or kilobytes, the way the alert's language writes them;
- * `{name:minute}` writes an instant in the browser's zone and the alert's language;
+ * euros, the way the requested language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
+ * that calendar day, the way the requested language writes it; `{name:bytes}` writes a number of
+ * bytes as gigabytes, megabytes or kilobytes, the way the requested language writes them;
+ * `{name:minute}` writes an instant in the browser's zone and the requested language;
  * `{name:duration}` writes a number of
  * milliseconds, either sign, as its two largest non-zero whole units from days to seconds (tenths
- * of a second below one), in the alert's language;
- * `{name:zone}` writes a time zone in words, in the alert's language;
+ * of a second below one), in the requested language;
+ * `{name:zone}` writes a time zone in words, in the requested language;
  * `{name:list}` writes the words a registered word list gives the param's value, with their own
  * slots filled from the same params, except a word list, which shows a dash so no list can name itself.
  * A variant is chosen by its param being `true`: a `replace` variant's words stand instead of the

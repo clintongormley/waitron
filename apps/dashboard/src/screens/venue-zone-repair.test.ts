@@ -163,6 +163,27 @@ describe("zone confirmation", () => {
     expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual(labels);
     expect(q(el, "[data-test=suggestion]").textContent).toContain(labels[0]);
   });
+  it("lists every zone without a search box and sends the chosen one as the box names it", async () => {
+    const { el, api } = await mount();
+    const picker = q<WtCombobox>(el, "[name=timeZone]").shadowRoot!;
+    await userEvent.click(picker.querySelector("button.trigger")!);
+    await expect.poll(() => picker.querySelector("#panel")!.matches(":popover-open")).toBe(true);
+    const rows = [...picker.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(rows.map((row) => row.textContent!.trim()).sort()).toEqual([
+      "Canary Islands (Western European Time)",
+      "Mainland Spain (Central European Time)",
+    ]);
+    expect(picker.querySelector(".search")).toBeNull();
+    await userEvent.click(rows.find((row) => row.textContent!.includes("Canary Islands"))!);
+    await expect.poll(() => q(el, "[data-test=preview]")).not.toBeNull();
+    await change(el, "confirmed", true);
+    await save(el);
+    expect(api.confirmVenueZone).toHaveBeenCalledExactlyOnceWith({
+      timeZone: "Atlantic/Canary",
+      expectedClockRevision: 4,
+      confirmed: true,
+    });
+  });
   it("shows civil date, numerical offset and the separate retained business date", async () => {
     const { el } = await mount();
     await ready(el);

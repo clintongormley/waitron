@@ -111,11 +111,7 @@ it("keeps loading, empty, failure and retry distinct", async () => {
 
 it.each([
   ["en-GB", en, "Time zone: Central European Time"],
-  [
-    "es-ES",
-    es,
-    es["handover_intervals.zone"].replace("{zone}", formatVenueZone("Europe/Madrid", "es-ES")),
-  ],
+  ["es-ES", es, `${es["venue_details.timeZone"]}: ${formatVenueZone("Europe/Madrid", "es-ES")}`],
 ] as const)(
   "labels each clock in the venue zone, with backwards dates and unknown activity (%s)",
   async (language, words, zone) => {

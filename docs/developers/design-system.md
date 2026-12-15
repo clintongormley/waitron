@@ -613,10 +613,12 @@ is the day button. Use `formatWeekday(day, locale, style)`, `formatDayNumber(day
 returns a full weekday, day, month and year. `formatCalendarCellParts(day, locale, withYear)`
 returns the words before and after the visible day number, with the year included by default.
 
-Never show a person a raw zone name such as `Europe/Madrid`. On the dashboard, use
-`formatVenueZone(timeZone)` from `@waitron/dashboard-kit`: it writes "Central European Time" /
+On the Dashboard, write a time zone with `formatVenueZone(timeZone)` from `@waitron/dashboard-kit`,
+never as a raw name such as `Europe/Madrid`. It writes "Central European Time" /
 "hora de Europa central", keeps `UTC` as it is, and shows a saved zone it cannot read as it was saved.
-In alert wording, write the slot as `{timeZone:zone}`. Elsewhere, use `formatZoneName` from
+Where a person picks a zone or compares two, use `venueZoneLabel(country, timeZone)`, which puts the
+country pack's name for the place first when it has one: "Mainland Spain (Central European Time)". In
+alert wording, write the slot as `{timeZone:zone}`. Elsewhere, use `formatZoneName` from
 `@waitron/shared`, which gives the short name (`CET`) unless you pass `"longGeneric"`. Emails use the
 short name. The stored value and an option's value stay the raw zone name.
 

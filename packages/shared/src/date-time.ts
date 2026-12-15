@@ -238,7 +238,7 @@ export function formatZoneName(
   timeZoneName: "short" | "longGeneric" = "short",
 ): string {
   const name = dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
-  // Intl capitalises the long name in Catalan alone, but it is also written inside sentences.
+  // Intl starts Catalan long names with a capital, but they are also written inside sentences.
   return timeZoneName === "longGeneric" && /^ca\b/.test(locale)
     ? name.replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase())
     : name;

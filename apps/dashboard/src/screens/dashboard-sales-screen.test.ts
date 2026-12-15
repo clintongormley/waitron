@@ -263,7 +263,7 @@ describe("dashboard-sales-screen", () => {
       expect(details!.querySelector('[data-sort="time"]')!.textContent!.trim()).toBe(
         locale === "en-GB"
           ? "Paid at (Central European Time)"
-          : es["sales.outside_time"].replace("{zone}", formatVenueZone("Europe/Madrid", "es-ES")),
+          : `Pagado el (${formatVenueZone("Europe/Madrid", "es-ES")})`,
       );
       const row = details!.querySelector('[data-row-key="p1"]')!;
       expect(

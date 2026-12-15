@@ -289,7 +289,7 @@ describe("a zone placeholder", () => {
     ["en", "Zone Central European Time."],
     ["es", "ES hora de Europa central."],
     ["ca-ES", "Zone hora d’Europa central."],
-  ])("names the zone in the alert's language (%s)", (locale, expected) => {
+  ])("names the zone in the requested language (%s)", (locale, expected) => {
     expect(alertMessage("test.zone", { timeZone: "Europe/Madrid" }, locale)).toBe(expected);
   });
 

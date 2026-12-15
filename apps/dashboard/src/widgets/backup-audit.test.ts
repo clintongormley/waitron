@@ -244,6 +244,15 @@ it("shows standalone matches and exceptions, filters paired readers and reads a 
   await expect.element(page.getByRole("columnheader", { name: "Reader" })).not.toBeInTheDocument();
 });
 
+it("names the zone of a venue on UTC as UTC", async () => {
+  const { el } = await mountWidget<LitElement>("dashboard-backup-audit", {
+    api: { getBackupAudit: async () => ({ ...result, timeZone: "UTC" }) },
+  } as never);
+  await expect
+    .poll(() => el.shadowRoot?.querySelector("section > p:nth-of-type(2)")?.textContent?.trim())
+    .toMatch(/^1 Jul 2026 ·\s+UTC$/);
+});
+
 it("keeps a failed read visible and lets the manager retry", async () => {
   const api = {
     getBackupAudit: vi
