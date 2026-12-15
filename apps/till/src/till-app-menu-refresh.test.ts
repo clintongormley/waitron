@@ -2572,11 +2572,8 @@ describe("period end changes refresh the order screen", () => {
     add(el, "Lemonade");
     service = laterService;
     await poll(el);
-    await expect
-      .poll(() =>
-        counter(el).shadowRoot!.querySelector("[data-service-period]")?.textContent?.trim(),
-      )
-      .toBe("Open · until 14:30");
+    await expect.poll(() => counter(el).service?.keepOpen?.endsAt).toBe("14:30");
+    expect(counter(el).shadowRoot!.querySelector("[data-service-period]")).toBeNull();
     expect(
       counter(el).store.lines.map((line) => [
         line.product.productId,
@@ -2675,11 +2672,13 @@ describe("zone-only menu-state changes", () => {
       }
       const screen = () => (kind === "counter" ? counter(el) : tableScreen(el));
       const notice = () =>
-        screen().shadowRoot!.querySelector("[data-zone-closed]")?.textContent?.trim();
-      expect(notice()).toBe("Terrace is closed.");
+        kind === "counter"
+          ? counter(el).service?.closedZoneName
+          : screen().shadowRoot!.querySelector("[data-zone-closed]")?.textContent?.trim();
+      expect(notice()).toBe(kind === "counter" ? "Terrace" : "Terrace is closed.");
       service = { ...service, closedZoneName: "Garden" };
       await poll(el);
-      await expect.poll(notice).toBe("Garden is closed.");
+      await expect.poll(notice).toBe(kind === "counter" ? "Garden" : "Garden is closed.");
     },
   );
   it("redraws the counter when only its zone closes and reopens", async () => {
@@ -2702,16 +2701,12 @@ describe("zone-only menu-state changes", () => {
     api.listZoneOffers.mockResolvedValue(closed);
     api.menuState.mockResolvedValue({ ...menuState("v1"), service: closed.service });
     await poll(el);
-    await vi.waitFor(() =>
-      expect(counter(el).shadowRoot!.querySelector("[data-zone-closed]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(counter(el).service?.zoneOpen).toBe(false));
     expect(counter(el).shadowRoot!.querySelector("till-menu-switcher")).not.toBeNull();
     api.listZoneOffers.mockResolvedValue(open);
     api.menuState.mockResolvedValue(menuState("v1"));
     await poll(el);
-    await vi.waitFor(() =>
-      expect(counter(el).shadowRoot!.querySelector("[data-zone-closed]")).toBeNull(),
-    );
+    await vi.waitFor(() => expect(counter(el).service?.zoneOpen).toBe(true));
     expect(counter(el).shadowRoot!.querySelector("till-menu-switcher")).not.toBeNull();
   });
 
@@ -2891,12 +2886,16 @@ it.each(["counter", "table"] as const)(
     const screen = () => (kind === "counter" ? counter(el) : tableScreen(el));
     const status = () =>
       screen().shadowRoot!.querySelector("[data-receipt-status]")?.textContent?.trim();
-    await expect.poll(status).toBe("Receipt printer unavailable: Front printer");
+    if (kind === "table")
+      await expect.poll(status).toBe("Receipt printer unavailable: Front printer");
+    else expect(status()).toBeUndefined();
     const before = read.mock.calls.length;
     available = true;
     await poll(el);
     await expect.poll(status).toBeUndefined();
-    expect(screen().shadowRoot!.querySelector("[data-service-open]")).not.toBeNull();
+    expect(screen().shadowRoot!.querySelector("[data-service-open]") !== null).toBe(
+      kind === "table",
+    );
     expect(read.mock.calls.length).toBe(before + 1);
   },
 );

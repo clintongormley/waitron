@@ -165,6 +165,7 @@ export interface DraftRowView {
   disabled: boolean;
   /** The row's discount lines, inside the row under the dish. */
   discounts?: TemplateResult | typeof nothing;
+  discountIds?: readonly string[];
   openedEnd?: TemplateResult | typeof nothing;
   open: () => void;
 }
@@ -248,6 +249,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     class="draft-row-open"
     data-line-detail=${index}
     data-draft-row=${index}
+    data-comp-dish=${view.discountIds?.join(" ") ?? nothing}
     aria-haspopup=${view.sheet && !view.selecting ? "dialog" : nothing}
     aria-expanded=${view.opened}
     ?disabled=${view.disabled}
@@ -628,11 +630,11 @@ export const draftRowStyles = css`
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
   }
-  :host([counter-round]) .draft-row[data-plain] .draft-row-open {
+  :host([counter-round]) .draft-row .draft-row-open {
     grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
   }
-  :host([counter-round]) .draft-row[data-plain] .draft-row-open > .row-qty {
+  :host([counter-round]) .draft-row .draft-row-open > .row-qty {
     min-width: var(--wt-space-6);
     padding-inline-end: 0;
   }

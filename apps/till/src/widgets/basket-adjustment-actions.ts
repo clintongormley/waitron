@@ -1,6 +1,10 @@
 import { type Decimal, type PendingDiscountView, formatMoney } from "@waitron/shared";
 import { html, nothing } from "lit";
-import type { LineNutrition, TabLine } from "../api/kitchen-api.js";
+import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
+import { unsentNutrition } from "./unsent-nutrition.js";
+import { lineProductName } from "./product-name.js";
+import { offeredExtraNutrition } from "./draft-row.js";
+import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
@@ -8,8 +12,8 @@ import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
-import type { StoredLines } from "./basket.js";
-import { type UnsentRowChoice, unsentRowMore } from "./unsent-row-more.js";
+import type { StoredLines, TillBasket } from "./basket.js";
+import { type UnsentRowChoice, type UnsentRowMoreView } from "./unsent-row-more.js";
 
 /** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
  * its extras that still costs something and its discounts do not already take whole. */
@@ -101,33 +105,24 @@ export function basketExtraActions(
   );
 }
 
-/** A saved dish not yet sent, opened: its ⋮ holding the dish's Discount…, or nothing when it offers
- * none; its allergens are `nutrition`'s, the opened row's own, never the listing's. */
-export function basketSavedRowMore(
-  basket: EventTarget & { placeOrderPanels: () => void },
-  name: string,
-  byId: Parameters<typeof listedDishes>[1],
+/** A parked dish uses the menu's current declarations, even when its listing carries older ones. */
+export function savedDishView(
+  basket: EventTarget & Pick<TillBasket, "discounts" | "store">,
   line: OrderLine,
-  index: number,
-  listed: TabLine,
-  listedExtra: (extra: SelectedExtra) => TabLine | undefined,
   listing: StoredLines,
-  discounts: readonly PendingDiscountView[],
   price: Decimal,
-  floor: Element | null,
-  nutrition: {
-    dish: LineNutrition;
-    extra: (
-      extra: SelectedExtra,
-    ) => { addAllergens: LineNutrition["allergens"]; suitableFor: readonly string[] } | undefined;
-  },
 ) {
+  const rows = indexRecordedBasketLines(listing.lines);
+  const dishes = listedDishes(line, (id) => (id === undefined ? undefined : rows.byId.get(id)));
+  const listed = dishes?.[0];
+  if (!listed || !dishes) return undefined;
+  const name = lineProductName(line.product);
+  const discounts = basket.discounts?.discounts ?? [];
   const choices: UnsentRowChoice[] = [];
-  const dishes = listedDishes(line, byId);
-  if (dishes !== null && !heldLinesFree(dishes, listing.lines, discounts))
+  if (!heldLinesFree(dishes, listing.lines, discounts))
     choices.push({
       action: "comp",
-      place: String(index),
+      place: String(basket.store.lines.indexOf(line)),
       name,
       act: () =>
         emitBasketAdjustment(
@@ -136,11 +131,11 @@ export function basketSavedRowMore(
           dishDiscountTarget(dishes, listing, name, line, discounts),
         ),
     });
-  return unsentRowMore({
+  return {
     row: {
       name,
       note: line.note ?? null,
-      nutrition: nutrition.dish,
+      nutrition: unsentNutrition(line),
       countsWholePortions: listed.countsWholePortions,
       unitName: listed.unitName,
       extras: (line.extras ?? []).map((extra) => ({
@@ -151,8 +146,8 @@ export function basketSavedRowMore(
     },
     line: listed,
     extraLine: ({ extra }) => {
-      const row = listedExtra(extra);
-      const own = nutrition.extra(extra);
+      const row = rows.extra(listed, extra);
+      const own = offeredExtraNutrition(line, extra);
       return (
         row && {
           ...row,
@@ -166,10 +161,8 @@ export function basketSavedRowMore(
     quantity: line.quantity,
     price: formatMoney(price, currentLocale()),
     choices,
-    lineIds: dishes?.map((dish) => dish.id) ?? [],
-    floor,
-    place: basket.placeOrderPanels,
-  });
+    lineIds: dishes.map((dish) => dish.id),
+  } satisfies UnsentRowMoreView<{ name: string; perDish: number; extra: SelectedExtra }>;
 }
 
 function adjustActions(

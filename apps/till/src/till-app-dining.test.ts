@@ -78,6 +78,13 @@ const switching = () =>
 describe("the counter's way of selling (A1522)", () => {
   async function counterApp(overrides: Record<string, unknown> = {}) {
     const api = stubApi({
+      askSaleDeadEnds: vi.fn().mockResolvedValue({
+        sends: true,
+        needsPreparation: true,
+        numbered: true,
+        deadEnds: [],
+        stations: [],
+      }),
       listDefaultZoneOffers: vi.fn().mockResolvedValue(tillChoice),
       recordSale: vi.fn().mockResolvedValue(invoiceOf("1.80")),
       switchDining: switching(),
@@ -89,6 +96,21 @@ describe("the counter's way of selling (A1522)", () => {
     await flush(el);
     const counter = () => el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
     return { el, api, counter };
+  }
+
+  async function takeAway(el: TillApp, screen: TillCounterScreen) {
+    expect(segmented(screen)).toBeNull();
+    emit(screen.shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
+      resolve: vi.fn(),
+    });
+    await flush(el);
+    const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+    const choices = sheet.querySelectorAll("wt-choice-tile");
+    expect([...choices].map((tile) => tile.label)).toEqual(["Eat here", "Take away"]);
+    expect(choices[0]!.selected).toBe(true);
+    await userEvent.click(choices[1]!);
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    await flush(el);
   }
 
   const payCash = async (el: TillApp, counter: TillCounterScreen) => {
@@ -118,7 +140,7 @@ describe("the counter's way of selling (A1522)", () => {
     counter().store.addProduct(cola, "1");
     await flush(el);
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
 
     expect(api.switchDining).not.toHaveBeenCalled();
     expect(counter().store.dining).toBe("takeaway");
@@ -137,13 +159,13 @@ describe("the counter's way of selling (A1522)", () => {
     await flush(el);
     expect(counter().diningChoice).toBe("open");
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
 
     expect(api.switchDining).toHaveBeenCalledExactlyOnceWith("wo-1", "takeaway", 2, null);
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     expect(counter().store.dining).toBe("takeaway");
     expect(counter().store.revision).toBe(3);
-    expect(segmented(counter())!.value).toBe("takeaway");
+    expect(segmented(counter())).toBeNull();
     expect(banner(el)).toBeNull();
   });
 
@@ -155,7 +177,7 @@ describe("the counter's way of selling (A1522)", () => {
     counter().store.addProduct(cola, "1");
     await flush(el);
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
     await flush(el);
 
     expect(retrieveWorkingOrder).toHaveBeenCalledTimes(1);
@@ -175,16 +197,15 @@ describe("the counter's way of selling (A1522)", () => {
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
     await flush(el);
 
     expect(banner(el)?.textContent).toContain(codeMessage("order.dining_locked"));
     expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter().store.dining).toBe("eat_in");
     expect(segmented(counter())).toBeNull();
-    expect(counter().shadowRoot!.querySelector("[data-dining-label]")?.textContent?.trim()).toBe(
-      t("dining.eat_in"),
-    );
+    expect(counter().diningChoice).toBe("locked");
+    expect(counter().shadowRoot!.querySelector("[data-dining-label]")).toBeNull();
   });
 
   it("a switch refused as out of date reloads the order and says it was changed elsewhere", async () => {
@@ -200,12 +221,13 @@ describe("the counter's way of selling (A1522)", () => {
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
     await flush(el);
 
     expect(banner(el)?.textContent?.trim()).toBe(t("held.changed_elsewhere"));
     expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(segmented(counter())!.value).toBe("eat_in");
+    expect(counter().store.dining).toBe("eat_in");
+    expect(counter().diningChoice).toBe("open");
   });
 
   it("a switch refused as fixed names the way, and the order read again drops the switch", async () => {
@@ -220,7 +242,7 @@ describe("the counter's way of selling (A1522)", () => {
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    await chooseWay(el, counter(), "Take away");
+    await takeAway(el, counter());
     await flush(el);
 
     expect(banner(el)?.textContent).toContain(
@@ -228,6 +250,7 @@ describe("the counter's way of selling (A1522)", () => {
     );
     expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(segmented(counter())).toBeNull();
+    expect(counter().diningChoice).toBe("none");
   });
 
   it("a second choice while a switch is out sends nothing more", async () => {

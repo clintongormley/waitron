@@ -20,7 +20,7 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     await grid.updateComplete;
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
-    expect(basket.shadowRoot!.textContent).toContain("Basket is empty");
+    expect(basket.shadowRoot!.textContent).not.toContain("Basket is empty");
     const menu = basket.shadowRoot!.querySelector("wt-row-actions");
     expect(menu?.label).toBe("Bill actions");
     const trigger = menu!.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;

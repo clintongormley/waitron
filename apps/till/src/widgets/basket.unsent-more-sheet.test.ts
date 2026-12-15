@@ -12,6 +12,7 @@ import { sentDishSheet } from "./sent-dish-sheet.js";
 import type { TillSentOrders } from "./sent-orders.js";
 import type { StoredLines, TillBasket } from "./basket.js";
 import "./basket.js";
+import "../screens/till-counter-screen.js";
 import "./sent-orders.js";
 
 // A saved dish not yet sent, opened on the Counter: its ⋮ sheet says what the opened row says about
@@ -214,6 +215,20 @@ it("keeps a parked dish's ⋮ sheet as it was while it slides away", async () =>
   expect(said(more)).toBe(text);
   await endSlide(popup, actionSheetPart(popup));
   expect(popup.matches(":popover-open")).toBe(false);
+});
+
+it("keeps the dish and extra allergens together when tapping a parked Counter dish", async () => {
+  const row = await openedRow({ gluten: { kinds: ["wheat"] } }, 1);
+  const { store, storedLines } = (row.getRootNode() as ShadowRoot).host as TillBasket;
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-counter-screen"]>(
+    "till-counter-screen",
+    { store, storedLines },
+  );
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!);
+  const controls = basket.querySelector("[data-draft-open]")!;
+  expect(chips(controls)).toEqual(["Cereals containing gluten (Wheat)", "Milk"]);
+  expect(said(controls.querySelector("wt-dish-facts")!)).toContain("Cheese");
 });
 
 it("names a parked dish's allergens in its ⋮ sheet, as its opened row does", async () => {

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
-import type { WtStepper } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
 import {
@@ -226,7 +226,7 @@ const selectedZone = (el: TillShell) =>
 afterEach(cleanupWidgets);
 
 it.each(["en", "es"] as const)(
-  "an empty counter order explains disabled Pay and Send (%s)",
+  "an empty Counter shows only the heading above disabled Pay and Send (%s)",
   async (locale) => {
     const previous = currentLocale();
     try {
@@ -235,7 +235,7 @@ it.each(["en", "es"] as const)(
       const basket = el.shadowRoot!.querySelector("till-basket")!;
       const pay = tender(el);
       await Promise.all([basket.updateComplete, pay.updateComplete]);
-      expect(basket.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(
+      expect(basket.shadowRoot!.querySelector('[role="status"]')?.textContent).not.toBe(
         locale === "en" ? "Basket is empty" : "La cesta está vacía",
       );
       expect(
@@ -410,7 +410,7 @@ describe("the Counter's heading", () => {
 });
 
 describe("closed zone ordering", () => {
-  it("shows the closed area beside the menu and retained Counter basket", async () => {
+  it("keeps the menu and basket without a closed-area label above the dishes", async () => {
     const previous = currentLocale();
     try {
       setLocale("en-GB");
@@ -428,9 +428,7 @@ describe("closed zone ordering", () => {
           closedZoneName: null,
         },
       });
-      expect(el.shadowRoot!.querySelector("[data-zone-closed]")?.textContent?.trim()).toBe(
-        "Terrace is closed.",
-      );
+      expect(el.shadowRoot!.querySelector("[data-zone-closed]")).toBeNull();
       const cards = body(el)!;
       await cards.updateComplete;
       expect(cards.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
@@ -778,9 +776,8 @@ describe("the Counter's menu cover", () => {
     await openMenuBox(switcher);
     await el.updateComplete;
     const at = basket.getBoundingClientRect();
-    // Near the start edge: over a dish's name a swipe does not scroll the basket even with the
-    // panel closed.
-    const spot = new DOMRect(at.left + at.width / 10 - 10, at.top + at.height / 2 - 10, 20, 20);
+    // A swipe on the grip moves the dish. Swipe the row itself to scroll.
+    const spot = new DOMRect(at.left + at.width / 2 - 10, at.top + at.height / 2 - 10, 20, 20);
     expect(hitAtPoint(spot.x + 10, spot.y + 10)).toBe(menuClearOf(el));
     const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
     expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight);
@@ -999,7 +996,48 @@ describe("till-counter-screen", () => {
     expect(store.lines[6]!.workingOrderLineId).toBeUndefined();
   });
 
-  it("opens a dish for quantity, Options and Note and removes it with the bin", async () => {
+  it("drags just the gripped dish to the bin and restores it with Undo", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    store.addProduct({ ...coffee, id: "tea", name: "Tea" }, "1");
+    const { el } = await mount({ store });
+    const grip = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')!;
+    expect(grip).toBeVisible();
+    const start = point(grip);
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", { ...start, y: start.y + 20 });
+    await el.updateComplete;
+    const bin = el.shadowRoot!.querySelector("[data-draft-bin]")!;
+    expect(bin).toBeVisible();
+    expect(el.shadowRoot!.querySelector("[data-draft-lift]")).not.toBeNull();
+    pointer(window, "pointerup", point(bin));
+    await el.updateComplete;
+    expect(store.lines.map((line) => line.product.id)).toEqual(["tea"]);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    expect(store.lines.map((line) => line.quantity)).toEqual(["2", "1"]);
+  });
+
+  it("shows controls for only the tapped dish when switching dishes", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    store.addProduct({ ...coffee, id: "tea", name: "Tea" }, "1");
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    for (const index of ["0", "1"]) {
+      await userEvent.click(
+        basket.shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!,
+      );
+      expect(
+        [...basket.querySelectorAll("[data-draft-open]")].map((row) =>
+          row.getAttribute("data-draft-open"),
+        ),
+      ).toEqual([index]);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => basket.querySelector("[data-draft-open]")).toBeNull();
+    }
+  });
+
+  it("opens a dish sheet for quantity, Options and Note and confirms the last removal", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mount({ store });
@@ -1008,6 +1046,12 @@ describe("till-counter-screen", () => {
     const row = basket.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-row]");
     expect(row).toBeVisible();
     await userEvent.click(row!);
+    expect(
+      row!
+        .closest("[data-draft-dish-sheet]")
+        ?.shadowRoot?.querySelector("[popover]")
+        ?.matches(":popover-open"),
+    ).toBe(true);
     const controls = basket.querySelector("[data-draft-open]")!;
     const stepper = controls.querySelector("wt-stepper")!;
     expect(stepper.value).toBe(2);
@@ -1020,6 +1064,8 @@ describe("till-counter-screen", () => {
     await userEvent.click(
       controls.querySelector("wt-stepper")!.shadowRoot!.querySelector("button")!,
     );
+    expect(el.store.lines).toHaveLength(1);
+    await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-remove-confirm]")!);
     expect(el.store.lines).toHaveLength(0);
   });
 
@@ -1493,137 +1539,23 @@ it.each(retirementLooks)(
   },
 );
 
-describe("eaten here or taken away", () => {
-  let previous = currentLocale();
-  beforeEach(() => {
-    previous = currentLocale();
-    setLocale("en-GB");
-  });
-  afterEach(() => setLocale(previous));
-
-  const segmented = (el: TillCounterScreen) =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      "wt-segmented-control[name='dining']",
-    );
-  const label = (el: TillCounterScreen) =>
-    el.shadowRoot!.querySelector("[data-dining-label]")?.textContent?.trim();
-  const saved = (dining: "eat_in" | "takeaway", policy: "eat_in" | "takeaway" | "till_choice") => {
+it.each([
+  ["eat_in", "open"],
+  ["takeaway", "locked"],
+  ["takeaway", "none"],
+] as const)(
+  "keeps %s on a saved %s bill without a dining chip or switch",
+  async (dining, diningChoice) => {
     const store = new WorkingOrderStore();
-    store.setDiningStart({ policy, startsAs: policy === "takeaway" ? "takeaway" : "eat_in" });
+    store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
     store.loadFrom("saved", [], undefined, 1, undefined, dining);
-    return store;
-  };
-
-  it("offers the switch for a draft in a department that leaves the way to the till", async () => {
-    const store = new WorkingOrderStore();
-    store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
-    const { el } = await mount({ store });
-    const control = segmented(el)!;
-    expect(control).not.toBeNull();
-    expect(control.value).toBe("eat_in");
-    expect(control.options.map((option) => option.label)).toEqual(["Eat here", "Take away"]);
-    expect(label(el)).toBeUndefined();
-  });
-
-  it("offers the switch for a saved order the server still lets switch", async () => {
-    const { el } = await mount({ store: saved("takeaway", "takeaway"), diningChoice: "open" });
-    expect(segmented(el)?.value).toBe("takeaway");
-  });
-
-  it("labels a saved order whose way is locked", async () => {
-    const { el } = await mount({ store: saved("takeaway", "till_choice"), diningChoice: "locked" });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBe("Take away");
-  });
-
-  it("labels a takeaway order in a takeaway department", async () => {
-    const { el } = await mount({ store: saved("takeaway", "takeaway"), diningChoice: "none" });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBe("Take away");
-  });
-
-  it("shows nothing for an eat-in order in an eat-in department", async () => {
-    const { el } = await mount({ store: saved("eat_in", "eat_in"), diningChoice: "none" });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBeUndefined();
-  });
-
-  it("shows nothing for an eat-in draft where the region has no distinction", async () => {
-    const { el } = await mount({ store: new WorkingOrderStore() });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBeUndefined();
-  });
-
-  it("labels a takeaway order whose department now sells eaten here as Take away", async () => {
-    const { el } = await mount({ store: saved("takeaway", "eat_in"), diningChoice: "none" });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBe("Take away");
-  });
-
-  it("labels an eat-in order whose department now sells taken away as Eat here", async () => {
-    const { el } = await mount({ store: saved("eat_in", "takeaway"), diningChoice: "none" });
-    expect(segmented(el)).toBeNull();
-    expect(label(el)).toBe("Eat here");
-  });
-
-  it("words the switch in Spanish", async () => {
-    const previous = currentLocale();
-    try {
-      setLocale("es");
-      const store = new WorkingOrderStore();
-      store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
-      const { el } = await mount({ store });
-      expect(segmented(el)!.options.map((option) => option.label)).toEqual([
-        "Para tomar aquí",
-        "Para llevar",
-      ]);
-    } finally {
-      setLocale(previous);
-    }
-  });
-
-  it.each([
-    ["collecting", { stage: "collect" as const }],
-    ["busy", { busy: true }],
-    ["sending the order", { orderInFlight: true }],
-  ])("disables the switch while %s", async (_case, over) => {
-    const store = new WorkingOrderStore();
-    store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
-    const { el } = await mount({ store });
-    expect(segmented(el)!.disabled).toBe(false);
-    Object.assign(el, over);
-    await el.updateComplete;
-    expect(segmented(el)!.disabled).toBe(true);
-  });
-
-  it("labels Eat here as a plain chip", async () => {
-    const { el } = await mount({ store: saved("eat_in", "takeaway"), diningChoice: "none" });
-    const chip = el.shadowRoot!.querySelector("[data-dining-label]")!;
-    expect([...chip.classList]).toEqual(["chip"]);
-  });
-
-  it("asks for Take away with the screen's dining-change event", async () => {
-    const store = new WorkingOrderStore();
-    store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
-    const { el } = await mount({ store });
-    const changes: unknown[] = [];
-    const outer: unknown[] = [];
-    el.parentElement!.addEventListener("dining-change", (event) =>
-      changes.push((event as CustomEvent<{ dining: string }>).detail),
-    );
-    el.parentElement!.addEventListener("wt-change", (event) => outer.push(event));
-    const control = segmented(el)!;
-    await control.updateComplete;
-    await userEvent.click(
-      [...control.shadowRoot!.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "Take away",
-      )!,
-    );
-    expect(changes).toEqual([{ dining: "takeaway" }]);
-    expect(outer).toEqual([]);
-    expect(store.dining).toBe("eat_in");
-  });
-});
+    const { el } = await mount({ store, diningChoice });
+    expect(
+      el.shadowRoot!.querySelector("[data-dining-label], wt-segmented-control[name=dining]"),
+    ).toBeNull();
+    expect(store.dining).toBe(dining);
+  },
+);
 
 it("Counter gives names at 1280 at least the room they get at 1024", async () => {
   try {
@@ -1666,9 +1598,7 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
     const before = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
     await userEvent.click(rows.find((row) => row.textContent?.includes("Café"))!);
-    const stepper = basket.querySelector<WtStepper>("[data-draft-open] wt-stepper")!;
-    await stepper.updateComplete;
-    const bin = stepper.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+    const bin = basket.querySelector<HTMLButtonElement>("[data-draft-open-remove]")!;
     expect(bin.getAttribute("aria-label")).toBe("Remove Café");
     await userEvent.click(bin);
     await el.updateComplete;

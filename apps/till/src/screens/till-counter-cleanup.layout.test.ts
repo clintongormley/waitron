@@ -218,7 +218,19 @@ for (const kind of ["counter", "table"] as const) {
             store: new WorkingOrderStore(),
           })
         : await (await import("./till-table-order-screen.test-helpers.js")).mount(shared);
-    if (kind === "table") {
+    if (kind === "counter") {
+      expect(
+        el.shadowRoot!.querySelector(
+          "[data-service-period], [data-receipt-status], [data-service-zone]",
+        ),
+      ).toBeNull();
+      el.service = { ...shared.service, open: false };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-menu-switcher")).not.toBeNull();
+      return;
+    }
+    {
       const { resized } = await import("./till-table-order-screen.test-helpers.js");
       host.style.width = "390px";
       await resized(el as TillTableOrderScreen);
@@ -233,17 +245,8 @@ for (const kind of ["counter", "table"] as const) {
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent!.trim()).toBe("Open · until 02:00");
     expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-    if (kind === "table")
-      expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
-    else expect(el.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
     const receiptStatus = () => el.shadowRoot!.querySelector("[data-receipt-status]");
-    if (kind === "counter") {
-      const service = getComputedStyle(status);
-      const receipt = getComputedStyle(receiptStatus()!);
-      expect(service.paddingInlineStart).toBe(receipt.paddingInlineStart);
-      expect(service.fontSize).toBe(receipt.fontSize);
-      expect(service.color).toBe(tokenColour(host, "--wt-color-text-muted"));
-    }
     const warning = tokenColour(host, "--wt-color-warning");
     expect(receiptStatus()?.textContent).toContain("Receipt printer status unknown");
     expect(getComputedStyle(receiptStatus()!).color).toBe(warning);
@@ -403,28 +406,19 @@ it("A738 reduced-motion additions scroll instantly and refreshes never scroll ag
   }
 });
 
-it("A738 Counter keeps service and equipment status above the new basket", async () => {
+it("A738 Counter keeps the new basket clear of status lines", async () => {
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store: new WorkingOrderStore(),
     counterFloor: true,
     zoneName: "Garden",
-    receiptEquipment: null,
   });
   const floor = el.shadowRoot!.querySelector("till-counter-floor")!;
   await floor.updateComplete;
   floor.shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!.click();
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-receipt-status]")?.textContent).toContain(
-    "No receipt printer",
-  );
-  const status = el.shadowRoot!.querySelector<HTMLElement>("[data-receipt-status]")!;
+  expect(el.shadowRoot!.querySelector("[data-receipt-status], [data-service-open]")).toBeNull();
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
-  const empty = [...basket.shadowRoot!.querySelectorAll('[role="status"]')].find(
-    (message) => message.textContent === t("basket.empty"),
-  )!;
-  expect(status.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    empty.getBoundingClientRect().top,
-  );
+  expect(basket.shadowRoot!.textContent).not.toContain(t("basket.empty"));
   expect(el.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
 });

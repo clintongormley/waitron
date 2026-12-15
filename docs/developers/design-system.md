@@ -2071,7 +2071,7 @@ to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
-from Current orders. The Counter basket and a parked dish's More sheet use each selected
+from Current orders. The Counter basket and a parked dish's sheet use each selected
 extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
@@ -3080,17 +3080,13 @@ It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line
 extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
 sheet stays above on a wide till (the Counter's Pay), and `place`, called as the sheet opens or
 closes, which keeps the sheet and the frost behind it to the order column. It draws nothing when
-`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
-The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
-or station, so it has no caption. A choice is Discount… on the dish
-only; its `act` runs when tapped and the sheet closes. `lineIds`, the dish's lines, go on the ⋮ as
-`data-comp-dish`, so on a wide till the Counter's Discount sheet opens beside the row.
-It sends no event of its own. Its holder adds `actionChoiceStyles`, then `dishSheetStyles`, and
-sets its `clear` to the dish's row once both are drawn, so a wide sheet opens beside the row. The
-Counter's opened parked row draws it through `draftRow`'s `openedEnd`, in the row's end column on
-its controls line: its trigger ends on the box's border with its focus ring inside, as an opened sent row's More alone does.
-It gives `row` and `extraLine` the allergens and diet the opened row shows, the menu's for a dish
-not yet sent, never the bill listing's, which leaves an unreviewed dish out.
+`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself.
+
+On the Counter, tap an unsent dish to open `draftDishSheet`. For a saved dish, `savedDishView`
+supplies the facts and any Discount action. Use the menu's allergen and diet information for
+the dish and its extras. The bill listing can omit an unreviewed dish's declarations.
+The row button carries the line IDs in `data-comp-dish` so the Discount sheet can find the row
+again when another dish disappears.
 
 ### The dish picker
 

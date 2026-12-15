@@ -74,7 +74,14 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                 );
                 expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
                 // A narrow table's menu sheet draws neither line; its menu box says it is closed.
-                if (kind === "table" && width === 390) {
+                if (kind === "counter") {
+                  expect(line).toBeNull();
+                  if (state === "closed") {
+                    const picker = el.shadowRoot!.querySelector("till-menu-switcher")!;
+                    await picker.updateComplete;
+                    expect(menuBoxName(picker)).toBe(t("menu.none_on"));
+                  }
+                } else if (width === 390) {
                   expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
                   expect(line).toBeNull();
                   const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");

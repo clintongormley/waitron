@@ -15,7 +15,6 @@ import {
   counterInvoiceAction,
   loadPhoneFont,
   mountWidget,
-  openUnsentMore,
   PHONE_FONT,
   servedMenus,
   tokenColour,
@@ -376,17 +375,13 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
-/** Opens the Counter's compact row `index`, which offers its saved-dish Discount… only while
- * opened, in its ⋮, and returns that Discount…; a full row offers it opened or not. */
 async function openedDiscount(el: TillApp, index: number): Promise<HTMLElement | null> {
   const row = inBasket(el, `[data-draft-row="${index}"]`);
   if (row !== null && row.getAttribute("aria-expanded") !== "true") await press(el, row);
-  const entry = row?.closest(".entry");
-  if (entry?.querySelector("[data-unsent-more]") != null) {
-    await openUnsentMore(entry);
-    await flush(el);
-  }
-  return inBasket(el, `[data-comp-line="${index}"]`);
+  return (
+    basket(el).querySelector<HTMLElement>(`[data-comp-line="${index}"]`) ??
+    inBasket(el, `[data-comp-line="${index}"]`)
+  );
 }
 
 async function pressIncrease(el: TillApp, index = 0): Promise<void> {
@@ -1627,34 +1622,21 @@ describe("till-app: comping a stored counter order", () => {
     expect(inBasket(el, "[data-discount-bill]")).not.toBeNull();
   });
 
-  it("puts an opened saved dish's Discount… in a ⋮ at the end of its controls line, whose sheet names the dish without a Sent caption", async () => {
+  it("offers Discount in the saved dish sheet between Note and Remove", async () => {
     const el = await retrieved();
     await press(el, inBasket(el, '[data-draft-row="1"]')!);
-    const entry = inBasket(el, '[data-draft-row="1"]')!.closest<HTMLElement>(".entry")!;
-    expect(entry.querySelector(".line-actions")).toBeNull();
-    const more = entry.querySelector<HTMLElement>("[data-unsent-more]")!;
-    expect(more).not.toBeNull();
-    expect(more.getAttribute("label")).toBe(t("table.sent_more").replace("{name}", "Caña"));
-
-    const note = counter(el).shadowRoot!.querySelector<HTMLElement>(
-      '[data-draft-open="1"] [data-draft-open-note]',
-    )!;
-    const noteBox = note.getBoundingClientRect();
-    const moreBox = more.getBoundingClientRect();
-    expect(moreBox.left).toBeGreaterThanOrEqual(noteBox.right);
-    expect(
-      Math.abs((moreBox.top + moreBox.bottom) / 2 - (noteBox.top + noteBox.bottom) / 2),
-    ).toBeLessThanOrEqual(0.5);
-
-    await press(el, more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!);
-    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    const facts = more.querySelector("wt-dish-facts")!;
-    expect(facts.getAttribute("heading")).toBe("1 Caña");
-    expect(facts.getAttribute("caption")).toBe("");
-    expect(more.textContent).not.toContain("Sent");
-    const discount = more.querySelector<HTMLElement>('[data-comp-line="1"]')!;
+    const dish = inBasket(el, '[data-draft-dish-sheet="1"]')!;
+    expect(dish.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(dish.getAttribute("sheet-label")).toBe("Caña");
+    expect(inBasket(el, "[data-unsent-more]")).toBeNull();
+    const controls = basket(el).querySelector('[data-draft-open="1"]')!;
+    const facts = controls.querySelector("wt-dish-facts")!;
+    expect(facts.heading).toBe("Caña");
+    expect(facts.shadowRoot!.textContent).toContain(t("floor.job_not_sent"));
+    const discount = controls.querySelector<HTMLElement>('[data-comp-line="1"]')!;
     expect(discount.querySelector("wt-menu-row")!.getAttribute("label")).toBe(t("comp.title"));
-
+    expect(discount.previousElementSibling).toHaveAttribute("data-draft-open-note");
+    expect(discount.nextElementSibling).toHaveAttribute("data-draft-open-remove");
     await press(el, discount);
     await expect.poll(() => sheet(el)).not.toBeNull();
     expect(sheet(el)!.target!.name).toBe("Caña");
@@ -1662,7 +1644,7 @@ describe("till-app: comping a stored counter order", () => {
 
   for (const width of [390, 700, 1024])
     for (const language of ["en", "es"] as const)
-      it(`keeps an opened saved dish's box as tall as one that offers no Discount… at all, its ⋮ on the controls' line, at ${width} px in ${language}`, async () => {
+      it(`keeps the saved row height with and without Discount, and lines up the sheet choices, at ${width} px in ${language}`, async () => {
         const previous = currentLocale();
         await page.viewport(width, 900);
         const face = await loadPhoneFont();
@@ -1684,25 +1666,27 @@ describe("till-app: comping a stored counter order", () => {
             const note = counter(el).shadowRoot!.querySelector(
               '[data-draft-open="1"] [data-draft-open-note]',
             );
-            expect(note!.textContent!.trim()).toBe(t("line.note.button", language));
+            expect(note!.querySelector("wt-menu-row")!.label).toBe(t("line.note.button", language));
             expect(getComputedStyle(note!).fontFamily).toBe(PHONE_FONT);
             return inBasket(el, '[data-draft-row="1"]')!.closest<HTMLElement>(".entry")!;
           };
           const offering = await retrieved();
           const entry = await opened(offering);
-          const more = entry.querySelector("[data-unsent-more]")!;
-          expect(more).not.toBeNull();
-          const controls = counter(offering).shadowRoot!.querySelector('[data-draft-open="1"]')!;
+          const controls = basket(offering).querySelector('[data-draft-open="1"]')!;
           const box = (selector: string) =>
             controls.querySelector(selector)!.getBoundingClientRect();
           const note = box("[data-draft-open-note]");
-          const trigger = more
-            .shadowRoot!.querySelector('button[part="trigger"]')!
-            .getBoundingClientRect();
-          for (const selector of ["wt-stepper", "[data-draft-open-options]"])
-            expect(box(selector).top, selector).toBeCloseTo(note.top, 0);
-          expect(trigger.left).toBeGreaterThanOrEqual(note.right);
-          expect((trigger.top + trigger.bottom) / 2).toBeCloseTo((note.top + note.bottom) / 2, 0);
+          expect(box("wt-stepper").bottom).toBeLessThanOrEqual(
+            box("[data-draft-open-options]").top + 1,
+          );
+          for (const selector of [
+            "[data-draft-open-options]",
+            "[data-comp-line]",
+            "[data-draft-open-remove]",
+          ]) {
+            expect(box(selector).left, selector).toBeCloseTo(note.left, 0);
+            expect(box(selector).right, selector).toBeCloseTo(note.right, 0);
+          }
           const withDiscount = entry.getBoundingClientRect().height;
           offering.remove();
 
@@ -1710,7 +1694,7 @@ describe("till-app: comping a stored counter order", () => {
             getTabLines: vi.fn().mockRejectedValue({ code: "tab.not_open" }),
           });
           const plain = await opened(none);
-          expect(plain.querySelector("[data-unsent-more]")).toBeNull();
+          expect(basket(none).querySelector("[data-comp-line]")).toBeNull();
           expect(withDiscount).toBe(plain.getBoundingClientRect().height);
         } finally {
           document.fonts.delete(face);
@@ -1725,30 +1709,26 @@ describe("till-app: comping a stored counter order", () => {
     [1024, 600],
     [1280, 600],
   ] as const)
-    it(`opens an opened saved dish's ⋮ sheet clear of the dish's box and above Pay at ${width}x${height}`, async () => {
+    it(`opens a saved dish sheet in the order column at ${width}x${height}`, async () => {
       await page.viewport(width, height);
       try {
         const el = await retrieved();
         await press(el, inBasket(el, '[data-draft-row="1"]')!);
         const entry = inBasket(el, '[data-draft-row="1"]')!.closest<HTMLElement>(".entry")!;
-        const more = await openUnsentMore(entry);
+        const more = entry.querySelector("wt-row-actions")!;
         const pay = counter(el).shadowRoot!.querySelector(".payment-cell")!;
         const sheet = () =>
           more
             .shadowRoot!.querySelector("wt-step-sheet")!
             .shadowRoot!.querySelector(".sheet")!
             .getBoundingClientRect();
-        expect(more.hasAttribute("data-sheet-panel")).toBe(true);
-        const row = entry.getBoundingClientRect();
-        const apart = (box: DOMRect) =>
-          box.bottom <= row.top + 0.5 ||
-          box.top >= row.bottom - 0.5 ||
-          box.right <= row.left + 0.5 ||
-          box.left >= row.right - 0.5;
-        await expect.poll(() => apart(sheet())).toBe(true);
-        expect(sheet().bottom).toBeLessThanOrEqual(pay.getBoundingClientRect().top + 0.5);
-        expect(more.clear).toBe(entry);
-        expect(more.floor).toBe(pay);
+        await slidIn(
+          more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+        );
+        const area = counter(el).shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect();
+        expect(sheet().left).toBeGreaterThanOrEqual(area.left);
+        expect(sheet().right).toBeLessThanOrEqual(area.right);
+        expect(sheet().bottom).toBeLessThanOrEqual(pay.getBoundingClientRect().bottom);
         // The frost keeps to the order column: past its own line, down to the foot.
         const frost = getComputedStyle(more.shadowRoot!.querySelector("[popover]")!, "::before");
         const column = counter(el).shadowRoot!.querySelector(".basket-cell")!;
@@ -1775,7 +1755,7 @@ describe("till-app: comping a stored counter order", () => {
       await press(el, inBasket(el, `[data-draft-row="${index}"]`)!);
       const stepper = basket(el).querySelector("wt-stepper")!;
       await stepper.updateComplete;
-      expect(stepper.shadowRoot!.querySelector("[data-remove]")).not.toBeNull();
+      expect(basket(el).querySelector("[data-draft-open-remove]")).toBeVisible();
     }
     expect(banner(el)).toBeNull();
   });
@@ -5442,7 +5422,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
   const houseAsk = { ...ask, reasonId: "r-house" };
 
   /** Retrieves wo-9, with the held list read, and taps the basket's Discount… at `selector`: the
-   * saved caña's in its opened row's ⋮, which is then the `opener`. */
+   * saved dish opens from its row. */
   async function opened(selector: string, overrides: Record<string, unknown> = {}) {
     const el = await retrieved(
       { listAdjustmentReasons: vi.fn().mockResolvedValue([onTheHouse, complaint]), ...overrides },
@@ -5450,7 +5430,10 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     );
     const choice =
       selector === '[data-comp-line="1"]' ? await openedDiscount(el, 1) : inBasket(el, selector);
-    const opener = choice!.closest<HTMLElement>("[data-unsent-more]") ?? choice!;
+    const opener =
+      selector === '[data-comp-line="1"]'
+        ? (inBasket(el, '[data-draft-row="1"]') ?? choice!)
+        : choice!;
     await userEvent.click(page.elementLocator(choice!));
     await flush(el);
     await expect.poll(() => sheet(el)).not.toBeNull();
@@ -5516,10 +5499,10 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     }
   });
 
-  it("anchors on the ⋮ holding the Discount… of a saved dish not yet sent, which has no Cancel", async () => {
+  it("anchors on the row holding the Discount… of a saved dish not yet sent, which has no Cancel", async () => {
     const { el, opener } = await opened('[data-comp-line="1"]');
     expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
-    expect(opener.hasAttribute("data-unsent-more")).toBe(true);
+    expect(opener.getAttribute("data-draft-row")).toBe("1");
     expect(sheet(el)!.anchor).toBe(opener);
     expect(sheet(el)!.clear).toBe(opener.closest(".entry"));
     await userEvent.keyboard("{Escape}");
@@ -5765,7 +5748,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
   });
 
-  it("puts focus on a saved dish's row, closed when the order is read again, after a discount from its ⋮ that leaves it listed", async () => {
+  it("puts focus on a saved dish's row, closed when the order is read again, after a discount from its sheet that leaves it listed", async () => {
     const { el } = await opened('[data-comp-line="1"]', {
       listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
       getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),

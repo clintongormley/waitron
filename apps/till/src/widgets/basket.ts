@@ -16,6 +16,7 @@ import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
+import { unsentRowMore } from "./unsent-row-more.js";
 import { reopenDraftDishSheet } from "./draft-dish-sheet.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
@@ -51,7 +52,7 @@ import {
   basketBillAdjust,
   basketExtraActions,
   basketLineActions,
-  basketSavedRowMore,
+  savedDishView,
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
@@ -209,7 +210,7 @@ export class TillBasket extends LitElement {
     return stationMove(
       line,
       adjustableListing(this.store, this.stationMoveLines, this.orderInFlight),
-      () => this.#lineName(line),
+      () => lineProductName(line.product),
     );
   }
 
@@ -380,10 +381,6 @@ export class TillBasket extends LitElement {
       : nothing;
   }
 
-  #lineName(line: OrderLine): string {
-    return lineProductName(line.product);
-  }
-
   #answers(line: OrderLine): string[] {
     return optionAnswers(line.optionSnapshots, { reads: "staff" });
   }
@@ -541,21 +538,14 @@ export class TillBasket extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #savedRowMore(line: OrderLine, index: number, listed: TabLine, listing: StoredLines) {
-    return basketSavedRowMore(
-      this,
-      this.#lineName(line),
-      (id) => (id === undefined ? undefined : this.#listedById.get(id)),
-      line,
-      index,
-      listed,
-      (extra) => this.#listedExtra(listed, extra),
-      listing,
-      this.discounts?.discounts ?? [],
-      draftLinePrice(line, this.placedPrice),
-      this.readSheetFloor?.() ?? null,
-      { dish: unsentNutrition(line), extra: (extra) => this.#extraOwnNutrition(line, extra) },
-    );
+  #savedRowMore(line: OrderLine, listing: StoredLines) {
+    const view = savedDishView(this, line, listing, draftLinePrice(line, this.placedPrice));
+    if (!view) return nothing;
+    return unsentRowMore({
+      ...view,
+      floor: this.readSheetFloor?.() ?? null,
+      place: this.placeOrderPanels,
+    });
   }
 
   override render() {
@@ -580,20 +570,20 @@ export class TillBasket extends LitElement {
         : nothing;
     const beforeLines = this.counterTicket
       ? html`${orderTopBar({
-            inert: false,
-            backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
-            backDisabled: this.orderInFlight,
-            back: this.counterBack,
-            title: html`<slot name="counter-title" slot="title"></slot>`,
-            actions: html`<div slot="action">${noteMenu}</div>`,
-          })} <slot name="counter-status"></slot>`
+          inert: false,
+          backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
+          backDisabled: this.orderInFlight,
+          back: this.counterBack,
+          title: html`<slot name="counter-title" slot="title"></slot>`,
+          actions: html`<div slot="action">${noteMenu}</div>`,
+        })}`
       : billLabel
         ? noteMenu
         : kitchenNote;
     const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
-      return html`${beforeLines} ${this.#pausedNote()} ${emptyReadMessage(t("basket.empty"))}
-      ${afterLines}`;
+      return html`${beforeLines} ${this.#pausedNote()}
+      ${this.counterTicket ? nothing : emptyReadMessage(t("basket.empty"))} ${afterLines}`;
     }
     // The owner of `lineIndexes` hears of a change after this basket does, so a place the store no
     // longer has is skipped until it catches up.
@@ -656,18 +646,23 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
+              discountIds:
+                this.draftDishSheets && adjustable && listed && !compactSent
+                  ? (line.portionLineIds ?? [listed.id])
+                  : undefined,
               portion,
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
               lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
-              sheet: this.draftDishSheets ? { place: this.placeOrderPanels } : undefined,
+              sheet:
+                this.draftDishSheets && !compactSent ? { place: this.placeOrderPanels } : undefined,
               dragging: this.draggedLines?.includes(line) ?? false,
               selecting: this.selectingLines !== undefined,
               gripBox: this.gripBoxes,
               ticked: this.selectingLines?.includes(line) ?? false,
-              plain: this.counterTicket,
+              plain: this.counterTicket && (compactSent || !this.gripBoxes),
               disabled: this.#rowBlocked(),
               discounts:
                 this.discounts === null
@@ -679,8 +674,11 @@ export class TillBasket extends LitElement {
                       [...discountIds.unclaimed, ...discountIds.extras.flat()],
                     ),
               openedEnd:
-                adjustable !== null && listed !== undefined && this.openedLine === line
-                  ? this.#savedRowMore(line, index, listed, adjustable)
+                !this.draftDishSheets &&
+                adjustable !== null &&
+                listed !== undefined &&
+                this.openedLine === line
+                  ? this.#savedRowMore(line, adjustable)
                   : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
@@ -701,7 +699,7 @@ export class TillBasket extends LitElement {
             ended: ended !== undefined,
             setMenuPrice,
             ungroupedSetMenuPrice: () => this.ungroupedSetMenuPrice?.(line),
-            name: this.#lineName(line),
+            name: lineProductName(line.product),
             nutrition: this.#nutrition(line),
             answers: this.#answers(line),
             extraOwnNutrition: (extra) => this.#extraOwnNutrition(line, extra),
@@ -775,7 +773,7 @@ export class TillBasket extends LitElement {
                       id === undefined ? undefined : this.#listedById.get(id),
                     )!,
                     this.storedLines!,
-                    this.#lineName(line),
+                    lineProductName(line.product),
                   ),
                 );
               else if (
@@ -914,7 +912,7 @@ export class TillBasket extends LitElement {
   ) {
     return basketLineActions(
       this,
-      this.#lineName(line),
+      lineProductName(line.product),
       (id) => (id === undefined ? undefined : this.#listedById.get(id)),
       this.lineDetails,
       line,
@@ -936,7 +934,7 @@ export class TillBasket extends LitElement {
   ) {
     return basketExtraActions(
       this,
-      this.#lineName(line),
+      lineProductName(line.product),
       (id) => (id === undefined ? undefined : this.#listedById.get(id)),
       line,
       extra,

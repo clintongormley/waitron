@@ -15,9 +15,8 @@ el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, 
 Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
-En un pedido aparcado del **Mostrador**, si un plato no tiene **Descuento…** a su lado, tócalo para
-abrir su línea y pulsa **Más** (⋮). Las cantidades de extras de la hoja son por plato.
-Elige **Descuento…**.
+En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Descuento…**.
+La hoja muestra la cantidad de cada extra por plato.
 
 Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
 El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.

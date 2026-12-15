@@ -1,6 +1,5 @@
 import { RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
@@ -16,7 +15,8 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { storedListing } from "../state/adjust-target.js";
+import { savedDishView } from "../widgets/basket-adjustment-actions.js";
+import { adjustableListing, storedListing } from "../state/adjust-target.js";
 import { DraftUndo, undoBar } from "./draft-undo.js";
 import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
@@ -40,7 +40,9 @@ import { namedOrderNumber } from "../widgets/order-number.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
-import type { DraftPortionRow } from "../widgets/draft-row.js";
+import { DraftDrag } from "./draft-drag.js";
+import "../widgets/drag-bin.js";
+import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { orderColumn } from "./order-column.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
@@ -63,7 +65,6 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { CustomItemApproval } from "../api/order-types.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { owedReader } from "../state/counter-owed.js";
-import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { counterFloorView } from "./counter-floor-view.js";
@@ -165,9 +166,6 @@ export class TillCounterScreen extends LitElement {
     closedZoneName: null,
     keepOpen: null,
   };
-  @property() departmentName = "";
-  @property({ attribute: false })
-  receiptEquipment?: import("../api/device-session-api.js").RoleEquipment["resolved"];
   @property() zoneName = "";
   /** Owned by the app; a switcher pick bubbles up as `menu-selected` for it to update. */
   @property() selectedMenuId = "";
@@ -255,11 +253,30 @@ export class TillCounterScreen extends LitElement {
     store: this.store,
     closed: lastOrdersClosed(this.service, this.menus),
   }));
+  readonly #drag = new DraftDrag(this, {
+    store: () => this.store,
+    api: () => this.api,
+    scope: () => this.selectedServiceZoneId,
+    canDrag: (store) =>
+      this.store === store &&
+      this.#editsDraft &&
+      !this.busy &&
+      !this.orderInFlight &&
+      !store.sending &&
+      !store.editsLocked,
+    // Counter dishes have no courses. The bin is the only drop target.
+    layout: () => [],
+    groups: () => "",
+    heldGroup: () => false,
+    selected: () => false,
+    remove: (_store, lines) => void this.#removeFromBasket(lines[0]!),
+  });
   readonly #openRow = new OpenDraftRow(
     this,
     () => !this.#editsDraft || this.busy || this.orderInFlight,
     () => this.store,
     () => this.renderRoot.querySelector(".basket-cell") ?? this,
+    true,
   );
 
   #menusOn(): boolean {
@@ -525,14 +542,6 @@ export class TillCounterScreen extends LitElement {
     );
   }
 
-  #diningShown() {
-    return diningShown(
-      this.store.dining,
-      this.store.persisted ? (this.diningChoice ?? "none") : null,
-      this.store.diningStart,
-    );
-  }
-
   #takesCustomItems(): boolean {
     return this.customItem && this.#editsDraft;
   }
@@ -646,7 +655,7 @@ export class TillCounterScreen extends LitElement {
       : nothing;
     if (controls !== nothing) portions.set(index, "splittable");
     const family = store.splitFamily(line);
-    if (family?.[0] !== line) return controls;
+    if (family?.[0] !== line) return html`${draftGrip(index)}${controls}`;
     const keepsOpen = family.some(
       (member) => member === this.#openRow.line(store) || portionNeedsOwnRow(member),
     );
@@ -655,7 +664,7 @@ export class TillCounterScreen extends LitElement {
       portionKeys.set(memberIndex, String(index));
       portions.set(memberIndex, "portion");
     }
-    return draftFamilyHeader({
+    return html`${draftGrip(index)}${draftFamilyHeader({
       family,
       indexes,
       expanded: true,
@@ -663,7 +672,7 @@ export class TillCounterScreen extends LitElement {
       canToggle: current,
       toggle: () => store.foldSplitFamily(line),
       plain: true,
-    });
+    })}`;
   }
 
   #gridBody(): TemplateResult {
@@ -715,6 +724,15 @@ export class TillCounterScreen extends LitElement {
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
+    const opened = this.#openRow.line(this.store);
+    const adjustable =
+      roundLabel === undefined
+        ? adjustableListing(this.store, this.storedLines, this.orderInFlight)
+        : null;
+    const saved =
+      opened && adjustable
+        ? savedDishView(this, opened, adjustable, draftLinePrice(opened, placedPrice))
+        : undefined;
     const sentIds = new Set<string>();
     const mergeableIds = new Set<string>();
     for (const line of listing?.lines ?? []) {
@@ -733,7 +751,7 @@ export class TillCounterScreen extends LitElement {
     );
     const lineIndexes =
       portionKeys.size === 0
-        ? undefined
+        ? this.store.lines.map((_, index) => index)
         : portionGroups(
             this.store.lines.map((_, index) => index),
             (index) => portionKeys.get(index) ?? null,
@@ -831,7 +849,10 @@ export class TillCounterScreen extends LitElement {
             .compactRows=${this.#editsDraft}
             .draftPortionRows=${portions}
             .lineIndexes=${lineIndexes}
-            .openedLine=${this.#openRow.line(this.store)}
+            .gripBoxes=${true}
+            .draftDishSheets=${true}
+            .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
+            .openedLine=${opened}
             .revealAdded=${true}
             .allowPickRemoval=${true}
             .draftParent=${this}
@@ -852,15 +873,6 @@ export class TillCounterScreen extends LitElement {
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
               <span class="order-title">${heldTitle ?? t("counter.floor_new")}</span>
             </div>
-            <div slot="counter-status">
-              ${heldTitle === undefined ? serviceStatus(this.service, this.departmentName, this.zoneName) : nothing}
-              ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
-              ${diningControl(
-                this.#diningShown(),
-                this,
-                this.stage === "collect" || this.busy || this.orderInFlight,
-              )}
-            </div>
             ${this.store.lines.map(
               (line, index) =>
                 html`${portionControls[index]}
@@ -874,6 +886,8 @@ export class TillCounterScreen extends LitElement {
                     run: () => void this.#removeFromBasket(line),
                   },
                   portions.get(index) === "portion",
+                  undefined,
+                  saved,
                 )}`,
             )}
           </till-basket>
@@ -886,7 +900,8 @@ export class TillCounterScreen extends LitElement {
           ${roundLabel !== undefined || headScrolls ? totalCell : nothing}
         `,
         foot: html` ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
-          <div class="payment-cell" ?inert=${menuUp}>
+          ${this.#drag.dragging ? html`<till-drag-bin data-draft-bin></till-drag-bin>` : nothing}
+          <div class="payment-cell" ?inert=${menuUp} ?hidden=${this.#drag.dragging}>
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${
               this.payRest !== null && !heldOverpaid && totals === nothing

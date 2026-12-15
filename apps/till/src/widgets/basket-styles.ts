@@ -9,7 +9,7 @@ import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
-import { OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
+import { GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 /** How far a boxed row's content moves in from the row's end: past the box's margin and border,
@@ -447,6 +447,12 @@ export const basketStyles = [
   // After billNoteMenuStyles, which brings actionChoiceStyles.
   dishSheetStyles,
   css`
+    :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box]:not([data-plain]) {
+      padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH});
+    }
+    :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box][data-draft-portion] {
+      padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH} + var(--wt-space-5));
+    }
     [data-draft-dish-sheet] {
       display: contents;
     }

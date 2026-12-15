@@ -30,7 +30,7 @@ export interface UnsentRowMoreView<E extends SheetExtra> extends Pick<
   place?: () => void;
 }
 
-function choice({ action, place, name, act }: UnsentRowChoice) {
+export function choice({ action, place, name, act }: UnsentRowChoice) {
   const { icon, words } = CHOICES[action];
   return html`<button
     type="button"
