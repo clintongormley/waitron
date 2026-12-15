@@ -1031,7 +1031,9 @@ What each element sends, and what its code does not show at a glance:
   scrim.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
-  decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with `data-edge="left"` or `data-edge="right"` when it passes into the fade or beyond the strip. Keep the node’s size when hiding its contents. `detail` adds muted text,
+  decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with
+  `data-edge="left"` or `data-edge="right"` when it passes into the fade or beyond the strip.
+  Keep the node’s size when hiding its contents. `detail` adds muted text,
   and `accessibleLabel` can supply a name with the detail and any visual warning. Use
   `--wt-tabs-weight` and `--wt-tabs-selected-weight` when a design calls for different weights.
   The selected weight also sizes the hidden copy that reserves the label width.

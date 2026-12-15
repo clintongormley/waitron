@@ -2256,7 +2256,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           available("st-1", "Kitchen", kitchenQueue),
           available("middle", "Downstairs drinks counter", []),
           available("grill", "Grill", barQueue),
-          available("end", "Upstairs drinks counter", []),
+          available("upstairs", "Upstairs drinks counter", []),
+          available("end", "Desserts", []),
         ],
       });
       const tabs = tabsOf(el)!;
@@ -2279,8 +2280,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         return box.top + box.height / 2;
       };
       expect(centre(warning)).toBeCloseTo(centre(visible));
+      expect(getComputedStyle(visible).visibility).toBe("visible");
+      expect(getComputedStyle(warning.parentElement!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
       strip.scrollLeft = strip.scrollWidth;
       await expect.poll(widths).toEqual([22]);
+      expect(getComputedStyle(visible).visibility).toBe("hidden");
+      const grill = tabs.querySelector('[slot="leading-grill"] .station-dot')!;
+      expect(getComputedStyle(grill).visibility).toBe("hidden");
       expect(
         tabs.querySelector(".tab-edge.left .age-forgotten")!.getBoundingClientRect().left,
       ).toBeCloseTo(strip.getBoundingClientRect().left + 4);
