@@ -3,7 +3,7 @@ import { allergenIcons } from "@waitron/ui";
 import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
 import { allergenLabel, type ProductAllergens } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
-import type { dishAllergyClash } from "../state/party-allergy.js";
+import { dishAllergyClash } from "../state/party-allergy.js";
 import { quantityText } from "./dish-format.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 
@@ -151,6 +151,10 @@ function dishLabel(dish: AllergyDish) {
   return `${quantityText(dish.quantity)} × ${dish.name}`;
 }
 
+function containsList(allergens: ProductAllergens, codes: string[]) {
+  return fill(t("allergy.contains_list"), { allergens: allergenList(allergens, codes) });
+}
+
 function marks(allergens: ProductAllergens | null) {
   if (allergens === null) return html`<span>${t("allergy.unknown")}</span>`;
   return html`<span class="nutrition-marks"
@@ -169,7 +173,9 @@ export function allergyDishChoice(
   takenBy: AllergyGuestInput | undefined,
   disabled: boolean,
   toggle: () => void,
+  editOwner?: AllergyGuestInput,
 ) {
+  const [warning] = editOwner ? dishAllergyClash(dish, [editOwner], editOwner) : [];
   return html`<wt-choice-tile
     data-dish=${index}
     data-tick=${`${guestIndex}:${index}`}
@@ -185,6 +191,7 @@ export function allergyDishChoice(
       ${marks(dish.allergens)}
       ${dish.sentAt ? html`<p data-sent>${fill(t("allergy.sent"), { time: clockTime(Date.parse(dish.sentAt)) })}</p>` : nothing}
       ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${marks(extra.allergens)}</p>`)}
+      ${warning ? html`<strong class="contains">${containsList(warning.allergens, warning.codes)}</strong>` : nothing}
     </div></wt-choice-tile
   >`;
 }
@@ -201,9 +208,7 @@ export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>) {
             }</strong
           >
         </header>
-        <strong class="contains"
-          >${fill(t("allergy.contains_list"), { allergens: allergenList(allergens, codes) })}</strong
-        >
+        <strong class="contains">${containsList(allergens, codes)}</strong>
         ${
           owner
             ? html`<p>

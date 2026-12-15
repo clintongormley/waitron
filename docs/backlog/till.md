@@ -1424,7 +1424,8 @@ Owner-approved [design](https://github.com/clintongormley/waitron/blob/ebd0cc11d
 The original design asked only at tables and stored no seat data (owner, 2026-10-14).
 A1988 §5 adds the question at Counter Pay for orders that need preparation and have no answer.
 **A2053.** Table Send, Change, table-name Allergies and Move use the wider sheet. Staff choose dishes
-one guest at a time and see a separate alert for dishes that clash. The [approved Counter Pay sheet
+one guest at a time. Send and Move show a separate allergy alert. Edit shows each warning on the
+assigned dish. The [approved Counter Pay sheet
 and kitchen lists](../superpowers/specs/2026-12-14-allergy-window-design.md) remain open, along with
 review of the Catalan, Valencian and Galician wording.
 Since 13 December 2026, A1988 also stores an answer on a Counter order moved from a table.

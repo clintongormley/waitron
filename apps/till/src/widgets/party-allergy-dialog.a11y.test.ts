@@ -203,7 +203,7 @@ for (const width of [390, 1024])
               billId: "b",
               name: locale === "en" ? "Steak" : "Entrecot",
               quantity: "1",
-              allergens: null,
+              allergens: { milk: {} },
               extras: [],
               sentAt: "2026-10-19T13:24:00Z",
               offeredBefore: true,
@@ -219,7 +219,12 @@ for (const width of [390, 1024])
         await capture(el, `editor-${locale}-${theme}-${width}`);
         await click(el, '[data-edit="0"]');
         await capture(el, `saved-guest-${locale}-${theme}-${width}`);
-        await page.getByRole("button", { name: t("allergy.back"), exact: true }).click();
+        await click(el, "[data-primary]");
+        await expectNoA11yViolations(host);
+        await capture(el, `edit-clash-${locale}-${theme}-${width}`);
+        const back = page.getByRole("button", { name: t("allergy.back"), exact: true });
+        await back.click();
+        await back.click();
         await click(el, '[data-delete="0"]');
         await expectNoA11yViolations(host);
         await capture(el, `delete-${locale}-${theme}-${width}`);

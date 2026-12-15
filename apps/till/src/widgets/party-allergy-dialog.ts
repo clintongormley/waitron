@@ -745,7 +745,8 @@ export class TillPartyAllergyDialog extends LitElement {
       const key = lineKey(dish.line);
       const assigned = this.draft.ticks[key];
       const selected = assigned === this.dishGuest;
-      const takenBy = selected ? undefined : this.draft.guests[assigned ?? -1];
+      const owner = this.draft.guests[assigned ?? -1];
+      const takenBy = selected ? undefined : owner;
       const canChoose = this.draft.guests[this.dishGuest] !== undefined && !takenBy;
       return allergyDishChoice(
         dish,
@@ -760,6 +761,7 @@ export class TillPartyAllergyDialog extends LitElement {
             draft.ticks[key] = selected ? null : this.dishGuest;
           });
         },
+        this.mode === "edit" ? owner : undefined,
       );
     });
   }

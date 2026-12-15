@@ -1195,6 +1195,24 @@ it("keeps another guest's dish assigned and checks only its owner", async () => 
   expect(result[0]!.patch.ticks).toEqual([]);
 });
 
+it("shows the clash inline when editing an assignment for a sent dish and still saves", async () => {
+  const read = view("allergies");
+  const roast = read.dishes[1]!;
+  roast.extras = [{ name: "Egg sauce", quantity: "1", allergens: { eggs: {} } }];
+  const el = await mount("allergies", "edit", read);
+  const result = confirmations(el);
+
+  await click(el, '[data-edit="1"]');
+  await click(el, "[data-primary]");
+  const tile = el.shadowRoot!.querySelector('[data-tick="1:1"]')!;
+  expect(tile.textContent).not.toContain("Contains:");
+  await click(el, '[data-tick="1:1"]');
+  expect(tile.textContent).toContain("Contains: eggs");
+  await click(el, "[data-primary]");
+  expect(result).toHaveLength(1);
+  expect(result[0]!.patch.ticks).toEqual([{ line: roast.line, guestIndex: 1 }]);
+});
+
 it.each([
   ["en-GB", "0.35", "0.165"],
   ["es-ES", "0,35", "0,165"],
