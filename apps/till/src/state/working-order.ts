@@ -722,14 +722,18 @@ export class WorkingOrderStore {
     }
   }
 
-  setLineMakeAt(index: number, stationId: string | undefined): void {
+  /** The till clears a station no longer listed; only the Counter's window clears one for a person. */
+  setLineMakeAt(
+    index: number,
+    stationId: string | undefined,
+    byPerson = stationId !== undefined,
+  ): void {
     if (this.#refusesEdits) return;
     const line = this.#lines[index];
     if (line === undefined) return;
     if (stationId === undefined) delete line.makeAt;
     else line.makeAt = stationId;
-    // On a table's order only the till clears a station, once it is no longer listed.
-    this.#markDirty(stationId !== undefined);
+    this.#markDirty(byPerson);
     this.emit("changed");
   }
 

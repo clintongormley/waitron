@@ -2491,6 +2491,7 @@ describe('WorkingOrderStore "edited"', () => {
     ["moves it to a course", (store) => store.setLineCourse(0, "drinks")],
     ["moves it to a group", (store) => store.setLinePlaces([0], { kind: "new", slot: 1 })],
     ["chooses where it is made", (store) => store.setLineMakeAt(0, "kitchen")],
+    ["chooses its usual station", (store) => store.setLineMakeAt(0, undefined, true)],
     ["splits it", (store) => store.splitLine(0)],
     ["removes it", (store) => store.removeLine(0)],
     ["undoes a removal", undone],

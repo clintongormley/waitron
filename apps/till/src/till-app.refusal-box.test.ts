@@ -731,6 +731,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
   const goes: CounterError[] = [
     "sale.error",
     "sale.payment_in_flight",
+    { code: "invoice.choice_changed" },
     "take_payment.not_permitted",
     "table.draft_save_failed",
     { code: "draft.out_of_date" },
@@ -899,6 +900,21 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     expect(lines(el).map(words)).toEqual([t("sale.error")]);
     await raiseIn(el, counter, sheet);
     expect(dishes(counter)).toEqual(["Beer ×2", "Steak ×1"]);
+    expect(lines(el)).toEqual([]);
+    expect(band(el)).toBeNull();
+  });
+
+  it("choosing the dish's usual station ends it", async () => {
+    const { el, counter } = await atCounter(WIDE);
+    counter.store.setLineMakeAt(0, "grill");
+    emit(counter, "open-make-at", 0);
+    const choice = () => el.shadowRoot!.querySelector("till-station-choice-dialog");
+    await vi.waitFor(() => expect(choice()).not.toBeNull());
+    await refuse(el, "sale.error");
+    expect(words(band(el))).toBe(t("sale.error"));
+    emit(choice()!, "station-chosen", { stationId: null });
+    await flush(el);
+    expect(counter.store.lines[0]!.makeAt).toBeUndefined();
     expect(lines(el)).toEqual([]);
     expect(band(el)).toBeNull();
   });
