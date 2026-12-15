@@ -3448,7 +3448,7 @@ it("readAgain bringing in the page Show more asked for from the keyboard focuses
 
   await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
   expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
 });
 it("readAgain reading only the bills shown leaves focus on Show more", async () => {
   const { api, control } = heldBills(101);
