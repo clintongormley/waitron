@@ -68,7 +68,9 @@ const entry = (el: TillTableOrderScreen, index: number) =>
 /** What the opened row's sheet shows; none once that sheet has closed, though it is still sliding away. */
 const opened = (el: TillTableOrderScreen) => {
   const shown = el.shadowRoot!.querySelector("[data-draft-open]");
-  const sheet = shown?.assignedSlot?.closest<WtRowActions>("wt-row-actions");
+  const sheet =
+    shown?.closest<WtRowActions>("wt-row-actions") ??
+    shown?.assignedSlot?.closest<WtRowActions>("wt-row-actions");
   return sheet && !menuOpen(sheet) ? null : shown;
 };
 const pickers = (el: TillTableOrderScreen) =>

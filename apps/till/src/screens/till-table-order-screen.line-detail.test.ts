@@ -85,7 +85,7 @@ it("A738 a mouse double click on a row opens and closes it in place, opening no 
   await basket.updateComplete;
   expect(basket.shadowRoot!.querySelectorAll("till-modifier-picker")).toHaveLength(0);
   expect(draftRow(el, 0)!.getAttribute("aria-expanded")).toBe("false");
-  expect(el.shadowRoot!.querySelector("[data-draft-open]")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-draft-open]")).toBeNull();
   expect(store(el).lines[0]!.quantity).toBe("2");
   expect(control.getAttribute("aria-checked")).toBe("false");
 });
