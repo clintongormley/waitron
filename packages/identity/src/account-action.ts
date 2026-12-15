@@ -298,73 +298,12 @@ export interface AccountActionCompletion {
   session: ManagementSession | null;
 }
 
-export interface AccountActionInspection {
-  email: string;
-  purpose: CredentialActionPurpose;
-}
-
-function statusAcceptsPurpose(
-  status: "pending" | "active" | "suspended",
-  purpose: CredentialActionPurpose,
-): boolean {
-  return purpose === "invitation" ? status === "pending" : status === "active";
-}
-
-/**
- * Validate a bearer action without consuming it or opening a session. Completion repeats these
- * checks.
- */
-export async function inspectAccountAction(
-  tx: Transaction,
-  input: {
-    token: string;
-    purpose: CredentialActionPurpose;
-    now?: Date;
-  },
-): Promise<AccountActionInspection> {
-  const nowIso = (input.now ?? new Date()).toISOString();
-  const [action] = await tx
-    .select({ email: persons.email, status: persons.status })
-    .from(accountActions)
-    .innerJoin(persons, eq(persons.id, accountActions.personId))
-    .where(
-      and(
-        eq(accountActions.tokenHash, hashToken(input.token)),
-        eq(accountActions.purpose, input.purpose),
-        isNull(accountActions.codeHash),
-        isNull(accountActions.usedAt),
-        gt(accountActions.expiresAt, nowIso),
-        lte(accountActions.expiresAt, latestLiveExpiry(nowIso, input.purpose)),
-      ),
-    )
-    .limit(1);
-  if (
-    action?.email === null ||
-    action === undefined ||
-    !statusAcceptsPurpose(action.status, input.purpose)
-  ) {
-    throw new AppError("account_action.invalid", {});
-  }
-  return { email: action.email, purpose: input.purpose };
-}
-
 async function finishClaimedAction(
   tx: Transaction,
   input: CompletionInput,
   personId: string,
   nowIso: string,
 ): Promise<AccountActionCompletion> {
-  const [person] = await tx
-    .select({ email: persons.email, status: persons.status })
-    .from(persons)
-    .where(eq(persons.id, personId));
-  if (
-    person?.email === null ||
-    person === undefined ||
-    !statusAcceptsPurpose(person.status, input.purpose)
-  ) {
-    throw new AppError("account_action.invalid", {});
-  }
   const passwordHash = await hashPasswordAsync(input.password);
   const updated = await tx
     .update(persons)
@@ -400,34 +339,6 @@ async function finishClaimedAction(
         ? await startManagementSession(tx, { method: "invitation", personId })
         : null,
   };
-}
-
-export async function completeAccountAction(
-  tx: Transaction,
-  input: CompletionInput & {
-    token: string;
-  },
-): Promise<AccountActionCompletion> {
-  assertPasswordLength(input.password);
-  if (input.purpose === "invitation") assertPinLength(input.pin ?? "");
-  const nowIso = (input.now ?? new Date()).toISOString();
-  const claimed = await tx
-    .update(accountActions)
-    .set({ usedAt: nowIso })
-    .where(
-      and(
-        eq(accountActions.tokenHash, hashToken(input.token)),
-        eq(accountActions.purpose, input.purpose),
-        isNull(accountActions.codeHash),
-        isNull(accountActions.usedAt),
-        gt(accountActions.expiresAt, nowIso),
-        lte(accountActions.expiresAt, latestLiveExpiry(nowIso, input.purpose)),
-      ),
-    )
-    .returning({ personId: accountActions.personId });
-  if (claimed.length !== 1) throw new AppError("account_action.invalid", {});
-  const personId = claimed[0]!.personId;
-  return finishClaimedAction(tx, input, personId, nowIso);
 }
 
 type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";

@@ -793,7 +793,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   2026-12-11).** Add You to the kitchen screen's ☰ for anyone with a PIN. Add My hours and
   My schedule to the dashboard's account menu. Account
   settings gets one name, one Edit form and a Sign-in tab. Bring the temporary-password invitation and sign-in change to paired
-  tills and remove the old Dashboard invitation link handlers.
+  tills. Retire the token column and the issuer's no-code branch.
   Demo people get first and last names.
   [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
 

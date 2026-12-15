@@ -26,8 +26,6 @@ export const catalanSignInAndShell = {
   "account.show_password_confirmation": "Mostra la confirmació de la contrasenya",
   "account.hide_password_confirmation": "Amaga la confirmació de la contrasenya",
   "account.pin_mismatch": "Els PIN no coincideixen.",
-  "account.validating_link": "S’està comprovant l’enllaç…",
-  "account.resend_email": "Envia un correu nou",
   "login.heading": "Inicia la sessió per continuar",
   "login.google_heading": "Inicia la sessió amb Google",
   "login.password_heading": "Inicia la sessió amb contrasenya",

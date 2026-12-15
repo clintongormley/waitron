@@ -12,11 +12,11 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { openFreshManagementSession, refusalOf } from "../test/fixtures.js";
+import { openFreshManagementSession, refusalOf, TOTP_KEY_RING } from "../test/fixtures.js";
 import { seedPersons } from "../test/person-rows.js";
 import * as identity from "./index.js";
 import { declaredPermissions } from "./permissions.js";
-import { completeAccountAction, issueAccountAction } from "./account-action.js";
+import { completeInvitationByCode, issueAccountAction } from "./account-action.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -282,18 +282,19 @@ it("keeps an outstanding invitation usable after adding a role", async () => {
     .set(withFoldedPersonChanges({ status: "pending" }))
     .where(eq(persons.id, target.id));
   const action = await withTransaction(suite.db, (tx) =>
-    issueAccountAction(tx, { personId: target.id, purpose: "invitation" }),
+    issueAccountAction(tx, { personId: target.id, purpose: "invitation", keyRing: TOTP_KEY_RING }),
   );
   await withTransaction(suite.db, (tx) => identity.setPersonAccessRoles(tx, input));
   const result = await withTransaction(suite.db, (tx) =>
-    completeAccountAction(tx, {
-      token: action.token,
-      purpose: "invitation",
+    completeInvitationByCode(tx, {
+      email: action.email,
+      code: action.code!,
+      keyRing: TOTP_KEY_RING,
       password: "new correct horse",
       pin: "5678",
     }),
   );
-  expect(result.personId).toBe(target.id);
+  expect(result).toMatchObject({ personId: target.id });
   expect((await identity.readPersonAuthority(suite.db, target.id)).roleIds).toContain("service");
 });
 

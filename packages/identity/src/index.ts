@@ -142,7 +142,6 @@ export {
   ACCOUNT_ACTION_TTL_MS,
   ACCOUNT_ACTION_CODE_ATTEMPTS,
   ACCOUNT_ACTION_CODE_TTL_MS,
-  completeAccountAction,
   completePasswordResetByCode,
   completeInvitationByCode,
   completePinRecoveryByCode,
@@ -150,7 +149,6 @@ export {
   checkTemporaryPassword,
   assertRecoveryAttemptAvailable,
   assertPasswordResetAttemptAvailable,
-  inspectAccountAction,
   issueAccountAction,
   issueQueuedAccountAction,
   queueAccountMail,
@@ -159,7 +157,6 @@ export {
 } from "./account-action.js";
 export type {
   AccountActionCompletion,
-  AccountActionInspection,
   AccountActionPurpose,
   AccountMailParams,
   IssuedAccountAction,

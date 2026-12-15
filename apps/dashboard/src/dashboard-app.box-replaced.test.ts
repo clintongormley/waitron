@@ -228,17 +228,6 @@ describe("dashboard: a box that no longer runs the venue, on the sign-in screen"
     expect(refusalShown(el)).toBe(false);
   });
 
-  it("reloads once, showing no refusal, when an account link's check is refused", async () => {
-    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
-    const { state, fetchImpl } = box();
-    state.refused.add("/management-api/account-actions/inspect");
-    const { el, reload } = await mountDashboard(fetchImpl);
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
-    await settle(el);
-    expect(reload).toHaveBeenCalledOnce();
-    expect(refusalShown(el)).toBe(false);
-  });
-
   it("does not reload for a refusal that is not about the box", async () => {
     const { state, fetchImpl } = box();
     const { el, reload } = await mountDashboard(fetchImpl);

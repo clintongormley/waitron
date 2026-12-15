@@ -11,11 +11,7 @@ import { generateSync } from "otplib";
 import { codeOf, seedManager, seedSessionDevice, TOTP_KEY_RING } from "../test/fixtures.js";
 import { startManagementSession } from "./management-session.js";
 import { hashSessionToken } from "./session-token.js";
-import {
-  issueAccountAction,
-  issueQueuedAccountAction,
-  completeAccountAction,
-} from "./account-action.js";
+import { issueAccountAction, issueQueuedAccountAction } from "./account-action.js";
 import { loginManager } from "./manager-login.js";
 import { replaceRecoveryCodes } from "./mfa.js";
 import { issueCheck } from "./secret-check.js";
@@ -124,10 +120,10 @@ describe("your profile", () => {
     });
   });
 
-  it("saves details, requires confirmation for email changes, and invalidates old reset links", async () => {
+  it("saves details, requires confirmation for email changes, and invalidates old reset codes", async () => {
     const f = await fixture();
     const issued = await withTransaction(suite.db, (tx) =>
-      issueAccountAction(tx, { ...f, purpose: "password_reset" }),
+      issueAccountAction(tx, { ...f, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
     );
     const details = {
       displayName: " New Name ",
@@ -213,16 +209,9 @@ describe("your profile", () => {
       email: "changed@example.com",
       pendingEmail: null,
     });
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        completeAccountAction(tx, {
-          ...f,
-          token: issued.token,
-          purpose: "password_reset",
-          password: "replacement password",
-        }),
-      ),
-    ).rejects.toMatchObject({ code: "account_action.invalid" });
+    expect(suite.db.get(sql`select used_at from account_actions where id=${issued.id}`)).toEqual({
+      used_at: expect.any(String),
+    });
   });
 
   it.each([true, false])(

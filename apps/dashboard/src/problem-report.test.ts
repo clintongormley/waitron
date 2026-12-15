@@ -84,7 +84,7 @@ it.each([
   ["already signed in with a background recheck", "/", "recheck", ["my-schedule"]],
   ["direct zone repair", "/overview", "zone", ["zone-repair"]],
   [
-    "account-action link",
+    "retired invitation link",
     "/account?token=private-account-token&purpose=invitation",
     "account",
     ["login"],
@@ -147,7 +147,6 @@ it.each([
             canMakeDefault: false,
           };
         },
-        inspectAccountAction: async () => ({ email: "ada@example.test", purpose: "invitation" }),
         forgetLocales: () => {},
         getLocales: async () => ({
           locales: [{ code: "en-GB", label: "English" }],
@@ -211,7 +210,7 @@ it.each([
           expect(push).not.toHaveBeenCalled();
         }
       } else {
-        expect(getMe).not.toHaveBeenCalled();
+        expect(getMe).toHaveBeenCalledOnce();
       }
     }
     const report = app.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-problem-report"]>(

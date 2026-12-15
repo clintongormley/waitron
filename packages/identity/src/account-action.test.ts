@@ -16,16 +16,13 @@ import { isAppError, quoteLiteral } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
-  ACCOUNT_ACTION_TTL_MS,
   assertPasswordResetAttemptAvailable,
-  completeAccountAction,
   completeInvitationByCode,
   completePasswordResetByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
   checkTemporaryPassword,
   confirmEmailChangeByCode,
-  inspectAccountAction,
   issueAccountAction,
   queueAccountMail,
   issueQueuedAccountAction,
@@ -56,7 +53,10 @@ function run<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return withTransaction(suite.db, fn);
 }
 
-async function queuedRecoveryAction(tx: Transaction, input: { email: string; now?: Date }) {
+async function queuedRecoveryAction(
+  tx: Transaction,
+  input: { email: string; now?: Date; keyRing?: typeof TOTP_KEY_RING },
+) {
   const before = new Set(
     (await tx.select({ id: outgoingMail.id }).from(outgoingMail)).map((row) => row.id),
   );
@@ -68,7 +68,7 @@ async function queuedRecoveryAction(tx: Transaction, input: { email: string; now
     : issueQueuedAccountAction(
         tx,
         { personId: queued.personId!, params: queued.params as AccountMailParams },
-        { now: input.now ?? new Date() },
+        { now: input.now ?? new Date(), keyRing: input.keyRing },
       );
 }
 
@@ -144,21 +144,23 @@ describe("management account actions", () => {
   });
 
   it("completing a password reset deletes the person's dashboard sessions", async () => {
-    const personId = await seedManager(suite.db, { email: "reset-sessions@x.com" });
+    const email = "reset-sessions@x.com";
+    const personId = await seedManager(suite.db, { email });
     await run((tx) =>
       loginManager(tx, {
-        email: "reset-sessions@x.com",
+        email,
         password: "correct horse",
         totpKeyRing: TOTP_KEY_RING,
       }),
     );
     const proof = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
+      issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
     );
     await run((tx) =>
-      completeAccountAction(tx, {
-        token: proof.token,
-        purpose: "password_reset",
+      completePasswordResetByCode(tx, {
+        email: proof.email,
+        code: proof.code!,
+        keyRing: TOTP_KEY_RING,
         password: "a replacement password",
       }),
     );
@@ -174,6 +176,15 @@ describe("management account actions", () => {
         data: { reason: "account_action_completed" },
       }),
     ]);
+    expect(
+      suite.db.all(
+        sql`select params from outgoing_mail where kind='security_change' and person_id=${personId}`,
+      ),
+    ).toEqual([{ params: JSON.stringify({ change: "password_changed" }) }]);
+    const login = (password: string) =>
+      run((tx) => loginManager(tx, { email, password, totpKeyRing: TOTP_KEY_RING }));
+    await expect(login("correct horse")).rejects.toMatchObject({ code: "password.invalid" });
+    await expect(login("a replacement password")).resolves.toMatchObject({ personId });
   });
 
   it("issues the pending invitee a six-digit code valid for 24 hours", async () => {
@@ -191,9 +202,6 @@ describe("management account actions", () => {
     expect(suite.db.get(sql`select code_hash from account_actions where id=${issued.id}`)).toEqual({
       code_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
-    await expect(
-      run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "invitation", now })),
-    ).rejects.toMatchObject({ code: "account_action.invalid" });
   });
 
   describe("redeeming invitation codes", () => {
@@ -445,13 +453,6 @@ describe("management account actions", () => {
       const older = await issue(personId);
       const newest = await issue(personId, later(1));
       expect(newest.code).toBe("000987");
-      const link = { token: newest.token, purpose: "password_reset" as const, now: later(1) };
-      await expect(run((tx) => inspectAccountAction(tx, link))).rejects.toMatchObject({
-        code: "account_action.invalid",
-      });
-      await expect(
-        run((tx) => completeAccountAction(tx, { ...link, password: "a replacement password" })),
-      ).rejects.toMatchObject({ code: "account_action.invalid" });
       expect(await redeem("code-other@x.com", newest.code!, later(1))).toBeNull();
       for (let attempt = 0; attempt < 4; attempt++) {
         expect(await redeem(email, older.code!, later(1))).toBeNull();
@@ -545,25 +546,6 @@ describe("management account actions", () => {
     });
   });
 
-  it("inspects an invitation proof without consuming it, then completes the same action", async () => {
-    const personId = await seedManager(suite.db, { email: "inspect@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    await expect(
-      run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "invitation" })),
-    ).resolves.toEqual({ email: "inspect@x.com", purpose: "invitation" });
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "invitation",
-          password: "a new secure password",
-          pin: "4321",
-        }),
-      ),
-    ).resolves.toMatchObject({ personId });
-  });
-
   it("accepts the email-change code once and counts wrong guesses", async () => {
     const keyRing = { current: { version: 1, key: Buffer.alloc(32, 7) } };
     const personId = await seedManager(suite.db, { email: "code@x.com" });
@@ -616,23 +598,28 @@ describe("management account actions", () => {
   it("requires an invitation PIN and activates a pending account only after complete setup", async () => {
     const personId = await seedManager(suite.db, { email: "pending@x.com" });
     await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
+    const issued = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING }),
+    );
 
     await expect(
       run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "invitation",
+        completeInvitationByCode(tx, {
+          email: issued.email,
+          code: issued.code!,
+          keyRing: TOTP_KEY_RING,
           password: "a new secure password",
+          pin: "",
         }),
       ),
     ).rejects.toMatchObject({ code: "pin.too_short" });
 
     vi.mocked(scrypt).mockClear();
     const completion = await run((tx) =>
-      completeAccountAction(tx, {
-        token: issued.token,
-        purpose: "invitation",
+      completeInvitationByCode(tx, {
+        email: issued.email,
+        code: issued.code!,
+        keyRing: TOTP_KEY_RING,
         password: "a new secure password",
         pin: "4321",
       }),
@@ -640,8 +627,7 @@ describe("management account actions", () => {
     expect(vi.mocked(scrypt).mock.calls.map(([secret]) => secret)).toEqual(
       expect.arrayContaining(["a new secure password", "4321"]),
     );
-    expect(completion.personId).toBe(personId);
-    expect(completion.session).not.toBeNull();
+    expect(completion).toMatchObject({ personId, session: { personId } });
     const rows = await suite.db.execute<{ status: string; pin_hash: string | null }>(
       sql`select status, pin_hash from persons where id = ${personId}`,
     );
@@ -666,7 +652,9 @@ describe("management account actions", () => {
       }),
     );
     await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
+    const issued = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING }),
+    );
 
     const stored = await suite.db.execute<{ token_hash: string; used_at: string | null }>(
       sql`select token_hash, used_at from account_actions where id = ${issued.id}`,
@@ -675,16 +663,16 @@ describe("management account actions", () => {
     expect(stored.rows[0]!.used_at).toBeNull();
 
     const completion = await run((tx) =>
-      completeAccountAction(tx, {
-        token: issued.token,
-        purpose: "invitation",
+      completeInvitationByCode(tx, {
+        email: issued.email,
+        code: issued.code!,
+        keyRing: TOTP_KEY_RING,
         password: "a new secure password",
         pin: "4321",
       }),
     );
-    expect(completion.personId).toBe(personId);
-    expect(completion.session).not.toBeNull();
-    const session = completion.session!;
+    expect(completion).toMatchObject({ personId, session: { personId } });
+    const session = completion!.session!;
     expect(
       (await readActivityForPerson(suite.db, personId, { kinds: ["dashboard.signed_in"] })).map(
         (entry) => entry.data,
@@ -728,7 +716,7 @@ describe("management account actions", () => {
     ]);
 
     const outstanding = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
+      issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
     );
     await suite.db.execute(sql`update dashboard_sessions set proved_at = ${new Date().toISOString()}
       where token_hash = ${hashSessionToken(session.token)}`);
@@ -750,45 +738,8 @@ describe("management account actions", () => {
     );
     expect(changed.rows[0]!.email_verified_at).toBeNull();
     expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: outstanding.token,
-            purpose: "password_reset",
-            password: "another secure password",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
-  it("invalidates an earlier action of the same purpose", async () => {
-    const personId = await seedManager(suite.db, { email: "resend@x.com" });
-    await makePending(personId);
-    const first = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    const second = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: first.token,
-            purpose: "invitation",
-            password: "a new secure password",
-            pin: "4321",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: second.token,
-          purpose: "invitation",
-          password: "a new secure password",
-          pin: "4321",
-        }),
-      ),
-    ).resolves.toMatchObject({ personId });
+      suite.db.get(sql`select used_at from account_actions where id=${outstanding.id}`),
+    ).toEqual({ used_at: expect.any(String) });
   });
 
   it("queues recovery without making a link, and leaves no mail for an unknown address", async () => {
@@ -862,31 +813,28 @@ describe("management account actions", () => {
     ).resolves.toBeNull();
   });
 
-  it("uses the recovery entry to issue a setup link for a pending account", async () => {
+  it("uses password recovery to issue an invitation code for a pending account", async () => {
     const personId = await seedManager(suite.db, { email: "recovery-pending@x.com" });
     await makePending(personId);
     const now = new Date("2026-09-11T12:00:00Z");
     const issued = await run((tx) =>
-      queuedRecoveryAction(tx, { email: " RECOVERY-PENDING@X.COM ", now }),
+      queuedRecoveryAction(tx, {
+        email: " RECOVERY-PENDING@X.COM ",
+        now,
+        keyRing: TOTP_KEY_RING,
+      }),
     );
-    expect(issued).toMatchObject({ personId, purpose: "invitation" });
-    expect(issued?.code).toBeUndefined();
-    expect(Date.parse(issued!.expiresAt) - now.getTime()).toBe(ACCOUNT_ACTION_TTL_MS.invitation);
+    expect(issued).toMatchObject({
+      personId,
+      purpose: "invitation",
+      code: expect.stringMatching(/^\d{6}$/),
+    });
     await expect(
       run((tx) =>
-        completeAccountAction(tx, {
-          token: issued!.token,
-          purpose: "password_reset",
-          password: "a replacement password",
-          now,
-        }),
-      ),
-    ).rejects.toMatchObject({ code: "account_action.invalid" });
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: issued!.token,
-          purpose: "invitation",
+        completeInvitationByCode(tx, {
+          email: issued!.email,
+          code: issued!.code!,
+          keyRing: TOTP_KEY_RING,
           password: "a replacement password",
           pin: "1234",
           now,
@@ -975,100 +923,6 @@ describe("management account actions", () => {
     for (const email of ["recovery-suspended@x.com", "malformed"]) {
       await expect(run((tx) => queuedRecoveryAction(tx, { email }))).resolves.toBeNull();
     }
-  });
-
-  it("changes the password without opening a session that bypasses an enrolled authenticator", async () => {
-    const personId = await seedManager(suite.db, { email: "mfa-reset@x.com" });
-    await suite.db.execute(
-      sql`update persons set totp_secret = 'sealed-placeholder' where id = ${personId}`,
-    );
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "password_reset",
-          password: "a replacement secure password",
-        }),
-      ),
-    ).resolves.toEqual({ personId, session: null });
-    const person = await suite.db.execute<{ totp_secret: string | null }>(
-      sql`select totp_secret from persons where id = ${personId}`,
-    );
-    expect(person.rows[0]!.totp_secret).toBe("sealed-placeholder");
-    expect(
-      suite.db.all(
-        sql`select person_id, params from outgoing_mail where kind='security_change' and person_id=${personId}`,
-      ),
-    ).toEqual([{ person_id: personId, params: JSON.stringify({ change: "password_changed" }) }]);
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "password_reset",
-          password: "a replacement secure password",
-        }),
-      ),
-    ).rejects.toMatchObject({ code: "account_action.invalid" });
-    expect(
-      suite.db.all(
-        sql`select id from outgoing_mail where kind='security_change' and person_id=${personId}`,
-      ),
-    ).toHaveLength(1);
-  });
-
-  it("refuses an expired token", async () => {
-    const personId = await seedManager(suite.db, { email: "expired@x.com" });
-    const now = new Date("2026-09-08T12:00:00.000Z");
-    const issued = await run((tx) =>
-      issueAccountAction(tx, {
-        personId,
-        purpose: "password_reset",
-        now,
-      }),
-    );
-    expect(Date.parse(issued.expiresAt) - now.getTime()).toBe(ACCOUNT_ACTION_TTL_MS.password_reset);
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "password_reset",
-            password: "a new secure password",
-            now: new Date(Date.parse(issued.expiresAt) + 1),
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
-  it("refuses a valid token presented for the wrong purpose without consuming it", async () => {
-    const personId = await seedManager(suite.db, { email: "purpose@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "password_reset",
-            password: "a new secure password",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-    await expect(
-      run((tx) =>
-        completeAccountAction(tx, {
-          token: issued.token,
-          purpose: "invitation",
-          password: "a new secure password",
-          pin: "4321",
-        }),
-      ),
-    ).resolves.toMatchObject({ personId });
   });
 });
 
@@ -1229,160 +1083,27 @@ describe("issuing an account action keeps a person's history of that purpose bou
   });
 });
 
-describe("inspecting an account action", () => {
-  it("accepts a password-reset proof for an active person without consuming it", async () => {
-    const personId = await seedManager(suite.db, { email: "inspect-reset@x.com" });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    await expect(
-      run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "password_reset" })),
-    ).resolves.toEqual({ email: "inspect-reset@x.com", purpose: "password_reset" });
-    const row = await suite.db.execute<{ used_at: string | null }>(
-      sql`select used_at from account_actions where id = ${issued.id}`,
-    );
-    expect(row.rows).toEqual([{ used_at: null }]);
-  });
-
-  it("refuses an unknown token", async () => {
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          inspectAccountAction(tx, { token: "no-such-token", purpose: "password_reset" }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
-  it("refuses a live proof whose person has since lost their login email", async () => {
-    const personId = await seedManager(suite.db, { email: "inspect-no-email@x.com" });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    await suite.db.execute(
-      sql`update persons set email = null, email_folded = null where id = ${personId}`,
-    );
-    expect(
-      await codeOf(() =>
-        run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "password_reset" })),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
-  it("refuses a live invitation whose person is no longer pending", async () => {
-    const personId = await seedManager(suite.db, { email: "inspect-activated@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    await suite.db.execute(sql`update persons set status = 'active' where id = ${personId}`);
-    expect(
-      await codeOf(() =>
-        run((tx) => inspectAccountAction(tx, { token: issued.token, purpose: "invitation" })),
-      ),
-    ).toBe("account_action.invalid");
-  });
-});
-
 describe("completing an account action whose person changed after it was issued", () => {
-  it("refuses a password reset for a person suspended since, leaving the password and the proof untouched", async () => {
-    const personId = await seedManager(suite.db, { email: "complete-suspended@x.com" });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    const before = await suite.db.execute<{ password_hash: string }>(
-      sql`select password_hash from persons where id = ${personId}`,
-    );
-    await suite.db.execute(sql`update persons set status = 'suspended' where id = ${personId}`);
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "password_reset",
-            password: "a replacement secure password",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-    const after = await suite.db.execute<{ password_hash: string }>(
-      sql`select password_hash from persons where id = ${personId}`,
-    );
-    expect(after.rows).toEqual(before.rows);
-    const action = await suite.db.execute<{ used_at: string | null }>(
-      sql`select used_at from account_actions where id = ${issued.id}`,
-    );
-    expect(action.rows).toEqual([{ used_at: null }]);
-  });
-
-  it("refuses an invitation whose person was activated since", async () => {
-    const personId = await seedManager(suite.db, { email: "complete-activated@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
-    await suite.db.execute(sql`update persons set status = 'active' where id = ${personId}`);
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "invitation",
-            password: "a new secure password",
-            pin: "4321",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
-  it("refuses a password reset for a person who has lost their login email since, leaving the password and the proof untouched", async () => {
-    const personId = await seedManager(suite.db, { email: "complete-no-email@x.com" });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    const before = await suite.db.execute<{ password_hash: string }>(
-      sql`select password_hash from persons where id = ${personId}`,
-    );
-    await suite.db.execute(
-      sql`update persons set email = null, email_folded = null where id = ${personId}`,
-    );
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "password_reset",
-            password: "a replacement secure password",
-          }),
-        ),
-      ),
-    ).toBe("account_action.invalid");
-    const after = await suite.db.execute<{ password_hash: string }>(
-      sql`select password_hash from persons where id = ${personId}`,
-    );
-    expect(after.rows).toEqual(before.rows);
-    const action = await suite.db.execute<{ used_at: string | null }>(
-      sql`select used_at from account_actions where id = ${issued.id}`,
-    );
-    expect(action.rows).toEqual([{ used_at: null }]);
-  });
-
   it("refuses an invitation for a person who has lost their login email since, leaving them pending", async () => {
     const personId = await seedManager(suite.db, { email: "complete-invite-no-email@x.com" });
     await makePending(personId);
-    const issued = await run((tx) => issueAccountAction(tx, { personId, purpose: "invitation" }));
+    const issued = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING }),
+    );
     await suite.db.execute(
       sql`update persons set email = null, email_folded = null where id = ${personId}`,
     );
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "invitation",
-            password: "a new secure password",
-            pin: "4321",
-          }),
-        ),
+    await expect(
+      run((tx) =>
+        completeInvitationByCode(tx, {
+          email: issued.email,
+          code: issued.code!,
+          keyRing: TOTP_KEY_RING,
+          password: "a new secure password",
+          pin: "4321",
+        }),
       ),
-    ).toBe("account_action.invalid");
+    ).resolves.toBeNull();
     const person = await suite.db.execute<{
       status: string;
       password_hash: string | null;
@@ -1395,69 +1116,12 @@ describe("completing an account action whose person changed after it was issued"
     expect(action.rows).toEqual([{ used_at: null }]);
   });
 
-  it("still replaces the password of a person who keeps their login email", async () => {
-    const email = "complete-keeps-email@x.com";
-    const personId = await seedManager(suite.db, { email });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    await run((tx) =>
-      completeAccountAction(tx, {
-        token: issued.token,
-        purpose: "password_reset",
-        password: "a replacement secure password",
-      }),
-    );
-    await expect(
-      run((tx) =>
-        loginManager(tx, {
-          email,
-          password: "a replacement secure password",
-          totpKeyRing: TOTP_KEY_RING,
-        }),
-      ),
-    ).resolves.toMatchObject({ personId });
-    expect(
-      await codeOf(() =>
-        run((tx) =>
-          loginManager(tx, { email, password: "correct horse", totpKeyRing: TOTP_KEY_RING }),
-        ),
-      ),
-    ).toBe("password.invalid");
-  });
-
-  it("refuses a claimed proof whose person row does not exist", async () => {
-    // The foreign key refuses this state, so it is built inside ONE transaction with
-    // `defer_foreign_keys` moving the check to commit: the proof is pointed at an id no person has,
-    // completion refuses first, and the rollback means the check never runs.
-    const personId = await seedManager(suite.db, { email: "complete-ghost@x.com" });
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
-    );
-    const ghost = randomUUID();
-    expect(
-      await codeOf(() =>
-        run(async (tx) => {
-          await tx.run(sql`pragma defer_foreign_keys = on`);
-          await tx.run(
-            sql`update account_actions set person_id = ${ghost} where id = ${issued.id}`,
-          );
-          return completeAccountAction(tx, {
-            token: issued.token,
-            purpose: "password_reset",
-            password: "a replacement secure password",
-          });
-        }),
-      ),
-    ).toBe("account_action.invalid");
-  });
-
   it("refuses when the person's credential write touches no row", async () => {
     // Nothing between the status read and the write can remove the row inside one transaction, so
     // a trigger that silently skips the write stands in for it. Dropped in the `finally`.
     const personId = await seedManager(suite.db, { email: "complete-no-write@x.com" });
     const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset" }),
+      issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
     );
     await suite.db.execute(
       sql.raw(`create trigger tmp_skip_person_write before update on persons for each row
@@ -1467,9 +1131,10 @@ describe("completing an account action whose person changed after it was issued"
       expect(
         await codeOf(() =>
           run((tx) =>
-            completeAccountAction(tx, {
-              token: issued.token,
-              purpose: "password_reset",
+            completePasswordResetByCode(tx, {
+              email: issued.email,
+              code: issued.code!,
+              keyRing: TOTP_KEY_RING,
               password: "a replacement secure password",
             }),
           ),
@@ -1593,59 +1258,7 @@ describe("an account action issued before a backward clock step", () => {
     return { personId, issued };
   }
 
-  async function outcome(fn: () => Promise<unknown>): Promise<string> {
-    try {
-      await fn();
-      return "accepted";
-    } catch (error) {
-      return isAppError(error) ? error.code : `not an AppError: ${String(error)}`;
-    }
-  }
-  const complete = (token: string, purpose: "password_reset" | "invitation", now: Date) =>
-    outcome(() =>
-      run((tx) =>
-        completeAccountAction(tx, {
-          token,
-          purpose,
-          password: "a new secure password",
-          ...(purpose === "invitation" ? { pin: "4321" } : {}),
-          now,
-        }),
-      ),
-    );
-  const inspect = (token: string, purpose: "password_reset" | "invitation", now: Date) =>
-    outcome(() => run((tx) => inspectAccountAction(tx, { token, purpose, now })));
-
-  it("refuses a password-reset link whose expiry lies more than its lifetime ahead of the clock", async () => {
-    const { issued } = await issueReset("step-reset@x.com", later(400 * DAY_MS));
-    expect(await inspect(issued.token, "password_reset", NOW)).toBe("account_action.invalid");
-    expect(await complete(issued.token, "password_reset", NOW)).toBe("account_action.invalid");
-  });
-
-  it("refuses a link issued one millisecond ahead of the clock, and accepts one issued at it", async () => {
-    const ahead = await issueReset("step-reset-1ms@x.com", later(1));
-    expect(await inspect(ahead.issued.token, "password_reset", NOW)).toBe("account_action.invalid");
-    expect(await complete(ahead.issued.token, "password_reset", NOW)).toBe(
-      "account_action.invalid",
-    );
-    const atClock = await issueReset("step-reset-at@x.com", NOW);
-    expect(await inspect(atClock.issued.token, "password_reset", NOW)).toBe("accepted");
-    expect(await complete(atClock.issued.token, "password_reset", NOW)).toBe("accepted");
-  });
-
-  it("measures an invitation against the invitation's own day, not a reset's half hour", async () => {
-    const personId = await seedManager(suite.db, { email: "step-invite@x.com" });
-    await makePending(personId);
-    const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "invitation", now: NOW }),
-    );
-    const anHourEarlier = later(-60 * 60 * 1000);
-    expect(await inspect(issued.token, "invitation", anHourEarlier)).toBe("account_action.invalid");
-    expect(await inspect(issued.token, "invitation", NOW)).toBe("accepted");
-    expect(await complete(issued.token, "invitation", NOW)).toBe("accepted");
-  });
-
-  it("refuses an email-change code whose link lies more than its lifetime ahead of the clock", async () => {
+  it("refuses a future email-change code after a backward clock step", async () => {
     const keyRing = { current: { version: 1, key: Buffer.alloc(32, 11) } };
     const personId = await seedManager(suite.db, { email: "step-code@x.com" });
     await suite.db.execute(
@@ -1687,7 +1300,7 @@ describe("an account action issued before a backward clock step", () => {
     ]);
   });
 
-  it("deletes a link stamped beyond its lifetime when the next one is issued, as it deletes an expired one", async () => {
+  it("deletes a proof stamped beyond its lifetime on the next issue", async () => {
     const { personId, issued } = await issueReset("step-history@x.com", later(400 * DAY_MS));
     const next = await run((tx) =>
       issueAccountAction(tx, { personId, purpose: "password_reset", now: NOW }),

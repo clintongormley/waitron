@@ -14,7 +14,6 @@ const managementRoutes: Readonly<Record<string, readonly string[]>> = {
   POST: [
     "session",
     "password-reset",
-    "account-actions/inspect",
     "account-actions/complete",
     "passkey/auth/options",
     "passkey/auth/verify",

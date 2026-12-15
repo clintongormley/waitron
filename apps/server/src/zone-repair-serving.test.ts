@@ -13,7 +13,6 @@ const allowed = [
   ...[
     "session",
     "password-reset",
-    "account-actions/inspect",
     "account-actions/complete",
     "passkey/auth/options",
     "passkey/auth/verify",

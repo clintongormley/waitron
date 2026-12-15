@@ -451,19 +451,6 @@ describe("DashboardApi", () => {
     });
   });
 
-  it("inspects account actions by token", async () => {
-    const inspected = { email: "bea@x.com", purpose: "invitation" as const };
-    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(inspected));
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.inspectAccountAction("token-1", "invitation")).resolves.toEqual(inspected);
-    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith("/management-api/account-actions/inspect", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: "token-1", purpose: "invitation" }),
-    });
-  });
-
   it("loads the email delivery status and reads a captured message", async () => {
     const inbox = { mode: "local_capture", count: 1, messages: [{ id: "mail-1" }] };
     const message = { id: "mail-1", subject: "Set up your account", text: "Open the link" };
