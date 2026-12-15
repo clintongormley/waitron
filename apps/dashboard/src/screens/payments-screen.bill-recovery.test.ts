@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { DashboardApi } from "../api/client.js";
@@ -68,6 +68,8 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listHeldPayments: vi.fn().mockResolvedValue([]),
     resolveStuckBillPayment: vi.fn().mockResolvedValue({ outcome: "not_charged" }),
     resolveStuckBillRefund: vi.fn().mockResolvedValue({ outcome: "completed" }),
+    resolveStuckTenderRefund: vi.fn().mockResolvedValue({ outcome: "completed" }),
+    recordHeldOutcome: vi.fn().mockResolvedValue({ outcome: "put_on_bill" }),
     attestStuckBillPayment: vi.fn().mockResolvedValue({ outcome: "received" }),
     attestStuckBillRefund: vi.fn().mockResolvedValue({ outcome: "failed" }),
     ...overrides,
@@ -1482,4 +1484,229 @@ describe("a failed read of one of the lists on Check card payments", () => {
       expect(ownPanel(el, "listStuckBillRefunds")).not.toBeNull();
     },
   );
+
+  /** Keeps the next answer of `read` back until the test gives it. */
+  function hold(api: DashboardApi, read: Read) {
+    const held = {} as { answer: (rows: readonly object[]) => void; fail: (error: object) => void };
+    (api[read] as Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          held.answer = resolve;
+          held.fail = reject;
+        }),
+    );
+    return held;
+  }
+  const sent = (api: DashboardApi, read: Read, times: number) =>
+    vi.waitFor(() => expect(api[read]).toHaveBeenCalledTimes(times));
+  const pagePanel = (el: PaymentsScreen) => q(el, "[data-test=bill-load-error]");
+
+  it.each(LISTS)(
+    "keeps $read's rows without a panel when a live read begun before Try again fails after it",
+    async ({ read, shown }) => {
+      const api = listsApi({ [read]: [UNREACHABLE] });
+      const live = hold(api, read);
+      const el = await mount(api);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      retryIn(pagePanel(el)).click();
+      await vi.waitFor(() => expect(q(el, shown)).not.toBeNull());
+      expect(api[read]).toHaveBeenCalledTimes(3);
+      live.fail(UNREACHABLE);
+      await flush(el);
+      expect(panels(el)).toHaveLength(0);
+      expect(q(el, shown)).not.toBeNull();
+    },
+  );
+
+  /** Settles the row `read` lists through its window, up to the press that sends the action. */
+  async function settleRow(el: PaymentsScreen, read: Read): Promise<void> {
+    q(el, LISTS.find((list) => list.read === read)!.press!)!.click();
+    await flush(el);
+    if (read === "listHeldPayments") {
+      await chooseOption(q(el, "[data-test=held-outcome-outcome]")!, "put_on_bill");
+      change(el, "[data-test=held-outcome-pin]", "1234");
+      await flush(el);
+      q(el, "[data-test=confirm-held-outcome]")!.click();
+    } else q(el, "[data-test=confirm-bill-check]")!.click();
+  }
+
+  const ACTIONABLE = LISTS.filter(({ press }) => press !== null);
+
+  it.each(ACTIONABLE)(
+    "keeps a settled row of $read gone when a live read begun before the action answers last",
+    async ({ read, row, shown }) => {
+      const api = listsApi({});
+      const el = await mount(api);
+      const live = hold(api, read);
+      (api[read] as Mock).mockResolvedValue([]);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      await settleRow(el, read);
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+      expect(api[read]).toHaveBeenCalledTimes(3);
+      live.answer([row]);
+      await flush(el);
+      expect(q(el, shown)).toBeNull();
+    },
+  );
+
+  it.each(ACTIONABLE)(
+    "drops a settled row of $read once the read after the action answers, though a live read begun before the action answered in between",
+    async ({ read, row, shown }) => {
+      const api = listsApi({});
+      const el = await mount(api);
+      const live = hold(api, read);
+      const after = hold(api, read);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      await settleRow(el, read);
+      await sent(api, read, 3);
+      live.answer([{ ...row, orderNumber: 99, invoiceNumber: "F-99" }]);
+      await vi.waitFor(() => expect(q(el, shown)!.textContent).toContain("99"));
+      after.answer([]);
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+    },
+  );
+
+  it("keeps the page panel's Try again busy for a retry sent from a list's own panel", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const retry = hold(api, read);
+    const live = hold(api, read);
+    const el = await mount(api);
+    retryIn(ownPanel(el, read)).click();
+    await sent(api, read, 2);
+    api.liveData.refresh();
+    await sent(api, read, 3);
+    live.fail(UNREACHABLE);
+    await vi.waitFor(() => expect(pagePanel(el)).not.toBeNull());
+    expect(ownPanel(el, read)).toBeNull();
+    expect(retryIn(pagePanel(el)).loading).toBe(true);
+    retryIn(pagePanel(el)).click();
+    await flush(el);
+    expect(api[read]).toHaveBeenCalledTimes(3);
+    retry.fail(UNREACHABLE);
+    await vi.waitFor(() => expect(retryIn(pagePanel(el)).loading).toBe(false));
+    retryIn(pagePanel(el)).click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+    expect(api[read]).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps a list's own Try again busy for a retry sent from the page's panel", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [UNREACHABLE] });
+    const retry = hold(api, read);
+    const live = hold(api, read);
+    const el = await mount(api);
+    retryIn(pagePanel(el)).click();
+    await sent(api, read, 2);
+    api.liveData.refresh();
+    await sent(api, read, 3);
+    live.fail(OWN);
+    await vi.waitFor(() => expect(ownPanel(el, read)).not.toBeNull());
+    expect(pagePanel(el)).toBeNull();
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    retryIn(ownPanel(el, read)).click();
+    await flush(el);
+    expect(api[read]).toHaveBeenCalledTimes(3);
+    retry.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it("keeps Try again busy until every read asked for has answered", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const first = hold(api, read);
+    const second = hold(api, read);
+    const el = await mount(api);
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await sent(api, read, 3);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(true));
+    first.fail(OWN);
+    await flush(el);
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    second.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it("keeps a pressed Try again busy when Refresh is pressed after it and only the first read has failed", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const retry = hold(api, read);
+    const refresh = hold(api, read);
+    const el = await mount(api);
+    retryIn(ownPanel(el, read)).click();
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await sent(api, read, 3);
+    retry.fail(OWN);
+    await flush(el);
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    refresh.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it.each(["answers", "fails"] as const)(
+    "frees Try again when a read older than the rows shown %s under a newer failure",
+    async (outcome) => {
+      const read = "listStuckBillRefunds";
+      const api = listsApi({ [read]: [OWN] });
+      const retry = hold(api, read);
+      (api[read] as Mock).mockResolvedValueOnce([REFUND]).mockRejectedValueOnce(OWN);
+      const el = await mount(api);
+      retryIn(ownPanel(el, read)).click();
+      await sent(api, read, 2);
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(ownPanel(el, read)).not.toBeNull());
+      expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+      if (outcome === "answers") retry.answer([]);
+      else retry.fail(UNREACHABLE);
+      await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+      expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
+      expect(q(el, "[data-test=bill-refund-br-1]")).not.toBeNull();
+    },
+  );
+
+  it.each(["answers", "fails"] as const)(
+    "changes nothing when a read asked for before leaving the page %s after coming back",
+    async (outcome) => {
+      const read = "listStuckBillRefunds";
+      const shown = "[data-test=bill-refund-br-1]";
+      const api = listsApi({ [read]: [OWN] });
+      const before = hold(api, read);
+      const live = hold(api, read);
+      const el = await mount(api);
+      retryIn(ownPanel(el, read)).click();
+      await sent(api, read, 2);
+      const host = el.parentElement!;
+      el.remove();
+      host.append(el);
+      await sent(api, read, 3);
+      await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+      if (outcome === "answers") before.answer([REFUND]);
+      else before.fail(UNREACHABLE);
+      await flush(el);
+      expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
+      expect(ownPanel(el, read)).not.toBeNull();
+      expect(q(el, shown)).toBeNull();
+      live.answer([REFUND]);
+      await vi.waitFor(() => expect(q(el, shown)).not.toBeNull());
+      expect(panels(el)).toHaveLength(0);
+    },
+  );
+
+  it("takes another open page's live answer after its own Refresh", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({});
+    await mount(api);
+    const el = await mount(api);
+    for (let press = 0; press < 3; press++) q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await flush(el);
+    (api[read] as Mock).mockResolvedValue([]);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-refund-br-1]")).toBeNull());
+  });
 });

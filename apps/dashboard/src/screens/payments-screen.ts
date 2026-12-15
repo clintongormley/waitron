@@ -427,9 +427,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   readonly #retryUnreachable = (): Promise<unknown> =>
-    Promise.all(
-      this.#checkLists.filter((list) => list.unreachable).map((list) => list.load(false)),
-    );
+    Promise.all(this.#checkLists.filter((list) => list.unreachable).map((list) => list.retry()));
 
   #billLeave?: LeaveCoordinator;
   #billScope?: DraftScope<BillDraft>;
@@ -1475,7 +1473,7 @@ export class PaymentsScreen extends LitElement {
     ${
       ownFailure
         ? html`<div class="load-error" data-test=${`load-error-${list.name}`}>
-            ${dashboardReadNotice(ownFailure.error, () => list.load(false), t(subject))}
+            ${dashboardReadNotice(ownFailure.error, () => list.retry(), t(subject), list.loading)}
           </div>`
         : nothing
     }
@@ -2332,7 +2330,7 @@ export class PaymentsScreen extends LitElement {
 
   #renderCheckLists(): TemplateResult | typeof nothing {
     const lists = this.#checkLists;
-    const unreachable = lists.find((list) => list.unreachable)?.failure;
+    const unreachable = lists.filter((list) => list.unreachable);
     const shapes = this.#checksWaiting ? this.#checksFirstRead.render("checks-loading") : nothing;
     const anything = this.billResult || lists.some(({ rows, failure }) => failure || rows?.length);
     if (shapes !== nothing && !anything) return shapes;
@@ -2358,9 +2356,14 @@ export class PaymentsScreen extends LitElement {
     );
     return html`
       ${
-        unreachable
+        unreachable.length
           ? html`<div class="load-error" data-test="bill-load-error">
-              ${dashboardReadNotice(unreachable.error, this.#retryUnreachable)}
+              ${dashboardReadNotice(
+                unreachable[0]!.failure!.error,
+                this.#retryUnreachable,
+                undefined,
+                unreachable.some(({ loading }) => loading),
+              )}
             </div>`
           : nothing
       }

@@ -10,15 +10,29 @@ type CheckListQuery =
   | "listHeldPayments"
   | "listAbandonedRefunds";
 
+type Rows<N extends CheckListQuery> = Awaited<ReturnType<DashboardApi[N]>>;
+
+interface FailedRead {
+  number: number;
+  error: unknown;
+}
+
+/** The number of the last read sent. Not kept per list, because two pages open at once share each
+ * live read. */
+let lastSent = 0;
+
 /** One list on Check card payments: its rows, why its last read failed, a live watch and reads on
- * request. A requested read's answer is dropped once a newer answer has been asked for or shown. */
+ * request. Every read is numbered as it is sent, and its answer or failure is dropped if it was sent
+ * before the read whose rows are shown, or before the host last left the page. */
 export class CheckListRead<
   N extends CheckListQuery = CheckListQuery,
 > implements ReactiveController {
   /** Null until the list's first answer. */
-  rows: Awaited<ReturnType<DashboardApi[N]>> | null = null;
+  rows: Rows<N> | null = null;
   failure: { error: unknown } | null = null;
-  #read = 0;
+  /** The earliest read whose answer still counts. */
+  #oldest = 0;
+  readonly #requested = new Set<Promise<unknown>>();
   readonly #query: DashboardQueries;
 
   constructor(
@@ -26,7 +40,7 @@ export class CheckListRead<
     private readonly api: () => DashboardApi,
     readonly name: N,
   ) {
-    this.#query = new DashboardQueries(host, api, (error) => this.#fail(error));
+    this.#query = new DashboardQueries(host, api, (failed) => this.#fail(failed as FailedRead));
     host.addController(this);
   }
 
@@ -34,19 +48,23 @@ export class CheckListRead<
     return isUnreachableReadError(this.failure?.error);
   }
 
+  /** Whether a read asked for by `load` since the host last left the page is still out. */
+  get loading(): boolean {
+    return this.#requested.size > 0;
+  }
+
   hostDisconnected(): void {
-    this.#read++;
+    this.#oldest = lastSent + 1;
+    this.#requested.clear();
   }
 
   watch(options?: { passive: boolean }): void {
     void this.#query
-      .watch(
+      .watchSent(
         this.name,
         [] as unknown as Parameters<DashboardApi[N]>,
-        (rows) => {
-          this.#read++;
-          this.#show(rows);
-        },
+        (read) => this.#send(read),
+        (answer) => this.#show(answer),
         options,
       )
       .catch(() => undefined);
@@ -54,25 +72,46 @@ export class CheckListRead<
 
   /** Never rejects: a failed read is kept in `failure`. */
   async load(background: boolean): Promise<void> {
-    const read = ++this.#read;
-    const current = () => read === this.#read && this.host.isConnected;
     const api = this.api();
     const client = background ? (api.background ?? api) : api;
+    const answer = this.#send(() => client[this.name]() as Promise<Rows<N>>);
+    this.#requested.add(answer);
+    this.host.requestUpdate();
     try {
-      const rows = (await client[this.name]()) as Awaited<ReturnType<DashboardApi[N]>>;
-      if (current()) this.#show(rows);
+      this.#show(await answer);
+    } catch (failed) {
+      this.#fail(failed as FailedRead);
+    }
+    this.#requested.delete(answer);
+    this.host.requestUpdate();
+  }
+
+  /** `load(false)`, settling only once `loading` is false: a pressed Try again stops looking busy
+   * when this settles. */
+  async retry(): Promise<void> {
+    await this.load(false);
+    while (this.loading) await Promise.allSettled(this.#requested);
+  }
+
+  async #send(read: () => Promise<Rows<N>>): Promise<{ number: number; rows: Rows<N> }> {
+    const number = ++lastSent;
+    try {
+      return { number, rows: await read() };
     } catch (error) {
-      if (current()) this.#fail(error);
+      throw { number, error } satisfies FailedRead;
     }
   }
 
-  #show(rows: Awaited<ReturnType<DashboardApi[N]>>): void {
+  #show({ number, rows }: { number: number; rows: Rows<N> }): void {
+    if (number < this.#oldest) return;
+    this.#oldest = number;
     this.rows = rows;
     this.failure = null;
     this.host.requestUpdate();
   }
 
-  #fail(error: unknown): void {
+  #fail({ number, error }: FailedRead): void {
+    if (number < this.#oldest) return;
     this.failure = { error };
     this.host.requestUpdate();
   }
