@@ -193,6 +193,8 @@ describe("server health recovery", () => {
         }),
       });
       expect(f.calls[0][0]).toContain("/workflows/mutation.yml/runs?");
+      if (scenario === "pending run with a running sibling")
+        expect(f.calls.some(([url]) => url.includes("/runs/12/attempts/1/jobs?"))).toBe(true);
       expect(f.calls.filter(([, o]) => o.method).map(([url]) => url)).toEqual(
         retry
           ? [
