@@ -792,17 +792,19 @@ cada alérgeno. Para los cereales con gluten o los frutos de cáscara, elige tam
 Puedes añadir una nota para la estación e indicar varias personas. La respuesta pertenece a los
 comensales de la mesa y se comparte entre sus cuentas.
 
-Marca los platos que comerá cada persona con alergias. La marca abarca toda la línea del pedido:
-una línea con dos raciones se asigna entera, y un plato solo puede corresponder a una persona. Si
-hay un conflicto, verás los alérgenos a los que reacciona la persona y que declaran el plato o sus
-extras, y podrás elegir **Enviar de todos modos**. Comprueba por tu cuenta un plato o un extra sin
-revisar; la falta de información nutricional no establece que sea apto.
+En la página de cada persona, elige sus platos. La elección abarca toda la línea del pedido, aunque
+tenga dos raciones. Los platos sin asignar son para la mesa. El punto de venta los comprueba con las
+alergias de todas las personas que has indicado. Para un plato asignado, comprueba las de esa persona.
 
-Los siguientes envíos ofrecen los platos nuevos para asignarlos. Un plato que ya has enviado en
-espera no vuelve a ofrecerse solo porque lo envíes a preparar más tarde. Para editar la respuesta,
-toca **Cambiar** junto a ella o toca el nombre de la mesa y elige **Alergias**. El editor completo
-incluye los platos ya enviados. Ahí puedes editar o eliminar una persona. Al eliminar la última,
-la respuesta sigue siendo Alergias hasta que la cambies.
+En **Alerta de alergia** aparecen los platos cuyos ingredientes o extras coinciden con esas alergias.
+Elige **Atrás** para revisar tus elecciones o **Enviar de todos modos** para confirmar el pedido.
+Comprueba los ingredientes por tu cuenta si un plato o un extra figura como **Sin revisar**.
+
+Los siguientes envíos muestran los platos nuevos. Pulsa **Atrás** junto al encabezado de la primera
+persona para revisar las alergias guardadas. Para editar la respuesta desde la mesa, toca **Cambiar**
+junto a ella o toca el nombre de la mesa y elige **Alergias**. Elige a una persona para cambiar sus datos
+y sus platos, incluidos los que ya has enviado. También puedes eliminar a una persona. Al eliminar
+la última, la respuesta sigue siendo **Alergias** hasta que la cambies.
 
 Al pasar una cuenta del mostrador a una mesa, también se comprueba la respuesta de esa mesa y se
 ofrecen los platos que llegan. Cancelar deja la cuenta donde está. Si la mesa cambia mientras

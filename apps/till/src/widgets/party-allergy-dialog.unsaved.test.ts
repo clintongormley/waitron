@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from "lit";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LeaveController, type WtDialog } from "@waitron/ui";
+import { LeaveController } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import { mountWidget, cleanupWidgets } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -70,13 +70,16 @@ it.each(["Escape", "Back"])(
     const cancel = vi.fn();
     el.addEventListener("allergy-cancel", cancel);
     if (action === "Escape") await userEvent.keyboard("{Escape}");
-    else await page.getByRole("button", { name: "Back", exact: true }).click();
+    else {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+    }
     await choice(app, "keep");
+    if (action === "Back") await page.getByRole("button", { name: "Edit", exact: true }).click();
     expect(el.shadowRoot!.querySelector("wt-input")!.value).toBe("Changed guest");
     expect(cancel).not.toHaveBeenCalled();
-    const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
     const closed = new Promise<void>((resolve) =>
-      dialog.addEventListener("wt-close", () => resolve(), { once: true }),
+      el.addEventListener("allergy-cancel", () => resolve(), { once: true }),
     );
     await userEvent.keyboard("{Escape}");
     await choice(app, "discard");
@@ -102,9 +105,7 @@ it("enclosing navigation sees the child draft and Keep preserves it", async () =
 });
 it("a refused write stays dirty; confirmation commits before refresh and leaves quietly", async () => {
   const { app, el } = await mount();
-  await userEvent.click(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!),
-  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(app.results).toHaveLength(1);
   expect(app.leave.coordinator.isDirty([app.screen])).toBe(true);
   el.refusal = "Try again";
@@ -125,9 +126,7 @@ it("a refused write stays dirty; confirmation commits before refresh and leaves 
 });
 it("late success cannot commit edits made after submission", async () => {
   const { app, el } = await mount();
-  await userEvent.click(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!),
-  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const field = el.shadowRoot!.querySelector("wt-input")!;
   await userEvent.fill(
     page.elementLocator(field.shadowRoot!.querySelector("input")!),

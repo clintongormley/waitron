@@ -1,6 +1,7 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   MediaQueryController,
   allergenGridStyles,
@@ -21,23 +22,29 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { allergenKinds, type Kind, allergenLabel, allergenName } from "@waitron/shared";
+import { allergenKinds, type Kind, allergenName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-textarea.js";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-top-bar.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
-import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
-import "@waitron/ui/src/components/wt-dish-facts.js";
+import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { dishAllergyClash } from "../state/party-allergy.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
-import { quantityText } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
 import { GuestAllergenGrid } from "./guest-allergen-grid.js";
+import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
+import {
+  allergenList,
+  allergyAlert,
+  allergyDishChoice,
+  allergyStepStyles,
+} from "./party-allergy-steps.js";
 
 export interface AllergyConfirmDetail {
   scopeKey: string;
@@ -88,87 +95,19 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 export class TillPartyAllergyDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #allergens = new GuestAllergenGrid(this);
+  readonly #place = new OrderColumnPlace(this);
   static override styles = [
     baseStyles,
     fieldStyles,
-    formMessageStyles,
     togglePillStyles,
     allergenGridStyles,
-
-    css`
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      .content {
-        display: grid;
-        gap: var(--wt-space-4);
-        width: var(--wt-form-max-width);
-        max-width: 100%;
-      }
-      wt-full-screen-panel .content {
-        margin: var(--wt-space-4);
-        max-width: calc(100% - 2 * var(--wt-space-4));
-      }
-      .form-message {
-        padding-inline: var(--wt-space-4);
-      }
-      .content[tabindex="-1"]:focus {
-        outline: none;
-      }
-      .guest,
-      .dish {
-        display: grid;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      label {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-height: var(--wt-tap-min);
-        cursor: pointer;
-      }
-      input[type="checkbox"] {
-        accent-color: var(--wt-color-primary);
-        flex-shrink: 0;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      [data-clash] {
-        color: var(--wt-color-danger);
-      }
-      .clash {
-        border-color: var(--wt-color-danger);
-      }
-      [data-extra] {
-        padding-inline-start: var(--wt-space-3);
-      }
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
-      .guest h3 {
-        margin: 0;
-        font-size: var(--wt-font-size-md);
-      }
-      p {
-        margin: 0;
-      }
-    `,
+    allergyStepStyles,
   ];
   @property({ attribute: false }) view!:
     AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
   @property({ attribute: false }) staged?: AllergyPatch;
   @property() mode: "send" | "edit" | "check" = "send";
   @property() backLabel = "";
-  @property({ attribute: false }) panelInset = 0;
   @property() scopeKey = "";
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
@@ -176,10 +115,11 @@ export class TillPartyAllergyDialog extends LitElement {
   @property() refusal = "";
   @property({ attribute: false }) fieldRefusal: AllergyFieldRefusal | null = null;
   @state() private draft: Draft = { answer: null, guests: [], ticks: {} };
-  @state() private page: "question" | "guests" | "ticks" | "editor" = "question";
+  @state() private page: "question" | "guests" | "ticks" | "editor" | "alert" = "question";
   @state() private active = true;
   @state() private attempted = false;
   @state() private editingGuest: number | null = null;
+  @state() private dishGuest = 0;
   @state() private confirmation:
     { kind: "delete"; index: number; opener: HTMLElement } | { kind: "none" } | null = null;
   #opening?: { key: string; partyId: string | null; revision: number | null };
@@ -219,7 +159,7 @@ export class TillPartyAllergyDialog extends LitElement {
       else {
         this.#handledFieldRefusal = this.fieldRefusal;
         this.editingGuest = this.fieldRefusal.guestIndex;
-        this.page = this.mode === "edit" ? "editor" : "guests";
+        this.page = "guests";
       }
     }
   }
@@ -245,6 +185,7 @@ export class TillPartyAllergyDialog extends LitElement {
     this.#opening!.revision = snapshot?.revision ?? null;
     this.#baseline = clone(this.draft);
     this.#scope?.commit(this.#baseline);
+    this.dishGuest = 0;
     this.page =
       this.mode === "edit" ? "editor" : this.draft.answer === "allergies" ? "ticks" : "question";
   }
@@ -297,12 +238,14 @@ export class TillPartyAllergyDialog extends LitElement {
     super.disconnectedCallback();
   }
   override async firstUpdated(): Promise<void> {
-    const dialog = this.shadowRoot!.querySelector<WtDialog>("wt-dialog");
+    const dialog =
+      this.shadowRoot!.querySelector("wt-step-sheet") ??
+      this.shadowRoot!.querySelector("wt-dialog");
     await dialog?.updateComplete;
     await this.#focusPage(true);
   }
   override updated(changed: PropertyValues): void {
-    if (changed.has("page") || changed.has("editingGuest"))
+    if (changed.has("page") || changed.has("editingGuest") || changed.has("dishGuest"))
       void this.#focusPage(changed.has("scopeKey"));
     if (changed.has("fieldRefusal") && this.fieldRefusal) void focusFirstInvalid(this.shadowRoot!);
   }
@@ -312,12 +255,12 @@ export class TillPartyAllergyDialog extends LitElement {
     const index = this.editingGuest;
     const target = this.shadowRoot!.querySelector<HTMLElement>(
       page === "ticks"
-        ? "[data-tick], [data-primary]"
+        ? "[data-tick]:not([disabled]), [data-primary]"
         : page === "question"
           ? "[data-none]"
           : index !== null
             ? `[data-guest="${index}"] wt-input`
-            : page === "editor" && opening
+            : (page === "editor" && opening) || page === "alert"
               ? ".content"
               : "wt-input, [data-edit], [data-none]",
     );
@@ -339,13 +282,10 @@ export class TillPartyAllergyDialog extends LitElement {
     this.#scope?.commit(this.#submitted);
     this.#submitted = undefined;
   }
-  /** Close the mounted modal so the browser can return focus to its opener. */
   async closeSaved(scopeKey: string): Promise<void> {
     if (!this.active || scopeKey !== this.#opening?.key) return;
     this.commitConfirmed(scopeKey);
-    const dialog = this.renderRoot.querySelector("wt-dialog");
-    dialog?.closeAfter("saved");
-    await dialog?.updateComplete;
+    await this.#close(false);
   }
   reviewLatest(scopeKey: string, view: PartyAllergyRead | AllergyMoveRead): void {
     if (!this.active || scopeKey !== this.#opening?.key || view.partyId !== this.view.partyId)
@@ -353,6 +293,7 @@ export class TillPartyAllergyDialog extends LitElement {
     const local = clone(this.draft);
     const baseline = clone(this.#baseline);
     const previousPage = this.page;
+    const previousDishGuest = this.dishGuest;
     this.view = view;
     this.#submitted = undefined;
     this.#load();
@@ -411,9 +352,14 @@ export class TillPartyAllergyDialog extends LitElement {
           ? Object.fromEntries(Object.keys(ticks).map((key) => [key, null]))
           : ticks,
     };
-    this.page = previousPage;
+    this.page = previousPage === "alert" ? "ticks" : previousPage;
     const editingIndex = editingKey === null ? -1 : keys.indexOf(editingKey);
     this.editingGuest = editingIndex < 0 ? null : editingIndex;
+    const dishGuest = local.guests[previousDishGuest];
+    const dishIndex = dishGuest ? keys.indexOf(guestKey(dishGuest, previousDishGuest)) : -1;
+    this.dishGuest = Math.max(0, dishIndex);
+    if (this.page === "guests" && this.editingGuest === null)
+      this.page = this.mode === "edit" ? "editor" : guests.length ? "ticks" : "question";
     this.busy = false;
     this.refusal = t("allergy.stale");
     this.#scope?.changed();
@@ -523,7 +469,10 @@ export class TillPartyAllergyDialog extends LitElement {
       for (const [k, v] of Object.entries(d.ticks))
         d.ticks[k] = v === index ? null : v !== null && v > index ? v - 1 : v;
     });
-    this.editingGuest = null;
+    this.editingGuest =
+      this.mode === "edit" || !this.draft.guests.length
+        ? null
+        : Math.min(index, this.draft.guests.length - 1);
     this.fieldRefusal = null;
   }
   #confirm(): void {
@@ -572,6 +521,17 @@ export class TillPartyAllergyDialog extends LitElement {
   #dishes(): AllergyDish[] {
     return this.view.dishes.filter((d) => this.mode === "edit" || !d.offeredBefore);
   }
+  get #continuesToDishes(): boolean {
+    return this.page === "guests" && this.draft.guests.length > 0 && this.#dishes().length > 0;
+  }
+  #clashes() {
+    return this.#dishes().flatMap((dish) => {
+      const owner = this.draft.guests[this.draft.ticks[lineKey(dish.line)] ?? -1];
+      // The nested Counter preview still includes previously sent, unassigned dishes.
+      if (this.mode === "check" && !owner) return [];
+      return dishAllergyClash(dish, this.draft.guests, owner);
+    });
+  }
   #patch(): AllergyPatch {
     const draft = normalized(this.draft);
     const baseline = normalized(this.#baseline);
@@ -597,24 +557,28 @@ export class TillPartyAllergyDialog extends LitElement {
       this.busy ||
       this.confirmation ||
       this.draft.answer === null ||
-      (this.mode === "edit" && saveActionState(this.#scope).unchanged)
+      (this.mode === "edit" && !this.#continuesToDishes && saveActionState(this.#scope).unchanged)
     )
       return;
     this.attempted = true;
     this.refusal = "";
     this.fieldRefusal = null;
-    if (this.#invalid()) {
-      this.editingGuest = this.draft.guests.findIndex((_, i) =>
-        Object.values(this.#errors(i)).some(Boolean),
-      );
-      await this.updateComplete;
-      await focusFirstInvalid(this.shadowRoot!);
-      return;
-    }
-    if (this.page === "guests" && this.mode !== "edit") {
+    if (await this.#focusInvalid()) return;
+    if (this.#continuesToDishes) {
+      this.dishGuest = this.mode === "edit" ? (this.editingGuest ?? 0) : 0;
       this.page = "ticks";
       this.attempted = false;
       return;
+    }
+    if (this.page === "ticks" && this.mode !== "edit") {
+      if (this.dishGuest + 1 < this.draft.guests.length) {
+        this.dishGuest++;
+        return;
+      }
+      if (this.#clashes().length) {
+        this.page = "alert";
+        return;
+      }
     }
     this.#submitted = clone(this.draft);
     this.dispatchEvent(
@@ -629,13 +593,53 @@ export class TillPartyAllergyDialog extends LitElement {
       }),
     );
   }
+  async #focusInvalid(): Promise<boolean> {
+    const index = this.draft.guests.findIndex((_, i) =>
+      Object.values(this.#errors(i)).some(Boolean),
+    );
+    if (index < 0) return false;
+    this.page = "guests";
+    this.editingGuest = index;
+    this.attempted = true;
+    await this.updateComplete;
+    await focusFirstInvalid(this.shadowRoot!);
+    return true;
+  }
+  #back(): void {
+    if (this.page === "alert") this.page = "ticks";
+    else if (this.page === "ticks" && this.mode !== "edit" && this.dishGuest > 0) this.dishGuest--;
+    else if (this.page === "ticks") {
+      this.editingGuest = this.mode === "edit" ? this.dishGuest : this.draft.guests.length - 1;
+      this.page = "guests";
+    } else if (this.mode === "edit" && this.page === "guests") {
+      this.page = "editor";
+      this.editingGuest = null;
+    } else if (this.page === "guests" && this.editingGuest !== null && this.editingGuest > 0)
+      this.editingGuest--;
+    else if (this.page === "guests" && this.mode === "send") this.page = "question";
+    else void this.#dismiss("navigation");
+  }
   #closed(event: Event): void {
     event.stopPropagation();
-    if (event.target !== event.currentTarget || !this.active || !this.isConnected) return;
+    if (event.target === event.currentTarget) void this.#close(true);
+  }
+  async #dismiss(reason: WtStepSheetDismissReason | "cancel"): Promise<void> {
+    const leaveReason = reason === "swipe" ? "backdrop" : reason === "close" ? "cancel" : reason;
+    if (await this.#beforeClose(leaveReason)) await this.#close(true);
+  }
+  async #close(cancelled: boolean): Promise<void> {
+    if (!this.active || !this.isConnected) return;
+    const key = this.#opening?.key;
+    const sheet = this.renderRoot.querySelector("wt-step-sheet");
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#submitted = undefined;
+    if (sheet) {
+      await this.updateComplete;
+      await sheet.updateComplete;
+    }
+    if (!cancelled || !this.isConnected || key !== this.#opening?.key) return;
     this.dispatchEvent(
       new CustomEvent("allergy-cancel", {
         detail: { scopeKey: this.#opening?.key },
@@ -645,306 +649,333 @@ export class TillPartyAllergyDialog extends LitElement {
     );
   }
   #guest(guest: AllergyGuestInput, index: number) {
-    const editing = this.page === "guests" || this.editingGuest === index;
     const errors = {
       who: this.#error(index, "who"),
       allergens: this.#error(index, "allergens"),
       note: this.#error(index, "note"),
     };
     return html`<section class="guest" data-guest=${index}>
-      <h3>${guest.who || t("allergy.who")}</h3>
+      <wt-input
+        name=${`guest-${index}-who`}
+        autocomplete="off"
+        required
+        .label=${t("allergy.who")}
+        .value=${live(guest.who)}
+        .error=${errors.who}
+        ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          e.stopPropagation();
+          this.#field(index, "who", e.detail.value);
+        }}
+      ></wt-input>
+      <fieldset
+        class="allergen-fieldset"
+        tabindex="-1"
+        ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
+        aria-invalid=${errors.allergens ? "true" : "false"}
+        aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
+      >
+        <legend>${t("allergy.allergic_to")} *</legend>
+        <div class="allergen-grid" ?data-single-column=${this.#allergens.columns === 1}>
+          ${this.#allergens.choices(
+            guest,
+            index,
+            (code, pressed) => this.#toggleCode(index, code, pressed),
+            (code, kind, pressed) => this.#toggleKind(index, code, kind, pressed),
+          )}
+        </div>
+        ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
+      </fieldset>
+      <wt-textarea
+        name=${`guest-${index}-note`}
+        autocomplete="off"
+        .label=${t("allergy.note")}
+        .value=${live(guest.note ?? "")}
+        .error=${errors.note}
+        ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          e.stopPropagation();
+          this.#field(index, "note", e.detail.value);
+        }}
+      ></wt-textarea>
       ${
-        editing
-          ? html`
-              <wt-input
-                name=${`guest-${index}-who`}
-                autocomplete="off"
-                required
-                .label=${t("allergy.who")}
-                .value=${live(guest.who)}
-                .error=${errors.who}
-                ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                  e.stopPropagation();
-                  this.#field(index, "who", e.detail.value);
-                }}
-              ></wt-input>
-              <fieldset
-                class="allergen-fieldset"
-                tabindex="-1"
-                ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-                aria-invalid=${errors.allergens ? "true" : "false"}
-                aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
-              >
-                <legend>${t("allergy.allergic_to")} *</legend>
-                <div class="allergen-grid" ?data-single-column=${this.#allergens.columns === 1}>
-                  ${this.#allergens.choices(
-                    guest,
-                    index,
-                    (code, pressed) => this.#toggleCode(index, code, pressed),
-                    (code, kind, pressed) => this.#toggleKind(index, code, kind, pressed),
-                  )}
-                </div>
-                ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
-              </fieldset>
-              <wt-textarea
-                name=${`guest-${index}-note`}
-                autocomplete="off"
-                .label=${t("allergy.note")}
-                .value=${live(guest.note ?? "")}
-                .error=${errors.note}
-                ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                  e.stopPropagation();
-                  this.#field(index, "note", e.detail.value);
-                }}
-              ></wt-textarea>
-            `
-          : html`<p>
-                ${Object.entries(guest.allergens)
-                  .map(([code, v]) => allergenLabel(code, v, currentLocale()))
-                  .join(", ")}
-              </p>
-              ${guest.note ? html`<p>${guest.note}</p>` : nothing}`
+        this.mode !== "edit" && this.draft.guests.length > 1
+          ? this.#deleteButton(index, this.busy || this.retryOnly || this.confirmation !== null)
+          : nothing
       }
-      <div class="actions">
-        ${
-          this.mode === "edit"
-            ? html`<wt-button
-                data-edit=${index}
-                variant="secondary"
-                ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-                @click=${() => {
-                  this.editingGuest = index;
-                }}
-                >${t("allergy.edit")}</wt-button
-              >`
-            : nothing
-        }<wt-button
-          data-delete=${index}
-          variant="danger"
-          ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-          @click=${(event: Event) => this.#delete(index, event.currentTarget as HTMLElement)}
-          >${t("allergy.delete")}</wt-button
-        >
-      </div>
     </section>`;
   }
-  #facts(allergens: AllergyDish["allergens"]) {
-    if (allergens === null) return html`<span class="muted">${t("allergy.unknown")}</span>`;
-    if (!Object.keys(allergens).length) return nothing;
-    return html`<wt-dish-facts
-      .nutrition=${{
-        allergens,
-        diets: [],
-        locale: currentLocale(),
-        contains: t("allergens.contains"),
-        dietary: t("product_info.dietary"),
-      }}
-    ></wt-dish-facts>`;
+  #deleteButton(index: number, disabled: boolean) {
+    return html`<wt-button
+      data-delete=${index}
+      variant="danger"
+      ?disabled=${disabled}
+      @click=${(event: Event) => this.#delete(index, event.currentTarget as HTMLElement)}
+      >${t("allergy.delete")}</wt-button
+    >`;
   }
-
-  #dish(dish: AllergyDish, index: number) {
-    const assigned = this.draft.ticks[lineKey(dish.line)] ?? null;
-    const guest = assigned === null ? undefined : this.draft.guests[assigned];
-    const served = allergensWithExtras(dish.allergens, dish.extras);
-    const codes = guest ? allergyClashes(served, guest.allergens) : [];
-    return html`<section data-dish=${index} class=${codes.length ? "dish clash" : "dish"}>
-      <p>
-        <strong>${quantityText(dish.quantity)} × ${dish.name}</strong>
-        ${this.#facts(dish.allergens)}
-      </p>
-      ${dish.sentAt ? html`<p class="muted" data-sent>${t("allergy.sent").replace("{time}", () => clockTime(Date.parse(dish.sentAt!)))}</p>` : nothing}
-      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${this.#facts(extra.allergens)}</p>`)}
-      ${this.draft.guests.map(
-        (g, i) =>
-          html`<label
-            ><input
-              type="checkbox"
-              name=${`dish-${index}-guest-${i}`}
-              data-tick=${`${i}:${index}`}
-              .checked=${live(assigned === i)}
-              ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-              @change=${(e: Event) => {
-                e.stopPropagation();
-                const checked = (e.target as HTMLInputElement).checked;
-                this.#change((d) => {
-                  d.ticks[lineKey(dish.line)] = checked ? i : null;
-                });
+  #guestList(disabled: boolean) {
+    return this.draft.guests.map(
+      (guest, index) => html`
+        <section>
+          <p class="muted">${this.#guestLine(guest)}</p>
+          <div class="actions">
+            <wt-button
+              data-edit=${index}
+              variant="link"
+              ?disabled=${disabled}
+              @click=${() => {
+                this.editingGuest = index;
+                this.page = "guests";
               }}
-            />${t("allergy.eats").replace("{who}", () => g.who)}</label
-          >`,
-      )}
-      ${codes.length ? html`<p data-clash>${t("allergy.contains").replace(/\{allergens\}|\{who\}/g, (key) => (key === "{who}" ? guest!.who : codes.map((code) => allergenLabel(code, served[code]!, currentLocale()).replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale()))).join(", ")))}</p>` : nothing}
-    </section>`;
+              >${t("allergy.edit")}</wt-button
+            >
+            ${this.#deleteButton(index, disabled)}
+          </div>
+        </section>
+      `,
+    );
   }
-  override render() {
-    if (!this.view || !this.active) return nothing;
-    const save = saveActionState(this.#scope);
-    const clash = this.#dishes().some((d) => {
-      const guest = this.draft.guests[this.draft.ticks[lineKey(d.line)] ?? -1];
-      return (
-        guest &&
-        allergyClashes(allergensWithExtras(d.allergens, d.extras), guest.allergens).length > 0
+  #guestLine(guest: AllergyGuestInput) {
+    return fill(t("allergy.guest_line"), { who: guest.who, list: allergenList(guest.allergens) });
+  }
+  #dishChoices(disabled: boolean) {
+    return this.#dishes().map((dish, index) => {
+      const key = lineKey(dish.line);
+      const assigned = this.draft.ticks[key];
+      const selected = assigned === this.dishGuest;
+      const owner = this.draft.guests[assigned ?? -1];
+      const takenBy = selected ? undefined : owner;
+      const canChoose = this.draft.guests[this.dishGuest] !== undefined && !takenBy;
+      return allergyDishChoice(
+        dish,
+        index,
+        this.dishGuest,
+        selected,
+        takenBy,
+        disabled || !canChoose,
+        () => {
+          if (!canChoose) return;
+          this.#change((draft) => {
+            draft.ticks[key] = selected ? null : this.dishGuest;
+          });
+        },
+        this.mode === "edit" ? owner : undefined,
       );
     });
-    const disabled = this.busy || this.retryOnly || this.confirmation !== null;
+  }
+  override render() {
+    if (!this.view || (!this.active && this.mode === "check")) return nothing;
     const editing = this.mode === "edit";
-    const title = this.page === "question" ? t("allergy.question") : t("allergy.title");
-    const primaryLabel = editing
-      ? t("allergy.save")
-      : this.page === "guests"
+    const checking = this.mode === "check";
+    const disabled = this.busy || this.retryOnly || this.confirmation !== null;
+    const save = saveActionState(this.#scope);
+    const question = this.page === "question";
+    const guests = this.page === "guests";
+    const alert = this.page === "alert";
+    const picking = this.page === "ticks";
+    const hasNext = picking && !editing && this.dishGuest + 1 < this.draft.guests.length;
+    const guest = this.draft.guests[this.editingGuest ?? -1];
+    const dishGuest = this.draft.guests[this.dishGuest];
+    const title = question
+      ? t("allergy.question")
+      : alert
+        ? t("allergy.alert")
+        : picking && dishGuest
+          ? fill(t("allergy.whose"), { who: dishGuest.who })
+          : t("allergy.title");
+    const back = guests
+      ? !checking || (this.editingGuest ?? 0) > 0
+      : picking &&
+        (!checking || this.dishGuest > 0 || (!this.#baseline.guests.length && !this.staged));
+    const backLabel = back
+      ? t("allergy.back")
+      : this.page === "editor"
+        ? this.backLabel || t("action.back")
+        : "";
+    const saving = editing && !this.#continuesToDishes;
+    const primaryLabel =
+      this.#continuesToDishes || hasNext
         ? t("allergy.next")
-        : this.mode === "check"
-          ? t(clash ? "allergy.continue_anyway" : "bill_pay.continue")
-          : t(clash ? "allergy.anyway" : "allergy.send");
-    const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${primaryLabel}</wt-button>` : nothing}`;
-    const content = html`<div
-      class="content"
-      tabindex=${editing ? "-1" : nothing}
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-primary]"))}
-    >
-      ${this.#allergens.measure()}
-      ${
-        this.page === "question"
-          ? html`<div class="actions" data-refusal-steps>
-              <wt-button
-                data-none
-                ?disabled=${this.busy || this.confirmation !== null}
-                @click=${() => this.#none()}
-                >${t("allergy.none")}</wt-button
-              ><wt-button
-                data-allergies
-                ?disabled=${disabled}
-                @click=${() => {
-                  this.#add();
-                  this.page = this.mode === "edit" ? "editor" : "guests";
-                }}
-                >${t("allergy.title")}</wt-button
-              >
-            </div>`
-          : html`
-              ${
-                this.page !== "ticks"
-                  ? html`${this.draft.guests.map((g, i) => this.#guest(g, i))}${!this.draft.guests.length ? html`<p>${t("allergy.empty")}</p>` : nothing}
-                      <div class="actions">
-                        <wt-button
-                          data-add
-                          variant="secondary"
-                          ?disabled=${disabled}
-                          @click=${() => this.#add()}
-                          >${t("allergy.another")}</wt-button
-                        ><wt-button
-                          data-none
-                          variant="secondary"
-                          ?disabled=${disabled}
-                          @click=${() => this.#none()}
-                          >${t(this.mode === "check" ? "allergy.no" : "allergy.none")}</wt-button
-                        >
-                      </div>`
-                  : nothing
-              }
-              ${this.page === "ticks" || this.page === "editor" ? this.#dishes().map((d, i) => this.#dish(d, i)) : nothing}
-            `
-      }
-      ${
-        editing
-          ? nothing
-          : html`<wt-form-actions
-              ?stacked=${this.#phone.matches && this.page === "ticks" && (clash || this.mode !== "check" || !this.view.snapshot?.answer)}
-              .error=${this.refusal}
-            >
-              <wt-button
-                slot="cancel"
-                data-cancel
-                variant="secondary"
-                ?disabled=${disabled}
-                @click=${() => void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel")}
-                >${t("action.cancel")}</wt-button
-              >
-              ${
-                this.page === "ticks" && !(this.mode === "check" && this.view.snapshot?.answer)
-                  ? html`<wt-button
-                      slot="secondary"
-                      data-back
-                      variant="secondary"
-                      ?disabled=${disabled}
-                      @click=${() => {
-                        this.page = "guests";
-                      }}
-                      >${t("allergy.back")}</wt-button
-                    >`
-                  : nothing
-              }
-              ${primary}
-            </wt-form-actions>`
-      }
-    </div>`;
-    return html`<wt-dialog
-        ${trackDialog()}
-        .open=${this.active}
-        ?full-screen=${editing}
-        .panelInset=${this.panelInset}
-        .ariaLabel=${editing ? title : null}
-        .heading=${editing ? "" : title}
-        .beforeClose=${this.#beforeClose}
-        @wt-close=${(e: Event) => this.#closed(e)}
+        : editing
+          ? t("allergy.save")
+          : checking
+            ? t(alert ? "allergy.continue_anyway" : "bill_pay.continue")
+            : t(alert ? "allergy.anyway" : "allergy.send");
+    const cancel = () => {
+      if (checking)
+        void this.renderRoot.querySelector<WtDialog>("wt-dialog")?.requestClose("cancel");
+      else void this.#dismiss("cancel");
+    };
+    const add = async () => {
+      if (guest && (await this.#focusInvalid())) return;
+      this.#add();
+      this.attempted = false;
+      this.page = "guests";
+    };
+    const guestActions = html`<div class="actions">
+      <wt-button data-add variant="link" ?disabled=${disabled} @click=${add}
+        >+ ${t("allergy.another")}</wt-button
       >
-        ${
-          editing
-            ? html`<wt-full-screen-panel body-label=${title}>
-                <wt-top-bar
-                  slot="header"
-                  .heading=${title}
-                  .backLabel=${this.backLabel || t("action.back")}
-                  .backDisabled=${disabled}
-                  @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
-                ></wt-top-bar>
-                ${content}
-                <div slot="footer">
-                  ${formMessage(this.refusal)}
-                  <wt-foot-button-bar>${primary}</wt-foot-button-bar>
-                </div>
-              </wt-full-screen-panel>`
-            : content
-        }
-      </wt-dialog>
       ${
-        this.confirmation?.kind === "delete"
-          ? this.#deleteQuestion(this.confirmation.index, this.confirmation.opener)
-          : nothing
-      }
-      ${
-        this.confirmation?.kind === "none"
-          ? html`<wt-dialog
-              ${trackDialog()}
-              .open=${true}
-              .heading=${t("allergy.none_title")}
-              @wt-close=${(e: Event) => {
-                e.stopPropagation();
-                if (e.target === e.currentTarget) this.confirmation = null;
-              }}
-              ><p>${t("allergy.none_message")}</p>
-              <wt-form-actions
-                ><wt-button
-                  slot="cancel"
-                  data-confirm-cancel
-                  variant="secondary"
-                  @click=${() => {
-                    this.confirmation = null;
-                  }}
-                  >${t("action.cancel")}</wt-button
-                ><wt-button
-                  data-confirm-delete
-                  variant="danger"
-                  ?disabled=${this.busy}
-                  @click=${() => this.#confirm()}
-                  >${t("allergy.none")}</wt-button
-                ></wt-form-actions
-              ></wt-dialog
+        this.page === "editor" || !guest
+          ? html`<wt-button data-none variant="link" ?disabled=${disabled} @click=${this.#none}
+              >${t(checking ? "allergy.no" : "allergy.none")}</wt-button
             >`
           : nothing
-      }`;
+      }
+    </div>`;
+    const content = html`<div
+      class="content"
+      tabindex=${editing || alert ? "-1" : nothing}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-primary]"))}
+    >
+      ${
+        question
+          ? html`<div class="answers" data-refusal-steps>
+              <wt-choice-tile
+                data-none
+                size="large"
+                check-position="none"
+                data-sheet-start
+                .label=${t("allergy.none")}
+                ?disabled=${this.busy || this.confirmation !== null}
+                @click=${this.#none}
+              ></wt-choice-tile>
+              <wt-choice-tile
+                data-allergies
+                size="large"
+                check-position="none"
+                .label=${t("allergy.title")}
+                ?disabled=${disabled}
+                @click=${() => {
+                  if (this.draft.guests.length) {
+                    this.editingGuest = 0;
+                    this.page = "guests";
+                  } else void add();
+                }}
+              ></wt-choice-tile>
+            </div>`
+          : nothing
+      }
+      ${this.page === "editor" ? html`${this.draft.guests.length ? this.#guestList(disabled) : html`<p>${t("allergy.empty")}</p>`}${guestActions}` : nothing}
+      ${
+        guests
+          ? html`
+              ${this.draft.guests.map((entry, index) =>
+                index !== this.editingGuest && entry.who
+                  ? html`<p class="muted">${this.#guestLine(entry)}</p>`
+                  : nothing,
+              )}
+              ${guest ? html`${this.#allergens.measure()}${this.#guest(guest, this.editingGuest!)}` : nothing}
+              ${guestActions}
+            `
+          : nothing
+      }
+      ${picking ? this.#dishChoices(disabled) : nothing}
+      ${alert ? allergyAlert(this.#clashes()) : nothing}
+    </div>`;
+    const cancelButton = html`<wt-button
+      slot=${checking ? "cancel" : question ? "link" : nothing}
+      data-cancel
+      variant=${question ? "link" : "secondary"}
+      ?disabled=${disabled}
+      @click=${alert ? this.#back : cancel}
+      ?data-back=${alert}
+      >${t(alert ? "allergy.back" : "action.cancel")}</wt-button
+    >`;
+    const primaryButton = question
+      ? nothing
+      : html`<wt-button
+          data-primary
+          variant=${saving ? save.variant : "primary"}
+          ?disabled=${this.busy || this.confirmation !== null || (saving && save.unchanged) || (this.attempted && this.#invalid())}
+          @click=${() => void this.#submit()}
+          >${primaryLabel}</wt-button
+        >`;
+    const actions = html`<wt-form-actions
+      slot="footer"
+      ?stacked=${checking && this.#phone.matches && (alert || (picking && !this.view.snapshot?.answer))}
+      .error=${this.refusal}
+    >
+      ${
+        checking
+          ? html`${cancelButton}${primaryButton}`
+          : html`<wt-foot-button-bar slot="above" layout="row" ?data-alert=${alert}
+              >${cancelButton}${primaryButton}</wt-foot-button-bar
+            >`
+      }
+    </wt-form-actions>`;
+    const alertHeading = alert
+      ? html`<h2 class="alert-title" slot="heading">${dangerPanelIcon("warning")}${title}</h2>`
+      : nothing;
+    const editor = checking
+      ? html`<wt-dialog
+          ${trackDialog()}
+          .open=${this.active}
+          .heading=${title}
+          .backLabel=${backLabel}
+          .backDisabled=${disabled}
+          .beforeClose=${this.#beforeClose}
+          @wt-dialog-back=${this.#back}
+          @wt-close=${this.#closed}
+          >${content}${actions}</wt-dialog
+        >`
+      : html`<wt-step-sheet
+          ${trackDialog()}
+          modal
+          heading-back
+          .open=${this.active}
+          .busy=${this.busy}
+          .heading=${alert ? "" : title}
+          .ariaLabel=${title}
+          .backLabel=${backLabel}
+          .backDisabled=${disabled}
+          style=${styleMap(this.#place.style)}
+          @wt-step-sheet-back=${this.#back}
+          @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
+            event.stopPropagation();
+            void this.#dismiss(event.detail.reason);
+          }}
+          >${alertHeading}${content}${actions}</wt-step-sheet
+        >`;
+    return html`${editor}
+    ${
+      this.confirmation?.kind === "delete"
+        ? this.#deleteQuestion(this.confirmation.index, this.confirmation.opener)
+        : nothing
+    }
+    ${
+      this.confirmation?.kind === "none"
+        ? html`<wt-dialog
+            ${trackDialog()}
+            .open=${true}
+            .heading=${t("allergy.none_title")}
+            @wt-close=${(e: Event) => {
+              e.stopPropagation();
+              if (e.target === e.currentTarget) this.confirmation = null;
+            }}
+            ><p>${t("allergy.none_message")}</p>
+            <wt-form-actions
+              ><wt-button
+                slot="cancel"
+                data-confirm-cancel
+                variant="secondary"
+                @click=${() => {
+                  this.confirmation = null;
+                }}
+                >${t("action.cancel")}</wt-button
+              ><wt-button
+                data-confirm-delete
+                variant="danger"
+                ?disabled=${this.busy}
+                @click=${() => this.#confirm()}
+                >${t("allergy.none")}</wt-button
+              ></wt-form-actions
+            ></wt-dialog
+          >`
+        : nothing
+    }`;
   }
 }
 declare global {

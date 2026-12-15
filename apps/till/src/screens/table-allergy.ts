@@ -44,6 +44,7 @@ interface TableAllergyDialogState {
   command?: { fingerprint: string; value: AllergyCommand };
   review?: () => Promise<PartyAllergyRead>;
   needsReview?: boolean;
+  returnFocus?: () => void;
   current: () => boolean;
   resolve: (result: AllergySendResult) => void;
 }
@@ -253,7 +254,7 @@ export class TableAllergy {
     }
   }
 
-  async edit(): Promise<void> {
+  async edit(returnFocus?: () => void): Promise<void> {
     const read = this.#allergyRead;
     if (!read?.current() || this.allergyDialog) return;
     const generation = ++this.#allergyGeneration;
@@ -269,6 +270,7 @@ export class TableAllergy {
         view: this.tableAllergyView!,
         mode: "edit",
         busy: false,
+        returnFocus,
         current,
         resolve() {},
         review: async () => {
@@ -314,7 +316,8 @@ export class TableAllergy {
       if (!open.current() || this.allergyDialog?.key !== open.key) return;
       await this.host.renderRoot.querySelector("till-party-allergy-dialog")?.closeSaved(open.key);
       if (!open.current() || this.allergyDialog?.key !== open.key) return;
-      this.close(false, open.key);
+      this.close(open.key);
+      open.returnFocus?.();
       this.#acceptTableAllergy(view);
       const party = this.callbacks.orderParty();
       if (party?.id === view.partyId && view.snapshot.revision >= party.revision)
@@ -393,13 +396,9 @@ export class TableAllergy {
     }
   }
 
-  close(confirmed = false, key?: string): void {
+  close(key?: string): void {
     const open = this.allergyDialog;
     if (open === null || (key !== undefined && key !== open.key)) return;
-    if (confirmed)
-      this.host.renderRoot
-        .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-        ?.commitConfirmed(open.key);
     open.resolve({ kind: "cancelled" });
     this.allergyDialog = null;
   }
@@ -500,12 +499,15 @@ export class TableAllergy {
           this.callbacks.resend((attempt) => write(command, attempt), signal, prepared.current),
         );
         if (!prepared.current()) return null;
-        this.close(true, prepared.key);
+        await this.host.renderRoot
+          .querySelector("till-party-allergy-dialog")
+          ?.closeSaved(prepared.key);
+        this.close(prepared.key);
         void this.refresh();
         return { value };
       } catch (error) {
         if (!prepared.current()) {
-          this.close(false, prepared.key);
+          this.close(prepared.key);
           return null;
         }
         const open = this.allergyDialog;
@@ -524,7 +526,7 @@ export class TableAllergy {
               isLateSendManagerRefusal(error) ||
               (lateSend?.override !== undefined && APPROVER_REFUSALS.has(refusal.refused))))
         ) {
-          this.close(false, prepared.key);
+          this.close(prepared.key);
           throw error;
         }
         const asking = sending === undefined ? () => {} : this.holdSend(sending);
@@ -569,7 +571,6 @@ export class TableAllergy {
       .view=${open.view}
       .mode=${open.mode ?? "send"}
       .backLabel=${order?.tableHeading ?? ""}
-      .panelInset=${open.mode === "edit" ? (order?.orderPaneInset ?? 0) : 0}
       .scopeKey=${open.key}
       .busy=${open.busy}
       .refusal=${open.refusal ?? ""}
@@ -588,7 +589,10 @@ export class TableAllergy {
       }}
       @allergy-cancel=${(event: Event) => {
         event.stopPropagation();
-        if (this.allergyDialog === open) this.close();
+        if (this.allergyDialog === open) {
+          this.close();
+          open.returnFocus?.();
+        }
       }}
     ></till-party-allergy-dialog>`;
   }

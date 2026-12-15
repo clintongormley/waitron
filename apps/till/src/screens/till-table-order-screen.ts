@@ -296,8 +296,12 @@ export class TillTableOrderScreen extends LitElement {
         data-allergy-change
         variant="secondary"
         ?disabled=${this.busy || this.groupCommandBusy}
-        @click=${() => {
-          if (!this.busy && !this.groupCommandBusy) this.#dispatch("edit-party-allergy", {});
+        @click=${(event: Event) => {
+          const opener = event.currentTarget as HTMLElement;
+          if (!this.busy && !this.groupCommandBusy)
+            this.#dispatch("edit-party-allergy", {
+              returnFocus: () => focusSheetOverCovered(this.renderRoot as ShadowRoot, opener),
+            });
         }}
         >${t("allergy.change")}</wt-button
       >

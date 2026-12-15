@@ -737,6 +737,9 @@ as "…", is named with `accessible-name`, which its button speaks instead of th
 Set `busy` on a tile waiting on its own press instead of disabling it, so the focus on it is kept:
 its button stays focusable, is announced as busy and unavailable (`aria-busy`, `aria-disabled`),
 and ignores taps, Enter and Space, including a tap or key press begun while busy and ended after.
+Set `round-check` to show a bordered circle in the check's place. The selected tile fills the
+circle and shows its tick. A dish assigned to another guest uses `check-position="none"` and
+names the guest in `hint`.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
@@ -929,7 +932,7 @@ What each element sends, and what its code does not show at a glance:
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
   Set `description-subtitle` when the description is only a day or a board's name: it is then muted
   and sits closer to the heading than to the content. Set `back-label` on a window's second step to
-  draw an icon-only back arrow before the heading, named by the label and not drawn, unlike `wt-top-bar`'s and `wt-step-sheet`'s, with the description lined
+  draw an icon-only back arrow before the heading with the label as its spoken name and the description lined
   up under the heading's text; pressing it sends `wt-dialog-back` — `{}` — and leaves the dialog open, and
   the dialog never opens with focus on it. Set `back-disabled` to disable it, as while a request is
   sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
@@ -1052,6 +1055,9 @@ What each element sends, and what its code does not show at a glance:
   after `heading` in the dialog's name, for a title the page draws in the rows.
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
+  Add `heading-back` with `back-label` to draw the dialog's icon-only Back before the sheet heading.
+  It uses the same `wt-step-sheet-back` event as the sheet's labelled Back. Set `back-disabled`
+  to disable the heading button while leaving the other actions available.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
   `title` attribute draws a browser tooltip. Set `subtitle` for the order sheet’s muted price and
   state line, and put the quantity stepper in `heading-control` beside it. Set

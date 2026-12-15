@@ -144,7 +144,12 @@ it.each([
   if (draft) {
     expect(tableOrder(el)!.orderId).toBe("wo-check");
     const editor = root.querySelector(panel)!;
-    await userEvent.click(panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!));
+    const sheet = editor.shadowRoot!.querySelector("wt-step-sheet");
+    await userEvent.click(
+      sheet
+        ? sheet.shadowRoot!.querySelector<HTMLElement>(".heading-back")!
+        : panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!),
+    );
     await vi.waitFor(() => {
       expect(root.querySelector(panel)).toBeNull();
       const menu = root.querySelector("[data-table-menu]")!;

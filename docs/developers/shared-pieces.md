@@ -38,6 +38,9 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
+For an allergy dish choice, `wt-choice-tile round-check` draws an empty circle or the selected tick.
+Use the existing hint for the name of the guest who already has the dish.
+
 - `fieldStyles` draws the editing line and keyboard focus ring for underlined field components. For
   an existing control without its own `error` property, add `fieldFeedbackStyles` to the host styles and
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
@@ -121,6 +124,8 @@ see [Primitives](design-system.md#primitives).
   column, its wide panel stays below the column's top.
   After you tap an answer, the next step takes focus without drawing a ring. Select **Step sheet** in
   the workbench to see **Why?**.
+  The till allergy sheet uses `heading-back` to put the same icon-only button as `wt-dialog`
+  before its heading.
 - `leavingSheet(content)` draws a till step sheet or menu sheet that its screen takes out of the page
   by drawing `nothing`: the sheet closes at once and stays, inert, until it has slid away. A window
   (`wt-dialog`) it draws stays only when Escape closed it. `heldAsItLeaves(content)`

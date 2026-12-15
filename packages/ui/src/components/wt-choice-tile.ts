@@ -231,6 +231,32 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-primary-text);
       }
 
+      :host([round-check]) [part="check"] {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-field-line);
+        border-radius: var(--wt-radius-full);
+        block-size: var(--wt-font-size-xl);
+      }
+
+      :host([round-check]) button[aria-pressed="true"] [part="check"] {
+        border-color: var(--wt-color-primary);
+        background: var(--wt-color-primary);
+        color: var(--wt-color-on-primary);
+      }
+
+      :host([round-check]) [part="check"] wt-icon {
+        inline-size: var(--wt-font-size-sm);
+        block-size: var(--wt-font-size-sm);
+      }
+
+      @media (forced-colors: active) {
+        :host([round-check]) button[aria-pressed="true"] [part="check"] {
+          border-color: Highlight;
+          background: Highlight;
+          color: HighlightText;
+          forced-color-adjust: none;
+        }
+      }
+
       wt-icon {
         color: inherit;
       }
@@ -258,6 +284,7 @@ export class WtChoiceTile extends LitElement {
    * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
+  @property({ type: Boolean, attribute: "round-check", reflect: true }) roundCheck = false;
   /** Draws a › at a row's end, for a row that opens a further step. Rows only. */
   @property({ type: Boolean, reflect: true }) chevron = false;
   @property({ attribute: "aria-expanded" }) override ariaExpanded: string | null = null;

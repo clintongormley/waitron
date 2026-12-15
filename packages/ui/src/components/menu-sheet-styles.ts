@@ -197,6 +197,35 @@ export const menuSheetBackIconStyles = css`
   color: inherit;
 `;
 
+export const stepSheetHeadingStyles = css`
+  h2 {
+    ${menuSheetHeadingStyles}
+  }
+  :host([action-sheet]) h2 {
+    padding-block-start: var(--wt-menu-sheet-heading-padding-top);
+  }
+  .back:not(.heading-back) {
+    ${menuSheetBackStyles}
+  }
+  .back:not(.heading-back) wt-icon {
+    ${menuSheetBackIconStyles}
+  }
+  .back:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+  .heading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+    padding: var(--wt-space-2) var(--wt-space-5);
+  }
+  .heading-row h2 {
+    margin: 0;
+    padding: 0;
+  }
+`;
+
 /** Inside `@media (forced-colors: active)`, where the sheet's shadow is not drawn. */
 export const menuSheetForcedEdgeStyles = css`
   border-block-start: var(--wt-field-line-width) solid CanvasText;

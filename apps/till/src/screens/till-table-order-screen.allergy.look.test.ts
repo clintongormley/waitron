@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog } from "@waitron/ui";
+import type { WtChoiceTile } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { showView, shownView } from "./till-table-order-screen.test-helpers.js";
@@ -92,23 +92,29 @@ for (const width of [390, 1280])
         await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
         const form = dialog(el)!;
         await form.updateComplete;
-        const native = form.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
-        await native.updateComplete;
-        expect(native.shadowRoot!.querySelector("dialog")!.getAttribute("aria-label")).toBe(
-          t("allergy.title"),
-        );
+        await expect
+          .element(page.getByRole("dialog", { name: t("allergy.title"), exact: true }))
+          .toBeVisible();
         await expect.element(page.getByRole("heading", { name: t("allergy.title") })).toBeVisible();
-        expect(form.shadowRoot!.textContent).toContain("Roast vegetables");
+        form.shadowRoot!.querySelector<HTMLElement>('[data-edit="0"]')!.click();
+        await form.updateComplete;
+        form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!.click();
+        await vi.waitFor(() => {
+          const dish = form.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]');
+          expect(dish?.label).toBe("1 × Roast vegetables");
+          expect(dish!.getBoundingClientRect().width).toBeGreaterThan(0);
+        });
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
         await page.screenshot({
           path: `../../__screenshots__/a669-live-editor/editor-${language}-${theme}-${width}.png`,
         });
         const save = form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!;
         save.scrollIntoView({ block: "nearest" });
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        const box = save.getBoundingClientRect();
-        expect(box.top).toBeGreaterThanOrEqual(0);
-        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        await vi.waitFor(() => {
+          const box = save.getBoundingClientRect();
+          expect(box.top).toBeGreaterThanOrEqual(0);
+          expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        });
         await page.screenshot({
           path: `../../__screenshots__/a669-live-editor/footer-${language}-${theme}-${width}.png`,
         });

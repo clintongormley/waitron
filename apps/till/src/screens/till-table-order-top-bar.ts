@@ -221,7 +221,7 @@ export class TableOrderTopBar {
     switch (action) {
       case "allergy":
         this.options.actionWindow().closeActions();
-        this.options.dispatch("edit-party-allergy", {});
+        this.options.dispatch("edit-party-allergy", { returnFocus: () => this.focusMenuOpener() });
         break;
       case "kitchen-note":
         this.options.actionWindow().closeActions();

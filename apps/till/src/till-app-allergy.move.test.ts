@@ -187,9 +187,7 @@ it.each(["preview", "write"])(
       await userEvent.click(target()!);
       if (stage === "write") {
         await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-        await userEvent.click(
-          dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!,
-        );
+        await confirmMove(dialog(el)!);
       }
     };
     await chooseTarget();
@@ -347,6 +345,15 @@ it("explains what staff can do when the counter order itself has an unsent draft
   expect(write).not.toHaveBeenCalled();
 });
 
+async function confirmMove(form: NonNullable<ReturnType<typeof dialog>>) {
+  const root = form.shadowRoot!;
+  const button = () => root.querySelector<HTMLElement>("[data-primary]")!;
+  const wasAlert = root.querySelector("[data-clash]") !== null;
+  await userEvent.click(button());
+  await form.updateComplete;
+  if (!wasAlert && root.querySelector("[data-clash]")) await userEvent.click(button());
+}
+
 describe("A669 counter move refusal recovery", () => {
   it("shows a repeated guest refusal after correcting and retrying a move", async () => {
     const write = vi.fn().mockRejectedValue({ code: "allergy.invalid", field: "guests.0.who" });
@@ -354,14 +361,14 @@ describe("A669 counter move refusal recovery", () => {
     move();
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     const form = dialog(el)!;
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(form.refusal).toBe(codeMessage("allergy.invalid")));
     const who = form.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-0-who"]')!;
     await who.updateComplete;
     await userEvent.fill(who.shadowRoot!.querySelector("input")!, "Corrected guest");
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await form.updateComplete;
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(form.refusal).toBe(codeMessage("allergy.invalid")));
     await vi.waitFor(() => {
@@ -387,7 +394,7 @@ describe("A669 counter move refusal recovery", () => {
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     const form = dialog(el)!;
     await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(form.busy).toBe(false));
     await vi.waitFor(() =>
       expect(form.shadowRoot!.querySelector('wt-input[name="guest-0-who"]')).not.toBeNull(),
@@ -397,14 +404,14 @@ describe("A669 counter move refusal recovery", () => {
     expect(who.error).not.toBe("");
     await who.updateComplete;
     await userEvent.fill(who.shadowRoot!.querySelector("input")!, "Corrected guest");
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await form.updateComplete;
     el.requestUpdate();
     await el.updateComplete;
     await form.updateComplete;
     expect(form.shadowRoot!.querySelector("[data-tick]")).not.toBeNull();
     expect(write).toHaveBeenCalledOnce();
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(dialog(el)).toBeNull(), { timeout: 5000 });
     expect(write).toHaveBeenCalledTimes(2);
     expect(write.mock.calls[1]![3].submissionId).not.toBe(write.mock.calls[0]![3].submissionId);
@@ -432,7 +439,7 @@ describe("A669 counter move refusal recovery", () => {
     const question = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     move();
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(dialog(el)!);
     await vi.waitFor(() =>
       expect(question()?.shadowRoot?.querySelector("wt-dialog")?.heading).toBe(
         "Terrace closed at 22:00",
@@ -442,7 +449,7 @@ describe("A669 counter move refusal recovery", () => {
       question()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!,
     );
     await vi.waitFor(() => expect(dialog(el)?.retryOnly).toBe(true), { timeout: 5000 });
-    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(dialog(el)!);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
 
     expect(write).toHaveBeenCalledTimes(5);
@@ -461,7 +468,7 @@ describe("A669 counter move refusal recovery", () => {
     const { el, move } = await counter({ moveBill: write }, "allergies");
     move();
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(dialog(el)!);
     await vi.waitFor(() => expect(dialog(el)?.retryOnly).toBe(true), { timeout: 5000 });
     expect(write).toHaveBeenCalledTimes(3);
     const replacement = vi.fn();
@@ -594,7 +601,7 @@ describe("A669 counter-to-table allergy confirmation", () => {
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     const form = dialog(el)!;
     await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(api.moveBill).toHaveBeenCalledOnce());
     expect(api.moveBill!.mock.calls[0]![3]).toEqual({
       submissionId: expect.any(String),
@@ -611,14 +618,14 @@ describe("A669 counter-to-table allergy confirmation", () => {
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     const form = dialog(el)!;
     await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(form.refusal).not.toBe(""), { timeout: 5000 });
     expect(write).toHaveBeenCalledTimes(3);
     const original = structuredClone(write.mock.calls[0]!.slice(0, 4));
     expect(write.mock.calls.slice(1).map((call) => call.slice(0, 4))).toEqual([original, original]);
-    expect(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!.disabled).toBe(true);
+    expect(form.shadowRoot!.querySelector("[data-back]")?.hasAttribute("disabled")).toBe(true);
     write.mockResolvedValue({ partyId: "v1", billId: "counter-bill" });
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(4));
     expect(write.mock.calls[3]!.slice(0, 4)).toEqual(original);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
@@ -642,7 +649,7 @@ describe("A669 counter-to-table allergy confirmation", () => {
     const form = dialog(el)!;
     await closeRefusalBox();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(form);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     expect(write.mock.calls[1]![2]).toMatchObject({
       otherPartyId: "v1",
@@ -664,7 +671,7 @@ describe("A669 counter-to-table allergy confirmation", () => {
     await vi.waitFor(() => expect(dialog(el)?.view.partyId).toBe("v1"));
     expect(api.moveBill).not.toHaveBeenCalled();
     expect(dialog(el)!.refusal).not.toBe("");
-    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(dialog(el)!);
     await vi.waitFor(() => expect(api.moveBill).toHaveBeenCalledOnce());
   });
 
@@ -735,12 +742,12 @@ describe("A669 counter-to-table allergy confirmation", () => {
       await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
       const form = dialog(el)!;
       await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
-      await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+      await confirmMove(form);
       await vi.waitFor(() => expect(form.view.snapshot?.revision).toBe(4));
       expect(write).toHaveBeenCalledOnce();
       expect(form.shadowRoot!.querySelectorAll("[data-tick]")).toHaveLength(2);
-      expect(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!.checked).toBe(true);
-      await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+      expect(form.shadowRoot!.querySelector("wt-choice-tile")?.selected).toBe(true);
+      await confirmMove(form);
       await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
       expect(write.mock.calls[1]![2]).toEqual({
         partyId: null,
@@ -828,19 +835,18 @@ for (const language of ["en", "es"] as const)
         await page.screenshot({
           path: `__screenshots__/a669-counter-move/clash-${language}-${theme}-${width}.png`,
         });
-        await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+        await confirmMove(form);
         await vi.waitFor(() => expect(form.refusal).not.toBe(""), { timeout: 5000 });
         await expectNoA11yViolations(host);
         const native = form
+          .shadowRoot!.querySelector("wt-step-sheet")!
           .shadowRoot!.querySelector("wt-dialog")!
           .shadowRoot!.querySelector("dialog")!;
         const box = native.getBoundingClientRect();
         expect(box.width).toBeGreaterThan(0);
         expect(box.left).toBeGreaterThanOrEqual(-1);
         expect(box.right).toBeLessThanOrEqual(width + 1);
-        expect(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!.disabled).toBe(
-          true,
-        );
+        expect(form.shadowRoot!.querySelector("[data-back]")?.hasAttribute("disabled")).toBe(true);
         expect(form.shadowRoot!.querySelector("[data-cancel]")!.hasAttribute("disabled")).toBe(
           true,
         );
@@ -848,7 +854,7 @@ for (const language of ["en", "es"] as const)
           path: `__screenshots__/a669-counter-move/retry-${language}-${theme}-${width}.png`,
         });
         write.mockResolvedValue({ partyId: "v1", billId: "counter-bill" });
-        await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+        await confirmMove(form);
         await vi.waitFor(() => expect(dialog(el)).toBeNull());
       });
 
@@ -876,7 +882,7 @@ describe("A803 no merge question", () => {
       { signal: expect.any(AbortSignal) },
     );
     expect(api.moveBill).not.toHaveBeenCalled();
-    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+    await confirmMove(dialog(el)!);
     await vi.waitFor(() => expect(api.moveBill).toHaveBeenCalledOnce());
     expect(api.moveBill!.mock.calls[0]!.slice(0, 3)).toEqual([
       "counter-bill",

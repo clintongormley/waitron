@@ -731,16 +731,19 @@ allergen. For cereals containing gluten or nuts, also choose the kinds. You can 
 note and enter several guests. The answer belongs to the people at the table and is shared by
 their bills.
 
-For an allergic guest, tick the dishes they will eat. A tick covers the whole order line: a line
-with two portions is assigned as one, and a dish can belong to only one guest. A clash shows each
-allergen the guest is allergic to that the dish or one of its extras declares, and lets you choose **Send
-anyway**. Check an unreviewed dish or extra yourself; missing nutrition information does not
-establish that it is suitable.
+On each guest’s page, choose their dishes. A choice covers the whole order line, even when it
+has two portions. A dish left unchosen is for the table. The till checks it against every guest
+you entered. It checks a chosen dish against its guest’s allergies.
 
-Later sends offer new dishes for ticking. A dish you already submitted on hold is not offered
-again just because you fire it later. To edit the answer, tap **Change** beside it or tap the table
-name and choose **Allergies**. The full editor includes previously sent dishes. You can edit or
-delete a guest there. When you delete the last guest, the Allergies answer stays until you change it.
+**Allergy alert** lists each dish whose ingredients or extras match those allergies. Choose **Back**
+to review your choices or **Send anyway** to confirm the order. Check ingredients yourself when the
+till marks a dish or extra **Not reviewed**.
+
+Later sends show the new dishes. Use **Back** beside the first guest’s heading to review the saved
+allergies. To edit the answer from the table, tap **Change** beside it or tap the table name and
+choose **Allergies**. Choose a guest to edit their details and dishes, including dishes already
+sent. You can also remove a guest. When you remove the last guest, the **Allergies** answer stays
+until you change it.
 
 Moving a counter bill to a table also checks that table's answer and offers the arriving dishes.
 Cancel leaves the bill where it is. If the table changes while you answer, review the refreshed

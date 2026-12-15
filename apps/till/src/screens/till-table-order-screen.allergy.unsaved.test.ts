@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtDialog, WtInput, WtUnsavedChanges } from "@waitron/ui";
+import type { WtInput, WtUnsavedChanges } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "../api/client.js";
 import type { TillApp } from "../till-app.js";
@@ -64,14 +64,12 @@ it.each(["escape"])(
     await choose(el, "keep");
     expect(dialog(el)).toBe(form);
     expect(input.value).toBe("Retained guest");
-    const native = form.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
-    const closed = new Promise<void>((resolve) =>
-      native.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
+    const sheet = form.shadowRoot!.querySelector("wt-step-sheet")!;
+    expect(sheet.open).toBe(true);
     await userEvent.keyboard("{Escape}");
     await choose(el, "discard");
-    await closed;
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    expect(sheet.isConnected).toBe(false);
     expect(api.savePartyAllergy).not.toHaveBeenCalled();
   },
 );

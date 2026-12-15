@@ -17,7 +17,6 @@ const otherSurfaces = {
   "apps/till/src/widgets/dead-ends-section.ts": 1,
   "apps/till/src/widgets/department-transfers.ts": 4,
   "apps/till/src/widgets/finish-table-dialog.ts": 1,
-  "apps/till/src/widgets/party-allergy-dialog.ts": 2,
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 

@@ -1112,13 +1112,18 @@ describe("A669 live table editor", () => {
       const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
       await userEvent.click(change);
       await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
-      const editor = dialog(el)!.shadowRoot!.querySelector("wt-dialog")!;
-      const bounds = () => editor.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      const editor = dialog(el)!;
+      const sheet = editor.shadowRoot!.querySelector("wt-step-sheet")!;
+      const bounds = () =>
+        sheet
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!
+          .getBoundingClientRect();
       const paneLeft = () => root.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
       await expect.poll(paneLeft).toBeGreaterThan(0);
       await expect.poll(() => Math.round(bounds().left)).toBe(Math.round(paneLeft()));
       expect(bounds().right).toBe(innerWidth);
-      expect(bounds().top).toBe(0);
+      await expect.poll(() => bounds().bottom).toBe(innerHeight);
       const store = screen.draftStore;
       await page.viewport(820, 1180);
       await expect.poll(() => Math.round(bounds().left - paneLeft())).toBe(0);
@@ -1128,11 +1133,9 @@ describe("A669 live table editor", () => {
       expect(screen.draftStore).toBe(store);
 
       const closed = new Promise<void>((resolve) =>
-        editor.addEventListener("wt-close", () => resolve(), { once: true }),
+        editor.addEventListener("allergy-cancel", () => resolve(), { once: true }),
       );
-      const bar = dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
-      expect(bar.querySelector(".back-label")?.textContent).toBe("4");
-      await userEvent.click(bar.querySelector("wt-button")!.shadowRoot!.querySelector("button")!);
+      await page.elementLocator(editor).getByRole("button", { name: "4", exact: true }).click();
       await closed;
       await el.updateComplete;
       expect(dialog(el)).toBeNull();
