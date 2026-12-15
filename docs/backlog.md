@@ -152,12 +152,14 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`).
   Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
   (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
-  (`apps/server/src/bill-advances.ts`). Nor is a paid bill's receipt listed when its print gave up
-  and it is more than a day old, or when its printer was deleted
-  (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction listed or printed again when
-  its print gave up. The dashboard's corrective remedy (`corrective-invoice`) is
+  (`apps/server/src/bill-advances.ts`). Nor is the receipt of a booking payment recorded on the
+  dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). Nor is a paid or
+  0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
+  printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction,
+  replacement or cancellation receipt listed or printed again when its print gave up, while a
+  receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
-  Trace every issuing path and close each gap. Left open by A2011 parts 1 to 3.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a and 3f.
 - **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
   the owner lands it). The guest gets the money back, but no corrected receipt is filed and the
   closed bill then shows that amount as still to pay. Core's reading of earlier corrections

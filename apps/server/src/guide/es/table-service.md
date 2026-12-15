@@ -396,8 +396,8 @@ En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abri
 demás avisos de factura no tienen botón: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. También aparece un
 aviso si el correo de un ticket falla o puede que no haya llegado, si el dispositivo que cerró la
-cuenta no podía imprimirlo, o si no se ha impreso el ticket de una cuenta que quedó sin pagar o seguía
-abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo. El
+cuenta no podía imprimirlo, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
+pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo. El
 aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta** en una caja para
 imprimirlo. Cada aviso desaparece cuando se imprime su documento.

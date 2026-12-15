@@ -477,7 +477,7 @@ function deliveryStatus(
   }));
   const job = untrackedReceiptOriginal(rows, jobs, receipt);
   if (job !== undefined) {
-    // Listed as the oldest attempt: an untracked receipt original predates delivery rows.
+    // Listed as the oldest attempt.
     history.push({
       id: null,
       medium: "receipt",

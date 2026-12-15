@@ -2,7 +2,7 @@ import { departments, floorZones, printJobs } from "@waitron/db";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   invoiceDeliveries,
@@ -22,6 +22,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { provisionBillVenue, send, tendersOfBill } from "./testing/bill-venue.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 const suite = useVenueDb({
@@ -299,9 +300,7 @@ describe("Counter full invoice through the bill window", () => {
         .where(eq(floorZones.id, venue.zoneId));
       await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
       // The till can print, so its receipt is not recorded as not delivered.
-      suite.db.run(
-        sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')`,
-      );
+      await letTheTillPrintReceipts(venue);
       await suite.db
         .update(departments)
         .set({ operationDescription: "Restaurant", receiptText: { email: "dining@example.test" } });

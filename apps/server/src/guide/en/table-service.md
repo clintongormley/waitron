@@ -375,9 +375,9 @@ before sending it again.
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
 alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
 bill** on a till to print it or send it by email. A receipt has an alert too when its email failed or
-may not have arrived, when the device that closed the bill had no way to print it, or when a bill
-left unpaid, or still open at the end of the business day, has not had its receipt printed: **Go to
-Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
+may not have arrived, when the device that closed the bill had no way to print it, when the printer
+could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
+business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
 a bill** on a till to print it. Each alert goes once its document prints.
 
