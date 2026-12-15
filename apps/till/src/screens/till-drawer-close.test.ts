@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
+import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
@@ -659,14 +660,14 @@ it("keeps the count open and says the save failed when refused for another reaso
 
 it.each([
   ["en-GB", "Request unsuccessful, please try again."],
-  ["es-ES", "No se pudo completar la solicitud. Inténtalo de nuevo."],
-  ["ca-ES", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
-  ["ca-ES-valencia", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
-  ["gl-ES", "Non se puido completar a solicitude. Téntao de novo."],
+  ...["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"].map((locale) => [
+    locale,
+    codeMessage("server.internal", locale),
+  ]),
 ])(
   "says only that the request failed when a save is refused for an unknown reason, in %s",
   async (locale, sentence) => {
-    setLocale(locale);
+    setLocale(locale!);
     const requests = api();
     requests.saveDrawerCount.mockRejectedValue({ code: "made.up" });
     const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
