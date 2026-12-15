@@ -8,7 +8,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { reopenedChainIds } from "./reopened-bills.js";
-import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
@@ -65,7 +65,6 @@ import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
 import {
   type HeldMoney,
   readHeld,
@@ -150,8 +149,10 @@ interface PayableBill {
   receiptLocale: string | null;
   held?: HeldMoney;
   invoiced?: true;
+  reopened?: true;
   /** A settled or reopened bill's cents still to pay (frame 8), none or less when it owes nothing:
-   * money taken on it is received, never tendered. */
+   * money taken on it is received, never tendered. {@link checkBillPayable} adds a reopened
+   * bill's, from its figures. */
   owed?: number;
 }
 
@@ -179,9 +180,8 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   if (order.status === "open") {
     if (!reopened) return { ...order, status: "open" };
     // The database refuses a tender on a reopened bill's sale, so its payment stays received.
-    const money = (await reopenedBillMoney(tx, [workingOrderId])).get(workingOrderId);
     const held = await readHeld(tx, [workingOrderId]);
-    return { ...order, status: "open", held, invoiced: true, owed: money?.owed ?? 0 };
+    return { ...order, status: "open", held, invoiced: true, reopened: true };
   }
   if (owed !== undefined) {
     const held = await readHeld(tx, [workingOrderId]);
@@ -360,16 +360,14 @@ export async function closeZeroBill(
   );
 }
 
-/** The answer for a bill that was reopened when its settle close just closed it: that close files
- * and prints what changed, so there is no invoice to issue. Undefined while it is still reopened. */
+/** The answer for a reopened bill its settle close just closed. */
 async function closedBySettling(
   tx: Transaction,
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   now: Date,
-): Promise<SettledBill | undefined> {
-  if (await isReopenedIn(tx, null, workingOrderId)) return undefined;
+): Promise<SettledBill> {
   return settledBill(
     await readBillBalance(tx, workingOrderId, { now }),
     await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
@@ -398,8 +396,7 @@ async function closeZeroBillIn(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
   if (!payable.invoiced)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
-  const reopened = await isReopenedIn(tx, null, workingOrderId);
-  const { invoice } = await issueWhenFullyPaid(
+  const { invoice, closedReopened } = await issueWhenFullyPaid(
     tx,
     { ...deps, clock: pinnedAt(deps.clock, reading) },
     cfg,
@@ -408,10 +405,7 @@ async function closeZeroBillIn(
     { closeZero: true, pricedMeal: ZERO, guestCount: req.guestCount },
   );
   if (invoice === null) {
-    const closed = reopened
-      ? await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant)
-      : undefined;
-    if (closed !== undefined) return closed;
+    if (closedReopened) return closedBySettling(tx, deps, cfg, workingOrderId, reading.instant);
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(
@@ -523,6 +517,7 @@ export async function checkBillPayable(
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
   const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
   const figures = await readBillFigures(tx, workingOrderId, advances);
+  if (payable.reopened) payable.owed = (await reopenedOwed(tx, workingOrderId, figures.due)) ?? 0;
   return { payable, held, advances, figures };
 }
 
@@ -667,8 +662,7 @@ export async function beginBillPayment(
         ? compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
         : payable.owed === 0)
     ) {
-      const reopened = await isReopenedIn(tx, null, workingOrderId);
-      const { invoice } = await issueWhenFullyPaid(
+      const { invoice, closedReopened } = await issueWhenFullyPaid(
         tx,
         { ...deps, clock: pinnedAt(deps.clock, reading) },
         cfg,
@@ -684,10 +678,10 @@ export async function beginBillPayment(
           ),
         };
       }
-      const closed = reopened
-        ? await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant)
-        : undefined;
-      if (closed !== undefined) return { settled: closed };
+      if (closedReopened)
+        return {
+          settled: await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant),
+        };
     }
     throw new AppError("bill.payments_received", { workingOrderId });
   }

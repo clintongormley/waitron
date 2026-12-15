@@ -9,7 +9,11 @@ import { closeSettledReopenedBill, warnOfClose } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
-import { type ReopenedBillMoney, reopenedBillMoney } from "./reopened-bill-money.js";
+import {
+  type ReopenedBillMoney,
+  reopenedBillMoney,
+  reopenedMoneyAt,
+} from "./reopened-bill-money.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
@@ -23,11 +27,13 @@ const UNDER_WAY: ReadonlySet<string> = new Set([
 /**
  * The money of the reopened bill `billId` when it is settled (spec §2.3): no payment or refund on
  * it under way, as {@link refusePaymentInFlight} reads it, no dish waiting to be sent, and
- * {@link reopenedBillMoney} reads it owing nothing. Undefined when it is not.
+ * {@link reopenedBillMoney} reads it owing nothing. Undefined when it is not. `figures` are the
+ * bill's when the caller has read them.
  */
 async function settledMoney(
   tx: Transaction,
   billId: string,
+  figures: BillFigures | undefined,
 ): Promise<ReopenedBillMoney | undefined> {
   try {
     await refusePaymentInFlight(tx, [billId]);
@@ -36,7 +42,10 @@ async function settledMoney(
     throw error;
   }
   if ((await readBillUnsent(tx, billId)).length > 0) return undefined;
-  const money = (await reopenedBillMoney(tx, [billId])).get(billId);
+  const money =
+    figures === undefined
+      ? (await reopenedBillMoney(tx, [billId])).get(billId)
+      : await reopenedMoneyAt(tx, billId, figures.due);
   return money?.owed === 0 ? money : undefined;
 }
 
@@ -61,12 +70,12 @@ export async function settleReopenedBill(
     unattended?: true;
     beforeClosing?: () => Promise<void>;
   },
-): Promise<{ invoice: null; figures?: BillFigures }> {
+): Promise<{ invoice: null; figures?: BillFigures; closedReopened?: true }> {
   const notYet = { invoice: null, figures: options.figures };
   const moneyMoved =
     options.received !== undefined || options.moneyMoved === true || options.unattended === true;
   if (!moneyMoved) await refuseGoodwillGivenAway(tx, deps, cfg, billId);
-  const money = await settledMoney(tx, billId);
+  const money = await settledMoney(tx, billId, options.figures);
   if (money === undefined) return notYet;
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.
   if (cfg.clockUnconfirmed?.() === true || clockUnusableAt(deps.backend, deps.clock.now()))
@@ -93,7 +102,11 @@ export async function settleReopenedBill(
     // What the sale kept leaves out an advance's money, which sits on the advance's own sale.
     paid: money.kept > 0 || compareDecimal(advancesTakenOff(advances, billId), ZERO) > 0,
   });
-  return { invoice: null, figures: await readBillFigures(tx, billId, advances) };
+  return {
+    invoice: null,
+    figures: await readBillFigures(tx, billId, advances),
+    closedReopened: true,
+  };
 }
 
 /** Records an absorbed issuance refusal's incident, which only an escaping refusal would have

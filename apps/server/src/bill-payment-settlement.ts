@@ -225,6 +225,9 @@ type IssueOptions = {
 interface IssueOutcome {
   invoice: TillSaleResult | null;
   figures?: BillFigures;
+  /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, filing and
+   * printing what changed, so there is no invoice to answer. */
+  closedReopened?: true;
 }
 /** {@link issueOrSettleWhenFullyPaid}, then an issued sale's waiting original lists the bill's payments. */
 export async function issueWhenFullyPaid(
