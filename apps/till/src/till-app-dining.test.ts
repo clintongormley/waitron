@@ -160,6 +160,29 @@ describe("the counter's way of selling (A1522)", () => {
     },
   );
 
+  it.each(["fixed", "locked"])(
+    "continues to Pay without a dining question when %s",
+    async (kind) => {
+      const { el, counter } = await counterApp({
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(savedOrder("locked")),
+      });
+      if (kind === "locked") emit(counter(), "retrieve-order", { id: "wo-1" });
+      else {
+        counter().store.setDiningStart({ policy: "eat_in", startsAs: "eat_in" });
+        counter().store.addProduct(cola, "1");
+      }
+      await flush(el);
+      if (kind === "locked") expect(counter().diningChoice).toBe("locked");
+      const resolve = vi.fn();
+      emit(counter().shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
+        resolve,
+      });
+      await flush(el);
+      expect(resolve).toHaveBeenCalledWith(true);
+      expect(el.shadowRoot!.querySelector("till-late-send-dialog")).toBeNull();
+    },
+  );
+
   it("Take away on a saved order switches it on the server and shows the way it now sells without reading prices again", async () => {
     const { el, api, counter } = await counterApp({
       retrieveWorkingOrder: vi

@@ -246,10 +246,12 @@ rows', no divider under the last row, nothing in the header the rows say).
 
 Board 3 frames 6 and 7, board 6 frames 12 and 13. A Counter's order leaves the person at **Pay** on a
 paid-first counter and at **Send** on a paid-afterwards counter. Use one sheet for all the questions that apply.
-On a counter where the till can choose, ask **Eat here or take away?** before Pay even for
-a drink poured on the spot. A counter set to one way skips that question. An order with
-nothing to prepare needs no collection name or allergy check. If nothing applies, go
-straight to payment or send the order.
+The owner chose "Always ask before Pay" on 15 December 2026. Where the till can choose,
+ask **Eat here or take away?** even for a drink poured on the spot. If the customer pays
+afterwards, ask once at Send, which locks the choice, and skip the question at Pay
+(Lane F watcher clearance, 15 December at 12:35). A counter set to one way skips that
+question. An order with nothing to prepare needs no collection name or allergy check.
+If nothing applies, go straight to payment or send the order.
 
 1. **Name for collection**, a text field, only on a counter **without numbered tickets**. It is
    required (owner: "if we don't then we need a name, and it needs to be part of the flow"). The name

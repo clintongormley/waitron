@@ -1361,8 +1361,8 @@ un pedido de mostrador; un pedido en mesa empieza para tomar aquí. Los pedidos 
 como estaban cuando cambias esto.
 
 En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Cobrar**, incluso
-si solo sirves una bebida. Si envías el pedido primero, elige cuando la caja te lo pregunte al
-pulsar **Enviar**. En una mesa, elige sobre el pedido antes de enviarlo o cobrarlo.
+si solo sirves una bebida. Si envías el pedido primero, elige al pulsar **Enviar**. Al cobrar, la caja
+conserva esa elección. En una mesa, elige sobre el pedido antes de enviarlo o cobrarlo.
 Una cuenta se queda como está cuando pasa a otra mesa o departamento, así que cobra lo que se lleven
 de una comida tomada aquí en una cuenta para llevar aparte.
 

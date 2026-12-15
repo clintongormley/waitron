@@ -284,6 +284,10 @@ it.each(["fresh", "parked"])(
     if (fromPark) await expect.element(basket().getByText(extra.name)).toBeVisible();
     const id = counter.store.id;
     await userEvent.click(pay());
+    if (!fromPark) {
+      const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+      await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    }
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-amount]")?.textContent ?? "")
       .toContain(money(amount));

@@ -37,7 +37,7 @@ export async function checkCounterOrder(
       },
       clearInactiveChoices: clearInactive,
       open: options.openDeadEnds,
-      check: async ({ askName, numberedSend, needsPreparation, allergy, marked }) => {
+      check: async ({ askName, numberedSend, allergy, marked }) => {
         if (!current()) return false;
         let late: LateSendPrompt | undefined;
         if (options.counterService()?.zoneOpen !== false)
@@ -50,7 +50,6 @@ export async function checkCounterOrder(
             options.removeMarked,
           );
         const dining =
-          (step === "pay" || needsPreparation) &&
           !round &&
           diningShown(
             store.dining,

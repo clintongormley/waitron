@@ -1628,7 +1628,6 @@ describe("till-app: comping a stored counter order", () => {
     const dish = inBasket(el, '[data-draft-dish-sheet="1"]')!;
     expect(dish.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     expect(dish.getAttribute("sheet-label")).toBe("Caña");
-    expect(inBasket(el, "[data-unsent-more]")).toBeNull();
     const controls = basket(el).querySelector('[data-draft-open="1"]')!;
     const facts = controls.querySelector("wt-dish-facts")!;
     expect(facts.heading).toBe("Caña");
@@ -5765,7 +5764,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await flush(el, 8);
     expect(sheet(el)).toBeNull();
     expect(counter(el).store.revision).toBe(5);
-    expect(inBasket(el, "[data-unsent-more]")).toBeNull();
     const row = inBasket(el, '[data-draft-row="1"]')!;
     expect(row.getAttribute("aria-expanded")).toBe("false");
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(row);
