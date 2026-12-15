@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
-import { dangerPanelIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
+import { dangerIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
@@ -175,7 +175,7 @@ export class TillMainServerStrip extends LitElement {
     >
       ${
         danger
-          ? html`${dangerPanelIcon("no-wifi")}
+          ? html`${dangerIcon("no-wifi")}
               <div class="words" data-danger-words>${words}</div>`
           : html`<div class="words">${words}</div>`
       }

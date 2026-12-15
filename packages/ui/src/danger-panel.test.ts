@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { baseStyles } from "./base-styles.js";
 import "./components/wt-button.js";
 import type { WtButton } from "./components/wt-button.js";
-import { dangerPanelIcon, dangerPanelStyles } from "./danger-panel.js";
+import { dangerIcon, dangerPanelStyles } from "./danger-panel.js";
 import { applyTokens } from "./tokens/index.js";
 
 let host: HTMLElement | undefined;
@@ -26,7 +26,7 @@ async function mountPanel(withIcon: boolean, width = 560) {
   );
   render(
     html`<div class="panel">
-      ${withIcon ? dangerPanelIcon("no-wifi") : nothing}
+      ${withIcon ? dangerIcon("no-wifi") : nothing}
       <p data-danger-title>Can't reach the box.</p>
       <wt-button variant="secondary">Try again</wt-button>
     </div>`,
@@ -122,7 +122,7 @@ it.each([
     );
     render(
       html`<div class="panel">
-        ${dangerPanelIcon("warning")}
+        ${dangerIcon("warning")}
         ${
           secondLine
             ? html`<div data-danger-words>
@@ -178,7 +178,7 @@ it.each([
     );
     render(
       html`<div class="panel">
-        ${dangerPanelIcon("warning")}
+        ${dangerIcon("warning")}
         ${
           secondLine
             ? html`<div data-danger-words>

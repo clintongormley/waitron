@@ -1,9 +1,6 @@
 import { css, unsafeCSS, type CSSResult } from "lit";
 
-export {
-  dangerIcon as dangerPanelIcon,
-  type DangerIcon as DangerPanelIcon,
-} from "@waitron/ui-core/danger-icon";
+export { dangerIcon, type DangerIcon } from "@waitron/ui-core/danger-icon";
 
 const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
 const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
@@ -12,7 +9,7 @@ const titleSize = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg))
 
 /**
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
- * `dangerPanelIcon`; the words, either the `[data-danger-title]` line itself or a
+ * `dangerIcon`; the words, either the `[data-danger-title]` line itself or a
  * `[data-danger-words]` box holding it and any further lines; its `wt-button`s, which end the
  * words' line while they fit and otherwise wrap under the words; then any other line, which runs
  * under the words at their full width.

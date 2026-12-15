@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { dangerIcon } from "./danger-icon.js";
-import { DANGER_ICON_PATHS } from "./danger-icon-paths.js";
+import { DANGER_ICON_PATHS, dangerIconMarkup } from "./danger-icon-paths.js";
 
 let host: HTMLElement | undefined;
 afterEach(() => {
@@ -21,6 +21,17 @@ it.each(["warning", "no-wifi"] as const)(
     expect(icon.getAttribute("viewBox")).toBe("0 0 24 24");
     expect(icon.querySelector("path")!.getAttribute("d")).toBe(DANGER_ICON_PATHS[name]);
     expect(host.textContent).toBe("");
+  },
+);
+
+it.each(["warning", "no-wifi"] as const)(
+  "draws the %s sign in a template and in a page drawn as a string with the same markup",
+  (name) => {
+    host = document.createElement("div");
+    render(dangerIcon(name), host);
+    const page = document.createElement("div");
+    page.innerHTML = dangerIconMarkup(name);
+    expect(host.querySelector("svg")!.isEqualNode(page.firstElementChild)).toBe(true);
   },
 );
 

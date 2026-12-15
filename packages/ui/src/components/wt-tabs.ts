@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "../base-styles.js";
-import { dangerPanelIcon } from "../danger-panel.js";
+import { dangerIcon } from "../danger-panel.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import { HelpModeController } from "../help-mode.js";
 import { popupIndex } from "../popup-helpers.js";
@@ -485,11 +485,7 @@ export class WtTabs extends LitElement {
                 <span class="label"
                   ><span class=${item.help ? "tab-label" : nothing}>${item.label}</span
                   ><span class="bold-copy" aria-hidden="true">${item.label}</span></span
-                >${
-                  item.marked
-                    ? html`<span class="mark">${dangerPanelIcon("warning")}</span>`
-                    : nothing
-                }
+                >${item.marked ? html`<span class="mark">${dangerIcon("warning")}</span>` : nothing}
               </button>`,
           )}
         </div>

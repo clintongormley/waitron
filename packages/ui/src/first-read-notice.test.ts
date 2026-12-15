@@ -6,7 +6,7 @@ import { mountThemed } from "./a11y-helpers.js";
 import { baseStyles } from "./base-styles.js";
 import "./components/wt-modal.js";
 import "./components/wt-top-bar.js";
-import { dangerPanelIcon } from "./danger-panel.js";
+import { dangerIcon } from "./danger-panel.js";
 import {
   firstReadNotice,
   firstReadNoticeStyles,
@@ -139,12 +139,12 @@ it("draws the no-WiFi icon for an unreachable box and the warning icon for any o
     firstReadNotice("unreachable", copy, () => {}),
     view,
   );
-  expect(drawnPath()).toBe(iconPath(dangerPanelIcon("no-wifi")));
+  expect(drawnPath()).toBe(iconPath(dangerIcon("no-wifi")));
   render(
     firstReadNotice({ failed: "Could not load tables." }, copy, () => {}),
     view,
   );
-  expect(drawnPath()).toBe(iconPath(dangerPanelIcon("warning")));
+  expect(drawnPath()).toBe(iconPath(dangerIcon("warning")));
 });
 
 it.each(["light", "dark"] as const)(
