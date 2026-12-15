@@ -171,9 +171,9 @@ export const tillTicketViewStyles = css`
     padding-inline-start: calc(var(--wt-space-1) + var(--receipt-indent, 0));
   }
 
-  /* In the card's own text size, so larger text gives each row's heading its own line sooner. A
-     found receipt is set in smaller text but draws its table the same size, so its limit is
-     higher. */
+  /* In the card's own text size, so larger text gives each dish's name its own line sooner. A
+     found receipt is set in smaller text but draws its dishes' table the same size, so its limit
+     is higher. */
   @container (width < 21em) {
     ${dishOnItsOwnLine}
   }

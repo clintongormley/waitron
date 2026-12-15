@@ -11,25 +11,34 @@ const itemColumns = ["units", "item", "price", "amount"] as const;
 const taxColumns = ["rate", "base", "tax", "total"] as const;
 
 /** A frame later: a change of size made inside a resize callback would be reported as a loop. */
-const taxTableSizes = new ResizeObserver((entries) =>
+const cardSizes = new ResizeObserver((entries) =>
   requestAnimationFrame(() => {
-    for (const { target } of entries) stackWhereTooWide(target as HTMLElement);
+    for (const { target } of entries) stackTaxTables(target as HTMLElement);
   }),
 );
 
-/** Only the amounts' own widths say whether a row fits, so no width set in the styles can. */
-function stackWhereTooWide(table: HTMLElement) {
-  table.toggleAttribute("data-stacked", true);
-  const card = table.offsetWidth;
-  table.toggleAttribute("data-stacked", false);
-  table.toggleAttribute("data-stacked", table.offsetWidth > card);
+/** Puts each rate on its own line where the table's one-line rows are wider than the card. */
+function stackTaxTables(card: HTMLElement) {
+  // Measuring would shorten the card and so move a page that is scrolled to its end. WebKit still
+  // moves it unless offsetHeight is read before the height is let go.
+  card.style.blockSize = getComputedStyle(card).blockSize;
+  for (const table of card.querySelectorAll(".tax-table")) {
+    const width = (stacked: boolean) => {
+      table.toggleAttribute("data-stacked", stacked);
+      return parseFloat(getComputedStyle(table).width);
+    };
+    const room = width(true);
+    table.toggleAttribute("data-stacked", width(false) > room);
+  }
+  void card.offsetHeight;
+  card.style.blockSize = "";
 }
 
-/** Observing again on every draw measures new amounts whose table has kept its size. */
-function measureAgain(table?: Element) {
-  if (!table) return;
-  taxTableSizes.unobserve(table);
-  taxTableSizes.observe(table);
+/** Lit hands over the card before drawing its tables; a microtask still runs before any paint. */
+function measureDrawn(card?: Element) {
+  if (!card) return;
+  queueMicrotask(() => stackTaxTables(card as HTMLElement));
+  cardSizes.observe(card);
 }
 
 function receiptTable<Row>(
@@ -40,11 +49,7 @@ function receiptTable<Row>(
   kind: "item-table" | "tax-table",
   indent: (row: Row) => number = () => 0,
 ) {
-  return html`<table
-    class="receipt-table ${kind}"
-    role="table"
-    ${kind === "tax-table" ? ref((table) => measureAgain(table)) : nothing}
-  >
+  return html`<table class="receipt-table ${kind}" role="table">
     ${
       header
         ? html`<thead role="rowgroup">
@@ -154,5 +159,8 @@ export function renderReceipt(result: TillSaleResult, language: string) {
         );
     }
   });
-  return html`<article class="ticket" lang=${language}>${lines}</article>`;
+  // A new function on every draw, or Lit would not call it again for the same card.
+  return html`<article class="ticket" lang=${language} ${ref((card) => measureDrawn(card))}>
+    ${lines}
+  </article>`;
 }

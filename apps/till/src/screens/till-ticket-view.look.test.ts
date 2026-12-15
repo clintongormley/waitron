@@ -177,10 +177,9 @@ const closeTillPage = async () => {
   await resetPage();
 };
 
-/** A full invoice, after a sale or (`historical`) found again: the shell draws a found one out to
- * the window's sides (shell-edge.ts). */
-const mountReceipt = async (receiptPreview: readonly ReceiptElement[], historical = false) => {
-  const { el, host } = await mountWidget<TillTicketView>("till-ticket-view", {
+/** A full invoice, after a sale or (`historical`) found again. */
+const drawReceipt = (receiptPreview: readonly ReceiptElement[], historical = false) =>
+  mountWidget<TillTicketView>("till-ticket-view", {
     historical,
     autoRefreshBillDelivery: true,
     result: {
@@ -199,14 +198,21 @@ const mountReceipt = async (receiptPreview: readonly ReceiptElement[], historica
       receiptPreview,
     },
   });
+
+/** {@link drawReceipt}, a found one drawn out to the window's sides as the shell does
+ * (shell-edge.ts). */
+const mountReceipt = async (receiptPreview: readonly ReceiptElement[], historical = false) => {
+  const { el, host } = await drawReceipt(receiptPreview, historical);
   if (historical) host.style.marginInline = "calc(-1 * var(--wt-page-padding))";
   placeGlyphsFractionally(el.shadowRoot!);
   await document.fonts.ready;
+  // Moving the glyphs can widen the amounts without resizing the card; only a redraw measures that.
+  el.requestUpdate();
   await taxTableDrawn();
   return el.shadowRoot!.querySelector("article")!;
 };
 
-/** A tax table that does not fit is drawn again a frame after it is measured. */
+/** A card's new size is reported after a frame's callbacks, and its tax table drawn in the next. */
 const taxTableDrawn = async () => {
   await measured();
   await measured();
@@ -255,6 +261,16 @@ const taxTable = (rate: string, base: string, tax: string, total: string): Recei
   header: { rate: "Rate", base: "Base", tax: "VAT", total: "Total" },
   rows: [{ rate, base, tax, total }],
 });
+const everydayTax = taxTable("10\u00a0%", "35,12", "3,51", "38,63");
+const fiveFigureTax = taxTable("A 10,5\u00a0%", "12.345,67", "1.234,57", "13.580,24");
+const sixFigureTax = taxTable("A 10,5\u00a0%", "123.456,78", "123.456,78", "123.456,78");
+
+/** Tells whether a frame has begun since this was called. */
+const nextFrame = () => {
+  let begun = false;
+  requestAnimationFrame(() => (begun = true));
+  return () => begun;
+};
 
 /** Whether the tax table is on one line, and the space left of its figures and between them. */
 const taxTableLook = (article: HTMLElement) => {
@@ -391,10 +407,7 @@ describe.each(
   );
 
   it("draws an everyday tax table on one line, its figures spread across the card", async () => {
-    const article = await mountReceipt(
-      [taxTable("10\u00a0%", "35,12", "3,51", "38,63")],
-      historical,
-    );
+    const article = await mountReceipt([everydayTax], historical);
     const { oneLine, gaps } = taxTableLook(article);
     expect(oneLine).toBe(true);
     for (const gap of gaps) expect(gap).toBeGreaterThan(16);
@@ -404,10 +417,7 @@ describe.each(
   it.skipIf(width === 320 && scale === 130 && historical)(
     "gives a tax rate its own line only where five-figure amounts do not fit beside it",
     async () => {
-      const article = await mountReceipt(
-        [taxTable("A 10,5\u00a0%", "12.345,67", "1.234,57", "13.580,24")],
-        historical,
-      );
+      const article = await mountReceipt([fiveFigureTax], historical);
       const { oneLine, lead, gaps } = taxTableLook(article);
       expect(oneLine).toBe(scale === 130 ? width > 320 && !historical : width > 320 || !historical);
       if (oneLine) return;
@@ -512,10 +522,7 @@ describe("the receipt's tax table, as its room changes", () => {
     const report = ({ message }: ErrorEvent) => reported.push(message);
     window.addEventListener("error", report);
     onTestFinished(() => window.removeEventListener("error", report));
-    const article = await mountReceipt(
-      [taxTable("A 10,5\u00a0%", "12.345,67", "1.234,57", "13.580,24")],
-      true,
-    );
+    const article = await mountReceipt([fiveFigureTax], true);
     expect(taxTableLook(article).oneLine).toBe(true);
     await page.viewport(320, 1000);
     await taxTableDrawn();
@@ -526,20 +533,93 @@ describe("the receipt's tax table, as its room changes", () => {
     expect(reported).toEqual([]);
   });
 
-  it("measures again when another receipt takes its place", async () => {
+  it.each([2, 0.1])(
+    "moves the rate to its own line on a card %d px narrower than the row, and back",
+    async (short) => {
+      const article = await mountReceipt([fiveFigureTax], true);
+      const table = article.querySelector("table")!;
+      table.style.inlineSize = "min-content";
+      const row = table.getBoundingClientRect().width;
+      table.style.inlineSize = "";
+      article.style.boxSizing = "content-box";
+      const oneLineIn = async (room: number) => {
+        article.style.width = `${room}px`;
+        await taxTableDrawn();
+        return taxTableLook(article).oneLine;
+      };
+      expect(await oneLineIn(row)).toBe(true);
+      expect(await oneLineIn(row - short)).toBe(false);
+      expect(await oneLineIn(row)).toBe(true);
+    },
+  );
+
+  it("moves the rate to its own line when the text grows", async () => {
+    const article = await mountReceipt([fiveFigureTax], true);
+    expect(taxTableLook(article).oneLine).toBe(true);
+    await pageAt(390, 1000, 130);
+    await taxTableDrawn();
+    expect(taxTableLook(article).oneLine).toBe(false);
+  });
+
+  it("gives the rate its own line before the receipt's first paint", async () => {
     await page.viewport(320, 1000);
-    const everyday = taxTable("10\u00a0%", "35,12", "3,51", "38,63");
-    const article = await mountReceipt([everyday], true);
+    const painted = nextFrame();
+    const { el } = await drawReceipt([sixFigureTax]);
+    const { oneLine } = taxTableLook(el.shadowRoot!.querySelector("article")!);
+    expect(painted()).toBe(false);
+    expect(oneLine).toBe(false);
+  });
+
+  it("measures again before the next paint when another receipt takes its place", async () => {
+    await page.viewport(320, 1000);
+    const article = await mountReceipt([everydayTax], true);
     const view = (article.getRootNode() as ShadowRoot).host as TillTicketView;
     const show = async (element: ReceiptElement) => {
+      const painted = nextFrame();
       view.result = { ...view.result, receiptPreview: [element] };
       await view.updateComplete;
+      const { oneLine } = taxTableLook(view.shadowRoot!.querySelector("article")!);
+      expect(painted()).toBe(false);
       await taxTableDrawn();
-      return taxTableLook(view.shadowRoot!.querySelector("article")!).oneLine;
+      expect(taxTableLook(view.shadowRoot!.querySelector("article")!).oneLine).toBe(oneLine);
+      return oneLine;
     };
-    const wide = taxTable("A 10,5\u00a0%", "123.456,78", "123.456,78", "123.456,78");
-    expect(await show(wide)).toBe(false);
-    expect(await show(everyday)).toBe(true);
+    expect(await show(sixFigureTax)).toBe(false);
+    expect(await show(everydayTax)).toBe(true);
+  });
+
+  it("keeps the page scrolled to its end when the receipt is drawn again", async () => {
+    await page.viewport(320, 200);
+    const article = await mountReceipt([sixFigureTax]);
+    const view = (article.getRootNode() as ShadowRoot).host as TillTicketView;
+    const scroller = document.scrollingElement as HTMLElement;
+    // Chromium would otherwise put back a position that WebKit loses.
+    scroller.style.overflowAnchor = "none";
+    onTestFinished(() => void scroller.style.removeProperty("overflow-anchor"));
+    scroller.scrollTop = scroller.scrollHeight;
+    const end = scroller.scrollTop;
+    expect(end).toBeGreaterThan(0);
+    expect(end).toBeCloseTo(scroller.scrollHeight - scroller.clientHeight, 0);
+    view.requestUpdate();
+    await view.updateComplete;
+    await taxTableDrawn();
+    expect(taxTableLook(article).oneLine).toBe(false);
+    expect(scroller.scrollTop).toBe(end);
+    expect(article.style.blockSize).toBe("");
+  });
+
+  it("fits a receipt drawn while hidden once it is shown", async () => {
+    await page.viewport(320, 1000);
+    const article = await mountReceipt([everydayTax], true);
+    const view = (article.getRootNode() as ShadowRoot).host as TillTicketView;
+    view.style.display = "none";
+    await taxTableDrawn();
+    view.result = { ...view.result, receiptPreview: [sixFigureTax] };
+    await view.updateComplete;
+    await taxTableDrawn();
+    view.style.display = "";
+    await taxTableDrawn();
+    expect(taxTableLook(view.shadowRoot!.querySelector("article")!).oneLine).toBe(false);
   });
 });
 
