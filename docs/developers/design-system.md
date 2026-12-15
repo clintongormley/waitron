@@ -1705,10 +1705,11 @@ version. A group that needs a title of its own still uses a fieldset and legend 
 On setup’s restore pages, pass each backup preview to `OldBoxPrompt.review`. Its
 `successorQuestion` uses `oldBoxQuestion` with the replacement’s ID when known or
 `null` for a handover mark alone. An absent `successorNodeId` asks no extra question.
-The question takes the focus when it appears. A page that opens with the preview, as the backup
-file's check page does, passes `{ focusQuestion: false }` to `review` and focuses its own heading.
-That page passes `true` when it comes back because the replacement was not confirmed off, so the
-question takes the focus there.
+The question's heading takes the focus when it appears. A page that opens with the preview, as the
+backup file's check page does, passes `{ focusQuestion: false }` to `review` and places the focus
+itself: on the master key field when the box asked for another key, otherwise on its own heading or
+the old-box question's. It passes `true` when it comes back with the same backup because the
+replacement was not confirmed off.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

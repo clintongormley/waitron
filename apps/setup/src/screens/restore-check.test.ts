@@ -295,10 +295,10 @@ function linesOf(root: Node, first: string, last: string): number {
   throw new Error(`${first} is not drawn`);
 }
 
-/** Every page width a phone gives, so no font decides where the sentence happens to break. */
+/** Widths from 260 to 425 px in steps of 5, so the check does not rest on where one font breaks the sentence. */
 const PHONE_WIDTHS = Array.from({ length: 34 }, (_, step) => 260 + step * 5);
 
-it("keeps the expected master key's name on one line at every phone width", async () => {
+it("keeps the expected master key's name on one line at widths from 260 to 425 px", async () => {
   setLocale("es-ES");
   const { el } = await mount({ otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true });
   const field = q<WtMasterKeyInput>(el, "wt-master-key-input")!;
@@ -315,7 +315,7 @@ it("keeps the expected master key's name on one line at every phone width", asyn
   expect(split).toEqual([]);
 });
 
-it("keeps the date the old box last wrote on one line at every phone width", async () => {
+it("keeps the date the old box last wrote on one line at widths from 260 to 425 px", async () => {
   setLocale("es-ES");
   const { el } = await mount({ liveSince: CREATED });
   const reason = q(el, "[data-test=old-box-reason]")!;
@@ -1150,7 +1150,7 @@ it("Cancel keeps the replacement's answer", async () => {
   expect(successorTick(el).checked).toBe(true);
 });
 
-it("the replacement's question does not take the focus, on its own or beside the old-box question", async () => {
+it("with no refusal about it, the replacement's question does not take the focus, on its own or beside the old-box question", async () => {
   const asked = { preview: preview({ successorNodeId: SUCCESSOR }) };
   const { el: alone } = await mount(asked);
   await new Promise((resolve) => setTimeout(resolve, 20));

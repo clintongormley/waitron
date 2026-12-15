@@ -521,6 +521,7 @@ export class SetupRecoveryCopy extends LitElement {
     const refusal = this.#refusalText();
     const kept = this.kept && this.#refusedBackup;
     const otherKey = kept ? this.otherKey : undefined;
+    const anotherBackup = this.kept && !kept;
     if (this.checkStep)
       return preview === undefined
         ? nothing
@@ -535,7 +536,13 @@ export class SetupRecoveryCopy extends LitElement {
             .kept=${kept}
             .otherKey=${otherKey}
             .successorRefused=${kept && this.successorRefused}
-            .errorMessage=${otherKey === undefined ? this.errorMessage : undefined}
+            .errorMessage=${
+              anotherBackup
+                ? t("shell.restore.copy_changed")
+                : otherKey === undefined
+                  ? this.errorMessage
+                  : undefined
+            }
             .refusal=${this.refusal}
             .liveSince=${this.#asksOldBox ? this.liveSince : undefined}
             .liveUnknown=${this.#asksOldBox && this.liveUnknown}

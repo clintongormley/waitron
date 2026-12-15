@@ -161,7 +161,8 @@ export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void 
 
 /**
  * Tracks, for a screen, whether a press was made since the question last appeared, and focuses
- * the question once when it appears unless a refusal arrived with it.
+ * the old-box question once when it appears unless a refusal arrived with it. `review` decides
+ * the replacement question's focus.
  */
 export class OldBoxPrompt {
   #preview?: RecoveryBackupPreview;
@@ -169,7 +170,7 @@ export class OldBoxPrompt {
   #attempted = false;
   #focusSuccessor = false;
 
-  /** A page that opens with the reviewed backup passes `focusQuestion: false` and focuses its heading. */
+  /** With `focusQuestion: false`, the page places the focus itself. */
   review(preview?: RecoveryBackupPreview, { focusQuestion = true } = {}): void {
     if (this.#preview === preview) return;
     this.#preview = preview;

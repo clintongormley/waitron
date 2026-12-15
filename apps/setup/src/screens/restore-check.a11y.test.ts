@@ -20,7 +20,7 @@ afterEach(() => {
 const states: [string, Partial<SetupRestoreCheck>, boolean][] = [
   ["check", {}, false],
   ["not ticked", {}, true],
-  ["other key", { otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true }, true],
+  ["other key", { otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true }, false],
   ["old box live", { liveSince: new Date(2026, 11, 12, 20, 14).toISOString(), kept: true }, true],
   ["named replacement", { preview: preview({ successorNodeId: SUCCESSOR }) }, true],
   ["unnamed replacement", { preview: preview({ successorNodeId: null }), kept: true }, false],

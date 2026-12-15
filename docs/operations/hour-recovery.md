@@ -168,10 +168,13 @@ backup?" with the ticks kept and nothing restored (`restore-check.test.ts`, "Can
 ticks kept and nothing sent").
 
 If the box refuses the restore at the end for a reason other than the file or its master key, the
-page reviews the file again by itself and shows the refusal. The three ticks stay only when it is
-still the same backup (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the minute
-returns to the check page with its words" and "a send refused because the file changed opens the
-swapped backup's check page with no ticks"). The replacement box's tick is asked for again at every
+page reviews the file again by itself. When it is still the same backup, the page keeps the three
+ticks and shows the refusal (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the
+minute returns to the check page with its words"). When it is another backup, the page has no ticks
+and says "The backup file changed after you reviewed it." whatever the refusal was (the same file's
+"a send refused because the file changed opens the swapped backup's check page with no ticks" and "a
+send refused because %s opens a swapped backup's check page saying the file changed, with no ticks
+and the title focused"). The replacement box's tick is asked for again at every
 review (the same file's "a send refused because a replacement %s was not confirmed off
 returns to the check page with the question, unanswered at every review"). When the refusal is about
 another master key, the same backup's page opens with the cursor in that key's empty field, the

@@ -909,6 +909,41 @@ it("a send refused because the file changed opens the swapped backup's check pag
   expect(await checkBottom(check)).toBe(say("shell.restore.copy_changed"));
 });
 
+it.each([
+  [
+    "a replacement was not confirmed off",
+    { code: "restore.successor_unconfirmed", params: { successorNodeId: null } },
+  ],
+  [
+    "the old box still writes",
+    { code: "restore.stream_source_live", params: { lastChangeAt: "2026-12-12T20:14:00.000Z" } },
+  ],
+  [
+    "the backup has no administrator password",
+    { code: "restore.administrator_password_missing", params: {} },
+  ],
+  ["the invoice numbers could not be made", { code: "sif.allocation_invalid", params: {} }],
+])(
+  "a send refused because %s opens a swapped backup's check page saying the file changed, with no ticks and the title focused",
+  async (_, refusal) => {
+    const { app, form, api } = await mountFileRestore();
+    api.restore.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    api.previewRestore.mockImplementation(async () =>
+      structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "swapped-copy" }),
+    );
+    await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+    await expect.poll(() => checkPage(app)?.preview?.sourceId).toBe("swapped-copy");
+    const check = checkPage(app)!;
+    const root = check.shadowRoot!;
+    await check.updateComplete;
+    expect(checkTicks(check)).toEqual([false, false, false]);
+    expect(root.querySelector("[data-test=successor-gone]")).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+  },
+);
+
 it("a send refused for a reason the page does not know says only that the request failed", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore.mockRejectedValueOnce({ code: "restore.unclassified" });
@@ -1048,7 +1083,7 @@ it("a send refused naming another master key asks for it only on the same backup
   await swapped.updateComplete;
   expect(otherKeyField(app)).toBeNull();
   expect(checkTicks(swapped)).toEqual([false, false, false]);
-  expect(await checkBottom(swapped)).toBe(masterKeyFieldWords().wrongKey(NAMED_KEY));
+  expect(await checkBottom(swapped)).toBe(say("shell.restore.copy_changed"));
 });
 
 it("a wrong master key returns to the page before with the field marked", async () => {
