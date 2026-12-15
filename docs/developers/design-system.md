@@ -564,7 +564,7 @@ For a shared table, set `loading` while the read is pending and supply a localiz
 `loadingMessage` for screen readers. Set `readError` with the failure message and a retry
 callback that returns the read, so Try again stays busy and keyboard focus moves on as for
 `firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
-dimmed rows below their sortable headings or takes the place of the empty message.
+dimmed rows below their sortable headings, inside the table's frame, or takes the place of the empty message.
 Use `errorMessage` for a plain error that
 takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.
 
