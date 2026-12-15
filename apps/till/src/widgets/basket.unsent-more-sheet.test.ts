@@ -184,7 +184,10 @@ const chips = (node: Element) =>
 
 it("keeps a parked dish's sheet as it was while it slides away", async () => {
   const { basket, controls } = await openedSheet({ gluten: { kinds: ["wheat"] } });
-  const more = basket.shadowRoot!.querySelector<More>("[data-draft-dish-sheet]")!;
+  const more =
+    basket.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-draft-dish-sheet]",
+    )!;
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   await slidIn(actionSheetPart(popup));
   const text = said(controls);
