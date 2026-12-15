@@ -52,7 +52,8 @@ function violations(
     match[1]!.split(/\s+/),
   );
   for (const style of localStyles(path, source, styles, sources)) {
-    for (const rule of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const css = style.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/\bfont(?:-size)?\s*:/.test(rule[2]!)) continue;
       const applies = rule[1]!
         .split(",")
