@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+
 /** The app's refusals as a person sees them: the red lines in an order's foot, then what the app
  * draws in red in its own page (a band, the Counter list's box, a screen's own error). */
 
@@ -10,6 +12,16 @@ export const orderScreens = (root: ParentNode): HTMLElement[] => [
 const FOOT_LINES =
   "wt-foot-button-bar:is([data-order-foot-bar], [data-selection-foot]) > p.form-message, .menu-sheet-footer wt-foot-button-bar > p.form-message";
 
+/** Whether a person can see `line`: what an order's raised menu covers is drawn but `inert`. */
+function seen(line: HTMLElement): boolean {
+  for (let node: Element | undefined = line; node !== undefined;) {
+    if (node.closest("[inert]") !== null) return false;
+    const root = node.getRootNode();
+    node = root instanceof ShadowRoot ? root.host : undefined;
+  }
+  return line.checkVisibility();
+}
+
 /** Every red line in an order screen's foot (the dock, or the raised menu's foot) in `root`, through
  * shadow roots, those shown first. The Counter's order draws them above its other buttons while it
  * shows no foot bar. */
@@ -20,18 +32,20 @@ export function orderFootLines(root: ParentNode): HTMLElement[] {
       (line): line is HTMLElement => line.matches('p.form-message[slot="message"]'),
     ),
   ]);
-  const shown = lines.filter((line) => line.checkVisibility());
+  const shown = lines.filter(seen);
   return shown.length > 0 ? shown : lines;
 }
 
-/** What the app says it refused, in the order a person reads it, one entry per sentence. */
+/** What the app says it refused, in the order a person reads it. A sentence drawn twice where a person
+ * sees both fails the test; with the order hidden, its feet's copies of a line are one entry. */
 export function appRefusals(app: Element): HTMLElement[] {
   const lines = orderFootLines(app.shadowRoot!);
-  const seen = new Set<string>();
-  const unique = lines.filter(
-    (line) => !seen.has(line.textContent!) && seen.add(line.textContent!),
-  );
-  return [...unique, ...app.shadowRoot!.querySelectorAll<HTMLElement>(".error")];
+  const said = lines.map((line) => line.textContent!);
+  if (lines.some(seen)) expect(said, "a refusal is drawn twice").toEqual([...new Set(said)]);
+  return [
+    ...lines.filter((_, index) => said.indexOf(said[index]!) === index),
+    ...app.shadowRoot!.querySelectorAll<HTMLElement>(".error"),
+  ];
 }
 
 /** The refusal a person reads first, or `null` when the app shows none. */
