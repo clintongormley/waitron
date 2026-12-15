@@ -2,7 +2,7 @@ import { FirstListRead } from "../widgets/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-card.js";
 import type { TenderRefundView, StuckTenderRefundRow } from "../api/tender-refund-types.js";
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -78,6 +78,8 @@ import {
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
+import { paymentsScreenStyles } from "./payments-screen.styles.js";
+import { takeStatusSlot } from "./reader-status-slots.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
   readerListNote,
@@ -151,25 +153,7 @@ function billRefusalText(error: unknown): string {
   return codeMessage(code);
 }
 
-// Two status reads can wait on the card provider; keep other browser connections
-// available, including in browsers without Web Locks.
-let statusSlotsFree = 2;
 let nextStatusQueryKey = 0;
-const statusSlotWaiters: (() => void)[] = [];
-
-async function takeLocalStatusSlot(): Promise<void> {
-  if (statusSlotsFree > 0) {
-    statusSlotsFree--;
-    return;
-  }
-  await new Promise<void>((resolve) => statusSlotWaiters.push(resolve));
-}
-
-function releaseLocalStatusSlot(): void {
-  const next = statusSlotWaiters.shift();
-  if (next) next();
-  else statusSlotsFree++;
-}
 
 /** The row menu's own button, for an item of that menu: focus goes back to it. */
 function rowMenuTrigger(event: Event): HTMLElement | undefined {
@@ -178,40 +162,6 @@ function rowMenuTrigger(event: Event): HTMLElement | undefined {
       .closest("wt-row-actions")
       ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined
   );
-}
-
-// Each lock is one place. A document that closes releases its held Web Lock even if its read hangs.
-async function takeStatusSlot(): Promise<() => void> {
-  await takeLocalStatusSlot();
-  if (!navigator.locks) return releaseLocalStatusSlot;
-
-  try {
-    const releaseWebSlot = await new Promise<() => void>((resolve, reject) => {
-      const controllers = [new AbortController(), new AbortController()];
-      let acquired = false;
-      controllers.forEach((controller, index) => {
-        void navigator.locks
-          .request(`waitron.reader-status.${index}`, { signal: controller.signal }, async () => {
-            if (acquired) return;
-            acquired = true;
-            for (const other of controllers) if (other !== controller) other.abort();
-            await new Promise<void>((release) => resolve(release));
-          })
-          .catch((error: unknown) => {
-            if (controller.signal.aborted || acquired) return;
-            acquired = true;
-            for (const other of controllers) if (other !== controller) other.abort();
-            reject(error);
-          });
-      });
-    });
-    return () => {
-      releaseWebSlot();
-      releaseLocalStatusSlot();
-    };
-  } catch {
-    return releaseLocalStatusSlot;
-  }
 }
 
 /** Provider forms come through CARD_PROVIDER_PANELS; this screen never imports a provider package. */
@@ -234,101 +184,7 @@ export class PaymentsScreen extends LitElement {
     switchHintStyles,
     dashboardReadNoticeStyles,
     pageToastStyles,
-    css`
-      :host {
-        display: block;
-      }
-      h1 {
-        margin-top: 0;
-      }
-      a {
-        color: var(--wt-color-primary-text);
-      }
-      h2 {
-        font-size: var(--wt-font-size-md);
-      }
-      .banner {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        padding: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
-        text-wrap: pretty;
-      }
-      dashboard-other-card-machines {
-        margin-top: var(--wt-space-5);
-      }
-      dd {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .error {
-        color: var(--wt-color-danger);
-      }
-      .stuck-section {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        padding: var(--wt-space-4);
-        margin-bottom: var(--wt-space-6);
-      }
-      .stuck-section.pending {
-        border-color: var(--wt-color-danger);
-      }
-      .stuck-section h2 {
-        margin-top: 0;
-      }
-      .stuck-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      .stuck {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-3);
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-      }
-      .stuck-body {
-        flex: 1 1 calc(var(--wt-tap-min) * 6);
-      }
-      .stuck-order {
-        font-weight: var(--wt-font-weight-bold);
-        margin: 0 0 var(--wt-space-2);
-      }
-      .held-amounts {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .stuck-details {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--wt-space-1) var(--wt-space-3);
-        margin: 0;
-      }
-      .stuck-details dt {
-        color: var(--wt-color-text-muted);
-      }
-      .bill-outcome {
-        margin-block: var(--wt-space-3);
-      }
-      .held-dialog-amounts {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: var(--wt-space-1) var(--wt-space-3);
-        margin: 0;
-      }
-      .held-dialog-amounts dd {
-        margin: 0;
-        font-weight: var(--wt-font-weight-bold);
-        text-align: end;
-      }
-    `,
+    paymentsScreenStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;

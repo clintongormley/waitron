@@ -34,7 +34,7 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/dashboard/src/screens/menu-list-layout.ts": 1,
   "apps/dashboard/src/screens/modules-screen.ts": 1,
-  "apps/dashboard/src/screens/payments-screen.ts": 1,
+  "apps/dashboard/src/screens/payments-screen.styles.ts": 1,
   "apps/dashboard/src/screens/planned-actual-screen.ts": 1,
   "apps/dashboard/src/screens/printers-screen.styles.ts": 1,
   "apps/dashboard/src/screens/products-screen.ts": 1,
