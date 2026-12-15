@@ -45,8 +45,6 @@ function kindKey(row: ReturnedInvoiceRecord): StringKey {
     : "returned_invoices.kind_correction";
 }
 
-const unreachable = { error: { code: "connection.failed" } };
-
 @customElement("dashboard-handover-intervals-screen")
 export class HandoverIntervalsScreen extends LitElement {
   constructor() {
@@ -110,12 +108,10 @@ export class HandoverIntervalsScreen extends LitElement {
   @state() private invoiceSearch = "";
   #shownInvoiceQuery?: Omit<ReturnedInvoicesQuery, "page">;
   @state() private invoiceZone = "";
-  @state() private connectionRetry = false;
-  /** The panel that stays until every read its Try again repeats has settled, whatever its own list
-   * answers first: the page's, above the intervals, or the one in Returned invoices. The second
-   * gives way while the intervals cannot reach the box, so the page never shows two. */
-  @state() private heldPanel: "page" | "invoices" | null = null;
-  #retryRun = 0;
+  @state() private billsUnreachable = false;
+  /** Set while the panel's Try again reads: the panel stays until every list has answered, or gives
+   * way to the loading shapes when no list has a row to keep. */
+  @state() private panelWhileRetrying?: boolean;
 
   readonly #queries = new DashboardQueries(
     this,
@@ -285,37 +281,27 @@ export class HandoverIntervalsScreen extends LitElement {
   #invoicesUnreachable(): boolean {
     return isUnreachableReadError(this.invoiceError?.error);
   }
-  /** While it runs, Returned invoices and Copied bills add no second panel for a box that cannot be
-   * reached. */
   readonly #retryConnection = async () => {
-    const run = ++this.#retryRun;
-    this.connectionRetry = true;
+    const bills = this.renderRoot.querySelector("dashboard-copied-bills-list")!;
     const invoices = this.#invoicesUnreachable();
-    if (this.#intervalsUnreachable()) this.heldPanel = this.rows.length > 0 ? "page" : null;
-    else this.heldPanel = this.invoiceRows.length > 0 ? "invoices" : null;
+    this.panelWhileRetrying = this.rows.length > 0 || this.invoiceRows.length > 0 || bills.hasRows;
     if (invoices && this.invoiceRows.length === 0) this.invoiceLoading = true;
     try {
       await Promise.all([
         this.#intervalsUnreachable() && this.#load(true),
         invoices && this.#pages.reload(),
-        this.renderRoot.querySelector("dashboard-copied-bills-list")?.retryConnectionRead(),
+        bills.retryConnectionRead(),
       ]);
     } finally {
-      if (run === this.#retryRun) {
-        this.connectionRetry = false;
-        this.heldPanel = null;
-      }
+      this.panelWhileRetrying = undefined;
     }
   };
   override render() {
     const intervalsUnreachable = this.#intervalsUnreachable();
     const invoicesUnreachable = this.#invoicesUnreachable();
-    const invoicesPanelHeld = this.heldPanel === "invoices" && !intervalsUnreachable;
-    const invoiceError = invoicesPanelHeld ? unreachable : this.invoiceError;
-    const invoicesHeld =
-      invoicesUnreachable && !invoicesPanelHeld && (intervalsUnreachable || this.connectionRetry);
-    const panelAboveRows =
-      this.heldPanel === "page" || (intervalsUnreachable && this.rows.length > 0);
+    const panel =
+      this.panelWhileRetrying ??
+      (intervalsUnreachable || invoicesUnreachable || this.billsUnreachable);
     return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -328,40 +314,44 @@ export class HandoverIntervalsScreen extends LitElement {
         >
       </div>
       ${
-        panelAboveRows
+        panel
           ? html`<div class="load-error" data-test="load-error">
-              ${dashboardReadNotice(unreachable.error, this.#retryConnection)}
+              ${dashboardReadNotice({ code: "connection.failed" }, this.#retryConnection)}
             </div>`
           : nothing
       }
-      <wt-data-table
-        aria-label=${t("handover_intervals.title")}
-        viewKey="waitron.handover-intervals.table"
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
-        .rows=${this.rows}
-        .columns=${this.#columns()}
-        .rowKey=${(row: HandoverInterval) => row.operationId}
-        .loading=${this.loading && !panelAboveRows}
-        .loadingMessage=${t("handover_intervals.loading")}
-        .emptyMessage=${t("handover_intervals.empty")}
-        .readError=${
-          this.error && !panelAboveRows
-            ? {
-                ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
-                retry: intervalsUnreachable ? this.#retryConnection : () => this.#load(),
+      ${
+        intervalsUnreachable && this.rows.length === 0 && !this.loading
+          ? nothing
+          : html`<wt-data-table
+              aria-label=${t("handover_intervals.title")}
+              viewKey="waitron.handover-intervals.table"
+              customiseColumnsLabel=${t("table.customise_columns")}
+              customiseLabel=${t("table.customise")}
+              restoreColumnsLabel=${t("table.restore_columns")}
+              doneLabel=${t("table.done")}
+              moveColumnLabel=${t("table.move_column")}
+              showColumnLabel=${t("table.show_column")}
+              hideColumnLabel=${t("table.hide_column")}
+              alwaysShownColumnLabel=${t("table.column_always_shown")}
+              lastShownColumnLabel=${t("table.column_last_shown")}
+              columnPositionLabel=${t("table.column_position")}
+              .rows=${this.rows}
+              .columns=${this.#columns()}
+              .rowKey=${(row: HandoverInterval) => row.operationId}
+              .loading=${this.loading && !(intervalsUnreachable && this.rows.length > 0)}
+              .loadingMessage=${t("handover_intervals.loading")}
+              .emptyMessage=${t("handover_intervals.empty")}
+              .readError=${
+                this.error && !intervalsUnreachable
+                  ? {
+                      ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
+                      retry: () => this.#load(),
+                    }
+                  : undefined
               }
-            : undefined
-        }
-      ></wt-data-table>
+            ></wt-data-table>`
+      }
       <section class="returned-invoices">
         <h2 id="returned-invoices-title">${t("returned_invoices.title")}</h2>
         <p>${t("returned_invoices.tracking")}</p>
@@ -377,7 +367,7 @@ export class HandoverIntervalsScreen extends LitElement {
           >
         </div>
         ${
-          invoicesHeld && this.invoiceRows.length === 0 && !this.invoiceLoading
+          invoicesUnreachable && this.invoiceRows.length === 0 && !this.invoiceLoading
             ? nothing
             : html`<wt-data-table
                 aria-label=${t("returned_invoices.title")}
@@ -421,15 +411,13 @@ export class HandoverIntervalsScreen extends LitElement {
                 .loadingMessage=${t("returned_invoices.loading")}
                 .emptyMessage=${t("returned_invoices.empty")}
                 .readError=${
-                  invoiceError && !invoicesHeld
+                  this.invoiceError && !invoicesUnreachable
                     ? {
                         ...dashboardReadError(
-                          invoiceError.error,
+                          this.invoiceError.error,
                           t("returned_invoices.load_failed"),
                         ),
-                        retry: isUnreachableReadError(invoiceError.error)
-                          ? this.#retryConnection
-                          : () => this.#pages.reload(),
+                        retry: () => this.#pages.reload(),
                       }
                     : undefined
                 }
@@ -439,7 +427,7 @@ export class HandoverIntervalsScreen extends LitElement {
       <dashboard-copied-bills-list
         .api=${this.api}
         .canExport=${this.canExport}
-        .connectionShown=${intervalsUnreachable || invoicesUnreachable || this.connectionRetry}
+        @unreachable-change=${(event: CustomEvent<boolean>) => (this.billsUnreachable = event.detail)}
       ></dashboard-copied-bills-list>`;
   }
 }

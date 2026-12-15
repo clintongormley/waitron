@@ -14,6 +14,8 @@ import { dashboardReadError } from "./dashboard-read-notice.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 
+/** Draws no panel for a box it cannot reach: `unreachable-change` tells the page, whose one panel
+ * stands for it and repeats the read with `retryConnectionRead`. */
 @customElement("dashboard-copied-bills-list")
 export class CopiedBillsList extends LitElement {
   static override styles = [
@@ -54,7 +56,6 @@ export class CopiedBillsList extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canExport = false;
-  @property({ attribute: false }) connectionShown = false;
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
@@ -68,20 +69,30 @@ export class CopiedBillsList extends LitElement {
   }
   async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    if (!keepFailure) this.error = null;
+    if (!keepFailure) this.#setError(null);
     try {
       const result = await this.api.listCopiedBills();
       this.rows = result.rows;
       this.timeZone = result.timeZone;
-      this.error = null;
+      this.#setError(null);
     } catch (error) {
-      this.error = { error };
+      this.#setError({ error });
     } finally {
       this.loading = false;
     }
   }
+  #setError(error: { error: unknown } | null): void {
+    this.error = error;
+    this.dispatchEvent(new CustomEvent("unreachable-change", { detail: this.#unreachable() }));
+  }
+  #unreachable(): boolean {
+    return isUnreachableReadError(this.error?.error);
+  }
+  get hasRows(): boolean {
+    return this.rows.length > 0;
+  }
   retryConnectionRead(): Promise<void> | undefined {
-    if (isUnreachableReadError(this.error?.error)) return this.#load(this.rows.length > 0);
+    if (this.#unreachable()) return this.#load(true);
   }
   async #download(): Promise<void> {
     this.downloading = true;
@@ -194,7 +205,7 @@ export class CopiedBillsList extends LitElement {
     ];
   }
   override render() {
-    const held = this.connectionShown && isUnreachableReadError(this.error?.error);
+    const unreachable = this.#unreachable();
     return html`<h2>${t("copied_bills.title")}</h2>
       <p>${t("copied_bills.intro")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -218,7 +229,7 @@ export class CopiedBillsList extends LitElement {
           : html`<p class="refusal" role="alert">${codeMessage(this.downloadError)}</p>`
       }
       ${
-        held && this.rows.length === 0
+        unreachable && !this.hasRows && !this.loading
           ? nothing
           : html`<wt-data-table
               aria-label=${t("copied_bills.title")}
@@ -236,11 +247,11 @@ export class CopiedBillsList extends LitElement {
               .rows=${this.rows}
               .columns=${this.#columns()}
               .rowKey=${(row: CopiedBillRow) => row.billId}
-              .loading=${this.loading && !held}
+              .loading=${this.loading && !(unreachable && this.hasRows)}
               .loadingMessage=${t("copied_bills.loading")}
               .emptyMessage=${t("copied_bills.empty")}
               .readError=${
-                this.error === null || held
+                this.error === null || unreachable
                   ? undefined
                   : {
                       ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),

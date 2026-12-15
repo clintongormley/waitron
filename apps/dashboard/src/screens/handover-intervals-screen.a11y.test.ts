@@ -279,10 +279,15 @@ describe.each(["light", "dark"] as const)("lists kept under the page's one panel
     return { el, host, list, tables };
   };
 
-  it("keeps loaded rows accessible while the intervals' panel stands for every list", async () => {
+  it("keeps loaded rows accessible while the page's panel stands for every list, the intervals without rows", async () => {
     const { el, host, list, tables } = await mountKept(vi.fn().mockRejectedValue(unreachable));
     await vi.waitFor(() => {
-      expect(el.shadowRoot!.querySelector("wt-data-table")!.readError?.unreachable).toBe(true);
+      expect(
+        el.shadowRoot!.querySelectorAll('[data-test="load-error"] [data-stage="unreachable"]'),
+      ).toHaveLength(1);
+      expect(
+        el.shadowRoot!.querySelector('wt-data-table[viewKey="waitron.handover-intervals.table"]'),
+      ).toBeNull();
       expect(tables().map((table) => table?.readError)).toEqual([undefined, undefined]);
       expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]);
       expect(list.shadowRoot!.querySelector("wt-data-table")!.loading).toBe(false);

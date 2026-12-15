@@ -294,23 +294,33 @@ it("keeps the bills on screen when Refresh fails, and says what failed", async (
   expect(cells(el, "asking")[0]).toBe("Emergency switch");
 });
 
-it("a failed read is retried from the table", async () => {
+it("tells the page when it cannot reach the box, drawing no table of its own, and when it can again", async () => {
   setLocale("en-GB");
-  const api = stubApi({
-    listCopiedBills: vi
-      .fn()
-      .mockRejectedValueOnce({ code: "connection.timed_out" })
-      .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" }),
+  let refuse!: (error: unknown) => void;
+  const listCopiedBills = vi
+    .fn()
+    .mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+    .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" });
+  const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
+    api: stubApi({ listCopiedBills }),
   });
-  const el = await mount(api);
-  const root = table(el).shadowRoot!;
-  expect(root.querySelector('[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(
-    "Can't reach the box.",
+  const told: boolean[] = [];
+  el.addEventListener("unreachable-change", (event) =>
+    told.push((event as CustomEvent<boolean>).detail),
   );
-  await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
-  await vi.waitFor(() => expect(rowOf(el, "asking")).not.toBeNull());
-  expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
-  expect(root.querySelector('[role="alert"]')).toBeNull();
+  expect(el.hasRows).toBe(false);
+  refuse({ code: "connection.timed_out" });
+  await vi.waitFor(() => expect(told.at(-1)).toBe(true));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+  await el.retryConnectionRead();
+  expect(told.at(-1)).toBe(false);
+  expect(el.hasRows).toBe(true);
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(rowOf(el, "asking")).not.toBeNull();
+  expect(listCopiedBills).toHaveBeenCalledTimes(2);
+  expect(table(el).shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
 it("moves keyboard focus from the table's Try again to the page heading once the list loads", async () => {
@@ -328,12 +338,11 @@ it("moves keyboard focus from the table's Try again to the page heading once the
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
 });
 
-it("hides its unreachable panel while the page shows one, not a failure of its own", async () => {
+it("leaves a box it cannot reach to the page's panel, not a failure of its own", async () => {
   setLocale("en-GB");
   const listCopiedBills = vi.fn().mockRejectedValue({ code: "connection.failed" });
   const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
     api: stubApi({ listCopiedBills }),
-    connectionShown: true,
   });
   await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
@@ -358,7 +367,6 @@ it("draws no table while the page's panel stands for its failed read, and brings
     .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" });
   const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
     api: stubApi({ listCopiedBills }),
-    connectionShown: true,
   });
   await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
@@ -377,7 +385,6 @@ it("shows its loading state through the page's retry when it has no rows", async
     .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
   const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
     api: stubApi({ listCopiedBills }),
-    connectionShown: true,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
   const read = el.retryConnectionRead();
