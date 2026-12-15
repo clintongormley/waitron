@@ -127,8 +127,8 @@ export const allergyStepStyles = css`
   }
   .alert-title [data-danger-icon] {
     flex: none;
-    inline-size: 1em;
-    block-size: 1em;
+    inline-size: var(--wt-font-size-lg);
+    block-size: var(--wt-font-size-lg);
   }
   .alert-title {
     display: flex;

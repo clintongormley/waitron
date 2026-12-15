@@ -282,7 +282,6 @@ export class TillPartyAllergyDialog extends LitElement {
     this.#scope?.commit(this.#submitted);
     this.#submitted = undefined;
   }
-  /** Commit the submitted draft and restore focus before the caller refreshes the order. */
   async closeSaved(scopeKey: string): Promise<void> {
     if (!this.active || scopeKey !== this.#opening?.key) return;
     this.commitConfirmed(scopeKey);

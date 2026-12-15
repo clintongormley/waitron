@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { WtButton, WtChoiceTile, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -498,10 +498,11 @@ describe("A669 allergy dialog", () => {
       expect(sheet?.open).toBe(true);
       const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
       const columnCount = () => getComputedStyle(grid).gridTemplateColumns.split(" ").length;
-      if (columns !== null) {
-        await expect.poll(columnCount).toBe(columns);
-      }
-      const startingColumns = columnCount();
+      await measured();
+      const measure = el.shadowRoot!.querySelector(".allergen-measure")!.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(grid).columnGap);
+      const expectedColumns = columns ?? (grid.clientWidth >= 2 * measure.width + gap ? 2 : 1);
+      await expect.poll(columnCount).toBe(expectedColumns);
       const guest = grid.closest(".guest")!;
       const field = guest.querySelector("wt-input")!.getBoundingClientRect();
       const note = guest.querySelector("wt-textarea")!.getBoundingClientRect();
@@ -581,9 +582,9 @@ describe("A669 allergy dialog", () => {
       }
       await click(el, '[data-kind="macadamia"]');
       await click(el, '[data-kind="wheat"]');
-      expect(columnCount()).toBe(startingColumns);
+      expect(columnCount()).toBe(expectedColumns);
       const gluten = grid.querySelector('[data-code="gluten"]')!;
-      const afterGluten = startingColumns === 1 ? gluten : gluten.nextElementSibling!;
+      const afterGluten = expectedColumns === 1 ? gluten : gluten.nextElementSibling!;
       expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
       checkPills();
       expect(layoutProblems).toEqual([]);
