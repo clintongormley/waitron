@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { cardFrameStyles, cardRaisedStyles } from "@waitron/ui-core/components/wt-card";
 import { baseStyles } from "../base-styles.js";
+import { foldMarker, foldMarkerStyles } from "../fold-marker.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
 
@@ -41,6 +42,7 @@ export class WtDisclosure extends LitElement {
 
   static override styles = [
     baseStyles,
+    foldMarkerStyles,
     css`
       :host {
         display: block;
@@ -128,9 +130,10 @@ export class WtDisclosure extends LitElement {
 
       :host([leading-marker]) .header {
         grid-template-columns: auto minmax(0, 1fr);
+        column-gap: var(--wt-space-2);
       }
 
-      .leading-marker {
+      .header > .fold-marker {
         grid-column: 1;
         grid-row: 1;
         color: var(--wt-color-text-muted);
@@ -423,9 +426,7 @@ export class WtDisclosure extends LitElement {
             <span class="heading" part="heading"><slot name="heading">${this.heading}</slot></span
             >${
               this.leadingMarker
-                ? html`<span class="leading-marker" aria-hidden="true"
-                    >${this.open ? "▾" : "▸"}</span
-                  >`
+                ? foldMarker
                 : html`<wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>`
             }
             ${this.open || this.closing ? nothing : html`<span class=${this.summaryFades ? "summary-slot fade-in" : "summary-slot"} part="summary"><slot name="summary">${this.renderSummary()}</slot></span>`}

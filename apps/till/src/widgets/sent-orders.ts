@@ -804,7 +804,9 @@ export class TillSentOrders extends LitElement {
                 data-group-drag=${id}
                 @contextmenu=${preventTouchContextMenu}
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
+                ><span
+                  >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
+                ></span
               >`
             : html`<span class="section-title" data-section-title>${title}</span>`
         }

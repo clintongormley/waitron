@@ -958,6 +958,35 @@ describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
     },
   );
 
+  it.each([390, 420])(
+    "flows the held course name and state as one title at %ipx",
+    async (width) => {
+      const el = await laidOut(longHeld(), width, locale);
+      const title = find(el, "[data-sent-section=g] [data-section-title]");
+      const words = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const name = words.nextNode()!;
+      const dot = words.nextNode()!;
+      const state = words.nextNode()!;
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      const lastName = [...range.getClientRects()].at(-1)!;
+      range.setStart(dot, dot.textContent!.indexOf("·"));
+      range.setEnd(dot, dot.textContent!.indexOf("·") + 1);
+      const separator = range.getBoundingClientRect();
+      expect(separator.top).toBeCloseTo(lastName.top, 0);
+      expect(separator.left - lastName.right).toBeGreaterThan(0);
+      expect(separator.left - lastName.right).toBeLessThan(8);
+      range.selectNodeContents(state);
+      const status = range.getClientRects()[0]!;
+      if (status.top > separator.top)
+        expect(status.left).toBeCloseTo(
+          firstTitleLine(title.closest("wt-course-heading")!).left,
+          0,
+        );
+      else expect(status.left - separator.right).toBeLessThan(8);
+    },
+  );
+
   it("drops a held heading's More, Fire and Serve all under its title at 309px, the title in at most three lines", async () => {
     const el = await laidOut(longHeld(), 309, locale);
     const heading = find(el, "[data-sent-section=g] wt-course-heading");

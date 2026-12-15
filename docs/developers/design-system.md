@@ -812,6 +812,7 @@ What each element sends, and what its code does not show at a glance:
 - `wt-disclosure`: `summaryFields` is drawn in place of `summary`, and `summaryRows` in place of
   both; `has-error` forces the section open and makes the header inert. `wt-toggle` — `{ open }`.
   Use `leading-marker` for a heading whose far end holds a count, as on Till Order’s Done section.
+  It draws the same fixed-size fold triangle as `wt-course-heading`.
   A touch tap leaves the heading at its resting background. Mouse hover adds a tint, and keyboard
   focus still draws the shared ring. Set `--wt-disclosure-header-bg` on the disclosure when its
   resting heading needs a fill, as on Till’s set-menu bill and floor table list.
@@ -1676,8 +1677,8 @@ text and the words in the accessible heading. Use `mark-action` when staff can c
 from the heading itself. The `mark` part exposes the badge’s outer box. The text inside the badge
 uses the lozenge’s colour and font-size tokens.
 
-Set `.expanded` on `wt-course-heading` to draw the title as a toggle with a triangle beside its
-first line. Separate actions sit outside the toggle.
+Set `.expanded` on `wt-course-heading` to draw the title as a toggle with the same fold triangle as
+`wt-disclosure` with `leading-marker`, beside its first line. Separate actions sit outside the toggle.
 Handle `wt-toggle` with `{ open }` to update the value and show or hide your rows. The `end` slot
 holds separate actions or a count. Calling `focus()` on a heading with `.expanded` set focuses its
 toggle.

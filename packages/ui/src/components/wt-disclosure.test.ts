@@ -85,18 +85,20 @@ test("the section chevron is small and muted", async () => {
   expect(getComputedStyle(chevron).color).toBe(tokenColour("--wt-color-text-muted"));
 });
 
-test("the optional leading triangle points to the title when closed and down when open", async () => {
+test("the optional leading triangle stays beside the title when the section opens", async () => {
   const el = await mount(
     '<wt-disclosure heading="Done" leading-marker><p>body</p></wt-disclosure>',
   );
   const header = el.shadowRoot!.querySelector("button")!;
-  const triangle = header.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+  const triangle = header.querySelector<HTMLElement>('.fold-marker[aria-hidden="true"]')!;
   const title = header.querySelector<HTMLElement>('[part="heading"]')!;
-  expect(triangle.textContent).toBe("▸");
   expect(triangle.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+  expect(triangle.getBoundingClientRect().top).toBeLessThan(title.getBoundingClientRect().bottom);
+  expect(triangle.getBoundingClientRect().bottom).toBeGreaterThan(
+    title.getBoundingClientRect().top,
+  );
   expect(header.getAttribute("aria-expanded")).toBe("false");
   await userEvent.click(page.elementLocator(header));
-  expect(triangle.textContent).toBe("▾");
   expect(header.getAttribute("aria-expanded")).toBe("true");
 });
 
