@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionSheetPart,
+  endSlide,
+  endSlideOf,
+  frames,
+  slidIn,
+} from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { WtDishFacts, WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -8,6 +15,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import {
   cleanupWidgets,
   draftServer,
+  expectSlidesAway,
   pickerCancel,
   pressTick,
   resizeTestWindow,
@@ -487,6 +495,30 @@ it("Options opens the dish's details, and Note opens them with focus in the note
     ),
   );
 });
+
+it.each(["Cancel", "Escape"] as const)(
+  "%s on a new dish's Options brings its sheet back, holding the focus, as the details go",
+  async (how) => {
+    const { el } = await open();
+    await tapRow(el, 0);
+    await userEvent.click(options(el, 0));
+    await settled(el);
+    const details = picker(el, 0)!;
+    await details.updateComplete;
+    await endSlideOf(details);
+    const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    basketOf(el, 0).style.setProperty("--wt-duration-move", "9s");
+    if (how === "Cancel") await userEvent.click(pickerCancel(details));
+    else await userEvent.keyboard("{Escape}");
+    await settled(el);
+    await frames(2);
+    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([true, false]);
+    expect(options(el, 0)).toBeVisible();
+    expect(popup.matches(":focus-within"), "the focus is in the dish's sheet").toBe(true);
+    if (how === "Escape") await expectSlidesAway(details);
+    expect(picker(el, 0)).toBeNull();
+  },
+);
 
 it("opens the complete sheet on the first tap after saving Options", async () => {
   const { el, draft } = await open([{ product: burger, quantity: "1", place: { kind: "fire" } }]);

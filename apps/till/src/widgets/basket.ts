@@ -842,8 +842,11 @@ export class TillBasket extends LitElement {
                 event.stopPropagation();
                 const line = this.modifierLine;
                 this.#closeModifierPicker();
-                if (line && this.draftDishSheets && this.openedLine === line)
-                  reopenDraftDishSheet(this, this.store.lines.indexOf(line));
+                // Until the details have gone their window is modal, so the sheet cannot take focus.
+                void this.updateComplete.then(() => {
+                  if (line && this.draftDishSheets && this.openedLine === line)
+                    reopenDraftDishSheet(this, this.store.lines.indexOf(line));
+                });
               }}
               >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`
