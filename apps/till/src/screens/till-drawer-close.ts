@@ -233,7 +233,7 @@ export class TillDrawerClose extends LitElement {
         block-size: calc(var(--wt-space-6) + var(--wt-space-1));
       }
 
-      [data-drawer-feedback] {
+      [data-drawer-feedback]:not([slot]) {
         max-inline-size: var(--wt-till-chooser-dialog-width);
         margin-inline: auto;
         padding-inline: var(--wt-space-4);
@@ -666,6 +666,14 @@ export class TillDrawerClose extends LitElement {
     const stale =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
     const editing = snapshot !== null && finished === null && !stale;
+    const feet = editing || finished !== null || this.switchOperator;
+    const refused = stale || error ? "" : this.error;
+    const feedback =
+      refused === ""
+        ? nothing
+        : html`<div slot=${feet ? "message" : nothing} data-drawer-feedback>
+            ${formMessage(refused)}
+          </div>`;
     const canSave = editing && amount !== null && !error && !busy;
     const title = t(finished ? "drawer_close.saved" : "drawer_close.heading");
     const name = this.printerName
@@ -723,10 +731,11 @@ export class TillDrawerClose extends LitElement {
             }
           </div>
           <div slot="footer">
-            <div data-drawer-feedback>${formMessage(stale || error ? "" : this.error)}</div>
+            ${feet ? nothing : feedback}
             ${
-              editing || finished || this.switchOperator
+              feet
                 ? html`<wt-foot-button-bar>
+                    ${feedback}
                     ${
                       this.switchOperator
                         ? html`<wt-button
