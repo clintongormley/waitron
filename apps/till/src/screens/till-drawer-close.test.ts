@@ -653,9 +653,35 @@ it("keeps the count open and says the save failed when refused for another reaso
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
   await fill(el, "counted", "42");
   await press(el, "count");
-  await vi.waitFor(() => expect(footerError(el)).toBe("Could not save the drawer close."));
+  await vi.waitFor(() => expect(footerError(el)).toBe("Request unsuccessful, please try again."));
   expect(action(el, "count")).toBeTruthy();
 });
+
+it.each([
+  ["en-GB", "Request unsuccessful, please try again."],
+  ["es-ES", "No se pudo completar la solicitud. Inténtalo de nuevo."],
+  ["ca-ES", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
+  ["ca-ES-valencia", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
+  ["gl-ES", "Non se puido completar a solicitude. Téntao de novo."],
+])(
+  "says only that the request failed when a save is refused for an unknown reason, in %s",
+  async (locale, sentence) => {
+    setLocale(locale);
+    const requests = api();
+    requests.saveDrawerCount.mockRejectedValue({ code: "made.up" });
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: requests,
+      printerId: "bar",
+    });
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    await fill(el, "counted", "42");
+    await press(el, "count");
+    await vi.waitFor(() => expect(footerError(el)).toBe(sentence));
+    expect(el.shadowRoot!.querySelector("[data-drawer-feedback]")!.textContent!.trim()).toBe(
+      sentence,
+    );
+  },
+);
 
 it("types the amount left on the till keypad, replacing the last close's amount, and refuses more than the cash available", async () => {
   setLocale("en-GB");
