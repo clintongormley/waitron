@@ -23,8 +23,6 @@ import {
   setPanelStart,
 } from "./menu-panel-placement.js";
 import {
-  menuSheetBackIconStyles,
-  menuSheetBackStyles,
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
@@ -33,6 +31,7 @@ import {
   sheetLayerOpenStyles,
   sheetLayerStyles,
   sheetSurfaceStyles,
+  stepSheetHeadingStyles,
   stepSheetRules,
 } from "./menu-sheet-styles.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
@@ -241,32 +240,7 @@ export class WtStepSheet extends LitElement {
       :host([data-placing]) .sheet {
         opacity: 0;
       }
-      h2 {
-        ${menuSheetHeadingStyles}
-      }
-      :host([action-sheet]) h2 {
-        padding-block-start: var(--wt-menu-sheet-heading-padding-top);
-      }
-      .back:not(.heading-back) {
-        ${menuSheetBackStyles}
-      }
-      .back:not(.heading-back) wt-icon {
-        ${menuSheetBackIconStyles}
-      }
-      .back:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      .heading-row {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        padding: var(--wt-space-2) var(--wt-space-5);
-      }
-      .heading-row h2 {
-        margin: 0;
-        padding: 0;
-      }
+      ${stepSheetHeadingStyles}
       .message,
       .rows ::slotted(:is([data-sheet-message], [data-sheet-question])) {
         ${menuSheetMessageStyles}
