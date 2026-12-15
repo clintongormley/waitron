@@ -420,7 +420,7 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
-  it("the refusal stays while the basket is over the limit and goes once it is back within it", async () => {
+  it("the refusal goes at the next change to a dish, and Pay says it again only while the basket is over the limit", async () => {
     const el = await mount(fakeBox());
     await tap(el);
     await tap(el, small);
@@ -430,14 +430,41 @@ describe("an over-limit walk-up at the Counter", () => {
     counter(el).store.removeLine(1);
     await flush(el);
     expect(counter(el).store.total).toBe("30.00");
+    expect(banner(el)).toBeNull();
+    await pressPay(el);
     expect(banner(el)!.textContent).toContain(refusalText());
+    expect(payDialog(el)).toBeNull();
 
     await tap(el, small);
     counter(el).store.removeLine(0);
     await flush(el);
     expect(counter(el).store.total).toBe("5.00");
     expect(banner(el)).toBeNull();
+    await pressPay(el);
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(banner(el)).toBeNull();
   });
+
+  it.each([
+    ["25.00", true],
+    ["20.00", false],
+  ])(
+    "a dish the menu re-prices to €%s, which is no change of the person's, leaves the refusal: %s",
+    async (unitPrice, stays) => {
+      const el = await mount(fakeBox());
+      await tap(el);
+      await pressPay(el);
+      expect(banner(el)!.textContent).toContain(refusalText());
+
+      const { store } = counter(el);
+      const line = store.lines[0]!;
+      store.adoptLines(new Map([[0, { ...line, product: { ...line.product, unitPrice } }]]));
+      await flush(el);
+
+      expect(store.total).toBe(unitPrice);
+      expect(banner(el) !== null).toBe(stays);
+    },
+  );
 
   it("on a phone, Pay's refusal under a long basket shows its Full invoice button where staff can tap it", async () => {
     await page.viewport(390, 844);
@@ -1268,7 +1295,7 @@ describe("a recalled order whose held discount keeps it within the limit", () =>
   );
 
   it.each(["Pay", "Hold", "Send"] as const)(
-    "%s: the box's refusal stays when, with the Lunch taken off, seven Teas become six, which the box still totals over the limit",
+    "%s: the box's refusal goes when, with the Lunch taken off, seven Teas become six, and is said again at the next press, as the box still totals them over the limit",
     async (action) => {
       const { el } = await recalled(action);
       counter(el).store.removeLine(0);
@@ -1278,9 +1305,11 @@ describe("a recalled order whose held discount keeps it within the limit", () =>
 
       counter(el).store.setLineQuantity(0, "6");
       await flush(el);
+      expect(banner(el)).toBeNull();
 
-      expect(banner(el)?.textContent ?? "").toContain(refusalText());
-      expect(refusalFullInvoice(el)).not.toBeNull();
+      await press(el, action);
+      await vi.waitFor(() => expect(refusalFullInvoice(el)).not.toBeNull());
+      expect(banner(el)!.textContent).toContain(refusalText());
     },
   );
 

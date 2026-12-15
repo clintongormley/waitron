@@ -6,11 +6,13 @@ import { page, userEvent } from "vitest/browser";
 import { menu } from "../test/allergy-app-fixture.js";
 import { diskFullNotice } from "../test/bill-pay-app.js";
 import { orderFootLines, pressOrder } from "../test/order-refusal.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { asPage } from "../test/page-layout.js";
 import {
   drafts,
   emit,
   flush,
+  lock,
   mountApp,
   openPartyTable,
   shell,
@@ -36,7 +38,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import type { CounterError } from "./state/counter-error.js";
 import type { TillApp } from "./till-app.js";
 import { scrollAreaOf } from "./widgets/row-text.js";
-import { lineNoteBox, rgb, type Theme } from "./widgets/test-helpers.js";
+import { lineNoteBox, rgb, startCounterBasket, type Theme } from "./widgets/test-helpers.js";
 
 const dish: TillProduct = {
   id: "flan",
@@ -716,6 +718,9 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     "bill_pay.unconfirmed_elsewhere",
     "bill_pay.unconfirmed_elsewhere_handheld",
     "bill_pay.ticket_unread",
+    "tender.owed_changed",
+    "tender.owed_changed_manual_card",
+    { code: "invoice_delivery.email_unavailable", printedInstead: true },
     { clockUnusable: { clockAt: "2020-01-01T10:00:00.000Z", offsetMinutes: 60 } },
     {
       code: "sif.allocation_invalid",
@@ -803,6 +808,135 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     expect(words(el.shadowRoot!.querySelector("wt-stop-screen > p"))).toBe(
       t("sale.charged_disk_full"),
     );
+  });
+});
+
+describe("A2037 at the Counter, a refusal goes at the person's next change to a dish that is not a press", () => {
+  async function atCounter([width, height]: readonly [number, number]) {
+    await page.viewport(width, height);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till),
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(menu("v1")),
+      listZoneOffers: vi.fn().mockResolvedValue(menu("v1")),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"])),
+      smallScreen: width < 800,
+    });
+    asPage(host, el);
+    await flush(el);
+    emit(lock(el), "logged-in", {
+      personId: "p1",
+      displayName: "Ana",
+      permissions: ["payment.take"],
+    });
+    await flush(el);
+    await startCounterBasket(el);
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    await expect.poll(() => counter.products.length).toBeGreaterThan(1);
+    for (const name of ["Beer", "Steak"])
+      counter.store.addProduct(
+        counter.products.find((product) => product.name === name)!,
+        "1",
+      );
+    await flush(el);
+    return { el, counter };
+  }
+  type Counter = Awaited<ReturnType<typeof atCounter>>["counter"];
+
+  const inCounter = (counter: Counter, selector: string) =>
+    counter.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  const dishes = (counter: Counter) =>
+    counter.store.lines.map((line) => `${line.product.name} ×${line.quantity}`);
+
+  /** Lifts the first dish, and answers where it was picked up. */
+  async function lift(el: TillApp, counter: Counter) {
+    const grip = inCounter(counter, '[data-draft-grip="0"]');
+    const start = point(grip);
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", { x: start.x, y: start.y + 20 });
+    await flush(el);
+    expect(inCounter(counter, "[data-draft-bin]")).not.toBeNull();
+    return start;
+  }
+
+  async function dragToBin(el: TillApp, counter: Counter): Promise<void> {
+    await lift(el, counter);
+    pointer(window, "pointerup", point(inCounter(counter, "[data-draft-bin]")));
+    await flush(el);
+  }
+
+  async function openSheet(el: TillApp, counter: Counter): Promise<HTMLElement> {
+    const basket = counter.shadowRoot!.querySelector("till-basket")!.shadowRoot!;
+    await userEvent.click(basket.querySelector('[data-draft-row="0"]')!);
+    const sheet = basket.querySelector<HTMLElement>('[data-draft-dish-sheet="0"]')!;
+    await expect.poll(() => sheet.hasAttribute("data-open")).toBe(true);
+    await flush(el);
+    return sheet;
+  }
+
+  async function raiseIn(el: TillApp, counter: Counter, sheet: HTMLElement): Promise<void> {
+    const stepper = counter.shadowRoot!.querySelector("[data-draft-open] wt-stepper")!;
+    await userEvent.click(stepper.shadowRoot!.querySelector('button[data-step="1"]')!);
+    await flush(el);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+    await flush(el);
+  }
+
+  it.each(both)("dragging a dish to the bin ends it (%i×%i)", async (...size) => {
+    const { el, counter } = await atCounter(size);
+    await refuse(el, "sale.error");
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
+    await dragToBin(el, counter);
+    expect(dishes(counter)).toEqual(["Steak ×1"]);
+    expect(lines(el)).toEqual([]);
+    expect(band(el)).toBeNull();
+  });
+
+  it.each(both)("changing the quantity in the dish's sheet ends it (%i×%i)", async (...size) => {
+    const { el, counter } = await atCounter(size);
+    const sheet = await openSheet(el, counter);
+    await refuse(el, "sale.error");
+    expect(lines(el).map(words)).toEqual([t("sale.error")]);
+    await raiseIn(el, counter, sheet);
+    expect(dishes(counter)).toEqual(["Beer ×2", "Steak ×1"]);
+    expect(lines(el)).toEqual([]);
+    expect(band(el)).toBeNull();
+  });
+
+  it("what became of a payment stays through both", async () => {
+    const { el, counter } = await atCounter(WIDE);
+    const sheet = await openSheet(el, counter);
+    await refuse(el, STAYS);
+    await raiseIn(el, counter, sheet);
+    expect(dishes(counter)).toEqual(["Beer ×2", "Steak ×1"]);
+    expect(lines(el).map(words)).toEqual([t(STAYS)]);
+    await dragToBin(el, counter);
+    expect(dishes(counter)).toEqual(["Steak ×1"]);
+    expect(lines(el).map(words)).toEqual([t(STAYS)]);
+  });
+
+  it("a change the basket refuses is said in place of the refusal before it", async () => {
+    const { el, counter } = await atCounter(WIDE);
+    await refuse(el, "sale.error");
+    counter.store.canSelectProduct = () => false;
+    counter.store.setLineQuantity(1, "2");
+    await flush(el);
+    expect(dishes(counter)).toEqual(["Beer ×1", "Steak ×1"]);
+    expect(lines(el).map(words)).toEqual([t("menu.last_orders_ended")]);
+  });
+
+  it("the line is hidden while a dish is dragged, and back when it is put down where it was", async () => {
+    const { el, counter } = await atCounter(WIDE);
+    await refuse(el, "held.stale");
+    const visible = () =>
+      lines(el).some((line) => line.checkVisibility({ visibilityProperty: true }));
+    expect(visible()).toBe(true);
+    const start = await lift(el, counter);
+    expect(visible()).toBe(false);
+    pointer(window, "pointerup", start);
+    await flush(el);
+    expect(dishes(counter)).toEqual(["Beer ×1", "Steak ×1"]);
+    expect(visible()).toBe(true);
   });
 });
 

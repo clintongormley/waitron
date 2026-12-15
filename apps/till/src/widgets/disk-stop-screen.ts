@@ -68,7 +68,7 @@ const OTHER_OUTCOMES: ReadonlySet<CounterError> = new Set<StringKey>([
   "bill_pay.ticket_unread",
 ]);
 
-/** Whether a refusal on a table's order says what became of a payment. */
+/** Whether a refusal on an order screen says what became of a payment. */
 export function saysPaymentOutcome(refusal: CounterError): boolean {
   return (
     paymentWords(refusal) !== undefined ||
@@ -76,6 +76,8 @@ export function saysPaymentOutcome(refusal: CounterError): boolean {
     (typeof refusal === "object" &&
       ("clockUnusable" in refusal ||
         ("code" in refusal &&
-          (refusal.manualCard === true || refusal.code === "fiscal.fingerprint_mismatch"))))
+          (refusal.manualCard === true ||
+            refusal.printedInstead === true ||
+            refusal.code === "fiscal.fingerprint_mismatch"))))
   );
 }
