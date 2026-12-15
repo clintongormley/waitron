@@ -1173,7 +1173,8 @@ Not in any track until the standalone primary is done.
 
 - **A1425. Every restore takes its own identity (owner, 2026-11-07).** A restored box still
   keeps the old box's identity. Check for replacements beyond the original disk and give
-  each restored box a new identity. [Detail](backlog/replication-cloud.md#a1425-every-restore-takes-its-own-identity-owner-2026-11-07)
+  each restored box a new identity. The local archive plan waits on Cloud and A1188.
+  [Detail](backlog/replication-cloud.md#a1425-every-restore-takes-its-own-identity-owner-2026-11-07)
 
 - **A1188. Someone at the venue can start the venue in the cloud when the box has died (owner,
   2026-10-29).** Part of A1018 and Cloud's P6. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification.

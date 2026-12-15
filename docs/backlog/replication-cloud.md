@@ -1073,6 +1073,11 @@ waits for a later part that covers every restore. Part 2, a staff
 route that cancels a sale, is built only if a venue needs one before go-live.
 [Design](../superpowers/specs/2026-11-07-restore-takes-new-identity-design.md), approved 2026-11-07.
 
+The [local archive plan](../superpowers/plans/2026-12-15-i-a1425-local-restore-cuts.md)
+covers unpaired boxes without streaming. All implementation waits for Cloud to agree
+on ordinary recovery and for agreement with A1188 part 4 on how the replacement box
+joins the trusted list at the old address.
+
 **Restoring a backup from before a handover.** On the same disk, a handover mark for the
 source or a readable local handover naming its successor requires separate confirmation that
 the successor is switched off for good. A reset or a fresh disk can leave neither clue.
