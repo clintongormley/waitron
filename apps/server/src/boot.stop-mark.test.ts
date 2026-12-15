@@ -746,15 +746,22 @@ it.each([false, true])("keeps the shutdown hold across starts (paired: %s)", asy
       expect(await status.json()).toMatchObject({ acceptingSales: false });
       const page = await fetch(base, { headers: { "Accept-Language": "en" } });
       expect(await page.text()).toContain("This box is stopped");
-      const submit = (decision: string) =>
+      const submit = (decision: string, password = "dashPass123") =>
         fetch(`${base}/carry-on`, {
           method: "POST",
           body: new URLSearchParams({
             email: "owner@example.test",
-            password: "dashPass123",
+            password,
             decision,
           }),
         });
+      const missing = await submit("keep", "");
+      expect(missing.status).toBe(400);
+      const refusedPage = await missing.text();
+      expect(refusedPage).toContain('id="carry-on-password-error"');
+      expect(refusedPage).not.toContain('id="carry-on-message"');
+      expect(refusedPage).toContain('name="decision" value="keep" disabled');
+      expect(refusedPage).toContain('name="decision" value="carry" disabled');
       const keep = await submit("keep");
       expect(keep.status).toBe(200);
       const keptPage = await keep.text();

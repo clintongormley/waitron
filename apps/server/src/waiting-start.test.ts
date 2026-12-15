@@ -1090,7 +1090,11 @@ describe("the waiting start", () => {
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toContain("An authenticator code or recovery code is required.");
+      expect(askedPage).toContain(
+        '<p id="carry-on-totp-error">An authenticator code or recovery code is required.</p>',
+      );
+      expect(askedPage).toMatch(/name="recoveryCode"[^>]*aria-describedby="carry-on-totp-error"/);
+      expect(askedPage).not.toContain('id="carry-on-message"');
       await stillWaiting();
       const answer = await post({ ...ADMIN, totp: generateSync({ secret }), ...BOTH });
       expect(answer.status).toBe(200);
@@ -1191,7 +1195,7 @@ describe("the waiting start", () => {
         const html = await answer.text();
         expect(html).toContain('<button type="submit" disabled>Carry on as the main box</button>');
         expect(html).toContain("This statement has not been confirmed.");
-        expect(html).toContain("Some fields are not valid.");
+        expect(html).not.toContain('id="carry-on-message"');
       }
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1817,6 +1821,13 @@ describe("the waiting start", () => {
         expect(carryOnPart).toContain(kept);
         expect(downloadPart).toContain(kept);
         expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
+
+        const missing = await download({ email: ADMIN.email, returnTo: till });
+        expect(missing.status).toBe(400);
+        const missingPage = await missing.text();
+        expect(missingPage).toContain(kept);
+        expect(missingPage).toContain('id="old-box-data-password-error"');
+        expect(missingPage).not.toContain('id="old-box-data-message"');
 
         const outside = await download({
           ...ADMIN,

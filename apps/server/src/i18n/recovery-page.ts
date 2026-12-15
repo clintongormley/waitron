@@ -1,5 +1,6 @@
 import type { ErrorCode, SupportedLocale } from "@waitron/shared";
 import type { VenueHolderKind } from "@waitron/db";
+import type { RecoveryLevel } from "../recovery-state.js";
 
 /** Keyed by locale, so an entry with no Spanish fails the typecheck. */
 export type OperatorWords = Readonly<
@@ -8,7 +9,7 @@ export type OperatorWords = Readonly<
     {
       /** What is wrong, in the operator's terms. */
       title: string;
-      /** What they should do about it. */
+      /** The detail shown above the available controls. */
       action: string;
     }
   >
@@ -34,10 +35,14 @@ const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<SupportedLo
 
 export type RecoveryDetail = readonly [label: string, value: string];
 
+const SPANISH_LEVEL_NAMES: Readonly<Record<RecoveryLevel, string>> = {
+  normal: "normal",
+  recovery: "recuperación",
+};
+
 /**
  * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
- * trigger `names` through `redactSecrets`; `level` is shown by its internal name. Each line is
- * escaped whole where it is rendered.
+ * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
  */
 export const RECOVERY_PAGE_WORDS: Readonly<
   Record<
@@ -49,10 +54,10 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       details: string;
       logTail: string;
       lastFailure: (at: string) => string;
-      status: (level: string, failures: number) => RecoveryDetail;
-      stoppedStatus: (level: string) => RecoveryDetail;
-      uncountedStatus: (level: string) => RecoveryDetail;
-      refusedAtStartStatus: (level: string) => RecoveryDetail;
+      status: (level: RecoveryLevel, failures: number) => RecoveryDetail;
+      stoppedStatus: (level: RecoveryLevel) => RecoveryDetail;
+      uncountedStatus: (level: RecoveryLevel) => RecoveryDetail;
+      refusedAtStartStatus: (level: RecoveryLevel) => RecoveryDetail;
       freeSpace: (amount: string) => RecoveryDetail;
       unknownSpace: string;
       missingTriggers: (names: string) => RecoveryDetail;
@@ -100,15 +105,21 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     details: "Detalles",
     logTail: "Final del registro",
     lastFailure: (at) => `Por qué falló el último arranque (${at})`,
-    status: (level, failures) => ["Nivel", `${level}. Intentos fallidos: ${failures}.`],
-    stoppedStatus: (level) => ["Nivel", `${level}. Se detuvo mientras funcionaba.`],
+    status: (level, failures) => [
+      "Nivel",
+      `${SPANISH_LEVEL_NAMES[level]}. Intentos fallidos: ${failures}.`,
+    ],
+    stoppedStatus: (level) => [
+      "Nivel",
+      `${SPANISH_LEVEL_NAMES[level]}. Se detuvo mientras funcionaba.`,
+    ],
     uncountedStatus: (level) => [
       "Nivel",
-      `${level}. Este arranque no se ha contado: el disco está lleno.`,
+      `${SPANISH_LEVEL_NAMES[level]}. Este arranque no se ha contado: el disco está lleno.`,
     ],
     refusedAtStartStatus: (level) => [
       "Nivel",
-      `${level}. Este arranque se rechazó antes de empezar y no se ha contado.`,
+      `${SPANISH_LEVEL_NAMES[level]}. Este arranque se rechazó antes de empezar y no se ha contado.`,
     ],
     freeSpace: (amount) => ["Espacio libre en el disco del servidor", `${amount}.`],
     unknownSpace: "desconocido",
@@ -133,12 +144,12 @@ export function holderStalledText(kind: VenueHolderKind | undefined): OperatorWo
     "en-GB": {
       title: `The box's database is held by ${name["en-GB"]}, which appears to have stopped responding.`,
       action:
-        "Wait two minutes, then press Retry: Waitron normally ends a program of its own that stops responding within that time. If it fails again, switch the box off and on: that ends any program holding the database.",
+        "When one of Waitron's own programs stops responding, Waitron normally ends it within two minutes. Turning off the box ends any program holding the database.",
     },
     "es-ES": {
       title: `La base de datos de este servidor está ocupada por ${name["es-ES"]}, que parece haber dejado de responder.`,
       action:
-        "Espera dos minutos y pulsa «Reintentar un arranque normal»: Waitron normalmente cierra en ese tiempo un programa propio que deja de responder. Si vuelve a fallar, apaga y enciende el servidor: así se cierra cualquier programa que tenga ocupada la base de datos.",
+        "Waitron normalmente cierra en dos minutos un programa propio que deja de responder. Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
     },
   };
 }
@@ -559,11 +570,13 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "migrations.set_missing": {
     "en-GB": {
       title: "The installed software is incomplete.",
-      action: "Reinstall Waitron on this box.",
+      action:
+        "This is a fault in Waitron's installation on this box: its database updates are missing.",
     },
     "es-ES": {
       title: "El software instalado está incompleto.",
-      action: "Reinstala Waitron en este servidor.",
+      action:
+        "Es un fallo de la instalación de Waitron en este servidor: faltan las actualizaciones de la base de datos.",
     },
   },
   "setup.start_again_incomplete": {
@@ -608,12 +621,12 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "Start again was moving files aside and has not finished.",
       action:
-        "Some of the files may already be in the set-aside folder; none has been deleted. Press “Retry a normal boot” to finish moving them, and the box then starts a new first setup. If you reinstall Waitron instead, the box starts fresh, but everything on it is lost, including the files moved aside.",
+        "Some of the files may already be in the set-aside folder. None has been deleted. “Retry a normal boot” finishes moving the files and starts a new first setup. Reinstalling Waitron loses everything on the box, including the files moved aside.",
     },
     "es-ES": {
       title: "«Empezar de nuevo» estaba apartando archivos y no ha terminado.",
       action:
-        "Puede que algunos archivos ya estén en la carpeta apartada; todos siguen en el servidor. Pulsa «Reintentar un arranque normal» para terminar de moverlos, y después el servidor empieza una configuración inicial nueva. Si en cambio reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también los archivos apartados.",
+        "Puede que algunos archivos ya estén en la carpeta apartada. Todos siguen en el servidor. «Reintentar un arranque normal» termina de mover los archivos e inicia una configuración inicial nueva. Si se reinstala Waitron, se pierde todo lo que hay en el servidor, también los archivos apartados.",
     },
   },
   // The holder's own name, when `recovery.json` recorded one, replaces this row's in

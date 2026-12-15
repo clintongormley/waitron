@@ -358,6 +358,10 @@ it("refuses to discard with a wrong password and keeps the database and request"
   const record = await readFile(join(f.stateDir, "flows/restore/record.json"));
   const answer = await f.request("/recovery-api/restore/discard", "choice=move&password=wrong");
   expect(answer.status).toBe(403);
+  const html = await answer.text();
+  expect(html).toContain('id="environment-password-error"');
+  expect(html).toContain('value="keep" formnovalidate');
+  expect(html).not.toContain("Some fields are not valid.");
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
   expect(await readFile(join(f.stateDir, "flows/restore/record.json"))).toEqual(record);
 });

@@ -119,12 +119,15 @@ describe("renderStartAgainSection", () => {
     expect(listed(html)).toEqual([escapeHtml("venue/<b>x</b>")]);
   });
 
-  it("draws no password box when the request is not secure, and says how to choose", () => {
-    for (const locale of LANGS) {
+  it("says the choice cannot be made over HTTP and omits the form", () => {
+    for (const [locale, refusal] of [
+      ["en-GB", "This choice cannot be made over HTTP."],
+      ["es-ES", "Esta elección no se puede hacer por HTTP."],
+    ] as const) {
       const html = render({ locale, secure: false });
       expect(html, locale).not.toMatch(/<input\b/);
       expect(html, locale).not.toMatch(/<form\b/);
-      expect(html, locale).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].insecureForm));
+      expect(html, locale).toContain(`<p>${escapeHtml(refusal)}</p>`);
       expect(listed(html), locale).toEqual(["venue/venue.db"]);
     }
     const secure = render();
@@ -146,12 +149,13 @@ describe("renderStartAgainSection", () => {
     }
   });
 
-  it("names the choice group with a legend marked required, in both languages", () => {
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].choiceLegend).toBe("What should the box do? *");
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].choiceLegend).toBe("¿Qué debe hacer el servidor? *");
-    for (const locale of LANGS) {
+  it("marks the choice group legend as required in both languages", () => {
+    for (const [locale, choice] of [
+      ["en-GB", "What should the box do?"],
+      ["es-ES", "¿Qué debe hacer el servidor?"],
+    ] as const) {
       const html = render({ locale });
-      const legend = `<fieldset>\n<legend>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].choiceLegend)}</legend>`;
+      const legend = `<fieldset>\n<legend>${escapeHtml(choice)} <span class="required">*</span></legend>`;
       expect(html, locale).toContain(legend);
       expect(html.indexOf(legend), locale).toBeLessThan(html.indexOf('type="radio"'));
       expect(html.indexOf(legend), locale).toBeGreaterThan(html.indexOf('type="password"'));
@@ -197,7 +201,9 @@ describe("renderStartAgainSection", () => {
     expect(password).toContain('name="password"');
     expect(password).toContain('autocomplete="current-password"');
     expect(password).toMatch(/\brequired\b/);
-    expect(html).toMatch(/<label for="start-again-password">Administrator password \*<\/label>/);
+    expect(html).toContain(
+      '<label for="start-again-password">Administrator password <span class="required">*</span></label>',
+    );
     const radios = [...html.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0]);
     expect(radios).toHaveLength(2);
     expect(radios[0]).toContain('value="keep"');
@@ -252,22 +258,6 @@ describe("renderStartAgainSection", () => {
     expect(radios[1]).toContain("checked");
   });
 
-  it("names the page's Retry button in full and quoted in every English message that sends you to it", () => {
-    const text = START_AGAIN_PAGE_WORDS["en-GB"];
-    for (const [kind, message] of Object.entries({
-      filesChanged: text.filesChanged,
-      notOffered: text.notOffered,
-      moveUnfinished: OPERATOR_WORDS["setup.start_again_move_unfinished"]?.["en-GB"].action,
-    })) {
-      expect(message, kind).toContain("Press “Retry a normal boot”");
-      expect(message, kind).not.toMatch(/Press Retry\b/);
-    }
-    expect(text.diskFull).not.toContain("Press “Retry a normal boot”");
-    expect(text.notFinished).toBe(
-      "Start again could not finish. The files it found are unchanged.",
-    );
-  });
-
   it("the full-disk and forgotten-password words end with the restore-a-backup clause, in both languages", () => {
     for (const key of ["diskFull", "forgotten"] as const) {
       expect(START_AGAIN_PAGE_WORDS["en-GB"][key], key).toMatch(
@@ -287,8 +277,24 @@ describe("renderStartAgainSection", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const bottomOnly: Array<[StartAgainMessage, string]> = [
-        [{ kind: "filesChanged" }, text.filesChanged],
-        [{ kind: "notOffered" }, text.notOffered],
+        [
+          { kind: "filesChanged" },
+          locale === "en-GB"
+            ? "The files on the box have changed since this page was opened. Nothing was changed."
+            : "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
+        ],
+        [
+          { kind: "notOffered" },
+          locale === "en-GB"
+            ? "This choice is no longer offered. Nothing was changed."
+            : "Esta opción ya no está disponible. No se ha cambiado nada.",
+        ],
+        [
+          { kind: "failed" },
+          locale === "en-GB"
+            ? "Request unsuccessful, please try again."
+            : "No se pudo completar la solicitud. Inténtalo de nuevo.",
+        ],
         [{ kind: "insecure" }, text.insecure],
         [{ kind: "otherPage" }, text.otherPage],
         [{ kind: "busy" }, text.busy],
@@ -310,6 +316,7 @@ describe("renderStartAgainSection", () => {
         );
         expect(fieldOf(html, "start-again-password-error"), message.kind).toBeUndefined();
         expect(fieldOf(html, "start-again-choice-error"), message.kind).toBeUndefined();
+        expect(html, message.kind).not.toContain("aria-invalid");
       }
 
       const missing = render({ locale, message: { kind: "passwordMissing" } });
@@ -321,18 +328,16 @@ describe("renderStartAgainSection", () => {
         missing.indexOf('type="radio"'),
       );
       expect(missing).toMatch(/<input type="password"[^>]*aria-invalid="true"/);
-      expect(bottomOf(missing)).toBe(escapeHtml(text.fixFields));
+      expect(bottomOf(missing)).toBeUndefined();
 
       const noChoice = render({ locale, message: { kind: "choiceMissing" } });
       expect(fieldOf(noChoice, "start-again-choice-error")).toBe(escapeHtml(text.choiceMissing));
       expect(noChoice.indexOf('id="start-again-choice-error"')).toBeGreaterThan(
         noChoice.indexOf('value="move"'),
       );
-      expect(noChoice.indexOf('id="start-again-choice-error"')).toBeLessThan(
-        noChoice.indexOf('id="start-again-message"'),
-      );
+      expect(noChoice.indexOf('id="start-again-choice-error"')).toBeLessThan(continueAt(noChoice));
       expect(fieldOf(noChoice, "start-again-password-error")).toBeUndefined();
-      expect(bottomOf(noChoice)).toBe(escapeHtml(text.fixFields));
+      expect(bottomOf(noChoice)).toBeUndefined();
 
       const wrong = render({ locale, message: { kind: "wrongPassword" } });
       expect(fieldOf(wrong, "start-again-password-error")).toBe(escapeHtml(text.wrongPassword));
@@ -502,7 +507,7 @@ describe("mountStartAgainChoice", () => {
       const response = await post(app, body, options);
       expect(response.status, name).toBe(400);
       expect(render, name).toHaveBeenLastCalledWith(
-        expect.objectContaining({ message: { kind: "notSaved" }, secure: true }),
+        expect.objectContaining({ message: { kind: "failed" }, secure: true }),
       );
     }
     const wrongChoice = await post(app, { ...FORM, choice: "delete" });
@@ -638,7 +643,7 @@ describe("mountStartAgainChoice", () => {
         errstr: "unable to open database file",
       }),
       status: 409,
-      message: { kind: "notFinished" },
+      message: { kind: "failed" },
       statfs: roomy,
       reason: "ERR_SQLITE_ERROR",
     },
@@ -646,13 +651,13 @@ describe("mountStartAgainChoice", () => {
       name: "another code",
       error: new AppError("setup.start_again_incomplete", {}),
       status: 409,
-      message: { kind: "notFinished" },
+      message: { kind: "failed" },
     },
     {
       name: "a plain error",
       error: new Error("boom"),
       status: 409,
-      message: { kind: "notFinished" },
+      message: { kind: "failed" },
     },
   ];
 
@@ -675,7 +680,7 @@ describe("mountStartAgainChoice", () => {
     expect(response.headers.get("Retry-After")).toBe(
       row.message.kind === "throttled" ? "61" : null,
     );
-    if (row.message.kind === "notFinished") {
+    if (row.message.kind === "failed") {
       expect(log).toHaveBeenCalledWith("warn", "recovery.start_again_choice_failed", {
         errorCode: row.error instanceof AppError ? row.error.code : null,
         ...(row.reason === undefined ? {} : { reason: row.reason }),
@@ -988,7 +993,7 @@ describe("mountStartAgainChoice", () => {
     );
     expect(response.status).toBe(400);
     expect(render).toHaveBeenLastCalledWith(
-      expect.objectContaining({ message: { kind: "notSaved" }, secure: true }),
+      expect.objectContaining({ message: { kind: "failed" }, secure: true }),
     );
     expect(choose).not.toHaveBeenCalled();
   });

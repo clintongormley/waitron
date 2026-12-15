@@ -995,7 +995,6 @@ describe("the restricted page's download section", () => {
       throttled: "Too many incorrect attempts. The lockout ends in 2 minutes. Nothing was changed.",
       emailMissing: "Email is missing.",
       passwordMissing: "Password is missing.",
-      fixFields: "Some fields are not valid.",
       wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
       failed: "Request unsuccessful, please try again.",
     },
@@ -1028,7 +1027,6 @@ describe("the restricted page's download section", () => {
         "Demasiados intentos incorrectos. El bloqueo termina en 2 minutos. No se ha cambiado nada.",
       emailMissing: "Falta el correo electrónico.",
       passwordMissing: "Falta la contraseña.",
-      fixFields: "Hay campos que no son válidos.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
@@ -1121,7 +1119,6 @@ describe("the restricted page's download section", () => {
         throttled: words.throttled(2),
         emailMissing: words.emailMissing,
         passwordMissing: words.passwordMissing,
-        fixFields: words.fixFields,
         wipeUnderWay: words.wipeUnderWay,
         failed: words.failed,
       }).toEqual(expected);
@@ -1345,13 +1342,13 @@ describe("the restricted page's download section", () => {
         'name="password"',
         `<label for="old-box-data-totp">${escapeHtml(DOWNLOAD[locale].totp)} <span class="required">*</span></label>`,
         `<p id="old-box-data-totp-error">${escapeHtml(DOWNLOAD[locale].totpRequired)}</p>`,
-        `<p id="old-box-data-message" role="alert">${escapeHtml(DOWNLOAD[locale].fixFields)}</p>`,
         "<button",
       ]);
       expect(drawn).toMatch(
         /<input type="text" id="old-box-data-totp" name="totp"[^>]* required aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
       );
       expect(drawn).toContain('value="owner@example.test"');
+      expect(drawn).not.toContain('id="old-box-data-message"');
     },
   );
 
@@ -1391,7 +1388,7 @@ describe("the restricted page's download section", () => {
   );
 
   it.each(LANGUAGES)(
-    "marks the missing field beside it and says so above the button, in %s",
+    "marks the missing field beside it without a second error above the button, in %s",
     async (locale, header) => {
       await handOver(await seedSuccessor("Counter box"), "emergency");
       const words = DOWNLOAD[locale];
@@ -1405,9 +1402,7 @@ describe("the restricted page's download section", () => {
         `<p id="old-box-data-email-error">${escapeHtml(words.emailMissing)}</p>`,
       );
       expect(emailGone).not.toContain("old-box-data-password-error");
-      expect(emailGone).toContain(
-        `<p id="old-box-data-message" role="alert">${escapeHtml(words.fixFields)}</p>`,
-      );
+      expect(emailGone).not.toContain('id="old-box-data-message"');
       const passwordGone = section(
         (
           await answer(header, {
@@ -1422,6 +1417,7 @@ describe("the restricted page's download section", () => {
         `<p id="old-box-data-password-error">${escapeHtml(words.passwordMissing)}</p>`,
       );
       expect(passwordGone).not.toContain("old-box-data-email-error");
+      expect(passwordGone).not.toContain('id="old-box-data-message"');
       expect(passwordGone).toContain('value="owner@example.test"');
     },
   );

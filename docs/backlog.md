@@ -895,10 +895,10 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
-- **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
-  to the remaining box pages.
-  The remaining fiscal audit includes other filing, conflict-recovery, clock and initial setup refusals.
-  In Setup’s restore screens, say when the master key is wrong even if the backup names no key (A1897 follow-up).
+- **A1879. Refusals say what failed.** The fiscal audit covers filing, conflict recovery, clock and
+  initial setup, including the producer guidance for `sif.producer_unset`, `software_producer.invalid`
+  and `sif.producer_invalid`. In Setup’s restore screens, say when the master key is wrong even if
+  the backup names no key (A1897 follow-up).
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

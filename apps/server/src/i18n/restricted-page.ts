@@ -154,7 +154,6 @@ export interface RestrictedDownloadWords {
   throttled: (minutes: number) => string;
   emailMissing: string;
   passwordMissing: string;
-  fixFields: string;
   failed: string;
 }
 
@@ -166,7 +165,6 @@ const catalanDownload: RestrictedDownloadWords = {
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   emailMissing: "Falta el correu electrònic.",
   passwordMissing: "Falta la contrasenya.",
-  fixFields: "Hi ha camps que no són vàlids.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   heading: "Descarrega les dades d’aquest servidor",
   emergency:
@@ -202,7 +200,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
       emailMissing: "Email is missing.",
       passwordMissing: "Password is missing.",
-      fixFields: "Some fields are not valid.",
       failed: "Request unsuccessful, please try again.",
       heading: "Download this box's data",
       emergency:
@@ -233,7 +230,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
       emailMissing: "Falta el correo electrónico.",
       passwordMissing: "Falta la contraseña.",
-      fixFields: "Hay campos que no son válidos.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar los datos de este servidor",
       emergency:

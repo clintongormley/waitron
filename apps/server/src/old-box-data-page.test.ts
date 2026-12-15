@@ -240,6 +240,18 @@ describe("POST /old-box-data on the old box", () => {
     expect(lines.some((line) => line.event === "old_box_data.downloaded")).toBe(false);
   });
 
+  it("shows a request refusal without marking a field when the submitted body cannot be read", async () => {
+    const response = await post(appWith(), signIn, {
+      headers: { "content-type": "application/json" },
+    });
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toContain(
+      '<p id="old-box-data-message" role="alert">Request unsuccessful, please try again.</p>',
+    );
+    expect(html).not.toMatch(/<input[^>]* aria-invalid=/);
+  });
+
   it("refuses a missing email or password", async () => {
     await admin();
     const app = appWith();

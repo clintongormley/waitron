@@ -14,7 +14,6 @@ export interface StartAgainPageWords {
   insecureForm: string;
   passwordMissing: string;
   choiceMissing: string;
-  fixFields: string;
   wrongPassword: string;
   forgotten: string;
   throttled: (n: number) => string;
@@ -40,7 +39,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     filesFound: "Files found:",
     more: (n) => `and ${n} more`,
     password: "Administrator password",
-    choiceLegend: "What should the box do? *",
+    choiceLegend: "What should the box do?",
     keepTitle: "Keep everything and stop.",
     keepDetail: "Nothing is moved. This page stays until Waitron is reinstalled on this box.",
     moveTitle: "Move these files aside and finish Start again.",
@@ -49,27 +48,25 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     moveUnsent:
       "If these files are a venue that has made sales, invoice records it had not yet sent to AEAT stay unsent: the box sends nothing from moved files.",
     continue: "Continue",
-    insecureForm: "Open this page over the box's secure connection to choose.",
+    insecureForm: "This choice cannot be made over HTTP.",
     passwordMissing: "Enter the administrator password.",
     choiceMissing: "Choose one of the two options.",
-    fixFields: "Some fields are not valid. Nothing was changed.",
     wrongPassword:
-      "This is not the administrator password of the interrupted setup. Nothing was changed. Check it and try again: it is the password chosen when this setup began.",
+      "This is not the administrator password of the interrupted setup. Nothing was changed.",
     forgotten:
       "If the password is forgotten, this page cannot go further. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     throttled: (n) =>
       `Too many wrong passwords. Recovery actions that need the administrator password are blocked for ${n === 1 ? "1 minute" : `${n} minutes`}. Nothing was changed.`,
     filesChanged:
-      "The files on the box have changed since this page was opened. Nothing was changed. Press “Retry a normal boot” to see them as they are now.",
-    notOffered:
-      "This choice is no longer offered. Nothing was changed. Press “Retry a normal boot” to see the current page.",
-    insecure: "Open this page over the box's secure connection to choose. Nothing was changed.",
-    otherPage: "This choice must be sent from this page. Nothing was changed.",
-    busy: "Another Waitron program is using the box's files. Nothing was changed. Wait a moment, then press Continue again.",
+      "The files on the box have changed since this page was opened. Nothing was changed.",
+    notOffered: "This choice is no longer offered. Nothing was changed.",
+    insecure: "The choice was sent over an insecure connection. Nothing was changed.",
+    otherPage: "The choice was sent from outside this page. Nothing was changed.",
+    busy: "Another Waitron program is using the box's files. Nothing was changed.",
     diskFull:
       "The box's disk is full, so the choice could not be saved. Nothing was moved. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     moveUnavailable:
-      "These files cannot be moved aside on this box: the system treats the folder they are in and the box's folder for moved files as separate disks, and Start again never copies these files. Nothing was changed. Keep everything and stop is still available.",
+      "These files cannot be moved aside on this box: the system treats the folder they are in and the box's folder for moved files as separate disks, and Start again never copies these files. Nothing was changed.",
     notSaved: "The box could not save the choice. Nothing was moved.",
     notFinished: "Start again could not finish. The files it found are unchanged.",
     moved: (folder) =>
@@ -79,7 +76,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     filesFound: "Archivos encontrados:",
     more: (n) => `y ${n} más`,
     password: "Contraseña de administrador",
-    choiceLegend: "¿Qué debe hacer el servidor? *",
+    choiceLegend: "¿Qué debe hacer el servidor?",
     keepTitle: "Conservarlo todo y parar.",
     keepDetail:
       "No se mueve nada. Esta página sigue hasta que se reinstale Waitron en este servidor.",
@@ -89,28 +86,25 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     moveUnsent:
       "Si estos archivos son un local que ha vendido, los registros de facturas que aún no había enviado a la AEAT se quedan sin enviar: el servidor no envía nada desde archivos apartados.",
     continue: "Continuar",
-    insecureForm: "Abre esta página con la conexión segura del servidor para elegir.",
+    insecureForm: "Esta elección no se puede hacer por HTTP.",
     passwordMissing: "Introduce la contraseña de administrador.",
     choiceMissing: "Elige una de las dos opciones.",
-    fixFields: "Hay campos que no son válidos. No se ha cambiado nada.",
     wrongPassword:
-      "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada. Revísala y vuelve a intentarlo: es la contraseña que se eligió al empezar esta configuración.",
+      "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada.",
     forgotten:
       "Si se ha olvidado la contraseña, esta página no puede seguir. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     throttled: (n) =>
       `Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante ${n === 1 ? "1 minuto" : `${n} minutos`}. No se ha cambiado nada.`,
     filesChanged:
-      "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada. Pulsa «Reintentar un arranque normal» para verlos como están ahora.",
-    notOffered:
-      "Esta opción ya no está disponible. No se ha cambiado nada. Pulsa «Reintentar un arranque normal» para ver la página actual.",
-    insecure:
-      "Abre esta página con la conexión segura del servidor para elegir. No se ha cambiado nada.",
-    otherPage: "Esta elección debe enviarse desde esta página. No se ha cambiado nada.",
-    busy: "Otro programa de Waitron está usando los archivos del servidor. No se ha cambiado nada. Espera un momento y vuelve a pulsar «Continuar».",
+      "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
+    notOffered: "Esta opción ya no está disponible. No se ha cambiado nada.",
+    insecure: "La elección se envió por una conexión no segura. No se ha cambiado nada.",
+    otherPage: "La elección se envió desde fuera de esta página. No se ha cambiado nada.",
+    busy: "Otro programa de Waitron está usando los archivos del servidor. No se ha cambiado nada.",
     diskFull:
       "El disco del servidor está lleno, así que no se ha podido guardar la elección. No se ha movido nada. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     moveUnavailable:
-      "Estos archivos no se pueden apartar en este servidor: el sistema trata la carpeta donde están y la carpeta del servidor para archivos apartados como discos distintos, y «Empezar de nuevo» nunca copia estos archivos. No se ha cambiado nada. Puedes elegir «Conservarlo todo y parar».",
+      "Estos archivos no se pueden apartar en este servidor: el sistema trata la carpeta donde están y la carpeta del servidor para archivos apartados como discos distintos, y «Empezar de nuevo» nunca copia estos archivos. No se ha cambiado nada.",
     notSaved: "El servidor no ha podido guardar la elección. No se ha movido nada.",
     notFinished:
       "«Empezar de nuevo» no ha podido terminar. Los archivos que encontró no han cambiado.",

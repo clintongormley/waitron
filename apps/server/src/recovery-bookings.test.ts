@@ -126,7 +126,11 @@ it("offers effective-On recovery alongside the environment form, in both languag
   expect(f.restart).not.toHaveBeenCalled();
   const refused = await f.request("choice=move&password=wrong");
   expect(refused.status).toBe(403);
-  expect(await refused.text()).toContain('action="/recovery-api/environment/start-again"');
+  const refusedPage = await refused.text();
+  expect(refusedPage).toContain('action="/recovery-api/environment/start-again"');
+  expect(refusedPage).toContain('id="bookings-password-error"');
+  expect(refusedPage).toContain('value="keep" formnovalidate');
+  expect(refusedPage).not.toContain("Some fields are not valid.");
   const environmentRefused = await f.request(
     "choice=move&password=wrong",
     true,

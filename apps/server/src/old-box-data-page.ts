@@ -202,7 +202,7 @@ export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
       try {
         form = new URLSearchParams(await formBody(c, MAX_FORM_BYTES));
       } catch {
-        return refuse(400, "fieldsMissing");
+        return refuse(400, "failed");
       }
       returnTo = form.get("returnTo");
       // A route without `passkey` reads the form as the password form, whatever it holds.

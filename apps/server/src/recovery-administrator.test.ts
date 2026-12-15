@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { hashPassword } from "@waitron/identity";
-import { mountAdministratorChoice } from "./recovery-administrator.js";
+import { escapeHtml } from "./html-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -114,4 +116,32 @@ it("alternating recovery password forms cannot reset the shared wait", async () 
     expect(Number(answer.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(form.changes()).toBe(0);
   }
+});
+
+it("shows only the lockout and retains Stop on a short administrator form", () => {
+  const section = renderEnvironmentSection({
+    locale: "en-GB",
+    secure: true,
+    message: { kind: "throttled", minutes: 2 },
+  });
+  expect(section).toContain(
+    "<p>Too many wrong passwords. Recovery actions that need the administrator password are blocked for 2 minutes. Nothing was changed.</p>",
+  );
+  expect(section).not.toContain("these files included");
+  expect(section).toContain('value="keep" formnovalidate');
+});
+
+it.each(["en-GB", "es-ES"] as const)(
+  "shows the shared HTTP refusal in %s without drawing an administrator form",
+  (locale) => {
+    const section = renderEnvironmentSection({ locale, secure: false });
+    expect(section).toContain(`<p>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].insecureForm)}</p>`);
+    expect(section).not.toContain("<form");
+    expect(section).not.toContain('type="password"');
+  },
+);
+
+it("uses the box form's required marker on the administrator password label", () => {
+  const section = renderEnvironmentSection({ locale: "en-GB", secure: true });
+  expect(section).toMatch(/<label for="[^"]+">[^<]+ <span class="required">\*<\/span><\/label>/);
 });

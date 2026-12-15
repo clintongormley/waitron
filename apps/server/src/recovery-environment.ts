@@ -151,6 +151,7 @@ export function mountEnvironmentChoice(
       path: "/recovery-api/environment/start-again",
       stateDir: deps.roots.stateDir,
       throttleId: "cbb18594-6a29-4a73-a4fd-f9968577e439",
+      unexpectedFailure: "failed",
       choose: (authorize) => chooseEnvironmentMove(deps, authorize),
       onFinished: deps.onFinished,
     },
