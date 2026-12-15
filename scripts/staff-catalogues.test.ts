@@ -36,6 +36,7 @@ import {
   kindName,
   kindTotalName,
   stageName,
+  t as adjustmentsText,
 } from "../packages/adjustments/src/dashboard/strings.js";
 import {
   catalanUsersAndAccessRoles,
@@ -124,7 +125,7 @@ const dashboardAccountCodes = {
 };
 
 it.each([
-  ["the free option", actionChoice, "comp", "Gratis (100 %)"],
+  ["the free option", actionChoice, "comp", "De balde (100 %)"],
   ["the percentage option", actionChoice, "discount_percent", "Unha porcentaxe"],
   ["the amount option", actionChoice, "discount_amount", "Un importe"],
   ["the cancellation type", kindName, "void", "Cancelación"],
@@ -137,6 +138,22 @@ it.each([
   ["the whole-bill discount stage", stageName, "billDiscount", "Conta enteira"],
 ] as const)("resolves the Galician Adjustments label for %s", (_label, read, key, expected) => {
   expect(read(key, "gl-ES")).toBe(expected);
+});
+
+it("distinguishes the Galician demo printer from a printer test", () => {
+  expect(dashboardText("demo_printer.title", "gl-ES")).toBe("Impresora de demostración");
+});
+
+it.each([
+  ["adjustments.method.comp", "de balde"],
+  ["adjustments.error.free_over_limit", "De balde supón un desconto do 100 %."],
+  ["adjustments.delete_removes", "Configuración que se elimina"],
+] as const)("uses the Galician Adjustments wording for %s", (key, expected) => {
+  expect(adjustmentsText(key, "gl-ES")).toBe(expected);
+});
+
+it("names the access role permission in the Galician cancellation guidance", () => {
+  expect(adjustmentsText("adjustments.void_rule", "gl-ES")).toContain("«Aproba descontos»");
 });
 
 it("uses the Galician Dashboard timeout message", () => {

@@ -456,7 +456,7 @@ const galicianAdjustments = {
   "adjustments.field.note_required_void_hint":
     "O punto de venda pide a nota con «Indica o motivo».",
   "adjustments.void_rule":
-    "Para quitar o importe dun prato que a cociña xa comezou a preparar ou que se serviu, fai falta o permiso Aprobar descontos.",
+    "Para quitar o importe dun prato que a cociña xa comezou a preparar ou que se serviu, fai falta o permiso «Aproba descontos».",
   "adjustments.save": "Garda",
   "adjustments.cancel": "Cancela",
   "adjustments.delete": "Elimina",
@@ -467,7 +467,7 @@ const galicianAdjustments = {
   "adjustments.delete_only_void_note":
     "Este é o único motivo de cancelación que require unha nota.",
   "adjustments.delete_ends": "Traballo que remata",
-  "adjustments.delete_removes": "Axustes que se eliminan",
+  "adjustments.delete_removes": "Configuración que se elimina",
   "adjustments.delete_kept": "As cancelacións e os descontos anteriores conservan o seu nome.",
   "adjustments.delete_irreversible": "Isto non se pode desfacer.",
   "adjustments.delete_retry": "Téntao de novo",
@@ -484,7 +484,7 @@ const galicianAdjustments = {
   "adjustments.error.maxAmount":
     "Introduce un importe maior ca 0 con dous decimais como máximo, por exemplo 30,00.",
   "adjustments.error.kind": "Escolle Cancelación ou Desconto.",
-  "adjustments.error.free_over_limit": "Gratis supón un desconto do 100 %.",
+  "adjustments.error.free_over_limit": "De balde supón un desconto do 100 %.",
   "adjustments.error.noteRequired": "Escolle se o persoal debe escribir unha nota.",
   "adjustments.error.void_required": "O local debe conservar polo menos un motivo de cancelación.",
   "adjustments.error.void_required_note":
@@ -511,7 +511,7 @@ const galicianAdjustments = {
   "adjustments.edit.void": "Edita o motivo de cancelación",
   "adjustments.edit.comp": "Edita o motivo de desconto",
   "adjustments.column.approval": "Cando precisa aprobación",
-  "adjustments.method.comp": "gratis",
+  "adjustments.method.comp": "de balde",
   "adjustments.method.discount_percent": "unha porcentaxe",
   "adjustments.method.discount_amount": "un importe",
   "adjustments.approval.always": "Sempre",
@@ -639,7 +639,7 @@ export function tf(key: StringKey, values: Record<string, string>, locale?: stri
 
 /** How the editor's checkboxes name a Comp reason's offers. */
 const ACTION_CHOICES: NameTable = {
-  comp: { en: "Free (100%)", es: "Gratis (100 %)", "gl-ES": "Gratis (100 %)" },
+  comp: { en: "Free (100%)", es: "Gratis (100 %)", "gl-ES": "De balde (100 %)" },
   discount_percent: { en: "A percentage", es: "Un porcentaje", "gl-ES": "Unha porcentaxe" },
   discount_amount: { en: "An amount", es: "Un importe", "gl-ES": "Un importe" },
 };

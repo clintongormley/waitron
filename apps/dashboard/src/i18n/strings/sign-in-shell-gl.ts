@@ -171,7 +171,7 @@ export const galicianSignInAndShell = {
   "demo_bar.navigation": "Navegación de demostración",
   "demo_bar.dashboard": DASHBOARD_NAMES.gl,
   "demo_bar.device": "Dispositivo",
-  "demo_printer.title": "Impresora de proba",
+  "demo_printer.title": "Impresora de demostración",
   "disk_stop.description": "Waitron non pode funcionar.",
   "disk_stop.heading": "Disco cheo",
   "disk_stop.open_box_status": "Abre Estado do servidor",
