@@ -7,8 +7,6 @@ import {
   type RegionalStaffText,
 } from "@waitron/shared";
 import { catalanTableAllergies, galicianTableAllergies } from "./strings/table-allergies.js";
-import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
-import { galicianCorrections } from "./strings/corrections-gl.js";
 import { catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale, t } from "./t.js";
@@ -345,17 +343,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Encara hi ha un compte d’aquesta taula per pagar.",
     "ca-ES-valencia": "Encara hi ha un compte d’esta taula per pagar.",
     "gl-ES": "Aínda queda unha conta desta mesa por pagar.",
-  },
-  "unpaid_departure.unfired_dishes": {
-    en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
-    es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo.",
-    "gl-ES":
-      "Esta conta ten artigos que a estación non está preparando: sen enviar, en espera ou pendentes do pase e sen servir de todo.",
-  },
-  "unpaid_departure.nothing_outstanding": {
-    en: "There is nothing to record as unpaid for this bill.",
-    es: "No hay nada que registrar sin pagar en esta cuenta.",
-    "gl-ES": "Nesta conta non queda nada que rexistrar como non pagado.",
   },
   "tab.already_open": {
     en: "Another party is already seated at this table",
@@ -1228,13 +1215,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Algunos platos de esta cuenta no están marcados como servidos.",
     "ca-ES": "Hi ha plats del compte que no consten com a servits.",
     "gl-ES": "Hai pratos da conta sen marcar como servidos.",
-  },
-  "bill.served_dishes": {
-    en: en["cancel_credit.served"],
-    es: es["cancel_credit.served"],
-    "ca-ES": catalanCorrections["cancel_credit.served"],
-    "ca-ES-valencia": valencianCorrections["cancel_credit.served"],
-    "gl-ES": galicianCorrections["cancel_credit.served"],
   },
   "fiscal.original_unanswered": {
     en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",

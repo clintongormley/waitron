@@ -28,6 +28,7 @@ import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { overpaidBy } from "./bill-payment-money.js";
+import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
   type RefundRow,
@@ -130,6 +131,8 @@ export interface BillBalance {
   reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
+  /** A placed bill that was cancelled and waits for its guests' money to be given back. */
+  cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled bill, the total less what it owes
    * ({@link closedBillMoney}), so a refund given back from a tender counts. */
@@ -294,6 +297,7 @@ export async function readBillBalance(
       revision: workingOrders.revision,
       partyId: workingOrders.partyId,
       collectedAt: workingOrders.collectedAt,
+      cancelled: CANCELLED,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
@@ -376,6 +380,7 @@ export async function readBillBalance(
     ...(issued === undefined ? {} : { saleId: issued.saleId }),
     ...(reissue === undefined ? {} : { reissued: true as const }),
     status: order.status,
+    ...(order.status === "placed" && order.cancelled && { cancelled: true as const }),
     ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
     received: money(received),

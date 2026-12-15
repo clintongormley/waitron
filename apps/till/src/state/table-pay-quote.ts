@@ -40,7 +40,7 @@ export interface PayingOrder {
 }
 
 export interface BillPaying extends PayingOrder {
-  openingRefund?: boolean;
+  openingRefund?: () => boolean;
   id: number;
   way: PayDialog.PayWay;
   amount: string;

@@ -117,8 +117,6 @@ export const catalanFindBill = {
   "find_page.joined_card_digits": "targeta ··{last4}",
   "action.print_receipt": "Imprimeix el tiquet",
   "action.reprint": "Torna a imprimir",
-  "cancel_credit.approvers_failed":
-    "No s’ha pogut carregar la llista de persones que ho poden autoritzar.",
   "cancel_credit.done_action": "Fet",
   "cancel_credit.keep": "Conserva el compte",
   "cancel_credit.refused_payment_in_flight":

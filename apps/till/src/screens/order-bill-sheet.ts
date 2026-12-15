@@ -16,7 +16,7 @@ export function billActionRow(
     value = "",
   }: {
     action?: string;
-    hook?: "discount" | "invoice" | "receipt" | "cancel-credit" | "reopen";
+    hook?: "discount" | "invoice" | "receipt" | "reopen";
     disabled?: boolean;
     direct?: boolean;
     value?: string;
@@ -26,11 +26,9 @@ export function billActionRow(
     type="button"
     data-row-choice
     data-action=${action ?? nothing}
-    ?data-record-departure=${action === "left-unpaid"}
     ?data-discount-bill=${hook === "discount"}
     ?data-choose-bill-invoice=${hook === "invoice"}
     ?data-bill-receipt=${hook === "receipt"}
-    ?data-cancel-credit=${hook === "cancel-credit"}
     ?data-split-after-print=${hook === "reopen"}
     ?disabled=${disabled}
     @click=${choose}

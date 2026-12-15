@@ -358,7 +358,7 @@ const tillBillPrintCodes = Object.fromEntries(
 function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(find_bill|find_page|receipt_screen|refund_ack|split|document)\.|^(full_invoice\.(make|make_hint|show)|customer_change\.title|give_back\.title|tender_refund\.(choose|completed|pending|failed)|cancel_credit\.(approvers_failed|refused_payment_in_flight|keep|done_action))$|^(action\.(print_receipt|reprint)|equipment\.(invoice|none_printer)|invoice\.(print_on|print_on_copy|printer|receipt_paper))$/.test(
+      /^(find_bill|find_page|receipt_screen|refund_ack|split|document)\.|^(full_invoice\.(make|make_hint|show)|customer_change\.title|give_back\.title|tender_refund\.(choose|completed|pending|failed)|cancel_credit\.(refused_payment_in_flight|keep|done_action))$|^(action\.(print_receipt|reprint)|equipment\.(invoice|none_printer)|invoice\.(print_on|print_on_copy|printer|receipt_paper))$/.test(
         key,
       ),
     ),
@@ -369,7 +369,7 @@ function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings
   return Object.fromEntries(
     Object.entries(strings).filter(
       ([key]) =>
-        /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^(action\.new_sale|receipt\.error|refund\.provider_balance_unavailable|reprint\.error)$/.test(
+        /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|close_without_paying|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^(action\.new_sale|receipt\.error|refund\.provider_balance_unavailable|reprint\.error)$/.test(
           key,
         ) ||
         /^adjust\.(reason(_required)?|note(_required)?|no_reasons|reasons_error|unconfirmed(_unread)?)$/.test(

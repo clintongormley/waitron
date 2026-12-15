@@ -1,6 +1,6 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mountInShadowRoot } from "../test-helpers.js";
+import { cleanup, host, loadPhoneFont, mountInShadowRoot, PHONE_FONT } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import "../index.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -215,4 +215,103 @@ test("focusHeading puts focus on the heading without making it a Tab stop", asyn
   expect(bar.shadowRoot!.activeElement).toBe(heading);
   bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!.focus();
   expect(heading.hasAttribute("tabindex")).toBe(false);
+});
+
+describe("a wrapping heading at 390 px, in the phone font", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
+
+  test.each([
+    ["Mark the bill unpaid"],
+    ["Mark the bill unpaid and leave the table free for the next booking"],
+  ])("leaves the whole Back label readable: %s", async (heading) => {
+    const element = await mountThemed(
+      `<wt-top-bar wrap-heading heading="${heading}" back-label="Table 123"></wt-top-bar>`,
+      "light",
+    );
+    element.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.inlineSize = "390px";
+    const back = element.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+    const title = element.shadowRoot!.querySelector("h2")!;
+    expect(getComputedStyle(back).fontFamily).toBe(PHONE_FONT);
+    expect(getComputedStyle(title).fontFamily).toBe(PHONE_FONT);
+    expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+    expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(
+      title.getBoundingClientRect().left,
+    );
+  });
+
+  test("keeps a one-line title over its subtitle in a 56 px bar", async () => {
+    const element = await mountThemed(
+      `<wt-top-bar wrap-heading heading="Cancel the bill" subtitle="Table 4" back-label="Bill 1"></wt-top-bar>`,
+      "light",
+    );
+    element.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.inlineSize = "390px";
+    const title = element.shadowRoot!.querySelector<HTMLElement>(".title")!;
+    expect(getComputedStyle(title).fontFamily).toBe(PHONE_FONT);
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
+    expect(element.shadowRoot!.querySelector("header")!.getBoundingClientRect().height).toBe(56);
+  });
+
+  test("balances a two-line title, keeping a table's name with its number", async () => {
+    const element = await mountThemed(
+      `<wt-top-bar wrap-heading heading="Seat at Courtyard 4" subtitle="2 people" back-label="Tables"></wt-top-bar>`,
+      "light",
+    );
+    element.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.inlineSize = "390px";
+    const title = element.shadowRoot!.querySelector<HTMLElement>(".title")!;
+    expect(getComputedStyle(title).fontFamily).toBe(PHONE_FONT);
+    const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    const lineOf = (offset: number) => {
+      range.setStart(text, offset);
+      range.setEnd(text, offset + 1);
+      return Math.round(range.getBoundingClientRect().top);
+    };
+    const content = text.textContent!;
+    const tops = new Set(
+      [...content].flatMap((character, offset) => (character === " " ? [] : [lineOf(offset)])),
+    );
+    expect(tops.size).toBe(2);
+    const courtyard = content.indexOf("Courtyard");
+    expect(lineOf(courtyard)).toBe(lineOf(content.indexOf("4")));
+    expect(lineOf(courtyard)).toBeGreaterThan(lineOf(0));
+  });
+
+  test("keeps a two-line title over its subtitle a space clear of the bar's top and bottom", async () => {
+    const element = await mountThemed(
+      `<wt-top-bar wrap-heading heading="Refund in progress" subtitle="A/1042" back-label="A/1042"></wt-top-bar>`,
+      "light",
+    );
+    element.style.setProperty("--wt-font-family", PHONE_FONT);
+    host.style.inlineSize = "390px";
+    const header = element.shadowRoot!.querySelector("header")!;
+    const title = element.shadowRoot!.querySelector<HTMLElement>(".title")!;
+    const subtitle = element.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
+    expect(getComputedStyle(title).fontFamily).toBe(PHONE_FONT);
+    const linesOf = (text: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()];
+    };
+    const titleLines = linesOf(title);
+    expect(new Set(titleLines.map((line) => Math.round(line.top))).size).toBe(2);
+    const space = parseFloat(getComputedStyle(element).getPropertyValue("--wt-space-1"));
+    expect(space).toBeGreaterThan(0);
+    const bar = header.getBoundingClientRect();
+    const top = Math.min(...titleLines.map((line) => line.top));
+    const bottom = Math.max(...linesOf(subtitle).map((line) => line.bottom));
+    expect(top - bar.top).toBeGreaterThanOrEqual(space);
+    const border = parseFloat(getComputedStyle(header).borderBlockEndWidth);
+    expect(bar.bottom - border - bottom).toBeGreaterThanOrEqual(space);
+  });
 });

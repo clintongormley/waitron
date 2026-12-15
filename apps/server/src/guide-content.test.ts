@@ -388,14 +388,14 @@ it.each(GUIDE_LANGUAGES)(
   },
 );
 
-it("the table service guide offers Nothing was served and Reopen bill on a full invoice", () => {
+it("the table service guide offers Close without paying and Reopen bill on a full invoice", () => {
   const guide = english("table-service");
   const text = (id: string) => {
     const start = guide.html.indexOf(`<section id="${id}"`);
     expect(start, id).toBeGreaterThanOrEqual(0);
     return guide.html.slice(start, guide.html.indexOf("</section>", start)).replace(/\s+/g, " ");
   };
-  expect(text("print-bill")).toContain("offered on a printed bill that has taken no payment.");
+  expect(text("print-bill")).toContain("<strong>Close without paying</strong>");
   expect(text("print-bill")).toContain("Issue corrective receipts and invoices");
   expect(text("print-bill")).toContain(
     "the reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same customer",

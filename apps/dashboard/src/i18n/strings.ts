@@ -46,7 +46,7 @@ export const en = {
   "permission.payment.take.help":
     "Take payments and refund them to the card, collect bills on the till, reopen a printed bill, or close a bill for later payment. The device must also allow the payment method.",
   "permission.sale.void.help":
-    "Void a recorded sale, cancel the receipt of a printed bill nothing was served on, or authorise recording that a party left without paying. Other staff can ask for your PIN approval.",
+    "Void a recorded sale, or use Close without paying on a bill: record what was served as unpaid, or cancel the bill when nothing was served. When that corrects or credits a printed receipt or invoice, it needs Issue corrective receipts and invoices. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
     "Cash refunds of a card payment or of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to check or record a card refund awaiting the card provider on Check card payments.",
   "permission.sale.rectify.help":
@@ -5422,7 +5422,7 @@ export const es: Record<StringKey, string> = {
   "permission.payment.take.help":
     "Cobra ventas y cuentas en la caja, devuelve los pagos a la tarjeta, reabre una cuenta impresa o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
   "permission.sale.void.help":
-    "Anula una venta registrada o el ticket de una cuenta impresa en la que no se sirvió nada, o autoriza registrar que un grupo se ha ido sin pagar. Otros empleados pueden pedir tu autorización con PIN.",
+    "Anula una venta registrada o usa Cerrar sin cobrar en una cuenta: registra lo servido como sin pagar o cancela la cuenta si no se sirvió nada. Si eso corrige o abona un ticket o una factura impresos, necesita Emitir tickets y facturas rectificativos. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
     "Efectivo por un pago con tarjeta, devoluciones en efectivo de un pago cobrado otro día y devoluciones hechas en un datáfono aparte. También lo necesitas para consultar o registrar en Comprobar pagos con tarjeta una devolución con tarjeta pendiente del proveedor.",
   "permission.sale.rectify.help":

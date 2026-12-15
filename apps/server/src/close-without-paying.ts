@@ -15,6 +15,7 @@ import {
 import {
   menuItems,
   orderDrafts,
+  printJobs,
   products,
   sales,
   workingOrders,
@@ -96,6 +97,7 @@ import {
   filePartialCorrective,
 } from "./partial-corrective.js";
 import { billOwes } from "./party-close.js";
+import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
@@ -242,7 +244,8 @@ export type CloseRefusal =
 export interface CloseWithoutPayingView {
   /** `cancel` when nothing on the bill counts as served. */
   ending: "unpaid" | "cancel";
-  receipt: { number: string; issuedAt: string } | null;
+  /** `printedAt`: when its original receipt printed, null until it has. */
+  receipt: { number: string; issuedAt: string; printedAt: string | null } | null;
   /** A set menu that stays has its whole price, supplements and extras on its own row. */
   served: CloseGroup;
   /** `cancelSlip`: a kitchen station has some of it, so the close sends its cancel slip. */
@@ -260,8 +263,8 @@ export interface CloseWithoutPayingView {
   /** The rights closing needs that the person lacks. */
   needs: CloseRight[];
   refusal: { code: CloseRefusal } | null;
-  /** Changes when anything above but `needs` and the line ids does, or the invoice's customer,
-   * or, with no receipt yet, the receipt's language. */
+  /** Changes when anything above but `needs`, the line ids and `printedAt` does, or the invoice's
+   * customer, or, with no receipt yet, the receipt's language. */
   shown: string;
 }
 
@@ -379,7 +382,7 @@ export async function prepareCloseWithoutPaying(
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
       : await workOutOnReceipt(tx, deps, cfg, billId, issued, money);
-  const { held } = worked.figures;
+  const { held, receipt } = worked.figures;
   const figures = {
     ...worked.figures,
     held: { ...held, dishes: [...held.dishes, ...saved] },
@@ -398,6 +401,7 @@ export async function prepareCloseWithoutPaying(
       needs: rights.filter((right) => !holds(authority, right)),
       shown: fingerprint({
         ...figures,
+        receipt: receipt && { number: receipt.number, issuedAt: receipt.issuedAt },
         served: unnamed(figures.served),
         sent: unnamed(figures.sent),
         held: unnamed(figures.held),
@@ -491,6 +495,7 @@ async function workOutOnReceipt(
       receipt: {
         number: (await readInvoiceNumbers(tx, [saleId])).get(saleId)!,
         issuedAt: receipt!.issuedAt,
+        printedAt: await originalReceiptPrintedAt(tx, saleId),
       },
       served,
       ...comingOffGroups(coming.dishes, await cancelSlips(tx, billId, coming.dishes, rows, work)),
@@ -506,6 +511,16 @@ async function workOutOnReceipt(
           ? ["sale.void"]
           : ["sale.void", "sale.rectify"],
   };
+}
+
+async function originalReceiptPrintedAt(tx: Transaction, saleId: string): Promise<string | null> {
+  const original = await readOriginalReceiptPrint(tx, saleId);
+  if (original.status !== "done") return null;
+  const [job] = await tx
+    .select({ deliveredAt: printJobs.deliveredAt })
+    .from(printJobs)
+    .where(eq(printJobs.id, original.jobId));
+  return job!.deliveredAt;
 }
 
 /** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. A

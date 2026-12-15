@@ -50,39 +50,6 @@ export const galicianCorrections = {
   "bill_refund.unconfirmed": "Non houbo resposta e pode que se fixese a devolución.",
   "bill_refund.whole": "Pagamento enteiro: {amount}",
   "bill_refund.whole_tip": "Pagamento enteiro: {amount}, con {tip} de propina",
-  "cancel_credit.action": "Non se serviu nada",
-  "cancel_credit.approval_full":
-    "Se non podes anular facturas, alguén con permiso autoriza a anulación no seguinte paso co seu PIN.",
-  "cancel_credit.approval_next":
-    "Se non podes anular vendas, alguén con permiso autoriza a anulación no seguinte paso co seu PIN.",
-  "cancel_credit.confirm": "Non se serviu nada",
-  "cancel_credit.done": "Anulouse a conta. Emitiuse o tícket de anulación {number}.",
-  "cancel_credit.done_full":
-    "Anulouse a conta. Emitiuse a factura de anulación {number} para {customer}.",
-  "cancel_credit.done_full_unnumbered":
-    "Anulouse a conta. Emitiuse unha factura de anulación para {customer}.",
-  "cancel_credit.done_unnumbered": "Anulouse a conta. Emitiuse un tícket de anulación.",
-  "cancel_credit.reason": "Motivo",
-  "cancel_credit.reason_invalid": "Indica por que se anula a conta",
-  "cancel_credit.reason_long": "O motivo pode ter ata 500 caracteres",
-  "cancel_credit.refused_not_permitted":
-    "A persoa que deu a súa aprobación non ten permiso para anular a conta.",
-  "cancel_credit.refused_payments":
-    "Non se pode anular o tícket porque hai un pagamento asociado a esta conta.",
-  "cancel_credit.refused_payments_full":
-    "Non se pode anular a factura porque hai un pagamento asociado a esta conta.",
-  "cancel_credit.scope":
-    "Só se non se serviu nada. Se se imprimiu o tícket, recupérao dos comensais.",
-  "cancel_credit.scope_full":
-    "Só se non se serviu nada. Anúlase a factura e envíaselle a {customer} unha factura que confirma a anulación.",
-  "cancel_credit.served":
-    "Non se pode anular o tícket porque estes pratos se serviron ou se cobraron.",
-  "cancel_credit.served_full":
-    "Non se pode anular a factura porque estes pratos se serviron ou se cobraron.",
-  "cancel_credit.title": "Non se serviu nada",
-  "cancel_credit.unconfirmed": "Non houbo resposta e pode que se anulase a conta.",
-  "cancel_credit.voided": "Anulouse o tícket {number}.",
-  "cancel_credit.voided_unnumbered": "Anulouse o tícket.",
   "cancel_item.free_served":
     "Xa se serviu un prato de balde que ía con este e non se pode retirar.",
   "cancel_item.no": "Non",
@@ -92,6 +59,35 @@ export const galicianCorrections = {
   "cancel_item.unavailable": "Este prato non se pode cancelar aquí.",
   "cancel_item.with_free": "Tamén se retiran os pratos de balde: {dishes}",
   "cancel_item.yes": "Si",
+  "close_without_paying.approve_cancel": "Cancela {bill}.",
+  "close_without_paying.approve_unpaid": "Rexistra {amount} sen pagar en {bill}.",
+  "close_without_paying.cancel": "Cancela {bill}",
+  "close_without_paying.cancel_refund": "Cancela e devolve {amount}",
+  "close_without_paying.cancel_slip": "Envíase un aviso de anulación.",
+  "close_without_paying.cancelled": "Cancelouse {bill}.",
+  "close_without_paying.changed": "Outra persoa cambiou esta conta.",
+  "close_without_paying.comes_off": "retírase",
+  "close_without_paying.corrected_receipt": "Imprímese un tícket corrixido.",
+  "close_without_paying.held": "En espera",
+  "close_without_paying.paid_by_card": "Pagado: {amount} con tarxeta",
+  "close_without_paying.paid_by_cash": "Pagado: {amount} en efectivo",
+  "close_without_paying.paid_status": "Pagado: {amount}",
+  "close_without_paying.payments_received": "Esta conta ten pagamentos.",
+  "close_without_paying.receipt": "Tícket {number} · impreso ás {time}",
+  "close_without_paying.receipt_issued": "Tícket {number} · emitido ás {time}",
+  "close_without_paying.receipt_not_reducible":
+    "O tícket non se pode corrixir para retirar estes pratos.",
+  "close_without_paying.record": "Rexistra {amount} sen pagar",
+  "close_without_paying.record_nothing": "Rexistra sen pagar",
+  "close_without_paying.sent": "Enviado",
+  "close_without_paying.served": "Servido",
+  "close_without_paying.served_dishes_paid": "Os pagamentos xa cobren os pratos servidos.",
+  "close_without_paying.served_stays": "queda na conta",
+  "close_without_paying.title": "Pecha sen cobrar",
+  "close_without_paying.total_paid": "Pagado",
+  "close_without_paying.total_refund": "Devolución",
+  "close_without_paying.total_served": "Servido",
+  "close_without_paying.total_unpaid": "Sen pagar",
   "customer_change.advance_taken_off":
     "Non se pode cambiar o cliente porque a factura desconta un pagamento á conta facturado a un cliente.",
   "customer_change.already_moved":

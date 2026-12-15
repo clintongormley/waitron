@@ -567,27 +567,6 @@ it("asks when Close as paid later on a table's bill is refused for an unanswered
   expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
 });
 
-it("asks when Left unpaid is refused for an unanswered copied bill, and closes that window", async () => {
-  const { el, order } = await openMarked({
-    getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 5 })]),
-    recordUnpaidDeparture: vi.fn().mockRejectedValue(unanswered("wo-4")),
-  });
-  emit(order, "record-unpaid-departure", { workingOrderId: "wo-4" });
-  await flush(el);
-  const departing = () => el.shadowRoot!.querySelector("till-unpaid-departure-dialog");
-  const field = departing()!
-    .shadowRoot!.querySelector('wt-input[name="reason"]')!
-    .shadowRoot!.querySelector("input")!;
-  field.value = "Guests left";
-  field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await flush(el);
-  departing()!.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
-  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
-  expect(api.recordUnpaidDeparture).toHaveBeenCalledOnce();
-  expect(departing()).toBeNull();
-  expect(saysUnanswered(el)).toBe(false);
-});
-
 it("asks when Reopen bill is refused for an unanswered copied bill, and closes that window", async () => {
   const { el, order } = await openMarked({
     getPartyBills: vi

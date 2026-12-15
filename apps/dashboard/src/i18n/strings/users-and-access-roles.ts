@@ -37,7 +37,7 @@ export const catalanUsersAndAccessRoles = {
     "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobre un compte imprès o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void": "Anul·la vendes",
   "permission.sale.void.help":
-    "Anul·la una venda registrada o el rebut d’un compte imprès si no s’hi ha servit res. També pots autoritzar que es registri que un grup ha marxat sense pagar. Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
+    "Anul·la una venda registrada o fes servir «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregeix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
   "permission.sale.refund": "Fes devolucions en efectiu",
   "permission.sale.refund.help":
     "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
@@ -230,7 +230,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.payment.take.help":
     "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobri un compte imprés o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void.help":
-    "Anul·la una venda registrada o el rebut d’un compte imprés si no s’hi ha servit res. També pots autoritzar que es registre que un grup se n’ha anat sense pagar. Altres membres del personal et poden demanar que ho aproves amb el PIN.",
+    "Anul·la una venda registrada o utilitza «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aproves amb el PIN.",
   "permission.sale.refund.help":
     "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify.help":

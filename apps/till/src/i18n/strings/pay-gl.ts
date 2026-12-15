@@ -62,20 +62,8 @@ export const galicianPay = {
   "equipment.scan_not_reader": "Ese adhesivo non é dun lector de tarxetas.",
   "equipment.scan_or": "ou",
   "equipment.title": "Equipamento deste dispositivo",
-  "departure.record": "Rexistra a saída sen pagar",
-  "departure.title": "Rexistra a saída sen pagar",
-  "departure.scope":
-    "A conta rexístrase como non pagada. A cociña deixa de preparar os pratos desta conta que aínda non se serviron. Os das outras contas mantéñense. Non se imprime tícket. A mesa segue aberta mentres outras persoas estean a comer ou teñan contas por pechar.",
   "departure.finish_hint":
-    "Se alguén marchou sen pagar, escolle a súa conta e preme «Rexistra a saída sen pagar» no menú da conta.",
-  "departure.reason": "Motivo",
-  "departure.reason_invalid": "Indica o motivo",
-  "departure.reason_long": "O motivo pode ter ata 500 caracteres",
-  "departure.approval_next":
-    "Se non podes rexistralo, no seguinte paso fai falta o PIN de quen o poida autorizar.",
-  "departure.confirm": "Rexistra {amount} sen pagar",
-  "departure.approvers_failed": "Non se puido consultar quen pode autorizalo.",
-  "departure.unconfirmed": "Non houbo resposta. É posible que a saída quedase rexistrada.",
+    "Se alguén marchou sen pagar, escolle a súa conta e preme «Pecha sen cobrar» no menú da conta.",
   "action.confirm_payment": "Confirma o pagamento",
   "action.place": "Envía",
   "action.use_different_reader": "Usa outro lector",

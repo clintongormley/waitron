@@ -280,36 +280,6 @@ export const catalanCorrections = {
   "bill_refund.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden aprovar.",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
-  "cancel_credit.action": "No s’ha servit res",
-  "cancel_credit.title": "No s’ha servit res",
-  "cancel_credit.scope":
-    "Només si no s’ha servit res. Si s’ha imprès el tiquet, recupera’l dels clients.",
-  "cancel_credit.reason": "Motiu",
-  "cancel_credit.reason_invalid": "Indica per què s’anul·la el compte",
-  "cancel_credit.reason_long": "El motiu pot tenir fins a 500 caràcters",
-  "cancel_credit.approval_next":
-    "Si no pots anul·lar vendes, després ho aprova amb el seu PIN algú que tingui permís.",
-  "cancel_credit.confirm": "No s’ha servit res",
-  "cancel_credit.unconfirmed": "No hi ha hagut resposta i pot ser que el compte s’hagi anul·lat.",
-  "cancel_credit.refused_payments": "El compte té un pagament i no se’n pot anul·lar el tiquet.",
-  "cancel_credit.refused_not_permitted": "La persona que ho ha aprovat no té permís per fer-ho.",
-  "cancel_credit.served": "Aquests plats s’han servit o cobrat i no es pot anul·lar el tiquet.",
-  "cancel_credit.done": "S’ha anul·lat el compte. S’ha emès el tiquet d’anul·lació {number}.",
-  "cancel_credit.done_unnumbered": "S’ha anul·lat el compte. S’ha emès un tiquet d’anul·lació.",
-  "cancel_credit.voided": "Tiquet {number} anul·lat.",
-  "cancel_credit.voided_unnumbered": "S’ha anul·lat el tiquet.",
-  "cancel_credit.scope_full":
-    "Només si no s’ha servit res. S’anul·la la factura i s’envia a {customer} una factura que confirma l’anul·lació.",
-  "cancel_credit.approval_full":
-    "Si no pots anul·lar factures, després ho aprova amb el seu PIN algú que tingui permís.",
-  "cancel_credit.done_full":
-    "S’ha anul·lat el compte. S’ha emès la factura d’anul·lació {number} per a {customer}.",
-  "cancel_credit.done_full_unnumbered":
-    "S’ha anul·lat el compte. S’ha emès una factura d’anul·lació per a {customer}.",
-  "cancel_credit.refused_payments_full":
-    "El compte té un pagament i no se’n pot anul·lar la factura.",
-  "cancel_credit.served_full":
-    "Aquests plats s’han servit o cobrat i no es pot anul·lar la factura.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
   "refund_payout.cash_drawer": "S’obre el calaix.",
   "refund_payout.for_card": "Per a aquesta targeta",
@@ -519,6 +489,35 @@ export const catalanCorrections = {
   "invoice.held_unsaved": "Aparcat sense les dades de la factura completa",
   "invoice.held_unsaved_with_receipt_language":
     "Aparcat sense les dades de la factura completa ni l’idioma del tiquet",
+  "close_without_paying.title": "Tanca sense cobrar",
+  "close_without_paying.receipt": "Tiquet {number} · imprès a les {time}",
+  "close_without_paying.receipt_issued": "Tiquet {number} · emès a les {time}",
+  "close_without_paying.paid_status": "Pagat {amount}",
+  "close_without_paying.paid_by_card": "Pagat {amount} amb targeta",
+  "close_without_paying.paid_by_cash": "Pagat {amount} en efectiu",
+  "close_without_paying.served": "Servit",
+  "close_without_paying.served_stays": "es queda al compte",
+  "close_without_paying.sent": "Enviat",
+  "close_without_paying.held": "En espera",
+  "close_without_paying.comes_off": "es retira",
+  "close_without_paying.cancel_slip": "S’envia un avís d’anul·lació.",
+  "close_without_paying.total_served": "Servit",
+  "close_without_paying.total_paid": "Pagat",
+  "close_without_paying.total_unpaid": "Sense pagar",
+  "close_without_paying.total_refund": "Devolució",
+  "close_without_paying.record": "Registra {amount} sense pagar",
+  "close_without_paying.record_nothing": "Registra sense pagar",
+  "close_without_paying.cancel": "Cancel·la {bill}",
+  "close_without_paying.cancel_refund": "Cancel·la i retorna {amount}",
+  "close_without_paying.corrected_receipt": "S’imprimeix un tiquet corregit.",
+  "close_without_paying.served_dishes_paid": "Els pagaments ja cobreixen els plats servits.",
+  "close_without_paying.changed": "Una altra persona ha canviat aquest compte.",
+  "close_without_paying.payments_received": "Aquest compte té pagaments.",
+  "close_without_paying.receipt_not_reducible":
+    "El tiquet no es pot corregir per treure aquests plats.",
+  "close_without_paying.approve_unpaid": "Registra {amount} sense pagar a {bill}.",
+  "close_without_paying.approve_cancel": "Cancel·la {bill}.",
+  "close_without_paying.cancelled": "S’ha cancel·lat {bill}.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
@@ -527,7 +526,6 @@ export const valencianCorrections = {
   "finish_table.collect": "Ho recolliran en el taulell",
   "give_back.preview_failed":
     "No s’ha pogut contactar amb el servidor per a comprovar la devolució. No s’ha retornat res.",
-  "cancel_credit.refused_not_permitted": "La persona que ho ha aprovat no té permís per a fer-ho.",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original en {printer}",
   "settlement.closing_switched_off":
     "{printer} està apagada. El tiquet s’imprimirà quan es torne a encendre.",
@@ -621,22 +619,6 @@ export const valencianCorrections = {
     "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
   "bill_refund.terminal_done": "Retornat en el datàfon",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’haja fet.",
-  "cancel_credit.scope":
-    "Només si no s’ha servit res. Si s’ha imprés el tiquet, recupera’l dels clients.",
-  "cancel_credit.reason_long": "El motiu pot tindre fins a 500 caràcters",
-  "cancel_credit.approval_next":
-    "Si no pots anul·lar vendes, després ho aprova amb el seu PIN algú que tinga permís.",
-  "cancel_credit.unconfirmed": "No hi ha hagut resposta i pot ser que el compte s’haja anul·lat.",
-  "cancel_credit.served": "Estos plats s’han servit o cobrat i no es pot anul·lar el tiquet.",
-  "cancel_credit.done": "S’ha anul·lat el compte. S’ha emés el tiquet d’anul·lació {number}.",
-  "cancel_credit.done_unnumbered": "S’ha anul·lat el compte. S’ha emés un tiquet d’anul·lació.",
-  "cancel_credit.approval_full":
-    "Si no pots anul·lar factures, després ho aprova amb el seu PIN algú que tinga permís.",
-  "cancel_credit.done_full":
-    "S’ha anul·lat el compte. S’ha emés la factura d’anul·lació {number} per a {customer}.",
-  "cancel_credit.done_full_unnumbered":
-    "S’ha anul·lat el compte. S’ha emés una factura d’anul·lació per a {customer}.",
-  "cancel_credit.served_full": "Estos plats s’han servit o cobrat i no es pot anul·lar la factura.",
   "refund_payout.no_drawer": "Este dispositiu no té cap calaix assignat.",
   "refund_payout.cash_drawer": "S’obri el calaix.",
   "refund_payout.for_card": "Per a esta targeta",
@@ -718,4 +700,14 @@ export const valencianCorrections = {
   "invoice.email_invalid": "Introduïx una adreça de correu electrònic com ara nom@example.com.",
   "invoice.delivery_printer_changed":
     "Este dispositiu ja no pot imprimir factures amb esta impressora.",
+  "close_without_paying.receipt": "Tiquet {number} · imprés a les {time}",
+  "close_without_paying.receipt_issued": "Tiquet {number} · emés a les {time}",
+  "close_without_paying.served_stays": "es queda en el compte",
+  "close_without_paying.corrected_receipt": "S’imprimix un tiquet corregit.",
+  "close_without_paying.served_dishes_paid": "Els pagaments ja cobrixen els plats servits.",
+  "close_without_paying.changed": "Una altra persona ha canviat este compte.",
+  "close_without_paying.payments_received": "Este compte té pagaments.",
+  "close_without_paying.receipt_not_reducible":
+    "El tiquet no es pot corregir per a llevar estos plats.",
+  "close_without_paying.approve_unpaid": "Registra {amount} sense pagar en {bill}.",
 } satisfies Partial<Record<keyof typeof catalanCorrections, string>>;

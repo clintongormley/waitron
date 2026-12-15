@@ -651,7 +651,10 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
 `wt-back`. Set `back-icon="home"` for the order’s 24 px Home icon and use `back-label` to name it.
-Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button.
+Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button. Set
+`wrap-heading` when a long title should wrap onto more lines rather than be cut short; the title
+then leaves the same width clear on each side for the Back button and a short label, and its words
+are balanced across the lines they take (`text-wrap: balance`).
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional

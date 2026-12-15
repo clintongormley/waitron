@@ -10,7 +10,6 @@ import type {
   OptionSelection,
   ExtraSelection,
 } from "@waitron/shared";
-import type { StaffMember } from "./device-session-api.js";
 import type { LateSend, DeadEndAnswer, BillRequestCommand } from "./drafts-api.js";
 import {
   type MoveBillRevisions,
@@ -34,9 +33,6 @@ import type {
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
-
-/** What a cancel filed for a bill's receipt: its cancellation, or a corrective that credits it. */
-export type CancelFiled = "cancellation" | "corrective" | null;
 
 /** An order's dishes: `ordered` counts the order's dishes less cancellations, extras left out and a
  * dish not sold by the unit as one; the rest count those not yet served by where they stand. */
@@ -538,24 +534,10 @@ export class OrdersApi extends FloorApi {
   async reprintOrder(orderId: string): Promise<void> {
     await this.#request<void>(`/api/orders/${orderId}/reprint`, "POST", {});
   }
-  /** Answers what the server filed for the bill's receipt; `null` when it had none. */
-  cancelOrder(
-    id: string,
-    reason: string,
-    override?: { personId: string; pin: string },
-    options: ReadOptions = {},
-  ): Promise<{ filed: CancelFiled }> {
-    return this.#request<{ filed: CancelFiled }>(
-      `/api/working-orders/${id}/cancel`,
-      "POST",
-      { reason, ...(override ? { override } : {}) },
-      options.signal,
-    );
-  }
   /**
    * Credit a printed table bill's ticket in full and put its dishes on a new open bill →
-   * `POST /api/working-orders/:id/split-after-print`, which asks no approver. Rejects as
-   * `cancelOrder` does, and `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
+   * `POST /api/working-orders/:id/split-after-print`, which asks no approver. Rejects
+   * `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
    * and `bill.unserved_dishes` (`dishes`, as `meal_end.unserved_dishes` lists them,
    * and `canStop`: whether `stopUnserved` may be sent to stop them and leave them off the new bill,
    * except a dish the kitchen started or finished, which stays on it, charged), and
@@ -584,15 +566,6 @@ export class OrdersApi extends FloorApi {
       `/api/working-orders/${id}/split-after-print`,
       "POST",
       body,
-      options.signal,
-    );
-  }
-  /** Who may approve cancelling an invoiced bill → `GET /api/cancel-credit-authorizers`. */
-  listCancelCreditAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
-    return this.#request<StaffMember[]>(
-      "/api/cancel-credit-authorizers",
-      "GET",
-      undefined,
       options.signal,
     );
   }

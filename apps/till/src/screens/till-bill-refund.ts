@@ -87,8 +87,14 @@ export function liveRefundRefusal(balance: BillBalance) {
     : "bill_refund.no_eligible_payment";
 }
 
+/** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
+ * each payment back whole, its tip included. */
 export function issuedRefund(balance: BillBalance | null): boolean {
-  return balance !== null && (balance.saleId !== undefined || balance.dayClosed === true);
+  return (
+    balance !== null &&
+    balance.cancelled !== true &&
+    (balance.saleId !== undefined || balance.dayClosed === true)
+  );
 }
 
 export function refundSuggested(balance: BillBalance, payment: BillPaymentView): string | null {

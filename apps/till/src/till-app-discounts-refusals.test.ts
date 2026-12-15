@@ -16,7 +16,6 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { menu } from "../test/allergy-app-fixture.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
-import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
 import {
   balanceOf,
   bill120,
@@ -79,7 +78,7 @@ function api(over: Record<string, unknown> = {}) {
   });
 }
 
-describe("Print the bill, unpaid departure and the deferred close ask Check the discount", () => {
+describe("Print the bill and the deferred close ask Check the discount", () => {
   it("Print the bill: the sheet with each discount's sentence, not the refusal's words", async () => {
     const stub = api({ endMeal: vi.fn().mockRejectedValue(refused(menuGone)) });
     const { el } = await mountWidget<TillApp>("till-app", { api: stub });
@@ -93,34 +92,6 @@ describe("Print the bill, unpaid departure and the deferred close ask Check the 
     expect(heading(el)).toBe("Check the discount");
     expect(back(el)).toBe("Back to the bill");
     expect(banner(el)?.textContent ?? "").not.toContain(t("meal_end.refused"));
-  });
-
-  it("unpaid departure: the window closes for the sheet", async () => {
-    const stub = api({
-      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
-      recordUnpaidDeparture: vi.fn().mockRejectedValue(refused(menuGone)),
-    });
-    const { el } = await mountWidget<TillApp>("till-app", { api: stub });
-    await openTable(el);
-    emit(tableOrder(el), "finish-table", {});
-    await flush(el);
-    emit(tableOrder(el), "record-unpaid-departure", { workingOrderId: "wo-4" });
-    await flush(el);
-    const departure = () =>
-      el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>("till-unpaid-departure-dialog");
-    const input = departure()!
-      .shadowRoot!.querySelector('wt-input[name="reason"]')!
-      .shadowRoot!.querySelector("input")!;
-    input.value = "Ran off";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-
-    departure()!.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
-    await flush(el, 6);
-
-    expect(stub.recordUnpaidDeparture).toHaveBeenCalledOnce();
-    expect(sentences(el)).toEqual([menuGoneSaid]);
-    expect(departure()).toBeNull();
   });
 
   it("the deferred close: the window closes for the sheet", async () => {

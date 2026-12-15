@@ -1,0 +1,460 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type {
+  CloseWithoutPayingRequest,
+  CloseWithoutPayingView,
+} from "../api/close-without-paying-types.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import type { BillBalance } from "../api/payments-api.js";
+import type { BillEditExpected } from "../api/order-types.js";
+import type { StringKey } from "../i18n/strings.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
+import { refundOffered, refusalOf } from "../state/bill-payment.js";
+import { billLabel, billName, overpaidOf } from "../state/bill-state.js";
+import type { BillComposition, Sent } from "../state/bill-windows.js";
+import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
+import type { CounterError } from "../state/counter-error.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import type { PayingOrder } from "../state/table-pay-quote.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
+import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { partyTitle } from "../widgets/table-targets.js";
+import "../widgets/close-without-paying-screen.js";
+import "../widgets/supervisor-override-dialog.js";
+
+export interface CloseWithoutPayingHost {
+  readonly api: TillApi;
+  readonly operatorSession: number;
+  readonly orderVisit: number;
+  readonly orderParty: TableParty | null;
+  readonly tables: readonly TableState[];
+  readonly partyBills: readonly PartyBill[];
+  readonly activeTabId: string | undefined;
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
+  readonly billDiscounts: Pick<BillDiscountsController, "ask">;
+  set errorKey(value: CounterError | undefined);
+  holdRefusal(billId: string): StringKey | null;
+  billComposition(billIds: string[]): BillComposition | null;
+  billCompositionCurrent(composition: BillComposition): boolean;
+  billCompositionUnchanged(composition: BillComposition): boolean;
+  billChoiceCurrent(expected: BillEditExpected): boolean;
+  sentNow(): Sent;
+  resend<T>(
+    send: (signal: AbortSignal) => Promise<T>,
+    signal: AbortSignal,
+    live: () => boolean,
+  ): Promise<T>;
+  onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
+  onTableRefusal(error: unknown): Promise<void>;
+  hasLeftParty(partyId: string, sent: Sent): boolean;
+  rereadAmounts(billId: string, visit: number): Promise<void>;
+  loadPartyBills(): Promise<unknown>;
+  retakePartyFromFloor(): Promise<boolean>;
+  refreshBillDraft(): Promise<void>;
+  sayDone(words: string): void;
+  /** Opens the refund window for a cancelled bill's money, answering the id of the payment window
+   * it opened through, if any. */
+  refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined>;
+}
+
+interface Closing {
+  id: number;
+  composition: BillComposition;
+  billId: string;
+  partyId: string;
+  billRevision: number;
+  /** "Bill 1": the screen's back action, its cancel button and the approval sentence. */
+  label: string;
+  /** "4 · Bill 1": the notice once cancelled, read with the table gone. */
+  fullName: string;
+  view: CloseWithoutPayingView | null;
+  refusal: string | null;
+  changed: boolean;
+  /** The view someone else's change replaced, kept with `changed` until the next press. */
+  before: CloseWithoutPayingView | null;
+  /** Someone else changed the bill and its fresh figures could not be read: the next press reads
+   * them instead of sending the ones the box refused. */
+  outdated: boolean;
+  busy: boolean;
+  approvers?: StaffMember[];
+  approverError: ApproverRefusal | null;
+  /** A send none of whose attempts was answered: the next press sends it again unchanged, approval
+   * included, so the box runs it once or answers as it did. */
+  unanswered: CloseWithoutPayingRequest | null;
+}
+
+/** The request body; a bill at a table names its party's revision, one with none its own. */
+export function closeRequest({
+  partyRevision,
+  billRevision,
+  override,
+  ...fields
+}: {
+  submissionId: string;
+  ending: "unpaid" | "cancel";
+  shown: string;
+  expectedEdits: BillEditExpected[];
+  partyRevision: number | undefined;
+  billRevision: number;
+  override?: { personId: string; pin: string };
+}): CloseWithoutPayingRequest {
+  return {
+    ...fields,
+    ...(partyRevision === undefined
+      ? { expectedRevision: billRevision }
+      : { expectedPartyRevision: partyRevision }),
+    ...(override === undefined ? {} : { override }),
+  };
+}
+
+/** A cancel of a bill with a receipt that leaves its guests' money, tips included, to be given back. */
+const holdsMoney = (view: CloseWithoutPayingView | null): view is CloseWithoutPayingView =>
+  view?.ending === "cancel" &&
+  view.receipt !== null &&
+  (compareDecimal(decimal(view.paid), decimal("0")) > 0 ||
+    compareDecimal(decimal(view.tips), decimal("0")) > 0);
+
+const codeOf = (error: unknown) =>
+  isNetworkFailure(error) ? "server.internal" : refusalOf(error).code;
+
+const STALE = new Set(["party.out_of_date", "working_order.out_of_date", "party.not_open"]);
+/** Refusals of the edit states sent: the next press needs them read again. */
+const DRAFT_STALE = new Set(["draft.out_of_date", "draft.taken_over"]);
+
+/** Close without paying: reads what closing would do, asks approval for the rights the view says
+ * the person lacks, and sends the ending the box decided. */
+export class CloseWithoutPaying {
+  constructor(
+    private readonly host: CloseWithoutPayingHost,
+    private readonly update: () => void,
+  ) {}
+
+  #closing: Closing | null = null;
+  #opens = 0;
+  /** The bill this screen cancelled while it held money, and the payment window its refunds go
+   * through. */
+  #refunding: { order: PayingOrder; payId: number } | null = null;
+
+  get isOpen(): boolean {
+    return this.#closing !== null;
+  }
+
+  #set(id: number, change: Partial<Closing>): Closing | null {
+    if (this.#closing?.id !== id) return null;
+    this.#closing = { ...this.#closing, ...change };
+    this.update();
+    return this.#closing;
+  }
+
+  open(event: Event): void {
+    const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
+    const party = this.host.orderParty;
+    const bill = this.host.partyBills.find((row) => row.workingOrderId === workingOrderId);
+    if (
+      party === null ||
+      this.#closing !== null ||
+      bill === undefined ||
+      this.host.activeTabId !== workingOrderId
+    )
+      return;
+    const held = this.host.holdRefusal(workingOrderId);
+    if (held !== null) {
+      this.host.errorKey = held;
+      return;
+    }
+    const composition = this.host.billComposition(
+      this.host.partyBills.map((row) => row.workingOrderId),
+    );
+    if (composition === null || !this.host.billCompositionUnchanged(composition)) return;
+    this.#closing = {
+      id: ++this.#opens,
+      composition,
+      billId: workingOrderId,
+      partyId: party.id,
+      billRevision: bill.revision,
+      label: billLabel(bill),
+      fullName: billName(partyTitle(party, this.host.tables), bill),
+      view: null,
+      refusal: null,
+      changed: false,
+      before: null,
+      outdated: false,
+      busy: true,
+      approverError: null,
+      unanswered: null,
+    };
+    this.update();
+    void this.#read(this.#closing.id, false);
+  }
+
+  close(): void {
+    const closing = this.#closing;
+    if (closing === null) return;
+    this.#closing = null;
+    this.update();
+    if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+      void this.host.loadPartyBills();
+  }
+
+  async #read(id: number, changed: boolean, refusal: string | null = null): Promise<void> {
+    const closing = this.#closing!;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const view = await closing.composition.api.readCloseWithoutPaying(closing.billId, {
+        signal: limit.signal,
+      });
+      const before = changed ? closing.view : null;
+      this.#set(id, { view, refusal, changed, before, outdated: false, busy: false });
+    } catch (error) {
+      if (this.#closing?.id === id && !this.#askedElsewhere(closing, error))
+        this.#set(id, {
+          refusal: codeOf(error),
+          changed: false,
+          before: null,
+          outdated: closing.outdated || changed,
+          busy: false,
+        });
+    } finally {
+      limit.done();
+    }
+  }
+
+  /** A refusal another question answers closes the screen for it: a copied bill nobody answered
+   * asks "Has this table paid?", and a discount no longer holding opens Check the discount. */
+  #askedElsewhere(closing: Closing, error: unknown): boolean {
+    const close = () => {
+      if (this.#closing?.id === closing.id) this.close();
+    };
+    if (this.host.copiedBills.refused(error, closing.billId)) close();
+    else if (this.host.billDiscounts.ask(error, { counter: false, close }) === false) return false;
+    return true;
+  }
+
+  /** Someone else changed the bill, or a bill's edit state: the table, its bills and their edit
+   * states are read again, so the next press is sent with them, and the screen with the box's fresh
+   * figures, still saying `refusal`. */
+  async #reread(id: number, refusal: string | null = null): Promise<void> {
+    const closing = this.#set(id, {
+      busy: true,
+      refusal,
+      approvers: undefined,
+      approverError: null,
+    })!;
+    const here = () =>
+      this.#closing?.id === id &&
+      !this.host.hasLeftParty(closing.partyId, closing.composition.sent);
+    await this.host.retakePartyFromFloor();
+    if (here()) await this.host.loadPartyBills();
+    if (here() && this.host.activeTabId === closing.billId) await this.host.refreshBillDraft();
+    if (this.#closing?.id !== id) return;
+    const bills = this.host.partyBills;
+    const bill = bills.find((row) => row.workingOrderId === closing.billId);
+    const composition =
+      here() && bill !== undefined && this.host.activeTabId === closing.billId
+        ? this.host.billComposition(bills.map((row) => row.workingOrderId))
+        : null;
+    if (composition === null) return this.close();
+    this.#set(id, { composition, billRevision: bill!.revision });
+    await this.#read(id, refusal === null, refusal);
+  }
+
+  /** The till still has the API and sign-in the screen was read through. */
+  #live(asked: BillComposition): boolean {
+    return this.host.api === asked.api && this.host.operatorSession === asked.session;
+  }
+
+  /** The party's bills, and the closed bill's edit state, are still as the screen read them. The box
+   * refuses a change to the closed bill's edit state; a change to another bill's leaves the party
+   * open instead. */
+  #current({ composition, billId }: Closing): boolean {
+    const own = composition.expectedEdits.find((edit) => edit.billId === billId)!;
+    return (
+      this.host.billCompositionCurrent(composition) &&
+      this.host.orderVisit === composition.visit &&
+      this.host.billChoiceCurrent(own)
+    );
+  }
+
+  async #onConfirm(): Promise<void> {
+    const closing = this.#closing;
+    if (closing === null || closing.busy || closing.view === null) return;
+    if (closing.outdated) return this.#reread(closing.id);
+    this.#set(closing.id, { changed: false, before: null });
+    if (closing.unanswered !== null || closing.view.needs.length === 0)
+      return this.#send(closing.id);
+    const asked = closing.composition;
+    this.#set(closing.id, { busy: true, refusal: null });
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const approvers = await asked.api.listApprovers(closing.view.needs, {
+        signal: limit.signal,
+      });
+      if (this.#live(asked)) this.#set(closing.id, { approvers, approverError: null, busy: false });
+    } catch (error) {
+      if (this.#live(asked)) this.#set(closing.id, { refusal: codeOf(error), busy: false });
+    } finally {
+      limit.done();
+    }
+  }
+
+  async #send(id: number, override?: { personId: string; pin: string }): Promise<void> {
+    const closing = this.#closing;
+    if (closing?.id !== id || closing.view === null) return;
+    const asked = closing.composition;
+    if (closing.unanswered === null && !this.#current(closing)) return this.#reread(id);
+    const live = () => this.#live(asked);
+    const request =
+      closing.unanswered ??
+      closeRequest({
+        submissionId: crypto.randomUUID(),
+        ending: closing.view.ending,
+        shown: closing.view.shown,
+        expectedEdits: asked.expectedEdits,
+        partyRevision: asked.revisions.expectedPartyRevision,
+        billRevision: closing.billRevision,
+        ...(override === undefined ? {} : { override }),
+      });
+    this.#set(id, { busy: true, refusal: null });
+    const visit = this.host.orderVisit;
+    const sent = this.host.sentNow();
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const { state } = await this.host.resend(
+        (signal) => asked.api.closeWithoutPaying(closing.billId, request, { signal }),
+        limit.signal,
+        live,
+      );
+      if (live()) await this.#done(closing, visit, sent, state);
+    } catch (error) {
+      if (!live()) return;
+      if (isNetworkFailure(error))
+        this.#set(id, {
+          unanswered: request,
+          approvers: undefined,
+          approverError: null,
+          refusal: codeOf(error),
+          busy: false,
+        });
+      else await this.#refused(id, error, request.override?.personId);
+    } finally {
+      limit.done();
+    }
+  }
+
+  async #done(closing: Closing, visit: number, sent: Sent, state: "open" | "closed") {
+    if (this.#closing?.id === closing.id) {
+      this.#closing = null;
+      this.update();
+    }
+    if (closing.view?.ending === "cancel")
+      this.host.sayDone(fill(t("close_without_paying.cancelled"), { bill: closing.fullName }));
+    if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
+    else if (!this.host.hasLeftParty(closing.partyId, sent)) {
+      await this.host.rereadAmounts(closing.billId, visit);
+      if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId)
+        await this.#refund(closing.view.paid, { surface: "table", billId: closing.billId, visit });
+    }
+  }
+
+  async #refund(suggested: string, order: PayingOrder): Promise<void> {
+    const payId = await this.host.refundCancelled(suggested, order);
+    this.#refunding = payId === undefined ? null : { order, payId };
+  }
+
+  /** A refund window of payment window `payId` closed: `balance` is the box's answer to its refund,
+   * null when it closed without one. */
+  refundClosed(payId: number | undefined, balance: BillBalance | null): void {
+    const handOff = this.#refunding;
+    if (handOff === null || handOff.payId !== payId) return;
+    this.#refunding = null;
+    const { order } = handOff;
+    if (
+      balance?.cancelled === true &&
+      this.host.activeTabId === order.billId &&
+      this.host.orderVisit === order.visit &&
+      balance.payments.some((payment) => refundOffered(payment, balance.status))
+    )
+      void this.#refund(overpaidOf(balance) ?? "0.00", order);
+  }
+
+  async #refused(id: number, error: unknown, approverId?: string): Promise<void> {
+    const closing = this.#set(id, { unanswered: null });
+    if (closing === null) return;
+    const code = codeOf(error);
+    if (
+      closing.approvers !== undefined &&
+      approverId !== undefined &&
+      APPROVER_REFUSALS.has(code)
+    ) {
+      this.#set(id, { approverError: approverRefusal(error, approverId), busy: false });
+      return;
+    }
+    if (STALE.has(code)) {
+      this.#closing = null;
+      this.update();
+      if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+        await this.host.onTableRefusal(error);
+      return;
+    }
+    if (this.#askedElsewhere(closing, error)) return;
+    if (code === "bill.changed") return this.#reread(id);
+    if (DRAFT_STALE.has(code)) return this.#reread(id, code);
+    this.#set(id, { approvers: undefined, approverError: null, refusal: code, busy: false });
+    if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+      await this.host.loadPartyBills();
+  }
+
+  #prompt(closing: Closing, view: CloseWithoutPayingView): string {
+    return view.ending === "cancel"
+      ? fill(t("close_without_paying.approve_cancel"), { bill: closing.label })
+      : fill(t("close_without_paying.approve_unpaid"), {
+          amount: formatMoney(view.unpaid, currentLocale()),
+          bill: closing.label,
+        });
+  }
+
+  /** The screen and, over it, its approval sheet, whose events stop here so the drawer's override
+   * handlers on the wrapper never see them. */
+  render(): TemplateResult | typeof nothing {
+    const closing = this.#closing;
+    if (closing === null) return nothing;
+    const inset =
+      this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0;
+    return html`<till-close-without-paying
+        .panelInset=${inset}
+        .view=${closing.view}
+        .backLabel=${closing.label}
+        .billName=${closing.label}
+        .refusal=${closing.refusal}
+        .changed=${closing.changed}
+        .replaced=${closing.before}
+        .busy=${closing.busy}
+        @back=${() => this.close()}
+        @confirm=${() => void this.#onConfirm()}
+      ></till-close-without-paying>
+      ${
+        closing.approvers === undefined || closing.view === null
+          ? nothing
+          : html`<till-supervisor-override-dialog
+              data-close-approval
+              .authorizers=${closing.approvers}
+              .error=${closing.approverError}
+              .busy=${closing.busy}
+              .panelInset=${inset}
+              .sheet=${{ heading: t("override.title"), prompt: this.#prompt(closing, closing.view) }}
+              @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => {
+                event.stopPropagation();
+                if (!closing.busy) void this.#send(closing.id, event.detail);
+              }}
+              @override-cancel=${(event: Event) => {
+                event.stopPropagation();
+                this.#set(closing.id, { approvers: undefined, approverError: null });
+              }}
+            ></till-supervisor-override-dialog>`
+      }`;
+  }
+}

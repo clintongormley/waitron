@@ -19,8 +19,6 @@ import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
-import type { DialogRefusal } from "./bill-payment.js";
 import type { ListedDiscount } from "./cancel-below-paid.js";
 import type { DraftSync } from "./draft-sync.js";
 
@@ -141,16 +139,4 @@ export interface Adjusting {
   stop?: boolean;
   /** The sent row whose ⋮ opened it: drawn as the Discount sheet, whose Back reopens that ⋮. */
   sentLineId?: string;
-}
-
-/** A selected bill and its opening observations, retained through PIN approval. */
-export interface Departing {
-  composition: BillComposition;
-  bill: DepartingBill;
-  id: number;
-  partyId: string;
-  /** The reason last pressed, which an approver's PIN is sent with. */
-  reason: string;
-  refusal: DialogRefusal | null;
-  busy: boolean;
 }

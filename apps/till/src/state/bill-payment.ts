@@ -274,7 +274,6 @@ export interface DialogRefusal {
   applied?: string;
 }
 
-/** The longest reason a refund or an unpaid departure is sent with. */
 export const REASON_MAX = 500;
 
 /** The box found the cash handed over too little for the payment. */
