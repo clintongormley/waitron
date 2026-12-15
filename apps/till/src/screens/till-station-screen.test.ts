@@ -1,3 +1,4 @@
+import { openStationSettings } from "../../test/station-settings.js";
 import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1512,11 +1513,15 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     return { el, api };
   }
 
-  const sections = (el: TillStationScreen) => [
-    ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-device-station]"),
-  ];
-  const sectionQueue = (section: HTMLElement) =>
-    section.querySelector<TillStationQueue>("till-station-queue");
+  const tabsOf = (el: TillStationScreen) =>
+    el.shadowRoot!.querySelector<import("@waitron/ui").WtTabs>("wt-tabs.station-tabs");
+  const stationTab = (el: TillStationScreen, id: string) =>
+    tabsOf(el)?.shadowRoot!.querySelector<HTMLButtonElement>(`[role="tab"][data-key="${id}"]`);
+  async function selectStationTab(el: TillStationScreen, id: string) {
+    stationTab(el, id)!.click();
+    await flush(el);
+    return queueWidget(el)!;
+  }
 
   it.each([320, 390, 1024])(
     "Station settings keeps Spanish choices whole at %i px",
@@ -1606,30 +1611,33 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       }
     });
     const el = await mount();
-    expect(sectionQueue(sections(el)[0]!)?.notices).toEqual([kitchenNotice]);
-    expect(
-      sectionQueue(sections(el)[1]!)?.shadowRoot?.querySelector("[data-elsewhere]"),
-    ).toBeNull();
-    const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
-    await userEvent.click(
-      header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
-    );
-    const row = header.querySelector<HTMLElement>("[data-kitchen-stations]");
-    expect(row).not.toBeNull();
-    await userEvent.click(row!);
-    await flush(el);
+    expect(queueWidget(el)?.notices).toEqual([kitchenNotice]);
+    await selectStationTab(el, "st-2");
+    const elsewhere = () =>
+      [...queueWidget(el)!.shadowRoot!.querySelectorAll("[data-elsewhere-item]")].map((item) =>
+        item.getAttribute("data-elsewhere-item"),
+      );
+    expect(elsewhere()).toEqual(["kitchen-dish", "deli-dish"]);
+    expect(getDeviceStationScreen.mock.lastCall?.[0]).toMatchObject({
+      control: ["st-1", "st-2", "st-3"],
+      watch: ["st-1", "st-2", "st-3"],
+    });
+    const sheet = await openStationSettings(el);
     const pick = (station: string, role: string) =>
-      segmentedButton(el.shadowRoot!, `[data-station-role="${station}"]`, role)!;
+      segmentedButton(sheet, `[data-station-role="${station}"]`, role)!;
+    await userEvent.click(pick("st-3", "watch"));
+    await flush(el);
+    expect(elsewhere()).toEqual(["kitchen-dish", "deli-dish"]);
+    expect(getDeviceStationScreen.mock.lastCall?.[0]).toMatchObject({
+      control: ["st-1", "st-2"],
+      watch: ["st-3", "st-1", "st-2"],
+    });
     await userEvent.click(pick("st-3", "off"));
     await userEvent.click(pick("st-1", "watch"));
     await flush(el);
     expect(queueWidget(el)?.stationId).toBe("st-2");
     expect(queueWidget(el)?.notices).toEqual([]);
-    expect(
-      [...queueWidget(el)!.shadowRoot!.querySelectorAll("[data-elsewhere-item]")].map((item) =>
-        item.getAttribute("data-elsewhere-item"),
-      ),
-    ).toEqual(["kitchen-dish"]);
+    expect(elsewhere()).toEqual(["kitchen-dish"]);
     expect(getDeviceStationScreen.mock.lastCall?.[0]).toMatchObject({
       control: ["st-2"],
       watch: ["st-1"],
@@ -1707,7 +1715,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
   });
 
-  it("two stations render two sections, each named and with its own queue and notices", async () => {
+  it("shows the selected station’s work and keeps all printer and order warnings visible", async () => {
     const printer = { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" };
     const { el } = await mountDevice({
       stations: [
@@ -1715,19 +1723,21 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         available("st-2", "Barra", barQueue),
       ],
     });
-    const [first, second] = sections(el);
-    expect(sections(el)).toHaveLength(2);
-    expect(first!.dataset.deviceStation).toBe("st-1");
-    expect(first!.querySelector("h2")!.textContent!.trim()).toBe("Cocina");
-    expect(sectionQueue(first!)!.groups).toEqual(kitchenQueue);
-    expect(sectionQueue(first!)!.notices).toEqual([kitchenNotice]);
-    expect(sectionQueue(first!)!.stationId).toBe("st-1");
-    expect(first!.querySelectorAll("[data-printer-down]")).toHaveLength(1);
-    expect(second!.querySelector("h2")!.textContent!.trim()).toBe("Barra");
-    expect(sectionQueue(second!)!.groups).toEqual(barQueue);
-    expect(sectionQueue(second!)!.notices).toEqual([]);
-    expect(sectionQueue(second!)!.stationId).toBe("st-2");
-    expect(second!.querySelectorAll("[data-printer-down]")).toHaveLength(0);
+    expect(tabsOf(el)?.items.map(({ key, label }) => [key, label])).toEqual([
+      ["st-1", "Cocina"],
+      ["st-2", "Barra"],
+    ]);
+    expect(queueWidget(el)?.stationId).toBe("st-1");
+    expect(queueWidget(el)?.groups).toEqual(kitchenQueue);
+    expect(queueWidget(el)?.notices).toEqual([kitchenNotice]);
+    const second = await selectStationTab(el, "st-2");
+    expect(second.groups).toEqual(barQueue);
+    expect(second.notices).toEqual([kitchenNotice]);
+    expect(second.stationId).toBe("st-2");
+    const lines = [...el.shadowRoot!.querySelectorAll("[data-printer-down]")];
+    expect(lines.map((line) => line.textContent?.trim())).toEqual([
+      expect.stringMatching(/^Cocina: .*Epson/),
+    ]);
   });
 
   it("names a stuck printer exactly as typed when its name spells the time's slot", async () => {
@@ -1745,7 +1755,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   it("one station renders without a section, its name in its board's header row", async () => {
     const { el } = await mountDevice({ stations: [available("st-1", "Cocina", kitchenQueue)] });
-    expect(sections(el)).toHaveLength(0);
+    expect(tabsOf(el)).toBeNull();
     const names = el.shadowRoot!.querySelectorAll("h2.station-name");
     expect(names).toHaveLength(1);
     expect(names[0]!.parentElement).toBe(queueWidget(el));
@@ -1771,16 +1781,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       });
       await flush(el);
       const queue = queueWidget(el)!;
-      const header = queue.shadowRoot!.querySelector("till-kitchen-device-header")?.shadowRoot;
+      const header = (
+        el.shadowRoot!.querySelector("till-kitchen-device-header") ??
+        queue.shadowRoot!.querySelector("till-kitchen-device-header")
+      )?.shadowRoot;
       expect(header?.querySelector("h1")?.textContent?.trim()).toBe(
         merged ? "Stations" : "Kitchen",
       );
-      if (merged) {
-        const toggle = el.shadowRoot!.querySelector("[data-merge-toggle]")!;
-        expect(toggle.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          header!.host.getBoundingClientRect().bottom,
-        );
-      }
       const opener = header!.querySelector<HTMLElement>("[data-columns-open]")!;
       await userEvent.click(opener);
       await flush(el);
@@ -1842,11 +1849,11 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       .toBe(codeMessage("network.error"));
   });
 
-  it("bumping in the second section advances that section's item", async () => {
+  it("bumping on the second tab advances that station’s item", async () => {
     const { el, api } = await mountDevice({
       stations: [available("st-1", "Cocina", kitchenQueue), available("st-2", "Barra", barQueue)],
     });
-    sectionQueue(sections(el)[1]!)!.dispatchEvent(
+    (await selectStationTab(el, "st-2")).dispatchEvent(
       new CustomEvent("advance-ticket-item", {
         detail: { itemId: "ti-2", stationId: "st-2", to: "ready" },
         bubbles: true,
@@ -1859,7 +1866,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
   });
 
-  it("a whole-ticket bump in a section advances that station's lines of an order both stations hold", async () => {
+  it("a whole-ticket bump on a tab advances that station's lines of an order both stations hold", async () => {
     const sameOrderAtBar: StationQueueGroup[] = [
       {
         ...barQueue[0]!,
@@ -1874,7 +1881,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         available("st-2", "Barra", sameOrderAtBar),
       ],
     });
-    const barBoard = sectionQueue(sections(el)[1]!)!;
+    const barBoard = await selectStationTab(el, "st-2");
     await barBoard.updateComplete;
     barBoard.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-2"]')!.click();
     await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
@@ -1882,7 +1889,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "preparing");
   });
 
-  it("a station no longer available keeps its section between its neighbours, holding only its line", async () => {
+  it("a station no longer available keeps its warning above the work", async () => {
     const { el } = await mountDevice({
       stations: [
         available("st-1", "Cocina", kitchenQueue),
@@ -1890,19 +1897,11 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         available("st-2", "Barra", barQueue),
       ],
     });
-    const all = sections(el);
-    expect(all.map((section) => section.dataset.deviceStation)).toEqual([
-      "st-1",
-      "st-deli",
-      "st-2",
-    ]);
-    const deli = all[1]!;
-    expect(sectionQueue(deli)).toBeNull();
-    expect(deli.querySelector("h2")).toBeNull();
-    expect(deli.querySelector("[data-station-unavailable]")!.textContent!.trim()).toBe(
+    expect(tabsOf(el)?.items.map(({ key }) => key)).toEqual(["st-1", "st-2"]);
+    const lines = [...el.shadowRoot!.querySelectorAll("[data-station-unavailable]")];
+    expect(lines.map((line) => line.textContent!.trim())).toEqual([
       "This station is no longer available: Deli",
-    );
-    expect(el.shadowRoot!.querySelectorAll("[data-station-unavailable]")).toHaveLength(1);
+    ]);
   });
 
   describe("a station switched off on its own page (owner 2026-10-09)", () => {
@@ -1913,14 +1912,12 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
         ],
       });
-      const deli = sections(el)[1]!;
-      const queue = sectionQueue(deli)!;
+      const queue = await selectStationTab(el, "st-deli");
       expect(leadChildren(queue).map((child) => child.tagName.toLowerCase())).toEqual([
         "till-station-today",
       ]);
-      expect(deli.querySelector("h2")).toBeNull();
-      const line = deli.querySelector("[data-station-unavailable]")!;
-      expect(line.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(queue.querySelector("h2")).toBeNull();
+      expect(queue.querySelector('[slot="status"] [data-station-unavailable]')).not.toBeNull();
     });
 
     it("shows its line and then the dishes still waiting there, which bump", async () => {
@@ -1930,15 +1927,12 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
         ],
       });
-      const deli = sections(el)[1]!;
-      expect(deli.dataset.deviceStation).toBe("st-deli");
-      const line = deli.querySelector("[data-station-unavailable]")!;
+      const queue = await selectStationTab(el, "st-deli");
+      const line = queue.querySelector('[slot="status"] [data-station-unavailable]')!;
       expect(line.textContent!.trim()).toBe("This station is no longer available: Deli");
-      const queue = sectionQueue(deli)!;
       expect(queue.groups).toEqual(deliQueue);
       expect(queue.notices).toEqual([deliNotice]);
       expect(queue.stationId).toBe("st-deli");
-      expect(line.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       queue.dispatchEvent(
         new CustomEvent("advance-ticket-item", {
           detail: { itemId: "ti-3", stationId: "st-deli", to: "preparing" },
@@ -1984,7 +1978,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         },
         { deviceAcknowledgeKitchenNotice: vi.fn().mockResolvedValue(undefined) },
       );
-      sectionQueue(sections(el)[1]!)!.dispatchEvent(
+      queueWidget(el)!.dispatchEvent(
         new CustomEvent("acknowledge-notice", {
           detail: { noticeId: "kn-deli" },
           bubbles: true,
@@ -1993,7 +1987,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       );
       await flush(el);
       expect(api.deviceAcknowledgeKitchenNotice).toHaveBeenCalledWith("kn-deli");
-      expect(sectionQueue(sections(el)[1]!)!.notices).toEqual([]);
+      expect(queueWidget(el)!.notices).toEqual([]);
     });
   });
 
@@ -2055,7 +2049,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       "This station is no longer available: Deli",
       "This station is no longer available: Barra",
     ]);
-    expect(el.shadowRoot!.querySelector("[data-merge-toggle]")).toBeNull();
+    expect(tabsOf(el)).toBeNull();
     const guidance = el.shadowRoot!.querySelector<HTMLElement>("[data-choose-again]")!;
     expect(guidance.textContent!.trim()).toBe("This device has no stations or zones to show here.");
     const last = [...el.shadowRoot!.querySelectorAll("[data-station-unavailable]")].at(-1)!;
@@ -2091,21 +2085,22 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(el.shadowRoot!.querySelector("till-station-queue")).toBeNull();
       expect(el.shadowRoot!.querySelectorAll("[data-station-unavailable]")).toHaveLength(2);
       expect(el.shadowRoot!.querySelector("[data-choose-again]")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-merge-toggle]")).toBeNull();
+      expect(tabsOf(el)).toBeNull();
     } finally {
       localStorage.removeItem("waitron.stationScreenView.dev-gone");
     }
   });
 
-  it("with one station still available, offers the merge switch and no guidance", async () => {
+  it("with one station still available, shows its queue and no guidance", async () => {
     const { el } = await mountDevice({
       stations: [gone("st-deli", "Deli"), available("st-1", "Cocina", kitchenQueue)],
     });
-    expect(el.shadowRoot!.querySelector("[data-merge-toggle]")).not.toBeNull();
+    expect(tabsOf(el)).toBeNull();
+    expect(queueWidget(el)?.stationId).toBe("st-1");
     expect(el.shadowRoot!.querySelector("[data-choose-again]")).toBeNull();
   });
 
-  it("acknowledging a notice in one section removes it there", async () => {
+  it("acknowledging a notice on another station’s tab removes it across tabs", async () => {
     const { el } = await mountDevice(
       {
         stations: [
@@ -2115,7 +2110,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       },
       { deviceAcknowledgeKitchenNotice: vi.fn().mockResolvedValue(undefined) },
     );
-    sectionQueue(sections(el)[0]!)!.dispatchEvent(
+    (await selectStationTab(el, "st-2")).dispatchEvent(
       new CustomEvent("acknowledge-notice", {
         detail: { noticeId: "kn-cocina" },
         bubbles: true,
@@ -2123,7 +2118,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       }),
     );
     await flush(el);
-    expect(sectionQueue(sections(el)[0]!)!.notices).toEqual([]);
+    expect(queueWidget(el)!.notices).toEqual([]);
+    expect((await selectStationTab(el, "st-1")).notices).toEqual([]);
   });
 
   it("offers no Board or Tickets switch, on a till or a kitchen display", async () => {
@@ -2138,13 +2134,18 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     });
     expect(display.shadowRoot!.querySelector("till-station-queue")).not.toBeNull();
     expect(display.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
-    expect(display.shadowRoot!.querySelector("[data-merge-toggle]")).not.toBeNull();
+    expect(tabsOf(display)).not.toBeNull();
   });
 
   describe("the merged view (A12b)", () => {
     const viewKey = (deviceId: string) => `waitron.stationScreenView.${deviceId}`;
     afterEach(() => {
-      for (const id of ["dev-1", "dev-2"]) localStorage.removeItem(viewKey(id));
+      for (const id of ["dev-1", "dev-2"]) {
+        localStorage.removeItem(viewKey(id));
+        localStorage.removeItem(
+          `waitron.stationTab.v1.${JSON.stringify([BOX, id, "station", ""])}`,
+        );
+      }
       vi.restoreAllMocks();
     });
 
@@ -2163,7 +2164,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       ],
     };
 
-    async function mountFor(deviceId: string | undefined, screen = twoStations) {
+    async function mountFor(deviceId: string, screen = twoStations, settings = false) {
+      if (settings) screen = { ...screen, canControl: true };
       const api = {
         getDeviceStationScreen: vi.fn().mockResolvedValue(screen),
         deviceAdvance: vi.fn().mockResolvedValue(undefined),
@@ -2173,105 +2175,127 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         api,
         deviceMode: true,
         deviceId,
+        serverOrigin: BOX,
+        deviceHeader: settings
+          ? { loadLocales: async () => [], canChooseDevice: false }
+          : undefined,
       });
       await flush(el);
       return { el, api };
     }
 
-    const toggle = (el: TillStationScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement>("[data-merge-toggle]");
+    it("opens one controlled station at a time and remembers the selected tab", async () => {
+      const first = await mountFor("dev-1");
+      expect(tabsOf(first.el)).not.toBeNull();
+      expect(first.el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);
+      expect(queueWidget(first.el)?.stationId).toBe("st-1");
+      stationTab(first.el, "st-2")!.click();
+      await flush(first.el);
+      expect(queueWidget(first.el)?.stationId).toBe("st-2");
+      cleanupWidgets();
+      const again = await mountFor("dev-1");
+      expect(queueWidget(again.el)?.stationId).toBe("st-2");
+    });
 
-    async function merge(el: TillStationScreen) {
-      toggle(el)!.click();
-      await el.updateComplete;
+    it("updates the spoken warning for an inactive station as its card becomes forgotten", async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const queuedAt = olderBarQueue[0]!.items[0]!.queuedAt;
+      vi.setSystemTime(new Date(Date.parse(queuedAt) + 14 * 60_000 + 59_000));
+      const { el } = await mountFor("dev-1");
+      expect(queueWidget(el)?.stationId).toBe("st-1");
+      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*late/i);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flush(el);
+      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*forgotten/i);
+    });
+
+    async function mountMerged(screen = twoStations) {
+      localStorage.setItem(viewKey("dev-1"), "merged");
+      return mountFor("dev-1", screen);
     }
 
-    it("the Columns window: each stacked board's header row holds its own station; the merged board's holds none", async () => {
-      const { el } = await mountFor("dev-1");
-      for (const section of [sections(el)[0]!, sections(el)[2]!]) {
-        const queue = sectionQueue(section)!;
-        const name = section.querySelector("h2.station-name")!;
-        const today = section.querySelector("till-station-today")!;
-        expect(leadChildren(queue)).toEqual([name, today]);
-      }
-      await merge(el);
-      expect(leadChildren(queueWidget(el)!)).toEqual([]);
-      expect(el.shadowRoot!.querySelectorAll("[data-station-controls]")).toHaveLength(2);
-    });
+    async function chooseLayout(el: TillStationScreen, layout: "tabs" | "merged") {
+      const sheet = await openStationSettings(el);
+      await userEvent.click(segmentedButton(sheet, "[data-station-layout]", layout)!);
+      await flush(el);
+    }
 
-    it("the Columns window: Cocina's printer-down line follows its header row", async () => {
-      const { el } = await mountFor("dev-1");
-      const kitchenBoard = sections(el)[0]!;
-      const line = kitchenBoard.querySelector("[data-printer-down]")!;
-      expect(line.parentElement).toBe(sectionQueue(kitchenBoard));
-      expect(line.getAttribute("slot")).toBe("status");
-    });
-
-    it.each([
-      ["one station", "Cocina"],
-      ["the second stacked board", "Barra"],
-      ["the merged board", "Cocina and Barra"],
-    ])(
-      "the Columns window: Columns opens the window named for its board (%s)",
-      async (board, name) => {
-        if (board === "one station") {
-          const { el } = await mountFor("dev-1", {
-            stations: [available("st-1", "Cocina", kitchenQueue)],
-          });
-          await openColumns(el);
-          expect(windowBoardName(el)).toBe(name);
-          return;
-        }
-        const { el } = await mountFor("dev-1");
-        if (board === "the merged board") await merge(el);
-        await openColumns(
-          el,
-          board === "the merged board" ? queueWidget(el)! : sectionQueue(sections(el)[2]!)!,
-        );
+    it("Columns and the close action target the selected station", async () => {
+      const { el } = await mountFor("dev-1", twoStations, true);
+      for (const [id, name] of [
+        ["st-1", "Cocina"],
+        ["st-2", "Barra"],
+      ] as const) {
+        await selectStationTab(el, id);
+        const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!;
+        expect(
+          header
+            .querySelector("till-station-today")!
+            .shadowRoot!.querySelector("[data-action]")
+            ?.textContent?.trim(),
+        ).toBe(`Close ${name} for today`);
+        await userEvent.click(header.shadowRoot!.querySelector("[data-columns-open]")!);
+        await flush(el);
         expect(windowBoardName(el)).toBe(name);
+        await pressInWindow(el, "[data-columns-done]");
+        await vi.waitFor(() => expect(columnsWindow(el)).toBeNull());
+      }
+    });
+
+    it.each(["single", "merged"] as const)(
+      "Columns opens a window named for the %s board",
+      async (layout) => {
+        const { el } =
+          layout === "single"
+            ? await mountFor("dev-1", { stations: [available("st-1", "Cocina", kitchenQueue)] })
+            : await mountMerged();
+        await openColumns(el);
+        expect(windowBoardName(el)).toBe(layout === "single" ? "Cocina" : "Cocina and Barra");
       },
     );
 
-    it("the Columns window: hiding a column hides it on that board only, and showing it brings it back", async () => {
+    it("hiding a column hides it on that station’s tab only, and showing it brings it back", async () => {
       const { el } = await mountFor("dev-1");
-      const kitchenBoard = () => sectionQueue(sections(el)[0]!)!;
-      const barBoard = () => sectionQueue(sections(el)[2]!)!;
-      await openColumns(el, kitchenBoard());
+      await openColumns(el);
       await pressInWindow(el, '[data-column-show="ready"]');
-      expect(kitchenBoard().columns.hidden).toEqual([...STATION_COLUMNS.hidden, "ready"]);
-      expect(barBoard().columns.hidden).toEqual(STATION_COLUMNS.hidden);
+      expect(queueWidget(el)!.columns.hidden).toEqual([...STATION_COLUMNS.hidden, "ready"]);
       await pressInWindow(el, "[data-columns-done]");
       await vi.waitFor(() => expect(columnsWindow(el)).toBeNull());
-      await merge(el);
-      expect(queueWidget(el)!.columns.hidden).toEqual(STATION_COLUMNS.hidden);
-      await merge(el);
-      expect(kitchenBoard().columns.hidden).toEqual([...STATION_COLUMNS.hidden, "ready"]);
-      await openColumns(el, kitchenBoard());
+      expect((await selectStationTab(el, "st-2")).columns.hidden).toEqual(STATION_COLUMNS.hidden);
+      expect((await selectStationTab(el, "st-1")).columns.hidden).toEqual([
+        ...STATION_COLUMNS.hidden,
+        "ready",
+      ]);
+      await openColumns(el);
       await pressInWindow(el, '[data-column-show="ready"]');
-      expect(kitchenBoard().columns.hidden).toEqual(STATION_COLUMNS.hidden);
+      expect(queueWidget(el)!.columns.hidden).toEqual(STATION_COLUMNS.hidden);
     });
 
-    it("offers the switch with two stations, in the actions row, and opens stacked", async () => {
-      const { el } = await mountFor("dev-1");
-      expect(toggle(el)!.textContent!.trim()).toBe("Merged");
-      // The toggle sits in a wrapper that also holds its help badge; the wrapper leads the row.
-      const actions = el.shadowRoot!.querySelector(".actions")!;
-      expect(toggle(el)!.parentElement!.parentElement).toBe(actions);
-      expect(actions.firstElementChild).toBe(toggle(el)!.parentElement);
-      expect(sections(el)).toHaveLength(3);
-    });
-
-    it("offers no switch with one station", async () => {
-      const { el } = await mountFor("dev-1", {
-        stations: [available("st-1", "Cocina", kitchenQueue)],
-      });
-      expect(toggle(el)).toBeNull();
-    });
+    it.each([false, true])(
+      "offers the layout in Stations only with multiple controlled stations: %s",
+      async (several) => {
+        const screen = several
+          ? twoStations
+          : { stations: [available("st-1", "Cocina", kitchenQueue)] };
+        const { el } = await mountFor("dev-1", screen, true);
+        const sheet = await openStationSettings(el);
+        const layout = sheet.querySelector("[data-station-layout]");
+        if (several) {
+          expect(layout).not.toBeNull();
+          expect(
+            segmentedButton(sheet, "[data-station-layout]", "tabs")?.getAttribute("aria-checked"),
+          ).toBe("true");
+        } else expect(layout).toBeNull();
+        expect(el.shadowRoot!.querySelector("[data-merge-toggle]")).toBeNull();
+      },
+    );
 
     it("merged shows one queue, oldest first, each order labelled by its station", async () => {
-      const { el } = await mountFor("dev-1");
-      await merge(el);
-      expect(sections(el)).toHaveLength(0);
+      const { el } = await mountMerged();
+      expect(tabsOf(el)).toBeNull();
       const queues = el.shadowRoot!.querySelectorAll<TillStationQueue>("till-station-queue");
       expect(queues).toHaveLength(1);
       const queue = queues[0]!;
@@ -2284,12 +2308,10 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         ["st-2", "Barra"],
       ]);
       expect(queue.notices.map((notice) => notice.id)).toEqual(["kn-cocina", "kn-barra"]);
-      expect(toggle(el)!.textContent!.trim()).toBe("Stacked");
     });
 
     it("merged keeps the printers-down and no-longer-available lines above the queue, in station order", async () => {
-      const { el } = await mountFor("dev-1");
-      await merge(el);
+      const { el } = await mountMerged();
       const lines = [
         ...el.shadowRoot!.querySelectorAll<HTMLElement>(
           "[data-printer-down], [data-station-unavailable]",
@@ -2305,14 +2327,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     });
 
     it("merged takes in a switched-off station's waiting dishes, labelled, under its line", async () => {
-      const { el, api } = await mountFor("dev-1", {
+      const { el, api } = await mountMerged({
         stations: [
           available("st-1", "Cocina", kitchenQueue, [kitchenNotice]),
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
           available("st-2", "Barra", olderBarQueue),
         ],
       });
-      await merge(el);
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
       expect(queue.groups.map((group) => [group.orderId, group.stationId])).toEqual([
         ["wo-2", "st-2"],
@@ -2344,13 +2365,12 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           items: [{ ...barQueue[0]!.items[0]!, state: "queued" }],
         },
       ];
-      const { el, api } = await mountFor("dev-1", {
+      const { el, api } = await mountMerged({
         stations: [
           available("st-1", "Cocina", kitchenQueue),
           available("st-2", "Barra", sameOrderAtBar),
         ],
       });
-      await merge(el);
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
       queue.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
@@ -2369,13 +2389,12 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           ],
         },
       ];
-      const { el, api } = await mountFor("dev-1", {
+      const { el, api } = await mountMerged({
         stations: [
           available("st-1", "Cocina", wholeOrderAtKitchen),
           available("st-2", "Barra", olderBarQueue),
         ],
       });
-      await merge(el);
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
       const holder = (itemId: string) =>
         queue.shadowRoot!.querySelector(`[data-item="${itemId}"]`)!.closest(".ticket")!;
@@ -2413,8 +2432,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     });
 
     it("a line bump in merged advances that item", async () => {
-      const { el, api } = await mountFor("dev-1");
-      await merge(el);
+      const { el, api } = await mountMerged();
       el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!
         .shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!
         .click();
@@ -2422,27 +2440,28 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "ready");
     });
 
-    it("remembers the choice for its device id across a reload, and not for another device", async () => {
-      const first = await mountFor("dev-1");
-      await merge(first.el);
+    it("remembers Merged on its device and leaves another device on Tabs", async () => {
+      const { el } = await mountFor("dev-1", twoStations, true);
+      await chooseLayout(el, "merged");
+      expect(queueWidget(el)!.groups).toHaveLength(2);
       cleanupWidgets();
       const again = await mountFor("dev-1");
-      expect(again.el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);
-      expect(toggle(again.el)!.textContent!.trim()).toBe("Stacked");
+      expect(tabsOf(again.el)).toBeNull();
+      expect(queueWidget(again.el)!.groups).toHaveLength(2);
       const other = await mountFor("dev-2");
-      expect(sections(other.el)).toHaveLength(3);
+      expect(tabsOf(other.el)?.items).toHaveLength(2);
     });
 
-    it("switching back to stacked is remembered too", async () => {
-      const first = await mountFor("dev-1");
-      await merge(first.el);
-      await merge(first.el);
+    it("remembers switching from Merged back to Tabs", async () => {
+      localStorage.setItem(viewKey("dev-1"), "merged");
+      const { el } = await mountFor("dev-1", twoStations, true);
+      await chooseLayout(el, "tabs");
       cleanupWidgets();
       const again = await mountFor("dev-1");
-      expect(sections(again.el)).toHaveLength(3);
+      expect(tabsOf(again.el)?.items).toHaveLength(2);
     });
 
-    it("a local storage that throws leaves it stacked, and the switch still works", async () => {
+    it("refused storage defaults to Tabs and still lets the cook switch to Merged", async () => {
       localStorage.setItem(viewKey("dev-1"), "merged");
       vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
         throw new Error("denied");
@@ -2450,59 +2469,47 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
         throw new Error("denied");
       });
-      const { el } = await mountFor("dev-1");
-      expect(sections(el)).toHaveLength(3);
-      await merge(el);
-      expect(el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);
+      const { el } = await mountFor("dev-1", twoStations, true);
+      expect(tabsOf(el)?.items).toHaveLength(2);
+      await chooseLayout(el, "merged");
+      expect(tabsOf(el)).toBeNull();
+      expect(queueWidget(el)!.groups).toHaveLength(2);
     });
 
-    it("reads the switch in Spanish", async () => {
+    it("reads the layout options in Spanish", async () => {
       setLocale("es-ES");
       try {
-        const { el } = await mountFor("dev-1");
-        expect(toggle(el)!.textContent!.trim()).toBe("Todo junto");
-        await merge(el);
-        expect(toggle(el)!.textContent!.trim()).toBe("Por estación");
+        const { el } = await mountFor("dev-1", twoStations, true);
+        const sheet = await openStationSettings(el);
+        expect(
+          segmentedButtons(sheet, "[data-station-layout]").map((button) =>
+            button.textContent?.trim(),
+          ),
+        ).toEqual(["Todo junto", "Pestañas"]);
       } finally {
         setLocale("en-GB");
       }
     });
 
-    describe("the device's kitchen columns", () => {
-      afterEach(clearStoredColumns);
-
-      it("the device's kitchen columns: a kitchen display keeps each stacked station's columns, and the merged board's apart", async () => {
-        const api = {
-          getDeviceStationScreen: vi.fn().mockResolvedValue(twoStations),
-        } as unknown as TillApi;
-        const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
-          api,
-          deviceMode: true,
-          deviceId: "dev-1",
-          serverOrigin: BOX,
-        });
-        await flush(el);
-        const queueOf = (id: string) =>
-          sectionQueue(
-            el.shadowRoot!.querySelector<HTMLElement>(`[data-device-station="${id}"]`)!,
-          )!;
-
-        await tapColumn(el, "ready", queueOf("st-1"));
-        expect(isCollapsed(queueOf("st-1"), "ready")).toBe(true);
-        expect(isCollapsed(queueOf("st-2"), "ready")).toBe(false);
-
-        await merge(el);
-        expect(isCollapsed(queueWidget(el)!, "ready")).toBe(false);
-        await tapColumn(el, "waiting");
-        expect(isCollapsed(queueWidget(el)!, "waiting")).toBe(true);
-
-        await merge(el);
-        await flush(el);
-        expect(isCollapsed(queueOf("st-1"), "ready")).toBe(true);
-        expect(isCollapsed(queueOf("st-2"), "ready")).toBe(false);
-        expect(isCollapsed(queueOf("st-1"), "waiting")).toBe(false);
-        expect(isCollapsed(queueOf("st-2"), "waiting")).toBe(false);
-      });
+    it("keeps each station tab’s columns and the merged board’s apart", async () => {
+      onTestFinished(clearStoredColumns);
+      const { el } = await mountFor("dev-1", twoStations, true);
+      await tapColumn(el, "ready");
+      expect(isCollapsed(queueWidget(el)!, "ready")).toBe(true);
+      expect(isCollapsed(await selectStationTab(el, "st-2"), "ready")).toBe(false);
+      await chooseLayout(el, "merged");
+      expect(isCollapsed(queueWidget(el)!, "ready")).toBe(false);
+      await tapColumn(el, "waiting");
+      expect(isCollapsed(queueWidget(el)!, "waiting")).toBe(true);
+      const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+      await userEvent.click(segmentedButton(sheet, "[data-station-layout]", "tabs")!);
+      await flush(el);
+      expect(queueWidget(el)?.stationId).toBe("st-2");
+      expect(isCollapsed(queueWidget(el)!, "ready")).toBe(false);
+      expect(isCollapsed(queueWidget(el)!, "waiting")).toBe(false);
+      const first = await selectStationTab(el, "st-1");
+      expect(isCollapsed(first, "ready")).toBe(true);
+      expect(isCollapsed(first, "waiting")).toBe(false);
     });
   });
 });
@@ -3467,13 +3474,17 @@ describe("till-station-screen 15-second refresh", () => {
         deviceMode: true,
       });
       await flush(el);
-      const queues = el.shadowRoot!.querySelectorAll<TillStationQueue>("till-station-queue");
-      await openColumns(el, queues[1]!);
+      el.shadowRoot!.querySelector("wt-tabs")!
+        .shadowRoot!.querySelector<HTMLButtonElement>('[role="tab"][data-key="st-2"]')!
+        .click();
+      await flush(el);
+      await openColumns(el);
       expect(windowBoardName(el)).toBe("Barra");
       vi.advanceTimersByTime(15_000);
       await flush(el);
       expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
       expect(columnsWindow(el)).toBeNull();
+      expect(queueWidget(el)?.stationId).toBe("st-1");
     });
 
     it("the device's kitchen columns: a refresh keeps the collapse and does not read the store again", async () => {
@@ -5539,16 +5550,18 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
   });
 
   it("the merged view of several stations draws Move too", async () => {
+    const layout = "waitron.stationScreenView.merged-station-move";
+    localStorage.setItem(layout, "merged");
+    onTestFinished(() => localStorage.removeItem(layout));
     const { el } = await mountMove(
-      {},
+      { deviceId: "merged-station-move" },
       {
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [kitchenDevice, { ...kitchenDevice, id: "st-2", name: "Barra", queue: [] }],
         }),
       },
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-merge-toggle]")!.click();
-    await flush(el);
+    expect(queueWidget(el)!.stationId).toBeUndefined();
     expect(queueWidget(el)!.canMove).toBe(true);
     expect(moveButton(el)).not.toBeNull();
   });

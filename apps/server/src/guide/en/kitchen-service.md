@@ -222,11 +222,15 @@ To see the columns side by side again on that screen, hide columns in **Columns*
 tab whose column holds a late card has a red bar under it; a collapsed column holding a late card
 has one across its top.
 
-Read how many dishes are still to make above the columns. On a till you also see how many cards are
-late. On a dedicated station screen, the header shows the station's name or **Stations** for several.
-On a dedicated screen for one station, use **Close for today** or **Open for today**. Tap **Columns**
-to arrange the columns. In Stacked, each station
-has its own **Columns** button.
+On a kitchen display, open **☰ → Stations**. When you control more than one station, choose
+**Tabs** to work one station at a time or **Merged** to see all your work together. In **Tabs**, the
+number beside each name is how many dishes are left to make. A red dot warns of late work. A red
+dot with a halo marks forgotten work. Related dishes from your other controlled or watched stations
+appear under **Also on this order**. Printer problems and order changes from your controlled
+stations stay visible on every tab.
+
+Use **Close for today** or **Open for today** for the selected station. Tap **Columns** to arrange
+that station’s columns. On a till you also see how many cards are late.
 It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
 arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
 shows or hides it. At first the screen shows Waiting + Held (headed **Waiting** on the screen),
@@ -349,8 +353,7 @@ tapping its heading.
 On a dedicated kitchen screen, open **☰** at the end of the top row. Use **Language** or **Theme** to
 change how the screen looks, or tap **Help** to turn help on. **?** marks show on the first card and
 where **Columns** is offered, on **Changes to
-orders** while there are changes to read, and on **Merged** or **Stacked** on a screen with more
-than one station. On the pass they also show on the first **Ready**. Tap
+orders** while there are changes to read, and beside **Stations I control** in the **Stations** panel when it offers a choice of layouts. On the pass they also show on the first **Ready**. Tap
 a mark to read a short note
 about that part; some notes link to this guide. The rest of the screen works as usual while help is
 on.
@@ -360,8 +363,7 @@ mark in the corner.
 
 Help goes off by itself two minutes after the screen was last touched, and a guide page opened from
 a note closes with it. Tap **Help** again to turn it off sooner. A till's **Prep station** and **Pass**
-screens show the same marks, apart from **Merged** and **Stacked**; there help goes off when the till
-locks.
+screens show the marks on the board. There, help goes off when the till locks.
 
 ## Identical dishes share a row {#identical-dishes}
 

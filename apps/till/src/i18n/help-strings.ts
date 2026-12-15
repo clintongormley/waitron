@@ -45,7 +45,7 @@ export const helpEn = {
   "help.kitchen.notices":
     "Read each change, which names its order, then tap Got it. Got it clears it from every screen at this station; it does not change the card.",
   "help.kitchen.merge":
-    "Switches between a board for each station and one board for all of them, where each dish names its station. This device remembers the choice.",
+    "Tabs shows one station at a time. A red dot warns of late work and a flashing dot marks forgotten work. Merged puts the stations you control on one board. This device remembers your choice.",
   "help.pass.card":
     "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. Cards waiting to be fired have a dashed border. When a waiter has asked for them, the heading shows how long ago. The whole border turns amber, then red, as the dishes wait.",
   "help.pass.ready":
@@ -96,7 +96,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.kitchen.notices":
     "Lee cada cambio, que nombra su pedido, y toca Entendido. Entendido lo quita de todas las pantallas de esta estación; no cambia la tarjeta.",
   "help.kitchen.merge":
-    "Cambia entre un tablero por estación y un solo tablero para todas, donde cada plato indica su estación. Este dispositivo recuerda la elección.",
+    "Pestañas muestra una estación cada vez. Un punto rojo avisa de retrasos y, si parpadea, de pedidos olvidados. Todo junto pone las estaciones a tu cargo en un solo tablero. Este dispositivo recuerda tu elección.",
   "help.pass.card":
     "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Las tarjetas pendientes de marchar tienen el borde discontinuo. Si el camarero ya las ha pedido, la cabecera muestra hace cuánto. Todo el borde pasa a ámbar y luego a rojo mientras esperan los platos.",
   "help.pass.ready":
@@ -132,7 +132,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.notices":
       "Llegeix cada canvi, que indica la comanda, i toca «D’acord». Això treu l’avís de totes les pantalles d’aquesta estació sense canviar la targeta.",
     "help.kitchen.merge":
-      "Canvia entre una vista per estació i una de sola per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
+      "Pestanyes mostra una estació cada vegada. Un punt vermell avisa dels retards i, si parpelleja, de comandes oblidades. Tot junt posa les estacions al teu càrrec en un sol tauler. El dispositiu recorda la tria.",
     "help.pass.card":
       "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Les targetes pendents d’enviar tenen la vora discontínua. Si el personal de sala ja les ha demanades, la capçalera indica quan. Tota la vora passa a ambre i després a vermell mentre esperen els plats.",
     "help.pass.ready":
@@ -233,7 +233,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.notices":
       "Le cada cambio xunto co seu pedido e toca «Entendido». O aviso desaparece de todas as pantallas da estación sen cambiar a tarxeta.",
     "help.kitchen.merge":
-      "Escolle unha vista por estación ou xúntaas nunha soa, coa estación indicada en cada prato. O dispositivo lembra a escolla.",
+      "Lapelas mostra unha estación de cada vez. Un punto vermello avisa dos atrasos e, se escintila, dos pedidos esquecidos. Todo xunto reúne as estacións ao teu cargo nun taboleiro. O dispositivo lembra a escolla.",
     "help.pass.card":
       "Cada tarxeta é un pedido dunha mesa ou do mostrador. «Envía agora» manda ás súas estacións os pratos da tarxeta que están á espera do pase. Estas tarxetas teñen un bordo descontinuo. Cando alguén da sala pide que se preparen, a cabeceira indica canto tempo pasou. Coa espera, o bordo pasa a ámbar e logo a vermello.",
     "help.pass.ready":

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as cardRules from "./kitchen-cards.js";
 import type { StationThresholds } from "@waitron/shared";
 import type { StationQueueItem } from "../api/client.js";
 import type { QueueGroup } from "../api/kitchen-api.js";
@@ -351,6 +352,18 @@ describe("lateCards", () => {
 
     expect(lateCards(cards, now)).toBe(1);
   });
+});
+
+it("warns about the worst unfinished card at the station", () => {
+  expect(cardRules.stationWarning).toBeTypeOf("function");
+  const cards = kitchenCards([
+    bill("waiting", [dish("waiting", "20:48")]),
+    bill("ready", [dish("ready", "20:30", { state: "ready" })]),
+    bill("held", [held("held", "20:00")]),
+  ]);
+  expect(cardRules.stationWarning(cards, Date.parse(at("20:57")))).toBeUndefined();
+  expect(cardRules.stationWarning(cards, Date.parse(at("21:00")))).toBe("overdue");
+  expect(cardRules.stationWarning(cards, Date.parse(at("21:03")))).toBe("forgotten");
 });
 
 describe("a card's places", () => {

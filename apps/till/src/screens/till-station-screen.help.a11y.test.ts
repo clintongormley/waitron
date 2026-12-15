@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
+import { openStationSettings } from "../../test/station-settings.js";
 import type { WtHelpTooltip } from "@waitron/ui";
 import type { StationThresholds } from "@waitron/shared";
 import type { StationQueueGroup, TillApi } from "../api/client.js";
@@ -66,6 +67,7 @@ const station = (id: string, name: string, groups: StationQueueGroup[]) => ({
 });
 
 const twoStations: DeviceStationScreen = {
+  canControl: true,
   stations: [
     station("st-1", "Cocina", queue("wo-1", "ti-1", "Paella")),
     station("st-2", "Barra", queue("wo-2", "ti-2", "Vino")),
@@ -85,11 +87,11 @@ afterEach(async () => {
 
 const mergeBadge = (el: TillStationScreen) =>
   el.shadowRoot!.querySelector<WtHelpTooltip>(
-    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("station.view_merged"))}"]`,
+    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("station.settings_layout"))}"]`,
   );
 
 describe.each(["light", "dark"] as const)(
-  "the station screen's Merged / Stacked badge a11y (%s theme)",
+  "the station screen's Stations layout badge a11y (%s theme)",
   (theme) => {
     async function mount(width: number) {
       await pageAt(width, width === 390 ? 844 : 900);
@@ -100,13 +102,20 @@ describe.each(["light", "dark"] as const)(
       } as unknown as TillApi;
       const mounted = await mountWidget<TillStationScreen>(
         "till-station-screen",
-        { api, deviceMode: true, deviceId: DEVICE, initialDeviceStation: twoStations },
+        {
+          api,
+          deviceMode: true,
+          deviceId: DEVICE,
+          initialDeviceStation: twoStations,
+          deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+        },
         theme,
       );
       mounted.host.style.setProperty("--wt-help-badge-target", "32px");
       mounted.host.style.setProperty("--wt-help-badge-size", "24px");
       await new Promise((resolve) => setTimeout(resolve, 0));
       await mounted.el.updateComplete;
+      await openStationSettings(mounted.el);
       const badge = mergeBadge(mounted.el);
       expect(badge).not.toBeNull();
       await badge!.updateComplete;

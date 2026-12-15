@@ -3,6 +3,7 @@ import { kitchenDeviceStorageKey, type ColumnScope } from "./kitchen-columns.js"
 import { localStorageOrNull } from "./local-storage.js";
 
 export type StationRole = "control" | "watch" | "off";
+export type StationLayout = "tabs" | "merged";
 
 type Station = DeviceStationScreen["stations"][number];
 
@@ -14,6 +15,34 @@ export interface StationChoice {
 export class StationScreenSettings {
   #key: string | null = null;
   #roles = new Map<string, StationRole>();
+  layout: StationLayout = "tabs";
+  selectedTab?: string;
+
+  restoreView(deviceId: string | undefined, scope: ColumnScope | null): void {
+    this.layout = readSetting(layoutKey(deviceId)) === "merged" ? "merged" : "tabs";
+    this.selectedTab = readSetting(tabKey(scope)) ?? undefined;
+  }
+
+  chooseLayout(deviceId: string | undefined, layout: StationLayout): void {
+    this.layout = layout;
+    writeSetting(layoutKey(deviceId), layout);
+  }
+
+  chooseTab(scope: ColumnScope | null, id: string): void {
+    this.selectedTab = id;
+    writeSetting(tabKey(scope), id);
+  }
+
+  readFilters(choices: StationChoice[] | undefined): { control?: string[]; watch?: string[] } {
+    if (choices === undefined) return {};
+    const control = stationIds(choices, "control");
+    const watch = stationIds(choices, "watch");
+    // A nonempty watch filter asks the box to include related work for the profile's station set.
+    return {
+      control,
+      watch: this.layout === "tabs" && control.length > 1 ? [...watch, ...control] : watch,
+    };
+  }
 
   resolve(scope: ColumnScope | null, stations: Station[], canControl: boolean): StationChoice[] {
     const key = scope === null ? null : kitchenDeviceStorageKey("stationSettings", scope);
@@ -71,4 +100,28 @@ export class StationScreenSettings {
       // The current screen still holds the choices.
     }
   }
+}
+
+function readSetting(key: string | null): string | null {
+  try {
+    return key === null ? null : (localStorageOrNull()?.getItem(key) ?? null);
+  } catch {
+    return null;
+  }
+}
+
+function writeSetting(key: string | null, value: string): void {
+  if (key === null) return;
+  try {
+    localStorageOrNull()?.setItem(key, value);
+  } catch {
+    // The current screen still holds the choice.
+  }
+}
+
+const layoutKey = (id?: string) => (id ? `waitron.stationScreenView.${id}` : null);
+const tabKey = (scope: ColumnScope | null) => scope && kitchenDeviceStorageKey("stationTab", scope);
+
+export function stationIds(choices: StationChoice[] | undefined, role: StationRole): string[] {
+  return choices?.filter((choice) => choice.role === role).map(({ station }) => station.id) ?? [];
 }

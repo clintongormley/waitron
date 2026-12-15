@@ -1,8 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import { localStorageOrNull } from "../state/local-storage.js";
-import type { StationChoice } from "../state/station-screen-settings.js";
+import type { StationChoice, StationLayout } from "../state/station-screen-settings.js";
 import {
   stationChoiceSummary,
   watchedStationHeading,
@@ -20,16 +19,18 @@ import { codeMessage } from "../i18n/codes.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
-import { helpBadge } from "../widgets/help-badge.js";
 import {
   kitchenDeviceHeader,
   type KitchenHeaderBoard,
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
+import { kitchenCards, thousandthsToMake } from "../state/kitchen-cards.js";
+import { stationWorkLabel } from "../widgets/dish-format.js";
+import { stationTabs, type StationTab, type TabStation } from "../widgets/station-tabs.js";
 
 type DeviceStation = DeviceStationScreen["stations"][number];
-type WorkedStation = Extract<DeviceStation, { queue: StationQueueGroup[] }>;
+type WorkedStation = TabStation;
 
 export interface StationBoardHost {
   canMove(): boolean;
@@ -101,7 +102,11 @@ const drawsQueue = (station: DeviceStation): station is WorkedStation =>
   station.available ||
   (worked(station) && (station.queue.length > 0 || station.notices.length > 0));
 
-function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): StationQueueGroup[] {
+function relatedGroups(
+  groups: StationQueueGroup[],
+  host: StationBoardHost,
+  ownStation?: string,
+): StationQueueGroup[] {
   const watched = host.relatedStations;
   if (watched === undefined) return groups;
   return groups.map((group) =>
@@ -110,21 +115,28 @@ function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): Sta
       : {
           ...group,
           elsewhere: group.elsewhere.filter(
-            (dish) => dish.stationId !== undefined && watched.has(dish.stationId),
+            (dish) =>
+              dish.stationId !== undefined &&
+              dish.stationId !== ownStation &&
+              watched.has(dish.stationId),
           ),
         },
   );
 }
 
+function selectedStation(stations: WorkedStation[], selected?: string): WorkedStation | undefined {
+  return stations.find(({ id }) => id === selected) ?? stations[0];
+}
+
 export function drawnDeviceStationBoards(
   stations: DeviceStation[],
-  merged: boolean,
+  layout: StationLayout,
+  selected?: string,
 ): (string | undefined)[] {
-  const [only] = stations;
-  if (!stations.some(drawsQueue)) return [];
-  if (stations.length === 1 && only?.available === true) return [only.id];
-  if (stations.length > 1 && merged) return [undefined];
-  return stations.filter(drawsQueue).map((station) => station.id);
+  const drawn = stations.filter(drawsQueue);
+  if (drawn.length === 0) return [];
+  if (stations.length > 1 && layout === "merged") return [undefined];
+  return [selectedStation(drawn, selected)!.id];
 }
 
 export function renderStationDevice(view: {
@@ -132,13 +144,16 @@ export function renderStationDevice(view: {
   controlled: DeviceStation[];
   watched: string[];
   header?: KitchenHeaderControls;
-  merged: boolean;
+  layout: StationLayout;
+  selected?: string;
+  now: number;
+  select(id: string): void;
   live?: TillLiveConnection;
   host: DeviceBoardHost;
-  status(showMerge: boolean): TemplateResult;
+  status: TemplateResult;
   open(opener: HTMLElement): void;
 }): { watch: boolean; body: TemplateResult } {
-  const { choices, controlled, watched, merged, host } = view;
+  const { choices, controlled, watched, layout, host } = view;
   const header =
     view.header && choices?.length
       ? {
@@ -163,45 +178,59 @@ export function renderStationDevice(view: {
       )}`,
     };
   }
+  const acrossTabs = layout === "tabs" && controlled.filter(drawsQueue).length > 1;
   const relatedStations =
     choices &&
     new Map(
       choices.flatMap(({ station, role }) =>
-        role === "watch" && worked(station) ? [[station.id, station.colour]] : [],
+        worked(station) && (role === "watch" || (acrossTabs && role === "control"))
+          ? [[station.id, station.colour]]
+          : [],
       ),
     );
   return {
     watch: false,
     body: renderDeviceStationBoards(
       controlled,
-      merged,
       { ...host, relatedStations },
-      view.status,
-      header,
+      {
+        layout,
+        header,
+        status: view.status,
+        selected: view.selected,
+        now: view.now,
+        select: view.select,
+      },
     ),
   };
 }
 
-export function renderDeviceStationBoards(
+function renderDeviceStationBoards(
   stations: DeviceStation[],
-  merged: boolean,
   host: DeviceBoardHost,
-  status: (showMerge: boolean) => TemplateResult,
-  controls?: KitchenHeaderControls,
+  view: {
+    layout: StationLayout;
+    header?: KitchenHeaderControls;
+    status: TemplateResult;
+    selected?: string;
+    now: number;
+    select(id: string): void;
+  },
 ): TemplateResult {
   const [only] = stations;
-  const several = stations.length > 1;
+  const { status, select, now } = view;
   const heading = stations.length === 1 && only ? only.name : t("station.title");
-  const header = controls && { controls, heading };
-  if (stations.length > 0 && !stations.some(drawsQueue))
-    return html`${header ? kitchenDeviceHeader(header) : nothing}${status(false)}
-    ${stations.map((station) => renderStationUnavailable(station.name))}${emptiedScreenGuidance(false)}`;
+  const header = view.header && { controls: view.header, heading };
+  const drawn = stations.filter(drawsQueue);
+  const selected = selectedStation(drawn, view.selected);
+  if (!selected)
+    return html`${header ? kitchenDeviceHeader(header) : nothing}${status}
+    ${stations.map((station) => renderStationUnavailable(station.name))}${stations.length > 0 ? emptiedScreenGuidance(false) : nothing}`;
 
   const boardHeader = header && {
     ...header,
     columnsGuide: "kitchen-service.kitchen-screen" as const,
   };
-  const boardStatus = status(several);
   if (stations.length === 1 && only?.available === true) {
     return boardHeader
       ? renderStationQueue(
@@ -210,50 +239,85 @@ export function renderDeviceStationBoards(
           only,
           stationToday(host, only, "station-action"),
           only.name,
-          boardHeader,
-          boardStatus,
+          { header: boardHeader, status },
         )
-      : html`${boardStatus}${renderStationQueue(host, true, only, named(host, only), only.name)}`;
+      : html`${status}${renderStationQueue(host, true, only, named(host, only), only.name)}`;
   }
-  if (several && merged) return mergedBody(stations, host, boardStatus, boardHeader);
-  return html`${header ? kitchenDeviceHeader(header) : nothing}${boardStatus}
-  ${stations.map((station) => deviceSection(host, station))}`;
+
+  const merged = stations.length > 1 && view.layout === "merged";
+  const externalHeader = boardHeader !== undefined;
+  const headingForColumns = merged ? mergedName(drawn) : selected.name;
+  const count = merged
+    ? drawn.reduce((total, station) => total + thousandthsToMake(kitchenCards(station.queue)), 0)
+    : 0;
+  return html`${
+    boardHeader
+      ? html`<div
+          @open-columns=${(event: Event) => host.onOpenColumns(event, merged ? undefined : selected.id, headingForColumns)}
+        >
+          ${kitchenDeviceHeader(
+            boardHeader,
+            count > 0 ? stationWorkLabel(count) : "",
+            merged ? nothing : stationToday(host, selected, "station-action", true),
+          )}
+        </div>`
+      : nothing
+  }${
+    merged
+      ? mergedBody(stations, host, status, externalHeader)
+      : tabbedBody(
+          stations,
+          drawn,
+          host,
+          status,
+          { station: selected, now, externalHeader },
+          select,
+        )
+  }`;
 }
 
-const viewKey = (deviceId: string): string => `waitron.stationScreenView.${deviceId}`;
-
-export function rememberedMerged(deviceId: string | undefined): boolean {
-  if (deviceId === undefined) return false;
-  try {
-    return localStorageOrNull()?.getItem(viewKey(deviceId)) === "merged";
-  } catch {
-    return false;
-  }
+function tabbedBody(
+  stations: DeviceStation[],
+  drawn: WorkedStation[],
+  host: DeviceBoardHost,
+  status: TemplateResult,
+  tab: StationTab,
+  select: (id: string) => void,
+): TemplateResult {
+  const { station } = tab;
+  const queue = renderStationQueue(
+    host,
+    true,
+    { ...station, notices: drawn.flatMap((entry) => entry.notices), printersDown: [] },
+    station.available ? named(host, station) : stationToday(host, station, "lead"),
+    station.name,
+    { status: html`${status}${stationWarnings(stations)}`, tab, stationNames: stationNames(drawn) },
+  );
+  return drawn.length > 1 ? stationTabs(drawn, tab, queue, select) : queue;
 }
 
-export function rememberMerged(deviceId: string | undefined, merged: boolean): void {
-  if (deviceId === undefined) return;
-  try {
-    localStorageOrNull()?.setItem(viewKey(deviceId), merged ? "merged" : "stacked");
-  } catch {
-    // The current screen still holds the layout.
-  }
-}
+const mergedName = (stations: WorkedStation[]) =>
+  new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(
+    stations.map((station) => station.name),
+  );
 
-export function renderMergeToggle(merged: boolean, onToggle: () => void): TemplateResult {
-  const label = merged ? t("station.view_stacked") : t("station.view_merged");
-  return html`<span class="help-anchor"
-    ><wt-button class="merge-toggle" data-merge-toggle variant="secondary" @click=${onToggle}
-      >${label}</wt-button
-    >${helpBadge("help.kitchen.merge", label)}</span
-  >`;
+const stationNames = (stations: WorkedStation[]) =>
+  new Map(stations.map((station) => [station.id, station.name]));
+
+function stationWarnings(stations: DeviceStation[]): TemplateResult[] {
+  return stations.map(
+    (station) =>
+      html`${station.available ? nothing : renderStationUnavailable(station.name)}${
+        drawsQueue(station) ? printersDown(station.printersDown, station.name) : nothing
+      }`,
+  );
 }
 
 function mergedBody(
   stations: DeviceStation[],
   host: DeviceBoardHost,
   status: TemplateResult,
-  header?: KitchenHeaderBoard,
+  externalHeader: boolean,
 ): TemplateResult {
   const available = stations.filter(
     (station): station is WorkedStation & { available: true } => station.available,
@@ -276,33 +340,20 @@ function mergedBody(
         ${stationToday(host, station)}
       </section>`,
   )}
-  ${stations.map((station) =>
-    station.available
-      ? printersDown(station.printersDown, station.name)
-      : html`${renderStationUnavailable(station.name)}${
-          drawsQueue(station) ? printersDown(station.printersDown, station.name) : nothing
-        }`,
-  )}`;
-  return html`${header ? nothing : html`${status}${notices}`}
+  ${stationWarnings(stations)}`;
+  return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
       .groups=${queue}
       .notices=${drawn.flatMap((station) => station.notices)}
       .relatedStationColours=${host.relatedStations}
-      .stationNames=${new Map(drawn.map((station) => [station.id, station.name]))}
+      .stationNames=${stationNames(drawn)}
       .advanceOnly=${true}
       .canMove=${host.canMove()}
       .columns=${host.columnsFor()}
-      .deviceHeader=${header}
+      .boardHeaderHidden=${externalHeader}
       @toggle-column=${(event: Event) => host.onToggleColumn(event)}
-      @open-columns=${(event: Event) =>
-        host.onOpenColumns(
-          event,
-          undefined,
-          new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(
-            drawn.map((station) => station.name),
-          ),
-        )}
-      >${header ? html`<div slot="status">${status}${notices}</div>` : nothing}</till-station-queue
+      @open-columns=${(event: Event) => host.onOpenColumns(event, undefined, mergedName(drawn))}
+      >${externalHeader ? html`<div slot="status">${status}${notices}</div>` : nothing}</till-station-queue
     >`;
 }
 
@@ -311,11 +362,13 @@ function stationToday(
   host: DeviceBoardHost,
   station: WorkedStation,
   slot?: "lead" | "station-action",
+  nameAction = false,
 ): TemplateResult {
   const { today } = station;
   return html`<till-station-today
-    slot=${slot ?? nothing}
+    slot=${nameAction ? nothing : (slot ?? nothing)}
     ?quiet=${slot === "station-action"}
+    .nameAction=${nameAction}
     .api=${host.api}
     .deviceMode=${true}
     .station=${{
@@ -342,23 +395,6 @@ export function renderStationUnavailable(name: string): TemplateResult {
   </p>`;
 }
 
-function deviceSection(host: DeviceBoardHost, station: DeviceStation): TemplateResult {
-  return html`<section
-    class="device-station"
-    data-device-station=${station.id}
-    aria-label=${station.name}
-  >
-    ${
-      station.available
-        ? renderStationQueue(host, true, station, named(host, station), station.name)
-        : drawsQueue(station)
-          ? html`${renderStationUnavailable(station.name)}
-            ${renderStationQueue(host, true, station, stationToday(host, station, "lead"), station.name)}`
-          : renderStationUnavailable(station.name)
-    }
-  </section>`;
-}
-
 /** Reprint shows in OPERATOR mode only: the reprint route is session-guarded and a device holds no
  * session. */
 export function renderStationQueue(
@@ -372,11 +408,15 @@ export function renderStationQueue(
   },
   lead: TemplateResult,
   boardName: string,
-  header?: KitchenHeaderBoard,
-  status?: TemplateResult,
+  options: {
+    header?: KitchenHeaderBoard;
+    status?: TemplateResult;
+    tab?: StationTab;
+    stationNames?: ReadonlyMap<string, string>;
+  } = {},
 ): TemplateResult {
   return html`<till-station-queue
-    .groups=${relatedGroups(station.queue, host)}
+    .groups=${relatedGroups(station.queue, host, station.id)}
     .notices=${station.notices}
     .relatedStationColours=${host.relatedStations}
     .stationId=${station.id}
@@ -384,10 +424,13 @@ export function renderStationQueue(
     .showReprint=${!advanceOnly}
     .canMove=${host.canMove()}
     .columns=${host.columnsFor(station.id)}
-    .deviceHeader=${header}
+    .deviceHeader=${options.header}
+    .boardHeaderHidden=${options.tab?.externalHeader ?? false}
+    .now=${options.tab?.now}
+    .stationNames=${options.stationNames}
     @toggle-column=${(event: Event) => host.onToggleColumn(event, station.id)}
     @open-columns=${(event: Event) => host.onOpenColumns(event, station.id, boardName)}
-    >${lead}${status ? html`<div slot="status">${status}</div>` : nothing}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
+    >${options.tab?.externalHeader ? nothing : lead}${options.status ? html`<div slot="status">${options.status}</div>` : nothing}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
   >`;
 }
 
@@ -415,8 +458,6 @@ function printersDown(
 }
 
 export function renderStationStatus(view: {
-  toggleMerged?: () => void;
-  merged: boolean;
   stale: boolean;
   lastGoodAt: Date;
   bumpErrorCode?: string;
@@ -425,7 +466,6 @@ export function renderStationStatus(view: {
   acknowledgeError?: { code: string };
 }): TemplateResult {
   return html`<div class="actions">
-      ${view.toggleMerged ? renderMergeToggle(view.merged, view.toggleMerged) : nothing}
       <p class="stale" role="status" ?data-stale=${view.stale}>
         ${
           view.stale

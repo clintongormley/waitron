@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
+import { openStationSettings } from "../../test/station-settings.js";
 import type { WtHelpTooltip } from "@waitron/ui";
 import type { StationThresholds } from "@waitron/shared";
 import type { StationQueueGroup, TillApi } from "../api/client.js";
 import type { DeviceStationScreen } from "../api/kitchen-api.js";
 import { helpBadgeLabel, helpEn, helpEs } from "../i18n/help-strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  resetPage,
+  segmentedButton,
+} from "../widgets/test-helpers.js";
 import "./till-station-screen.js";
 import type { TillStationScreen } from "./till-station-screen.js";
 
@@ -62,12 +68,13 @@ const station = (id: string, name: string, groups: StationQueueGroup[]) => ({
 });
 
 const twoStations: DeviceStationScreen = {
+  canControl: true,
   stations: [
     station("st-1", "Cocina", queue("wo-1", "ti-1", "Paella")),
     station("st-2", "Barra", queue("wo-2", "ti-2", "Vino")),
   ],
 };
-const oneStation: DeviceStationScreen = { stations: [twoStations.stations[0]!] };
+const oneStation: DeviceStationScreen = { canControl: true, stations: [twoStations.stations[0]!] };
 
 const DEVICE = "dev-help";
 const viewKey = `waitron.stationScreenView.${DEVICE}`;
@@ -97,17 +104,20 @@ async function mount(screen: DeviceStationScreen = twoStations) {
     deviceMode: true,
     deviceId: DEVICE,
     initialDeviceStation: screen,
+    deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
   });
   // The till's shell sets the badge's size; a screen mounted alone takes the dashboard's.
   host.style.setProperty("--wt-help-badge-target", "32px");
   host.style.setProperty("--wt-help-badge-size", "24px");
   await settle(el);
+  await openStationSettings(el);
+  await settle(el);
   return el;
 }
 
 const shadow = (el: TillStationScreen) => el.shadowRoot!;
-const toggle = (el: TillStationScreen) =>
-  shadow(el).querySelector<HTMLElement>("[data-merge-toggle]");
+const layout = (el: TillStationScreen) =>
+  shadow(el).querySelector<HTMLElement>("[data-station-layout]");
 /** The screen's own badges, not the ones inside its boards. */
 const screenBadges = (el: TillStationScreen) => [
   ...shadow(el).querySelectorAll<WtHelpTooltip>("wt-help-tooltip"),
@@ -120,8 +130,7 @@ const rect = (box: Element) => {
   const { left, top, width, height } = box.getBoundingClientRect();
   return { left, top, width, height };
 };
-const stacked = (el: TillStationScreen) =>
-  shadow(el).querySelectorAll("[data-device-station]").length > 0;
+const tabs = (el: TillStationScreen) => shadow(el).querySelector("wt-tabs.station-tabs");
 
 async function settle(el: TillStationScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -135,33 +144,26 @@ async function helpOn(el: TillStationScreen): Promise<void> {
   await settle(el);
 }
 
-describe("the station screen's Merged / Stacked badge", () => {
+describe("the station screen's Stations layout badge", () => {
   it.each([
     { lang: "en", text: helpEn },
     { lang: "es", text: helpEs },
   ])(
-    "with help on, Merged has a badge on a kitchen screen with two stations, and its box says what it does ($lang)",
+    "with help on, the layout choice has a badge with two controlled stations, and its box says what it does ($lang)",
     async ({ lang, text }) => {
       setLocale(lang);
       const el = await mount();
       await helpOn(el);
-      expect(stacked(el)).toBe(true);
-      const badge = mergeBadge(el, t("station.view_merged"))!;
+      expect(tabs(el)).not.toBeNull();
+      const badge = mergeBadge(el, t("station.settings_layout"))!;
       expect(badge).not.toBeNull();
       expect(badge.mode).toBe("help-mode");
       expect(badge.getAttribute("aria-label")).toBe(
-        text["help.badge_label"].replace("{part}", t("station.view_merged")),
+        text["help.badge_label"].replace("{part}", t("station.settings_layout")),
       );
       expect(badge.textContent).toBe(text["help.kitchen.merge"]);
-      expect(toggle(el)!.contains(badge)).toBe(false);
-      // Hangs over the toggle's top trailing corner.
-      const at = badge.getBoundingClientRect();
-      const box = toggle(el)!.getBoundingClientRect();
-      expect(at.width).toBeGreaterThan(0);
-      expect(at.left).toBeLessThan(box.right);
-      expect(at.right).toBeGreaterThan(box.right);
-      expect(at.top).toBeLessThan(box.top);
-      expect(at.bottom).toBeGreaterThan(box.top);
+      expect(layout(el)!.contains(badge)).toBe(false);
+      expect(badge.getBoundingClientRect().width).toBeGreaterThan(0);
       await userEvent.click(badge.shadowRoot!.querySelector("button")!);
       expect(isOpen(badge)).toBe(true);
     },
@@ -170,37 +172,47 @@ describe("the station screen's Merged / Stacked badge", () => {
   it("none with one station", async () => {
     const el = await mount(oneStation);
     await helpOn(el);
-    expect(toggle(el)).toBeNull();
+    expect(layout(el)).toBeNull();
     expect(screenBadges(el)).toEqual([]);
   });
 
   it("a tap on the badge does not switch the view", async () => {
     const el = await mount();
     await helpOn(el);
-    const badge = mergeBadge(el, t("station.view_merged"))!;
+    const badge = mergeBadge(el, t("station.settings_layout"))!;
     await userEvent.click(badge.shadowRoot!.querySelector("button")!);
     await settle(el);
     expect(isOpen(badge)).toBe(true);
-    expect(stacked(el)).toBe(true);
-    expect(toggle(el)!.textContent!.trim()).toBe(t("station.view_merged"));
+    expect(tabs(el)).not.toBeNull();
+    expect(
+      segmentedButton(shadow(el), "[data-station-layout]", "tabs")?.getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
-  it("the toggle still switches with help on, and its badge then names Stacked", async () => {
+  it("switches to Merged with help on and keeps the badge on the choice", async () => {
     const el = await mount();
     await helpOn(el);
-    await userEvent.click(toggle(el)!);
+    const sheet = shadow(el).querySelector("wt-step-sheet")!;
+    const anchor = sheet.anchor;
+    await userEvent.click(segmentedButton(shadow(el), "[data-station-layout]", "merged")!);
     await settle(el);
-    expect(stacked(el)).toBe(false);
-    expect(toggle(el)!.textContent!.trim()).toBe(t("station.view_stacked"));
-    expect(mergeBadge(el, t("station.view_stacked"))).not.toBeNull();
-    expect(mergeBadge(el, t("station.view_merged"))).toBeNull();
+    expect(tabs(el)).toBeNull();
+    expect(
+      segmentedButton(shadow(el), "[data-station-layout]", "merged")?.getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(mergeBadge(el, t("station.settings_layout"))).not.toBeNull();
+    expect(anchor?.isConnected).toBe(true);
+    expect(sheet.anchor).toBe(anchor);
+    await userEvent.click(sheet.shadowRoot!.querySelector("[part=back]")!);
+    await settle(el);
+    expect(shadow(el).querySelector("wt-step-sheet")).toBeNull();
   });
 
-  it("the toggle is the same size and place with help off and on", async () => {
+  it("the layout control is the same size and place with help off and on", async () => {
     const el = await mount();
-    const off = rect(toggle(el)!);
+    const off = rect(layout(el)!);
     for (const badge of screenBadges(el)) expect(badge.getBoundingClientRect().width).toBe(0);
     await helpOn(el);
-    expect(rect(toggle(el)!)).toEqual(off);
+    expect(rect(layout(el)!)).toEqual(off);
   });
 });

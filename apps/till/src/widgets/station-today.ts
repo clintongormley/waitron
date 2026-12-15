@@ -45,6 +45,7 @@ export class TillStationToday extends LitElement {
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   @property({ type: Boolean }) deviceMode = false;
   @property({ type: Boolean }) quiet = false;
+  @property({ type: Boolean }) nameAction = false;
   @state() private busy = false;
   @state() private openDishCount = 0;
   @state() private destinations: StationDestination[] | null = null;
@@ -237,6 +238,12 @@ export class TillStationToday extends LitElement {
     const station = this.station;
     if (!station) return nothing;
     const canChange = station.active && !station.isDefault;
+    const action = this.nameAction
+      ? t(station.open ? "station_today.dialog_heading" : "station_today.open_named").replace(
+          "{station}",
+          () => station.name,
+        )
+      : t(station.open ? "station_today.close" : "station_today.open_action");
     return html`<div class="line">
         ${this.quiet && canChange && station.open ? nothing : html`<p data-status>${this.#line()}</p>`}
         ${
@@ -246,7 +253,7 @@ export class TillStationToday extends LitElement {
                 variant=${this.quiet || this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}
                 ?disabled=${this.busy || this.destinations !== null || this.authorizers !== null}
                 @click=${() => this.#act()}
-                >${t(station.open ? "station_today.close" : "station_today.open_action")}</wt-button
+                >${action}</wt-button
               >`
             : nothing
         }

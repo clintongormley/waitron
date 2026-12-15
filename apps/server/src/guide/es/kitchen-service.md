@@ -247,12 +247,16 @@ columnas una al lado de otra en esa pantalla, oculta columnas en **Columnas** ha
 pestaña cuya columna tiene una tarjeta con retraso lleva una barra roja debajo; una columna plegada
 con una tarjeta con retraso la lleva en su parte superior.
 
-Encima de las columnas puedes ver cuántos platos quedan por hacer. En la caja también ves cuántas
-tarjetas van con retraso.
-En una pantalla de cocina, la cabecera muestra el nombre de la estación o **Estaciones** si hay
-varias. Si la pantalla es de una sola estación, usa **Cerrar por hoy** o **Abrir por hoy**. Toca
-**Columnas** para ordenar las columnas. En **Por estación**, cada estación tiene su botón
-**Columnas**. Lista **Resumen**, **En cola + En
+En una pantalla de cocina, abre **☰ → Estaciones**. Si tienes más de una estación a tu cargo,
+elige **Pestañas** para trabajar en una cada vez o **Todo junto** para ver todo el trabajo en el
+mismo tablero. En **Pestañas**, el número junto al nombre indica cuántos platos quedan por hacer.
+Un punto rojo avisa de retrasos. Un punto rojo con un halo indica pedidos olvidados. Los platos de
+las demás estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. Los
+problemas de impresión y cambios en los pedidos de tus estaciones se ven en todas las pestañas.
+
+Usa **Cerrar por hoy** o **Abrir por hoy** para la estación seleccionada. Toca **Columnas** para
+ordenar las columnas de esa estación. En la caja también ves cuántas tarjetas van con retraso.
+Lista **Resumen**, **En cola + En
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra En cola + En espera (con la cabecera **En cola**),
@@ -381,8 +385,7 @@ el mismo orden; una sección se pliega tocando su cabecera.
 
 En una pantalla de cocina, abre **☰** al final de la fila superior. Usa **Idioma** o **Tema** para
 cambiar la presentación, o toca **Ayuda** para activarla. Aparecen marcas **?** en la primera
-tarjeta, donde se ofrece **Columnas**, en **Cambios en los pedidos** mientras haya cambios por leer, y en **Todo junto** o **Por
-estación** en una pantalla con más de una estación. En el pase aparecen también en el primer **Listo**. Toca una marca para leer una nota breve sobre esa parte; algunas notas enlazan
+tarjeta, donde se ofrece **Columnas**, en **Cambios en los pedidos** mientras haya cambios por leer, y junto a **Estaciones a mi cargo** en el panel **Estaciones** cuando puedes elegir la vista. En el pase aparecen también en el primer **Listo**. Toca una marca para leer una nota breve sobre esa parte; algunas notas enlazan
 con esta guía. El resto de la pantalla funciona como siempre mientras la ayuda está activa.
 
 Si la pantalla de cocina muestra un aviso en lugar del tablero, **Ayuda** es el signo de
@@ -390,8 +393,8 @@ interrogación dentro de un círculo en la esquina.
 
 La ayuda se desactiva sola dos minutos después de la última vez que se tocó la pantalla, y una
 página de la guía abierta desde una nota se cierra con ella. Toca **Ayuda** otra vez para desactivarla
-antes. Las pantallas **Estaciones** y **Pase** de una caja muestran las mismas marcas, salvo **Todo
-junto** y **Por estación**; allí la ayuda se desactiva cuando la caja se bloquea.
+antes. Las pantallas **Estaciones** y **Pase** de una caja muestran las marcas del tablero. Allí, la ayuda
+se desactiva cuando la caja se bloquea.
 
 ## Los platos iguales comparten fila {#identical-dishes}
 
