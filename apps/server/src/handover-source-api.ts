@@ -35,6 +35,7 @@ import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { advanceHandoverTx, readHandoverEnvelope, HANDOVER_EVENT } from "./handover-store.js";
 import type { Logger } from "./logger.js";
 import { verifiedPeerQuery, type PeerQueryPurpose } from "./peer-status-api.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
 import "./errors.js";
 
 const STATUS = {
@@ -273,6 +274,8 @@ async function relinquishFiling(
     if (row?.state !== "source_stepped_down") {
       throw new AppError("handover.not_stepped_down", { operationId });
     }
+    // A replay can release the stored reply as soon as the transaction commits.
+    await writeRelinquishmentMark(deps.stateDir, deps.nodeId);
     await advanceHandoverTx(
       tx,
       deps.nodeId,

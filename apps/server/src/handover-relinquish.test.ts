@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { copyFile, cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -39,6 +39,7 @@ import {
 } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { WaitronModule } from "@waitron/module";
+import { HANDOVER_DIR } from "@waitron/store";
 import {
   advanceHandoverOperationTx,
   appendHandoverEventTx,
@@ -52,6 +53,7 @@ import {
   writeMirrorLink,
 } from "@waitron/node-db";
 import type { StartedServer } from "./boot.js";
+import * as atomic from "./fs-atomic.js";
 import { acceptFinalCopy, acceptedCopyPath } from "./handover-acceptance.js";
 import { captureFinalCopy, finalCopyPath, type CaptureDeps } from "./handover-capture.js";
 import { imageMigrationsDigest, readOfferSettings } from "./handover-manifest.js";
@@ -596,6 +598,39 @@ describe("the old box's acceptance route", () => {
     });
   });
 
+  it("withholds the reply if the handover folder's entry cannot be synced after capture", async () => {
+    const r = await rig();
+    const sent = r.acceptance(await r.indicatorDigest());
+    const sync = atomic.syncFolderHolding;
+    const flush = vi.spyOn(atomic, "syncFolderHolding").mockImplementation(async (file) => {
+      if (file === join(stateDir, HANDOVER_DIR)) throw new Error("folder sync failed");
+      await sync(file);
+    });
+    try {
+      expect((await r.post(sent)).status).toBe(500);
+      expect(await r.stored()).toBeNull();
+    } finally {
+      flush.mockRestore();
+    }
+  });
+
+  it("a failed proof write withholds relinquishment and an acceptance retry succeeds", async () => {
+    const r = await rig();
+    const sent = r.acceptance(await r.indicatorDigest());
+    const mark = join(stateDir, HANDOVER_DIR, `relinquished-${r.self}`);
+    await mkdir(mark);
+
+    expect((await r.post(sent)).status).toBe(500);
+    expect(await r.state()).toBe("source_stepped_down");
+    expect(await r.stored()).toBeNull();
+
+    await rmdir(mark);
+    const retry = await r.post(sent);
+    expect(retry.status).toBe(200);
+    expect((await r.stored())?.envelope).toBe(await retry.text());
+    expect((await stat(mark)).isFile()).toBe(true);
+  });
+
   it("a write that fails records neither the step nor its envelope, and a retry gives up filing", async () => {
     const r = await rig();
     const sent = r.acceptance(await r.indicatorDigest());
@@ -1062,6 +1097,10 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
 
   it("no later state of the controlled old box lifts its restriction: every start refuses sales and the row is untouched", async () => {
     const boxes = await prepared();
+    // With node.db intact, the mark must still allow the restricted start.
+    const folder = join(boxes.mainEnv.WAITRON_STATE_DIR!, HANDOVER_DIR);
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, `relinquished-${boxes.mainId}`), "");
     const store = { node: mainBox.node, nodeId: boxes.mainId };
     beforeServerStarts();
     const restrictionBefore = await readHandoverRestriction(mainBox.node, boxes.mainId);

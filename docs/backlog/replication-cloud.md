@@ -884,19 +884,6 @@ server loaded at start (`apps/server/src/boot.ts`, `apps/server/src/mirror-bundl
 joining between rotation and restart may receive a ring without the new key version, and its
 emergency switch does not compare the two boxes' rings.
 
-## A1274: a box that handed over and then loses its node.db can start as a second main box
-
-Left open by A947 3b-G, which refuses a start with `node.state_missing` when a box's `node.db`
-holds neither a role group nor a signing key for it in `box` and its held chart lists it as anything
-but the serving primary, or names another box serving primary (Task G.3 of the
-[plan](../superpowers/plans/2026-11-04-a947-3b-spare-hosts-store.md); read, not run, found by the
-2026-11-10 Fable review). A box that handed over keeps its proof of that in `node.db` only, and
-stepping down mints no chart. So if it loses `node.db` before it hears the new chart, its chart
-still names it the main box, the refusal does not fire, and Carry on's check for a known handover
-reads the lost file (`apps/server/src/carry-on.ts`). With the new main box silent, an administrator
-who carries on gets two boxes selling and filing, which could cost a filing. Closing it needs a
-record of the handover outside `node.db`, which changes A1018 Slice 5's handover code.
-
 ## A1275: a Cloud peer's chart is refused on the checked paths
 
 Left open by A947 slice 3a. Promotion (both functions), retiring and the spare-adding route check
@@ -1085,3 +1072,8 @@ ordinary start's refusal of a placed copy not yet activated, or started under an
 waits for a later part that covers every restore. Part 2, a staff
 route that cancels a sale, is built only if a venue needs one before go-live.
 [Design](../superpowers/specs/2026-11-07-restore-takes-new-identity-design.md), approved 2026-11-07.
+
+**Restoring a backup from before a handover** (left open by A1274). The copy can bring back
+the former main box’s id and signing key (`apps/server/src/restore.ts:445–451`). With that key,
+the lost-database check lets the old chart stand. If the new main is silent, Carry on could
+leave two boxes selling and filing. Cover this case when giving each restore its own identity.

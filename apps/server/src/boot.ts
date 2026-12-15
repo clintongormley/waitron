@@ -1910,9 +1910,9 @@ async function bootServer(
   await assertHeldMembershipReadable(config.stateDir, db);
   // Recover the box's own signed promotion so the repaired role determines whether to ask peers.
   await finishPromotedRole({ venue: db, node: store.node, ring, nodeId: config.node.nodeId, log });
-  // Before the start check: a spare that lost its node.db cannot sign its question, so the main box
-  // it counts reads as silent and the start would wait, answering the venue's name.
-  await refuseLostNodeState(db, store.node, ring, config.node.nodeId);
+  // Without its key a spare or former main cannot sign the peer check. Treating that as
+  // silence would let it answer the venue's name and offer Carry on.
+  await refuseLostNodeState(db, store.node, ring, config.node.nodeId, config.stateDir);
   const listenBox = (page: Hono, stopWork: BootTeardown["stopWork"], names = ownNameOnly) => {
     const server = startTradingListener(config, page, now, log);
     undoOnFailure.push(() => closeListener(server));

@@ -1,3 +1,4 @@
+import { seedModuleSettings } from "../test/module-settings.js";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createHostPlaces } from "./box-host-api.js";
 import { Socket } from "node:net";
@@ -84,6 +85,8 @@ import { mountPeerStatusApi } from "./peer-status-api.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { runReturnRecordsPass } from "./return-records.js";
 import { knownHandoverSuccessor, recordSupersededAtStart } from "./start-peer-check.js";
+import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
+import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { fiscalRows } from "./testing/fiscal-rows.js";
@@ -104,6 +107,11 @@ import {
   veriFactuMainBox,
 } from "./testing/veri-factu-join.js";
 import type { TradingContext } from "./trading-context.js";
+
+vi.mock("@hono/node-server", async () => {
+  const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
+  return ephemeralHttpMock();
+});
 
 // The new installation's name is chosen against these two clocks; the browser's is `Date.now()`.
 vi.mock("@waitron/fiscal-verifactu/src/hour-clock-time-service.js", () => ({
@@ -797,6 +805,45 @@ async function newSpareJoins(args: {
 }
 
 describe("a main box and a spare on two separate databases", () => {
+  it("refuses a second main start after handing over and losing node.db before the new chart arrives", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    const opened: Array<{ close(): Promise<void> }> = [];
+    try {
+      await seedModuleSettings(mainBox.db, { "fiscal-none": false });
+      const { mainId, spareId, c } = await controlledTakeover(
+        (targetMs) => vi.advanceTimersByTime(targetMs + 1 - Date.now()),
+        opened,
+      );
+      expect((await saleOn(c.venue, spareId)).record).toMatchObject({ node_id: spareId });
+      expect(await knownHandoverSuccessor(mainBox.node, mainId)).toBe(spareId);
+      expect(routableServers(await readNodeMembership(mainBox.db))).toContainEqual(
+        expect.objectContaining({ nodeId: mainId, standing: "serving-primary" }),
+      );
+      vi.useRealTimers();
+
+      // Keep the source state and venue. Only node.db is missing.
+      const venueDir = join(scratch, "old-venue");
+      await mkdir(venueDir);
+      mainBox.db.run(sql`vacuum into ${join(venueDir, "venue.db")}`);
+      const root = join(scratch, "migrations");
+      await copyMigrationsRoot(root);
+      const env = {
+        ...tradingBootEnv(mainBox.db, mainState, mainId, root),
+        WAITRON_VENUE_DIR: venueDir,
+        WAITRON_MANAGEMENT_ORIGIN: MAIN_URL,
+        WAITRON_CLOUD_ORIGIN: "https://cloud.example",
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+      };
+      const { startServer } = ephemeralServerFixture();
+      const started = startServer(env, env).then((server) => {
+        opened.push(server);
+      });
+      await expect(started).rejects.toMatchObject({ code: "node.state_missing" });
+    } finally {
+      for (const store of opened) await store.close();
+    }
+  }, 120_000);
+
   it("refuses while selling until the main box's file holds the spare's row, and then the copy is accepted", async () => {
     const boxes = await joined();
 
