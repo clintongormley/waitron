@@ -9,7 +9,7 @@ export const dashboardAppStyles = css`
     --dashboard-strip-panel-width: 24ch;
   }
 
-  /* Bound the shell to one viewport so the sidebar and main column scroll independently. */
+  /* An explicit height lets the sidebar and main column scroll within the viewport. */
   .shell {
     display: flex;
     flex-direction: column;

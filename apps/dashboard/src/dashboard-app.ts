@@ -469,12 +469,12 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     dashboardAppStyles,
     css`
-      /* Anchor visually hidden field hints inside this scroll box so they cannot grow the page. */
       .main {
         container-type: size;
         --wt-table-body-gutter: var(--wt-space-4);
         --wt-table-max: calc(100cqb - 2 * var(--wt-table-body-gutter));
         --wt-form-actions-surface: var(--wt-color-bg);
+        /* Anchor visually hidden field hints inside this scroll box so they cannot grow the page. */
         position: relative;
         flex: 1 1 auto;
         min-width: 0;
